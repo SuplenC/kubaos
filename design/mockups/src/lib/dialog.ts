@@ -6,10 +6,10 @@
 // Everything in it starts on that one content edge: a 24 symbol (`heading`'s) beside a `heading`
 // title on one row, the `body` `space.s12` under them, what it lists or asks for (a labelled field)
 // `space.s16` under the body, each across the whole width, and its button bar (`lib/button-bar.ts`)
-// `space.s24` under the last. Each end button of the bar hangs its own side padding into the
-// dialog's, whatever its kind, so its label's outer end is on the content's edge; the dialog's
-// padding under the bar is `space.s32` less a regular button's padding, so the default button's
-// box is as far from the foot as from the side. A Danger dialog shows the warning sign in `error`
+// `space.s24` under the last, set in as one box (`inset`): every button in it takes a regular
+// button's padding, and the box reaches that far into the dialog's padding, so both end labels'
+// outer ends are on the content's edges. The dialog's padding under the bar is `space.s32` less
+// that padding, so the bar's box is as far from the foot as from the sides. A Danger dialog shows the warning sign in `error`
 // with an edge of `error`, and its action is a Danger button.
 //
 // Its kind is what it tells, by its symbol in that kind's fixed role: Info (a question, or news)
@@ -160,7 +160,7 @@ export function dialog(options: DialogOptions): Dialog {
   const head = row("s12", "start", symbol, filling(wrapped(options.title, "heading")));
   const answered = options.dismiss !== undefined || options.actions.length > 0;
   const bar = answered
-    ? buttonBar({ ...(options.dismiss ? { dismiss: options.dismiss } : {}), actions: options.actions, tone: options.tone ?? "Normal", hangsEvery: true })
+    ? buttonBar({ ...(options.dismiss ? { dismiss: options.dismiss } : {}), actions: options.actions, tone: options.tone ?? "Normal", inset: true })
     : undefined;
   const dismiss = bar?.dismiss ?? null;
   const actions = bar?.actions ?? [];

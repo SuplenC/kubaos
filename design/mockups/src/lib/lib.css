@@ -3686,10 +3686,10 @@
 }
 
 /* A dialog (`lib/dialog.ts`): `size.dialog` wide, `space.s32` inside at the top and sides, at the
-   content radius, on the shell's glass (`glass.css`). Its buttons hang their own padding into
-   that (`hangsEvery` in `lib/button-bar.ts`), and its padding under them is `space.s32` less a
-   regular button's padding (`--action-padding`), so the default button's box is as far from the
-   foot as from the side. A Danger dialog's edge is `error` at `opacity.danger_edge`, over the
+   content radius, on the shell's glass (`glass.css`). Its button bar is set in as one box that
+   reaches a regular button's padding into that (`inset` in `lib/button-bar.ts`), and its padding
+   under the bar is `space.s32` less that padding (`--action-padding`), so the bar's box is as far
+   from the foot as from the sides. A Danger dialog's edge is `error` at `opacity.danger_edge`, over the
    glass's ring. It is at least `aspect.dialog` of its width tall, on the grid, and at most
    `aspect.dialog_tallest` of it, on a device pixel, or its room less `space.s48` above and below
    where that is less (`--dialog-tallest` is the first). It arrives rising `space.s16` into place
@@ -3769,8 +3769,8 @@
   align-self: stretch;
 }
 
-/* Under its buttons, the dialog's padding is the distance a regular button's box keeps from its
-   sides, `space.s32` less that button's padding, whatever kind of button ends the bar. */
+/* Under its button bar, the dialog's padding is the distance the bar's box keeps from its sides,
+   `space.s32` less a regular button's padding. */
 .k-dialog:has(> .k-dialog-column > .k-button-bar) {
   padding-bottom: calc(var(--space-s32) - var(--action-padding));
 }
@@ -3821,22 +3821,14 @@
    hangs as far at the end, the Text button's own padding (`--text-padding`), so the two end boxes
    sit the same distance in from the surface's edges. Only the bar: a row that holds more than
    buttons (Kōbō's footer band) keeps its last button's box on the edge. */
-.k-button-bar:not([data-stacked], [data-hangs-every]) > [data-hangs]:has(> .k-button[data-kind="Text"]:not([data-icon-only]):first-child) > .k-button:not([data-kind="Text"]):last-child {
+.k-button-bar:not([data-stacked]) > [data-hangs]:has(> .k-button[data-kind="Text"]:not([data-icon-only]):first-child) > .k-button:not([data-kind="Text"]):last-child {
   margin-inline-end: calc(-1 * var(--hang-end, var(--hang, 1)) * var(--text-padding));
 }
 
-/* A bar whose every end hangs (`hangsEvery`): the button at each end, of any kind, hangs its own
-   side padding, so its label's outer end is on the content's edge. Stacked, the full-width buttons
-   reach out by a regular button's padding, their boxes that far into the surface's padding. */
-.k-button-bar[data-hangs-every]:not([data-stacked]) > [data-hangs] > .k-button:first-child {
-  margin-inline-start: calc(-1 * var(--padding));
-}
-
-.k-button-bar[data-hangs-every]:not([data-stacked]) > [data-hangs] > .k-button:last-child {
-  margin-inline-end: calc(-1 * var(--padding));
-}
-
-.k-button-bar[data-hangs-every][data-stacked] > .k-row {
+/* A bar set in as one box (`inset`): its box reaches its button padding past the content's edges,
+   on one line or stacked, and every button in it takes that padding, so both end labels' outer
+   ends are on the content's edges. */
+.k-button-bar[data-inset] > .k-row {
   margin-inline: calc(-1 * var(--button-padding));
 }
 
