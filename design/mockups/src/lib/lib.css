@@ -3685,8 +3685,11 @@
   initial-value: 0;
 }
 
-/* A dialog (`lib/dialog.ts`): `size.dialog` wide, `space.s24` inside, at the content radius, on the
-   shell's glass (`glass.css`). A Danger dialog's edge is `error` at `opacity.danger_edge`, over the
+/* A dialog (`lib/dialog.ts`): `size.dialog` wide, `space.s32` inside at the top and sides, at the
+   content radius, on the shell's glass (`glass.css`). Its buttons hang their own padding into
+   that (`hangsEvery` in `lib/button-bar.ts`), and its padding under them is `space.s32` less a
+   regular button's padding (`--action-padding`), so the default button's box is as far from the
+   foot as from the side. A Danger dialog's edge is `error` at `opacity.danger_edge`, over the
    glass's ring. It is at least `aspect.dialog` of its width tall, on the grid, and at most
    `aspect.dialog_tallest` of it, on a device pixel, or its room less `space.s48` above and below
    where that is less (`--dialog-tallest` is the first). It arrives rising `space.s16` into place
@@ -3701,7 +3704,7 @@
   --dialog-tallest: round(down, calc(var(--size-dialog) / (var(--aspect-dialog_tallest))), 1px);
   min-height: round(nearest, calc(var(--size-dialog) / (var(--aspect-dialog))), var(--grid));
   max-height: min(var(--dialog-tallest), calc(100% - 2 * var(--space-s48)));
-  padding: var(--space-s24);
+  padding: var(--space-s32);
   border-radius: var(--radius-content);
   translate: 0 round(nearest, calc(var(--dialog-rise) * var(--space-s16)), 1px);
 }
@@ -3751,8 +3754,8 @@
   --below: var(--foot);
   flex: 0 1 auto;
   min-height: 0;
-  margin-inline: calc(-1 * var(--space-s24));
-  padding: 0 var(--space-s24) var(--foot);
+  margin-inline: calc(-1 * var(--space-s32));
+  padding: 0 var(--space-s32) var(--foot);
   overflow-y: auto;
   scrollbar-width: none;
   outline: none;
@@ -3766,11 +3769,10 @@
   align-self: stretch;
 }
 
-/* Under a button bar whose ends hang (`lib/button-bar.ts`), the dialog's padding at its foot is
-   the distance its end buttons' boxes keep from its sides, `space.s12`, so the buttons sit alike on
-   three sides. A stacked bar, or one with no Cancel, keeps the whole `space.s24`. */
-.k-dialog:has(> .k-dialog-column > .k-button-bar:not([data-stacked]) > [data-hangs] > .k-button[data-kind="Text"]:not([data-icon-only]):first-child) {
-  padding-bottom: var(--space-s12);
+/* Under its buttons, the dialog's padding is the distance a regular button's box keeps from its
+   sides, `space.s32` less that button's padding, whatever kind of button ends the bar. */
+.k-dialog:has(> .k-dialog-column > .k-button-bar) {
+  padding-bottom: calc(var(--space-s32) - var(--action-padding));
 }
 
 /* The room the dialog's least height leaves over, above the buttons and under the middle's own
@@ -3819,8 +3821,23 @@
    hangs as far at the end, the Text button's own padding (`--text-padding`), so the two end boxes
    sit the same distance in from the surface's edges. Only the bar: a row that holds more than
    buttons (Kōbō's footer band) keeps its last button's box on the edge. */
-.k-button-bar:not([data-stacked]) > [data-hangs]:has(> .k-button[data-kind="Text"]:not([data-icon-only]):first-child) > .k-button:not([data-kind="Text"]):last-child {
+.k-button-bar:not([data-stacked], [data-hangs-every]) > [data-hangs]:has(> .k-button[data-kind="Text"]:not([data-icon-only]):first-child) > .k-button:not([data-kind="Text"]):last-child {
   margin-inline-end: calc(-1 * var(--hang-end, var(--hang, 1)) * var(--text-padding));
+}
+
+/* A bar whose every end hangs (`hangsEvery`): the button at each end, of any kind, hangs its own
+   side padding, so its label's outer end is on the content's edge. Stacked, the full-width buttons
+   reach out by a regular button's padding, their boxes that far into the surface's padding. */
+.k-button-bar[data-hangs-every]:not([data-stacked]) > [data-hangs] > .k-button:first-child {
+  margin-inline-start: calc(-1 * var(--padding));
+}
+
+.k-button-bar[data-hangs-every]:not([data-stacked]) > [data-hangs] > .k-button:last-child {
+  margin-inline-end: calc(-1 * var(--padding));
+}
+
+.k-button-bar[data-hangs-every][data-stacked] > .k-row {
+  margin-inline: calc(-1 * var(--button-padding));
 }
 
 

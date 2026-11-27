@@ -9,7 +9,9 @@
 // on the content's edge like everything above it, its tube and press fill reaching into the
 // surface's padding. Where the dismiss button hangs so, the last action hangs as far at the end, so
 // the two end boxes sit the same distance in from the surface's sides; a surface that ends with the
-// bar keeps that distance under it too (a dialog's foot, `lib/dialog.ts`).
+// bar keeps that distance under it too. A surface may instead hang every end button by its own
+// padding, whatever its kind (`hangsEvery`, a dialog's, `lib/dialog.ts`), so each end label's outer
+// end is on the content's edge.
 //
 // Where its buttons don't fit on one line, they stack `space.s8` apart, each the bar's full width,
 // the one Enter presses on top and the dismiss button at the bottom.
@@ -37,6 +39,12 @@ export interface ButtonBarOptions {
   readonly tone?: Tone;
   /** `Sm` where its surface's controls are small; regular otherwise. */
   readonly size?: Extract<Size, "Sm" | "Md">;
+  /**
+   * Every end button hangs its own side padding outside the bar, whatever its kind, so the end
+   * labels' outer ends are on the content's edges; stacked, the buttons reach out by the regular
+   * button's padding. Unset, only a Text button at an end hangs.
+   */
+  readonly hangsEvery?: boolean;
 }
 
 export interface ButtonBar {
@@ -72,6 +80,9 @@ export function buttonBar(options: ButtonBarOptions): ButtonBar {
   bar.className = "k-button-bar";
   // How far a Text button at its start hangs, which the last action matches at its end.
   bar.style.setProperty("--text-padding", `var(--space-${METRICS[size].textPadding})`);
+  bar.toggleAttribute("data-hangs-every", options.hangsEvery ?? false);
+  // How far a stacked bar's full-width buttons reach out, where every end hangs.
+  bar.style.setProperty("--button-padding", `var(--space-${METRICS[size].padding})`);
   bar.append(line);
   stackWhenCramped(bar, line);
   return { element: bar, dismiss, actions };
