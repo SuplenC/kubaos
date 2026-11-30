@@ -12,7 +12,7 @@
 // bar keeps that distance under it too.
 //
 // A surface may instead set the bar in as one box (`inset`, a dialog's, `lib/dialog.ts`): every
-// button in it takes the bar's button padding (`space.s24` at md), a Text one too, and the box
+// button in it takes the bar's button padding (`space.s16` at md), a Text one too, and the box
 // reaches that far past the content's edges, so both end labels' outer ends are on them. The
 // surface keeps its content padding less the button padding under the box, so the box sits as far
 // from its foot as from its sides. Nothing hangs in such a bar, one line or stacked.

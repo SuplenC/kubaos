@@ -241,7 +241,7 @@ export default page<Shown>({
     measures: [
       { part: "Dialog's width", token: "size-dialog" },
       { part: "Dialog's padding, top and sides", token: "space-s32" },
-      { part: "Under the buttons: 32 less 24", token: "space-s8" },
+      { part: "Under the buttons: 32 less 16", token: "space-s16" },
       { part: "Title to body", token: "space-s12" },
       { part: "Body to field", token: "space-s16" },
       { part: "Field to buttons", token: "space-s24" },

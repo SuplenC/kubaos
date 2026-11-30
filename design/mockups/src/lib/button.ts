@@ -47,8 +47,8 @@ export interface Metrics {
 
 export const METRICS: Record<Size, Metrics> = {
   Sm: { height: "control_sm", label: "button_small", gap: "s4", padding: "s12", textPadding: "s12" },
-  Md: { height: "control_md", label: "button", gap: "s8", padding: "s24", textPadding: "s12" },
-  Lg: { height: "control_lg", label: "button_large", gap: "s8", padding: "s32", textPadding: "s16" },
+  Md: { height: "control_md", label: "button", gap: "s8", padding: "s16", textPadding: "s12" },
+  Lg: { height: "control_lg", label: "button_large", gap: "s8", padding: "s20", textPadding: "s16" },
 };
 
 /**

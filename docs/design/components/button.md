@@ -25,8 +25,10 @@ Rust `button::button(label)`; QML `Button`.
 | Size | Height | Label | Icon | Gap | Padding (Text kind) | For |
 |---|---|---|---|---|---|---|
 | sm | 32 (`control_sm`) | `button_small` | 16 | 4 | 12 (12) | Chrome around a screen, beside a field's label. |
-| md | 40 (`control_md`) | `button` | 20 | 8 | 24 (12) | A screen's own actions; as tall as a field. |
-| lg | 48 (`control_lg`) | `button_large` | 24 | 8 | 32 (16) | The one main action of a big page: Kōbō's Install. |
+| md | 40 (`control_md`) | `button` | 20 | 8 | 16 (12) | A screen's own actions; as tall as a field. |
+| lg | 48 (`control_lg`) | `button_large` | 24 | 8 | 20 (16) | The one main action of a big page: Kōbō's Install. |
+
+*Not built yet: both libraries pad a md button's sides 24 and a lg one's 32; the mockup draws 16 and 20.*
 
 - A label button has the control radius, 12; an icon button is a circle. An optional icon leads the label, or trails it on a button that goes forward (Continue →). The icon sits in a box the label's line tall, centred on a device pixel, so an icon never changes a button's height.
 - **Alternative labels** (`alternatives`): a button that changes between a few labels (Show and Hide) holds the widest one's width whichever it says, its label centred in it, so it keeps its place and size as it flips.

@@ -180,7 +180,7 @@ Every page and every panel's body is padded by the container at its sides, so th
 - **Sides only, as Tailwind's is.** Above and below, the content keeps the spacing steps it is laid out with at its natural height: a `Page` 32 below its top and 24 above its foot, where a footer's buttons sit; a toolbar band a small control's 16 above and below; a panel its own step (the clock 20; the control center, the notifications panel and the system monitor 16).
 - **On the 4 px grid**: every padding is a spacing step and every breakpoint a multiple of 4, which `kubaos-tokens` checks.
 - **A container inside a container** doesn't pad again: a card or a list inside a page keeps its own padding (16, 8), and the page's padding is the only one around them.
-- **A panel whose body is something else keeps that thing's own padding**: one list (the power menu's rows and Kōbō's rail, 12 in so their corners are concentric with the panel's), a dialog (polkit, 32 at the top and sides, 8 under its buttons), a stack of cards (the bell's peek, 16 in, so its cards run concentric with it), the OSD's one bar.
+- **A panel whose body is something else keeps that thing's own padding**: one list (the power menu's rows and Kōbō's rail, 12 in so their corners are concentric with the panel's), a dialog (polkit, 32 at the top and sides, 16 under its buttons), a stack of cards (the bell's peek, 16 in, so its cards run concentric with it), the OSD's one bar.
 - The geometry check's `container-padding` rule holds every `Page` and `Container` to it (see "Checks").
 
 ### No wasted space
@@ -215,7 +215,7 @@ Every radius means something: what the shape is. There are five, plus full, on o
   | 8 (`space.s8`) | rows in a content box | a list well |
   | 12 (`space.s12`) | words in a small floating thing | a popover holding words, a toast |
   | 16 (`space.s16`) | content in a content box, or in a panel | a card, a shell panel |
-  | 32 (`space.s32`) | a dialog's content, top and sides; 8 under its buttons | the dialog alone |
+  | 32 (`space.s32`) | a dialog's content, top and sides; 16 under its buttons | the dialog alone |
 
   A hint, the smallest floating thing, keeps 8 by 4: at 12 a one-line hint would be 44 tall, too heavy for a name.
 - **Worked examples:**
