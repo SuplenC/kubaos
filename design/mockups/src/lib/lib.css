@@ -171,6 +171,14 @@
   cursor: pointer;
 }
 
+/* A button with a box is never narrower than its size's least width (`--least`), its content
+   centred in it; a longer label is as wide as its padding makes it. A Text button keeps its label
+   at its start, on the edge it hangs to. */
+.k-button:not([data-kind="Text"], [data-icon-only]) {
+  min-width: var(--least, 0);
+  justify-content: center;
+}
+
 /* An icon button: a circle as tall as the label button of its size, its symbol centred on a whole
    device pixel. */
 .k-button[data-icon-only] {
@@ -188,6 +196,7 @@
   inset: 0;
   box-sizing: border-box;
   display: flex;
+  justify-content: inherit;
   padding: inherit;
   border-radius: inherit;
   background: var(--hold-fill);

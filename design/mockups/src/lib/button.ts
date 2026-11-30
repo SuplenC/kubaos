@@ -43,12 +43,14 @@ export interface Metrics {
   readonly padding: string;
   /** Inside a text button, which has no edge to keep the label from. */
   readonly textPadding: string;
+  /** The least width of every kind with a box, its label centred in it. */
+  readonly least: string;
 }
 
 export const METRICS: Record<Size, Metrics> = {
-  Sm: { height: "control_sm", label: "button_small", gap: "s4", padding: "s12", textPadding: "s12" },
-  Md: { height: "control_md", label: "button", gap: "s8", padding: "s16", textPadding: "s12" },
-  Lg: { height: "control_lg", label: "button_large", gap: "s8", padding: "s20", textPadding: "s16" },
+  Sm: { height: "control_sm", label: "button_small", gap: "s4", padding: "s12", textPadding: "s12", least: "button_least_sm" },
+  Md: { height: "control_md", label: "button", gap: "s8", padding: "s16", textPadding: "s12", least: "button_least_md" },
+  Lg: { height: "control_lg", label: "button_large", gap: "s8", padding: "s20", textPadding: "s16", least: "button_least_lg" },
 };
 
 /**
@@ -303,6 +305,8 @@ export function button(options: ButtonOptions): HTMLButtonElement {
   element.style.setProperty("--height", `var(--size-${m.height})`);
   element.style.setProperty("--line", `var(--type-${m.label}-line)`);
   element.style.setProperty("--padding", `var(--space-${kind === "Text" ? m.textPadding : m.padding})`);
+  // A Text button's label stays on its edge, where it hangs, so only a box is held to a least width.
+  if (kind !== "Text") element.style.setProperty("--least", `var(--size-${m.least})`);
   const shown = "var(--shown)";
   const label = text(options.label, m.label);
   label.classList.add("k-button-label");
