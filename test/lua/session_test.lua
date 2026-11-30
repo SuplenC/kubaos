@@ -83,15 +83,15 @@ test("the startup apps start once the session is up, unless first-boot setup is 
   local with_target
   for _, cmd in ipairs(started) do
     assert(not cmd:find("bitwarden", 1, true), "a command starts Bitwarden itself: " .. cmd)
-    if cmd:find("start xdg-desktop-autostart.target", 1, true) then
+    if cmd:find("start kubaos-startup-apps.target", 1, true) then
       same(with_target, nil, "a second command starting the startup apps")
       with_target = cmd
     end
   end
-  assert(with_target, "nothing starts xdg-desktop-autostart.target")
+  assert(with_target, "nothing starts kubaos-startup-apps.target")
   local session = with_target:find("start hyprland-session.target", 1, true)
   local gate = with_target:find("kubaos/setup-done", 1, true)
-  local target = with_target:find("start xdg-desktop-autostart.target", 1, true)
+  local target = with_target:find("start kubaos-startup-apps.target", 1, true)
   assert(session and session < target, "the startup apps start before the session: " .. with_target)
   assert(gate and gate < target, "the startup apps don't wait for first-boot setup: " .. with_target)
 end)

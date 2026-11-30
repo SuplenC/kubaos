@@ -33,14 +33,15 @@ hl.on("hyprland.start", function()
   -- The startup apps: every XDG autostart entry, in ~/.config/autostart and
   -- /etc/xdg/autostart, is a unit systemd-xdg-autostart-generator writes
   -- (`app-<id>@autostart.service`, PartOf graphical-session.target), wanted by
-  -- xdg-desktop-autostart.target. Hyprland reads no autostart entries itself,
-  -- so this target is what starts them, once the session's environment is in
-  -- systemd. While KubaOS first-boot setup is pending (its user unit is
+  -- xdg-desktop-autostart.target. That target refuses a start of its own, so
+  -- kubaos-startup-apps.target (home/desktop.nix), which wants it, is what
+  -- starts them, once the session's environment is in systemd. Hyprland reads
+  -- no autostart entries itself. While KubaOS first-boot setup is pending (its user unit is
   -- installed and its marker isn't there yet), setup has the screen to itself
   -- and starts the target when it closes (crates/kubaos-kobo/src/setup).
   local startup_apps = '[ -e /usr/lib/systemd/user/kubaos-setup.service ] && '
     .. '[ ! -e "${XDG_STATE_HOME:-$HOME/.local/state}/kubaos/setup-done" ] || '
-    .. "systemctl --user --no-block start xdg-desktop-autostart.target"
+    .. "systemctl --user --no-block start kubaos-startup-apps.target"
   if POLKIT_AGENT == "hyprpolkitagent" then
     start(session_env .. "; systemctl --user start hyprpolkitagent; " .. startup_apps)
   else
