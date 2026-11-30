@@ -98,7 +98,9 @@ impl SetupBackend for Real {
     }
 
     fn start_startup_apps(&self) {
-        const TARGET: &str = "xdg-desktop-autostart.target";
+        // Not systemd's xdg-desktop-autostart.target, which refuses a start of its own: this one
+        // wants it (home/desktop.nix).
+        const TARGET: &str = "kubaos-startup-apps.target";
         let systemctl = |args: &[&str]| {
             Command::new("systemctl")
                 .arg("--user")

@@ -72,6 +72,18 @@
     After = [ "graphical-session-pre.target" ];
   };
 
+  # systemd's xdg-desktop-autostart.target refuses a start of its own
+  # (RefuseManualStart=), and comes up only when another unit wants it, so the
+  # startup apps start through this one. Hyprland's autostart
+  # (config/hypr/autostart.lua) and first-boot setup start it. It stops with
+  # the session, and systemd's then stops too (StopWhenUnneeded=).
+  systemd.user.targets.kubaos-startup-apps.Unit = {
+    Description = "KubaOS startup apps";
+    Wants = [ "xdg-desktop-autostart.target" ];
+    PartOf = [ "graphical-session.target" ];
+    After = [ "graphical-session.target" ];
+  };
+
   # The portal and the polkit agent are Wayland clients that stop with the
   # session, before Hyprland goes. Should one hang on its way out, 5 s bound
   # it, under the 10 s every user unit gets

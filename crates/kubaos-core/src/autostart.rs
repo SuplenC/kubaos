@@ -22,7 +22,8 @@
 //!
 //! # Not here
 //!
-//! - Starting them at login: `config/hypr/autostart.lua` starts `xdg-desktop-autostart.target`.
+//! - Starting them at login: `config/hypr/autostart.lua` starts `kubaos-startup-apps.target`, which
+//!   wants `xdg-desktop-autostart.target`.
 //! - Reloading systemd's units after a change: `kubaos autostart` (`crates/kubaos-cli`).
 //! - The Command menu's Actions: `crates/kotodama-kubaos`.
 
