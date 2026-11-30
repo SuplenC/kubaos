@@ -206,6 +206,12 @@ two_line = 24
 control_sm = 32
 control_md = 40
 control_lg = 48
+# The least width of a button with a box (Filled, Tonal and the burning kinds), by size: a short
+# label ("OK", "No") centred in a box that reads as a button, not a square. A Text button has no
+# box to widen and keeps its label on its edge.
+button_least_sm = 48
+button_least_md = 64
+button_least_lg = 80
 # How tall the Overview's delete slot draws what it holds, a carried or waiting window or workspace:
 # large enough to tell it at a glance. The slot keeps `space.s16` round it on all four sides, its
 # timer's bar running in the bottom margin, so it is 96 tall and as wide as what it holds makes it.

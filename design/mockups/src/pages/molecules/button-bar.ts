@@ -1,15 +1,16 @@
 // The Button bar page: `docs/design/components/button-bar.md`. The row of buttons that ends a
 // surface, holding the rules of their order, kinds and spacing in one place, and stacking where its
-// room is too narrow for one line.
+// room is too narrow for one line; set in as one box, as a dialog's is, or with its Text ends hung.
 
 import { type ButtonBarOptions, buttonBar } from "../../lib/button-bar.ts";
+import { dialog } from "../../lib/dialog.ts";
 import { shown, type Words } from "../../lib/content.ts";
 import { filling, flow, stack, within } from "../../lib/layout.ts";
 import { text } from "../../lib/text.ts";
 import { doesntApply, nonEmpty, page } from "../../site/page.ts";
 
 /** The room a dialog gives its bar: its width less its padding on both sides. */
-const DIALOG = "calc(var(--size-dialog) - 2 * var(--space-s24))";
+const DIALOG = "calc(var(--size-dialog) - 2 * var(--space-s32))";
 /** The room a panel's body gives it: the panel's width less the container's padding on both sides. */
 const PANEL = "calc(var(--size-panel) - 2 * var(--container-0-padding))";
 
@@ -30,6 +31,11 @@ const ACTION: Words = { short: "Restart", long: "Restart and install the updates
 /** `options`' bar in a room `width` wide. */
 function inRoom(options: ButtonBarOptions, width = DIALOG): HTMLElement {
   return within(width, buttonBar(options).element);
+}
+
+/** `options`' bar set in as one box, as a dialog ends with it: the box reaches past the content's edges. */
+function inDialog(options: ButtonBarOptions): HTMLElement {
+  return dialog({ title: "Restart now?", body: "Everything open closes.", ...(options.dismiss ? { dismiss: options.dismiss } : {}), actions: options.actions, landed: true }).element;
 }
 
 /** A dialog's bar that says which button was pressed, or that Esc was. */
@@ -60,6 +66,8 @@ export default page({
     { name: "Dismiss and two actions", for: "another way out, Tonal, before the Enter one", sample: () => inRoom(TWO) },
     { name: "One action alone", for: "nothing to back out of", sample: () => inRoom(ALONE) },
     { name: "Danger", for: "a Danger button naming what it destroys", sample: () => inRoom(DANGER) },
+    { name: "Inset, as a dialog's", for: "one box, every button md's padding, labels on the edges", sample: () => inDialog(ONE) },
+    { name: "Inset, one action", for: "the box reaches past the right edge alone", sample: () => inDialog(ALONE) },
   ],
   sizes: [
     { name: "md", for: "a dialog's or a page's foot", sample: () => inRoom(ONE) },
@@ -113,11 +121,14 @@ export default page({
     samples: nonEmpty([
       { name: "Dismiss and two actions", for: "gaps, and the room between Cancel and the actions", sample: () => inRoom(TWO) },
       { name: "Stacked", for: "each button full width, the gaps between", sample: () => inRoom({ ...TWO, actions: [TWO.actions[0]!, { label: ACTION.long, icon: "restart_alt" }] }, PANEL) },
+      { name: "Inset", for: "the box past the content's edges, the buttons' padding", sample: () => inDialog(TWO) },
     ]),
     measures: [
       { part: "Between buttons", token: "space-s8" },
       { part: "Text button's hang, sm and md", token: "space-s12" },
       { part: "Last action's and foot's hang", token: "space-s12" },
+      { part: "Inset box past the edges, md", token: "space-s16" },
+      { part: "Inset buttons' side padding, md", token: "space-s16" },
       { part: "Button, md", token: "size-control_md" },
       { part: "Button, sm", token: "size-control_sm" },
     ],

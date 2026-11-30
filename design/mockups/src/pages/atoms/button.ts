@@ -26,6 +26,11 @@ const HELD: readonly { readonly kind: Kind; readonly label: string; readonly ico
 ];
 
 /** The held kinds side by side, sm, live or drawn `held` of the way through their hold. */
+/** "OK" at every size, Filled at its least width, and a Text one beside each, as wide as its words. */
+function shortLabels(): HTMLElement {
+  return row("s16", "centre", ...SIZES.flatMap((size) => [button({ label: "OK", size }), button({ label: "OK", size, kind: "Text" })]));
+}
+
 function heldRow(held?: number): HTMLElement {
   return row(
     "s16",
@@ -223,7 +228,10 @@ export default page({
     lands: "Where its surface puts it: a screen's Filled, a Danger dialog's Cancel.",
   },
   measures: {
-    samples: nonEmpty(SIZES.map((size) => ({ name: size.toLowerCase(), for: SIZE_FOR[size], sample: () => sample("Filled", size) }))),
+    samples: nonEmpty([
+      ...SIZES.map((size) => ({ name: size.toLowerCase(), for: SIZE_FOR[size], sample: () => sample("Filled", size) })),
+      { name: "A short label", for: "OK at its least width; Text keeps its own", sample: shortLabels },
+    ]),
     measures: [
       { part: "Height, sm", token: "size-control_sm" },
       { part: "A held one's fill", token: "radius-control" },
@@ -239,8 +247,11 @@ export default page({
       { part: "Icon → label, md and lg", token: "space-s8" },
       { part: "Sides, sm; Text sm and md", token: "space-s12" },
       { part: "Sides, Text lg", token: "space-s16" },
-      { part: "Sides, md", token: "space-s24" },
-      { part: "Sides, lg", token: "space-s32" },
+      { part: "Sides, md", token: "space-s16" },
+      { part: "Sides, lg", token: "space-s20" },
+      { part: "Least width, sm", token: "size-button_least_sm" },
+      { part: "Least width, md", token: "size-button_least_md" },
+      { part: "Least width, lg", token: "size-button_least_lg" },
       { part: "Corner", token: "radius-control" },
       { part: "Tube, Tonal and Text", token: "focus-tube" },
       { part: "Line, filled kinds", token: "stroke-thin" },

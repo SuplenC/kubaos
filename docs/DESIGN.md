@@ -158,7 +158,7 @@ Every style names the icon that sits beside it on its line (`icon` in `[type.*]`
 | Spacing (`[space]`) | 4, 8, 12, 16, 20, 24, 32, 40, 48, 64 |
 | Radii (`[radius]`) | five roles, small 4, row 8, control 12, content 16, surface 24, and `full`; below |
 | Icon sizes (`[icon]`) | 16, 20, 24, 32, 48 |
-| Component sizes (`[size]`) | control sm 32, md 40, lg 48; row 44, two-line row 56, three-line row 72, compact row 28; menu 240; a tooltip at its widest 320; chip 24; badge 16, its dot 8; keycap 20; switch 44 × 24, knob 12 off, 16 on; slider 28, compact 24, its step dot 6, its anchor dot 10 and 8 (compact), its sticky point's hold 12; a collapsible's rail's strip 12; check 20, radio dot 8; progress 8; dialog 500; a password field alone on a screen (the disk passphrase prompt's) 320; column 560; rail 236 (Kōbō's); an app's sidebar 264, its find box 320; a canvas page's settings beside its canvas 400, from a page 1000 wide; an app's window 1120 × 720, at least 720 × 480; log 232; scrollbar 4; the shell's panel 392; the bar's band 40, its strip in the Floating and Islands layouts 36 (`bar_strip`) and the row its items sit in 28 (`bar_row`); the gap between the desktop's floating parts 4 (`gap`); the lock's wallpaper's blur once it is awake, 8; a wallpaper's thumbnail 256 × 160; an audio file's cover in the media player at its largest, 400; sparkline 48; the mockups' motion plot, from 0 to 1, 160 |
+| Component sizes (`[size]`) | control sm 32, md 40, lg 48; a boxed button's least width sm 48, md 64, lg 80; row 44, two-line row 56, three-line row 72, compact row 28; menu 240; a tooltip at its widest 320; chip 24; badge 16, its dot 8; keycap 20; switch 44 × 24, knob 12 off, 16 on; slider 28, compact 24, its step dot 6, its anchor dot 10 and 8 (compact), its sticky point's hold 12; a collapsible's rail's strip 12; check 20, radio dot 8; progress 8; dialog 500; a password field alone on a screen (the disk passphrase prompt's) 320; column 560; rail 236 (Kōbō's); an app's sidebar 264, its find box 320; a canvas page's settings beside its canvas 400, from a page 1000 wide; an app's window 1120 × 720, at least 720 × 480; log 232; scrollbar 4; the shell's panel 392; the bar's band 40, its strip in the Floating and Islands layouts 36 (`bar_strip`) and the row its items sit in 28 (`bar_row`); the gap between the desktop's floating parts 4 (`gap`); the lock's wallpaper's blur once it is awake, 8; a wallpaper's thumbnail 256 × 160; an audio file's cover in the media player at its largest, 400; sparkline 48; the mockups' motion plot, from 0 to 1, 160 |
 | Container padding (`[container]`) | 16 under 640, 24 from 640, 32 from 1024 |
 | Aspect ratios (`[aspect]`) | wallpaper 16:10, dialog 5:2 (its least height), dialog_tallest 4:5 (its most), a canvas page's canvas 50:21 (42% of its width tall) |
 
@@ -180,7 +180,7 @@ Every page and every panel's body is padded by the container at its sides, so th
 - **Sides only, as Tailwind's is.** Above and below, the content keeps the spacing steps it is laid out with at its natural height: a `Page` 32 below its top and 24 above its foot, where a footer's buttons sit; a toolbar band a small control's 16 above and below; a panel its own step (the clock 20; the control center, the notifications panel and the system monitor 16).
 - **On the 4 px grid**: every padding is a spacing step and every breakpoint a multiple of 4, which `kubaos-tokens` checks.
 - **A container inside a container** doesn't pad again: a card or a list inside a page keeps its own padding (16, 8), and the page's padding is the only one around them.
-- **A panel whose body is something else keeps that thing's own padding**: one list (the power menu's rows and Kōbō's rail, 12 in so their corners are concentric with the panel's), a dialog (polkit, 24), a stack of cards (the bell's peek, 16 in, so its cards run concentric with it), the OSD's one bar.
+- **A panel whose body is something else keeps that thing's own padding**: one list (the power menu's rows and Kōbō's rail, 12 in so their corners are concentric with the panel's), a dialog (polkit, 32 at the top and sides, 16 under its buttons), a stack of cards (the bell's peek, 16 in, so its cards run concentric with it), the OSD's one bar.
 - The geometry check's `container-padding` rule holds every `Page` and `Container` to it (see "Checks").
 
 ### No wasted space
@@ -215,7 +215,7 @@ Every radius means something: what the shape is. There are five, plus full, on o
   | 8 (`space.s8`) | rows in a content box | a list well |
   | 12 (`space.s12`) | words in a small floating thing | a popover holding words, a toast |
   | 16 (`space.s16`) | content in a content box, or in a panel | a card, a shell panel |
-  | 24 (`space.s24`) | a dialog's content | the dialog alone |
+  | 32 (`space.s32`) | a dialog's content, top and sides; 16 under its buttons | the dialog alone |
 
   A hint, the smallest floating thing, keeps 8 by 4: at 12 a one-line hint would be 44 tall, too heavy for a name.
 - **Worked examples:**

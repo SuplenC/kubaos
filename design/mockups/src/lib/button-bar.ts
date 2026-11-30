@@ -9,7 +9,13 @@
 // on the content's edge like everything above it, its tube and press fill reaching into the
 // surface's padding. Where the dismiss button hangs so, the last action hangs as far at the end, so
 // the two end boxes sit the same distance in from the surface's sides; a surface that ends with the
-// bar keeps that distance under it too (a dialog's foot, `lib/dialog.ts`).
+// bar keeps that distance under it too.
+//
+// A surface may instead set the bar in as one box (`inset`, a dialog's, `lib/dialog.ts`): every
+// button in it takes the bar's button padding (`space.s16` at md), a Text one too, and the box
+// reaches that far past the content's edges, so both end labels' outer ends are on them. The
+// surface keeps its content padding less the button padding under the box, so the box sits as far
+// from its foot as from its sides. Nothing hangs in such a bar, one line or stacked.
 //
 // Where its buttons don't fit on one line, they stack `space.s8` apart, each the bar's full width,
 // the one Enter presses on top and the dismiss button at the bottom.
@@ -37,6 +43,12 @@ export interface ButtonBarOptions {
   readonly tone?: Tone;
   /** `Sm` where its surface's controls are small; regular otherwise. */
   readonly size?: Extract<Size, "Sm" | "Md">;
+  /**
+   * Set in as one box: every button takes the bar's button padding, a Text one too, and the box
+   * reaches that far past the content's edges, so the end labels' outer ends are on them. Unset, a
+   * Text button at an end hangs its own padding instead.
+   */
+  readonly inset?: boolean;
 }
 
 export interface ButtonBar {
@@ -67,11 +79,18 @@ export function buttonBar(options: ButtonBarOptions): ButtonBar {
   );
   const spacer = probe(document.createElement("span"), { role: "spacer", fill: true });
   spacer.className = "k-fill";
-  const line = hangs(row("s8", "centre", ...(dismiss ? [dismiss] : []), spacer, ...actions));
+  const inset = options.inset ?? false;
+  const buttonPadding = `var(--space-${METRICS[size].padding})`;
+  if (inset) for (const each of [dismiss, ...actions]) each?.style.setProperty("--padding", buttonPadding);
+  const buttons = row("s8", "centre", ...(dismiss ? [dismiss] : []), spacer, ...actions);
+  const line = inset ? buttons : hangs(buttons);
   const bar = document.createElement("span");
   bar.className = "k-button-bar";
   // How far a Text button at its start hangs, which the last action matches at its end.
   bar.style.setProperty("--text-padding", `var(--space-${METRICS[size].textPadding})`);
+  bar.toggleAttribute("data-inset", inset);
+  // How far an inset bar's box reaches past the content's edges.
+  bar.style.setProperty("--button-padding", buttonPadding);
   bar.append(line);
   stackWhenCramped(bar, line);
   return { element: bar, dismiss, actions };

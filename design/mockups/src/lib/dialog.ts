@@ -1,15 +1,16 @@
 // A question over a dimmed screen: `kubaos-ui`'s `dialog::dialog`, `dialog::prompt` and
 // `dialog::scrim`, `KubaOS.Components`' `Dialog` and `Scrim` (`docs/design/components/dialog.md`).
 //
-// The dialog is `size.dialog` wide, `space.s24` inside on every side, at the content radius, on the
-// shell's glass (`lib/glass.ts`), the ladder's step 3 (`lib/elevation.ts`). Everything in it starts on that one content edge: a
-// 24 symbol (`heading`'s) beside a `heading` title on one row, the `body` `space.s12` under them,
-// what it lists or asks for (a labelled field) `space.s16` under the body, each across the whole
-// width, and its button bar (`lib/button-bar.ts`) `space.s24` under the last, Cancel's label on
-// the edge and the last button's box as far past the right one as Cancel's is past the left, and
-// the dialog's padding under that bar `space.s12`, so its boxes sit alike on three sides. A
-// Danger dialog shows the warning sign in `error` with an edge of `error`, and its action is a
-// Danger button.
+// The dialog is `size.dialog` wide, `space.s32` inside at the top and sides, at the content
+// radius, on the shell's glass (`lib/glass.ts`), the ladder's step 3 (`lib/elevation.ts`).
+// Everything in it starts on that one content edge: a 24 symbol (`heading`'s) beside a `heading`
+// title on one row, the `body` `space.s12` under them, what it lists or asks for (a labelled field)
+// `space.s16` under the body, each across the whole width, and its button bar (`lib/button-bar.ts`)
+// `space.s24` under the last, set in as one box (`inset`): every button in it takes a regular
+// button's padding, and the box reaches that far into the dialog's padding, so both end labels'
+// outer ends are on the content's edges. The dialog's padding under the bar is `space.s32` less
+// that padding, so the bar's box is as far from the foot as from the sides. A Danger dialog shows the warning sign in `error`
+// with an edge of `error`, and its action is a Danger button.
 //
 // Its kind is what it tells, by its symbol in that kind's fixed role: Info (a question, or news)
 // `info` in `primary`, Warning the warning sign in `warning`, Error `error` in `error`. An Error
@@ -38,7 +39,7 @@
 // the arrows, the page keys, Home and End scroll a middle too tall to show whole; Esc is its
 // dismiss button; closing gives the keyboard back to what opened it.
 
-import { iconInLine } from "./button.ts";
+import { iconInLine, METRICS } from "./button.ts";
 import { type Action, buttonBar, type Tone } from "./button-bar.ts";
 import { glass } from "./glass.ts";
 import { iconTile } from "./icon-tile.ts";
@@ -125,6 +126,8 @@ export function dialog(options: DialogOptions): Dialog {
   surface.setAttribute("role", danger ? "alertdialog" : "dialog");
   surface.setAttribute("aria-modal", "true");
   surface.toggleAttribute("data-danger", danger);
+  // The padding under its buttons is its side padding less a regular button's own.
+  surface.style.setProperty("--action-padding", `var(--space-${METRICS.Md.padding})`);
   const kind = KIND_SYMBOLS[options.kind ?? "Info"];
   const symbol = danger
     ? iconInLine("warning", "heading", "var(--color-error)")
@@ -157,7 +160,7 @@ export function dialog(options: DialogOptions): Dialog {
   const head = row("s12", "start", symbol, filling(wrapped(options.title, "heading")));
   const answered = options.dismiss !== undefined || options.actions.length > 0;
   const bar = answered
-    ? buttonBar({ ...(options.dismiss ? { dismiss: options.dismiss } : {}), actions: options.actions, tone: options.tone ?? "Normal" })
+    ? buttonBar({ ...(options.dismiss ? { dismiss: options.dismiss } : {}), actions: options.actions, tone: options.tone ?? "Normal", inset: true })
     : undefined;
   const dismiss = bar?.dismiss ?? null;
   const actions = bar?.actions ?? [];
