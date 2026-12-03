@@ -222,6 +222,15 @@ step "The Apps catalog's root helper ($APPS_LINK)"
 install_apps_root
 
 # --------------------------------------------------------------------------
+# The swap that grows (kubaos-swap.service). Not tied to DO_SWITCH either.
+step "The swap that grows ($SWAP_LINK)"
+if ((DRY_RUN)) || command -v nix >/dev/null; then
+  install_swap
+else
+  warn "nix not found; the swap stays at its size until the next update"
+fi
+
+# --------------------------------------------------------------------------
 # setup_nix_gpu: home-manager's targets.genericLinux.gpu (home/desktop.nix)
 # builds a driver bundle and ships `non-nixos-gpu-setup`. Run once as root; it
 # writes /etc/tmpfiles.d/non-nixos-gpu.conf so /run/opengl-driver points at

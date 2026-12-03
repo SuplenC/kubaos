@@ -660,6 +660,48 @@ install_apps_root() {
   fi
 }
 
+# install_swap: the swap that grows (system/files/systemd/kubaos-swap.service),
+# `kubaos-swap` from KUBAOS_DIR's build of the kubaos command (`.#kubaos`),
+# pinned with SWAP_GCROOT and linked where the unit runs it as root, the unit,
+# enabled and running. A service running an older build or unit file is
+# restarted on the new one; its swap files stay on through the restart.
+# 60-nix.sh and relink.sh (every update and rollback) run it.
+SWAP_LINK=/usr/local/libexec/kubaos-swap
+SWAP_GCROOT=/nix/var/nix/gcroots/kubaos-swap
+install_swap() {
+  local out bin changed=0
+  same_content "$FILES_DIR/systemd/kubaos-swap.service" /etc/systemd/system/kubaos-swap.service || changed=1
+  install_root_file "$FILES_DIR/systemd/kubaos-swap.service" /etc/systemd/system/kubaos-swap.service 0644
+  if ((DRY_RUN)); then
+    run nix build --no-link --print-out-paths "$KUBAOS_DIR#kubaos"
+    sudo_run ln -sfn "<kubaos store path>" "$SWAP_GCROOT"
+    sudo_run ln -sfn "<kubaos store path>/bin/kubaos-swap" "$SWAP_LINK"
+  else
+    out="$(nix build --no-link --print-out-paths "$KUBAOS_DIR#kubaos")" || die "nix build .#kubaos failed"
+    bin="$out/bin/kubaos-swap"
+    [[ -x "$bin" ]] || die "no kubaos-swap in $out"
+    if [[ "$(readlink "$SWAP_GCROOT" 2>/dev/null)" == "$out" && "$(readlink "$SWAP_LINK" 2>/dev/null)" == "$bin" ]]; then
+      ok "$SWAP_LINK -> $bin"
+    else
+      # GC root first, so the store path can't be collected while the link points at it.
+      sudo_run ln -sfn "$out" "$SWAP_GCROOT"
+      sudo_run install -d -m 0755 "$(dirname "$SWAP_LINK")"
+      sudo_run ln -sfn "$bin" "$SWAP_LINK"
+      changed=1
+    fi
+  fi
+  if ((changed)) && has_systemd; then
+    sudo_run systemctl daemon-reload
+  fi
+  boot_unit kubaos-swap.service enable
+  ((!IMAGE_BUILD)) && has_systemd && ! in_container || return 0
+  if ((changed)); then
+    sudo_run systemctl restart kubaos-swap.service
+  elif ! systemctl is-active --quiet kubaos-swap.service; then
+    sudo_run systemctl start kubaos-swap.service
+  fi
+}
+
 # install_scx: the CPU scheduler the power stops can run (crates/kubaos-power,
 # `scheduler = "lavd"` in power.toml). scx_lavd from KUBAOS_DIR's curated set
 # (`.#scx-lavd`, home/curated.nix), pinned with SCX_GCROOT and linked where

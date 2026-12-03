@@ -1550,6 +1550,17 @@ icon = "alarm-symbolic"
 keywords = ["stopwatch", "lap", "timer", "clock"]
 run = ["qs", "ipc", "call", "clock", "stopwatch"]
 
+# The swap that grows (kubaos-swap.service, crates/kubaos-core/src/swap.rs):
+# how much is used, which files hold it and how far it can still grow.
+
+[extensions.kubaos.actions.swap-status]
+title = "Swap"
+subtitle = "How much is used, the files that hold it, and how far it grows before the disk's reserve"
+icon = "drive-harddisk"
+keywords = ["swap", "swapfile", "memory", "ram", "zswap", "out of memory", "oom"]
+run = ["kubaos", "swap"]
+terminal = true
+
 # The system monitor (crates/kubaos-sysmon, config/quickshell/modules/sysmon/).
 # `cpu`, `ram` and `battery` get an answer in the top row, and `kill chrome`
 # lists the processes to end or kill, from the Extension itself. The settings

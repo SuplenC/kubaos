@@ -1,0 +1,41 @@
+# KubaOS: installed to /etc/systemd/system, enabled and started by install_swap
+# (system/lib.sh), which every update and rollback runs (system/relink.sh).
+#
+# The swap that grows: kubaos-swap adds swap files under /swap/grown/ (the
+# @swap subvolume, beside the installer's /swap/swapfile) before the swap runs
+# out, and gives them back once they sit empty, always leaving a twentieth of
+# the disk, at least 16 GiB, free. kubaos_core::swap (crates/kubaos-core/src/swap.rs)
+# has the rules; `kubaos swap` says where the swap stands.
+#
+# The files stay on when the service stops or restarts, and the next run takes
+# them as its own. A crash leaves the swap as large as it was, and the unit
+# starts the service again.
+[Unit]
+Description=KubaOS swap that grows before it runs out
+After=local-fs.target swap.target
+ConditionPathIsDirectory=/swap
+ConditionFileIsExecutable=/usr/local/libexec/kubaos-swap
+
+[Service]
+Type=simple
+ExecStart=/usr/local/libexec/kubaos-swap serve
+Restart=always
+RestartSec=5
+# HAZARD: never let the OOM killer pick it. Under memory pressure it is what
+# adds the swap that relieves it, and a kill then leaves the machine with no
+# room just when it needs it most.
+OOMScoreAdjust=-1000
+# Its own pages stay in RAM under the pressure it relieves, so its read a
+# second never waits on the swap it reads about.
+MemoryMin=32M
+# The few writes it makes go to the @swap subvolume; the rest of the machine is
+# read-only to it.
+ProtectSystem=strict
+ReadWritePaths=/swap
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

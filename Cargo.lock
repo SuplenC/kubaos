@@ -2205,6 +2205,7 @@ dependencies = [
  "kubaos-cursor",
  "kubaos-git",
  "kubaos-user-layer",
+ "log",
  "rustix 1.1.6",
  "serde",
  "serde_json",

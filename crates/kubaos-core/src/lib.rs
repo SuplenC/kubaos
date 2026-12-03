@@ -23,6 +23,7 @@ mod started;
 pub mod state;
 pub mod step;
 pub mod suites;
+pub mod swap;
 pub mod switch;
 pub mod unfree;
 pub mod update;

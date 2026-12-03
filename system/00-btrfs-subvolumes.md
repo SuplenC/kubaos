@@ -146,8 +146,10 @@ rm -f /mnt/top/@/swap.img                  # the installer's swapfile, if any (i
 btrfs filesystem mkswapfile --size 8g /mnt/top/@swap/swapfile
 ```
 
-8 GB is enough with 64 GB RAM and no hibernation. `mkswapfile` sets the
-no-copy-on-write attribute that Btrfs swapfiles need.
+This file is the floor: `kubaos-swap.service` adds more files under
+`/swap/grown/` as the swap fills, and gives them back once they sit empty
+(`docs/CONTRACTS.md`, "Swap"). `mkswapfile` sets the no-copy-on-write
+attribute that Btrfs swapfiles need.
 
 ## 7. Write the new fstab inside `@`
 
