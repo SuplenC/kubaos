@@ -148,7 +148,8 @@ btrfs filesystem mkswapfile --size 8g /mnt/top/@swap/swapfile
 
 This file is the floor: `kubaos-swap.service` adds more files under
 `/swap/grown/` as the swap fills, and gives them back once they sit empty
-(`docs/CONTRACTS.md`, "Swap"). `mkswapfile` sets the no-copy-on-write
+(`docs/CONTRACTS.md`, "Swap"). Its fstab line (step 7) gives it `pri=32767`,
+the highest priority, so it fills before any of them. `mkswapfile` sets the no-copy-on-write
 attribute that Btrfs swapfiles need.
 
 ## 7. Write the new fstab inside `@`
@@ -172,7 +173,7 @@ UUID=<UUID>  /var/cache       btrfs  noatime,compress=zstd:1,subvol=@cache      
 UUID=<UUID>  /nix             btrfs  noatime,compress=zstd:1,subvol=@nix        0 0
 UUID=<UUID>  /var/lib/docker  btrfs  noatime,compress=zstd:1,subvol=@docker     0 0
 UUID=<UUID>  /swap            btrfs  noatime,subvol=@swap                        0 0
-/swap/swapfile  none  swap  defaults  0 0
+/swap/swapfile  none  swap  defaults,pri=32767  0 0
 ```
 
 Use names (`subvol=@`), not ids: names survive replacing `@` during a rollback.

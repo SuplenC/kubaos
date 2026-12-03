@@ -660,16 +660,56 @@ install_apps_root() {
   fi
 }
 
+# FLOOR_SWAP_PRIORITY: the installer's swap file's priority in /etc/fstab, the
+# highest swapon takes, so it fills before every file kubaos-swap adds
+# (kubaos_core::swap::FLOOR_PRIORITY, and the line
+# kubaos_core::engine::files::fstab writes).
+FLOOR_SWAP_PRIORITY=32767
+
+# floor_swap_priority: gives /etc/fstab's /swap/swapfile line
+# pri=$FLOOR_SWAP_PRIORITY, in place of any priority it has, after a copy of
+# the file to /var/backups/kubaos as kubaos_backup (migrations/lib.sh) makes.
+# A line that has it already, or no such line, leaves the file alone. The
+# kernel reads the priority when it swaps the file on, so it takes effect at
+# the next boot: swapping the floor off and on again here would read all it
+# holds back into RAM.
+floor_swap_priority() {
+  local fstab=/etc/fstab tmp backup
+  [[ -f "$fstab" ]] || return 0
+  tmp="$(mktemp)"
+  awk -v pri="pri=$FLOOR_SWAP_PRIORITY" '
+    $1 == "/swap/swapfile" && $3 == "swap" && $4 !~ ("(^|,)" pri "(,|$)") {
+      n = split($4, opts, ",")
+      keep = ""
+      for (i = 1; i <= n; i++) if (opts[i] !~ /^pri=/) keep = keep opts[i] ","
+      print $1 "  " $2 "  " $3 "  " keep pri "  " ($5 == "" ? 0 : $5) " " ($6 == "" ? 0 : $6)
+      next
+    }
+    { print }' "$fstab" >"$tmp"
+  if cmp -s "$tmp" "$fstab"; then
+    ok "$fstab gives /swap/swapfile pri=$FLOOR_SWAP_PRIORITY"
+    rm -f "$tmp"
+    return 0
+  fi
+  backup="/var/backups/kubaos/$(date +%Y%m%d-%H%M%S)$fstab"
+  sudo_run install -D -m 0644 "$fstab" "$backup"
+  write_root_file "$fstab" 0644 <"$tmp"
+  rm -f "$tmp"
+  info "/swap/swapfile gets priority $FLOOR_SWAP_PRIORITY at the next boot"
+}
+
 # install_swap: the swap that grows (system/files/systemd/kubaos-swap.service),
 # `kubaos-swap` from KUBAOS_DIR's build of the kubaos command (`.#kubaos`),
 # pinned with SWAP_GCROOT and linked where the unit runs it as root, the unit,
-# enabled and running. A service running an older build or unit file is
+# enabled and running, and the floor's priority in /etc/fstab
+# (floor_swap_priority). A service running an older build or unit file is
 # restarted on the new one; its swap files stay on through the restart.
 # 60-nix.sh and relink.sh (every update and rollback) run it.
 SWAP_LINK=/usr/local/libexec/kubaos-swap
 SWAP_GCROOT=/nix/var/nix/gcroots/kubaos-swap
 install_swap() {
   local out bin changed=0
+  floor_swap_priority
   same_content "$FILES_DIR/systemd/kubaos-swap.service" /etc/systemd/system/kubaos-swap.service || changed=1
   install_root_file "$FILES_DIR/systemd/kubaos-swap.service" /etc/systemd/system/kubaos-swap.service 0644
   if ((DRY_RUN)); then

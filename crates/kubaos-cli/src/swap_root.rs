@@ -4,12 +4,14 @@
 //!   kubaos-swap --help
 //!
 //! `serve` runs as root under `kubaos-swap.service` until it is stopped. It logs each file it
-//! adds or gives back, and why it couldn't, to the journal. It exits 1 when `/proc/meminfo` or
-//! `/proc/swaps` can't be read, and the unit starts it again; 2 is a usage error.
+//! prepares, adds, drops or gives back, and why it couldn't, to the journal. It exits 1 when
+//! `/proc/meminfo` or `/proc/swaps` can't be read, and the unit starts it again; 2 is a usage
+//! error. A stale file it can't remove at the start is logged and left.
 //!
 //! # Owns
 //!
-//! - The service's loop: when it reads what, how long it waits after a failure, and its log.
+//! - The service's loop: when it reads what, the spare it keeps, how long it waits after a failure,
+//!   and its log.
 //!
 //! # Not here
 //!
@@ -17,15 +19,17 @@
 
 use std::io;
 use std::io::Write;
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::thread;
 use std::time::Instant;
 
 use kubaos_core::swap;
+use kubaos_core::swap::FileError;
 use kubaos_core::swap::GIB;
-use kubaos_core::swap::Glance;
 use kubaos_core::swap::Machine;
-use kubaos_core::swap::ReadError;
+use kubaos_core::swap::Moment;
+use kubaos_core::swap::Move;
 use kubaos_core::update::event::chain;
 
 fn main() -> ExitCode {
@@ -60,78 +64,94 @@ fn say_usage(out: &mut dyn io::Write) {
 /// The service's state between two reads.
 struct Service {
     machine: Machine,
-    /// When the service last added or gave back a file, or started.
+    /// When the service last swapped a file on or gave one back, or started.
     changed: Instant,
-    /// When a file the service couldn't add may be tried again.
+    /// The file made ahead of time and not swapped on yet.
+    spare: Option<PathBuf>,
+    /// When the free swap was last below `swap::PREPARE_BELOW`, or the spare was made.
+    spare_wanted: Instant,
+    /// When a file the service couldn't make or swap on may be tried again.
     retry: Option<Instant>,
     /// Whether any active file is the service's, so a quiet swap with none never reads
     /// `/proc/swaps`.
     grown: bool,
-    /// Whether the log already says the disk has no room, so it says it once a run of tries.
+    /// Whether the log already says the swap can't grow further, so it says it once a run of tries.
     said_full: bool,
 }
 
 impl Service {
-    /// Removes the files a past boot left and takes the active ones as its own.
-    fn start(machine: Machine) -> Result<Self, ReadError> {
-        for path in machine.clear_stale()? {
-            log::info!("removed {}, which a past boot left", path.display());
+    /// Removes the files a past run left and takes the active ones as its own.
+    fn start(machine: Machine) -> Result<Self, FileError> {
+        for cleared in machine.clear_stale() {
+            match cleared {
+                Ok(path) => log::info!("removed {}, which a past run left", path.display()),
+                Err(e) => log::warn!("a stale swap file stays: {}", chain(&e)),
+            }
         }
         let grown = machine.grown()?;
         for area in &grown {
-            log::info!("{} is on, {} GiB", area.path.display(), area.size / GIB);
+            log::info!(
+                "{} is on, {} GiB at priority {}",
+                area.path.display(),
+                area.size / GIB,
+                area.priority
+            );
         }
+        let now = Instant::now();
         Ok(Self {
             machine,
-            changed: Instant::now(),
+            changed: now,
+            spare: None,
+            spare_wanted: now,
             retry: None,
             grown: !grown.is_empty(),
             said_full: false,
         })
     }
 
-    fn serve(mut self) -> Result<(), ReadError> {
+    fn serve(mut self) -> Result<(), FileError> {
         let mut wait = swap::SHORTEST_WAIT;
         loop {
             thread::sleep(wait);
-            let glance = swap::glance();
+            let swap_free = swap::swap_free();
             let now = Instant::now();
-            if swap::wants_more(glance) {
-                if self.retry.is_none_or(|at| now >= at) {
-                    self.grow(glance, now)?;
-                }
-            } else if self.grown && now - self.changed >= swap::QUIET {
-                self.give_back(glance, now)?;
+            if swap_free < swap::PREPARE_BELOW {
+                self.spare_wanted = now;
             }
-            wait = swap::wait(glance);
+            let moment = Moment {
+                swap_free,
+                spare: self.spare.is_some(),
+                grown: self.grown,
+                since_change: now - self.changed,
+                since_spare_wanted: now - self.spare_wanted,
+            };
+            let may_try = self.retry.is_none_or(|at| now >= at);
+            match swap::next_move(moment) {
+                // A spare on the disk is swapped on whatever failed before it.
+                Move::Grow if may_try || self.spare.is_some() => self.grow(swap_free, now)?,
+                Move::Prepare if may_try => self.prepare(now)?,
+                Move::DropSpare => self.drop_spare(now),
+                Move::TryGiveBack => self.give_back(now)?,
+                Move::Grow | Move::Prepare | Move::Rest => {}
+            }
+            wait = swap::wait(swap_free);
         }
     }
 
-    fn grow(&mut self, glance: Glance, now: Instant) -> Result<(), ReadError> {
+    /// Swaps the spare on, or makes a file and swaps it on when there is no spare.
+    fn grow(&mut self, swap_free: u64, now: Instant) -> Result<(), FileError> {
         let grown = self.machine.grown()?;
-        if grown.len() >= swap::MAX_FILES {
-            self.wait_full(now, "kubaos-swap has added as many files as it may");
-            return Ok(());
-        }
-        let size = match self.machine.disk() {
-            Ok(disk) => swap::next_size(glance, grown.iter().map(|area| area.size).sum(), disk),
-            Err(e) => {
-                log::error!("the swap can't grow: {}", chain(&e));
-                self.retry = Some(now + swap::RETRY);
-                return Ok(());
-            }
-        };
-        let Some(size) = size else {
-            self.wait_full(now, "the disk has no room beyond its reserve");
+        let spare = self.spare.take();
+        let Some(path) = spare.or_else(|| self.make(grown.iter().map(|area| area.size).sum(), grown.len(), now)) else {
             return Ok(());
         };
-        match self.machine.add(size) {
-            Ok(path) => {
+        let priority = swap::next_priority(&grown);
+        match self.machine.swap_on(&path, priority) {
+            Ok(()) => {
                 log::info!(
-                    "added {}, {} GiB: {} GiB of swap free",
+                    "swapped on {} at priority {priority}: {} GiB of swap was free",
                     path.display(),
-                    size / GIB,
-                    glance.swap_free / GIB
+                    swap_free / GIB
                 );
                 self.changed = now;
                 self.retry = None;
@@ -146,6 +166,49 @@ impl Service {
         Ok(())
     }
 
+    /// Makes the spare, which the next grow swaps on.
+    fn prepare(&mut self, now: Instant) -> Result<(), FileError> {
+        let grown = self.machine.grown()?;
+        if let Some(path) = self.make(grown.iter().map(|area| area.size).sum(), grown.len(), now) {
+            log::info!("made {} ahead of time", path.display());
+            self.spare = Some(path);
+            self.spare_wanted = now;
+        }
+        Ok(())
+    }
+
+    /// Makes a file as large as `swap::next_size` allows after `grown_size` in `grown_count`
+    /// files, when the count, the disk and btrfs allow it.
+    fn make(&mut self, grown_size: u64, grown_count: usize, now: Instant) -> Option<PathBuf> {
+        if grown_count + usize::from(self.spare.is_some()) >= swap::MAX_FILES {
+            self.wait_full(now, "kubaos-swap has made as many files as it may");
+            return None;
+        }
+        let disk = match self.machine.disk() {
+            Ok(disk) => disk,
+            Err(e) => {
+                log::error!("the swap can't grow: reading the disk's free space: {}", chain(&e));
+                self.retry = Some(now + swap::RETRY);
+                return None;
+            }
+        };
+        let Some(size) = swap::next_size(grown_size, disk) else {
+            self.wait_full(now, "the disk has no room beyond its reserve");
+            return None;
+        };
+        match self.machine.make(size) {
+            Ok(path) => {
+                log::info!("made {}, {} GiB", path.display(), size / GIB);
+                Some(path)
+            }
+            Err(e) => {
+                log::error!("the swap can't grow: {}", chain(&e));
+                self.retry = Some(now + swap::RETRY);
+                None
+            }
+        }
+    }
+
     fn wait_full(&mut self, now: Instant, why: &str) {
         if !self.said_full {
             log::warn!("the swap stays at its size: {why}");
@@ -154,11 +217,22 @@ impl Service {
         self.retry = Some(now + swap::RETRY);
     }
 
-    fn give_back(&mut self, glance: Glance, now: Instant) -> Result<(), ReadError> {
-        // The swap left without a file keeps twice the headroom free only if it has that now.
-        if glance.swap_free < 2 * swap::headroom(glance.ram) {
-            return Ok(());
+    fn drop_spare(&mut self, now: Instant) {
+        let Some(path) = self.spare.take() else {
+            return;
+        };
+        match self.machine.remove(&path) {
+            Ok(()) => log::info!("removed {}, which the swap no longer needs", path.display()),
+            Err(e) => {
+                log::error!("{} stays: {}", path.display(), chain(&e));
+                // Kept as the spare it still is, and tried again after another quiet spell.
+                self.spare = Some(path);
+                self.spare_wanted = now;
+            }
         }
+    }
+
+    fn give_back(&mut self, now: Instant) -> Result<(), FileError> {
         let memory = self.machine.memory()?;
         let grown = self.machine.grown()?;
         self.grown = !grown.is_empty();
