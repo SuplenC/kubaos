@@ -55,7 +55,7 @@ pub fn fstab(u: &FsUuids, swapfile: bool) -> String {
     let _ = writeln!(s, "UUID={}  /boot  ext4  defaults  0 2", u.boot);
     let _ = writeln!(s, "UUID={}  /boot/efi  vfat  umask=0077  0 1", u.esp);
     if swapfile {
-        s.push_str("/swap/swapfile  none  swap  defaults  0 0\n");
+        s.push_str("/swap/swapfile  none  swap  defaults,pri=32767  0 0\n");
     }
     s
 }
@@ -338,7 +338,7 @@ mod tests {
                 "UUID=11111111-2222-3333-4444-555555555555  /swap  btrfs  noatime,subvol=@swap  0 0",
                 "UUID=66666666-7777-8888-9999-000000000000  /boot  ext4  defaults  0 2",
                 "UUID=ABCD-1234  /boot/efi  vfat  umask=0077  0 1",
-                "/swap/swapfile  none  swap  defaults  0 0",
+                "/swap/swapfile  none  swap  defaults,pri=32767  0 0",
             ]
         );
         assert!(!fstab(&uuids(), false).contains("swapfile"));

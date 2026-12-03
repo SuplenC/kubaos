@@ -14,6 +14,12 @@ path = "src/main.rs"
 name = "kubaos-apps"
 path = "src/apps_root.rs"
 
+# The service that grows the swap, which root runs (`kubaos-swap.service`): one small loop over
+# kubaos-core's swap module.
+[[bin]]
+name = "kubaos-swap"
+path = "src/swap_root.rs"
+
 [features]
 # The test Suite, for the test harness (test/run builds the CLI with it).
 test-suite = ["kubaos-core/test-suite"]
@@ -28,6 +34,8 @@ serde_json.workspace = true
 toml.workspace = true
 clap = { version = "4", features = ["derive"] }
 # `termios` for the terminal's width, which the update's live view cuts its lines to.
+# The swap service's log, on stderr, which the journal keeps with each line's priority.
+log = "0.4"
 rustix = { version = "1", features = ["process", "fs", "termios"] }
 signal-hook = "0.3"
 thiserror.workspace = true

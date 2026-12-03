@@ -74,6 +74,7 @@ sysctl.d/60-kubaos-inotify.conf                         install_inotify_limits
 
 systemd/docker.service.d/kubaos-stop.conf               docker_on_demand
 systemd/kubaos-scx.service                              update
+systemd/kubaos-swap.service                             update
 systemd/kubaos-shutdown-splash.service                  install_shutdown_splash
 systemd/plymouth-shutdown.d/kubaos-after-session.conf   install_shutdown_splash
 systemd/polkit-agent-helper@.service.d/u2f.conf         system/70-bitwarden.sh

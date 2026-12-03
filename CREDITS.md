@@ -319,7 +319,7 @@ What the workspace's crates depend on directly.
 | `ort` | ONNX Runtime from Rust, for the depth models | pyke.io and Nicolas Bigaouette | MIT OR Apache-2.0 | [github.com/pykeio/ort](https://github.com/pykeio/ort) |
 | `png` | Writes the specimen's screenshots | The image-rs Developers | MIT OR Apache-2.0 | [github.com/image-rs/image-png](https://github.com/image-rs/image-png) |
 | `resvg` | Renders Bibata's SVG cursors in the wallpaper's colour | The Resvg Authors | Apache-2.0 OR MIT | [github.com/linebender/resvg](https://github.com/linebender/resvg) |
-| `rustix` | System calls without `unsafe`: priorities, terminals, files | Dan Gohman and Jakub Konka | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [github.com/bytecodealliance/rustix](https://github.com/bytecodealliance/rustix) |
+| `rustix` | System calls without `unsafe`: priorities, terminals, files, the swap's counters | Dan Gohman and Jakub Konka | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [github.com/bytecodealliance/rustix](https://github.com/bytecodealliance/rustix) |
 | `serde` | Reads and writes every settings and state file | Erick Tryzelaar and David Tolnay | MIT OR Apache-2.0 | [github.com/serde-rs/serde](https://github.com/serde-rs/serde) |
 | `serde_json` | JSON for the engine's events, the CLI and the geometry dumps | Erick Tryzelaar and David Tolnay | MIT OR Apache-2.0 | [github.com/serde-rs/json](https://github.com/serde-rs/json) |
 | `sha2` | Checks pinned downloads' sha256 in `kubaos-apps-verify` | RustCrypto Developers | MIT OR Apache-2.0 | [github.com/RustCrypto/hashes](https://github.com/RustCrypto/hashes) |

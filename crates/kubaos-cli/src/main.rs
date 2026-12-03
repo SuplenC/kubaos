@@ -53,6 +53,7 @@ mod power;
 mod proxy;
 mod setup;
 mod suite;
+mod swap;
 mod update;
 
 #[derive(Parser)]
@@ -162,6 +163,8 @@ enum Cmd {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<String>,
     },
+    /// The swap: how much is used, which files hold it and how far it can still grow.
+    Swap,
 }
 
 /// How a command prints its events: JSON lines for a front end to parse, or text for a human.
@@ -205,5 +208,6 @@ fn main() -> ExitCode {
         Cmd::Keyboard { cmd } => keyboard::main(cmd),
         Cmd::Power { args } => power::main(&args),
         Cmd::Proxy { args } => proxy::main(&args),
+        Cmd::Swap => swap::main(),
     }
 }

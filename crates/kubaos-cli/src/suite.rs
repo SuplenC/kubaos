@@ -598,7 +598,7 @@ fn size(cache: &CacheUse) -> String {
 }
 
 /// `bytes` in the largest binary unit that keeps it at 1 or more: "512 B", "1.5 MiB".
-fn human_bytes(bytes: u64) -> String {
+pub(crate) fn human_bytes(bytes: u64) -> String {
     const UNITS: [&str; 4] = ["KiB", "MiB", "GiB", "TiB"];
     if bytes < 1024 {
         return format!("{bytes} B");
