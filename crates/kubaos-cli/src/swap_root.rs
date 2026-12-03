@@ -4,8 +4,8 @@
 //!   kubaos-swap --help
 //!
 //! `serve` runs as root under `kubaos-swap.service` until it is stopped. It logs each file it
-//! adds or gives back, and why it couldn't, to the journal. It exits 1 when the memory can't be
-//! read, and the unit starts it again; 2 is a usage error.
+//! adds or gives back, and why it couldn't, to the journal. It exits 1 when `/proc/meminfo` or
+//! `/proc/swaps` can't be read, and the unit starts it again; 2 is a usage error.
 //!
 //! # Owns
 //!
@@ -23,8 +23,8 @@ use std::time::Instant;
 
 use kubaos_core::swap;
 use kubaos_core::swap::GIB;
+use kubaos_core::swap::Glance;
 use kubaos_core::swap::Machine;
-use kubaos_core::swap::Memory;
 use kubaos_core::swap::ReadError;
 use kubaos_core::update::event::chain;
 
@@ -91,28 +91,30 @@ impl Service {
     }
 
     fn serve(mut self) -> Result<(), ReadError> {
+        let mut wait = swap::SHORTEST_WAIT;
         loop {
-            thread::sleep(swap::TICK);
-            let memory = self.machine.memory()?;
+            thread::sleep(wait);
+            let glance = swap::glance();
             let now = Instant::now();
-            if swap::wants_more(memory) {
+            if swap::wants_more(glance) {
                 if self.retry.is_none_or(|at| now >= at) {
-                    self.grow(memory, now)?;
+                    self.grow(glance, now)?;
                 }
             } else if self.grown && now - self.changed >= swap::QUIET {
-                self.give_back(memory, now)?;
+                self.give_back(glance, now)?;
             }
+            wait = swap::wait(glance);
         }
     }
 
-    fn grow(&mut self, memory: Memory, now: Instant) -> Result<(), ReadError> {
+    fn grow(&mut self, glance: Glance, now: Instant) -> Result<(), ReadError> {
         let grown = self.machine.grown()?;
         if grown.len() >= swap::MAX_FILES {
             self.wait_full(now, "kubaos-swap has added as many files as it may");
             return Ok(());
         }
         let size = match self.machine.disk() {
-            Ok(disk) => swap::next_size(memory, grown.iter().map(|area| area.size).sum(), disk),
+            Ok(disk) => swap::next_size(glance, grown.iter().map(|area| area.size).sum(), disk),
             Err(e) => {
                 log::error!("the swap can't grow: {}", chain(&e));
                 self.retry = Some(now + swap::RETRY);
@@ -129,7 +131,7 @@ impl Service {
                     "added {}, {} GiB: {} GiB of swap free",
                     path.display(),
                     size / GIB,
-                    memory.swap_free / GIB
+                    glance.swap_free / GIB
                 );
                 self.changed = now;
                 self.retry = None;
@@ -152,11 +154,12 @@ impl Service {
         self.retry = Some(now + swap::RETRY);
     }
 
-    fn give_back(&mut self, memory: Memory, now: Instant) -> Result<(), ReadError> {
+    fn give_back(&mut self, glance: Glance, now: Instant) -> Result<(), ReadError> {
         // The swap left without a file keeps twice the headroom free only if it has that now.
-        if memory.swap_free < 2 * swap::headroom(memory.ram) {
+        if glance.swap_free < 2 * swap::headroom(glance.ram) {
             return Ok(());
         }
+        let memory = self.machine.memory()?;
         let grown = self.machine.grown()?;
         self.grown = !grown.is_empty();
         let Some(area) = swap::to_give_back(memory, &grown) else {

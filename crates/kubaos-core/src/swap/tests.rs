@@ -45,31 +45,54 @@ fn the_reserve_is_a_twentieth_of_the_disk_and_never_under_16_gib() {
 
 #[test]
 fn the_swap_grows_once_less_than_the_headroom_is_free() {
-    assert!(!wants_more(memory(8 * GIB, 8 * GIB)));
-    assert!(wants_more(memory(8 * GIB, 8 * GIB - 1)));
-    assert!(wants_more(memory(0, 0)));
+    assert!(!wants_more(memory(8 * GIB, 8 * GIB).glance()));
+    assert!(wants_more(memory(8 * GIB, 8 * GIB - 1).glance()));
+    assert!(wants_more(memory(0, 0).glance()));
+}
+
+#[test]
+fn a_swap_at_its_headroom_is_read_again_in_a_second() {
+    assert_eq!(wait(memory(8 * GIB, 8 * GIB).glance()), SHORTEST_WAIT);
+    assert_eq!(wait(memory(8 * GIB, 0).glance()), SHORTEST_WAIT);
+}
+
+#[test]
+fn the_wait_is_the_time_the_fastest_fill_takes_to_use_half_the_swap_beyond_the_headroom() {
+    assert_eq!(wait(memory(24 * GIB, 16 * GIB).glance()), Duration::from_secs(2));
+    assert_eq!(wait(memory(32 * GIB, 24 * GIB).glance()), Duration::from_secs(4));
+}
+
+#[test]
+fn a_swap_far_beyond_its_headroom_is_still_read_every_10_seconds() {
+    assert_eq!(wait(memory(200 * GIB, 200 * GIB).glance()), LONGEST_WAIT);
 }
 
 #[test]
 fn the_first_file_is_twice_the_headroom() {
-    assert_eq!(next_size(memory(8 * GIB, 0), 0, disk(500)), Some(16 * GIB));
+    assert_eq!(next_size(memory(8 * GIB, 0).glance(), 0, disk(500)), Some(16 * GIB));
 }
 
 #[test]
 fn each_file_is_as_large_as_all_added_before_it_up_to_64_gib() {
-    assert_eq!(next_size(memory(56 * GIB, 0), 48 * GIB, disk(500)), Some(48 * GIB));
-    assert_eq!(next_size(memory(200 * GIB, 0), 192 * GIB, disk(500)), Some(64 * GIB));
+    assert_eq!(
+        next_size(memory(56 * GIB, 0).glance(), 48 * GIB, disk(500)),
+        Some(48 * GIB)
+    );
+    assert_eq!(
+        next_size(memory(200 * GIB, 0).glance(), 192 * GIB, disk(500)),
+        Some(64 * GIB)
+    );
 }
 
 #[test]
 fn a_file_never_takes_the_disks_reserve() {
-    assert_eq!(next_size(memory(8 * GIB, 0), 0, disk(110)), Some(7 * GIB));
+    assert_eq!(next_size(memory(8 * GIB, 0).glance(), 0, disk(110)), Some(7 * GIB));
 }
 
 #[test]
 fn a_disk_with_less_than_a_gib_beyond_its_reserve_gives_no_file() {
-    assert_eq!(next_size(memory(8 * GIB, 0), 0, disk(103)), None);
-    assert_eq!(next_size(memory(8 * GIB, 0), 0, disk(10)), None);
+    assert_eq!(next_size(memory(8 * GIB, 0).glance(), 0, disk(103)), None);
+    assert_eq!(next_size(memory(8 * GIB, 0).glance(), 0, disk(10)), None);
 }
 
 #[test]
@@ -125,6 +148,17 @@ fn meminfo_reads_in_bytes() {
     assert_eq!(memory.swap_total, 8_388_604 * 1024);
     assert_eq!(memory.swap_free, 224 * 1024);
     assert_eq!(memory.swap_used(), (8_388_604 - 224) * 1024);
+}
+
+#[test]
+fn the_kernels_counters_read_as_meminfo_does() {
+    let text = fs::read_to_string("/proc/meminfo").expect("read /proc/meminfo");
+
+    let glance = glance();
+    let memory = Memory::parse(&text);
+
+    assert_eq!(glance.ram, memory.ram);
+    assert!(glance.swap_free <= memory.swap_total);
 }
 
 #[test]

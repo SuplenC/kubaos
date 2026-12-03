@@ -2238,6 +2238,7 @@ dependencies = [
  "kubaos-git",
  "kubaos-phone",
  "kubaos-user-layer",
+ "rustix 1.1.6",
  "serde",
  "serde_json",
  "tempfile",

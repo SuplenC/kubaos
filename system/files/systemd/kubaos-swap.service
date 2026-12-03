@@ -25,8 +25,8 @@ RestartSec=5
 # adds the swap that relieves it, and a kill then leaves the machine with no
 # room just when it needs it most.
 OOMScoreAdjust=-1000
-# Its own pages stay in RAM under the pressure it relieves, so its read a
-# second never waits on the swap it reads about.
+# Its own pages stay in RAM under the pressure it relieves, so its reads never
+# wait on the swap they read about.
 MemoryMin=32M
 # The few writes it makes go to the @swap subvolume; the rest of the machine is
 # read-only to it.

@@ -9,6 +9,7 @@ base64 = "0.23"
 kubaos-git.workspace = true
 kubaos-phone.workspace = true
 kubaos-user-layer.workspace = true
+rustix = { version = "1", features = ["system"] }
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

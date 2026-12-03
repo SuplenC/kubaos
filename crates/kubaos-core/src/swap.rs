@@ -2,10 +2,11 @@
 //! back once they sit empty, so a machine with disk to spare never runs out of swap.
 //!
 //! The installer's swap file (`/swap/swapfile`, 8 GiB) is the floor and is never touched. The
-//! service (`kubaos-swap serve`, `kubaos-swap.service`) reads `/proc/meminfo` once a second, a
-//! read of a few microseconds. When less than the headroom ([`headroom`]) of swap is free, it adds
-//! a file ([`next_size`]): each as large as all it has added so far, so a run that keeps filling
-//! swap meets few files and few waits, and never so large that less than the disk's reserve
+//! service (`kubaos-swap serve`, `kubaos-swap.service`) reads the RAM and the free swap
+//! ([`glance`], one `sysinfo(2)` call) every 1 to 10 seconds, the sooner the less swap is free
+//! beyond the headroom ([`wait`]). When less than the headroom ([`headroom`]) of swap is free, it
+//! adds a file ([`next_size`]): each as large as all it has added so far, so a run that keeps
+//! filling swap meets few files and few waits, and never so large that less than the disk's reserve
 //! ([`reserve`]) stays free. A file is a btrfs `mkswapfile`, which allocates its extents without
 //! writing them, so a 16 GiB file is ready in well under a second.
 //!
@@ -21,8 +22,9 @@
 //! # Owns
 //!
 //! - When to add a file, how large, and which file goes back when.
-//! - Reading `/proc/meminfo`, `/proc/swaps` and the disk's free space; adding, swapping on, off and
-//!   removing the files.
+//! - How long the service waits between two reads.
+//! - Reading the kernel's swap counters, `/proc/meminfo`, `/proc/swaps` and the disk's free space;
+//!   adding, swapping on, off and removing the files.
 //!
 //! # Not here
 //!
@@ -50,8 +52,15 @@ pub const GIB: u64 = 1 << 30;
 /// snapper never snapshots (a btrfs subvolume holding an active swap file can't be snapshotted).
 pub const DIR: &str = "/swap/grown";
 
-/// How often the service reads the memory.
-pub const TICK: Duration = Duration::from_secs(1);
+/// The shortest wait between two reads of the memory, the one the headroom is sized for.
+pub const SHORTEST_WAIT: Duration = Duration::from_secs(1);
+
+/// The longest wait between two reads of the memory, however much swap is free.
+pub const LONGEST_WAIT: Duration = Duration::from_secs(10);
+
+/// The fastest the swap fills, in bytes a second: a machine pushing pages out through zswap to an
+/// NVMe disk fills about 2 GB of swap a second.
+const FASTEST_FILL: u64 = 2 * GIB;
 
 /// How long the swap has had no change, no file added or given back, before a file goes back:
 /// long enough that a build's next step, which fills the swap again, finds it still there.
@@ -76,11 +85,26 @@ const MAX_FILE: u64 = 64 * GIB;
 const MAX_GIVE_BACK: u64 = GIB;
 
 /// The free swap the service keeps ahead of what is used: an eighth of the RAM, at least 4 GiB.
-/// Between two reads a second apart, a machine pushing pages out through zswap to an NVMe disk
-/// fills about 2 GB of swap, so the headroom outlasts the read and the file it adds.
+/// Between two reads a second apart, as they are near the headroom ([`wait`]), the swap fills by
+/// [`FASTEST_FILL`] at most, so the headroom outlasts the read and the file it adds.
 #[must_use]
 pub fn headroom(ram: u64) -> u64 {
     (ram / 8).max(4 * GIB)
+}
+
+/// How long the service may wait before it reads the memory again: the time the fastest fill
+/// ([`FASTEST_FILL`]) takes to use half the swap free beyond the headroom, from [`SHORTEST_WAIT`]
+/// to [`LONGEST_WAIT`].
+///
+/// A long wait ends with the headroom still free even when the swap fills twice as fast as the
+/// fastest fill, and with less than 4 GiB free beyond the headroom the service reads every second,
+/// the wait the headroom is sized for. A quiet machine with 8 GiB free beyond its headroom so wakes
+/// the service 1800 times an hour, and one with 40 GiB or more 360 times, where a read every
+/// second wakes it 3600 times.
+#[must_use]
+pub fn wait(glance: Glance) -> Duration {
+    let beyond = glance.swap_free.saturating_sub(headroom(glance.ram));
+    Duration::from_millis(beyond / 2 / (FASTEST_FILL / 1000)).clamp(SHORTEST_WAIT, LONGEST_WAIT)
 }
 
 /// The free space the service always leaves on the disk: a twentieth of it, at least 16 GiB, so
@@ -92,16 +116,16 @@ pub fn reserve(disk_size: u64) -> u64 {
 
 /// Whether the swap needs another file: less than the headroom of it free.
 #[must_use]
-pub fn wants_more(memory: Memory) -> bool {
-    memory.swap_free < headroom(memory.ram)
+pub fn wants_more(glance: Glance) -> bool {
+    glance.swap_free < headroom(glance.ram)
 }
 
 /// The size of the next file, a whole number of GiB: twice the headroom, or all the service has
 /// added so far when that is more, up to [`MAX_FILE`] and what the disk has beyond its reserve.
 /// None when that is less than [`MIN_FILE`]: the disk has no room to give.
 #[must_use]
-pub fn next_size(memory: Memory, grown: u64, disk: Disk) -> Option<u64> {
-    let wanted = (2 * headroom(memory.ram)).max(grown).min(MAX_FILE);
+pub fn next_size(glance: Glance, grown: u64, disk: Disk) -> Option<u64> {
+    let wanted = (2 * headroom(glance.ram)).max(grown).min(MAX_FILE);
     let room = disk.free.saturating_sub(reserve(disk.size));
     let size = wanted.min(room) / GIB * GIB;
     (size >= MIN_FILE).then_some(size)
@@ -159,6 +183,39 @@ impl Memory {
     #[must_use]
     pub fn swap_used(self) -> u64 {
         self.swap_total.saturating_sub(self.swap_free)
+    }
+
+    /// The part of it the service reads between two waits.
+    #[must_use]
+    pub fn glance(self) -> Glance {
+        Glance {
+            ram: self.ram,
+            swap_free: self.swap_free,
+        }
+    }
+}
+
+/// What the service reads between two waits: the RAM and the free swap, in bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Glance {
+    /// The RAM, `MemTotal`.
+    pub ram: u64,
+    /// The swap no page holds, `SwapFree`.
+    pub swap_free: u64,
+}
+
+/// The RAM and the free swap now, this machine's.
+///
+/// `sysinfo(2)` gives the counters `/proc/meminfo` shows as `MemTotal` and `SwapFree` in one
+/// system call of about 0.1 µs, with no file to open and no text to write and read back, where
+/// reading `/proc/meminfo` takes about 7 µs and 11 system calls. The service makes it every few
+/// seconds for as long as it runs.
+#[must_use]
+pub fn glance() -> Glance {
+    let info = rustix::system::sysinfo();
+    Glance {
+        ram: in_bytes(info.totalram, info.mem_unit),
+        swap_free: in_bytes(info.freeswap, info.mem_unit),
     }
 }
 
@@ -475,6 +532,12 @@ fn run(command: &mut Command) -> Result<String, RunError> {
         return Err(RunError::Failed { program, stderr });
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// A count of `sysinfo(2)`'s units of `unit` bytes, in bytes. The count is an unsigned long, which
+/// is narrower than `u64` on a 32-bit machine.
+fn in_bytes(count: impl Into<u64>, unit: u32) -> u64 {
+    count.into().saturating_mul(u64::from(unit))
 }
 
 /// A count of KiB, as `/proc` writes them, in bytes; 0 when it isn't one.
