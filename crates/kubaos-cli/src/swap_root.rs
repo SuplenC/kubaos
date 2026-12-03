@@ -170,7 +170,6 @@ impl Service {
     fn prepare(&mut self, now: Instant) -> Result<(), FileError> {
         let grown = self.machine.grown()?;
         if let Some(path) = self.make(grown.iter().map(|area| area.size).sum(), grown.len(), now) {
-            log::info!("made {} ahead of time", path.display());
             self.spare = Some(path);
             self.spare_wanted = now;
         }
@@ -178,7 +177,7 @@ impl Service {
     }
 
     /// Makes a file as large as `swap::next_size` allows after `grown_size` in `grown_count`
-    /// files, when the count, the disk and btrfs allow it.
+    /// files, when the count, the disk and btrfs allow it, and logs it.
     fn make(&mut self, grown_size: u64, grown_count: usize, now: Instant) -> Option<PathBuf> {
         if grown_count + usize::from(self.spare.is_some()) >= swap::MAX_FILES {
             self.wait_full(now, "kubaos-swap has made as many files as it may");
