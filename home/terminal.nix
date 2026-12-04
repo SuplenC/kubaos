@@ -60,6 +60,39 @@ in
     };
     Install.WantedBy = [ "graphical-session.target" ];
   };
+
+  # The tmux server, started in $HOME. A server takes the folder of the
+  # client that started it, and once that folder is deleted (a worktree
+  # removed) tmux 3.7 opens every new pane there, whatever `-c` says.
+  # Started here, it never inherits a project's folder. `-D` keeps it up
+  # with no sessions too, so no client starts a server of its own.
+  #
+  # Not part of the graphical session: sessions outlive a logout, and each
+  # attaching client brings its display and SSH agent (tmux's
+  # `update-environment`).
+  systemd.user.services.kubaos-tmux = {
+    Unit = {
+      Description = "tmux server";
+      After = [ "graphical-session.target" ];
+      # HAZARD: a switch must not restart it. That would end every tmux
+      # session, the one running `kubaos update` included.
+      X-RestartIfChanged = false;
+    };
+    Service = {
+      Type = "simple";
+      WorkingDirectory = "~";
+      # A server a client started before this unit keeps the socket;
+      # `tmux -D` would fail on it, so the unit stands aside until it ends.
+      ExecCondition = "${pkgs.runtimeShell} -c '! ${lib.getExe pkgs.tmux} list-sessions'";
+      ExecStart = "${lib.getExe pkgs.tmux} -D";
+      # `tmux kill-server` exits cleanly; the next client still needs a
+      # server started here.
+      Restart = "always";
+      RestartSec = 1;
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
+
   xdg.dataFile."dbus-1/services/com.mitchellh.ghostty.service".source =
     "${pkgs.ghostty}/share/dbus-1/services/com.mitchellh.ghostty.service";
 
