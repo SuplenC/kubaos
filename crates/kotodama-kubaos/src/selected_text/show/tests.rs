@@ -116,10 +116,53 @@ fn a_file_that_exists_is_shown_with_its_spelling_under_it() {
 }
 
 #[test]
-fn a_folder_has_no_reading_as_kotodamas_open_already_shows_it_in_files() {
-    let dir = tempfile::tempdir().unwrap();
+fn a_folder_written_as_kotodamas_open_reads_it_has_no_reading() {
+    let home = tempfile::tempdir().unwrap();
+    std::fs::create_dir(home.path().join("Downloads")).unwrap();
+    let absolute = home.path().join("Downloads");
 
-    assert!(candidate(dir.path().to_str().unwrap(), None).unwrap().check().is_none());
+    for text in [absolute.to_str().unwrap(), "~/Downloads", "  ~/Downloads\n", "~/"] {
+        let reading = candidate(text, Some(home.path())).unwrap().check();
+
+        assert!(reading.is_none(), "{text}");
+    }
+}
+
+#[test]
+fn a_folder_written_as_kotodamas_open_does_not_read_it_is_shown_as_a_folder() {
+    let home = tempfile::tempdir().unwrap();
+    std::fs::create_dir(home.path().join("Downloads")).unwrap();
+
+    for (text, path) in [
+        ("~", home.path().to_path_buf()),
+        ("$HOME", home.path().to_path_buf()),
+        ("${HOME}", home.path().to_path_buf()),
+        ("$HOME/Downloads", home.path().join("Downloads")),
+        ("${HOME}/Downloads/", home.path().join("Downloads")),
+    ] {
+        let reading = candidate(text, Some(home.path())).unwrap().check().unwrap();
+
+        assert_eq!(reading.item.kind, ItemKind::Folder { path }, "{text}");
+        assert_eq!(reading.item.subtitle.as_deref(), Some(text));
+    }
+}
+
+#[test]
+fn a_file_is_shown_however_it_is_written() {
+    let home = tempfile::tempdir().unwrap();
+    std::fs::write(home.path().join("notes.md"), "").unwrap();
+    let absolute = home.path().join("notes.md");
+
+    for text in [
+        absolute.to_str().unwrap(),
+        "~/notes.md",
+        "$HOME/notes.md",
+        "${HOME}/notes.md",
+    ] {
+        let reading = candidate(text, Some(home.path())).unwrap().check().unwrap();
+
+        assert_eq!(reading.item.kind, ItemKind::File { path: absolute.clone() }, "{text}");
+    }
 }
 
 #[test]
@@ -299,16 +342,13 @@ fn a_failure_of_any_kind_names_neither_the_path_nor_the_command() {
 }
 
 #[test]
-fn another_action_or_a_kind_that_is_no_file_is_refused() {
+fn another_action_or_a_kind_that_is_no_path_is_refused() {
     let runner = FakeRunner::default();
     let file = ItemKind::File {
         path: PathBuf::from("/etc/hosts"),
     };
     let text = ItemKind::Text {
         text: "/etc/hosts".to_owned(),
-    };
-    let folder = ItemKind::Folder {
-        path: PathBuf::from("/etc"),
     };
 
     assert_eq!(
@@ -317,11 +357,7 @@ fn another_action_or_a_kind_that_is_no_file_is_refused() {
     );
     assert_eq!(
         run(SHOW, &text, &runner).unwrap_err(),
-        "\"Show in Files\" got no file to show"
-    );
-    assert_eq!(
-        run(SHOW, &folder, &runner).unwrap_err(),
-        "\"Show in Files\" got no file to show"
+        "\"Show in Files\" got no path to show"
     );
     assert!(runner.launched.borrow().is_empty());
 }
@@ -356,4 +392,17 @@ fn the_daemon_never_sends_prose_or_a_relative_path() {
     ] {
         assert!(!sent(text), "{text:?}");
     }
+}
+
+#[test]
+fn show_in_files_starts_files_with_a_folder_selected_in_its_parent() {
+    let runner = FakeRunner::default();
+    let folder = ItemKind::Folder {
+        path: PathBuf::from("/home/tester"),
+    };
+
+    let ran = run(SHOW, &folder, &runner).unwrap();
+
+    assert_eq!(ran, Ran::Close);
+    assert_eq!(runner.launched.borrow()[0].0, files::show("/home/tester"));
 }

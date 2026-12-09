@@ -42,7 +42,7 @@ triggers = [
 ]
 debounce_ms = 0
 
-# Highlighted text that may name a file, which "Show in Files" shows in Files
+# Highlighted text that may name a file or folder, which "Show in Files" shows in Files
 # (src/selected_text/show.rs): one word, between any blanks, that starts with `/`, or is `~`,
 # `$HOME` or `${HOME}` or starts with one of them and `/`. Nothing else is sent, so prose and
 # relative paths never reach the Extension.

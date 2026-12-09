@@ -1,9 +1,10 @@
 //! The Selected text's Reading of KubaOS's own: highlighted text that names a file that exists
-//! offers "Show in Files", which opens Files with the file selected in its folder. A folder has
-//! none: Kotodama's own path Reading, "Open", already opens it in Files.
+//! offers "Show in Files", which opens Files with the file selected in its folder. A folder offers
+//! it only when it is written in a form Kotodama's own path Reading, "Open", doesn't take, since
+//! "Open" already opens a folder in Files.
 //!
-//! The Reading carries its path in its kind (`file`), which the Daemon hands back when the Action
-//! runs, so the Extension holds nothing of the text once it has answered.
+//! The Reading carries its path in its kind (`file` or `folder`), which the Daemon hands back when
+//! the Action runs, so the Extension holds nothing of the text once it has answered.
 //!
 //! # Owns
 //!
@@ -60,6 +61,8 @@ pub struct Candidate {
     path: PathBuf,
     /// The Reading's subtitle: the path as the text spelled it.
     shown: String,
+    /// Whether Kotodama's "Open" reads the text too, which for a folder does what this would.
+    open_reads: bool,
 }
 
 impl fmt::Debug for Candidate {
@@ -88,24 +91,37 @@ pub fn candidate(text: &str, home: Option<&Path>) -> Option<Candidate> {
     };
     Some(Candidate {
         path,
+        open_reads: open_reads(word),
         shown: word.to_owned(),
     })
 }
 
+/// Whether Kotodama's web-search Extension reads `word`, trimmed, as a path for "Open": one
+/// starting with `/` or `~/`, with no bidi control character in it. It reads no `~` alone, no
+/// `$HOME` and no `${HOME}`, so a folder written so has only this Reading to show it.
+fn open_reads(word: &str) -> bool {
+    let bidi =
+        |c| matches!(c, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}');
+    (word.starts_with('/') || word.starts_with("~/")) && !word.contains(bidi)
+}
+
 impl Candidate {
-    /// The Reading of the path, when something other than a folder is there. A link is read as
-    /// what it points to, under its own name.
+    /// The Reading of the path: of a file, always; of a folder, only when "Open" doesn't read the
+    /// text, so the two never show rows that do the same. A link is read as what it points to,
+    /// under its own name.
     ///
     /// It costs a `stat`, which on a hung network mount may block for good, so it runs on
     /// [`Checks`]' thread.
     #[must_use]
     pub fn check(&self) -> Option<Reading> {
         let metadata = fs::metadata(&self.path).ok()?;
-        if metadata.is_dir() {
+        let path = self.path.clone();
+        let kind = if !metadata.is_dir() {
+            ItemKind::File { path }
+        } else if self.open_reads {
             return None;
-        }
-        let kind = ItemKind::File {
-            path: self.path.clone(),
+        } else {
+            ItemKind::Folder { path }
         };
         Some(Reading {
             sort: SORT.to_owned(),
@@ -262,8 +278,8 @@ pub fn run(action: &str, kind: &ItemKind, runner: &impl Runner) -> Result<Ran, S
     if action != SHOW {
         return Err(format!("\"Show in Files\" has no Action `{action}`"));
     }
-    let ItemKind::File { path } = kind else {
-        return Err("\"Show in Files\" got no file to show".to_owned());
+    let (ItemKind::File { path } | ItemKind::Folder { path }) = kind else {
+        return Err("\"Show in Files\" got no path to show".to_owned());
     };
     let path = path.to_str().ok_or("\"Show in Files\" got a path that isn't text")?;
     runner
