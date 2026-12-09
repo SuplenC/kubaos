@@ -3719,11 +3719,11 @@
   initial-value: 0;
 }
 
-/* A dialog (`lib/dialog.ts`): `size.dialog` wide, its content `space.s32` in from the sides, at
-   the content radius, on the shell's glass (`glass.css`). Its padding is `space.s32` less a regular
-   button's padding (`--action-padding`): its head spans that, and its button bar's box is set in
-   to it (`inset` in `lib/button-bar.ts`), so both are as far from their edge as from the sides;
-   with no bar, its padding at the foot is the whole `space.s32`. A Danger dialog's edge is `error` at `opacity.danger_edge`, over the
+/* A dialog (`lib/dialog.ts`): `size.dialog` wide, `space.s32` inside at the top and sides, at the
+   content radius, on the shell's glass (`glass.css`). Its button bar is set in as one box that
+   reaches a regular button's padding into that (`inset` in `lib/button-bar.ts`), and its padding
+   under the bar is `space.s32` less that padding (`--action-padding`), so the bar's box is as far
+   from the foot as from the sides. A Danger dialog's edge is `error` at `opacity.danger_edge`, over the
    glass's ring. It is at least `aspect.dialog` of its width tall, on the grid, and at most
    `aspect.dialog_tallest` of it, on a device pixel, or its room less `space.s48` above and below
    where that is less (`--dialog-tallest` is the first). It arrives rising `space.s16` into place
@@ -3738,8 +3738,7 @@
   --dialog-tallest: round(down, calc(var(--size-dialog) / (var(--aspect-dialog_tallest))), 1px);
   min-height: round(nearest, calc(var(--size-dialog) / (var(--aspect-dialog))), var(--grid));
   max-height: min(var(--dialog-tallest), calc(100% - 2 * var(--space-s48)));
-  padding: calc(var(--space-s32) - var(--action-padding));
-  padding-bottom: var(--space-s32);
+  padding: var(--space-s32);
   border-radius: var(--radius-content);
   translate: 0 round(nearest, calc(var(--dialog-rise) * var(--space-s16)), 1px);
 }
@@ -3780,7 +3779,7 @@
   top: calc(-1 * round(down, calc((var(--size-control_sm) - var(--type-heading-line)) / 2), 1px));
 }
 
-/* The middle, `space.s16` under the head (a gap of the column's), its scroller faded at an edge
+/* The middle, `space.s12` under the title (a gap of the column's), its scroller faded at an edge
    with more beyond it. */
 .k-dialog-middle {
   --foot: var(--space-s24);
@@ -3824,14 +3823,6 @@
    `space.s32` less a regular button's padding. */
 .k-dialog:has(> .k-dialog-column > .k-button-bar) {
   padding-bottom: calc(var(--space-s32) - var(--action-padding));
-}
-
-/* The head, the symbol or the app's tile and the title, mirrors the button bar at the foot: it
-   spans the column, which is the dialog's padding less a regular button's own in from its top and
-   sides, as far as the bar's box is from the foot and the sides. Everything under it is set in by
-   that padding again, so its content is on the dialog's `space.s32`. */
-.k-dialog-column > :is(.k-dialog-middle, .k-dialog-buttons) {
-  margin-inline: var(--action-padding);
 }
 
 /* The room the dialog's least height leaves over, above the buttons and under the middle's own
