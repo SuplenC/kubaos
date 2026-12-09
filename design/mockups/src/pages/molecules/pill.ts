@@ -7,7 +7,7 @@ import type { Words } from "../../lib/content.ts";
 import { type Shown, stateOptions } from "../../lib/control.ts";
 import { icon } from "../../lib/icon.ts";
 import { row, stack } from "../../lib/layout.ts";
-import { makePill, pillChanging, type PillOptions, type PillTone, paired, pill } from "../../lib/pill.ts";
+import { capsule, makePill, pillChanging, type PillOptions, type PillTone, paired, pill } from "../../lib/pill.ts";
 import { text } from "../../lib/text.ts";
 import { hovers, press, pillSwap } from "../../site/moves.ts";
 import { doesntApply, nonEmpty, page } from "../../site/page.ts";
@@ -28,6 +28,8 @@ function words(said: string): HTMLElement {
 
 const STATUS = (): Element[] => [glyph("wifi"), glyph("volume_up"), paired(glyph("battery_full"), words("87%"))];
 const RECORDING = (): Element[] => [paired(glyph("screen_record"), words("0:42"))];
+/** A timer ringing in its own capsule, the stopwatch and an alarm flat beside it. */
+const RINGING = (): Element[] => [capsule("ringing", glyph("timer"), words("+0:12")), glyph("stopwatch"), glyph("alarm")];
 
 /** The bar's groups, as its right end lays them out. */
 function bar(state: Shown = "rest"): HTMLElement {
@@ -64,6 +66,7 @@ const ROWS: readonly { name: string; options: Omit<PillOptions, "content">; cont
   { name: "Symbols and words", options: { lone: false, interactive: true }, content: STATUS },
   { name: "A lone symbol", options: { lone: true, interactive: true }, content: () => [glyph("notifications")] },
   { name: "Recording", options: { lone: false, interactive: true, tone: "recording" }, content: RECORDING },
+  { name: "One in its capsule", options: { lone: false, interactive: true }, content: RINGING },
 ];
 
 function cell(index: number, state: Shown): HTMLElement {
@@ -84,7 +87,10 @@ export default page({
   lede: "A group in the bar: symbols and short words side by side in a pill, the shell's alone.",
   code: { qml: "Pill", unbuilt: "QML only; neon not built yet" },
   stage: { live, hint: "point at one; press PL to see it change", daylight: true },
-  variants: nonEmpty(TONES.map(({ name, tone, for: what, content }) => ({ name, for: what, sample: () => pill({ content: content(), lone: false, tone }) }))),
+  variants: nonEmpty([
+    ...TONES.map(({ name, tone, for: what, content }) => ({ name, for: what, sample: () => pill({ content: content(), lone: false, tone }) })),
+    { name: "One in its capsule", for: "a ringing one on `primary`; the rest flat", sample: () => pill({ content: RINGING(), lone: false }) },
+  ]),
   sizes: [
     { name: "Symbols and words", for: "`space.s12` at each end", sample: () => pill({ content: STATUS(), lone: false }) },
     { name: "A lone symbol", for: "`space.s8` round it: a circle", sample: () => pill({ content: [glyph("notifications")], lone: true }) },

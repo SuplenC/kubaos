@@ -494,6 +494,7 @@ Each component has a page of its own under `design/components/`: its constructor
 - [ProgressBar](design/components/progress-bar.md)
 - [ProgressPanel](design/components/progress-panel.md)
 - [Spinner](design/components/spinner.md)
+- [Ring](design/components/ring.md)
 - [EmptyState](design/components/empty-state.md)
 - [ErrorBlock](design/components/error-block.md)
 - [Log](design/components/log.md)

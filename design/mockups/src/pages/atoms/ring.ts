@@ -1,7 +1,7 @@
-// The Ring page, a DRAFT part with no component page yet: how much of a timer is left, an arc that
-// empties clockwise from the top over a faint track, at the pill's symbol size and at a row lead's.
-// It isn't a control: it runs while its timer does, dims while it is paused and is empty once it
-// has rung.
+// The Ring page: `docs/design/components/ring.md`, a DRAFT part with no twin yet: how much of a
+// timer is left, an arc that empties clockwise from the top over a faint track, at the pill's
+// symbol size and at a row lead's. It isn't a control: it runs while its timer does, dims while it
+// is paused and is empty once it has rung.
 
 import { row, stack } from "../../lib/layout.ts";
 import { ring, RING_SIZES, RING_STATES, type RingSize, type RingState } from "../../lib/ring.ts";

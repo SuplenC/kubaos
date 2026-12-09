@@ -357,7 +357,7 @@ What the mockups (`design/mockups/`) ship to the page.
 | Noto | The system's fallback fonts, CJK and colour emoji included | Google | OFL-1.1 | [google.com/get/noto](https://www.google.com/get/noto/) |
 | Phosphor | One of the icon sets the specimen compares ([licence](crates/kubaos-specimen/assets/icons/phosphor-LICENSE.txt)) | Phosphor Icons | MIT | [npmjs.com/package/@phosphor-icons/web](https://www.npmjs.com/package/@phosphor-icons/web) |
 | sound-theme-freedesktop | The sound the clock's timers and alarms ring with, and the power warning's | The freedesktop.org sound theme's authors, named per sound in its CREDITS file | Mixed, per sound: CC-BY-SA, CC-BY-3.0, GPL-2.0-or-later, GPL-2.0 | [cgit.freedesktop.org/sound-theme-freedesktop](https://cgit.freedesktop.org/sound-theme-freedesktop) |
-| Tabler Icons | The KubaOS Symbols set (`crates/kubaos-ui/assets/symbols/`), a generated app icon's symbol, and the style its weather symbols are drawn in ([`TABLER-LICENSE.txt`](crates/kubaos-ui/assets/symbols/TABLER-LICENSE.txt)) | Paweł Kuna | MIT | [github.com/tabler/tabler-icons](https://github.com/tabler/tabler-icons) |
+| Tabler Icons | The KubaOS Symbols set (`crates/kubaos-ui/assets/symbols/`), a generated app icon's symbol, and the style its weather symbols and the stopwatch are drawn in ([`TABLER-LICENSE.txt`](crates/kubaos-ui/assets/symbols/TABLER-LICENSE.txt)) | Paweł Kuna | MIT | [github.com/tabler/tabler-icons](https://github.com/tabler/tabler-icons) |
 
 ### Services
 

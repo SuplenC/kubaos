@@ -1,7 +1,8 @@
-// The Ring, a DRAFT part with no twin yet: how much of a timer is left, as an arc that empties
-// clockwise from the top over a faint full track, the Spinner's ring and stroke. Running, its arc
-// is the tone, its core lit at night; paused, the arc is dimmed and still; ended, only the track
-// is left. It glides as the time goes; with reduced motion it steps once a second.
+// The Ring, a DRAFT part with no twin yet (`docs/design/components/ring.md`): how much of a timer
+// is left, as an arc that empties clockwise from the top over a faint full track, the Spinner's
+// ring and stroke. Running, its arc is the tone, its core lit at night; paused, the arc is dimmed
+// and still; ended, only the track is left. It glides as the time goes; with reduced motion it
+// steps once a second.
 
 import "./ring.css";
 import { probe } from "./probe.ts";
