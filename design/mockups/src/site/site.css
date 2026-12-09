@@ -572,11 +572,13 @@ body {
 }
 
 /* A screen seen through a window onto one part of it (`site/framed.ts`): the screen at its own size,
-   placed so the part and `space.s64` round it fill the window, the rest cut off. */
+   placed so the part and `space.s64` round it fill the window, the rest cut off; never wider than
+   its column, which cuts it narrower round the part. */
 .page-framed {
   position: relative;
   display: block;
   flex: none;
+  max-width: 100%;
   overflow: hidden;
 }
 

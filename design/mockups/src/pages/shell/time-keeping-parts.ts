@@ -940,14 +940,15 @@ export function lockRinging(thing: Thing, since: number, time = "14:44"): HTMLEl
     const top = (mark.getBoundingClientRect().bottom - origin.top) / zoom;
     mark.remove();
     card.style.setProperty("--tk-top", `${Math.round(top)}px`);
-    // The subject a frame cuts the lock to: the digits and the block under them.
+    // The subject a frame cuts the lock to: the digits and the block under them, centred on the
+    // block, so a frame cut narrower than the digits still holds the block in its middle.
     const ink = digits.getBoundingClientRect();
     const block = card.getBoundingClientRect();
-    const left = Math.min(ink.left, block.left);
-    const right = Math.max(ink.right, block.right);
-    subject.style.left = `${Math.round((left - origin.left) / zoom)}px`;
+    const middle = (block.left + block.right) / 2;
+    const half = Math.max(middle - ink.left, ink.right - middle, block.width / 2);
+    subject.style.left = `${Math.round((middle - half - origin.left) / zoom)}px`;
     subject.style.top = `${Math.round((ink.top - origin.top) / zoom)}px`;
-    subject.style.width = `${Math.round((right - left) / zoom)}px`;
+    subject.style.width = `${Math.round((2 * half) / zoom)}px`;
     subject.style.height = `${Math.round((block.bottom - ink.top) / zoom)}px`;
   };
   new ResizeObserver(place).observe(shown);

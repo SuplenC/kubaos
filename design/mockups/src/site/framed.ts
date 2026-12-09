@@ -5,7 +5,9 @@
 // shown at true pixels with what lies round it, and the window follows it as it is laid out again.
 //
 // It keeps no space of its own: the frame is the subject's box and the margin, whole pixels, and
-// moves (a dialog rising into place) are the subject's own, inside it.
+// moves (a dialog rising into place) are the subject's own, inside it. It is never wider than the
+// column it stands in: where the subject and its margin don't fit, the window is cut narrower round
+// the subject's middle, never scaled and never let out past the column as a wider sample is.
 
 import { el } from "./dom.ts";
 import { length } from "../lib/tokens.ts";
@@ -35,15 +37,19 @@ export function framedOn(screen: HTMLElement, subject: string, width?: string): 
     if (!part || !frame.isConnected) return;
     const margin = length("space-s64");
     const at = offsetIn(part, screen);
-    const left = Math.round(at.x - margin);
-    const top = Math.round(at.y - margin);
     frame.style.width = `${Math.round(part.offsetWidth + 2 * margin)}px`;
     frame.style.height = `${Math.round(part.offsetHeight + 2 * margin)}px`;
-    screen.style.left = `${-Math.max(0, left)}px`;
+    // The width it is given, which `max-width` holds to the column.
+    const shown = frame.offsetWidth;
+    const left = Math.round(at.x + part.offsetWidth / 2 - shown / 2);
+    const top = Math.round(at.y - margin);
+    screen.style.left = `${-Math.min(Math.max(0, left), Math.max(0, screen.offsetWidth - shown))}px`;
     screen.style.top = `${-Math.max(0, top)}px`;
   };
   const sizes = new ResizeObserver(place);
   sizes.observe(screen);
+  // The column it stands in narrows with the window.
+  sizes.observe(frame);
   // The subject is drawn with the screen, and can change size as it is answered or scrolled.
   requestAnimationFrame(() => {
     const part = screen.querySelector<HTMLElement>(subject);
