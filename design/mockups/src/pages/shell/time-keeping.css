@@ -85,3 +85,10 @@
 .tk-strip {
   overflow: hidden;
 }
+
+/* A mark with no size on the lock's digits' baseline, read and taken away at once. */
+.tk-baseline {
+  display: inline-block;
+  width: 0;
+  height: 0;
+}

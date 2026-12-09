@@ -25,7 +25,7 @@ import { clamped, text } from "../../lib/text.ts";
 import { popover } from "../../lib/tooltip.ts";
 import { commandMenu, type Result } from "../../lib/list-detail.ts";
 import { barButtons } from "../templates/panels.ts";
-import { still } from "../templates/locks.ts";
+import { kickerFor, still } from "../templates/locks.ts";
 import { glyph, wallpaper } from "./bar-parts.ts";
 
 // ---------------------------------------------------------------- the moment --
@@ -919,7 +919,7 @@ export function rowMenu(thing: Thing, options: { current?: number; onTake?: (wha
 
 /** The lock at rest with the ringing block on glass under its clock: Stop and Snooze alone. */
 export function lockRinging(thing: Thing, since: number, time = "14:44"): HTMLElement {
-  const shown = still({ phase: "rest", time });
+  const shown = still({ phase: "rest", time, kicker: kickerFor("Wednesday, 9 December") });
   const card = glass(document.createElement("span"));
   card.classList.add("tk-lock-card");
   card.append(ringBlock(thing, since, { locked: true }));
@@ -927,10 +927,16 @@ export function lockRinging(thing: Thing, since: number, time = "14:44"): HTMLEl
   const clock = shown.querySelector<HTMLElement>(".k-lock-clock");
   // Under the clock's digits wherever the lock has placed them, which only layout knows.
   const place = () => {
-    const digits = shown.querySelector<HTMLElement>(".k-lock-ink") ?? clock;
+    const digits = shown.querySelector<HTMLElement>(".k-lock-digits") ?? clock;
     if (!digits) return;
     const zoom = shown.getBoundingClientRect().width / Math.max(1, shown.offsetWidth) || 1;
-    const top = (digits.getBoundingClientRect().bottom - shown.getBoundingClientRect().top) / zoom;
+    // The digits' baseline, where their ink ends: a mark with no size sits on it; their line box
+    // runs far past it.
+    const mark = document.createElement("span");
+    mark.className = "tk-baseline";
+    digits.append(mark);
+    const top = (mark.getBoundingClientRect().bottom - shown.getBoundingClientRect().top) / zoom;
+    mark.remove();
     card.style.setProperty("--tk-top", `${Math.round(top)}px`);
   };
   new ResizeObserver(place).observe(shown);
