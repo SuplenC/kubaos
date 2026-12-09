@@ -1,19 +1,20 @@
 // The Dialog and Scrim page: `docs/design/components/dialog.md`. A question over a dimmed screen,
-// raised to the ladder's step 3; a Danger one for a step that destroys something, and a prompt for
-// what only you can type; its kind (Info, Warning, Error) told by its symbol alone. Another
-// program's dialog names its caller over the title, takes markup or its own lines, can make Cancel
-// the default and can answer itself on a timed bar. Never shorter than 5:2 of its width, nor taller
-// than 4:5 of it or its room less 48 above and below, past which its middle scrolls. The keyboard goes into it,
-// goes round it, and goes back as it closes.
+// raised to the ladder's step 3, headed by who asks, its tile and name; a Danger one for a step
+// that destroys something, and a prompt for what only you can type; a Warning or an Error lit by a
+// tube along its edge. Another program's dialog takes markup or its own lines, can make Cancel the default and can answer itself on a timed bar. Never shorter than 5:2
+// of its width, nor taller than 4:5 of it or its room less 48 above and below, past which its
+// middle scrolls. The keyboard goes into it, goes round it, and goes back as it closes.
 
+import steam from "../../assets/apps/steam.svg?url";
 import { button } from "../../lib/button.ts";
 import type { Words } from "../../lib/content.ts";
-import { centreIn, type DialogOptions, dialog, dialogOver, scrim } from "../../lib/dialog.ts";
+import { centreIn, type DialogOptions, dialog, dialogOver, scrim, TUBE_STRIKE, type TubeLight } from "../../lib/dialog.ts";
 import { list } from "../../lib/list.ts";
 import { still as window } from "../templates/window.ts";
 import { field, labelled } from "../../lib/field.ts";
-import { page as pageOf, row } from "../../lib/layout.ts";
-import { doesntApply, type Move, nonEmpty, page } from "../../site/page.ts";
+import { FILES, KOBO, KUBAOS, POLKIT } from "../callers.ts";
+import { flow, page as pageOf, row } from "../../lib/layout.ts";
+import { type Curve, doesntApply, type Easing, type Move, nonEmpty, page, type Track } from "../../site/page.ts";
 
 const TITLE: Words = { short: "Restart now?", long: "Restart now to finish installing the updates you downloaded?" };
 const BODY: Words = {
@@ -22,7 +23,7 @@ const BODY: Words = {
 };
 
 const QUESTION: DialogOptions = {
-  icon: "power_settings_new",
+  caller: KUBAOS,
   title: "Restart now?",
   body: "Everything open closes. I'll be back in a few seconds.",
   antagonists: [{ label: "Cancel" }],
@@ -43,31 +44,32 @@ const STACKED: DialogOptions = {
 /** One line and three buttons: shorter than its least height, which it keeps. */
 const SHORT: DialogOptions = { ...QUESTION, body: "Everything open closes." };
 
-/** The files a long Danger dialog lists. */
-const FILES = Array.from({ length: 40 }, (_, index) => `holiday-${String(index + 1).padStart(2, "0")}.jpg`);
+/** The photos a long Danger dialog lists. */
+const PHOTOS = Array.from({ length: 40 }, (_, index) => `holiday-${String(index + 1).padStart(2, "0")}.jpg`);
 
 /** Forty files to delete: more than a short window shows, so its middle scrolls. */
 const LONG: DialogOptions = {
   tone: "Danger",
+  caller: FILES,
   title: "Delete 40 files?",
   body: "These go for good, not to the bin:",
-  lists: FILES,
+  lists: PHOTOS,
   antagonists: [{ label: "Cancel" }],
   protagonists: [{ label: "Delete 40 files", kind: "Danger", icon: "warning" }],
 };
 
 /** Another program's news: OK alone. */
-const NEWS: DialogOptions = { title: "Backup", body: "Backup finished: 12,480 files, 38.2 GB, in 4 min 12 s.", protagonists: [{ label: "OK" }] };
-const WARNING: DialogOptions = { kind: "Warning", title: "Lutris", body: "Wine 9.0 is not installed. The game may not start.", protagonists: [{ label: "OK" }] };
+const NEWS: DialogOptions = { caller: { name: "backup.sh" }, title: "Backup", body: "Backup finished: 12,480 files, 38.2 GB, in 4 min 12 s.", protagonists: [{ label: "OK" }] };
+const WARNING: DialogOptions = { kind: "Warning", caller: { name: "Lutris" }, title: "Lutris", body: "Wine 9.0 is not installed. The game may not start.", protagonists: [{ label: "OK" }] };
 const ERROR: DialogOptions = {
   kind: "Error",
+  caller: { name: "Steam", picture: steam },
   title: "Steam - Fatal Error",
   body: "Steam requires the 32-bit graphics driver, which is missing or broken.",
-  caller: { name: "Steam" },
   protagonists: [{ label: "OK" }],
 };
 
-/** Another program's question, its caller named over the title. */
+/** Another program's question: the app's tile and name over its title. */
 const CALLED: DialogOptions = {
   title: "Restart",
   body: "Updates are installed. Restart now?",
@@ -78,6 +80,7 @@ const CALLED: DialogOptions = {
 
 const DANGER: DialogOptions = {
   tone: "Danger",
+  caller: KOBO,
   title: "Last chance",
   body: "Everything on Samsung SSD 990 PRO (nvme0n1, 2 TB) gets erased. There's no undo.",
   antagonists: [{ label: "Cancel" }],
@@ -88,7 +91,7 @@ const DANGER: DialogOptions = {
 function prompt(wrong = false, waiting = false): DialogOptions {
   const password = field({ icon: "key", secret: true, ...(wrong ? { value: "hunter", state: "Invalid" as const } : {}) });
   return {
-    icon: "admin_panel_settings",
+    caller: POLKIT,
     title: "Authentication required",
     body: "Installing btop needs your password.",
     asks: labelled("Password for Kuba", password, wrong ? { note: "That didn't work. Fat fingers? Try again.", invalid: true } : {}),
@@ -118,6 +121,14 @@ function capped(options: DialogOptions, down = 0): HTMLElement {
   return room;
 }
 
+/** Forty lines at the top, half way and the end, side by side where the stage holds them, else under one another. */
+function fortyLines(): HTMLElement {
+  const three = flow("s16", capped(LONG), capped(LONG, 0.5), capped(LONG, 1));
+  // As wide as its stage, so the three wrap rather than scroll it.
+  three.style.width = "100%";
+  return three;
+}
+
 /**
  * A window with four things to ask about, each opening its dialog over the scrim. It opens on the
  * first's, so the stage shows a dialog at once; the keyboard goes in only when the reader opens one.
@@ -127,6 +138,9 @@ function live(): HTMLElement {
   room.className = "k-dialog-room";
   room.dataset.live = "";
   room.style.setProperty("--room", "100%");
+  // The room fills its pane but is never narrower than the dialog with the scrim beside it, as
+  // a drawn-still room is, so the stage stands its panes one under the other before it clips one.
+  room.style.minWidth = "calc(var(--size-dialog) + 2 * var(--space-s32))";
   room.style.setProperty("--tall", "calc(var(--size-column) * 3 / 4)");
   const openers: [string, () => DialogOptions][] = [
     ["Restart…", () => QUESTION],
@@ -177,7 +191,31 @@ function live(): HTMLElement {
   return room;
 }
 
+/**
+ * A lit kind's tube striking on once its dialog has landed, on `on`, each light through `curve`:
+ * `neon.strike`, or `standard` with the flicker off (`TUBE_STRIKE`, `lib/dialog.ts`).
+ */
+export function tubeStrike<C extends Curve>(on: string, curve: C): Track<C>[] {
+  const parts: Record<TubeLight, string> = { "--tube-core": "the tube's core", "--tube-glow": "its glow", "--tube-wash": "its wash" };
+  return TUBE_STRIKE.lights.map((light) => ({
+    part: parts[light],
+    on,
+    target: ".k-dialog-neon",
+    property: light,
+    from: 0,
+    to: 1,
+    duration: TUBE_STRIKE.over,
+    cue: TUBE_STRIKE.after,
+    curve,
+  }));
+}
+
 const SCRIM = "the scrim";
+const WARNING_ON = "a warning";
+
+function onWarning(tracks: readonly Track[]): Track<Easing>[] {
+  return tracks.map((each) => ({ ...each, on: WARNING_ON }) as Track<Easing>);
+}
 const DIALOG = "the dialog";
 
 const ARRIVES: Move = {
@@ -194,6 +232,17 @@ const ARRIVES: Move = {
   ],
   back: "cuts",
   sample: () => still(QUESTION),
+};
+
+/** A warning arriving as any dialog does, its tube striking on once it has landed. */
+const STRIKES: Move = {
+  name: "A warning's tube",
+  what: "It lands, then the tube strikes on over `medium` as the neon sign does; reduced, it is lit already.",
+  tracks: nonEmpty([...onWarning(ARRIVES.tracks), ...tubeStrike(WARNING_ON, "neon.strike")]),
+  reduced: nonEmpty(onWarning(ARRIVES.reduced as readonly Track<Easing>[])),
+  unflickered: nonEmpty([...onWarning(ARRIVES.tracks), ...tubeStrike(WARNING_ON, "standard")]),
+  back: "cuts",
+  sample: () => still(WARNING),
 };
 
 const LEAVES: Move = {
@@ -235,6 +284,7 @@ export default page({
     live,
     hint: "answer it, then press a button; Tab goes round, Esc closes",
     daylight: true,
+    unscaled: true,
   },
   variants: [
     { name: "A question", for: "before something that can't wait to be undone", sample: () => still(QUESTION) },
@@ -245,11 +295,10 @@ export default page({
     { name: "A prompt", for: "what only you can type", sample: () => still(prompt()) },
     { name: "A prompt, answered wrong", for: "the field Invalid; the dialog and keyboard stay", sample: () => still(prompt(true)) },
     { name: "Waiting", for: "the action disabled until it can be taken", sample: () => still(prompt(false, true)) },
-    { name: "Info", for: "news or a question: `info` in `primary`", sample: () => still(NEWS) },
-    { name: "Warning", for: "the warning sign in `warning`; tone stays Normal", sample: () => still(WARNING) },
-    { name: "Error", for: "`error` in its role; not Danger, OK stays Filled", sample: () => still(ERROR) },
-    { name: "A caller", for: "another program's app, named over the title", sample: () => still(CALLED) },
-    { name: "The title names the caller", for: "the caller line left out", sample: () => still({ ...CALLED, title: "update.sh:" }) },
+    { name: "Info", for: "news or a question: no tube", sample: () => still(NEWS) },
+    { name: "Warning", for: "the tube lit `warning`; tone stays Normal", sample: () => still(WARNING) },
+    { name: "Error", for: "the tube lit `error`; not Danger, OK stays Filled", sample: () => still(ERROR) },
+    { name: "Another program's", for: "the app's tile and name over its title", sample: () => still(CALLED) },
     { name: "Cancel the default", for: "the keyboard lands on Cancel; Enter backs out", sample: () => still({ ...CALLED, defaultCancel: true }) },
     { name: "Answers itself", for: "a timed bar and its caption under the body", sample: () => still({ ...CALLED, timeout: { left: 18, of: 30 } }) },
     {
@@ -287,16 +336,16 @@ export default page({
       { name: "The title", words: TITLE, sample: (words: string) => still({ ...QUESTION, title: words }) },
       { name: "The body", words: BODY, sample: (words: string) => still({ ...QUESTION, body: words }) },
     ],
-    missingPicture: doesntApply("its symbol is always there: `info` unless named, the warning sign on Danger."),
+    missingPicture: doesntApply("its tile is an IconTile: an unread picture leaves its symbol or initial."),
     counts: [
       { name: "One action", for: "Cancel and the action", sample: () => still(prompt()) },
       { name: "Two protagonists", for: "another way forward, before the Enter one", sample: () => still(QUESTION) },
       { name: "Stacked buttons", for: "names too long: Enter's on top, Cancel at the foot", sample: () => still(STACKED) },
-      { name: "Forty lines", for: "its middle at the top, half way, the end", sample: () => row("s16", "start", capped(LONG), capped(LONG, 0.5), capped(LONG, 1)) },
+      { name: "Forty lines", for: "its middle at the top, half way, the end", sample: fortyLines },
     ],
   },
   motion: {
-    arrives: [ARRIVES],
+    arrives: [ARRIVES, STRIKES],
     leaves: [LEAVES],
     between: doesntApply("it doesn't change while open; its buttons and field move on their own."),
   },
@@ -318,7 +367,7 @@ export default page({
       { name: "A prompt", for: "width, padding, title, and the gaps down to the buttons", sample: () => still(prompt()) },
       { name: "A question", for: "Cancel at the start, two protagonists at the end", sample: () => still(QUESTION) },
       { name: "Short", for: "its least height", sample: () => still(SHORT) },
-      { name: "A caller, answering itself", for: "the caller line, the timed bar and its caption", sample: () => still({ ...CALLED, timeout: { left: 18, of: 30 } }) },
+      { name: "An app's, answering itself", for: "the app's tile, the timed bar and its caption", sample: () => still({ ...CALLED, timeout: { left: 18, of: 30 } }) },
       { name: "Long", for: "its most height, the fades at the middle's edges", sample: () => capped(LONG, 0.5) },
     ]),
     measures: [
@@ -331,14 +380,15 @@ export default page({
       { part: "Under the buttons: 32 less 16", token: "space-s16" },
       { part: "Button bar's box to sides", token: "space-s16" },
       { part: "Every button's side padding", token: "space-s16" },
-      { part: "Caller line to the title", token: "space-s12" },
-      { part: "Caller's tile", token: "size-control_sm" },
+      { part: "Who asks, its tile", token: "size-control_md" },
+      { part: "Its head to the body", token: "space-s16" },
+      { part: "A lit kind's tube", token: "focus-tube" },
       { part: "Body to the timed bar", token: "space-s16" },
-      { part: "Gaps by the title", token: "space-s12" },
+      { part: "Tile to the name", token: "space-s12" },
       { part: "Above what it asks", token: "space-s16" },
       { part: "Between buttons", token: "space-s8" },
-      { part: "Symbol", token: "type-heading-icon" },
-      { part: "Title line", token: "type-heading-line" },
+      { part: "Name line", token: "type-heading-line" },
+      { part: "Title line", token: "type-body-line" },
       { part: "Button", token: "size-control_md" },
       { part: "Corner", token: "radius-content" },
       { part: "Rim", token: "stroke-hairline_device_px" },

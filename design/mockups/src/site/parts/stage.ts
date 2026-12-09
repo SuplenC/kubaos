@@ -125,17 +125,17 @@ function measure(panes: readonly Pane[]): { natural: number; room: number }[] {
 
 /**
  * Stands `box`'s two panes side by side where each sample fits a half-width pane at its own size
- * (`widestSample`, down to `SIDE_BY_SIDE_LEAST`), else one under the other, each across the stage,
- * so a wide sample is drawn about twice as large. A sample's own size does not depend on the room it
- * is given, so a width near the line gives one answer whichever way the panes stand now, and the
- * stage never flickers between the two while a window is resized. Returns how the panes measure as
- * they stand.
+ * (`widestSample`, shrunk to no less than `least`: `SIDE_BY_SIDE_LEAST`, or 1 on an `unscaled`
+ * stage), else one under the other, each across the stage, so a wide sample is drawn about twice
+ * as large. A sample's own size does not depend on the room it is given, so a width near the line
+ * gives one answer whichever way the panes stand now, and the stage never flickers between the two
+ * while a window is resized. Returns how the panes measure as they stand.
  */
-function standPanes(box: HTMLElement, panes: readonly Pane[], stacked: boolean): { natural: number; room: number }[] {
+function standPanes(box: HTMLElement, panes: readonly Pane[], stacked: boolean, least = SIDE_BY_SIDE_LEAST): { natural: number; room: number }[] {
   // Side by side, a pane is half the row the panes stand in, less the same padding; read before
   // any pane is measured, as measuring lays them out again.
   const halves = panes.map(({ box: pane, inner }) => (pane.parentElement?.clientWidth ?? 0) / 2 - (pane.clientWidth - inner.clientWidth));
-  const fits = !stacked && panes.every(({ inner }, i) => fitScale(widestSample(inner), halves[i]!) >= SIDE_BY_SIDE_LEAST);
+  const fits = !stacked && panes.every(({ inner }, i) => fitScale(widestSample(inner), halves[i]!) >= least);
   box.toggleAttribute("data-stacked", !fits);
   return measure(panes);
 }
@@ -223,7 +223,7 @@ export function stage(spec: Stage, states?: { readonly states: States<State>; re
     }
     // `?all` stacks every stage's panes already, and the shots keep its corners; one pane spans the
     // stage whatever it holds.
-    const read = ALL || panes.length === 1 ? measure(panes) : standPanes(box, panes, spec.stacked === true);
+    const read = ALL || panes.length === 1 ? measure(panes) : standPanes(box, panes, spec.stacked === true, spec.unscaled ? 1 : SIDE_BY_SIDE_LEAST);
     panes.forEach(({ outer, inner, scale }, i) => {
       const { natural, room } = read[i]!;
       // `?all` draws every sample at its own size for the shots and the geometry frames, which

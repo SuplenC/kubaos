@@ -16,6 +16,7 @@
 import "./displays.css";
 import { type Canvas, canvas, numbers, type Screen } from "../../../../lib/canvas-page.ts";
 import { dialogOver } from "../../../../lib/dialog.ts";
+import { SETTINGS } from "../../../callers.ts";
 import { captionedBar, progressBar, setCaption, setProgress } from "../../../../lib/progress.ts";
 import { text } from "../../../../lib/text.ts";
 
@@ -506,7 +507,7 @@ function keepDialog(v: DisplaysValues, asking: Asking, frame: HTMLElement): HTML
   let done = false;
   const over = dialogOver(
     frame,
-    { icon: "desktop_windows", title: words.title, body: words.body, asks: captioned, antagonists: [{ label: "Go back" }], protagonists: [{ label: "Keep", icon: "check" }] },
+    { caller: SETTINGS, title: words.title, body: words.body, asks: captioned, antagonists: [{ label: "Go back" }], protagonists: [{ label: "Keep", icon: "check" }] },
     (label) => {
       done = true;
       const keep = label === "Keep";

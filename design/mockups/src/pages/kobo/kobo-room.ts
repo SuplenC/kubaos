@@ -18,6 +18,7 @@ import { button } from "../../lib/button.ts";
 import { hangs } from "../../lib/button-bar.ts";
 import { shown, type Words } from "../../lib/content.ts";
 import { dialog } from "../../lib/dialog.ts";
+import { KOBO } from "../callers.ts";
 import { icon } from "../../lib/icon.ts";
 import { type KeyHint, keyHints } from "../../lib/keycap.ts";
 import { gap, row, stack } from "../../lib/layout.ts";
@@ -541,7 +542,7 @@ function powerDialog(at: At, power: Power, close: () => void): HTMLElement {
       : "Nothing has been written to any disk yet.";
   const made = dialog({
     tone: running ? "Danger" : "Normal",
-    icon: "power_settings_new",
+    caller: KOBO,
     title: running ? "Stop the install?" : "Power off or restart?",
     body,
     ...(power === "stopping" ? { asks: row("s12", "centre", spinner("s20", running ? "error" : "primary"), text("Stopping the install and unmounting the disk…", "body", "on_surface_variant")) } : { antagonists: [{ label: "Cancel" }] }),

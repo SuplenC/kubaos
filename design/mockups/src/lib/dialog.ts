@@ -3,23 +3,25 @@
 //
 // The dialog is `size.dialog` wide, `space.s32` inside at the top and sides, at the content
 // radius, on the shell's glass (`lib/glass.ts`), the ladder's step 3 (`lib/elevation.ts`).
-// Everything in it starts on that one content edge: a 24 symbol (`heading`'s) beside a `heading`
-// title on one row, the `body` `space.s12` under them, what it lists or asks for (a labelled field)
-// `space.s16` under the body, each across the whole width, and its button bar (`lib/button-bar.ts`)
-// `space.s24` under the last, set in as one box (`inset`): every button in it takes a regular
-// button's padding, and the box reaches that far into the dialog's padding, so both end labels'
-// outer ends are on the content's edges. The dialog's padding under the bar is `space.s32` less
-// that padding, so the bar's box is as far from the foot as from the sides. A Danger dialog shows the warning sign in `error`
-// with an edge of `error`, and its lead protagonist is a Danger button.
+// Everything in it starts on that one content edge: its head, the body `space.s16` under it, what
+// it lists or asks for (a labelled field) `space.s16` under the body, each across the whole width,
+// and its button bar (`lib/button-bar.ts`) `space.s24` under the last, set in as one box (`inset`):
+// every button in it takes a regular button's padding, and the box reaches that far into the
+// dialog's padding, so both end labels' outer ends are on the content's edges. The dialog's
+// padding under the bar is `space.s32` less that padding, so the bar's box is as far from the foot
+// as from the sides. A Danger dialog has an edge of `error`, and its lead protagonist is a Danger
+// button.
 //
-// Its kind is what it tells, by its symbol in that kind's fixed role: Info (a question, or news)
-// `info` in `primary`, Warning the warning sign in `warning`, Error `error` in `error`. An Error
+// Every dialog's head says who asks: the caller's md IconTile (its icon, else its symbol, else its
+// initial; with no caller known, the window symbol), its top on the content's edge, beside the
+// caller's name in `heading` over what the title says besides, in `body`, the pair centred on the
+// tile and growing downward as the second line wraps. The kind is no symbol: a Warning or an Error
+// lights a neon tube along one edge of the dialog (`TUBE_EDGE`) in that kind's colour, its glow
+// falling inward and cut by the dialog's edge; by day it is unlit glass. Info stays plain. An Error
 // dialog is not a Danger one: nothing is destroyed by answering it, so its rim and its buttons are
-// a Normal dialog's. Where another program asks (zenity), a caller line over the title names it:
-// the app's small IconTile and its name in `label`, `space.s12` above the title row, left out when
-// the title says the name already (it starts with the name as a whole word, in any case).
+// a Normal dialog's; a Danger dialog never lights the tube.
 //
-// The body is the program's words, its line breaks kept (a blank line is a line's gap): plain, or
+// The body is the caller's words, its line breaks kept (a blank line is a line's gap): plain, or
 // in Pango's markup (`<b>`, `<i>`, `<a href>` and its entities, `lib/text.ts`'s `markup`), or kept
 // to the caller's own lines and spaces in `mono` (`noWrap`), a line longer than the dialog still
 // breaking. A dialog that answers itself after a while shows the time left as a timed bar with its
@@ -39,7 +41,7 @@
 // they land on into view; the arrows, the page keys, Home and End scroll a middle too tall to show
 // whole; Esc is its lead antagonist; closing gives the keyboard back to what opened it.
 
-import { iconInLine, METRICS } from "./button.ts";
+import { METRICS } from "./button.ts";
 import { type Antagonist, buttonBar, type Protagonist, type Tone } from "./button-bar.ts";
 import { glass } from "./glass.ts";
 import { iconTile } from "./icon-tile.ts";
@@ -48,31 +50,50 @@ import { probe, variant } from "./probe.ts";
 import { captionedBar, progressBar } from "./progress.ts";
 import { markup, text, wrapped } from "./text.ts";
 import { settings } from "../site/settings.ts";
-import { durationMs, length } from "./tokens.ts";
+import { strikeSteps } from "../site/recipe.ts";
+import { cubic, durationMs, length } from "./tokens.ts";
 
 export type { Antagonist, Protagonist, Tone } from "./button-bar.ts";
 
-/** What a dialog tells, by its symbol: news or a question, a warning, or an error. */
+/** What a dialog tells: news or a question, a warning, or an error, the last two by a lit tube. */
 export type DialogKind = "Info" | "Warning" | "Error";
 
-/** Each kind's symbol and the fixed role it is drawn in. */
-const KIND_SYMBOLS: Record<DialogKind, { readonly icon: string; readonly role: string }> = {
-  Info: { icon: "info", role: "primary" },
-  Warning: { icon: "warning", role: "warning" },
-  Error: { icon: "error", role: "error" },
-};
-
-/** The app another program's dialog asks for: its name, and its icon where it has one. */
+/** Who asks: the app's name, and its icon where it has one, else a symbol of its own. */
 export interface Caller {
   readonly name: string;
   readonly picture?: string;
+  readonly glyph?: string;
 }
+
+/**
+ * The edge a lit kind's tube runs along: the start edge between its corners, or the top. One
+ * choice for every dialog, so the two looks are tried by changing this alone.
+ */
+export const TUBE_EDGE: "start" | "top" = "start";
+
+/** One of the tube's lights: its core, its glow, and the wash it casts. */
+export type TubeLight = "--tube-core" | "--tube-glow" | "--tube-wash";
+
+/**
+ * How a lit kind's tube comes on: once the dialog has landed (`long`), every light strikes on
+ * together over `medium` through `neon.strike`, as the neon sign does, then holds. With the
+ * flicker off it comes up over the same time on `standard`; with reduced motion it is simply lit
+ * as the dialog arrives. Leaving, it goes with the dialog.
+ */
+export const TUBE_STRIKE = { lights: ["--tube-core", "--tube-glow", "--tube-wash"], after: "long", over: "medium" } as const satisfies {
+  readonly lights: readonly TubeLight[];
+  readonly after: string;
+  readonly over: string;
+};
+
+/** The kinds another program's dialog lights its tube for. */
+const LIT_KINDS: ReadonlySet<DialogKind> = new Set(["Warning", "Error"]);
 
 export interface DialogOptions {
   readonly tone?: Tone;
-  /** Info unless named: Warning and Error change the symbol and its role, not the tone. */
+  /** Info unless named: Warning and Error light the tube, and change nothing else. */
   readonly kind?: DialogKind;
-  /** A symbol of its own in place of Info's, in `primary`. */
+  /** The symbol on the tile of a caller with no icon of its own: a program's `--icon-name`. */
   readonly icon?: string;
   readonly title: string;
   readonly body: string;
@@ -80,7 +101,7 @@ export interface DialogOptions {
   readonly markup?: boolean;
   /** The body keeps its own lines, in `mono`. */
   readonly noWrap?: boolean;
-  /** The app that asks, named over the title unless the title names it. */
+  /** Who asks, where it is known: its tile and name head the dialog. */
   readonly caller?: Caller;
   /** The keyboard lands on the lead antagonist, so Enter backs out. */
   readonly defaultCancel?: boolean;
@@ -128,12 +149,6 @@ export function dialog(options: DialogOptions): Dialog {
   surface.toggleAttribute("data-danger", danger);
   // The padding under its buttons is its side padding less a regular button's own.
   surface.style.setProperty("--action-padding", `var(--space-${METRICS.Md.padding})`);
-  const kind = KIND_SYMBOLS[options.kind ?? "Info"];
-  const symbol = danger
-    ? iconInLine("warning", "heading", "var(--color-error)")
-    : options.icon && (options.kind ?? "Info") === "Info"
-      ? iconInLine(options.icon, "heading", "var(--color-primary)")
-      : iconInLine(kind.icon, "heading", `var(--color-${kind.role})`);
   const body = options.markup ? markup(options.body, "body", "on_surface_variant") : wrapped(options.body, "body", "on_surface_variant");
   body.classList.add("k-dialog-body");
   body.toggleAttribute("data-no-wrap", options.noWrap ?? false);
@@ -157,7 +172,13 @@ export function dialog(options: DialogOptions): Dialog {
   const room = document.createElement("span");
   room.className = "k-dialog-middle";
   room.append(scroller);
-  const head = row("s12", "start", symbol, filling(wrapped(options.title, "heading")));
+  const head = callerHead(options, surface);
+  const kind = options.kind ?? "Info";
+  if (!danger && LIT_KINDS.has(kind)) {
+    const lit = tube(kind);
+    surface.append(lit);
+    if (!options.landed) lightTube(lit);
+  }
   const antagonistOptions = options.antagonists ?? [];
   const answered = antagonistOptions.length > 0 || options.protagonists.length > 0;
   const bar = answered
@@ -166,8 +187,7 @@ export function dialog(options: DialogOptions): Dialog {
   const antagonists = bar?.antagonists ?? [];
   const protagonists = bar?.protagonists ?? [];
   const dismiss = antagonists[0] ?? null;
-  const caller = options.caller && !namesCaller(options.title, options.caller.name) ? callerLine(options.caller) : undefined;
-  const column = stack(0, "start", ...(caller ? [caller, gap("s12")] : []), head, gap("s12"), room);
+  const column = stack(0, "start", head, gap("s16"), room);
   column.classList.add("k-dialog-column");
   if (bar) {
     // What the dialog's least height leaves over goes here, above its buttons.
@@ -243,28 +263,87 @@ export function dialog(options: DialogOptions): Dialog {
     scroller.scrollTo({ top: to, behavior: reduced ? "instant" : "smooth" });
   }
 
-  // A caller line moves every part under it, so a dialog with one is told apart from one without.
-  probe(surface, { role: "component", name: "Dialog", variant: variant(options.tone ?? "Normal", caller && "caller"), fixed: { width: true, height: false } });
+  probe(surface, { role: "component", name: "Dialog", variant: variant(options.tone ?? "Normal"), fixed: { width: true, height: false } });
   return result;
 }
 
-/** The caller line: the app's small tile and its name, in `label`. */
-function callerLine(caller: Caller): HTMLElement {
-  const tile = iconTile({ name: caller.name, size: "Sm", ...(caller.picture ? { picture: caller.picture } : {}) });
-  const line = row("s8", "centre", tile, text(caller.name, "label", "on_surface_variant"));
-  line.classList.add("k-dialog-caller");
-  return line;
+/**
+ * What a program's title says besides its app's name: the title less the name at its front when
+ * " - ", ": ", " – " or " — " follows it ("Steam - Fatal Error" under Steam), nothing when it is the
+ * name alone, else the whole title ("Steamworks"). The name is matched in any case.
+ */
+export function besidesName(title: string, name: string): string {
+  const said = title.trim();
+  const app = name.trim();
+  if (app === "" || said.toLowerCase() === app.toLowerCase()) return app === "" ? said : "";
+  if (!said.toLowerCase().startsWith(app.toLowerCase())) return said;
+  const rest = said.slice(app.length);
+  const parted = /^(?: [-–—] |: )/u.exec(rest);
+  return parted ? rest.slice(parted[0].length).trim() : said;
 }
 
 /**
- * Whether `title` names `name` already: it starts with the name, trimmed and in any case, as a whole
- * word ("Steam", "Steam:" or "Steam - Fatal Error" under Steam, not "Steamworks"). Then the title
- * carries the name and the caller line goes.
+ * The head: who asks, as its md tile, its top on the content's edge, beside its name in `heading`
+ * over what the title says besides in `body`. One line is centred on the tile; two are centred on
+ * it as a pair and wrap downward, the tile staying put. The tile shows the caller's icon, else the
+ * program's symbol or the caller's own, else its initial; with no caller known, the window symbol
+ * (or the program's own) on the tile and the title alone.
  */
-export function namesCaller(title: string, name: string): boolean {
-  const app = name.trim().toLowerCase();
-  const said = title.trim().toLowerCase();
-  return app !== "" && said.startsWith(app) && !/^[\p{L}\p{N}]/u.test(said.slice(app.length));
+function callerHead(options: DialogOptions, surface: HTMLElement): HTMLElement {
+  const caller = options.caller;
+  const first = caller ? caller.name : options.title;
+  const second = caller ? besidesName(options.title, caller.name) : "";
+  const symbol = options.icon ?? caller?.glyph;
+  const own = caller?.picture ? {} : symbol ? { glyph: symbol } : caller ? {} : { glyph: "app_window" };
+  const tile = iconTile({ name: first, size: "Md", ...(caller?.picture ? { picture: caller.picture } : {}), ...own });
+  // The tile's symbol or initial takes the dialog's ink for it, stronger by day (`lib.css`).
+  for (const each of tile.querySelectorAll<HTMLElement | SVGElement>(".k-icon, .k-icon-tile-initial")) each.style.color = "var(--dialog-tile-ink)";
+  tile.setAttribute("role", "img");
+  tile.setAttribute("aria-label", caller ? caller.name : "");
+  const name = wrapped(first, "heading");
+  if (second === "") {
+    const head = row("s12", "centre", tile, filling(name));
+    head.classList.add("k-dialog-head");
+    return head;
+  }
+  // The pair is taller than the tile, and centred on it: its lines reach past the tile above,
+  // into the dialog's padding, which gives that much back so the tile's top stays on the edge.
+  surface.dataset.lifted = "";
+  const slot = document.createElement("span");
+  slot.className = "k-dialog-tile";
+  slot.append(tile);
+  const lines = stack(0, "start", name, wrapped(second, "body", "on_surface_variant"));
+  const head = row("s12", "start", slot, filling(lines));
+  head.classList.add("k-dialog-head");
+  return head;
+}
+
+/** The lit kind's tube along `TUBE_EDGE`, with the light it casts inward, cut by the dialog's edge. */
+function tube(kind: DialogKind): HTMLElement {
+  const cut = document.createElement("span");
+  cut.className = "k-dialog-neon";
+  cut.dataset.kind = kind;
+  cut.dataset.edge = TUBE_EDGE;
+  const cast = document.createElement("span");
+  cast.className = "k-dialog-neon-cast";
+  const line = document.createElement("span");
+  line.className = "k-dialog-neon-tube";
+  cut.append(cast, line);
+  return cut;
+}
+
+/** Strikes the tube on once the dialog has landed, as `TUBE_STRIKE` says. */
+function lightTube(cut: HTMLElement): void {
+  const { reduced, speed, flicker } = settings();
+  if (reduced) return;
+  const steps = flicker ? strikeSteps() : [0, 1];
+  const easing = flicker ? `steps(${steps.length}, jump-none)` : `cubic-bezier(${cubic("easing-standard").join(", ")})`;
+  for (const light of TUBE_STRIKE.lights) {
+    cut.animate(
+      steps.map((value) => ({ [light]: value })),
+      { delay: durationMs(TUBE_STRIKE.after) / speed, duration: durationMs(TUBE_STRIKE.over) / speed, easing, fill: "backwards" },
+    );
+  }
 }
 
 /**

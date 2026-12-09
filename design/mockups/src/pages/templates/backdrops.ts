@@ -12,6 +12,7 @@ import { backdrop, givesWay } from "../../lib/backdrop.ts";
 import { button } from "../../lib/button.ts";
 import type { Words } from "../../lib/content.ts";
 import { dialog } from "../../lib/dialog.ts";
+import { POLKIT } from "../callers.ts";
 import { field, labelled } from "../../lib/field.ts";
 import { keyHints } from "../../lib/keycap.ts";
 import { gap, row, stack } from "../../lib/layout.ts";
@@ -46,7 +47,7 @@ function column(width: string, ...parts: Element[]): HTMLElement {
 export function polkit(moment: Moment = "rest"): HTMLElement {
   const password = field({ icon: "key", secret: true, ...(moment === "error" ? { value: "hunter", state: "Invalid" as const } : {}) });
   const asked = dialog({
-    icon: "admin_panel_settings",
+    caller: POLKIT,
     title: "Authentication required",
     body: "Installing btop needs your password.",
     asks: labelled("Password for Kuba", password, moment === "error" ? { note: "That didn't work. Fat fingers? Try again.", invalid: true } : {}),

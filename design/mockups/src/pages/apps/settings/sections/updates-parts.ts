@@ -10,6 +10,7 @@ import { buttonBar, hangs } from "../../../../lib/button-bar.ts";
 import { card } from "../../../../lib/card.ts";
 import { descriptionList, type Fact } from "../../../../lib/description.ts";
 import type { DialogOptions } from "../../../../lib/dialog.ts";
+import { SETTINGS } from "../../../callers.ts";
 import { errorBlock } from "../../../../lib/error-block.ts";
 import { filling, grid, row, stack } from "../../../../lib/layout.ts";
 import { list } from "../../../../lib/list.ts";
@@ -352,14 +353,14 @@ export function play(values: UpdateValues, frame: () => HTMLElement | null, done
 export function channelQuestion(channel: number, version: string): DialogOptions {
   return channel === 1
     ? {
-        icon: "git_branch",
+        caller: SETTINGS,
         title: "Follow edge?",
         body: "Each update then takes main as it lands, checked against KubaOS's keys: new things first, and the bugs with them. Nothing changes until the next update.",
         antagonists: [{ label: "Cancel" }],
         protagonists: [{ label: "Follow edge", icon: "git_branch" }],
       }
     : {
-        icon: "key",
+        caller: SETTINGS,
         title: "Back to stable?",
         body: `Each update then takes signed releases only. Until one is newer than ${releaseName(version)}, updates bring packages alone.`,
         antagonists: [{ label: "Cancel" }],
@@ -370,7 +371,7 @@ export function channelQuestion(channel: number, version: string): DialogOptions
 /** The question before a rollback: what goes back, and what stays. */
 export function rollBackQuestion(version: string): DialogOptions {
   return {
-    icon: "history",
+    caller: SETTINGS,
     title: `Roll back to ${releaseName(version)}?`,
     body: "KubaOS's release, your flake.lock and your Suites' tools go back to where this update found them. What the migrations changed stays.",
     antagonists: [{ label: "Cancel" }],

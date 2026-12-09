@@ -70,7 +70,7 @@ function measured(picture: string): HTMLElement {
 }
 
 /** Names with no picture and no symbol: one word, several, a lowercase start and another script. */
-/** A dialog another program opens, its caller's tile over the title on the dialog's own fill. */
+/** A dialog another program opens, its app's tile in its head on the dialog's own fill. */
 function onDialog(): HTMLElement {
   return dialog({ title: "Restart", body: "Updates are installed. Restart now?", caller: { name: "KubaOS", picture: appIcon }, antagonists: [{ label: "Cancel" }], protagonists: [{ label: "Restart" }] }).element;
 }
@@ -114,7 +114,7 @@ export default page({
     { name: "Danger", for: "a critical notification", sample: () => iconTile({ glyph: "warning", size: "Md", danger: true }) },
     ...APP_ICONS.map((app) => ({ name: app.name, for: app.for, sample: () => measured(app.picture) })),
     { name: "A photo", for: "covers the tile", sample: () => iconTile({ glyph: "notifications", size: "Md", photo }) },
-    { name: "On a dialog", for: "a caller's tile: `surface_container` at night, to show", sample: onDialog },
+    { name: "On a dialog", for: "an app's tile: `surface_container` at night, to show", sample: onDialog },
     ...TILE_SIZES.map((size) => ({ name: `Initials, ${size.toLowerCase()}`, for: "no picture and no symbol", sample: () => initials(size) })),
   ],
   sizes: nonEmpty(TILE_SIZES.map((size) => ({ name: size.toLowerCase(), for: BESIDE[size], sample: () => besideWords(size) }))),

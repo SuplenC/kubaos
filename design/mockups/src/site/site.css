@@ -571,6 +571,20 @@ body {
   overflow-x: auto;
 }
 
+/* A screen seen through a window onto one part of it (`site/framed.ts`): the screen at its own size,
+   placed so the part and `space.s64` round it fill the window, the rest cut off. */
+.page-framed {
+  position: relative;
+  display: block;
+  flex: none;
+  overflow: hidden;
+}
+
+/* Above the screen's own `position: relative`, whichever stylesheet loads first. */
+div.page-framed > * {
+  position: absolute;
+}
+
 /* Where the shelf measures its samples (`site/parts/shelf.ts`): each at its own width, unseen. */
 .page-measure {
   position: absolute;
