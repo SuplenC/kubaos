@@ -3,9 +3,10 @@
 // callers use (`--question`, `--info`, `--warning`, `--error`, `--entry`) with their options and the
 // text they send, in a window Hyprland floats and centres over the dimmed desktop, as polkit's.
 //
-// The page maps zenity's command line onto Dialog's options and draws nothing of its own: the kind's
-// symbol, the app's tile with that symbol badged on it, the markup body, `--no-wrap`, `--default-cancel` and `--timeout` are all
-// Dialog's (`lib/dialog.ts`).
+// The page maps zenity's command line onto Dialog's options and draws nothing of its own: the
+// head of another program's dialog (the app's tile and name over what its title says), the kind's
+// lit tube, the markup body, `--no-wrap`, `--default-cancel` and `--timeout` are all Dialog's
+// (`lib/dialog.ts`).
 
 import steam from "../../assets/apps/steam.svg?url";
 import { backdrop } from "../../lib/backdrop.ts";
@@ -96,6 +97,8 @@ const PASSWORD: Call = { kind: "entry", app: "mount-nas.sh", title: "NAS", text:
 const TIMED: Call = { kind: "question", app: "update.sh", title: "Restart", text: "Updates are installed. Restart now?", ok: "Restart", timeout: { of: 30, left: 18 } };
 const WINE: Call = { kind: "warning", app: "Wine", text: "Wine could not find a Gecko package, which is needed for applications embedding HTML. Install it?" };
 const NOBODY: Call = { kind: "warning", text: WINE.text };
+const NOBODY_INFO: Call = { kind: "info", title: "Backup", text: INFO.text };
+const DISK_FULL: Call = { kind: "error", app: "backup.sh", title: "Error: disk full", text: "The backup stopped at 31.6 GB: /mnt/backup has no space left." };
 
 /** `call` as Dialog's options: zenity's command line, mapped. */
 function drawn(call: Call, landed: boolean) {
@@ -110,7 +113,8 @@ function drawn(call: Call, landed: boolean) {
     ...(marked ? { markup: true } : {}),
     ...(call.noWrap ? { noWrap: true } : {}),
     ...(call.app ? { caller: { name: call.app, ...(call.picture ? { picture: call.picture } : {}) } } : {}),
-    ...(call.hidden ? { icon: "lock" } : call.icon ? { icon: call.icon } : entry ? { icon: "draw" } : {}),
+    program: true,
+    ...(call.icon ? { icon: call.icon } : {}),
     ...(entry ? { asks: field({ ...(call.hidden ? { secret: true, icon: "key" } : {}), ...(call.value ? { value: call.value } : {}) }) } : {}),
     ...(call.timeout ? { timeout: call.timeout } : {}),
     ...(call.kind === "question" || entry ? { antagonists: [{ label: call.cancel ?? "Cancel" }] } : {}),
@@ -239,8 +243,6 @@ const NO_WRAP: Call = {
   noWrap: true,
 };
 const LONG_LABELS: Call = { ...CHROME, extra: "Open a new profile instead" };
-/** Steam's error over a title of two lines: the tile stays on the first. */
-const STEAM_ERROR_TWO_LINES: Call = { ...STEAM_ERROR, title: "Steam - Fatal Error: the 32-bit graphics driver is missing" };
 /** Steam's error, its message long enough that the middle scrolls. */
 const STEAM_ERROR_LONG: Call = { ...STEAM_ERROR, text: Array.from({ length: 7 }, () => STEAM_ERROR.text).join("\n\n") };
 
@@ -257,9 +259,9 @@ export default page({
     { name: "Chrome's profile in use", for: "the caller's words and labels, as Chrome sends them", sample: () => onDesktop(CHROME) },
     { name: "An extra button", for: "`--extra-button`: Tonal, before OK", sample: () => onDesktop({ ...STEAM_QUESTION, extra: "Always install" }) },
     { name: "Cancel is the default", for: "`--default-cancel`: the keyboard and Enter on Cancel", sample: () => onDesktop(SCRIPT_DELETE) },
-    { name: "Information", for: "`--info`: OK alone; `info` in `primary`", sample: () => onDesktop(INFO) },
-    { name: "Warning", for: "`--warning`: OK alone; the sign in `warning`", sample: () => onDesktop(WARNING) },
-    { name: "Error", for: "`--error`: OK alone; `error` in its role", sample: () => onDesktop(STEAM_ERROR) },
+    { name: "Information", for: "`--info`: OK alone; no tube", sample: () => onDesktop(INFO) },
+    { name: "Warning", for: "`--warning`: OK alone; the tube lit `warning`", sample: () => onDesktop(WARNING) },
+    { name: "Error", for: "`--error`: OK alone; the tube lit `error`", sample: () => onDesktop(STEAM_ERROR) },
     { name: "Entry", for: "`--entry`: the field, Enter answers OK", sample: () => onDesktop(ENTRY) },
     { name: "Hidden entry", for: "`--hide-text`: a password's field", sample: () => onDesktop(PASSWORD) },
     { name: "Timeout", for: "`--timeout`: the timed bar empties; exit 5", sample: () => onDesktop(TIMED) },
@@ -302,12 +304,15 @@ export default page({
       { name: "The message", words: LONG_TEXT, sample: (words) => onDesktop({ ...STEAM_ERROR, text: words }) },
     ],
     missingPicture: [
-      { name: "An app with an icon", for: "its icon on the title's line, the sign badged", sample: () => onDesktop(STEAM_QUESTION) },
-      { name: "An app with no icon", for: "its initial on the tile, badged the same", sample: () => onDesktop(ENTRY) },
-      { name: "A two-line title", for: "the tile on the first line", sample: () => onDesktop(STEAM_ERROR_TWO_LINES) },
-      { name: "No title, the app known", for: "the app's name stands in", sample: () => onDesktop(WINE) },
-      { name: "No title, no app", for: "the kind's symbol alone; its word stands in", sample: () => onDesktop(NOBODY) },
-      { name: "The caller's icon", for: "`--icon-name`: its symbol badged in the kind's place", sample: () => onDesktop({ ...INFO, icon: "deployed_code" }) },
+      { name: "An app with an icon", for: "its icon, its name on one line", sample: () => onDesktop(STEAM_QUESTION) },
+      { name: "An app with no icon", for: "its initial on the tile", sample: () => onDesktop(ENTRY) },
+      { name: "The name, then the title", for: "\"Steam - Fatal Error\": Steam over Fatal Error", sample: () => onDesktop(STEAM_ERROR) },
+      { name: "A title of its own", for: "\"Fatal Error\": Steam over Fatal Error", sample: () => onDesktop({ ...STEAM_ERROR, title: "Fatal Error" }) },
+      { name: "A script's title", for: "its file name over \"Error: disk full\"", sample: () => onDesktop(DISK_FULL) },
+      { name: "No title, the app known", for: "the app's name alone", sample: () => onDesktop(WINE) },
+      { name: "No app, a title", for: "the window symbol, the title alone", sample: () => onDesktop(NOBODY_INFO) },
+      { name: "No title, no app", for: "the window symbol, the kind's word", sample: () => onDesktop(NOBODY) },
+      { name: "The caller's icon", for: "`--icon-name`: on the tile of an app with no icon", sample: () => onDesktop({ ...INFO, icon: "deployed_code" }) },
     ],
     counts: [
       { name: "One word", for: "a message of one word", sample: () => onDesktop({ ...INFO, text: "Done." }) },
@@ -336,7 +341,8 @@ export default page({
   },
   measures: {
     samples: nonEmpty([
-      { name: "Question", for: "the app's tile, its sign, the title, the buttons", sample: () => onDesktop(STEAM_QUESTION) },
+      { name: "Question", for: "the app's tile and name, the buttons", sample: () => onDesktop(STEAM_QUESTION) },
+      { name: "Error", for: "the two lines, the lit tube", sample: () => onDesktop({ ...STEAM_ERROR, text: "Steam requires the 32-bit graphics driver." }) },
       { name: "Timeout", for: "the timed bar in the asking slot", sample: () => onDesktop(TIMED) },
     ]),
     measures: [
@@ -347,12 +353,15 @@ export default page({
       { part: "Under the buttons: 32 less 16", token: "space-s16" },
       { part: "Button bar's box to sides", token: "space-s16" },
       { part: "Every button's side padding", token: "space-s16" },
-      { part: "The app's tile", token: "size-control_sm" },
-      { part: "Tile to title", token: "space-s12" },
-      { part: "Title's line", token: "type-heading-line" },
-      { part: "The sign on its corner", token: "size-badge" },
-      { part: "Cut round the sign", token: "stroke-thin" },
-      { part: "Title to body", token: "space-s12" },
+      { part: "The app's tile", token: "size-control_md" },
+      { part: "Tile to the name", token: "space-s12" },
+      { part: "The name's line", token: "type-heading-line" },
+      { part: "The title's line under it", token: "type-body-line" },
+      { part: "Head to body", token: "space-s16" },
+      { part: "The tube", token: "focus-tube" },
+      { part: "Its near glow", token: "focus-near" },
+      { part: "Its far glow", token: "focus-far" },
+      { part: "Its light inward", token: "opacity-tint" },
       { part: "Body to field or bar", token: "space-s16" },
       { part: "The middle's fades", token: "space-s16" },
       { part: "Corners", token: "radius-content" },

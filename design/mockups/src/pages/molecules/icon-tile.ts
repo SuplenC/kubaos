@@ -70,7 +70,7 @@ function measured(picture: string): HTMLElement {
 }
 
 /** Names with no picture and no symbol: one word, several, a lowercase start and another script. */
-/** A dialog another program opens, its app's tile on the title's line on the dialog's own fill. */
+/** A dialog another program opens, its app's tile in its head on the dialog's own fill. */
 function onDialog(): HTMLElement {
   return dialog({ title: "Restart", body: "Updates are installed. Restart now?", caller: { name: "KubaOS", picture: appIcon }, antagonists: [{ label: "Cancel" }], protagonists: [{ label: "Restart" }] }).element;
 }
