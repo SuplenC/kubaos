@@ -182,6 +182,44 @@ fn a_dangling_link_stays_a_link_and_its_target_is_made() {
 }
 
 #[test]
+fn a_chain_of_two_links_stays_and_the_last_target_is_written() {
+    let dir = tempfile::tempdir().unwrap();
+    let link = dir.path().join(FILE);
+    std::os::unix::fs::symlink("middle.toml", &link).unwrap();
+    std::os::unix::fs::symlink("dotfiles/menu.toml", dir.path().join("middle.toml")).unwrap();
+
+    set_enabled(&link, false).unwrap();
+
+    assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
+    assert!(
+        fs::symlink_metadata(dir.path().join("middle.toml"))
+            .unwrap()
+            .is_symlink()
+    );
+    assert_eq!(
+        read(&dir.path().join("dotfiles/menu.toml")),
+        "[selected_text]\nenabled = false\n"
+    );
+}
+
+#[test]
+fn a_loop_of_links_is_refused_and_left_as_it_is() {
+    // Reading the file through the loop fails before anything is written.
+    let dir = tempfile::tempdir().unwrap();
+    let link = dir.path().join(FILE);
+    let other = dir.path().join("other.toml");
+    std::os::unix::fs::symlink("other.toml", &link).unwrap();
+    std::os::unix::fs::symlink(FILE, &other).unwrap();
+
+    let err = set_enabled(&link, false).unwrap_err();
+
+    assert!(matches!(err, SettingError::Read(_)), "{err:?}");
+    assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
+    assert!(fs::symlink_metadata(&other).unwrap().is_symlink());
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
+}
+
+#[test]
 fn the_file_keeps_its_mode() {
     use std::os::unix::fs::PermissionsExt;
     let (_dir, path) = file("");
@@ -340,6 +378,12 @@ fn the_daemons_folders_are_found_as_the_daemon_finds_them() {
         [Path::new("/etc/xdg/kotodama"), Path::new("/home/me/.config/kotodama")]
     );
     assert_eq!(daemon_dirs_from(None, None, None), [] as [PathBuf; 0]);
+    // The Daemon falls back to the default for a value that isn't UTF-8, not reading a part.
+    let not_utf8 = std::os::unix::ffi::OsStringExt::from_vec(b"/first:/se\xffcond".to_vec());
+    assert_eq!(
+        daemon_dirs_from(None, Some(not_utf8), Some(PathBuf::from("/home/me/.config"))),
+        [Path::new("/etc/xdg/kotodama"), Path::new("/home/me/.config/kotodama")]
+    );
     assert_eq!(read_merged(&[]), None);
 }
 

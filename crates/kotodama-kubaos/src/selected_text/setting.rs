@@ -15,9 +15,7 @@
 //!   `config/kotodama/kubaos.toml`.
 //! - The menu's Items for them: [`crate::selected_text`].
 
-use std::borrow::Cow;
 use std::env;
-use std::ffi::OsStr;
 use std::ffi::OsString;
 use std::fs;
 use std::io;
@@ -104,11 +102,13 @@ fn daemon_dirs_from(named: Option<OsString>, system: Option<OsString>, config_ho
     let Some(config_home) = config_home else {
         return Vec::new();
     };
-    let system = system.filter(|system| !system.is_empty());
+    // A value that isn't UTF-8 counts as unset, as the Daemon takes it.
     let system = system
-        .as_deref()
-        .map_or(Cow::Borrowed("/etc/xdg"), OsStr::to_string_lossy);
+        .and_then(|system| system.into_string().ok())
+        .filter(|system| !system.is_empty());
     let mut dirs: Vec<PathBuf> = system
+        .as_deref()
+        .unwrap_or("/etc/xdg")
         .split(':')
         .filter(|dir| !dir.is_empty())
         .map(|dir| Path::new(dir).join("kotodama"))
