@@ -107,15 +107,22 @@ pub fn run(id: &str, action: &str, arguments: &BTreeMap<String, String>, file: &
     Ok(Ran::Close)
 }
 
-/// The `seconds` Argument, written with or without `s`, within what the Daemon takes.
+/// The `seconds` Argument: digits, with or without one `s` after them, within what the Daemon
+/// takes.
 fn seconds(arguments: &BTreeMap<String, String>) -> Result<u32, String> {
     let typed = arguments.get(SECONDS).map_or("", |typed| typed.trim());
     let range = setting::FRESH_SECONDS_RANGE;
-    typed
-        .trim_end_matches('s')
-        .trim_end()
-        .parse()
-        .ok()
+    if typed.is_empty() {
+        return Err(format!(
+            "Type the seconds after it, from {} to {}",
+            range.start(),
+            range.end()
+        ));
+    }
+    let digits = typed.strip_suffix('s').unwrap_or(typed);
+    Some(digits)
+        .filter(|digits| !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit()))
+        .and_then(|digits| digits.parse().ok())
         .filter(|seconds| range.contains(seconds))
         .ok_or_else(|| {
             format!(

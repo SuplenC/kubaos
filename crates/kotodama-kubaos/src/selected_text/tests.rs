@@ -80,7 +80,7 @@ fn seconds_the_daemon_would_refuse_write_nothing_and_say_what_it_takes() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join(setting::FILE);
 
-    let errors: Vec<String> = ["0", "3601", "half a minute", ""]
+    let errors: Vec<String> = ["0", "3601", "half a minute", "30ss", "+30", "3 0", ""]
         .into_iter()
         .map(|seconds| run(FOR, RUN, &typed(seconds), &file).unwrap_err())
         .collect();
@@ -88,7 +88,10 @@ fn seconds_the_daemon_would_refuse_write_nothing_and_say_what_it_takes() {
     assert_eq!(errors[0], "Type the seconds, from 1 to 3600, not `0`");
     assert_eq!(errors[1], "Type the seconds, from 1 to 3600, not `3601`");
     assert_eq!(errors[2], "Type the seconds, from 1 to 3600, not `half a minute`");
-    assert_eq!(errors[3], "Type the seconds, from 1 to 3600, not ``");
+    assert_eq!(errors[3], "Type the seconds, from 1 to 3600, not `30ss`");
+    assert_eq!(errors[4], "Type the seconds, from 1 to 3600, not `+30`");
+    assert_eq!(errors[5], "Type the seconds, from 1 to 3600, not `3 0`");
+    assert_eq!(errors[6], "Type the seconds after it, from 1 to 3600");
     assert!(!file.exists());
 }
 
