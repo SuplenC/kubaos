@@ -498,9 +498,8 @@ fn the_selected_text_is_read_from_the_menus_config_files_as_the_daemon_merges_th
     assert_eq!(broken.get(SELECTED_TEXT), None);
     assert_eq!(Machine::new().read().get(SELECTED_TEXT), Some(&on(true)));
     assert_eq!(values(SELECTED_TEXT), Some(Values::Bool));
-    let files = machine.places().files();
-    assert!(files.contains(&user));
-    assert!(files.contains(&machine.dir.path().join("config/kotodama/home-manager.toml")));
+    assert!(machine.places().files().contains(&user));
+    assert_eq!(machine.places().folders(), machine.places().menu_config);
 }
 
 #[test]

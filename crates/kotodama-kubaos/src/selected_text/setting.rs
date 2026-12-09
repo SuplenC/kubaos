@@ -149,7 +149,7 @@ pub fn read_merged(dirs: &[PathBuf]) -> Option<bool> {
 /// # Errors
 ///
 /// When the folder is there and can't be listed.
-pub fn config_files(dir: &Path) -> io::Result<Vec<PathBuf>> {
+fn config_files(dir: &Path) -> io::Result<Vec<PathBuf>> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),

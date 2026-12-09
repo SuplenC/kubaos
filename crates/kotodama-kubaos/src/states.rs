@@ -425,6 +425,12 @@ impl Places {
         }
     }
 
+    /// The folders whose `*.toml` files a state is read from, any of them, so one made after the
+    /// watch starts reads the states again too: the Daemon's config folders.
+    pub fn folders(&self) -> Vec<PathBuf> {
+        self.menu_config.clone()
+    }
+
     /// Every file a state is read from, so a change to any of them reads the states again.
     pub fn files(&self) -> Vec<PathBuf> {
         let mut files = vec![self.apt_choices.clone(), self.apt_manifest.clone()];
@@ -461,13 +467,6 @@ impl Places {
                 .chain(&self.shell_state)
                 .chain(&self.wallpaper)
                 .cloned(),
-        );
-        // A menu config file made later isn't watched until the Extension starts again: the
-        // folders hold the Daemon's other files, whose changes would read the states for nothing.
-        files.extend(
-            self.menu_config
-                .iter()
-                .flat_map(|dir| selected_text::setting::config_files(dir).unwrap_or_default()),
         );
         files
     }

@@ -784,6 +784,12 @@ fn read_states(
 fn watch_states(places: Places, events: Sender<Event<Own>>) -> Option<Watcher> {
     let mut dirs: Vec<PathBuf> = Vec::new();
     let mut changed = Vec::new();
+    // A folder that doesn't exist yet is watched for by the watcher, and its files once it does.
+    let folders: Vec<PathBuf> = places
+        .folders()
+        .into_iter()
+        .map(|dir| dir.canonicalize().unwrap_or(dir))
+        .collect();
     for file in places.files() {
         let (Some(dir), Some(name)) = (file.parent(), file.file_name()) else {
             continue;
@@ -795,13 +801,21 @@ fn watch_states(places: Places, events: Sender<Event<Own>>) -> Option<Watcher> {
             dirs.push(dir);
         }
     }
+    for dir in &folders {
+        if !dirs.contains(dir) {
+            dirs.push(dir.clone());
+        }
+    }
     let watcher = Watcher::start(
         "states",
         RecursiveMode::NonRecursive,
         SETTLE,
         // Most of the files are written through a temporary one and a rename, and the flag files
         // are made and removed: each is a change of the file itself.
-        move |event, _| changed.iter().any(|file| watched::changes(event, file)),
+        move |event, _| {
+            changed.iter().any(|file| watched::changes(event, file))
+                || folders.iter().any(|dir| watched::changes_in(event, dir, "toml"))
+        },
         move |_| {
             let _ = events.send(Event::Own(Own::States(States::read(&places))));
         },
