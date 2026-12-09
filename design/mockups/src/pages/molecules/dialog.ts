@@ -130,6 +130,9 @@ function live(): HTMLElement {
   room.className = "k-dialog-room";
   room.dataset.live = "";
   room.style.setProperty("--room", "100%");
+  // The room fills its pane but is never narrower than the dialog with the scrim beside it, as
+  // a drawn-still room is, so the stage stands its panes one under the other before it clips one.
+  room.style.minWidth = "calc(var(--size-dialog) + 2 * var(--space-s32))";
   room.style.setProperty("--tall", "calc(var(--size-column) * 3 / 4)");
   const openers: [string, () => DialogOptions][] = [
     ["Restart…", () => QUESTION],
@@ -238,6 +241,7 @@ export default page({
     live,
     hint: "answer it, then press a button; Tab goes round, Esc closes",
     daylight: true,
+    unscaled: true,
   },
   variants: [
     { name: "A question", for: "before something that can't wait to be undone", sample: () => still(QUESTION) },

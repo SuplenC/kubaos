@@ -449,6 +449,12 @@ export interface Stage {
    * panes by, and the reader's slider sets the bar from 540 to 3840 wide.
    */
   readonly stacked?: true;
+  /**
+   * Its sample is never drawn smaller than its own size: its panes stand side by side only where
+   * it fits a half at that size, else one under the other. A dialog shrunk to a half reads as a
+   * smaller dialog, which no screen shows.
+   */
+  readonly unscaled?: true;
 }
 
 export interface Page<S extends State = State> {
