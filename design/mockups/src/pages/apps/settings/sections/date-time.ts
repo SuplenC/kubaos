@@ -1,5 +1,6 @@
 // Date & time: the time zone and how the clock keeps right, how times and dates are written, what
-// the bar's clock shows, what the clock popup's calendar shows, and the cities and their weather.
+// the bar's clock shows, what the clock popup's calendar shows, how long an alarm snoozes, and the
+// cities and their weather.
 // This section is the one place the clock's settings live; the Command menu's clock Items land on
 // its rows. The format's, the calendar's, the bar clock's and the cities' settings are the clock's
 // own, `clock.toml`, written through `kubaos-clock`, so the file stays the one truth everything
@@ -27,6 +28,7 @@ const DEFAULTS: DateTimeValues = {
   holidays: 0,
   weekNumbers: false,
   barCountdown: 0,
+  snooze: 1,
   seal: true,
   date: true,
   seconds: false,
@@ -39,6 +41,9 @@ const DEFAULTS: DateTimeValues = {
   adding: "",
   tried: false,
 };
+
+/** Snooze's lengths, as the alarm's Snooze button names them. */
+const SNOOZES = ["5 min", "10 min", "15 min", "20 min"] as const;
 
 const COUNTRIES = ["Auto (United Kingdom)", "None", "Germany", "Japan", "Poland", "United Kingdom", "United States"] as const;
 const BAR_COUNTDOWNS = ["None", ...COUNTDOWNS.filter((each) => !each.passed).map((each) => each.name)];
@@ -129,6 +134,13 @@ export function dateTime(values: Values): SettingsSection {
             toggle("week-numbers", "Week numbers", "A column of them; off, a line under the month names the week.", () => v.weekNumbers, (on) => (v.weekNumbers = on), { initial: () => DEFAULTS.weekNumbers }),
             pick("bar-countdown", "Countdown in the bar", "Time left to one of your countdowns, in the bar.", BAR_COUNTDOWNS, () => v.barCountdown, (index) => (v.barCountdown = index), { initial: () => DEFAULTS.barCountdown }),
           ],
+        ],
+      },
+      {
+        title: "Timers & alarms",
+        body: "What the bar's time-keeping pill does when an alarm rings.",
+        wells: [
+          [choice("snooze", "Snooze", "How long an alarm waits before it rings again.", SNOOZES, () => v.snooze, (index) => (v.snooze = index), { initial: () => DEFAULTS.snooze })],
         ],
       },
       {

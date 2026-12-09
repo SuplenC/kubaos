@@ -5,7 +5,7 @@
 
 import "./ring.css";
 import { probe } from "./probe.ts";
-import { settings } from "../site/settings.ts";
+import { CHROME, settings } from "../site/settings.ts";
 
 /** Its sizes: the bar pill's symbol place, and a two-line row's lead, where the tile would be. */
 export const RING_SIZES = ["pill", "lead"] as const;
@@ -40,13 +40,13 @@ const SVG = "http://www.w3.org/2000/svg";
 
 export function ring(options: RingOptions): Ring {
   const box = document.createElement("span");
-  box.className = "k-ring";
-  box.style.setProperty("--ring-size", `var(--${RING_MEASURES[options.size]})`);
+  box.className = "k-time-ring";
+  box.style.setProperty("--time-ring-size", `var(--${RING_MEASURES[options.size]})`);
   const color = options.color ?? "primary";
   box.style.setProperty("--tone", `var(--color-${color})`);
   box.style.setProperty("--core", `var(--color-${color}_core)`);
   const drawing = document.createElementNS(SVG, "svg");
-  for (const part of ["k-ring-track", "k-ring-arc"]) {
+  for (const part of ["k-time-ring-track", "k-time-ring-arc"]) {
     const circle = document.createElementNS(SVG, "circle");
     circle.setAttribute("class", part);
     // The arc's length in degrees, so its dash is its sweep.
@@ -60,21 +60,22 @@ export function ring(options: RingOptions): Ring {
     move?.cancel();
     move = null;
     box.dataset.state = state;
-    box.style.setProperty("--ring-left", String(state === "ended" ? 0 : left));
+    box.style.setProperty("--time-ring-left", String(state === "ended" ? 0 : left));
     probe(box, { role: "component", name: "Ring", variant: `${options.size} ${state}`, fixed: { width: true, height: true } });
   }
 
   function run(leftMs: number, totalMs: number): void {
     const left = Math.max(0, Math.min(1, leftMs / totalMs));
     show(left, "running");
-    if (leftMs <= 0) return;
+    // A shot holds it still where it stands, as it holds a spinner.
+    if (leftMs <= 0 || !CHROME) return;
     // A timer's own length, not a design duration: the arc reaches the top as it rings.
     const seconds = Math.max(1, Math.ceil(leftMs / 1000));
-    move = box.animate([{ "--ring-left": left }, { "--ring-left": 0 }], { duration: leftMs, easing: settings().reduced ? `steps(${seconds}, jump-end)` : "linear", fill: "forwards" });
+    move = box.animate([{ "--time-ring-left": left }, { "--time-ring-left": 0 }], { duration: leftMs, easing: settings().reduced ? `steps(${seconds}, jump-end)` : "linear", fill: "forwards" });
   }
 
   function pause(): void {
-    const now = Number.parseFloat(getComputedStyle(box).getPropertyValue("--ring-left")) || 0;
+    const now = Number.parseFloat(getComputedStyle(box).getPropertyValue("--time-ring-left")) || 0;
     show(now, "paused");
   }
 

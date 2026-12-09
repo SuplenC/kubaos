@@ -50,7 +50,7 @@ const WAKE: Alarm = { ...WEEKDAYS };
 const RINGING_THINGS: readonly Thing[] = THINGS.map((each) => (each.id === RANG.id ? RANG : each));
 
 /** The sheet's place for a menu: under the pointer on the second timer's row. */
-const AT = { x: "calc(var(--space-s64) * 2)", y: "calc(var(--size-bar) + var(--size-row_two_line) * 6 + var(--space-s64) * 2)" };
+const AT = { x: "calc(var(--space-s64) * 2)", y: "calc(var(--size-bar) + var(--space-s64) * 5 + var(--space-s16))" };
 
 /** Twenty laps: the most kept, more than show. */
 const LAPS: Stopwatch = { ...WATCH, laps: Array.from({ length: 20 }, (_, index) => 70 + ((index * 37) % 23) + index / 7) };

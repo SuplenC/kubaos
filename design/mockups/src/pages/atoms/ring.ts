@@ -41,7 +41,7 @@ function minute(): HTMLElement {
 const PAUSES: Move = {
   name: "Pauses",
   what: "Paused: the arc dims to `opacity.disabled_content` and stops; resumed, back.",
-  tracks: [{ part: "the arc", on: "a running ring", target: ".k-ring-arc", property: "opacity", from: 1, to: { opacity: "disabled_content" }, duration: "short", curve: "standard" }],
+  tracks: [{ part: "the arc", on: "a running ring", target: ".k-time-ring-arc", property: "opacity", from: 1, to: { opacity: "disabled_content" }, duration: "short", curve: "standard" }],
   reduced: "same",
   back: "plays",
   sample: () => drawn("lead"),

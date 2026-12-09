@@ -8,6 +8,7 @@ import { divider, filling, row, stack } from "../../lib/layout.ts";
 import { paintPill } from "../../lib/pill.ts";
 import { floatUnder } from "../../lib/prompt.ts";
 import { hang, screen, sheet } from "../../lib/sheet.ts";
+import { CHROME } from "../../site/settings.ts";
 import { barButtons } from "../templates/panels.ts";
 import { wallpaper } from "./bar-parts.ts";
 import {
@@ -312,7 +313,8 @@ export function liveTimeKeeping(options: LiveOptions = {}): HTMLElement {
   // Each second on the second, the pill and the rows turn; the stopwatch's hundredths run a frame at a time while the sheet shows them.
   let timer = 0;
   function tick(): void {
-    if (!room.element.isConnected && timer) return;
+    // A shot holds the clock still: the things stand as they are at 14:32.
+    if ((!room.element.isConnected && timer) || !CHROME) return;
     due();
     drawPill();
     tickFigures();
@@ -321,7 +323,7 @@ export function liveTimeKeeping(options: LiveOptions = {}): HTMLElement {
   }
   let framing = false;
   function frames(): void {
-    if (framing) return;
+    if (framing || !CHROME) return;
     const watch = () => things.find((each): each is Stopwatch => each.kind === "stopwatch" && each.running);
     if (!watch()) return;
     framing = true;

@@ -72,7 +72,7 @@ export function watchWords(seconds: number, short = false): string {
   const whole = Math.floor(seconds);
   const base = leftWords(whole);
   if (short) return base;
-  return `${base}.${String(Math.floor((seconds - whole) * 100)).padStart(2, "0")}`;
+  return `${base}.${String(Math.min(99, Math.round((seconds - whole) * 100))).padStart(2, "0")}`;
 }
 
 // ---------------------------------------------------------------- the things --
@@ -569,7 +569,7 @@ export function timerRow(timer: Timer, now: number, hooks: RowHooks = {}, curren
 export function alarmRow(alarm: Alarm, now: number, hooks: RowHooks = {}, current = false): HTMLElement {
   const repeat = repeatWords(alarm.days);
   const next = nextRing(alarm, now);
-  const when = alarm.snoozed !== undefined ? `Snoozed until ${clockWords(alarm.snoozed)}` : !alarm.on ? `Off · ${repeat ?? dayWords(alarm.on_day ?? 0)}` : repeat ? `${repeat} · next ${dayWords(next?.day ?? 0)}` : dayWords(alarm.on_day ?? 0);
+  const when = alarm.snoozed !== undefined ? `Snoozed until ${clockWords(alarm.snoozed)}` : !alarm.on ? `Off · ${repeat ?? dayWords(alarm.on_day ?? 0)}` : repeat ? `${repeat} · next ${(next?.day ?? 0) === 0 ? "today" : dateWords(dayOf(next?.day ?? 0))}` : dayWords(alarm.on_day ?? 0);
   const subtitle = alarm.name ? `${alarm.name} · ${when}` : when;
   const made = thingRow({ title: clockWords(alarm.at), subtitle, ...(repeat ? { subtitleIcon: "repeat" } : {}), icon: "alarm", toggle: alarm.on }, [], current);
   // The row is the control: a click anywhere on it turns the Switch, as Settings' rows do.
