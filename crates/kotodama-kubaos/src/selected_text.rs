@@ -26,6 +26,7 @@ use crate::states::Reading as StateReading;
 use crate::toggles::Ran;
 
 pub mod setting;
+pub mod show;
 
 /// The Item kind of the Selected text's settings.
 pub const KIND: &str = "kubaos.selected-text";

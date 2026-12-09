@@ -8,8 +8,8 @@
 //!   update check changes in the update actions.
 //! - Sending a run to the registry, a toggle, an audio device, a keyboard Item, a wallpaper set, a
 //!   user folder, a desk position, a drive, a Suite, an app of the Apps catalog, an idle setting or
-//!   Keep awake, a shell setting, a setting of the Selected text, a counter, the power stop's
-//!   status, the CPU scheduler's or the Proxy's, or an app's start on login.
+//!   Keep awake, a shell setting, a setting of the Selected text or its Reading, a counter, the
+//!   power stop's status, the CPU scheduler's or the Proxy's, or an app's start on login.
 //!
 //! # Not here
 //!
@@ -59,6 +59,7 @@ use crate::registry;
 use crate::registry::Registry;
 use crate::run::Runner;
 use crate::selected_text;
+use crate::selected_text::show;
 use crate::shell;
 use crate::startup;
 use crate::states;
@@ -357,6 +358,7 @@ impl<B: Bus, R: Runner> Extension<B, R> {
             proxy::KIND if action == proxy::SHOW && !self.registry.hides(&item.id) => {
                 Ok(Ran::Push(proxy::view(&proxy::now())))
             }
+            "file" | "folder" if item.id == show::READING => show::run(action, &item.kind, &self.runner),
             _ if startup::is_action(action) => startup::run(action, &item.kind, &self.runner),
             _ => Err(unknown()),
         }
