@@ -5,7 +5,6 @@
 
 import { button } from "../../lib/button.ts";
 import { divider, filling, row, stack } from "../../lib/layout.ts";
-import { paintPill } from "../../lib/pill.ts";
 import { floatUnder } from "../../lib/prompt.ts";
 import { hang, screen, sheet } from "../../lib/sheet.ts";
 import { CHROME } from "../../site/settings.ts";
@@ -236,7 +235,6 @@ export function liveTimeKeeping(options: LiveOptions = {}): HTMLElement {
     pill.element.hidden = fresh.length === 0;
     if (key !== pillKey) {
       pillKey = key;
-      paintPill(pill.element, ringing ? "ringing" : "neutral");
       pill.change(fresh);
       return;
     }

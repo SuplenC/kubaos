@@ -2002,6 +2002,17 @@
   background: color-mix(in srgb, color-mix(in srgb, var(--fill), var(--fill-hover) calc(var(--hover, 0) * 100%)), var(--fill-pressed) calc(var(--press, 0) * 100%));
 }
 
+/* One item's own capsule in a flat pill's row (`capsule` in `lib/pill.ts`): the capsule a capsuled
+   pill draws, round that item alone, the state layer the pill's. */
+.k-pill-capsule {
+  box-sizing: border-box;
+  height: var(--size-bar_capsule);
+  padding: 0 var(--space-s8);
+  border-radius: var(--radius-full);
+  color: var(--ink);
+  background: color-mix(in srgb, color-mix(in srgb, var(--fill), var(--fill-hover) calc(var(--hover, 0) * 100%)), var(--fill-pressed) calc(var(--press, 0) * 100%));
+}
+
 /* Content leaving or arriving, in a room as wide as it times how open it is, rounded up to a device
    pixel so the pill's edges stay on one: the room cuts it and it fades with it, and the gap beside
    it closes with the room, so a closed room takes no space at all. At rest no content has one, so

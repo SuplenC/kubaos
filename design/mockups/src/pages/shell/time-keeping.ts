@@ -100,9 +100,9 @@ const CLOSES: Move = {
 
 const RINGS: Move = {
   name: "Rings",
-  what: "At zero the pill fills `primary` behind its content, as a recording's capsule comes in.",
-  tracks: [{ part: "the capsule", on: "the pill", target: ".k-pill", property: "--fill", from: { color: "transparent" }, to: { color: "primary" }, duration: "short", curve: "standard" }],
-  reduced: [{ part: "the capsule", on: "the pill", target: ".k-pill", property: "--fill", from: { color: "transparent" }, to: { color: "primary" }, duration: "instant", curve: "linear" }],
+  what: "At zero a capsule fills `primary` round the ringing one alone; the rest stay flat.",
+  tracks: [{ part: "the capsule", on: "the pill", target: ".k-pill-capsule", property: "--fill", from: { color: "transparent" }, to: { color: "primary" }, duration: "short", curve: "standard" }],
+  reduced: [{ part: "the capsule", on: "the pill", target: ".k-pill-capsule", property: "--fill", from: { color: "transparent" }, to: { color: "primary" }, duration: "instant", curve: "linear" }],
   back: "cuts",
   sample: () => pillOf(RINGING_THINGS, { ringing: { id: RANG.id, since: RANG.rang! } }, RANG_NOW),
 };
@@ -155,10 +155,10 @@ export default page<Shown>({
       rows: nonEmpty([
         { name: "A pinned countdown", for: "its name and days, in `cold`", sample: () => pillOf([VACATION]) },
         { name: "A timer running", for: "a ring and the time left", sample: () => pillOf([TIMER]) },
-        { name: "An alarm today", for: "its symbol and time", sample: () => pillOf([TODAY]) },
+        { name: "An alarm today", for: "the `alarm` symbol, never the bell, and its time", sample: () => pillOf([TODAY]) },
         { name: "The stopwatch", for: "minutes and seconds, fixed width", sample: () => pillOf([WATCH]) },
         { name: "Several at once", for: "the first in full, the rest by symbol", sample: () => pillOf([TIMER, WATCH, TODAY, VACATION]) },
-        { name: "A timer ended", for: "a `primary` capsule counting the time since", sample: () => pillOf(RINGING_THINGS, { ringing: { id: RANG.id, since: RANG.rang! } }, RANG_NOW) },
+        { name: "A timer ended", for: "it alone in a `primary` capsule; the rest flat", sample: () => pillOf(RINGING_THINGS, { ringing: { id: RANG.id, since: RANG.rang! } }, RANG_NOW) },
         { name: "An alarm ringing", for: "its time, then the time since", sample: () => pillOf([WAKE, TIMER], { ringing: { id: WAKE.id, since: NOW - 40 } }) },
         { name: "Nothing", for: "nothing pinned, running or today: no pill", sample: () => barWith(null) },
       ]),

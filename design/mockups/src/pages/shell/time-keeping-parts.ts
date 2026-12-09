@@ -17,7 +17,7 @@ import { menuMeasures } from "../../lib/list-detail.ts";
 import { flush, listLabel, listRow, listRows, scrolled, well } from "../../lib/list.ts";
 import { glass } from "../../lib/glass.ts";
 import { type MenuEntry, menu } from "../../lib/menu.ts";
-import { makePill, paired, type Pill } from "../../lib/pill.ts";
+import { capsule, makePill, paired, type Pill } from "../../lib/pill.ts";
 import { prompt } from "../../lib/prompt.ts";
 import { ring } from "../../lib/ring.ts";
 import { hang, screen, sheet } from "../../lib/sheet.ts";
@@ -446,8 +446,7 @@ export function symbolOf(thing: Thing): string {
 }
 
 /** The colour role a thing's symbol takes in the pill: a countdown's is cold. */
-function inkOf(thing: Thing, ringing: boolean): string {
-  if (ringing) return "on_primary";
+function inkOf(thing: Thing): string {
   return thing.kind === "countdown" ? "cold" : "on_surface";
 }
 
@@ -472,10 +471,10 @@ function full(thing: Thing, now: number): Element {
 /** The ringing one in the capsule: its symbol and the time since; an alarm its time first. */
 function ringingFull(thing: Thing, since: number): Element {
   const words = thing.kind === "alarm" ? `${clockWords(thing.snoozed ?? thing.at)} ${sinceWords(since)}` : sinceWords(since);
-  return paired(glyph(symbolOf(thing), "on_primary"), figures(words, "body", "on_primary"));
+  return capsule("ringing", glyph(symbolOf(thing), "on_primary"), figures(words, "body", "on_primary"));
 }
 
-/** The pill's content: the first in full, the rest by their symbols; the ringing one first. */
+/** The pill's content: the first in full, the rest by their symbols; the ringing one first, in its capsule. */
 export function pillContent(things: readonly Thing[], now: number, ringing: Ringing | null = null): Element[] {
   const rung = ringing ? things.find((each) => each.id === ringing.id) : undefined;
   const ordered = pillOrder(things, now).filter((each) => each !== rung);
@@ -483,19 +482,19 @@ export function pillContent(things: readonly Thing[], now: number, ringing: Ring
   if (rung && ringing) parts.push(ringingFull(rung, now - ringing.since));
   ordered.forEach((thing, index) => {
     if (index === 0 && !rung) parts.push(full(thing, now));
-    else parts.push(glyph(symbolOf(thing), inkOf(thing, rung !== undefined)));
+    else parts.push(glyph(symbolOf(thing), inkOf(thing)));
   });
   return parts;
 }
 
-/** The pill: gone with nothing in it, a primary capsule while one rings. */
+/** The pill: gone with nothing in it; while one rings, it alone in a `primary` capsule, the rest flat beside it. */
 export function timePill(things: readonly Thing[], now = NOW, options: { ringing?: Ringing | null; state?: Shown } = {}): HTMLElement {
   return timePillMade(things, now, options).element;
 }
 
 export function timePillMade(things: readonly Thing[], now: number, options: { ringing?: Ringing | null; state?: Shown } = {}): Pill {
   const ringing = options.ringing ?? null;
-  const made = makePill({ content: pillContent(things, now, ringing), lone: false, interactive: true, opens: true, tooltip: "Timers and alarms", tone: ringing ? "ringing" : "neutral", ...stateOptions(options.state ?? "rest") });
+  const made = makePill({ content: pillContent(things, now, ringing), lone: false, interactive: true, opens: true, tooltip: "Timers and alarms", ...stateOptions(options.state ?? "rest") });
   made.element.classList.add("tk-pill");
   made.element.hidden = made.element.querySelector(".k-pill-clip > *")?.childElementCount === 0;
   return made;
