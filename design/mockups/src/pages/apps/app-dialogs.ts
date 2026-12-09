@@ -4,9 +4,10 @@
 // text they send, in a window Hyprland floats and centres over the dimmed desktop, as polkit's.
 //
 // The page maps zenity's command line onto Dialog's options and draws nothing of its own: the kind's
-// symbol, the caller line, the markup body, `--no-wrap`, `--default-cancel` and `--timeout` are all
+// symbol, the app's tile with that symbol badged on it, the markup body, `--no-wrap`, `--default-cancel` and `--timeout` are all
 // Dialog's (`lib/dialog.ts`).
 
+import steam from "../../assets/apps/steam.svg?url";
 import { backdrop } from "../../lib/backdrop.ts";
 import type { Words } from "../../lib/content.ts";
 import { type DialogKind, type DialogOptions, dialog, type Protagonist } from "../../lib/dialog.ts";
@@ -31,6 +32,8 @@ interface Call {
   readonly text: string;
   /** The app that asks, where the parent process names it. */
   readonly app?: string;
+  /** The app's icon, where its desktop entry has one; else its initial stands in. */
+  readonly picture?: string;
   /** `--icon-name`: a symbol of the caller's own. */
   readonly icon?: string;
   readonly ok?: string;
@@ -68,6 +71,7 @@ const CHROME: Call = {
 const STEAM_QUESTION: Call = {
   kind: "question",
   app: "Steam",
+  picture: steam,
   title: "Steam",
   text: "Steam needs to install 32-bit libraries to run Windows games. Install them now?",
   ok: "Install",
@@ -79,6 +83,7 @@ const SCRIPT_DELETE: Call = { kind: "question", app: "clean-downloads.sh", text:
 const STEAM_ERROR: Call = {
   kind: "error",
   app: "Steam",
+  picture: steam,
   title: "Steam - Fatal Error",
   text: "Steam requires the 32-bit graphics driver, which is missing or broken. On a 64-bit system, install the 32-bit versions of libGL, libvulkan and your GPU's driver (mesa or nvidia), then run Steam again. Without them, games fail to start, the store and library windows stay blank, and Proton can't create a Vulkan device for the game it is asked to run. If you installed Steam from a Flatpak, check that the GL extensions for your driver's version are installed too.",
 };
@@ -104,7 +109,7 @@ function drawn(call: Call, landed: boolean) {
     body: call.text,
     ...(marked ? { markup: true } : {}),
     ...(call.noWrap ? { noWrap: true } : {}),
-    ...(call.app ? { caller: { name: call.app } } : {}),
+    ...(call.app ? { caller: { name: call.app, ...(call.picture ? { picture: call.picture } : {}) } } : {}),
     ...(call.hidden ? { icon: "lock" } : call.icon ? { icon: call.icon } : entry ? { icon: "draw" } : {}),
     ...(entry ? { asks: field({ ...(call.hidden ? { secret: true, icon: "key" } : {}), ...(call.value ? { value: call.value } : {}) }) } : {}),
     ...(call.timeout ? { timeout: call.timeout } : {}),
@@ -199,7 +204,7 @@ const ARRIVES: Move = {
   tracks: arriving(false),
   reduced: arriving(true),
   back: "cuts",
-  sample: () => onDesktop(STEAM_QUESTION_CALLER),
+  sample: () => onDesktop(STEAM_QUESTION),
 };
 
 const LEAVES: Move = {
@@ -208,10 +213,9 @@ const LEAVES: Move = {
   tracks: leaving(false),
   reduced: leaving(true),
   back: "cuts",
-  sample: () => onDesktop(STEAM_QUESTION_CALLER),
+  sample: () => onDesktop(STEAM_QUESTION),
 };
 
-/** A title that doesn't start with the app's name, so the caller line stays over it as it wraps. */
 const LONG_TITLE: Words = { short: "Offline", long: "Unable to connect to the Steam network, check your connection" };
 const LONG_TEXT: Words = { short: "Done.", long: STEAM_ERROR.text };
 
@@ -235,10 +239,10 @@ const NO_WRAP: Call = {
   noWrap: true,
 };
 const LONG_LABELS: Call = { ...CHROME, extra: "Open a new profile instead" };
-/** Steam's question under a title that doesn't start with its name, so the caller line shows. */
-const STEAM_QUESTION_CALLER: Call = { ...STEAM_QUESTION, title: "Windows games" };
-/** Steam's error under a title of its own, so the caller line shows over a message that scrolls. */
-const STEAM_ERROR_LONG: Call = { ...STEAM_ERROR, title: "Fatal Error", text: Array.from({ length: 7 }, () => STEAM_ERROR.text).join("\n\n") };
+/** Steam's error over a title of two lines: the tile stays on the first. */
+const STEAM_ERROR_TWO_LINES: Call = { ...STEAM_ERROR, title: "Steam - Fatal Error: the 32-bit graphics driver is missing" };
+/** Steam's error, its message long enough that the middle scrolls. */
+const STEAM_ERROR_LONG: Call = { ...STEAM_ERROR, text: Array.from({ length: 7 }, () => STEAM_ERROR.text).join("\n\n") };
 
 export default page({
   level: "apps",
@@ -298,11 +302,12 @@ export default page({
       { name: "The message", words: LONG_TEXT, sample: (words) => onDesktop({ ...STEAM_ERROR, text: words }) },
     ],
     missingPicture: [
-      { name: "A title, the app known", for: "caller line over the title", sample: () => onDesktop(STEAM_QUESTION_CALLER) },
+      { name: "An app with an icon", for: "its icon on the title's line, the sign badged", sample: () => onDesktop(STEAM_QUESTION) },
+      { name: "An app with no icon", for: "its initial on the tile, badged the same", sample: () => onDesktop(ENTRY) },
+      { name: "A two-line title", for: "the tile on the first line", sample: () => onDesktop(STEAM_ERROR_TWO_LINES) },
       { name: "No title, the app known", for: "the app's name stands in", sample: () => onDesktop(WINE) },
-      { name: "No title, no app", for: "the kind's word stands in", sample: () => onDesktop(NOBODY) },
-      { name: "The caller's icon", for: "`--icon-name`: its symbol in the kind's place", sample: () => onDesktop({ ...INFO, icon: "deployed_code" }) },
-      { name: "The title names the app", for: "it starts with the app's name: the caller line goes", sample: () => onDesktop(STEAM_ERROR) },
+      { name: "No title, no app", for: "the kind's symbol alone; its word stands in", sample: () => onDesktop(NOBODY) },
+      { name: "The caller's icon", for: "`--icon-name`: its symbol badged in the kind's place", sample: () => onDesktop({ ...INFO, icon: "deployed_code" }) },
     ],
     counts: [
       { name: "One word", for: "a message of one word", sample: () => onDesktop({ ...INFO, text: "Done." }) },
@@ -331,7 +336,7 @@ export default page({
   },
   measures: {
     samples: nonEmpty([
-      { name: "Question", for: "the caller line, the title, the buttons", sample: () => onDesktop(STEAM_QUESTION_CALLER) },
+      { name: "Question", for: "the app's tile, its sign, the title, the buttons", sample: () => onDesktop(STEAM_QUESTION) },
       { name: "Timeout", for: "the timed bar in the asking slot", sample: () => onDesktop(TIMED) },
     ]),
     measures: [
@@ -342,8 +347,11 @@ export default page({
       { part: "Under the buttons: 32 less 16", token: "space-s16" },
       { part: "Button bar's box to sides", token: "space-s16" },
       { part: "Every button's side padding", token: "space-s16" },
-      { part: "Caller line to title", token: "space-s12" },
-      { part: "Caller's tile", token: "size-control_sm" },
+      { part: "The app's tile", token: "size-control_sm" },
+      { part: "Tile to title", token: "space-s12" },
+      { part: "Title's line", token: "type-heading-line" },
+      { part: "The sign on its corner", token: "size-badge" },
+      { part: "Cut round the sign", token: "stroke-thin" },
       { part: "Title to body", token: "space-s12" },
       { part: "Body to field or bar", token: "space-s16" },
       { part: "The middle's fades", token: "space-s16" },

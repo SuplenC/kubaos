@@ -15,9 +15,10 @@
 // Its kind is what it tells, by its symbol in that kind's fixed role: Info (a question, or news)
 // `info` in `primary`, Warning the warning sign in `warning`, Error `error` in `error`. An Error
 // dialog is not a Danger one: nothing is destroyed by answering it, so its rim and its buttons are
-// a Normal dialog's. Where another program asks (zenity), a caller line over the title names it:
-// the app's small IconTile and its name in `label`, `space.s12` above the title row, left out when
-// the title says the name already (it starts with the name as a whole word, in any case).
+// a Normal dialog's. Where another program asks (zenity) and its app is known, the app's small
+// IconTile stands in the symbol's place, its name the tile's label, with the kind's symbol as a
+// sign badged on the tile's corner (`lib/badge.ts`): the tile is centred on the title's first line,
+// past it evenly above and below.
 //
 // The body is the program's words, its line breaks kept (a blank line is a line's gap): plain, or
 // in Pango's markup (`<b>`, `<i>`, `<a href>` and its entities, `lib/text.ts`'s `markup`), or kept
@@ -39,10 +40,10 @@
 // they land on into view; the arrows, the page keys, Home and End scroll a middle too tall to show
 // whole; Esc is its lead antagonist; closing gives the keyboard back to what opened it.
 
+import { type Sign, signedTile } from "./badge.ts";
 import { iconInLine, METRICS } from "./button.ts";
 import { type Antagonist, buttonBar, type Protagonist, type Tone } from "./button-bar.ts";
 import { glass } from "./glass.ts";
-import { iconTile } from "./icon-tile.ts";
 import { filling, gap, row, stack } from "./layout.ts";
 import { probe, variant } from "./probe.ts";
 import { captionedBar, progressBar } from "./progress.ts";
@@ -80,7 +81,7 @@ export interface DialogOptions {
   readonly markup?: boolean;
   /** The body keeps its own lines, in `mono`. */
   readonly noWrap?: boolean;
-  /** The app that asks, named over the title unless the title names it. */
+  /** The app that asks: its tile on the title's line, the kind's symbol badged on its corner. */
   readonly caller?: Caller;
   /** The keyboard lands on the lead antagonist, so Enter backs out. */
   readonly defaultCancel?: boolean;
@@ -128,12 +129,8 @@ export function dialog(options: DialogOptions): Dialog {
   surface.toggleAttribute("data-danger", danger);
   // The padding under its buttons is its side padding less a regular button's own.
   surface.style.setProperty("--action-padding", `var(--space-${METRICS.Md.padding})`);
-  const kind = KIND_SYMBOLS[options.kind ?? "Info"];
-  const symbol = danger
-    ? iconInLine("warning", "heading", "var(--color-error)")
-    : options.icon && (options.kind ?? "Info") === "Info"
-      ? iconInLine(options.icon, "heading", "var(--color-primary)")
-      : iconInLine(kind.icon, "heading", `var(--color-${kind.role})`);
+  const sign = signOf(options);
+  const symbol = options.caller ? appTile(options.caller, sign) : iconInLine(sign.name, "heading", `var(--color-${sign.color})`);
   const body = options.markup ? markup(options.body, "body", "on_surface_variant") : wrapped(options.body, "body", "on_surface_variant");
   body.classList.add("k-dialog-body");
   body.toggleAttribute("data-no-wrap", options.noWrap ?? false);
@@ -166,8 +163,7 @@ export function dialog(options: DialogOptions): Dialog {
   const antagonists = bar?.antagonists ?? [];
   const protagonists = bar?.protagonists ?? [];
   const dismiss = antagonists[0] ?? null;
-  const caller = options.caller && !namesCaller(options.title, options.caller.name) ? callerLine(options.caller) : undefined;
-  const column = stack(0, "start", ...(caller ? [caller, gap("s12")] : []), head, gap("s12"), room);
+  const column = stack(0, "start", head, gap("s12"), room);
   column.classList.add("k-dialog-column");
   if (bar) {
     // What the dialog's least height leaves over goes here, above its buttons.
@@ -243,28 +239,24 @@ export function dialog(options: DialogOptions): Dialog {
     scroller.scrollTo({ top: to, behavior: reduced ? "instant" : "smooth" });
   }
 
-  // A caller line moves every part under it, so a dialog with one is told apart from one without.
-  probe(surface, { role: "component", name: "Dialog", variant: variant(options.tone ?? "Normal", caller && "caller"), fixed: { width: true, height: false } });
+  probe(surface, { role: "component", name: "Dialog", variant: variant(options.tone ?? "Normal"), fixed: { width: true, height: false } });
   return result;
 }
 
-/** The caller line: the app's small tile and its name, in `label`. */
-function callerLine(caller: Caller): HTMLElement {
-  const tile = iconTile({ name: caller.name, size: "Sm", ...(caller.picture ? { picture: caller.picture } : {}) });
-  const line = row("s8", "centre", tile, text(caller.name, "label", "on_surface_variant"));
-  line.classList.add("k-dialog-caller");
-  return line;
+/** The symbol a dialog shows: Danger's warning sign, a symbol of its own on Info, else its kind's. */
+function signOf(options: DialogOptions): Sign {
+  if (options.tone === "Danger") return { name: "warning", color: "error" };
+  const kind = options.kind ?? "Info";
+  if (options.icon && kind === "Info") return { name: options.icon, color: "primary" };
+  const { icon, role } = KIND_SYMBOLS[kind];
+  return { name: icon, color: role };
 }
 
-/**
- * Whether `title` names `name` already: it starts with the name, trimmed and in any case, as a whole
- * word ("Steam", "Steam:" or "Steam - Fatal Error" under Steam, not "Steamworks"). Then the title
- * carries the name and the caller line goes.
- */
-export function namesCaller(title: string, name: string): boolean {
-  const app = name.trim().toLowerCase();
-  const said = title.trim().toLowerCase();
-  return app !== "" && said.startsWith(app) && !/^[\p{L}\p{N}]/u.test(said.slice(app.length));
+/** The app's small tile, its icon or its initial, with the dialog's sign on its corner. */
+function appTile(caller: Caller, sign: Sign): HTMLElement {
+  const tile = signedTile({ tile: { name: caller.name, size: "Sm", ...(caller.picture ? { picture: caller.picture } : {}) }, sign, label: caller.name });
+  tile.classList.add("k-dialog-app");
+  return tile;
 }
 
 /**

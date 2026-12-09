@@ -6,9 +6,15 @@
 // unread. In a fixed meaning (success, warning, sharing, microphone, recording) it is only a dot:
 // those meanings have no `on_*` role a count could be drawn in. It has no states: it is a mark, not
 // a control.
+//
+// A sign is the other kind of badge: a symbol at `size.badge` in its own role, on an app's icon
+// tile, centred on the tile's top right corner. It is drawn on whatever the tile sits on: the tile
+// is cut away round it by `stroke.thin`, so the sign keeps its contrast on that surface and the
+// cut parts it from the tile.
 
 import { icon } from "./icon.ts";
-import { FIXED_HEIGHT, probe, variant } from "./probe.ts";
+import { iconTile, type TileOptions } from "./icon-tile.ts";
+import { declare, FIXED_HEIGHT, probe, variant } from "./probe.ts";
 import { advance, text } from "./text.ts";
 
 /** The most a badge counts to; past it, it reads as this and a plus. */
@@ -105,4 +111,39 @@ export function badgedIcon(options: BadgedOptions): HTMLElement {
     box.append(badge(options.meaning ? { meaning: options.meaning } : options.count === undefined ? { accent } : { count: options.count, accent }));
   }
   return probe(box, { role: "component", name: "BadgedIcon", variant: variant(options.badged && (options.count === undefined ? "dot" : "count")), fixed: { width: false, height: true } });
+}
+
+/** A symbol as a badge, in the colour role that says what it is. */
+export interface Sign {
+  readonly name: string;
+  readonly color: string;
+}
+
+export interface SignedOptions {
+  /** The app's tile the sign badges. */
+  readonly tile: TileOptions;
+  readonly sign: Sign;
+  /** What a screen reader says for it: the app's name, which no words beside it may write. */
+  readonly label: string;
+}
+
+/**
+ * `options.tile` with its sign centred on its top right corner, the tile cut away round the sign
+ * by `stroke.thin`. The box is the tile's: the sign hangs past it into the row's gap, which is
+ * wider than the half of the sign and its cut past the tile, so nothing beside it moves.
+ */
+export function signedTile(options: SignedOptions): HTMLElement {
+  const box = document.createElement("span");
+  box.className = "k-badged";
+  box.dataset.sign = "";
+  box.setAttribute("role", "img");
+  box.setAttribute("aria-label", options.label);
+  const tile = iconTile(options.tile);
+  tile.setAttribute("aria-hidden", "true");
+  const sign = document.createElement("span");
+  sign.className = "k-badge-sign";
+  sign.setAttribute("aria-hidden", "true");
+  sign.append(declare(icon(options.sign.name, "var(--size-badge)", `var(--color-${options.sign.color})`), { overhangs: true }));
+  box.append(tile, sign);
+  return probe(box, { role: "component", name: "BadgedIcon", variant: "sign", fixed: { width: true, height: true } });
 }

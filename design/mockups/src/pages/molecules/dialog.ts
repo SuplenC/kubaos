@@ -1,11 +1,12 @@
 // The Dialog and Scrim page: `docs/design/components/dialog.md`. A question over a dimmed screen,
 // raised to the ladder's step 3; a Danger one for a step that destroys something, and a prompt for
 // what only you can type; its kind (Info, Warning, Error) told by its symbol alone. Another
-// program's dialog names its caller over the title, takes markup or its own lines, can make Cancel
-// the default and can answer itself on a timed bar. Never shorter than 5:2 of its width, nor taller
-// than 4:5 of it or its room less 48 above and below, past which its middle scrolls. The keyboard goes into it,
-// goes round it, and goes back as it closes.
+// program's dialog shows its app's tile with that symbol badged on it, takes markup or its own
+// lines, can make Cancel the default and can answer itself on a timed bar. Never shorter than 5:2
+// of its width, nor taller than 4:5 of it or its room less 48 above and below, past which its
+// middle scrolls. The keyboard goes into it, goes round it, and goes back as it closes.
 
+import steam from "../../assets/apps/steam.svg?url";
 import { button } from "../../lib/button.ts";
 import type { Words } from "../../lib/content.ts";
 import { centreIn, type DialogOptions, dialog, dialogOver, scrim } from "../../lib/dialog.ts";
@@ -63,11 +64,11 @@ const ERROR: DialogOptions = {
   kind: "Error",
   title: "Steam - Fatal Error",
   body: "Steam requires the 32-bit graphics driver, which is missing or broken.",
-  caller: { name: "Steam" },
+  caller: { name: "Steam", picture: steam },
   protagonists: [{ label: "OK" }],
 };
 
-/** Another program's question, its caller named over the title. */
+/** Another program's question, its app's tile on the title's line. */
 const CALLED: DialogOptions = {
   title: "Restart",
   body: "Updates are installed. Restart now?",
@@ -248,8 +249,7 @@ export default page({
     { name: "Info", for: "news or a question: `info` in `primary`", sample: () => still(NEWS) },
     { name: "Warning", for: "the warning sign in `warning`; tone stays Normal", sample: () => still(WARNING) },
     { name: "Error", for: "`error` in its role; not Danger, OK stays Filled", sample: () => still(ERROR) },
-    { name: "A caller", for: "another program's app, named over the title", sample: () => still(CALLED) },
-    { name: "The title names the caller", for: "the caller line left out", sample: () => still({ ...CALLED, title: "update.sh:" }) },
+    { name: "An app's tile", for: "another program's app, its symbol badged on it", sample: () => still(CALLED) },
     { name: "Cancel the default", for: "the keyboard lands on Cancel; Enter backs out", sample: () => still({ ...CALLED, defaultCancel: true }) },
     { name: "Answers itself", for: "a timed bar and its caption under the body", sample: () => still({ ...CALLED, timeout: { left: 18, of: 30 } }) },
     {
@@ -318,7 +318,7 @@ export default page({
       { name: "A prompt", for: "width, padding, title, and the gaps down to the buttons", sample: () => still(prompt()) },
       { name: "A question", for: "Cancel at the start, two protagonists at the end", sample: () => still(QUESTION) },
       { name: "Short", for: "its least height", sample: () => still(SHORT) },
-      { name: "A caller, answering itself", for: "the caller line, the timed bar and its caption", sample: () => still({ ...CALLED, timeout: { left: 18, of: 30 } }) },
+      { name: "An app's, answering itself", for: "the app's tile, the timed bar and its caption", sample: () => still({ ...CALLED, timeout: { left: 18, of: 30 } }) },
       { name: "Long", for: "its most height, the fades at the middle's edges", sample: () => capped(LONG, 0.5) },
     ]),
     measures: [
@@ -331,8 +331,8 @@ export default page({
       { part: "Under the buttons: 32 less 16", token: "space-s16" },
       { part: "Button bar's box to sides", token: "space-s16" },
       { part: "Every button's side padding", token: "space-s16" },
-      { part: "Caller line to the title", token: "space-s12" },
-      { part: "Caller's tile", token: "size-control_sm" },
+      { part: "An app's tile", token: "size-control_sm" },
+      { part: "Its sign", token: "size-badge" },
       { part: "Body to the timed bar", token: "space-s16" },
       { part: "Gaps by the title", token: "space-s12" },
       { part: "Above what it asks", token: "space-s16" },

@@ -1948,6 +1948,31 @@
   top: round(nearest, calc(var(--size-badge_dot) / -2), 1px);
 }
 
+/* A sign on an app's tile: the box is the tile's, and the sign, `size.badge`, is centred on the
+   tile's top right corner on whole device pixels. The tile is cut away round it by `stroke.thin`,
+   its edge spread over a device pixel as a corner's is, so the sign stands on whatever is under
+   the tile and keeps the contrast its role has there. */
+.k-badged[data-sign] {
+  --sign-at: round(nearest, calc(var(--size-badge) / 2), 1px);
+  --sign-cut: calc(var(--size-badge) / 2 + var(--stroke-thin));
+}
+
+.k-badged[data-sign] > .k-icon-tile {
+  mask: radial-gradient(circle var(--sign-cut) at 100% 0, transparent calc(var(--sign-cut) - 0.5px), #000 calc(var(--sign-cut) + 0.5px));
+}
+
+.k-badge-sign {
+  position: absolute;
+  right: calc(-1 * var(--sign-at));
+  top: calc(-1 * var(--sign-at));
+  width: var(--size-badge);
+  height: var(--size-badge);
+}
+
+.k-badge-sign > .k-icon {
+  display: block;
+}
+
 /* How far a pill's leaving or arriving content is open, 0 to 1: its room and its opacity. */
 @property --pill-open {
   syntax: "<number>";
@@ -3736,6 +3761,14 @@
 
 .k-dialog-column > * {
   align-self: stretch;
+}
+
+/* The app's tile in the symbol's place, centred on the title's first line and past it evenly above
+   and below, an odd device pixel below, so the title's line keeps its height. */
+.k-dialog-app {
+  --past: round(down, calc((var(--size-control_sm) - var(--type-heading-line)) / 2), 1px);
+  margin-top: calc(-1 * var(--past));
+  margin-bottom: calc(var(--past) + var(--type-heading-line) - var(--size-control_sm));
 }
 
 /* The middle, `space.s12` under the title (a gap of the column's), its scroller faded at an edge

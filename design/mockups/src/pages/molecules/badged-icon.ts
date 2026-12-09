@@ -1,8 +1,10 @@
 // The BadgedIcon page: `docs/design/components/badge.md`, the badged symbol. A symbol with a badge
 // centred on its top right corner, a count or a dot, which takes the room it hangs past the symbol
-// on both sides so the symbol stays centred.
+// on both sides so the symbol stays centred; or an app's tile with a sign on that corner, cut out
+// of the tile, as a dialog shows the app that asks.
 
-import { BADGED_SIZES, type BadgedOptions, type BadgedSize, badgedIcon } from "../../lib/badge.ts";
+import steam from "../../assets/apps/steam.svg?url";
+import { BADGED_SIZES, type BadgedOptions, type BadgedSize, badgedIcon, type Sign, signedTile } from "../../lib/badge.ts";
 import { filling, flow, row, within } from "../../lib/layout.ts";
 import { pill } from "../../lib/pill.ts";
 import { powerMoves } from "../../site/moves.ts";
@@ -35,6 +37,24 @@ const COUNTS: readonly { name: string; options: Partial<BadgedOptions> }[] = [
   { name: "Past 99", options: { badged: true, count: 128 } },
 ];
 
+/** The signs a dialog badges an app's tile with: its kind's, or a symbol of its own. */
+const SIGNS: readonly { name: string; sign: Sign }[] = [
+  { name: "Info", sign: { name: "info", color: "primary" } },
+  { name: "Warning", sign: { name: "warning", color: "warning" } },
+  { name: "Error", sign: { name: "error", color: "error" } },
+  { name: "Its own", sign: { name: "deployed_code", color: "primary" } },
+];
+
+/** Steam's tile, or with no picture its initial's, with `sign` on its corner. */
+function signed(sign: Sign = SIGNS[0]!.sign, picture = true): HTMLElement {
+  return signedTile({ tile: { name: "Steam", size: "Sm", ...(picture ? { picture: steam } : {}) }, sign, label: "Steam" });
+}
+
+/** Each sign on Steam's tile and on an initial's, side by side `space.s16` apart. */
+function signs(): HTMLElement {
+  return row("s16", "centre", ...SIGNS.map(({ sign }) => signed(sign)), ...SIGNS.map(({ sign }) => signed(sign, false)));
+}
+
 /** Every count at `size`, side by side `space.s16` apart: each box its own width. */
 function counts(size: BadgedSize): HTMLElement {
   return row("s16", "centre", ...COUNTS.map(({ options }) => badgedIcon({ name: "notifications", size, ...options })));
@@ -44,10 +64,10 @@ export default page({
   level: "molecules",
   slug: "badged-icon",
   title: "BadgedIcon",
-  lede: "A symbol with a badge on its top right corner: how many wait, or a dot that something does.",
+  lede: "A symbol or an app's tile with a badge on its top right corner: how many wait, a dot, or a sign.",
   code: { qml: "BadgedIcon", unbuilt: "Rust: not built yet" },
   stage: {
-    live: () => within("100%", filling(flow("s32", bar(), counts("s16"), counts("s20"), counts("s24")))),
+    live: () => within("100%", filling(flow("s32", bar(), counts("s16"), counts("s20"), counts("s24"), signs()))),
     hint: "a mark: nothing to press",
     daylight: true,
   },
@@ -57,6 +77,8 @@ export default page({
     { name: "In the accent", for: "unread, not wrong", sample: () => badgedIcon({ name: "notifications", badged: true, accent: true }) },
     { name: "A fixed meaning", for: "only a dot: the mic an app records from, `microphone`", sample: () => badgedIcon({ name: "mic", badged: true, meaning: "microphone" }) },
     { name: "No badge", for: "the symbol alone, its box as wide", sample: () => badgedIcon({ name: "notifications" }) },
+    { name: "A sign", for: "a dialog's kind on the app's tile", sample: () => signed() },
+    { name: "Each sign", for: "info, warning, error, a symbol of its own", sample: () => row("s16", "centre", ...SIGNS.map(({ sign }) => signed(sign))) },
   ],
   sizes: nonEmpty(BADGED_SIZES.map((size) => ({ name: size.slice(1), for: BESIDE[size], sample: () => counts(size) }))),
   states: {
@@ -78,7 +100,10 @@ export default page({
   focus: doesntApply("it takes no input and has no line: its pill or row lights."),
   content: {
     text: doesntApply("its only words are the count, at most three characters: 99+."),
-    missingPicture: doesntApply("its symbol is one of KubaOS Symbols, always there."),
+    missingPicture: [
+      { name: "The app's icon", for: "a sign on the app's picture", sample: () => signed() },
+      { name: "No icon", for: "a sign on the app's initial", sample: () => signed(SIGNS[0]!.sign, false) },
+    ],
     counts: nonEmpty(COUNTS.map(({ name, options }) => ({ name, for: options.badged ? (options.count === undefined ? "`count` 0" : `the count, ${String(options.count)}`) : "`badged` off", sample: () => badgedIcon({ name: "notifications", ...options }) }))),
   },
   motion: {
@@ -91,6 +116,7 @@ export default page({
     samples: nonEmpty([
       { name: "A count at 16", for: "symbol, badge on its corner, room both sides", sample: () => badgedIcon({ name: "notifications", badged: true, count: 3 }) },
       { name: "99+ at 24", for: "the widest badge on the largest symbol", sample: () => badgedIcon({ name: "notifications", size: "s24", badged: true, count: 128 }) },
+      { name: "A sign on sm", for: "the sign on the tile's corner, the cut round it", sample: () => signed() },
     ]),
     measures: [
       { part: "The bar's symbol", token: "icon-s16" },
@@ -99,6 +125,9 @@ export default page({
       { part: "Count height, one-digit width", token: "size-badge" },
       { part: "Dot", token: "size-badge_dot" },
       { part: "Beside a longer count", token: "space-s4" },
+      { part: "A sign's tile", token: "size-control_sm" },
+      { part: "The sign", token: "size-badge" },
+      { part: "Cut round the sign", token: "stroke-thin" },
     ],
     reflow: doesntApply("its box is the symbol's and the badge's, at every window size."),
   },
