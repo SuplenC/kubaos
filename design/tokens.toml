@@ -1376,6 +1376,10 @@ on_sharing_container_rest = ""
 sharing_container_pressed = ""
 sharing_rest = ""
 sharing_lit = ""
+# A destroying Text Button's roles (`button.md`, its `error` colour), by the accent's recipes: its
+# label at rest and lit.
+error_rest = ""
+error_lit = ""
 # The privacy dots: a microphone that is listening, in an orange clear of the warning's amber and
 # the error's red, and anything recording, the camera watching or the screen being recorded, in
 # the recording red: pure red at night, the REC light, a step deeper and purer than the error's red.
@@ -1626,6 +1630,10 @@ on_sharing_container_rest = { dark = { from = "on_sharing_container", lightness 
 sharing_container_pressed = { dark = { from = "sharing_container", lighter = 0.035 }, light = { from = "sharing_container", darker = 0.04 } }
 sharing_rest = { dark = { from = "sharing_unlit", text_on = ["surface", "surface_container_low", "surface_container", "surface_container_high"] }, light = { from = "sharing", text_on = ["surface", "surface_container_low", "surface_container", "surface_container_high"] } }
 sharing_lit = { dark = { from = "sharing_core", text_on = ["surface", "surface_container_low", "surface_container", "surface_container_high"] }, light = { from = "sharing", text_on = ["surface", "surface_container_low", "surface_container", "surface_container_high"] } }
+# A destroying Text Button's roles, by the accent's: its label unlit at rest and the core lit,
+# fitted to read; by day the error itself.
+error_rest = { dark = { from = "error_unlit", text_on = ["surface", "surface_container_low", "surface_container", "surface_container_high"] }, light = { from = "error", text_on = ["surface", "surface_container_low", "surface_container", "surface_container_high"] } }
+error_lit = { dark = { from = "error_core", text_on = ["surface", "surface_container_low", "surface_container", "surface_container_high"] }, light = { from = "error", text_on = ["surface", "surface_container_low", "surface_container", "surface_container_high"] } }
 
 # The burning kinds, Danger, Success and Warning: always lit, the bright fixed
 # tone with a dark label, the tone at a quarter of its lightness, made darker
@@ -1787,6 +1795,14 @@ pairs = [
   { fg = "sharing_rest", bg = "surface_container", need = "text", use = "A sharing Text Button's label at rest, on a panel or the bar's Sheet" },
   { fg = "sharing_lit", bg = "surface_container", need = "text", use = "A sharing Text Button's label lit, on a panel or the bar's Sheet" },
   { fg = "sharing_rest", bg = "surface", need = "text", use = "A sharing Text Button's label at rest, on a page" },
+  { fg = "error_rest", bg = "surface", need = "text", use = "A destroying Text Button's label at rest, on a page" },
+  { fg = "error_rest", bg = "surface_container_low", need = "text", use = "A destroying Text Button's label at rest, in a well" },
+  { fg = "error_rest", bg = "surface_container", need = "text", use = "A destroying Text Button's label at rest, on a panel or window card" },
+  { fg = "error_rest", bg = "surface_container_high", need = "text", use = "A destroying Text Button's label at rest, in a dialog or panel card" },
+  { fg = "error_lit", bg = "surface", need = "text", use = "A destroying Text Button's label lit or pressed, on a page" },
+  { fg = "error_lit", bg = "surface_container_low", need = "text", use = "A destroying Text Button's label lit or pressed, in a well" },
+  { fg = "error_lit", bg = "surface_container", need = "text", use = "A destroying Text Button's label lit or pressed, on a panel or window card" },
+  { fg = "error_lit", bg = "surface_container_high", need = "text", use = "A destroying Text Button's label lit or pressed, in a dialog or panel card" },
   { fg = "sharing_line", bg = "surface", need = "graphic", use = "An on-air mark: a shared window's border on its surface" },
   { fg = "sharing_line", bg = "surface_container_lowest", need = "graphic", use = "An on-air mark beside the lowest container" },
   { fg = "sharing_line", bg = "surface_container_highest", need = "graphic", use = "An on-air mark beside the highest container" },
