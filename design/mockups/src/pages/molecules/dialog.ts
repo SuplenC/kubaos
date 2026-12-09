@@ -8,13 +8,13 @@
 import steam from "../../assets/apps/steam.svg?url";
 import { button } from "../../lib/button.ts";
 import type { Words } from "../../lib/content.ts";
-import { centreIn, type DialogOptions, dialog, dialogOver, scrim } from "../../lib/dialog.ts";
+import { centreIn, type DialogOptions, dialog, dialogOver, scrim, TUBE_STRIKE, type TubeLight } from "../../lib/dialog.ts";
 import { list } from "../../lib/list.ts";
 import { still as window } from "../templates/window.ts";
 import { field, labelled } from "../../lib/field.ts";
-import { FILES, KOBO, KUBAOS } from "../callers.ts";
-import { page as pageOf, row } from "../../lib/layout.ts";
-import { doesntApply, type Move, nonEmpty, page } from "../../site/page.ts";
+import { FILES, KOBO, KUBAOS, POLKIT } from "../callers.ts";
+import { flow, page as pageOf, row } from "../../lib/layout.ts";
+import { type Curve, doesntApply, type Easing, type Move, nonEmpty, page, type Track } from "../../site/page.ts";
 
 const TITLE: Words = { short: "Restart now?", long: "Restart now to finish installing the updates you downloaded?" };
 const BODY: Words = {
@@ -91,7 +91,7 @@ const DANGER: DialogOptions = {
 function prompt(wrong = false, waiting = false): DialogOptions {
   const password = field({ icon: "key", secret: true, ...(wrong ? { value: "hunter", state: "Invalid" as const } : {}) });
   return {
-    caller: KUBAOS,
+    caller: POLKIT,
     title: "Authentication required",
     body: "Installing btop needs your password.",
     asks: labelled("Password for Kuba", password, wrong ? { note: "That didn't work. Fat fingers? Try again.", invalid: true } : {}),
@@ -119,6 +119,14 @@ function capped(options: DialogOptions, down = 0): HTMLElement {
     scroller.scrollTop = Math.round((scroller.scrollHeight - scroller.clientHeight) * down);
   });
   return room;
+}
+
+/** Forty lines at the top, half way and the end, side by side where the stage holds them, else under one another. */
+function fortyLines(): HTMLElement {
+  const three = flow("s16", capped(LONG), capped(LONG, 0.5), capped(LONG, 1));
+  // As wide as its stage, so the three wrap rather than scroll it.
+  three.style.width = "100%";
+  return three;
 }
 
 /**
@@ -183,7 +191,31 @@ function live(): HTMLElement {
   return room;
 }
 
+/**
+ * A lit kind's tube striking on once its dialog has landed, on `on`, each light through `curve`:
+ * `neon.strike`, or `standard` with the flicker off (`TUBE_STRIKE`, `lib/dialog.ts`).
+ */
+export function tubeStrike<C extends Curve>(on: string, curve: C): Track<C>[] {
+  const parts: Record<TubeLight, string> = { "--tube-core": "the tube's core", "--tube-glow": "its glow", "--tube-wash": "its wash" };
+  return TUBE_STRIKE.lights.map((light) => ({
+    part: parts[light],
+    on,
+    target: ".k-dialog-neon",
+    property: light,
+    from: 0,
+    to: 1,
+    duration: TUBE_STRIKE.over,
+    cue: TUBE_STRIKE.after,
+    curve,
+  }));
+}
+
 const SCRIM = "the scrim";
+const WARNING_ON = "a warning";
+
+function onWarning(tracks: readonly Track[]): Track<Easing>[] {
+  return tracks.map((each) => ({ ...each, on: WARNING_ON }) as Track<Easing>);
+}
 const DIALOG = "the dialog";
 
 const ARRIVES: Move = {
@@ -200,6 +232,17 @@ const ARRIVES: Move = {
   ],
   back: "cuts",
   sample: () => still(QUESTION),
+};
+
+/** A warning arriving as any dialog does, its tube striking on once it has landed. */
+const STRIKES: Move = {
+  name: "A warning's tube",
+  what: "It lands, then the tube strikes on over `medium` as the neon sign does; reduced, it is lit already.",
+  tracks: nonEmpty([...onWarning(ARRIVES.tracks), ...tubeStrike(WARNING_ON, "neon.strike")]),
+  reduced: nonEmpty(onWarning(ARRIVES.reduced as readonly Track<Easing>[])),
+  unflickered: nonEmpty([...onWarning(ARRIVES.tracks), ...tubeStrike(WARNING_ON, "standard")]),
+  back: "cuts",
+  sample: () => still(WARNING),
 };
 
 const LEAVES: Move = {
@@ -298,11 +341,11 @@ export default page({
       { name: "One action", for: "Cancel and the action", sample: () => still(prompt()) },
       { name: "Two protagonists", for: "another way forward, before the Enter one", sample: () => still(QUESTION) },
       { name: "Stacked buttons", for: "names too long: Enter's on top, Cancel at the foot", sample: () => still(STACKED) },
-      { name: "Forty lines", for: "its middle at the top, half way, the end", sample: () => row("s16", "start", capped(LONG), capped(LONG, 0.5), capped(LONG, 1)) },
+      { name: "Forty lines", for: "its middle at the top, half way, the end", sample: fortyLines },
     ],
   },
   motion: {
-    arrives: [ARRIVES],
+    arrives: [ARRIVES, STRIKES],
     leaves: [LEAVES],
     between: doesntApply("it doesn't change while open; its buttons and field move on their own."),
   },

@@ -11,13 +11,15 @@
 import steam from "../../assets/apps/steam.svg?url";
 import { backdrop } from "../../lib/backdrop.ts";
 import type { Words } from "../../lib/content.ts";
-import { type DialogKind, type DialogOptions, dialog, type Protagonist, TUBE_LIGHTS, type TubeLight } from "../../lib/dialog.ts";
+import { type DialogKind, type DialogOptions, dialog, type Protagonist } from "../../lib/dialog.ts";
 import { field } from "../../lib/field.ts";
 import { within } from "../../lib/layout.ts";
 import { log } from "../../lib/log.ts";
 import { markupText } from "../../lib/text.ts";
-import { type Curve, type Easing, doesntApply, type Move, type NonEmpty, nonEmpty, page, type Track } from "../../site/page.ts";
+import { type Easing, doesntApply, type Move, type NonEmpty, nonEmpty, page, type Track } from "../../site/page.ts";
+import { framedOn } from "../../site/framed.ts";
 import { ALL } from "../../site/settings.ts";
+import { tubeStrike } from "../molecules/dialog.ts";
 import { barScreen } from "../shell/bar-parts.ts";
 import { NARROW_WIDTH, SCREEN_WIDTH, TALL } from "../shell/screen-parts.ts";
 
@@ -137,6 +139,11 @@ function onDesktop(call: Call, placed: Placed = {}): HTMLElement {
   return backdrop({ width: `calc(${width} * var(--px))`, height: TALL, scrim: "dim", content: shown, under });
 }
 
+/** `call`'s dialog on the desktop at its own size, framed on the dialog with the desktop round it. */
+function framed(call: Call, placed: Placed = {}): HTMLElement {
+  return framedOn(onDesktop(call, placed), ".k-dialog", "var(--size-dialog)");
+}
+
 /** The callers the live stage asks in turn. */
 const TURNS: readonly Call[] = [CHROME, STEAM_ERROR, SCRIPT_DELETE, PASSWORD, TIMED];
 
@@ -219,57 +226,18 @@ const LEAVES: Move = {
   sample: () => onDesktop(STEAM_QUESTION),
 };
 
-const TUBE = ".k-dialog-neon";
-/** The player's names for the tube's lights. */
-const LIGHT_PARTS: Record<TubeLight["light"], string> = { "--tube-core": "the tube's core", "--tube-glow": "its glow", "--tube-wash": "its wash" };
+const ERROR_ON = "an error";
+const onError = (tracks: readonly Track<Easing>[]) => tracks.map((each) => ({ ...each, on: ERROR_ON }));
 
-/** An error arriving, its tube coming up as `lighting` says once the dialog has landed. */
-function lighting<C extends Curve>(lights: readonly TubeLight[], curve: C): Track<C>[] {
-  return lights.map((each) => ({
-    part: LIGHT_PARTS[each.light],
-    on: "an error",
-    target: TUBE,
-    property: each.light,
-    from: 0,
-    to: 1,
-    duration: each.over,
-    cue: nonEmpty([...each.after]),
-    curve,
-  }));
-}
-
-/** The move's arrival under the error, with `lights` after it. */
-function withTube<C extends Curve = Easing>(reduced: boolean, lights: Track<C>[] = []): NonEmpty<Track<C | Easing>> {
-  return nonEmpty([...arriving(reduced).map((each) => ({ ...each, on: "an error" })), ...lights]);
-}
-
-/** The steady tube today: lit as it lands with the dialog. */
-const LIGHTS_STEADY: Move = {
-  name: "LT0, lit with it",
-  what: "An error arrives with its tube already lit; nothing of the tube moves on its own.",
-  tracks: withTube(false),
-  reduced: withTube(true),
+/** An error arriving, framed on the dialog at its own size, its tube striking on once it lands. */
+const STRIKES: Move = {
+  name: "The tube strikes",
+  what: "An error lands, then its tube strikes on as the neon sign does, and holds.",
+  tracks: nonEmpty([...onError(arriving(false)), ...tubeStrike(ERROR_ON, "neon.strike")]),
+  reduced: nonEmpty(onError(arriving(true))),
+  unflickered: nonEmpty([...onError(arriving(false)), ...tubeStrike(ERROR_ON, "standard")]),
   back: "cuts",
-  sample: () => onDesktop(DISK_FULL),
-};
-
-const LIGHTS_RISE: Move = {
-  name: "LT1, comes up",
-  what: "The dialog lands, then its tube comes up steadily: the core, then its glow and the wash.",
-  tracks: withTube(false, lighting(TUBE_LIGHTS.rises, "standard")),
-  reduced: withTube(true),
-  back: "cuts",
-  sample: () => onDesktop(DISK_FULL),
-};
-
-const LIGHTS_STRIKE: Move = {
-  name: "LT2, strikes",
-  what: "The dialog lands, then its tube strikes on as the neon sign does, and holds steady.",
-  tracks: withTube(false, lighting(TUBE_LIGHTS.strikes, "neon.strike")),
-  reduced: withTube(true),
-  unflickered: withTube(false, lighting(TUBE_LIGHTS.strikes, "standard")),
-  back: "cuts",
-  sample: () => onDesktop(DISK_FULL),
+  sample: () => framed(DISK_FULL),
 };
 
 const LONG_TITLE: Words = { short: "Offline", long: "Unable to connect to the Steam network, check your connection" };
@@ -307,20 +275,20 @@ export default page({
   from: ["dialog", "field", "button-bar", "progress-bar", "icon-tile", "log"],
   stage: { live, hint: "answer it; click the desktop and the next app asks", daylight: true },
   variants: [
-    { name: "Question", for: "`--question`: OK and Cancel, the caller's labels", sample: () => onDesktop(STEAM_QUESTION) },
-    { name: "Chrome's profile in use", for: "the caller's words and labels, as Chrome sends them", sample: () => onDesktop(CHROME) },
-    { name: "An extra button", for: "`--extra-button`: Tonal, before OK", sample: () => onDesktop({ ...STEAM_QUESTION, extra: "Always install" }) },
-    { name: "Cancel is the default", for: "`--default-cancel`: the keyboard and Enter on Cancel", sample: () => onDesktop(SCRIPT_DELETE) },
-    { name: "Information", for: "`--info`: OK alone; no tube", sample: () => onDesktop(INFO) },
-    { name: "Warning", for: "`--warning`: OK alone; the tube lit `warning`", sample: () => onDesktop(WARNING) },
-    { name: "Error", for: "`--error`: OK alone; the tube lit `error`", sample: () => onDesktop(STEAM_ERROR) },
-    { name: "Entry", for: "`--entry`: the field, Enter answers OK", sample: () => onDesktop(ENTRY) },
-    { name: "Hidden entry", for: "`--hide-text`: a password's field", sample: () => onDesktop(PASSWORD) },
-    { name: "Timeout", for: "`--timeout`: the timed bar empties; exit 5", sample: () => onDesktop(TIMED) },
+    { name: "Question", for: "`--question`: OK and Cancel, the caller's labels", sample: () => framed(STEAM_QUESTION) },
+    { name: "Chrome's profile in use", for: "the caller's words and labels, as Chrome sends them", sample: () => framed(CHROME) },
+    { name: "An extra button", for: "`--extra-button`: Tonal, before OK", sample: () => framed({ ...STEAM_QUESTION, extra: "Always install" }) },
+    { name: "Cancel is the default", for: "`--default-cancel`: the keyboard and Enter on Cancel", sample: () => framed(SCRIPT_DELETE) },
+    { name: "Information", for: "`--info`: OK alone; no tube", sample: () => framed(INFO) },
+    { name: "Warning", for: "`--warning`: OK alone; the tube lit `warning`", sample: () => framed(WARNING) },
+    { name: "Error", for: "`--error`: OK alone; the tube lit `error`", sample: () => framed(STEAM_ERROR) },
+    { name: "Entry", for: "`--entry`: the field, Enter answers OK", sample: () => framed(ENTRY) },
+    { name: "Hidden entry", for: "`--hide-text`: a password's field", sample: () => framed(PASSWORD) },
+    { name: "Timeout", for: "`--timeout`: the timed bar empties; exit 5", sample: () => framed(TIMED) },
     { name: "Unsupported mode", for: "no window; stderr says why, exit 255", sample: unsupported },
   ],
   sizes: [
-    { name: "The shots' screen", for: "1600 by 1000", sample: () => onDesktop(STEAM_QUESTION) },
+    { name: "The shots' screen", for: "1600 by 1000, at true size round the dialog", sample: () => framed(STEAM_QUESTION) },
     { name: "A narrow screen", for: "the dialog keeps `size.dialog`", sample: () => onDesktop(STEAM_QUESTION, { width: NARROW_WIDTH }) },
   ],
   states: {
@@ -333,13 +301,13 @@ export default page({
       empty: "`--text` may be empty: the title stays",
     },
     rows: [
-      { name: "Question", cell: (state) => onDesktop(state === "error" ? STEAM_ERROR : STEAM_QUESTION, { landed: state !== "rest" }) },
-      { name: "Entry", cell: (state) => onDesktop(state === "error" ? STEAM_ERROR : ENTRY, { landed: state !== "rest" }) },
+      { name: "Question", cell: (state) => framed(state === "error" ? STEAM_ERROR : STEAM_QUESTION, { landed: state !== "rest" }) },
+      { name: "Entry", cell: (state) => framed(state === "error" ? STEAM_ERROR : ENTRY, { landed: state !== "rest" }) },
     ],
     looks: {
       rest: "the dialog over the dimmed desktop",
       lit: "the keyboard on the default button, or in the field",
-      error: "`--error`: the kind's symbol in `error`",
+      error: "`--error`: the tube lit `error`",
     },
   },
   focus: {
@@ -348,35 +316,35 @@ export default page({
       { name: "The field", tone: "accent", filled: false, content: false },
     ],
     looks: { lit: "as Button's and Field's pages", signsOff: "the tube as glass, no glow" },
-    signsOff: (index) => onDesktop(index === 0 ? STEAM_QUESTION : ENTRY),
+    signsOff: (index) => framed(index === 0 ? STEAM_QUESTION : ENTRY),
   },
   content: {
     text: [
-      { name: "The title", words: LONG_TITLE, sample: (words) => onDesktop({ ...STEAM_ERROR, title: words, text: "Could not connect." }) },
-      { name: "The message", words: LONG_TEXT, sample: (words) => onDesktop({ ...STEAM_ERROR, text: words }) },
+      { name: "The title", words: LONG_TITLE, sample: (words) => framed({ ...STEAM_ERROR, title: words, text: "Could not connect." }) },
+      { name: "The message", words: LONG_TEXT, sample: (words) => framed({ ...STEAM_ERROR, text: words }) },
     ],
     missingPicture: [
-      { name: "An app with an icon", for: "its icon, its name on one line", sample: () => onDesktop(STEAM_QUESTION) },
-      { name: "An app with no icon", for: "its initial on the tile", sample: () => onDesktop(ENTRY) },
-      { name: "The name, then the title", for: "\"Steam - Fatal Error\": Steam over Fatal Error", sample: () => onDesktop(STEAM_ERROR) },
-      { name: "A title of its own", for: "\"Fatal Error\": Steam over Fatal Error", sample: () => onDesktop({ ...STEAM_ERROR, title: "Fatal Error" }) },
-      { name: "A script's title", for: "its file name over \"Error: disk full\"", sample: () => onDesktop(DISK_FULL) },
-      { name: "No title, the app known", for: "the app's name alone", sample: () => onDesktop(WINE) },
-      { name: "No app, a title", for: "the window symbol, the title alone", sample: () => onDesktop(NOBODY_INFO) },
-      { name: "No title, no app", for: "the window symbol, the kind's word", sample: () => onDesktop(NOBODY) },
-      { name: "The caller's icon", for: "`--icon-name`: on the tile of an app with no icon", sample: () => onDesktop({ ...INFO, icon: "deployed_code" }) },
+      { name: "An app with an icon", for: "its icon, its name on one line", sample: () => framed(STEAM_QUESTION) },
+      { name: "An app with no icon", for: "its initial on the tile", sample: () => framed(ENTRY) },
+      { name: "The name, then the title", for: "\"Steam - Fatal Error\": Steam over Fatal Error", sample: () => framed(STEAM_ERROR) },
+      { name: "A title of its own", for: "\"Fatal Error\": Steam over Fatal Error", sample: () => framed({ ...STEAM_ERROR, title: "Fatal Error" }) },
+      { name: "A script's title", for: "its file name over \"Error: disk full\"", sample: () => framed(DISK_FULL) },
+      { name: "No title, the app known", for: "the app's name alone", sample: () => framed(WINE) },
+      { name: "No app, a title", for: "the window symbol, the title alone", sample: () => framed(NOBODY_INFO) },
+      { name: "No title, no app", for: "the window symbol, the kind's word", sample: () => framed(NOBODY) },
+      { name: "The caller's icon", for: "`--icon-name`: on the tile of an app with no icon", sample: () => framed({ ...INFO, icon: "deployed_code" }) },
     ],
     counts: [
-      { name: "One word", for: "a message of one word", sample: () => onDesktop({ ...INFO, text: "Done." }) },
-      { name: "Scrolls inside", for: "past 4:5 of its width the middle scrolls, faded where more is", sample: () => onDesktop(STEAM_ERROR_LONG) },
-      { name: "A long path", for: "breaks where it must", sample: () => onDesktop(PATH) },
-      { name: "Markup", for: "`<b>`, `<i>`, `<a>`, `&amp;`", sample: () => onDesktop(MARKUP) },
-      { name: "Long button labels", for: "they stack, OK on top", sample: () => onDesktop(LONG_LABELS) },
-      { name: "No wrap", for: "`--no-wrap`: the caller's lines kept", sample: () => onDesktop(NO_WRAP) },
+      { name: "One word", for: "a message of one word", sample: () => framed({ ...INFO, text: "Done." }) },
+      { name: "Scrolls inside", for: "past 4:5 of its width the middle scrolls, faded where more is", sample: () => framed(STEAM_ERROR_LONG) },
+      { name: "A long path", for: "breaks where it must", sample: () => framed(PATH) },
+      { name: "Markup", for: "`<b>`, `<i>`, `<a>`, `&amp;`", sample: () => framed(MARKUP) },
+      { name: "Long button labels", for: "they stack, OK on top", sample: () => framed(LONG_LABELS) },
+      { name: "No wrap", for: "`--no-wrap`: the caller's lines kept", sample: () => framed(NO_WRAP) },
     ],
   },
   motion: {
-    arrives: [ARRIVES, LIGHTS_STEADY, LIGHTS_RISE, LIGHTS_STRIKE],
+    arrives: [ARRIVES, STRIKES],
     leaves: [LEAVES],
     between: doesntApply("it doesn't change while open, but for the timed bar."),
   },
@@ -393,9 +361,9 @@ export default page({
   },
   measures: {
     samples: nonEmpty([
-      { name: "Question", for: "the app's tile and name, the buttons", sample: () => onDesktop(STEAM_QUESTION) },
-      { name: "Error", for: "the two lines, the lit tube", sample: () => onDesktop({ ...STEAM_ERROR, text: "Steam requires the 32-bit graphics driver." }) },
-      { name: "Timeout", for: "the timed bar in the asking slot", sample: () => onDesktop(TIMED) },
+      { name: "Question", for: "the app's tile and name, the buttons", sample: () => framed(STEAM_QUESTION) },
+      { name: "Error", for: "the two lines, the lit tube", sample: () => framed({ ...STEAM_ERROR, text: "Steam requires the 32-bit graphics driver." }) },
+      { name: "Timeout", for: "the timed bar in the asking slot", sample: () => framed(TIMED) },
     ]),
     measures: [
       { part: "Dialog's width", token: "size-dialog" },

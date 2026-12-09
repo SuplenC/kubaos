@@ -870,9 +870,12 @@
 }
 
 /* On a dialog, which is `surface_container_highest` itself at night, the tile steps down to
-   `surface_container` there, so it shows; by day the dialog is `…_high` and the tile keeps its own. */
+   `surface_container` there, so it shows. By day the dialog's glass is `…_high`, a step from the
+   tile's own fill, too close to read: the tile is `outline_variant` there, and its symbol or initial
+   `on_surface` (`--dialog-tile-ink`, which the head puts on them), so both read clearly. */
 .k-dialog .k-icon-tile {
-  --tint: color-mix(in srgb, var(--color-surface_container_highest), var(--color-surface_container) calc(var(--elevation-lighter) * 100%));
+  --tint: color-mix(in srgb, var(--color-outline_variant), var(--color-surface_container) calc(var(--elevation-lighter) * 100%));
+  --dialog-tile-ink: color-mix(in srgb, var(--color-on_surface), var(--color-on_surface_variant) calc((1 - var(--day)) * 100%));
 }
 
 /* What a tile holds is centred both ways on the nearest whole device pixel, an odd one before it,
@@ -3765,7 +3768,7 @@
 }
 
 /* How far each of a lit kind's lights is up, 0 out to 1 lit: the tube's core, its glow, and the
-   wash it casts. They come up after the dialog lands as `TUBE_LIGHTING` says (`lib/dialog.ts`). */
+   wash it casts. They strike on after the dialog lands, as `TUBE_STRIKE` says (`lib/dialog.ts`). */
 @property --tube-core {
   syntax: "<number>";
   inherits: true;

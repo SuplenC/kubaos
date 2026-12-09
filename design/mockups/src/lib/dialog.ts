@@ -71,35 +71,19 @@ export interface Caller {
  */
 export const TUBE_EDGE: "start" | "top" = "start";
 
+/** One of the tube's lights: its core, its glow, and the wash it casts. */
+export type TubeLight = "--tube-core" | "--tube-glow" | "--tube-wash";
+
 /**
- * How a lit kind's tube comes on as the dialog arrives: `steady`, lit as it lands with it (LT0);
- * `rises`, coming up once it has landed, its core then its glow and wash (LT1); `strikes`, once it
- * has landed, flickering on as the neon sign does, then holding (LT2). One choice for every dialog.
- * With reduced motion the tube is simply lit; leaving, it goes with the dialog.
+ * How a lit kind's tube comes on: once the dialog has landed (`long`), every light strikes on
+ * together over `medium` through `neon.strike`, as the neon sign does, then holds. With the
+ * flicker off it comes up over the same time on `standard`; with reduced motion it is simply lit
+ * as the dialog arrives. Leaving, it goes with the dialog.
  */
-export const TUBE_LIGHTING: TubeLighting = "steady";
-
-export type TubeLighting = "steady" | "rises" | "strikes";
-
-/** One of the tube's lights coming up: which, how long after the dialog starts to arrive, over how long. */
-export interface TubeLight {
-  readonly light: "--tube-core" | "--tube-glow" | "--tube-wash";
-  readonly after: readonly ["long", ...("micro" | "short")[]];
-  readonly over: "short" | "medium";
-}
-
-/** Each lighting that moves, light by light: both wait for the dialog to land (`long`). */
-export const TUBE_LIGHTS: Readonly<Record<Exclude<TubeLighting, "steady">, readonly TubeLight[]>> = {
-  rises: [
-    { light: "--tube-core", after: ["long"], over: "short" },
-    { light: "--tube-glow", after: ["long", "micro"], over: "medium" },
-    { light: "--tube-wash", after: ["long", "micro"], over: "medium" },
-  ],
-  strikes: [
-    { light: "--tube-core", after: ["long"], over: "medium" },
-    { light: "--tube-glow", after: ["long"], over: "medium" },
-    { light: "--tube-wash", after: ["long"], over: "medium" },
-  ],
+export const TUBE_STRIKE = { lights: ["--tube-core", "--tube-glow", "--tube-wash"], after: "long", over: "medium" } as const satisfies {
+  readonly lights: readonly TubeLight[];
+  readonly after: string;
+  readonly over: string;
 };
 
 /** The kinds another program's dialog lights its tube for. */
@@ -312,6 +296,8 @@ function callerHead(options: DialogOptions, surface: HTMLElement): HTMLElement {
   const symbol = options.icon ?? caller?.glyph;
   const own = caller?.picture ? {} : symbol ? { glyph: symbol } : caller ? {} : { glyph: "app_window" };
   const tile = iconTile({ name: first, size: "Md", ...(caller?.picture ? { picture: caller.picture } : {}), ...own });
+  // The tile's symbol or initial takes the dialog's ink for it, stronger by day (`lib.css`).
+  for (const each of tile.querySelectorAll<HTMLElement | SVGElement>(".k-icon, .k-icon-tile-initial")) each.style.color = "var(--dialog-tile-ink)";
   tile.setAttribute("role", "img");
   tile.setAttribute("aria-label", caller ? caller.name : "");
   const name = wrapped(first, "heading");
@@ -346,25 +332,16 @@ function tube(kind: DialogKind): HTMLElement {
   return cut;
 }
 
-/**
- * Brings the tube up as `TUBE_LIGHTING` says once the dialog has landed: `rises` eases each light
- * up on `standard`, `strikes` steps them through `neon.strike` (a plain rise with the flicker off).
- * Each light is out until its turn. With reduced motion, or `steady`, it is lit from the start.
- */
+/** Strikes the tube on once the dialog has landed, as `TUBE_STRIKE` says. */
 function lightTube(cut: HTMLElement): void {
   const { reduced, speed, flicker } = settings();
-  if (reduced || TUBE_LIGHTING === "steady") return;
-  const strikes = TUBE_LIGHTING === "strikes" && flicker;
-  for (const each of TUBE_LIGHTS[TUBE_LIGHTING]) {
-    const steps = strikes ? strikeSteps() : [0, 1];
+  if (reduced) return;
+  const steps = flicker ? strikeSteps() : [0, 1];
+  const easing = flicker ? `steps(${steps.length}, jump-none)` : `cubic-bezier(${cubic("easing-standard").join(", ")})`;
+  for (const light of TUBE_STRIKE.lights) {
     cut.animate(
-      steps.map((value) => ({ [each.light]: value })),
-      {
-        delay: each.after.reduce((sum, part) => sum + durationMs(part), 0) / speed,
-        duration: durationMs(each.over) / speed,
-        easing: strikes ? `steps(${steps.length}, jump-none)` : `cubic-bezier(${cubic("easing-standard").join(", ")})`,
-        fill: "backwards",
-      },
+      steps.map((value) => ({ [light]: value })),
+      { delay: durationMs(TUBE_STRIKE.after) / speed, duration: durationMs(TUBE_STRIKE.over) / speed, easing, fill: "backwards" },
     );
   }
 }

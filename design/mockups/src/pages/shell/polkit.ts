@@ -6,7 +6,8 @@
 import { backdrop } from "../../lib/backdrop.ts";
 import type { Words } from "../../lib/content.ts";
 import { dialog } from "../../lib/dialog.ts";
-import { KUBAOS } from "../callers.ts";
+import { framedOn } from "../../site/framed.ts";
+import { POLKIT } from "../callers.ts";
 import { field, labelled } from "../../lib/field.ts";
 import { type Easing, doesntApply, type Move, type NonEmpty, nonEmpty, page, type Track } from "../../site/page.ts";
 import { ALL } from "../../site/settings.ts";
@@ -39,7 +40,7 @@ export interface PromptOptions {
   readonly reader?: boolean;
 }
 
-/** The dialog: KubaOS asking, the title, PAM's message, the field and its note, Cancel and Authenticate. */
+/** The dialog: KubaOS asking under the shield, the title, PAM's message, the field and its note, Cancel and Authenticate. */
 function prompt(options: PromptOptions) {
   const moment = options.moment ?? "asking";
   const asked = options.asked ?? "Password";
@@ -58,7 +59,7 @@ function prompt(options: PromptOptions) {
   });
   const note = failed ? { note: FAILED, invalid: true } : cue ? { note: cue } : {};
   return dialog({
-    caller: KUBAOS,
+    caller: POLKIT,
     title: "Authentication required",
     body: forWho ? (options.message ?? MESSAGE) : `${options.message ?? MESSAGE}\nAs ${WHO}`,
     asks: labelled(forWho ? `${asked} for ${WHO}` : asked, password, note),
@@ -74,6 +75,11 @@ export function polkit(options: PromptOptions = {}): HTMLElement {
   const width = `calc(${options.width ?? SCREEN_WIDTH} * var(--px))`;
   const under = barScreen(options.width ?? SCREEN_WIDTH, TALL).element;
   return backdrop({ width, height: TALL, scrim: "dim", content: prompt(options).element, under });
+}
+
+/** The prompt on its screen at its own size, framed on the dialog with the desktop round it. */
+function framed(options: PromptOptions = {}): HTMLElement {
+  return framedOn(polkit(options), ".k-dialog", "var(--size-dialog)");
 }
 
 /**
@@ -173,16 +179,16 @@ export default page<Shown>({
   from: ["dialog", "field", "button-bar", "backdrop"],
   stage: { live, hint: "type and Enter, or click the print: the first try fails", daylight: true },
   variants: [
-    { name: "A password", for: "the label names whom it is for", sample: () => polkit() },
-    { name: "Anything else", for: "PAM's own words; whom under the body", sample: () => polkit({ asked: "Verification code" }) },
-    { name: "With a reader", for: "`fingerprint` ends the field, in `primary`", sample: () => polkit() },
-    { name: "Without a reader", for: "no mark: no key, or none with a finger", sample: () => polkit({ reader: false }) },
-    { name: "A finger not recognised", for: "the mark in `error`; the placeholder says so; no shake", sample: () => polkit({ moment: "unknown" }) },
-    { name: "The key waiting", for: "PAM's cue under the field; Authenticate waits", sample: () => polkit({ moment: "touch" }) },
-    { name: "After the key's PIN", for: "PAM's cue to touch the key", sample: () => polkit({ moment: "confirm", asked: "PIN" }) },
+    { name: "A password", for: "the label names whom it is for", sample: () => framed() },
+    { name: "Anything else", for: "PAM's own words; whom under the body", sample: () => framed({ asked: "Verification code" }) },
+    { name: "With a reader", for: "`fingerprint` ends the field, in `primary`", sample: () => framed() },
+    { name: "Without a reader", for: "no mark: no key, or none with a finger", sample: () => framed({ reader: false }) },
+    { name: "A finger not recognised", for: "the mark in `error`; the placeholder says so; no shake", sample: () => framed({ moment: "unknown" }) },
+    { name: "The key waiting", for: "PAM's cue under the field; Authenticate waits", sample: () => framed({ moment: "touch" }) },
+    { name: "After the key's PIN", for: "PAM's cue to touch the key", sample: () => framed({ moment: "confirm", asked: "PIN" }) },
   ],
   sizes: [
-    { name: "The shots' screen", for: "1600 by 1000", sample: () => polkit() },
+    { name: "The shots' screen", for: "1600 by 1000, at true size round the dialog", sample: () => framed() },
     { name: "A narrow screen", for: "the dialog keeps `size.dialog`", sample: () => polkit({ width: NARROW_WIDTH }) },
   ],
   states: {
@@ -196,11 +202,11 @@ export default page<Shown>({
     rows: [
       {
         name: "With a reader",
-        cell: (state: Shown) => polkit({ moment: state === "loading" ? "checking" : state === "error" ? "unknown" : "asking", landed: state !== "rest" }),
+        cell: (state: Shown) => framed({ moment: state === "loading" ? "checking" : state === "error" ? "unknown" : "asking", landed: state !== "rest" }),
       },
       {
         name: "Without a reader",
-        cell: (state: Shown) => polkit({ reader: false, moment: state === "loading" ? "checking" : state === "error" ? "failed" : "asking", landed: state !== "rest" }),
+        cell: (state: Shown) => framed({ reader: false, moment: state === "loading" ? "checking" : state === "error" ? "failed" : "asking", landed: state !== "rest" }),
       },
     ],
     looks: {
@@ -216,11 +222,11 @@ export default page<Shown>({
       { name: "The field, invalid", tone: "error", filled: false, content: false },
     ],
     looks: { lit: "the tube inside the field, glow outside", signsOff: "the tube as glass, no glow" },
-    signsOff: (index: number) => polkit({ landed: true, reader: index === 0 }),
+    signsOff: (index: number) => framed({ landed: true, reader: index === 0 }),
   },
   content: {
-    text: [{ name: "PAM's message", words: LONG, sample: (words: string) => polkit({ message: words }) }],
-    missingPicture: doesntApply("KubaOS's mark ships with it; its symbols are the font's."),
+    text: [{ name: "PAM's message", words: LONG, sample: (words: string) => framed({ message: words }) }],
+    missingPicture: doesntApply("its symbols are the font's."),
     counts: doesntApply("one field, one prompt at a time."),
   },
   motion: { arrives: [ARRIVES], leaves: [LEAVES], between: doesntApply("its field and buttons move on their own pages.") },
@@ -236,8 +242,8 @@ export default page<Shown>({
   },
   measures: {
     samples: nonEmpty([
-      { name: "Failed", for: "the dialog, the field, the note", sample: () => polkit({ moment: "failed" }) },
-      { name: "With a reader", for: "the field's marks at both ends", sample: () => polkit() },
+      { name: "Failed", for: "the dialog, the field, the note", sample: () => framed({ moment: "failed" }) },
+      { name: "With a reader", for: "the field's marks at both ends", sample: () => framed() },
     ]),
     measures: [
       { part: "Dialog's width", token: "size-dialog" },
