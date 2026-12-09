@@ -1,10 +1,12 @@
 // A question over a dimmed screen: `kubaos-ui`'s `dialog::dialog`, `dialog::prompt` and
 // `dialog::scrim`, `KubaOS.Components`' `Dialog` and `Scrim` (`docs/design/components/dialog.md`).
 //
-// The dialog is `size.dialog` wide, `space.s32` inside at the top and sides, at the content
-// radius, on the shell's glass (`lib/glass.ts`), the ladder's step 3 (`lib/elevation.ts`).
-// Everything in it starts on that one content edge: a 24 symbol (`heading`'s) beside a `heading`
-// title on one row, the `body` `space.s12` under them, what it lists or asks for (a labelled field)
+// The dialog is `size.dialog` wide, `space.s32` inside at the sides, at the content radius, on the
+// shell's glass (`lib/glass.ts`), the ladder's step 3 (`lib/elevation.ts`). Its head, a 24 symbol
+// (`heading`'s) beside a `heading` title on one row, is set in as one box as its button bar is: it
+// reaches a regular button's padding past the content's edges, and the dialog's padding above it
+// is `space.s32` less that padding. Everything under the head starts on the one content edge: the
+// `body` `space.s16` under the head, what it lists or asks for (a labelled field)
 // `space.s16` under the body, each across the whole width, and its button bar (`lib/button-bar.ts`)
 // `space.s24` under the last, set in as one box (`inset`): every button in it takes a regular
 // button's padding, and the box reaches that far into the dialog's padding, so both end labels'
@@ -155,6 +157,7 @@ export function dialog(options: DialogOptions): Dialog {
   room.className = "k-dialog-middle";
   room.append(scroller);
   const head = row("s12", "start", symbol, filling(wrapped(options.title, "heading")));
+  head.classList.add("k-dialog-head");
   const antagonistOptions = options.antagonists ?? [];
   const answered = antagonistOptions.length > 0 || options.protagonists.length > 0;
   const bar = answered
@@ -163,7 +166,9 @@ export function dialog(options: DialogOptions): Dialog {
   const antagonists = bar?.antagonists ?? [];
   const protagonists = bar?.protagonists ?? [];
   const dismiss = antagonists[0] ?? null;
-  const column = stack(0, "start", head, gap("s12"), room);
+  // The head spans the column, and the middle and the bar are set in from it by a regular
+  // button's padding, each evenly: they share the column's centre, not its start.
+  const column = stack(0, "centre", head, gap("s16"), room);
   column.classList.add("k-dialog-column");
   if (bar) {
     // What the dialog's least height leaves over goes here, above its buttons.
