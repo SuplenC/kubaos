@@ -162,40 +162,88 @@ fn neither_a_candidate_nor_its_reading_debug_prints_the_text() {
     assert!(!printed.contains("secret-plans"), "{printed}");
 }
 
-#[test]
-fn a_look_answers_on_its_own_thread_and_the_next_may_start_once_it_has() {
-    let dir = tempfile::tempdir().unwrap();
-    let file = dir.path().join("report.pdf");
-    std::fs::write(&file, "").unwrap();
-    let checks = Checks::default();
+/// Checks whose looks wait for `release` before each answer, saying on `started` when each
+/// begins, as on a mount that doesn't answer; their answers go to the returned receiver.
+fn held_checks(started: mpsc::Sender<()>, release: mpsc::Receiver<()>) -> (Checks, mpsc::Receiver<(u64, bool)>) {
     let (send, answers) = mpsc::channel();
-
-    let first = send.clone();
-    assert!(
-        checks.check(candidate(file.to_str().unwrap(), None).unwrap(), move |reading| {
-            first.send(reading.is_some()).unwrap();
-        })
-    );
-    let found = answers.recv_timeout(Duration::from_secs(5)).unwrap();
-    assert!(
-        checks.check(candidate("/nonexistent/kubaos", None).unwrap(), move |reading| {
-            send.send(reading.is_some()).unwrap();
-        })
-    );
-    let missing = answers.recv_timeout(Duration::from_secs(5)).unwrap();
-
-    assert!(found);
-    assert!(!missing);
+    let checks = Checks::start(
+        move |candidate| {
+            started.send(()).unwrap();
+            release.recv().unwrap();
+            candidate.check()
+        },
+        move |id, reading| {
+            let _ = send.send((id, reading.is_some()));
+        },
+    )
+    .unwrap();
+    (checks, answers)
 }
 
 #[test]
-fn a_second_look_while_one_is_underway_starts_nothing() {
-    let checks = Checks::default();
-    checks.busy.store(true, Ordering::Release);
+fn each_look_answers_on_the_thread_in_turn() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("report.pdf");
+    std::fs::write(&file, "").unwrap();
+    let (send, answers) = mpsc::channel();
+    let checks = Checks::start(Candidate::check, move |id, reading| {
+        send.send((id, reading.is_some())).unwrap();
+    })
+    .unwrap();
 
-    let started = checks.check(candidate("/", None).unwrap(), |_| panic!("no look should start"));
+    let first = checks.check(1, candidate(file.to_str().unwrap(), None).unwrap());
+    let found = answers.recv_timeout(Duration::from_secs(5)).unwrap();
+    let second = checks.check(2, candidate("/nonexistent/kubaos", None).unwrap());
+    let missing = answers.recv_timeout(Duration::from_secs(5)).unwrap();
 
-    assert!(!started);
+    assert_eq!((first, second), (None, None));
+    assert_eq!(found, (1, true));
+    assert_eq!(missing, (2, false));
+}
+
+#[test]
+fn while_a_look_hangs_only_the_newest_path_waits_and_it_is_looked_at_after() {
+    let (started, began) = mpsc::channel();
+    let (release, released) = mpsc::channel();
+    let (checks, answers) = held_checks(started, released);
+    checks.check(1, candidate("/", None).unwrap());
+    began.recv_timeout(Duration::from_secs(5)).unwrap();
+
+    let second = checks.check(2, candidate("/nonexistent/two", None).unwrap());
+    let third = checks.check(3, candidate("/nonexistent/three", None).unwrap());
+    release.send(()).unwrap();
+    began.recv_timeout(Duration::from_secs(5)).unwrap();
+    release.send(()).unwrap();
+
+    assert_eq!((second, third), (None, Some(2)));
+    assert_eq!(answers.recv_timeout(Duration::from_secs(5)).unwrap(), (1, false));
+    assert_eq!(answers.recv_timeout(Duration::from_secs(5)).unwrap(), (3, false));
+}
+
+#[test]
+fn a_look_that_hangs_is_told_once_and_forgotten_once_it_returns() {
+    let (started, began) = mpsc::channel();
+    let (release, released) = mpsc::channel();
+    let (checks, answers) = held_checks(started, released);
+    checks.check(1, candidate("/", None).unwrap());
+    began.recv_timeout(Duration::from_secs(5)).unwrap();
+
+    let early = checks.check(2, candidate("/nonexistent/two", None).unwrap());
+    let told_early = checks.shared.lock().told;
+    std::thread::sleep(STUCK + Duration::from_millis(100));
+    checks.check(3, candidate("/nonexistent/three", None).unwrap());
+    let told_late = checks.shared.lock().told;
+    release.send(()).unwrap();
+    answers.recv_timeout(Duration::from_secs(5)).unwrap();
+    began.recv_timeout(Duration::from_secs(5)).unwrap();
+    let told_while_the_next_looks = checks.shared.lock().told;
+    release.send(()).unwrap();
+    answers.recv_timeout(Duration::from_secs(5)).unwrap();
+
+    assert_eq!(early, None);
+    assert!(!told_early);
+    assert!(told_late);
+    assert!(!told_while_the_next_looks);
 }
 
 #[test]

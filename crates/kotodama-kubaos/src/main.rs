@@ -312,39 +312,41 @@ fn run() -> Result<(), Error> {
 }
 
 /// What answers the Selected text: the home `~` and `$HOME` stand for, and the looks at the disk,
-/// which hand their Readings back to the loop.
+/// which hand their Readings back to the loop; without them every Selected text is answered with
+/// nothing.
 struct SelectedTexts {
     home: Option<PathBuf>,
-    checks: Checks,
-    events: Sender<Event<Own>>,
+    checks: Option<Checks>,
 }
 
 impl SelectedTexts {
     fn new(events: Sender<Event<Own>>) -> Self {
+        let checks = Checks::start(show::Candidate::check, move |id, reading| {
+            let _ = events.send(Event::Own(Own::Reading(id, reading)));
+        })
+        .map_err(|err| kotodama_extension::log!("not reading paths in the Selected text: {err}"))
+        .ok();
         SelectedTexts {
             home: std::env::var_os("HOME")
                 .filter(|home| !home.is_empty())
                 .map(PathBuf::from),
-            checks: Checks::default(),
-            events,
+            checks,
         }
     }
 
-    /// Looks at the path the Selected text `id` names, whose Reading comes back to the loop as
-    /// [`Own::Reading`], or answers with nothing at once. The text is dropped here, unkept.
+    /// Hands the path the Selected text `id` names to the looks, whose Reading comes back to the
+    /// loop as [`Own::Reading`], or answers with nothing at once; a path it replaces in the wait is
+    /// answered with nothing too. The text is dropped here, unkept.
     fn read(&self, writer: &mut Writer, id: u64, text: String) -> Result<(), Error> {
         let candidate = show::candidate(&text, self.home.as_deref());
         drop(text);
-        let events = self.events.clone();
-        let looking = candidate.is_some_and(|candidate| {
-            self.checks.check(candidate, move |reading| {
-                let _ = events.send(Event::Own(Own::Reading(id, reading)));
-            })
-        });
-        if looking {
-            return Ok(());
+        let (Some(candidate), Some(checks)) = (candidate, &self.checks) else {
+            return answer(writer, id, None);
+        };
+        match checks.check(id, candidate) {
+            Some(replaced) => answer(writer, replaced, None),
+            None => Ok(()),
         }
-        answer(writer, id, None)
     }
 }
 

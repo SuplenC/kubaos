@@ -8,7 +8,7 @@
 //! # Owns
 //!
 //! - What highlighted text is a path, the Reading of one, and running "Show in Files" on it.
-//! - The thread that looks at the disk, one look at a time.
+//! - The thread that looks at the disk, one look at a time, and which path waits for it.
 //!
 //! # Not here
 //!
@@ -19,13 +19,16 @@
 
 use std::fmt;
 use std::fs;
+use std::io;
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::sync::atomic::Ordering;
+use std::sync::Condvar;
+use std::sync::Mutex;
+use std::sync::MutexGuard;
 use std::thread;
 use std::time::Duration;
+use std::time::Instant;
 
 use kotodama_extension::STACK_SIZE;
 use kotodama_protocol::Action;
@@ -125,36 +128,127 @@ impl Candidate {
     }
 }
 
-/// Looks at one path at a time on a thread of its own, apart from the message loop, so a slow
-/// disk never holds up the Extension's other Items. While a look hangs, the paths after it are
-/// answered with nothing: a stuck mount costs one thread, never a growing number.
-#[derive(Debug, Default)]
+/// How long a look at the disk may take before the next path that comes logs that the disk isn't
+/// answering: far past the 30 ms the menu waits for a Reading, so only a stuck mount is logged.
+const STUCK: Duration = Duration::from_secs(1);
+
+/// A thread that looks at one path at a time, apart from the message loop, so a slow disk never
+/// holds up the Extension's other Items.
+///
+/// While a look hangs, only the newest path waits for it, and is looked at once it returns: a
+/// stuck mount costs one thread and two paths, never a blocked loop or a growing queue. The first
+/// path that comes while a look has hung for [`STUCK`] logs it once, with neither the path nor the
+/// text.
 pub struct Checks {
-    busy: Arc<AtomicBool>,
+    shared: Arc<Shared>,
+}
+
+impl fmt::Debug for Checks {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Checks").finish_non_exhaustive()
+    }
+}
+
+#[derive(Default)]
+struct Shared {
+    waiting: Mutex<Waiting>,
+    /// Wakes the thread when a path waits or the checks are dropped.
+    wake: Condvar,
+}
+
+#[derive(Default)]
+struct Waiting {
+    /// The next path to look at, with the id of the Selected text it is.
+    next: Option<(u64, Candidate)>,
+    /// When the look underway began; `None` while none is.
+    looking_since: Option<Instant>,
+    /// Whether the look underway has been logged as stuck.
+    told: bool,
+    closed: bool,
 }
 
 impl Checks {
-    /// Looks at `candidate` and gives `answer` what was there, on a thread that ends with it.
-    /// Returns `false`, and starts nothing, while a look before it hasn't returned, or when the
-    /// thread can't start.
-    pub fn check(&self, candidate: Candidate, answer: impl FnOnce(Option<Reading>) + Send + 'static) -> bool {
-        if self.busy.swap(true, Ordering::AcqRel) {
-            return false;
-        }
-        let busy = Arc::clone(&self.busy);
-        let started = thread::Builder::new()
+    /// Starts the thread, which runs `check` on each path in turn and gives `answer` the id of the
+    /// Selected text it is and what `check` found.
+    ///
+    /// # Errors
+    ///
+    /// When the thread can't start.
+    pub fn start(
+        mut check: impl FnMut(&Candidate) -> Option<Reading> + Send + 'static,
+        mut answer: impl FnMut(u64, Option<Reading>) + Send + 'static,
+    ) -> io::Result<Self> {
+        let shared = Arc::new(Shared::default());
+        let worker = Arc::clone(&shared);
+        thread::Builder::new()
             .name("show-in-files".into())
             .stack_size(STACK_SIZE)
             .spawn(move || {
-                let reading = candidate.check();
-                drop(candidate);
-                busy.store(false, Ordering::Release);
-                answer(reading);
-            });
-        if started.is_err() {
-            self.busy.store(false, Ordering::Release);
+                while let Some((id, candidate)) = worker.next() {
+                    let reading = check(&candidate);
+                    drop(candidate);
+                    worker.done();
+                    answer(id, reading);
+                }
+            })?;
+        Ok(Checks { shared })
+    }
+
+    /// Hands the thread `candidate`, what the Selected text `id` may be, to look at after any look
+    /// underway. Returns the id of the path it replaces in the wait, if any, which the caller
+    /// answers with nothing.
+    pub fn check(&self, id: u64, candidate: Candidate) -> Option<u64> {
+        let mut waiting = self.shared.lock();
+        if let Some(since) = waiting.looking_since
+            && !waiting.told
+            && since.elapsed() >= STUCK
+        {
+            waiting.told = true;
+            kotodama_extension::log!(
+                "a look at the disk for \"Show in Files\" hasn't returned for {} s: the disk isn't answering, and the newest path waits for it",
+                since.elapsed().as_secs()
+            );
         }
-        started.is_ok()
+        let replaced = waiting.next.replace((id, candidate)).map(|(id, _)| id);
+        drop(waiting);
+        self.shared.wake.notify_one();
+        replaced
+    }
+}
+
+impl Drop for Checks {
+    /// Ends the thread once its look returns. It isn't joined, since that look may never return.
+    fn drop(&mut self) {
+        self.shared.lock().closed = true;
+        self.shared.wake.notify_one();
+    }
+}
+
+impl Shared {
+    fn lock(&self) -> MutexGuard<'_, Waiting> {
+        self.waiting.lock().expect("path checks mutex poisoned")
+    }
+
+    /// The next path to look at, once one waits, or `None` once the checks are dropped.
+    fn next(&self) -> Option<(u64, Candidate)> {
+        let mut waiting = self.lock();
+        loop {
+            if waiting.closed {
+                return None;
+            }
+            if let Some(next) = waiting.next.take() {
+                waiting.looking_since = Some(Instant::now());
+                return Some(next);
+            }
+            waiting = self.wake.wait(waiting).expect("path checks mutex poisoned");
+        }
+    }
+
+    /// Notes that the look underway returned.
+    fn done(&self) {
+        let mut waiting = self.lock();
+        waiting.looking_since = None;
+        waiting.told = false;
     }
 }
 
