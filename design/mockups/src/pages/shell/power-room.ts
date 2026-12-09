@@ -513,8 +513,8 @@ function build(options: RoomOptions): Built {
     return line;
   });
   const who = banner({ tone: "Warning", icon: "warning", title: "2 apps won't quit", body: "", actions: stack("s4", "start", ...rows.map(filling)) });
-  const bar = buttonBar({ actions: [{ label: "Quit anyway" }], tone: "Danger", size: "Sm" });
-  const quit = bar.actions[0]!;
+  const bar = buttonBar({ protagonists: [{ label: "Quit anyway" }], tone: "Danger", size: "Sm" });
+  const quit = bar.protagonists[0]!;
   const timed = progressBar({ fraction: 0, timed: true, danger: true });
   const red = banner({ tone: "Danger", icon: "warning", title: "Quit them anyway", body: "Zed's changes to main.rs are lost, and cargo build stops.", actions: bar.element, foot: timed });
   const blocker = stack("s8", "start", filling(who), filling(red));

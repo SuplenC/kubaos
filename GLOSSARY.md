@@ -129,3 +129,17 @@ _Avoid_: WireGuard or OpenVPN for the part itself, tunnel config
 **Power stop**:
 One of the five fixed positions of the power slider, Super Saver, Power Saver, Balanced, Performance and Max Performance, each defined across every layer of the machine on top of one of power-profiles-daemon's three profiles. Each power source (battery, plugged in) remembers the stop last picked on it.
 _Avoid_: Power profile (power-profiles-daemon's own three), power mode, power plan
+
+## Design
+
+**Button bar**:
+The row of buttons that ends a surface (a dialog, a form), holding a **Protagonist** group and, if any, an **Antagonist** group, each with one lead.
+_Avoid_: Action bar, footer buttons, dialog buttons
+
+**Protagonist**:
+A button bar's button that goes forward: Save, Save as, Copy and close. The protagonists sit at the end, their lead last, the one Enter presses.
+_Avoid_: Action, primary button, confirm button
+
+**Antagonist**:
+A button bar's button that backs out or throws away: Cancel, Close, Delete. The antagonists sit at the start, their lead first, the one Esc presses; one that destroys something is never the lead.
+_Avoid_: Dismiss button, secondary button, cancel button

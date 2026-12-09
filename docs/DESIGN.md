@@ -540,7 +540,7 @@ A search over a list in the shell is a `KotodamaSearch` over a Kotodama app's It
 
 Rules the feedback components carry:
 
-- **Destructive actions confirm.** Erasing, deleting or overwriting asks first in a `Dialog` with tone `Danger` and a `Danger` button naming the action ("Erase and install"), with Cancel as the dismiss button. Where the destruction is the screen's whole point and the screen already says exactly what goes (Kōbō's Last chance), a held `Danger` button confirms instead: no dialog asks the same question twice. The sentence naming what goes is exact and calm (`docs/BRAND.md`, rule 4).
+- **Destructive actions confirm.** Erasing, deleting or overwriting asks first in a `Dialog` with tone `Danger` and a `Danger` button naming the action ("Erase and install"), with Cancel as its lead antagonist. Where the destruction is the screen's whole point and the screen already says exactly what goes (Kōbō's Last chance), a held `Danger` button confirms instead: no dialog asks the same question twice. The sentence naming what goes is exact and calm (`docs/BRAND.md`, rule 4).
 - **Errors carry a hint and a log.** An `ErrorBlock` says what broke and the next action; the `Log` behind it holds the detail, with a way to save it. An error with no next action isn't finished.
 - **One `Filled` button per screen**, so the next step is never in doubt.
 
@@ -561,7 +561,7 @@ Everything works from the keyboard, in every app, the same way. Shortcuts are on
 | Page Up, Page Down | A page of a list at a time. |
 | Enter | Press the focused button or open the focused row; elsewhere, go on: the screen's `Filled` action. Fires once per press, never on key repeat. |
 | Space | Toggle the focused switch, checkbox or radio; press the focused button. In a text field, a space. |
-| Esc | Go back one step: close the popup, the dialog (as its dismiss button), the panel, the menu. Never destroys anything. |
+| Esc | Go back one step: close the popup, the dialog (as its lead antagonist), the panel, the menu. Never destroys anything. |
 
 A new surface implements the whole map, not the keys it happens to need. Today neither front end has all of it:
 
@@ -588,6 +588,9 @@ A new surface implements the whole map, not the keys it happens to need. Today n
   - **Tonal:** medium emphasis, the accent's quieter sibling (matugen's secondary), on `secondary_container`.
   - **Text:** minor actions: a label in the tone, no fill.
   - **Danger, Success, Warning:** carry a meaning, not an emphasis, and burn.
+
+  A Text button may wear the error's colour instead of the accent (`colour: "error"`), the same weight and states in `error_rest` and `error_lit`, lighting in `error`: a button bar's antagonist that destroys something.
+- **A button bar has two roles** ([Button bar](design/components/button-bar.md)). The **protagonists** go forward (Save, Save as, Copy and close) and sit at the end, their lead last: `Filled` (`Danger` on a `Danger` surface), the one Enter presses, the others `Tonal`. The **antagonists** back out or throw away (Cancel, Close, Delete) and sit at the start, their lead first: `Text`, the one Esc presses, one that destroys something in the error's colour, never the lead. A bar holds protagonists alone, never antagonists alone. Stacked, the lead protagonist is on top and the lead antagonist at the bottom.
 
   *Not built yet: the libraries have `Filled`, `Tonal`, `Text` and `Danger` on `error`; Success and Warning, and the burning tones, are the mockups' alone.*
 - **Filled at night: the fill stays unlit and the letters light.** At rest the fill is `primary_fill`, the tone at 60% of its OKLCH lightness and 1.2 times its chroma, gamut fitted, so it reads as a dark, rich unlit tube rather than a greyed one; on hues already at the gamut's edge there (cyan, green, yellow) that is the most saturated fill the lightness allows. Its label, `on_primary_fill`, is near white tinted 18% with the tone. Lit, the fill doesn't change: the core (`primary_fill_line`, the tone 50% of the way to white) is the line inside the edge, `stroke.thin` wide, with the glow outside, and the label goes brighter, `on_primary_fill_lit`, tinted 8%, with a tiny glow, the tone at `focus.label_glow` (0.3) over `focus.label_near` (2). Hovered, the fill lifts part way toward `primary_fill_pressed`, and pressed it lifts by 0.035 OKLCH lightness (`primary_fill_pressed`); the label doesn't change. Lit with the signs off, the line is glass the fill's hue, the unlit fill lifted 0.12 in lightness so it shows on it (`primary_fill_glass`), and the label is `on_primary_fill`.
@@ -626,7 +629,7 @@ A new surface implements the whole map, not the keys it happens to need. Today n
 - **Focus never moves layout.** The tube and its glow take no space; a focused control is the same box as a resting one. The geometry check compares them.
 - **One place at a time.** The app owns where focus is and passes it to components as a flag; a list shows its focused row by its own selection, and the tube lights the list's well.
 - **The disk passphrase prompt** is the one exception: Plymouth draws it from pictures (`branding/boot.py`), with a plain ring `stroke.thin` wide 4 outside its field.
-- **Focus starts on the first thing to do**: the field to type in, or the `Filled` button. Opening a dialog moves focus into it, onto its last action unless it names another (a `Danger` dialog, or one that makes Cancel the default, starts on Cancel, a prompt in its field); Tab goes round its field and buttons and never leaves it; closing it puts focus back where it was, and Esc closes it as its dismiss button does. The app owns focus, so it does this: Kōbō's power menu names Cancel, so Enter twice in a row never takes the machine down.
+- **Focus starts on the first thing to do**: the field to type in, or the `Filled` button. Opening a dialog moves focus into it, onto its lead protagonist unless it names another (a `Danger` dialog, or one that makes Cancel the default, starts on Cancel, a prompt in its field); Tab goes round its field and buttons and never leaves it; closing it puts focus back where it was, and Esc closes it as its lead antagonist does. The app owns focus, so it does this: Kōbō's power menu names Cancel, so Enter twice in a row never takes the machine down.
 - Focus moves over `short` with `standard`: one control fades back to rest as the next lights up.
 
 ### Scaling
@@ -850,7 +853,7 @@ The QML shots come from the same runner, `nix run .#checks.x86_64-linux.qml-spec
 - `scroll`: what a list's rows or a page's content scroll in is a `scroll`, as `kubaos-ui` reports a scrollable, so rows past a well's edge are scrolled out of view, not clipped, while text cut inside what shows still is. A part's scrolling box says so (`scrolls` in `src/lib/probe.ts`, an attribute of its own that the site's parts tree doesn't list); a box that says nothing and whose content runs past it is one too, and a probed box that scrolls its own content (a dialog's middle, a long menu) is reported inside a scroll, as tall as its content.
 - A text's `natural`: a line of words in its type style needs its words' advance, measured as iced measures it (`--natural`, `src/lib/text.ts`), and its line. Words that break onto lines (`wrapped`, a clamp to more than one line) need their widest line and every line they break onto, as laid out in the room they have, so a word wider than its box or lines cut off by it still fail. Words the CSS draws at another size than their style's (the lock's clock and its kicker, sized from the screen) need their advance grown to that size, in the line the CSS gives them.
 - `across`: a box the site lets scroll sideways, a screen wider than the page under `?all` or a layout's room for a sample wider than it (the bar at a 1440 screen's width), is a `scroll` marked `across`, round a box as wide as its content: content past its sides is scrolled out of view, not clipped, while content past the screen it is on still is.
-- A layout drawn in reverse (a stacked button bar, its dismiss button at the bottom but first for Tab) lists its children in the order they are drawn, as a toolkit's column holds them.
+- A layout drawn in reverse (a stacked button bar, its lead antagonist at the bottom but first for Tab) lists its children in the order they are drawn, as a toolkit's column holds them.
 - A slot a part draws its icon in over itself (a field's icon, the circle at a slider's start) is a `box` in its probe, as `kubaos-ui` lays it out, so the icon is held to its slot's centre, not the part's.
 
 Three exceptions are a probe's to declare, by name, for its own box alone (`declare` in `src/lib/probe.ts`); none is a blanket one:

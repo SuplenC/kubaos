@@ -76,10 +76,10 @@ const SAMPLE: Record<BannerTone, BannerOptions> = {
 function confirm(base: Omit<BannerOptions, "actions" | "foot">, live = false, fraction = 0, room = WIDE): HTMLElement {
   const danger = base.tone === "Danger";
   const cta = danger ? "Hold to erase and install" : "Hold to install";
-  const bar = buttonBar({ dismiss: "Back", actions: [{ label: cta, icon: "download" }], tone: danger ? "Danger" : "Normal" });
+  const bar = buttonBar({ antagonists: [{ label: "Back" }], protagonists: [{ label: cta, icon: "download" }], tone: danger ? "Danger" : "Normal" });
   const timed = progressBar({ fraction, timed: true, danger });
   const shownBanner = banner({ ...base, actions: bar.element, foot: timed });
-  const held = bar.actions.at(-1);
+  const held = bar.protagonists[0];
   if (live && held) wireHold(held, timed, cta);
   return within(room, shownBanner);
 }
@@ -178,7 +178,7 @@ export default page<"rest">({
     missingPicture: doesntApply("its symbol is one of KubaOS Symbols, named by what it says."),
     counts: [
       { name: "No actions", for: "nothing to do here: the words alone", sample: () => plain(BATTERY) },
-      { name: "One", for: "alone at the bar's end", sample: () => plain({ ...BATTERY, actions: buttonBar({ actions: [{ label: "Install anyway", kind: "Tonal" }] }).element }) },
+      { name: "One", for: "alone at the bar's end", sample: () => plain({ ...BATTERY, actions: buttonBar({ protagonists: [{ label: "Install anyway", kind: "Tonal" }] }).element }) },
       { name: "Two", for: "Back, and the action last", sample: () => confirm(ERASE) },
     ],
   },
@@ -227,7 +227,7 @@ export default page<"rest">({
     ],
     reflow: {
       note: "It fills its room: its words wrap, and its button bar stacks where its buttons don't fit.",
-      sample: () => within("100%", banner({ ...ERASE, title: shown(TITLE), body: shown(BODY), actions: buttonBar({ dismiss: "Back", actions: [{ label: "Hold to erase and install", icon: "download" }], tone: "Danger" }).element })),
+      sample: () => within("100%", banner({ ...ERASE, title: shown(TITLE), body: shown(BODY), actions: buttonBar({ antagonists: [{ label: "Back" }], protagonists: [{ label: "Hold to erase and install", icon: "download" }], tone: "Danger" }).element })),
     },
   },
 });

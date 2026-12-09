@@ -127,7 +127,7 @@ function paddings(): HTMLElement {
 
 /** A button inside a card keeps the control radius: it isn't filling the card. */
 function placedInside(): HTMLElement {
-  return within("var(--size-column)", card({ header: { title: "Erase the disk?" }, actions: buttonBar({ dismiss: "Cancel", actions: [{ label: "Erase" }], tone: "Danger" }).element }));
+  return within("var(--size-column)", card({ header: { title: "Erase the disk?" }, actions: buttonBar({ antagonists: [{ label: "Cancel" }], protagonists: [{ label: "Erase" }], tone: "Danger" }).element }));
 }
 
 /** The focus tube at its control's corner, its glow concentric with it. */

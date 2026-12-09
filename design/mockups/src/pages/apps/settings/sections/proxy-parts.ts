@@ -100,9 +100,9 @@ export function proxyStatus(p: ProxyValues, act: (state: ProxyState) => void): H
   const rows = [valueRow("State", stateValue(p.state)), ...(p.vpn === "none" ? [] : [valueRow("VPN", vpnName(p)), valueRow("Server", serverOf(p))]), ...liveRows(p)];
   const readings = card({ body: [stack("s4", "start", ...rows.map(filling))] });
   if (p.state !== "dropped") return readings;
-  const bar = buttonBar({ size: "Sm", actions: [{ label: "Proxy off", kind: "Tonal" }, { label: "Try again" }] });
-  bar.actions[0]!.addEventListener("click", () => act("off"));
-  bar.actions[1]!.addEventListener("click", () => act("connecting"));
+  const bar = buttonBar({ size: "Sm", protagonists: [{ label: "Try again" }, { label: "Proxy off", kind: "Tonal" }] });
+  bar.protagonists[0]!.addEventListener("click", () => act("connecting"));
+  bar.protagonists[1]!.addEventListener("click", () => act("off"));
   const warning = banner({
     tone: "Warning",
     icon: "warning",

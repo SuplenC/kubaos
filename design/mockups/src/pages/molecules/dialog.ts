@@ -25,10 +25,10 @@ const QUESTION: DialogOptions = {
   icon: "power_settings_new",
   title: "Restart now?",
   body: "Everything open closes. I'll be back in a few seconds.",
-  dismiss: "Cancel",
-  actions: [
-    { label: "Shut down", kind: "Tonal", icon: "power_settings_new" },
+  antagonists: [{ label: "Cancel" }],
+  protagonists: [
     { label: "Restart", icon: "restart_alt" },
+    { label: "Shut down", kind: "Tonal", icon: "power_settings_new" },
   ],
 };
 
@@ -37,7 +37,7 @@ const QUESTION: DialogOptions = {
 const STACKED: DialogOptions = {
   ...QUESTION,
   body: BODY.long,
-  actions: [QUESTION.actions[0]!, { label: "Restart and install the updates", icon: "restart_alt" }],
+  protagonists: [{ label: "Restart and install the updates", icon: "restart_alt" }, QUESTION.protagonists[1]!],
 };
 
 /** One line and three buttons: shorter than its least height, which it keeps. */
@@ -52,19 +52,19 @@ const LONG: DialogOptions = {
   title: "Delete 40 files?",
   body: "These go for good, not to the bin:",
   lists: FILES,
-  dismiss: "Cancel",
-  actions: [{ label: "Delete 40 files", kind: "Danger", icon: "warning" }],
+  antagonists: [{ label: "Cancel" }],
+  protagonists: [{ label: "Delete 40 files", kind: "Danger", icon: "warning" }],
 };
 
 /** Another program's news: OK alone. */
-const NEWS: DialogOptions = { title: "Backup", body: "Backup finished: 12,480 files, 38.2 GB, in 4 min 12 s.", actions: [{ label: "OK" }] };
-const WARNING: DialogOptions = { kind: "Warning", title: "Lutris", body: "Wine 9.0 is not installed. The game may not start.", actions: [{ label: "OK" }] };
+const NEWS: DialogOptions = { title: "Backup", body: "Backup finished: 12,480 files, 38.2 GB, in 4 min 12 s.", protagonists: [{ label: "OK" }] };
+const WARNING: DialogOptions = { kind: "Warning", title: "Lutris", body: "Wine 9.0 is not installed. The game may not start.", protagonists: [{ label: "OK" }] };
 const ERROR: DialogOptions = {
   kind: "Error",
   title: "Steam - Fatal Error",
   body: "Steam requires the 32-bit graphics driver, which is missing or broken.",
   caller: { name: "Steam" },
-  actions: [{ label: "OK" }],
+  protagonists: [{ label: "OK" }],
 };
 
 /** Another program's question, its caller named over the title. */
@@ -72,16 +72,16 @@ const CALLED: DialogOptions = {
   title: "Restart",
   body: "Updates are installed. Restart now?",
   caller: { name: "update.sh" },
-  dismiss: "Cancel",
-  actions: [{ label: "Restart" }],
+  antagonists: [{ label: "Cancel" }],
+  protagonists: [{ label: "Restart" }],
 };
 
 const DANGER: DialogOptions = {
   tone: "Danger",
   title: "Last chance",
   body: "Everything on Samsung SSD 990 PRO (nvme0n1, 2 TB) gets erased. There's no undo.",
-  dismiss: "Cancel",
-  actions: [{ label: "Erase and install", kind: "Danger", icon: "warning" }],
+  antagonists: [{ label: "Cancel" }],
+  protagonists: [{ label: "Erase and install", kind: "Danger", icon: "warning" }],
 };
 
 /** The password prompt: the field it asks for, wrong once when `wrong`. */
@@ -92,8 +92,8 @@ function prompt(wrong = false, waiting = false): DialogOptions {
     title: "Authentication required",
     body: "Installing btop needs your password.",
     asks: labelled("Password for Kuba", password, wrong ? { note: "That didn't work. Fat fingers? Try again.", invalid: true } : {}),
-    dismiss: "Cancel",
-    actions: [{ label: "Authenticate", ...(waiting ? { disabled: true } : {}) }],
+    antagonists: [{ label: "Cancel" }],
+    protagonists: [{ label: "Authenticate", ...(waiting ? { disabled: true } : {}) }],
   };
 }
 
@@ -290,7 +290,7 @@ export default page({
     missingPicture: doesntApply("its symbol is always there: `info` unless named, the warning sign on Danger."),
     counts: [
       { name: "One action", for: "Cancel and the action", sample: () => still(prompt()) },
-      { name: "Two actions", for: "another way out, before the Enter one", sample: () => still(QUESTION) },
+      { name: "Two protagonists", for: "another way forward, before the Enter one", sample: () => still(QUESTION) },
       { name: "Stacked buttons", for: "names too long: Enter's on top, Cancel at the foot", sample: () => still(STACKED) },
       { name: "Forty lines", for: "its middle at the top, half way, the end", sample: () => row("s16", "start", capped(LONG), capped(LONG, 0.5), capped(LONG, 1)) },
     ],
@@ -310,13 +310,13 @@ export default page({
       { keys: ["Space"], does: "presses the button; in the field, a space" },
       { keys: ["Esc"], does: "does what Cancel does" },
     ],
-    order: "What it asks, Cancel, then the actions, round; a disabled action is skipped, nothing behind is a stop.",
-    lands: "Opening: what it asks, else Cancel on Danger or when Cancel is the default, else the last action. Closing: back on what opened it.",
+    order: "What it asks, the antagonists, then the protagonists, round; disabled ones and what is behind skipped.",
+    lands: "Opening: what it asks, else Cancel on Danger or when Cancel is the default, else the lead protagonist. Closing: back on what opened it.",
   },
   measures: {
     samples: nonEmpty([
       { name: "A prompt", for: "width, padding, title, and the gaps down to the buttons", sample: () => still(prompt()) },
-      { name: "A question", for: "Cancel at the start, two actions at the end", sample: () => still(QUESTION) },
+      { name: "A question", for: "Cancel at the start, two protagonists at the end", sample: () => still(QUESTION) },
       { name: "Short", for: "its least height", sample: () => still(SHORT) },
       { name: "A caller, answering itself", for: "the caller line, the timed bar and its caption", sample: () => still({ ...CALLED, timeout: { left: 18, of: 30 } }) },
       { name: "Long", for: "its most height, the fades at the middle's edges", sample: () => capped(LONG, 0.5) },

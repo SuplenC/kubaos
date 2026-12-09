@@ -544,13 +544,13 @@ function powerDialog(at: At, power: Power, close: () => void): HTMLElement {
     icon: "power_settings_new",
     title: running ? "Stop the install?" : "Power off or restart?",
     body,
-    ...(power === "stopping" ? { asks: row("s12", "centre", spinner("s20", running ? "error" : "primary"), text("Stopping the install and unmounting the disk…", "body", "on_surface_variant")) } : { dismiss: "Cancel" }),
-    actions:
+    ...(power === "stopping" ? { asks: row("s12", "centre", spinner("s20", running ? "error" : "primary"), text("Stopping the install and unmounting the disk…", "body", "on_surface_variant")) } : { antagonists: [{ label: "Cancel" }] }),
+    protagonists:
       power === "stopping"
         ? []
         : [
-            { label: running ? "Stop and restart" : "Restart", kind: "Tonal", icon: "restart_alt" },
             { label: running ? "Stop and power off" : "Power off", icon: "power_settings_new" },
+            { label: running ? "Stop and restart" : "Restart", kind: "Tonal", icon: "restart_alt" },
           ],
     landed: true,
   });

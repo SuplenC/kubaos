@@ -1,15 +1,21 @@
 // The row of buttons that ends a surface: `kubaos-ui`'s `button_bar::button_bar`,
 // `KubaOS.Components`' `ButtonBar` (`docs/design/components/button-bar.md`).
 //
-// The dismiss button (Cancel, a Text button) at the start and the actions at the end, the one Enter
-// presses last: Filled, or Danger on a Danger surface, and any other action before it Tonal.
+// It holds two roles, each a group of one or more buttons with one lead. The protagonists go
+// forward (Save, Save as) and sit at the end, the lead last, the one Enter presses: Filled, or
+// Danger on a Danger surface, and every other protagonist Tonal. The antagonists back out or throw
+// away (Close, Delete) and sit at the start, the lead first, the one Esc presses: each a Text
+// button, in the error's colour where it destroys something, which the lead never does. A bar may hold protagonists alone,
+// never antagonists alone. The groups are apart by the room the line has spare, never less than
+// two of the bar's gaps, as the fill between them takes a gap at each side.
+//
 // Buttons are `space.s8` apart, regular unless the surface asks for small. It has no padding of its
 // own: it sits in its surface's padding like any other content, as wide as the room it is given.
 // A Text button at its start or end hangs its own padding outside it (`hangs`), so its label sits
 // on the content's edge like everything above it, its tube and press fill reaching into the
-// surface's padding. Where the dismiss button hangs so, the last action hangs as far at the end, so
-// the two end boxes sit the same distance in from the surface's sides; a surface that ends with the
-// bar keeps that distance under it too.
+// surface's padding. Where the lead antagonist hangs so, the lead protagonist hangs as far at the
+// end, so the two end boxes sit the same distance in from the surface's sides; a surface that ends
+// with the bar keeps that distance under it too.
 //
 // A surface may instead set the bar in as one box (`inset`, a dialog's, `lib/dialog.ts`): every
 // button in it takes the bar's button padding (`space.s16` at md), a Text one too, and the box
@@ -17,8 +23,8 @@
 // surface keeps its content padding less the button padding under the box, so the box sits as far
 // from its foot as from its sides. Nothing hangs in such a bar, one line or stacked.
 //
-// Where its buttons don't fit on one line, they stack `space.s8` apart, each the bar's full width,
-// the one Enter presses on top and the dismiss button at the bottom.
+// Where its buttons don't fit on one line, they stack `space.s8` apart, each the bar's full width:
+// the lead protagonist on top, the lead antagonist at the bottom, the others between in order.
 
 import { button, type Kind, METRICS, type Size } from "./button.ts";
 import { row } from "./layout.ts";
@@ -27,19 +33,29 @@ import { length } from "./tokens.ts";
 
 export type Tone = "Normal" | "Danger";
 
-export interface Action {
+/** A button that goes forward: Save, Save as, Copy and close. */
+export interface Protagonist {
   readonly label: string;
-  /** Its kind where the rule's isn't it: the last action is Filled (Danger on a Danger surface), the rest Tonal. */
+  /** Its kind where the role's isn't it: the lead is Filled (Danger on a Danger surface), the rest Tonal. */
   readonly kind?: Kind;
   readonly icon?: string;
   readonly disabled?: boolean;
 }
 
+/** A button that backs out or throws away: Cancel, Close, Delete. */
+export interface Antagonist {
+  readonly label: string;
+  /** It destroys something (Delete, Close and forget): a Text button in the error's colour. */
+  readonly destroys?: boolean;
+  readonly icon?: string;
+  readonly disabled?: boolean;
+}
+
 export interface ButtonBarOptions {
-  /** The button that backs out, at the start: Cancel. */
-  readonly dismiss?: string;
-  /** The buttons at the end, the one Enter presses last. */
-  readonly actions: readonly Action[];
+  /** The buttons that go forward, at the end, the lead first: the bar sets the lead last. */
+  readonly protagonists: readonly Protagonist[];
+  /** The buttons that back out, at the start, the lead first. */
+  readonly antagonists?: readonly Antagonist[];
   readonly tone?: Tone;
   /** `Sm` where its surface's controls are small; regular otherwise. */
   readonly size?: Extract<Size, "Sm" | "Md">;
@@ -53,25 +69,38 @@ export interface ButtonBarOptions {
 
 export interface ButtonBar {
   readonly element: HTMLElement;
-  readonly dismiss: HTMLButtonElement | null;
-  /** The actions' buttons, in order: the one Enter presses last. */
-  readonly actions: readonly HTMLButtonElement[];
+  /** The protagonists' buttons as they were given, the lead first: the one Enter presses. */
+  readonly protagonists: readonly HTMLButtonElement[];
+  /** The antagonists' buttons as they were given, the lead first: the one Esc presses. */
+  readonly antagonists: readonly HTMLButtonElement[];
 }
 
-/** The kind the rule gives the action at `index` of `count`. */
-function kindAt(index: number, count: number, tone: Tone): Kind {
-  if (index < count - 1) return "Tonal";
+/** The kind the rule gives a protagonist: the lead Filled, or Danger on a Danger surface; the rest Tonal. */
+function protagonistKind(lead: boolean, tone: Tone): Kind {
+  if (!lead) return "Tonal";
   return tone === "Danger" ? "Danger" : "Filled";
 }
 
 export function buttonBar(options: ButtonBarOptions): ButtonBar {
+  if (options.protagonists.length === 0) throw new Error("a button bar holds at least one protagonist");
+  // Esc presses the lead antagonist, and Esc never destroys anything.
+  if (options.antagonists?.[0]?.destroys) throw new Error("a button bar's lead antagonist never destroys");
   const size = options.size ?? "Md";
   const tone = options.tone ?? "Normal";
-  const dismiss = options.dismiss ? button({ label: options.dismiss, kind: "Text", size }) : null;
-  const actions = options.actions.map((each, index) =>
+  const antagonists = (options.antagonists ?? []).map((each) =>
     button({
       label: each.label,
-      kind: each.kind ?? kindAt(index, options.actions.length, tone),
+      kind: "Text",
+      size,
+      ...(each.destroys ? { colour: "error" as const } : {}),
+      ...(each.icon ? { icon: each.icon } : {}),
+      ...(each.disabled ? { disabled: true } : {}),
+    }),
+  );
+  const protagonists = options.protagonists.map((each, index) =>
+    button({
+      label: each.label,
+      kind: each.kind ?? protagonistKind(index === 0, tone),
       size,
       ...(each.icon ? { icon: each.icon } : {}),
       ...(each.disabled ? { disabled: true } : {}),
@@ -81,19 +110,19 @@ export function buttonBar(options: ButtonBarOptions): ButtonBar {
   spacer.className = "k-fill";
   const inset = options.inset ?? false;
   const buttonPadding = `var(--space-${METRICS[size].padding})`;
-  if (inset) for (const each of [dismiss, ...actions]) each?.style.setProperty("--padding", buttonPadding);
-  const buttons = row("s8", "centre", ...(dismiss ? [dismiss] : []), spacer, ...actions);
+  if (inset) for (const each of [...antagonists, ...protagonists]) each.style.setProperty("--padding", buttonPadding);
+  const buttons = row("s8", "centre", ...antagonists, spacer, ...protagonists.toReversed());
   const line = inset ? buttons : hangs(buttons);
   const bar = document.createElement("span");
   bar.className = "k-button-bar";
-  // How far a Text button at its start hangs, which the last action matches at its end.
+  // How far a Text button at its start hangs, which the lead protagonist matches at its end.
   bar.style.setProperty("--text-padding", `var(--space-${METRICS[size].textPadding})`);
   bar.toggleAttribute("data-inset", inset);
   // How far an inset bar's box reaches past the content's edges.
   bar.style.setProperty("--button-padding", buttonPadding);
   bar.append(line);
   stackWhenCramped(bar, line);
-  return { element: bar, dismiss, actions };
+  return { element: bar, protagonists, antagonists };
 }
 
 /**

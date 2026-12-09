@@ -10,7 +10,7 @@
 // button's padding, and the box reaches that far into the dialog's padding, so both end labels'
 // outer ends are on the content's edges. The dialog's padding under the bar is `space.s32` less
 // that padding, so the bar's box is as far from the foot as from the sides. A Danger dialog shows the warning sign in `error`
-// with an edge of `error`, and its action is a Danger button.
+// with an edge of `error`, and its lead protagonist is a Danger button.
 //
 // Its kind is what it tells, by its symbol in that kind's fixed role: Info (a question, or news)
 // `info` in `primary`, Warning the warning sign in `warning`, Error `error` in `error`. An Error
@@ -34,13 +34,13 @@
 //
 // The scrim dims everything behind it and takes every press, which does nothing; the dialog sits
 // in its middle on whole device pixels. Opening, the keyboard goes into the dialog, onto what it
-// asks for, else Cancel on a Danger dialog or one that makes Cancel the default, else the last
-// action; Tab and Shift+Tab go round it and never leave, scrolling what they land on into view;
-// the arrows, the page keys, Home and End scroll a middle too tall to show whole; Esc is its
-// dismiss button; closing gives the keyboard back to what opened it.
+// asks for, else the lead antagonist (Cancel) on a Danger dialog or one that makes Cancel the
+// default, else the lead protagonist; Tab and Shift+Tab go round it and never leave, scrolling what
+// they land on into view; the arrows, the page keys, Home and End scroll a middle too tall to show
+// whole; Esc is its lead antagonist; closing gives the keyboard back to what opened it.
 
 import { iconInLine, METRICS } from "./button.ts";
-import { type Action, buttonBar, type Tone } from "./button-bar.ts";
+import { type Antagonist, buttonBar, type Protagonist, type Tone } from "./button-bar.ts";
 import { glass } from "./glass.ts";
 import { iconTile } from "./icon-tile.ts";
 import { filling, gap, row, stack } from "./layout.ts";
@@ -50,7 +50,7 @@ import { markup, text, wrapped } from "./text.ts";
 import { settings } from "../site/settings.ts";
 import { durationMs, length } from "./tokens.ts";
 
-export type { Action, Tone } from "./button-bar.ts";
+export type { Antagonist, Protagonist, Tone } from "./button-bar.ts";
 
 /** What a dialog tells, by its symbol: news or a question, a warning, or an error. */
 export type DialogKind = "Info" | "Warning" | "Error";
@@ -82,7 +82,7 @@ export interface DialogOptions {
   readonly noWrap?: boolean;
   /** The app that asks, named over the title unless the title names it. */
   readonly caller?: Caller;
-  /** The keyboard lands on the dismiss button, so Enter backs out. */
+  /** The keyboard lands on the lead antagonist, so Enter backs out. */
   readonly defaultCancel?: boolean;
   /** It answers itself: the seconds left of how many, a timed bar and its caption. */
   readonly timeout?: { readonly left: number; readonly of: number };
@@ -90,11 +90,11 @@ export interface DialogOptions {
   readonly lists?: readonly string[];
   /** What it asks for, between the body and the buttons: a labelled field. */
   readonly asks?: HTMLElement;
-  /** The button that backs out, at the start: Cancel. */
-  readonly dismiss?: string;
-  /** The buttons at the end, the one Enter presses last; none, with no dismiss, for a dialog with
-   *  nothing to answer (a progress). */
-  readonly actions: readonly Action[];
+  /** The buttons that back out, at the start, the lead first: Cancel. */
+  readonly antagonists?: readonly Antagonist[];
+  /** The buttons that go forward, at the end, the lead first: the one Enter presses. None, with no
+   *  antagonist, for a dialog with nothing to answer (a progress). */
+  readonly protagonists: readonly Protagonist[];
   /** Drawn with the keyboard on the control it lands on, as a picture of it open. */
   readonly landed?: boolean;
 }
@@ -158,12 +158,14 @@ export function dialog(options: DialogOptions): Dialog {
   room.className = "k-dialog-middle";
   room.append(scroller);
   const head = row("s12", "start", symbol, filling(wrapped(options.title, "heading")));
-  const answered = options.dismiss !== undefined || options.actions.length > 0;
+  const antagonistOptions = options.antagonists ?? [];
+  const answered = antagonistOptions.length > 0 || options.protagonists.length > 0;
   const bar = answered
-    ? buttonBar({ ...(options.dismiss ? { dismiss: options.dismiss } : {}), actions: options.actions, tone: options.tone ?? "Normal", inset: true })
+    ? buttonBar({ antagonists: antagonistOptions, protagonists: options.protagonists, tone: options.tone ?? "Normal", inset: true })
     : undefined;
-  const dismiss = bar?.dismiss ?? null;
-  const actions = bar?.actions ?? [];
+  const antagonists = bar?.antagonists ?? [];
+  const protagonists = bar?.protagonists ?? [];
+  const dismiss = antagonists[0] ?? null;
   const caller = options.caller && !namesCaller(options.title, options.caller.name) ? callerLine(options.caller) : undefined;
   const column = stack(0, "start", ...(caller ? [caller, gap("s12")] : []), head, gap("s12"), room);
   column.classList.add("k-dialog-column");
@@ -179,12 +181,12 @@ export function dialog(options: DialogOptions): Dialog {
 
   const result: Dialog = { element: surface, land, onAnswer: () => undefined };
 
-  /** Where the keyboard lands: what it asks for, else Cancel on a Danger dialog or one that makes
-   *  Cancel the default, else the last action. */
+  /** Where the keyboard lands: what it asks for, else the lead antagonist on a Danger dialog or one
+   *  that makes Cancel the default, else the lead protagonist. */
   function landing(): HTMLElement | undefined {
     const asked = options.asks ? stops(options.asks)[0] : undefined;
-    const last = [...actions].reverse().find((each) => !each.disabled);
-    return asked ?? (danger || options.defaultCancel ? (dismiss ?? last) : (last ?? dismiss ?? undefined));
+    const lead = protagonists.find((each) => !each.disabled);
+    return asked ?? (danger || options.defaultCancel ? (dismiss ?? lead) : (lead ?? dismiss ?? undefined));
   }
 
   function land(): void {
@@ -197,8 +199,8 @@ export function dialog(options: DialogOptions): Dialog {
     if (at?.classList.contains("k-field")) at.dataset.keyboard = "";
   }
 
-  dismiss?.addEventListener("click", () => result.onAnswer(options.dismiss ?? ""));
-  actions.forEach((each, index) => each.addEventListener("click", () => result.onAnswer(options.actions[index]!.label)));
+  antagonists.forEach((each, index) => each.addEventListener("click", () => result.onAnswer(antagonistOptions[index]!.label)));
+  protagonists.forEach((each, index) => each.addEventListener("click", () => result.onAnswer(options.protagonists[index]!.label)));
 
   surface.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
@@ -210,8 +212,8 @@ export function dialog(options: DialogOptions): Dialog {
       const next = at < 0 ? 0 : (at + (event.shiftKey ? -1 : 1) + round.length) % round.length;
       round[next]!.focus({ focusVisible: true, preventScroll: true } as FocusOptions);
     } else if (event.key === "Enter" && options.asks?.contains(event.target as Node)) {
-      // Enter in the field does what its action does.
-      if (!event.repeat) [...actions].reverse().find((each) => !each.disabled)?.click();
+      // Enter in the field does what its lead protagonist does.
+      if (!event.repeat) protagonists.find((each) => !each.disabled)?.click();
     } else if (event.key in SCROLLS && !options.asks?.contains(event.target as Node) && scroller.scrollHeight > scroller.clientHeight) {
       scrollByKey(event.key);
     } else return;

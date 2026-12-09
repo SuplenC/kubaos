@@ -556,9 +556,9 @@ function newShortcut(kb: Kb, done: () => void): { readonly element: HTMLElement;
   said.className = "kb-chord-note";
   const name = field({ placeholder: "As the menu and this list show it", ...(capture().name ? { value: capture().name } : {}), onInput: (value) => put({ name: value }) });
   const runs = field({ icon: "terminal", placeholder: "A command, as in a terminal", ...(capture().runs ? { value: capture().runs } : {}), onInput: (value) => put({ runs: value }) });
-  const bar = buttonBar({ dismiss: "Cancel", actions: [{ label: "Add" }], size: "Sm" });
-  const add = bar.actions[0]!;
-  bar.dismiss?.addEventListener("click", () => {
+  const bar = buttonBar({ antagonists: [{ label: "Cancel" }], protagonists: [{ label: "Add" }], size: "Sm" });
+  const add = bar.protagonists[0]!;
+  bar.antagonists[0]!.addEventListener("click", () => {
     kb.capture = null;
     done();
   });
