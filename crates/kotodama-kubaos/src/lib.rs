@@ -14,6 +14,7 @@
 //! - The idle settings' Items and their choice lists, and the typed Keep awakes.
 //! - The counters' Items, their Auto reset lists and their History.
 //! - The shell's settings the menu changes: the focus stutter, always showing the bell.
+//! - The Selected text's settings the menu changes: on or off, and how long a highlight is offered.
 //! - "Power: what this stop does", the power stop's layers read live.
 //! - "Proxy status", the work network's parts and its tunnel read live.
 //! - The date answers, from the clock popup's engine.
@@ -42,6 +43,7 @@ pub mod power;
 pub mod proxy;
 pub mod registry;
 pub mod run;
+pub mod selected_text;
 pub mod shell;
 pub mod startup;
 pub mod states;

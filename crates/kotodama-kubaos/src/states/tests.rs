@@ -472,6 +472,31 @@ fn the_current_wallpaper_is_skipped_while_depths_skip_list_names_it() {
 }
 
 #[test]
+fn the_selected_text_is_on_until_the_menu_file_turns_it_off_and_unknown_when_it_does_not_read() {
+    let machine = Machine::new();
+
+    let missing = machine.read();
+    machine.write(
+        "config/kubaos/menu/kotodama/user.toml",
+        "[selected_text]\nenabled = false\n",
+    );
+    let off = machine.read();
+    machine.write("config/kubaos/menu/kotodama/user.toml", "[selected_text\n");
+    let broken = machine.read();
+
+    assert_eq!(missing.get(SELECTED_TEXT), Some(&on(true)));
+    assert_eq!(off.get(SELECTED_TEXT), Some(&on(false)));
+    assert_eq!(broken.get(SELECTED_TEXT), None);
+    assert_eq!(values(SELECTED_TEXT), Some(Values::Bool));
+    assert!(
+        machine
+            .places()
+            .files()
+            .contains(&machine.dir.path().join("config/kubaos/menu/kotodama/user.toml"))
+    );
+}
+
+#[test]
 fn without_a_config_home_or_runtime_dir_their_states_are_unknown() {
     let machine = Machine::new();
     let places = Places {
@@ -513,6 +538,7 @@ fn without_a_config_home_or_runtime_dir_their_states_are_unknown() {
         NOISE_SUPPRESSION,
         ECHO_CANCELLATION,
         TAKEOVER,
+        SELECTED_TEXT,
         "kubaos.suites.test",
     ] {
         assert_eq!(states.get(name), None, "{name}");

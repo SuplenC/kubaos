@@ -8,8 +8,8 @@
 //!   update check changes in the update actions.
 //! - Sending a run to the registry, a toggle, an audio device, a keyboard Item, a wallpaper set, a
 //!   user folder, a desk position, a drive, a Suite, an app of the Apps catalog, an idle setting or
-//!   Keep awake, a shell setting, a counter, the power stop's status, the CPU scheduler's or the
-//!   Proxy's, or an app's start on login.
+//!   Keep awake, a shell setting, a setting of the Selected text, a counter, the power stop's
+//!   status, the CPU scheduler's or the Proxy's, or an app's start on login.
 //!
 //! # Not here
 //!
@@ -18,9 +18,9 @@
 //!   [`crate::wallpapers`]. The user folders: [`crate::files`]. The desk positions:
 //!   [`crate::desk`]. The drives: [`crate::drives`]. The Suites: [`crate::suites`]. The apps and
 //!   their Jobs: [`crate::apps`]. The idle settings: [`crate::idle`]. The counters:
-//!   [`crate::counters`]. The shell's settings: [`crate::shell`]. The power stop's status and the
-//!   CPU scheduler's: [`crate::power`]. The Proxy's status: [`crate::proxy`]. The startup apps:
-//!   [`crate::startup`].
+//!   [`crate::counters`]. The shell's settings: [`crate::shell`]. The Selected text's:
+//!   [`crate::selected_text`]. The power stop's status and the CPU scheduler's: [`crate::power`].
+//!   The Proxy's status: [`crate::proxy`]. The startup apps: [`crate::startup`].
 //! - The protocol loop and sending messages: `main.rs`.
 
 use std::collections::BTreeMap;
@@ -58,8 +58,10 @@ use crate::proxy;
 use crate::registry;
 use crate::registry::Registry;
 use crate::run::Runner;
+use crate::selected_text;
 use crate::shell;
 use crate::startup;
+use crate::states;
 use crate::states::States;
 use crate::suites;
 use crate::toggles;
@@ -117,6 +119,7 @@ impl<B: Bus, R: Runner> Extension<B, R> {
             .chain(idle::ids())
             .chain(counters::ids())
             .chain(shell::ids())
+            .chain(selected_text::ids())
             .chain(power::ids())
             .chain(proxy::ids())
             .map(str::to_owned)
@@ -191,10 +194,10 @@ impl<B: Bus, R: Runner> Extension<B, R> {
     }
 
     /// The Items to index: the actions the states show, the toggles, the idle settings, the
-    /// counters, the shell's, the power stop's, the CPU scheduler's and the Proxy's status, the
-    /// Suites, the apps, the keyboard Items, the wallpaper sets, the user folders, the desk
-    /// positions and the drives `hide` leaves in, the update actions as the update check has
-    /// them.
+    /// counters, the shell's, the Selected text's as its state shows them, the power stop's, the
+    /// CPU scheduler's and the Proxy's status, the Suites, the apps, the keyboard Items, the
+    /// wallpaper sets, the user folders, the desk positions and the drives `hide` leaves in,
+    /// the update actions as the update check has them.
     pub fn items(&self) -> impl Iterator<Item = Item> + '_ {
         let toggles = Toggle::ALL
             .into_iter()
@@ -243,6 +246,9 @@ impl<B: Bus, R: Runner> Extension<B, R> {
             .into_iter()
             .filter(|item| !self.registry.hides(&item.id));
         let shell = shell::items().into_iter().filter(|item| !self.registry.hides(&item.id));
+        let selected_text = selected_text::items(self.states.get(states::SELECTED_TEXT))
+            .into_iter()
+            .filter(|item| !self.registry.hides(&item.id));
         let power = [
             power::item(),
             power::scheduler_item(),
@@ -258,6 +264,7 @@ impl<B: Bus, R: Runner> Extension<B, R> {
             .chain(idle)
             .chain(counters)
             .chain(shell)
+            .chain(selected_text)
             .chain(power)
             .chain(suites)
             .chain(apps)
@@ -323,6 +330,10 @@ impl<B: Bus, R: Runner> Extension<B, R> {
             shell::KIND if !self.registry.hides(&item.id) => {
                 let file = shell::path().ok_or("There's no home folder to keep the setting in")?;
                 shell::run(&item.id, action, &file)
+            }
+            selected_text::KIND if !self.registry.hides(&item.id) => {
+                let file = selected_text::setting::path().ok_or("There's no home folder to keep the setting in")?;
+                selected_text::run(&item.id, action, arguments, &file)
             }
             power::KIND if action == power::SHOW && !self.registry.hides(&item.id) => {
                 Ok(Ran::Push(power::view(&power_now())))

@@ -34,6 +34,7 @@
 //! | `audio.noise-suppression` | on: noise suppression on the microphone | `U/desktop/audio/noise-suppression` exists |
 //! | `audio.echo-cancellation` | on: echo cancellation | `U/desktop/audio/echo-cancellation` exists |
 //! | `audio.takeover` | on: a headset you connect becomes the default | `U/desktop/audio/takeover` exists |
+//! | `menu.selected-text` | on: the menu offers the text highlighted in any window | `U/menu/kotodama/user.toml`, on without it |
 //!
 //! `U` is the user layer, `~/.config/kubaos`; `S` is `XDG_STATE_HOME`, `~/.local/state`. A state
 //! whose file can't be read has no reading, and an action that names it shows whatever it declares.
@@ -78,6 +79,7 @@ use kubaos_core::update::record::SystemPaths;
 use kubaos_core::wallpaper_depth;
 use kubaos_user_layer::App;
 
+use crate::selected_text;
 use crate::suites::Installed;
 
 /// Whether the daily Downloads tidy is on.
@@ -140,6 +142,9 @@ pub const NOISE_SUPPRESSION: &str = "audio.noise-suppression";
 pub const ECHO_CANCELLATION: &str = "audio.echo-cancellation";
 /// Whether a headset you connect becomes the default output and input.
 pub const TAKEOVER: &str = "audio.takeover";
+
+/// Whether the Command menu offers the text highlighted in any window as it opens.
+pub const SELECTED_TEXT: &str = "menu.selected-text";
 
 /// What starts the state of an optional package group, `packages.piv`.
 const PACKAGES: &str = "packages.";
@@ -350,6 +355,9 @@ impl States {
         if let Ok(allowed) = kubaos_proxy::profile::local_network_allowed(&files.network) {
             self.set(PROXY_LOCAL_NETWORK, Reading::Bool(allowed));
         }
+        if let Ok(on) = selected_text::setting::read_enabled(&files.menu) {
+            self.set(SELECTED_TEXT, Reading::Bool(on));
+        }
     }
 }
 
@@ -361,7 +369,9 @@ pub fn values(name: &str) -> Option<Values> {
         TIDY_DAILY | AUTOMOUNT | FOLDER_SIZES | OPEN_WHERE_LAUNCHED | GREETING | MAC_ACCENTS | KEEP_AWAKE
         | PHONE_LINK | PROXY | PROXY_LOCAL_NETWORK | DND | PANEL_POWER_SAVING | CRITICAL_WARNING | BATTERY_NOTES
         | BACKGROUND_YIELDS | UNFREE | PREVIEW | HELD | BLUETOOTH_UNNAMED | DEPTH | DEPTH_SKIPPED | FIRMWARE
-        | UPDATE_BITWARDEN | UPDATE_NIX | NOISE_SUPPRESSION | ECHO_CANCELLATION | TAKEOVER => Some(Values::Bool),
+        | UPDATE_BITWARDEN | UPDATE_NIX | NOISE_SUPPRESSION | ECHO_CANCELLATION | TAKEOVER | SELECTED_TEXT => {
+            Some(Values::Bool)
+        }
         _ if name.strip_prefix(PACKAGES).is_some_and(|group| !group.is_empty()) => Some(Values::Bool),
         _ if name.strip_prefix(SUITES).and_then(catalog::find).is_some() => Some(Values::Bool),
         _ => None,
@@ -430,6 +440,7 @@ impl Places {
                 user_layer.state_dir.join(NIXPKGS_FILE),
                 user_layer.state_dir.join(HELD_FILE),
                 user_layer.network.join(kubaos_proxy::paths::PROFILE),
+                user_layer.menu,
                 wallpaper_depth::path(config),
             ]);
             files.extend(AUDIO_FLAGS.map(|(_, flag)| user_layer.audio.join(flag)));
@@ -468,6 +479,8 @@ struct Files {
     network: PathBuf,
     /// The audio folder, `U/desktop/audio`, with the audio switches' flag files.
     audio: PathBuf,
+    /// The Command menu's settings, `U/menu/kotodama/user.toml`.
+    menu: PathBuf,
 }
 
 impl Files {
@@ -485,6 +498,7 @@ impl Files {
             state_dir: user_flake(config).join(STATE_DIR),
             network: kubaos_user_layer::dir(config, App::Network),
             audio: kubaos_user_layer::dir(config, App::Audio),
+            menu: selected_text::setting::path_in(config),
         }
     }
 }

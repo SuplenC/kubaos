@@ -1,0 +1,167 @@
+//! The Selected text's settings in the user layer's Command menu file,
+//! `~/.config/kubaos/menu/kotodama/user.toml`: `[selected_text] enabled` and `fresh_seconds`. The
+//! Daemon merges the file over KubaOS's `kubaos.toml` and applies a save at once, so writing it is
+//! all a change takes.
+//!
+//! # Owns
+//!
+//! - Reading `enabled` from the file, and setting either key in place: the user's comments, other
+//!   keys and tables stay as they are, and the file is written through a temporary one and a
+//!   rename.
+//!
+//! # Not here
+//!
+//! - What the keys do: Kotodama's Daemon. Their defaults as KubaOS ships them:
+//!   `config/kotodama/kubaos.toml`.
+//! - The menu's Items for them: [`crate::selected_text`].
+
+use std::fs;
+use std::io;
+use std::ops::RangeInclusive;
+use std::path::Path;
+use std::path::PathBuf;
+
+use kubaos_user_layer::App;
+use toml_edit::DocumentMut;
+use toml_edit::Item;
+use toml_edit::Table;
+use toml_edit::Value;
+
+/// The file's name in the menu's folder of the user layer.
+pub const FILE: &str = "user.toml";
+/// The Daemon's table of the Selected text.
+const TABLE: &str = "selected_text";
+/// Whether the menu offers the Selected text at all.
+pub const ENABLED: &str = "enabled";
+/// How long after a highlight the menu offers it, in seconds.
+pub const FRESH_SECONDS: &str = "fresh_seconds";
+
+/// Whether the menu offers the Selected text while no file sets `enabled`: Kotodama's default,
+/// which `config/kotodama/kubaos.toml` keeps.
+pub const DEFAULT_ENABLED: bool = true;
+/// What the Daemon takes for `fresh_seconds`; it sets aside any other value as a problem.
+pub const FRESH_SECONDS_RANGE: RangeInclusive<u32> = 1..=3600;
+
+/// Why the file couldn't be read or changed. The messages are what the menu says.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum SettingError {
+    #[error("reading the menu's settings")]
+    Read(#[source] io::Error),
+    #[error("the menu's settings aren't TOML, so they were left as they are")]
+    Toml(#[source] toml_edit::TomlError),
+    #[error("the menu's settings have a `selected_text` that isn't a table, so they were left as they are")]
+    NotATable,
+    #[error("writing the menu's settings")]
+    Write(#[source] io::Error),
+}
+
+/// The file: `~/.config/kubaos/menu/kotodama/user.toml`; none without a config home.
+pub fn path() -> Option<PathBuf> {
+    kubaos_user_layer::config_home().map(|config| path_in(&config))
+}
+
+/// The file under the config home `config`.
+pub fn path_in(config: &Path) -> PathBuf {
+    kubaos_user_layer::dir(config, App::Kotodama).join(FILE)
+}
+
+/// Whether the file at `path` leaves the Selected text on: [`DEFAULT_ENABLED`] without the file,
+/// or where it doesn't set `enabled` to true or false, as the Daemon takes it then.
+///
+/// # Errors
+///
+/// When the file exists and can't be read, or isn't TOML.
+pub fn read_enabled(path: &Path) -> Result<bool, SettingError> {
+    Ok(enabled(&document(path)?))
+}
+
+/// Whether `doc` leaves the Selected text on, as [`read_enabled`].
+fn enabled(doc: &DocumentMut) -> bool {
+    doc.get(TABLE)
+        .and_then(Item::as_table_like)
+        .and_then(|table| table.get(ENABLED))
+        .and_then(Item::as_bool)
+        .unwrap_or(DEFAULT_ENABLED)
+}
+
+/// Sets `enabled` in the file at `path` to `on`, making the file or the table when it is new.
+///
+/// # Errors
+///
+/// As [`read_enabled`], when `selected_text` is there and isn't a table, and when the file
+/// can't be written.
+pub fn set_enabled(path: &Path, on: bool) -> Result<(), SettingError> {
+    set(path, ENABLED, Value::from(on))
+}
+
+/// Sets `fresh_seconds` in the file at `path` to `seconds`, as [`set_enabled`] does `enabled`.
+///
+/// # Errors
+///
+/// As [`set_enabled`].
+pub fn set_fresh_seconds(path: &Path, seconds: u32) -> Result<(), SettingError> {
+    set(path, FRESH_SECONDS, Value::from(i64::from(seconds)))
+}
+
+fn set(path: &Path, key: &str, value: Value) -> Result<(), SettingError> {
+    let mut doc = document(path)?;
+    if !doc.contains_key(TABLE) {
+        insert_table(&mut doc);
+    }
+    let table = doc
+        .get_mut(TABLE)
+        .and_then(Item::as_table_like_mut)
+        .ok_or(SettingError::NotATable)?;
+    if let Some(written) = table.get_mut(key).and_then(Item::as_value_mut) {
+        // The value is replaced in place, so a comment after it stays on its line.
+        let decor = written.decor().clone();
+        *written = value;
+        *written.decor_mut() = decor;
+    } else {
+        table.insert(key, Item::Value(value));
+    }
+    save(path, &doc)
+}
+
+/// Adds an empty `[selected_text]` at the end of `doc`, below the comments there, which are the
+/// document's trailing text until a table takes them as its own: the file KubaOS seeds is all
+/// comments.
+fn insert_table(doc: &mut DocumentMut) {
+    let mut table = Table::new();
+    let trailing = doc.trailing().as_str().unwrap_or_default().to_owned();
+    if !trailing.trim().is_empty() {
+        table.decor_mut().set_prefix(trailing + "\n");
+        doc.set_trailing("");
+    } else if !doc.is_empty() {
+        table.decor_mut().set_prefix("\n");
+    }
+    doc.insert(TABLE, Item::Table(table));
+}
+
+/// The file as a document to edit, empty when missing.
+fn document(path: &Path) -> Result<DocumentMut, SettingError> {
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => String::new(),
+        Err(err) => return Err(SettingError::Read(err)),
+    };
+    text.parse().map_err(SettingError::Toml)
+}
+
+/// Writes `doc` over the file at `path` through a temporary file and a rename, so the Daemon
+/// never reads half a file. A link at `path` stays a link: the file it points to is the one
+/// replaced.
+fn save(path: &Path, doc: &DocumentMut) -> Result<(), SettingError> {
+    let target = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    if let Some(dir) = target.parent() {
+        fs::create_dir_all(dir).map_err(SettingError::Write)?;
+    }
+    // Not `*.toml`: the Daemon merges every one in the folder, and never reads this one.
+    let tmp = target.with_extension("toml.new");
+    fs::write(&tmp, doc.to_string()).map_err(SettingError::Write)?;
+    fs::rename(&tmp, &target).map_err(SettingError::Write)
+}
+
+#[cfg(test)]
+mod tests;

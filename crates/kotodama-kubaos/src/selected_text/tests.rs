@@ -1,0 +1,118 @@
+use std::fs;
+
+use super::*;
+
+const SEED: &str = include_str!("../../../../user-layer/menu/kotodama/user.toml");
+
+fn ids_of(items: &[Item]) -> Vec<&str> {
+    items.iter().map(|item| item.id.as_str()).collect()
+}
+
+fn typed(seconds: &str) -> BTreeMap<String, String> {
+    BTreeMap::from([(SECONDS.to_owned(), seconds.to_owned())])
+}
+
+#[test]
+fn while_it_is_on_the_menu_offers_to_turn_it_off() {
+    let items = items(Some(&StateReading::Bool(true)));
+
+    assert_eq!(ids_of(&items), [OFF, FOR]);
+}
+
+#[test]
+fn while_it_is_off_the_menu_offers_to_turn_it_on() {
+    let items = items(Some(&StateReading::Bool(false)));
+
+    assert_eq!(ids_of(&items), [ON, FOR]);
+}
+
+#[test]
+fn while_the_file_does_not_read_both_halves_show() {
+    let items = items(None);
+
+    assert_eq!(ids_of(&items), [ON, OFF, FOR]);
+}
+
+#[test]
+fn turning_it_off_writes_the_seeded_file_and_keeps_its_comments() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join(setting::FILE);
+    fs::write(&file, SEED).unwrap();
+
+    let ran = run(OFF, RUN, &BTreeMap::new(), &file).unwrap();
+
+    let written = fs::read_to_string(&file).unwrap();
+    assert_eq!(ran, Ran::Close);
+    assert!(written.starts_with(SEED), "{written}");
+    assert!(!setting::read_enabled(&file).unwrap());
+}
+
+#[test]
+fn turning_it_on_again_reads_as_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join(setting::FILE);
+    run(OFF, RUN, &BTreeMap::new(), &file).unwrap();
+
+    run(ON, RUN, &BTreeMap::new(), &file).unwrap();
+
+    assert!(setting::read_enabled(&file).unwrap());
+}
+
+#[test]
+fn the_seconds_typed_set_how_long_a_highlight_is_offered() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join(setting::FILE);
+
+    run(FOR, RUN, &typed(" 45s "), &file).unwrap();
+
+    assert_eq!(
+        fs::read_to_string(&file).unwrap(),
+        "[selected_text]\nfresh_seconds = 45\n"
+    );
+}
+
+#[test]
+fn seconds_the_daemon_would_refuse_write_nothing_and_say_what_it_takes() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join(setting::FILE);
+
+    let errors: Vec<String> = ["0", "3601", "half a minute", ""]
+        .into_iter()
+        .map(|seconds| run(FOR, RUN, &typed(seconds), &file).unwrap_err())
+        .collect();
+
+    assert_eq!(errors[0], "Type the seconds, from 1 to 3600, not `0`");
+    assert_eq!(errors[1], "Type the seconds, from 1 to 3600, not `3601`");
+    assert_eq!(errors[2], "Type the seconds, from 1 to 3600, not `half a minute`");
+    assert_eq!(errors[3], "Type the seconds, from 1 to 3600, not ``");
+    assert!(!file.exists());
+}
+
+#[test]
+fn a_file_that_is_no_toml_is_named_in_the_error_and_left_as_it_is() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join(setting::FILE);
+    fs::write(&file, "[selected_text\n").unwrap();
+
+    let err = run(OFF, RUN, &BTreeMap::new(), &file).unwrap_err();
+
+    assert!(
+        err.starts_with("the menu's settings aren't TOML, so they were left as they are"),
+        "{err}"
+    );
+    assert_eq!(fs::read_to_string(&file).unwrap(), "[selected_text\n");
+}
+
+#[test]
+fn another_action_or_item_is_refused() {
+    let file = Path::new("/nonexistent/user.toml");
+
+    assert_eq!(
+        run(ON, "toggle", &BTreeMap::new(), file).unwrap_err(),
+        "`selected-text-on` has no Action `toggle`"
+    );
+    assert_eq!(
+        run("wifi", RUN, &BTreeMap::new(), file).unwrap_err(),
+        "`wifi` isn't a setting of the Selected text"
+    );
+}
