@@ -119,7 +119,7 @@ fn seconds(arguments: &BTreeMap<String, String>) -> Result<u32, String> {
             range.end()
         ));
     }
-    let digits = typed.strip_suffix('s').unwrap_or(typed);
+    let digits = typed.strip_suffix('s').map_or(typed, str::trim_end);
     Some(digits)
         .filter(|digits| !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit()))
         .and_then(|digits| digits.parse().ok())

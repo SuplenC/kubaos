@@ -76,6 +76,19 @@ fn the_seconds_typed_set_how_long_a_highlight_is_offered() {
 }
 
 #[test]
+fn the_seconds_may_have_their_s_after_a_space() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join(setting::FILE);
+
+    run(FOR, RUN, &typed("30 s"), &file).unwrap();
+
+    assert_eq!(
+        fs::read_to_string(&file).unwrap(),
+        "[selected_text]\nfresh_seconds = 30\n"
+    );
+}
+
+#[test]
 fn seconds_the_daemon_would_refuse_write_nothing_and_say_what_it_takes() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join(setting::FILE);
