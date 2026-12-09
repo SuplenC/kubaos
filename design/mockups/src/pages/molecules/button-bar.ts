@@ -1,9 +1,12 @@
 // The Button bar page: `docs/design/components/button-bar.md`. The row of buttons that ends a
 // surface, holding its two roles, the protagonists that go forward and the antagonists that back
 // out, and the rules of their order, kinds, keys and spacing in one place; stacking where its room
-// is too narrow for one line; set in as one box, as a dialog's is, or with its Text ends hung.
+// is too narrow for one line; set in as one box, as a dialog's is, or elsewhere with its leading
+// Text button hung and its end box on the content's edge.
 
+import { banner } from "../../lib/banner.ts";
 import { type ButtonBarOptions, buttonBar } from "../../lib/button-bar.ts";
+import { card } from "../../lib/card.ts";
 import { dialog } from "../../lib/dialog.ts";
 import { shown, type Words } from "../../lib/content.ts";
 import { filling, flow, stack, within } from "../../lib/layout.ts";
@@ -34,6 +37,16 @@ const DANGER: ButtonBarOptions = { antagonists: [{ label: "Cancel" }], protagoni
 const SMALL: ButtonBarOptions = { antagonists: [{ label: "Cancel" }], protagonists: [{ label: "Connect" }], size: "Sm" };
 
 const LEAD: Words = { short: "Restart", long: "Restart and install the updates" };
+
+/** `options`' bar ending a card, as Settings' keyboard card ends its form. */
+function onCard(options: ButtonBarOptions): HTMLElement {
+  return within(PANEL, card({ header: { title: "Add a shortcut" }, actions: buttonBar(options).element }));
+}
+
+/** `options`' bar ending a banner, as Kōbō's disk-erase banner does. */
+function onBanner(options: ButtonBarOptions): HTMLElement {
+  return within(DIALOG, banner({ tone: "Danger", icon: "warning", title: "Everything on the disk gets erased.", body: "There's no undo.", actions: buttonBar(options).element }));
+}
 
 /** `TWO` with its lead protagonist saying `words`. */
 function twoSaying(words: string): ButtonBarOptions {
@@ -86,12 +99,14 @@ export default page({
   },
   variants: [
     { name: "One protagonist", for: "nothing to back out of: a lone OK", sample: () => inRoom(ALONE) },
-    { name: "One of each", for: "both ends and the foot hang alike", sample: () => inRoom(ONE) },
+    { name: "One of each", for: "Cancel's label on the edge, the end box on it", sample: () => inRoom(ONE) },
     { name: "Two protagonists", for: "another way forward, Tonal, before the lead", sample: () => inRoom(TWO) },
     { name: "Three protagonists", for: "the lead Filled and last, the others Tonal", sample: () => inRoom(SAVES) },
     { name: "Three antagonists, one destroying", for: "the lead first; Delete a Text button in red", sample: () => inRoom(CLOSES) },
     { name: "Both groups full", for: "too many for one line: they stack", sample: () => inRoom(FULL) },
     { name: "Danger", for: "a Danger lead naming what it destroys", sample: () => inRoom(DANGER) },
+    { name: "On a card", for: "Cancel hangs; its box 4 from the card's edge", sample: () => onCard(SMALL) },
+    { name: "On a banner", for: "Back's box on the edge, clear of the rail", sample: () => onBanner({ ...DANGER, antagonists: [{ label: "Back" }] }) },
     { name: "One protagonist, in a dialog", for: "the box reaches past the right edge alone", sample: () => inDialog(ALONE) },
     { name: "One of each, in a dialog", for: "one box, every button md's padding, labels on the edges", sample: () => inDialog(ONE) },
     { name: "Three protagonists, in a dialog", for: "one line, the lead at the end", sample: () => inSaveDialog(SAVES) },
@@ -155,12 +170,14 @@ export default page({
       { name: "Two protagonists", for: "gaps, and the room between the groups", sample: () => inRoom(TWO) },
       { name: "Stacked", for: "each button full width, the gaps between", sample: () => inRoom(twoSaying(LEAD.long), PANEL) },
       { name: "Inset", for: "the box past the content's edges, the buttons' padding", sample: () => inDialog(TWO) },
+      { name: "On a card", for: "Cancel's hang, the end box and the foot", sample: () => onCard(SMALL) },
     ]),
     measures: [
       { part: "Between buttons", token: "space-s8" },
       { part: "Between groups, at least two gaps", token: "space-s8" },
       { part: "Text button's hang, sm and md", token: "space-s12" },
-      { part: "Lead protagonist's and foot's hang", token: "space-s12" },
+      { part: "Text button's hang, lg", token: "space-s16" },
+      { part: "Card's padding, end and foot", token: "space-s16" },
       { part: "Inset box past the edges, md", token: "space-s16" },
       { part: "Inset buttons' side padding, md", token: "space-s16" },
       { part: "Button, md", token: "size-control_md" },

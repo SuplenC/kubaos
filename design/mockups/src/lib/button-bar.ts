@@ -11,11 +11,10 @@
 //
 // Buttons are `space.s8` apart, regular unless the surface asks for small. It has no padding of its
 // own: it sits in its surface's padding like any other content, as wide as the room it is given.
-// A Text button at its start or end hangs its own padding outside it (`hangs`), so its label sits
-// on the content's edge like everything above it, its tube and press fill reaching into the
-// surface's padding. Where the lead antagonist hangs so, the lead protagonist hangs as far at the
-// end, so the two end boxes sit the same distance in from the surface's sides; a surface that ends
-// with the bar keeps that distance under it too.
+// A Text button at its start hangs its own padding outside it (`hangs`), so its label sits on the
+// content's edge like everything above it, its tube and press fill reaching into the surface's
+// padding; the box at its end stays on the content's edge, nothing else hangs, and the surface
+// keeps its own padding under it. A banner keeps its start on the edge too, clear of its rail.
 //
 // A surface may instead set the bar in as one box (`inset`, a dialog's, `lib/dialog.ts`): every
 // button in it takes the bar's button padding (`space.s16` at md), a Text one too, and the box
@@ -115,8 +114,6 @@ export function buttonBar(options: ButtonBarOptions): ButtonBar {
   const line = inset ? buttons : hangs(buttons);
   const bar = document.createElement("span");
   bar.className = "k-button-bar";
-  // How far a Text button at its start hangs, which the lead protagonist matches at its end.
-  bar.style.setProperty("--text-padding", `var(--space-${METRICS[size].textPadding})`);
   bar.toggleAttribute("data-inset", inset);
   // How far an inset bar's box reaches past the content's edges.
   bar.style.setProperty("--button-padding", buttonPadding);
