@@ -53,6 +53,7 @@ impl Machine {
             preview: Some(root.join("state/kubaos/preview.json")),
             shell_state: Some(root.join("state/quickshell/kubaos.json")),
             wallpaper: Some(root.join("home/.local/state/theme/wallpaper")),
+            menu_config: vec![root.join("etc/xdg/kotodama"), root.join("config/kotodama")],
         }
     }
 
@@ -472,10 +473,18 @@ fn the_current_wallpaper_is_skipped_while_depths_skip_list_names_it() {
 }
 
 #[test]
-fn the_selected_text_is_on_until_the_menu_file_turns_it_off_and_unknown_when_it_does_not_read() {
+fn the_selected_text_is_read_from_the_menus_config_files_as_the_daemon_merges_them() {
     let machine = Machine::new();
+    let user = machine.dir.path().join("config/kubaos/menu/kotodama/user.toml");
+    machine.write("config/kubaos/menu/kotodama/user.toml", "");
+    machine.write("config/kotodama/kubaos.toml", "[selected_text]\nenabled = true\n");
+    machine.write(
+        "config/kotodama/home-manager.toml",
+        "[selected_text]\nenabled = false\n",
+    );
+    std::os::unix::fs::symlink(&user, machine.dir.path().join("config/kotodama/user.toml")).expect("link");
 
-    let missing = machine.read();
+    let kubaos_wins = machine.read();
     machine.write(
         "config/kubaos/menu/kotodama/user.toml",
         "[selected_text]\nenabled = false\n",
@@ -484,16 +493,14 @@ fn the_selected_text_is_on_until_the_menu_file_turns_it_off_and_unknown_when_it_
     machine.write("config/kubaos/menu/kotodama/user.toml", "[selected_text\n");
     let broken = machine.read();
 
-    assert_eq!(missing.get(SELECTED_TEXT), Some(&on(true)));
+    assert_eq!(kubaos_wins.get(SELECTED_TEXT), Some(&on(true)));
     assert_eq!(off.get(SELECTED_TEXT), Some(&on(false)));
     assert_eq!(broken.get(SELECTED_TEXT), None);
+    assert_eq!(Machine::new().read().get(SELECTED_TEXT), Some(&on(true)));
     assert_eq!(values(SELECTED_TEXT), Some(Values::Bool));
-    assert!(
-        machine
-            .places()
-            .files()
-            .contains(&machine.dir.path().join("config/kubaos/menu/kotodama/user.toml"))
-    );
+    let files = machine.places().files();
+    assert!(files.contains(&user));
+    assert!(files.contains(&machine.dir.path().join("config/kotodama/home-manager.toml")));
 }
 
 #[test]
@@ -507,6 +514,7 @@ fn without_a_config_home_or_runtime_dir_their_states_are_unknown() {
         preview: None,
         shell_state: None,
         wallpaper: None,
+        menu_config: Vec::new(),
         ..machine.places()
     };
 

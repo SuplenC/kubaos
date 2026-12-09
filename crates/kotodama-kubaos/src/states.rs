@@ -34,7 +34,7 @@
 //! | `audio.noise-suppression` | on: noise suppression on the microphone | `U/desktop/audio/noise-suppression` exists |
 //! | `audio.echo-cancellation` | on: echo cancellation | `U/desktop/audio/echo-cancellation` exists |
 //! | `audio.takeover` | on: a headset you connect becomes the default | `U/desktop/audio/takeover` exists |
-//! | `menu.selected-text` | on: the menu offers the text highlighted in any window | `U/menu/kotodama/user.toml`, on without it |
+//! | `menu.selected-text` | on: the menu offers the text highlighted in any window | the Daemon's config files merged, `U/menu/kotodama/user.toml` last; on without them |
 //!
 //! `U` is the user layer, `~/.config/kubaos`; `S` is `XDG_STATE_HOME`, `~/.local/state`. A state
 //! whose file can't be read has no reading, and an action that names it shows whatever it declares.
@@ -237,6 +237,9 @@ impl States {
         if let Some(shown) = places.shell_state.as_deref().and_then(unnamed_shown) {
             states.set(BLUETOOTH_UNNAMED, Reading::Bool(shown));
         }
+        if let Some(on) = selected_text::setting::read_merged(&places.menu_config) {
+            states.set(SELECTED_TEXT, Reading::Bool(on));
+        }
         states
     }
 
@@ -355,9 +358,6 @@ impl States {
         if let Ok(allowed) = kubaos_proxy::profile::local_network_allowed(&files.network) {
             self.set(PROXY_LOCAL_NETWORK, Reading::Bool(allowed));
         }
-        if let Ok(on) = selected_text::setting::read_enabled(&files.menu) {
-            self.set(SELECTED_TEXT, Reading::Bool(on));
-        }
     }
 }
 
@@ -399,6 +399,10 @@ pub struct Places {
     pub shell_state: Option<PathBuf>,
     /// The theme's record of the current wallpaper, `~/.local/state/theme/wallpaper`.
     pub wallpaper: Option<PathBuf>,
+    /// The Command menu Daemon's config folders, least important first, whose files merge into
+    /// what the menu does with the Selected text; the user layer's `user.toml` is linked into the
+    /// last.
+    pub menu_config: Vec<PathBuf>,
 }
 
 impl Places {
@@ -417,6 +421,7 @@ impl Places {
             wallpaper: std::env::var_os("HOME")
                 .filter(|home| !home.is_empty())
                 .map(|home| wallpaper_depth::wallpaper_file(Path::new(&home))),
+            menu_config: selected_text::setting::daemon_dirs(),
         }
     }
 
@@ -456,6 +461,13 @@ impl Places {
                 .chain(&self.shell_state)
                 .chain(&self.wallpaper)
                 .cloned(),
+        );
+        // A menu config file made later isn't watched until the Extension starts again: the
+        // folders hold the Daemon's other files, whose changes would read the states for nothing.
+        files.extend(
+            self.menu_config
+                .iter()
+                .flat_map(|dir| selected_text::setting::config_files(dir).unwrap_or_default()),
         );
         files
     }

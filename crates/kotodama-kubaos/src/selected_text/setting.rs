@@ -5,9 +5,9 @@
 //!
 //! # Owns
 //!
-//! - Reading `enabled` from the file, and setting either key in place: the user's comments, other
-//!   keys and tables stay as they are, and the file is written through a temporary one and a
-//!   rename.
+//! - Reading `enabled` as the Daemon merges it from all its config files, and from the one file.
+//! - Setting either key in place: the user's comments, other keys and tables stay as they are, and
+//!   the file is written through a temporary one and a rename.
 //!
 //! # Not here
 //!
@@ -15,6 +15,10 @@
 //!   `config/kotodama/kubaos.toml`.
 //! - The menu's Items for them: [`crate::selected_text`].
 
+use std::borrow::Cow;
+use std::env;
+use std::ffi::OsStr;
+use std::ffi::OsString;
 use std::fs;
 use std::io;
 use std::ops::RangeInclusive;
@@ -74,6 +78,90 @@ pub fn path_in(config: &Path) -> PathBuf {
 /// When the file exists and can't be read, or isn't TOML.
 pub fn read_enabled(path: &Path) -> Result<bool, SettingError> {
     Ok(enabled(&document(path)?))
+}
+
+/// The folders the Daemon reads its config from, least important first, from this process's
+/// environment, which the Daemon hands its Extensions: `KOTODAMA_CONFIG_DIR` alone when it is set,
+/// else `<dir>/kotodama` for each of `XDG_CONFIG_DIRS` (`/etc/xdg` without it), the first listed
+/// last, and then the config home's `kotodama`. None without a config home, as the Daemon then
+/// doesn't start.
+pub fn daemon_dirs() -> Vec<PathBuf> {
+    daemon_dirs_from(
+        env::var_os(CONFIG_DIR_VAR),
+        env::var_os("XDG_CONFIG_DIRS"),
+        kubaos_user_layer::config_home(),
+    )
+}
+
+/// The variable that names the Daemon's one config folder, for tests and odd setups.
+const CONFIG_DIR_VAR: &str = "KOTODAMA_CONFIG_DIR";
+
+/// [`daemon_dirs`] from the variables' values. An empty value counts as unset.
+fn daemon_dirs_from(named: Option<OsString>, system: Option<OsString>, config_home: Option<PathBuf>) -> Vec<PathBuf> {
+    if let Some(named) = named.filter(|named| !named.is_empty()) {
+        return vec![PathBuf::from(named)];
+    }
+    let Some(config_home) = config_home else {
+        return Vec::new();
+    };
+    let system = system.filter(|system| !system.is_empty());
+    let system = system
+        .as_deref()
+        .map_or(Cow::Borrowed("/etc/xdg"), OsStr::to_string_lossy);
+    let mut dirs: Vec<PathBuf> = system
+        .split(':')
+        .filter(|dir| !dir.is_empty())
+        .map(|dir| Path::new(dir).join("kotodama"))
+        .collect();
+    dirs.reverse();
+    dirs.push(config_home.join("kotodama"));
+    dirs
+}
+
+/// Whether the Daemon leaves the Selected text on, reading the `*.toml` files of `dirs` as it
+/// does: folder by folder, each folder's files by name, a later `selected_text` table merged over
+/// an earlier one key by key, anything else replacing it whole. [`DEFAULT_ENABLED`] where no file
+/// sets `enabled` to true or false.
+///
+/// None without folders, and when a file can't be read or isn't TOML: the Daemon then keeps the
+/// config it had, which the files no longer say.
+pub fn read_merged(dirs: &[PathBuf]) -> Option<bool> {
+    if dirs.is_empty() {
+        return None;
+    }
+    let mut enabled = None;
+    for dir in dirs {
+        for path in config_files(dir).ok()? {
+            let doc: DocumentMut = fs::read_to_string(path).ok()?.parse().ok()?;
+            if let Some(item) = doc.get(TABLE) {
+                enabled = match item.as_table_like() {
+                    Some(table) => table.get(ENABLED).map(Item::as_bool).or(enabled),
+                    None => None,
+                };
+            }
+        }
+    }
+    Some(enabled.flatten().unwrap_or(DEFAULT_ENABLED))
+}
+
+/// The `*.toml` files in `dir` by name, as the Daemon reads them; none without the folder.
+///
+/// # Errors
+///
+/// When the folder is there and can't be listed.
+pub fn config_files(dir: &Path) -> io::Result<Vec<PathBuf>> {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(err) => return Err(err),
+    };
+    let mut files: Vec<PathBuf> = entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "toml") && path.is_file())
+        .collect();
+    files.sort();
+    Ok(files)
 }
 
 /// Whether `doc` leaves the Selected text on, as [`read_enabled`].

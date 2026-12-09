@@ -207,3 +207,145 @@ fn a_write_that_fails_leaves_no_temporary_file() {
         .collect();
     assert_eq!(left, [FILE]);
 }
+
+/// The two config folders the Daemon reads in a session, least important first, in `root`.
+fn config_dirs(root: &Path) -> Vec<PathBuf> {
+    vec![root.join("etc/xdg/kotodama"), root.join("config/kotodama")]
+}
+
+/// Writes `files`, each a path under `root` and its text.
+fn write_all(root: &Path, files: &[(&str, &str)]) {
+    for (path, text) in files {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().expect("a parent")).expect("make the folder");
+        fs::write(path, text).expect("write the file");
+    }
+}
+
+/// Whether the Daemon's own loader leaves the Selected text on for `dirs`.
+fn daemon_enabled(dirs: &[PathBuf]) -> bool {
+    let config = kotodamad::config::load(dirs).expect("the config loads");
+    let mut report = kotodamad::problem::Report::new();
+    kotodamad::selected_text::Settings::from_config(&config, &mut report).enabled
+}
+
+#[test]
+fn the_merged_reading_is_what_the_daemon_loads() {
+    let cases: [&[(&str, &str)]; 9] = [
+        &[],
+        &[("config/kotodama/user.toml", "[selected_text]\nenabled = false\n")],
+        // A home-manager setting sorts before KubaOS's own file, whose `true` wins over it.
+        &[
+            (
+                "config/kotodama/home-manager.toml",
+                "[selected_text]\nenabled = false\n",
+            ),
+            ("config/kotodama/kubaos.toml", "[selected_text]\nenabled = true\n"),
+            ("config/kotodama/user.toml", "[selected_text]\nfresh_seconds = 20\n"),
+        ],
+        &[
+            ("config/kotodama/kubaos.toml", "[selected_text]\nenabled = true\n"),
+            (
+                "config/kotodama/home-manager.toml",
+                "[selected_text]\nenabled = false\n",
+            ),
+        ],
+        // Without the key at home, the system's file stands.
+        &[
+            ("etc/xdg/kotodama/site.toml", "[selected_text]\nenabled = false\n"),
+            ("config/kotodama/user.toml", "[selected_text]\nfresh_seconds = 20\n"),
+        ],
+        &[
+            ("etc/xdg/kotodama/site.toml", "[selected_text]\nenabled = false\n"),
+            ("config/kotodama/user.toml", "selected_text = { enabled = true }\n"),
+        ],
+        // Anything but a table replaces an earlier table whole.
+        &[
+            ("config/kotodama/a.toml", "[selected_text]\nenabled = false\n"),
+            ("config/kotodama/b.toml", "selected_text = 1\n"),
+        ],
+        // A value that isn't true or false leaves the default, whatever came before it.
+        &[
+            ("config/kotodama/a.toml", "[selected_text]\nenabled = false\n"),
+            ("config/kotodama/b.toml", "[selected_text]\nenabled = \"no\"\n"),
+        ],
+        // Only `*.toml` files count.
+        &[("config/kotodama/user.toml.new", "[selected_text]\nenabled = false\n")],
+    ];
+    for files in cases {
+        let root = tempfile::tempdir().expect("a folder");
+        write_all(root.path(), files);
+        let dirs = config_dirs(root.path());
+
+        assert_eq!(read_merged(&dirs), Some(daemon_enabled(&dirs)), "{files:?}");
+    }
+}
+
+#[test]
+fn the_user_layer_file_is_read_through_its_link_in_the_daemons_folder() {
+    let root = tempfile::tempdir().expect("a folder");
+    write_all(
+        root.path(),
+        &[(
+            "config/kubaos/menu/kotodama/user.toml",
+            "[selected_text]\nenabled = false\n",
+        )],
+    );
+    fs::create_dir_all(root.path().join("config/kotodama")).expect("make the folder");
+    std::os::unix::fs::symlink(
+        "../kubaos/menu/kotodama/user.toml",
+        root.path().join("config/kotodama/user.toml"),
+    )
+    .expect("link the file");
+
+    assert_eq!(read_merged(&config_dirs(root.path())), Some(false));
+}
+
+#[test]
+fn a_file_the_daemon_cannot_load_gives_no_reading() {
+    let root = tempfile::tempdir().expect("a folder");
+    write_all(
+        root.path(),
+        &[
+            ("config/kotodama/kubaos.toml", "[selected_text]\nenabled = true\n"),
+            ("config/kotodama/user.toml", "[selected_text\n"),
+        ],
+    );
+
+    assert_eq!(read_merged(&config_dirs(root.path())), None);
+}
+
+#[test]
+fn the_daemons_folders_are_found_as_the_daemon_finds_them() {
+    let home = Some(PathBuf::from("/home/me/.config"));
+
+    assert_eq!(
+        daemon_dirs_from(None, None, home.clone()),
+        [Path::new("/etc/xdg/kotodama"), Path::new("/home/me/.config/kotodama")]
+    );
+    assert_eq!(
+        daemon_dirs_from(None, Some("/first:/second:".into()), home.clone()),
+        [
+            Path::new("/second/kotodama"),
+            Path::new("/first/kotodama"),
+            Path::new("/home/me/.config/kotodama")
+        ]
+    );
+    assert_eq!(
+        daemon_dirs_from(Some("/only".into()), None, home.clone()),
+        [Path::new("/only")]
+    );
+    assert_eq!(
+        daemon_dirs_from(Some("".into()), Some("".into()), home),
+        [Path::new("/etc/xdg/kotodama"), Path::new("/home/me/.config/kotodama")]
+    );
+    assert_eq!(daemon_dirs_from(None, None, None), [] as [PathBuf; 0]);
+    assert_eq!(read_merged(&[]), None);
+}
+
+#[test]
+fn this_environment_gives_the_daemons_own_folders() {
+    if let Ok(dirs) = kotodamad::paths::config_dirs(None) {
+        assert_eq!(daemon_dirs(), dirs);
+    }
+}
