@@ -875,7 +875,7 @@ export function onScreen(options: OnScreenOptions = {}): HTMLElement {
   const room = screen({ width: CORNER, height: options.height ?? TALL, wallpaper, bar: [opener, ...barButtons(false)] });
   if (options.content !== null) {
     room.element.dataset.open = "";
-    hang(room, sheet({ content: options.content ?? sheetBody(things, { now, ringing: options.ringing ?? null }), edge: "top", corner: true, under: opener }));
+    hang(room, sheet({ content: options.content ?? sheetBody(things, { now, ringing: options.ringing ?? null }), edge: "top", corner: true, ...(opener.hidden ? {} : { under: opener }) }));
   }
   if (options.over) {
     const card = options.over.card;

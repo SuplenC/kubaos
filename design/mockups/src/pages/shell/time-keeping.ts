@@ -58,7 +58,7 @@ const LAPS: Stopwatch = { ...WATCH, laps: Array.from({ length: 20 }, (_, index) 
 /** Many things: more rows than the sheet shows at once. */
 const MANY: readonly Thing[] = [
   ...THINGS,
-  ...["Tea", "Laundry", "Stand up", "Bread", "Call back"].map((name, index): Timer => ({ kind: "timer", id: 200 + index, name, total: 1200, state: "running", ends: NOW + 300 * (index + 3) })),
+  ...["Tea", "Laundry", "Stand up", "Bread", "Call back"].map((name, index): Timer => ({ kind: "timer", id: 200 + index, name, total: 2400, state: "running", ends: NOW + 300 * (index + 3) })),
 ];
 
 const opened = screen((things: readonly Thing[] = THINGS, options: Parameters<typeof sheetBody>[1] = {}) => onScreen({ things, content: sheetBody(things, options) }));
