@@ -18,6 +18,7 @@ import { flush, listLabel, listRow, listRows, scrolled, well } from "../../lib/l
 import { glass } from "../../lib/glass.ts";
 import { type MenuEntry, menu } from "../../lib/menu.ts";
 import { capsule, makePill, paired, type Pill } from "../../lib/pill.ts";
+import { declare } from "../../lib/probe.ts";
 import { prompt } from "../../lib/prompt.ts";
 import { ring } from "../../lib/ring.ts";
 import { hang, screen, sheet } from "../../lib/sheet.ts";
@@ -434,7 +435,7 @@ export function noteFor(typed: string, now = NOW): string {
 // ---------------------------------------------------------------- the pill --
 
 /** A time that ticks, in tabular figures, so the pill keeps its width as it turns. */
-function figures(words: string, style: "body" | "mono_large" | "hero_number", color: string): HTMLElement {
+function figures(words: string, style: "button_small" | "mono_large" | "hero_number", color: string): HTMLElement {
   const made = text(words, style, color);
   made.classList.add("tk-figures");
   return made;
@@ -450,6 +451,13 @@ function inkOf(thing: Thing): string {
   return thing.kind === "countdown" ? "cold" : "on_surface";
 }
 
+/** A name in the pill, no wider than `size.bar_label`: past it, it ends in an ellipsis. */
+function barName(name: string, color: string): HTMLElement {
+  const made = declare(clamped(name, "button_small", color), { variable: true });
+  made.classList.add("tk-bar-name");
+  return made;
+}
+
 /** A thing in full in the pill: a ring or a symbol and its value; a countdown its name and days. */
 function full(thing: Thing, now: number): Element {
   switch (thing.kind) {
@@ -457,21 +465,21 @@ function full(thing: Thing, now: number): Element {
       const left = timerLeft(thing, now);
       const made = ring({ size: "pill", left: left / thing.total });
       made.element.classList.add("tk-ring");
-      return paired(made.element, figures(leftWords(left), "body", "on_surface"));
+      return paired(made.element, figures(leftWords(left), "button_small", "on_surface"));
     }
     case "stopwatch":
-      return paired(glyph("stopwatch", "on_surface"), figures(watchWords(watchTime(thing, now), true), "body", "on_surface"));
+      return paired(glyph("stopwatch", "on_surface"), figures(watchWords(watchTime(thing, now), true), "button_small", "on_surface"));
     case "alarm":
-      return paired(glyph("alarm", "on_surface"), figures(clockWords(nextRing(thing, now)?.at ?? thing.at), "body", "on_surface"));
+      return paired(glyph("alarm", "on_surface"), figures(clockWords(nextRing(thing, now)?.at ?? thing.at), "button_small", "on_surface"));
     case "countdown":
-      return text(`${thing.name} ${countdownWords(thing, now)}`, "body", "cold");
+      return paired(barName(thing.name, "cold"), text(countdownWords(thing, now), "button_small", "cold"));
   }
 }
 
 /** The ringing one in the capsule: its symbol and the time since; an alarm its time first. */
 function ringingFull(thing: Thing, since: number): Element {
   const words = thing.kind === "alarm" ? `${clockWords(thing.snoozed ?? thing.at)} ${sinceWords(since)}` : sinceWords(since);
-  return capsule("ringing", glyph(symbolOf(thing), "on_primary"), figures(words, "body", "on_primary"));
+  return capsule("ringing", glyph(symbolOf(thing), "on_primary"), figures(words, "button_small", "on_primary"));
 }
 
 /** The pill's content: the first in full, the rest by their symbols; the ringing one first, in its capsule. */
@@ -555,7 +563,7 @@ export function timerRow(timer: Timer, now: number, hooks: RowHooks = {}, curren
         ? own(iconButton({ icon: "play_arrow", label: "Resume", kind: "Filled", size: "Sm" }), hooks.onResume)
         : own(iconButton({ icon: "restart_alt", label: "Restart", kind: "Filled", size: "Sm" }), hooks.onRestart);
   const remove = own(iconButton({ icon: "close", label: "Remove", kind: "Text", size: "Sm" }), hooks.onRemove);
-  const made = thingRow({ title: timer.name, subtitle, icon: "timer" }, [value(leftWords(left), timer.state === "ended" ? "on_surface_variant" : "on_surface"), row("s8", "centre", toggle, remove)], current);
+  const made = thingRow({ title: timer.name, named: true, subtitle, icon: "timer" }, [value(leftWords(left), timer.state === "ended" ? "on_surface_variant" : "on_surface"), row("s8", "centre", toggle, remove)], current);
   const shown = ring({ size: "lead", left: left / timer.total, state: timer.state });
   shown.element.classList.add("k-list-lead");
   made.querySelector(".k-list-lead")?.replaceWith(shown.element);
@@ -581,7 +589,7 @@ export function alarmRow(alarm: Alarm, now: number, hooks: RowHooks = {}, curren
 export function countdownRow(countdown: Countdown, now: number, current = false): HTMLElement {
   const passed = countdownLeft(countdown, now) <= 0;
   const date = `${dateWords(dayOf(countdown.day))}${countdown.at !== undefined ? `, ${clockWords(countdown.at)}` : ""}${passed ? " · passed" : ""}`;
-  const made = thingRow({ title: countdown.name, subtitle: date, ...(countdown.pinned ? { subtitleIcon: "push_pin" } : {}), icon: "hourglass_top" }, [value(countdownWords(countdown, now), passed ? "on_surface_variant" : "cold")], current);
+  const made = thingRow({ title: countdown.name, named: true, subtitle: date, ...(countdown.pinned ? { subtitleIcon: "push_pin" } : {}), icon: "hourglass_top" }, [value(countdownWords(countdown, now), passed ? "on_surface_variant" : "cold")], current);
   made.toggleAttribute("data-passed", passed);
   made.dataset.thing = String(countdown.id);
   return made;
@@ -871,7 +879,8 @@ export function onScreen(options: OnScreenOptions = {}): HTMLElement {
   const things = options.things ?? THINGS;
   const now = options.now ?? NOW;
   const opener = timePill(things, now, { ringing: options.ringing ?? null, state: options.pill ?? "rest" });
-  const room = screen({ width: CORNER, height: options.height ?? TALL, wallpaper, bar: [opener, ...barButtons(false)] });
+  // With nothing to show there is no pill at all, not an empty one held out of sight.
+  const room = screen({ width: CORNER, height: options.height ?? TALL, wallpaper, bar: [...(opener.hidden ? [] : [opener]), ...barButtons(false)] });
   if (options.content !== null) {
     room.element.dataset.open = "";
     hang(room, sheet({ content: options.content ?? sheetBody(things, { now, ringing: options.ringing ?? null }), edge: "top", corner: true, ...(opener.hidden ? {} : { under: opener }) }));

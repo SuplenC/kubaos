@@ -7,6 +7,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A name in the pill: the bar's widest name, then an ellipsis; over a clamp's own `max-width`. */
+.tk-bar-name.k-text[data-clamped] {
+  min-width: 0;
+  max-width: var(--size-bar_label);
+}
+
 /* The sheet's content: `size.panel` wide, `space.s8` inside, as Counters'. */
 .tk-sheet {
   display: flex;
