@@ -21,6 +21,13 @@
 # kind = "projects"
 # depth = 1
 #
+# Text you highlight in any window comes first as the menu opens (KubaOS: on, for 30
+# seconds after the highlight). "Selected text in the menu off" and "Offer selected text
+# for…" in the menu write these for you.
+# [selected_text]
+# enabled = false
+# fresh_seconds = 10
+#
 # A web search under a keyword: type "gh", then your words.
 # [quicklinks.gh]
 # title = "Search GitHub"

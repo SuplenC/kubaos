@@ -1,4 +1,8 @@
 use std::fs;
+use std::time::Duration;
+
+use kotodamad::problem::Report;
+use kotodamad::selected_text::Settings;
 
 use super::*;
 
@@ -115,4 +119,36 @@ fn another_action_or_item_is_refused() {
         run("wifi", RUN, &BTreeMap::new(), file).unwrap_err(),
         "`wifi` isn't a setting of the Selected text"
     );
+}
+
+/// `[selected_text]` of the config `text`, as the Daemon reads it, and what it found wrong.
+fn daemon_reads(text: &str) -> (Settings, usize) {
+    let config = kotodamad::config::parse(text).expect("the config reads as TOML");
+    let mut report = Report::new();
+    let settings = Settings::from_config(&config, &mut report);
+    (settings, report.into_problems().len())
+}
+
+#[test]
+fn the_daemon_reads_what_the_items_write_as_meant() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join(setting::FILE);
+    fs::write(&file, SEED).unwrap();
+
+    run(OFF, RUN, &BTreeMap::new(), &file).unwrap();
+    run(FOR, RUN, &typed("3600"), &file).unwrap();
+    let (settings, problems) = daemon_reads(&fs::read_to_string(&file).unwrap());
+
+    assert_eq!(problems, 0);
+    assert!(!settings.enabled);
+    assert_eq!(settings.fresh, Duration::from_secs(3600));
+}
+
+#[test]
+fn kubaos_defaults_are_the_daemons_own() {
+    let (settings, problems) = daemon_reads(include_str!("../../../../config/kotodama/kubaos.toml"));
+
+    assert_eq!(problems, 0);
+    assert_eq!(settings, Settings::default());
+    assert_eq!(setting::DEFAULT_ENABLED, Settings::default().enabled);
 }
