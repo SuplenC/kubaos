@@ -54,7 +54,8 @@ import { probe, variant } from "./probe.ts";
 import { captionedBar, progressBar } from "./progress.ts";
 import { markup, text, wrapped } from "./text.ts";
 import { settings } from "../site/settings.ts";
-import { durationMs, length } from "./tokens.ts";
+import { strikeSteps } from "../site/recipe.ts";
+import { cubic, durationMs, length } from "./tokens.ts";
 
 export type { Antagonist, Protagonist, Tone } from "./button-bar.ts";
 
@@ -79,6 +80,37 @@ export interface Caller {
  * choice for every dialog, so the two looks are tried by changing this alone.
  */
 export const TUBE_EDGE: "start" | "top" = "start";
+
+/**
+ * How a lit kind's tube comes on as the dialog arrives: `steady`, lit as it lands with it (LT0);
+ * `rises`, coming up once it has landed, its core then its glow and wash (LT1); `strikes`, once it
+ * has landed, flickering on as the neon sign does, then holding (LT2). One choice for every dialog.
+ * With reduced motion the tube is simply lit; leaving, it goes with the dialog.
+ */
+export const TUBE_LIGHTING: TubeLighting = "steady";
+
+export type TubeLighting = "steady" | "rises" | "strikes";
+
+/** One of the tube's lights coming up: which, how long after the dialog starts to arrive, over how long. */
+export interface TubeLight {
+  readonly light: "--tube-core" | "--tube-glow" | "--tube-wash";
+  readonly after: readonly ["long", ...("micro" | "short")[]];
+  readonly over: "short" | "medium";
+}
+
+/** Each lighting that moves, light by light: both wait for the dialog to land (`long`). */
+export const TUBE_LIGHTS: Readonly<Record<Exclude<TubeLighting, "steady">, readonly TubeLight[]>> = {
+  rises: [
+    { light: "--tube-core", after: ["long"], over: "short" },
+    { light: "--tube-glow", after: ["long", "micro"], over: "medium" },
+    { light: "--tube-wash", after: ["long", "micro"], over: "medium" },
+  ],
+  strikes: [
+    { light: "--tube-core", after: ["long"], over: "medium" },
+    { light: "--tube-glow", after: ["long"], over: "medium" },
+    { light: "--tube-wash", after: ["long"], over: "medium" },
+  ],
+};
 
 /** The kinds another program's dialog lights its tube for. */
 const LIT_KINDS: ReadonlySet<DialogKind> = new Set(["Warning", "Error"]);
@@ -172,7 +204,11 @@ export function dialog(options: DialogOptions): Dialog {
   room.append(scroller);
   const head = program ? programHead(options, surface) : row("s12", "start", ownSymbol(options), filling(wrapped(options.title, "heading")));
   const kind = options.kind ?? "Info";
-  if (program && !danger && LIT_KINDS.has(kind)) surface.append(tube(kind));
+  if (program && !danger && LIT_KINDS.has(kind)) {
+    const lit = tube(kind);
+    surface.append(lit);
+    if (!options.landed) lightTube(lit);
+  }
   const antagonistOptions = options.antagonists ?? [];
   const answered = antagonistOptions.length > 0 || options.protagonists.length > 0;
   const bar = answered
@@ -330,6 +366,29 @@ function tube(kind: DialogKind): HTMLElement {
   line.className = "k-dialog-neon-tube";
   cut.append(cast, line);
   return cut;
+}
+
+/**
+ * Brings the tube up as `TUBE_LIGHTING` says once the dialog has landed: `rises` eases each light
+ * up on `standard`, `strikes` steps them through `neon.strike` (a plain rise with the flicker off).
+ * Each light is out until its turn. With reduced motion, or `steady`, it is lit from the start.
+ */
+function lightTube(cut: HTMLElement): void {
+  const { reduced, speed, flicker } = settings();
+  if (reduced || TUBE_LIGHTING === "steady") return;
+  const strikes = TUBE_LIGHTING === "strikes" && flicker;
+  for (const each of TUBE_LIGHTS[TUBE_LIGHTING]) {
+    const steps = strikes ? strikeSteps() : [0, 1];
+    cut.animate(
+      steps.map((value) => ({ [each.light]: value })),
+      {
+        delay: each.after.reduce((sum, part) => sum + durationMs(part), 0) / speed,
+        duration: durationMs(each.over) / speed,
+        easing: strikes ? `steps(${steps.length}, jump-none)` : `cubic-bezier(${cubic("easing-standard").join(", ")})`,
+        fill: "backwards",
+      },
+    );
+  }
 }
 
 /**

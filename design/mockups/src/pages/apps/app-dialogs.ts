@@ -11,12 +11,12 @@
 import steam from "../../assets/apps/steam.svg?url";
 import { backdrop } from "../../lib/backdrop.ts";
 import type { Words } from "../../lib/content.ts";
-import { type DialogKind, type DialogOptions, dialog, type Protagonist } from "../../lib/dialog.ts";
+import { type DialogKind, type DialogOptions, dialog, type Protagonist, TUBE_LIGHTS, type TubeLight } from "../../lib/dialog.ts";
 import { field } from "../../lib/field.ts";
 import { within } from "../../lib/layout.ts";
 import { log } from "../../lib/log.ts";
 import { markupText } from "../../lib/text.ts";
-import { type Easing, doesntApply, type Move, type NonEmpty, nonEmpty, page, type Track } from "../../site/page.ts";
+import { type Curve, type Easing, doesntApply, type Move, type NonEmpty, nonEmpty, page, type Track } from "../../site/page.ts";
 import { ALL } from "../../site/settings.ts";
 import { barScreen } from "../shell/bar-parts.ts";
 import { NARROW_WIDTH, SCREEN_WIDTH, TALL } from "../shell/screen-parts.ts";
@@ -220,6 +220,59 @@ const LEAVES: Move = {
   sample: () => onDesktop(STEAM_QUESTION),
 };
 
+const TUBE = ".k-dialog-neon";
+/** The player's names for the tube's lights. */
+const LIGHT_PARTS: Record<TubeLight["light"], string> = { "--tube-core": "the tube's core", "--tube-glow": "its glow", "--tube-wash": "its wash" };
+
+/** An error arriving, its tube coming up as `lighting` says once the dialog has landed. */
+function lighting<C extends Curve>(lights: readonly TubeLight[], curve: C): Track<C>[] {
+  return lights.map((each) => ({
+    part: LIGHT_PARTS[each.light],
+    on: "an error",
+    target: TUBE,
+    property: each.light,
+    from: 0,
+    to: 1,
+    duration: each.over,
+    cue: nonEmpty([...each.after]),
+    curve,
+  }));
+}
+
+/** The move's arrival under the error, with `lights` after it. */
+function withTube<C extends Curve = Easing>(reduced: boolean, lights: Track<C>[] = []): NonEmpty<Track<C | Easing>> {
+  return nonEmpty([...arriving(reduced).map((each) => ({ ...each, on: "an error" })), ...lights]);
+}
+
+/** The steady tube today: lit as it lands with the dialog. */
+const LIGHTS_STEADY: Move = {
+  name: "LT0, lit with it",
+  what: "An error arrives with its tube already lit; nothing of the tube moves on its own.",
+  tracks: withTube(false),
+  reduced: withTube(true),
+  back: "cuts",
+  sample: () => onDesktop(DISK_FULL),
+};
+
+const LIGHTS_RISE: Move = {
+  name: "LT1, comes up",
+  what: "The dialog lands, then its tube comes up steadily: the core, then its glow and the wash.",
+  tracks: withTube(false, lighting(TUBE_LIGHTS.rises, "standard")),
+  reduced: withTube(true),
+  back: "cuts",
+  sample: () => onDesktop(DISK_FULL),
+};
+
+const LIGHTS_STRIKE: Move = {
+  name: "LT2, strikes",
+  what: "The dialog lands, then its tube strikes on as the neon sign does, and holds steady.",
+  tracks: withTube(false, lighting(TUBE_LIGHTS.strikes, "neon.strike")),
+  reduced: withTube(true),
+  unflickered: withTube(false, lighting(TUBE_LIGHTS.strikes, "standard")),
+  back: "cuts",
+  sample: () => onDesktop(DISK_FULL),
+};
+
 const LONG_TITLE: Words = { short: "Offline", long: "Unable to connect to the Steam network, check your connection" };
 const LONG_TEXT: Words = { short: "Done.", long: STEAM_ERROR.text };
 
@@ -324,7 +377,7 @@ export default page({
     ],
   },
   motion: {
-    arrives: [ARRIVES],
+    arrives: [ARRIVES, LIGHTS_STEADY, LIGHTS_RISE, LIGHTS_STRIKE],
     leaves: [LEAVES],
     between: doesntApply("it doesn't change while open, but for the timed bar."),
   },

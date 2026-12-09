@@ -3764,6 +3764,26 @@
   top: var(--dialog-lift);
 }
 
+/* How far each of a lit kind's lights is up, 0 out to 1 lit: the tube's core, its glow, and the
+   wash it casts. They come up after the dialog lands as `TUBE_LIGHTING` says (`lib/dialog.ts`). */
+@property --tube-core {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --tube-glow {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --tube-wash {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
 /* A program's lit kind: a neon tube inside the rim along one edge, between its corners' curves, in
    the kind's core with the focus tube's near and far glow, and the light it casts inward over the
    head as far as the tile and the gap beyond it, at `opacity.tint`. The dialog's edge cuts both.
@@ -3794,10 +3814,10 @@
 .k-dialog-neon-tube {
   position: absolute;
   border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--neon-glass), var(--neon-core) calc(var(--signs) * 100%));
+  background: color-mix(in srgb, var(--neon-glass), var(--neon-core) calc(var(--signs) * var(--tube-core) * 100%));
   filter:
-    drop-shadow(0 0 var(--focus-near) rgb(from var(--neon-tone) r g b / calc(var(--focus-near_opacity) * var(--signs))))
-    drop-shadow(0 0 var(--focus-far) rgb(from var(--neon-tone) r g b / calc(var(--focus-far_opacity) * var(--signs))));
+    drop-shadow(0 0 var(--focus-near) rgb(from var(--neon-tone) r g b / calc(var(--focus-near_opacity) * var(--signs) * var(--tube-glow))))
+    drop-shadow(0 0 var(--focus-far) rgb(from var(--neon-tone) r g b / calc(var(--focus-far_opacity) * var(--signs) * var(--tube-glow))));
 }
 
 .k-dialog-neon-cast {
@@ -3813,7 +3833,7 @@
 }
 
 .k-dialog-neon[data-edge="start"] > .k-dialog-neon-cast {
-  background: linear-gradient(to right, rgb(from var(--neon-tone) r g b / calc(var(--opacity-tint) * var(--signs))), transparent var(--neon-reach));
+  background: linear-gradient(to right, rgb(from var(--neon-tone) r g b / calc(var(--opacity-tint) * var(--signs) * var(--tube-wash))), transparent var(--neon-reach));
 }
 
 .k-dialog-neon[data-edge="top"] > .k-dialog-neon-tube {
@@ -3824,7 +3844,7 @@
 }
 
 .k-dialog-neon[data-edge="top"] > .k-dialog-neon-cast {
-  background: linear-gradient(to bottom, rgb(from var(--neon-tone) r g b / calc(var(--opacity-tint) * var(--signs))), transparent var(--neon-reach));
+  background: linear-gradient(to bottom, rgb(from var(--neon-tone) r g b / calc(var(--opacity-tint) * var(--signs) * var(--tube-wash))), transparent var(--neon-reach));
 }
 
 /* The middle, `space.s12` under the title, `space.s16` under a program's head (a gap of the
