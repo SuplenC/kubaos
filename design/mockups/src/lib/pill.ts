@@ -64,6 +64,34 @@ const FILLS: Record<PillTone, Fill> = {
   camera: toned("var(--color-error_container)", "var(--color-on_error_container)", "recording"),
 };
 
+/**
+ * What one item in a pill can be that the rest are not: a timer or an alarm ringing, on `primary`
+ * until it is answered. Its capsule (`capsule`) holds it alone; the pill's other items stay flat
+ * beside it.
+ */
+export type CapsuleTone = "ringing";
+
+const CAPSULES: Record<CapsuleTone, Fill> = {
+  ringing: toned("var(--color-primary)", "var(--color-on_primary)", "accent"),
+};
+
+/**
+ * `content` in a capsule of its own inside a flat pill's row: `size.bar_capsule` tall at the full
+ * radius, `space.s8` at each end, on `tone`'s fill and in its ink, taking the pill's state layer.
+ * The rest of the row lies flat beside it, so the one it holds is found at a glance and the others
+ * still read as the pill's.
+ */
+export function capsule(tone: CapsuleTone, ...content: Element[]): HTMLElement {
+  const fill = CAPSULES[tone];
+  const made = row("s4", "centre", ...content);
+  made.classList.add("k-pill-capsule");
+  made.style.setProperty("--fill", fill.fill);
+  made.style.setProperty("--fill-hover", fill.hover);
+  made.style.setProperty("--fill-pressed", fill.pressed);
+  made.style.setProperty("--ink", fill.ink);
+  return made;
+}
+
 /** The tones drawn in a capsule inside the glass. */
 const CAPSULED: ReadonlySet<PillTone> = new Set(["recording", "sharing", "camera"]);
 

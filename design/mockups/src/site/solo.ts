@@ -5,7 +5,7 @@
 // `at=WxH` lays a whole screen out at W by H logical pixels.
 //
 // A page's states are every sample it names, undrawn: the stage's chips (Live, then each state),
-// then its variants, sizes, content, measured samples, reflow and moves, or a foundation's shown
+// then its variants, sizes, groups of variants, content, measured samples, reflow and moves, or a foundation's shown
 // parts. Each is found by its name as the page shows it, or by its slug: the name's, or, where two
 // share a name, the group's and the name's (`variant-go`, `content-go`). A move plays its loop from
 // the start, as its player does. A missing or unknown state lists the page's states as links, and
@@ -75,6 +75,7 @@ function entries(page: AnyPage): Entry[] {
     ...stage,
     ...samples("variant", page.variants),
     ...samples("size", page.sizes),
+    ...(page.groups ?? []).flatMap((each) => samples(slugOf(each.title), each.rows)),
     ...text,
     ...samples("content", page.content.missingPicture),
     ...samples("content", page.content.counts),

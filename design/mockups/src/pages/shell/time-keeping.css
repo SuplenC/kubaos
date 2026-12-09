@@ -1,0 +1,106 @@
+/* Time-keeping's own boxes (`time-keeping-parts.ts`): the sheet's content, a row's value, the laps
+   under the stopwatch, the ringing block, the menu at the pointer and the block on the lock. The
+   rows, buttons, chips, Field, menus and the pill are the library's. */
+
+/* Figures that tick keep their width: every figure as wide as the widest. */
+.tk-figures {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A name in the pill: the bar's widest name, then an ellipsis; over a clamp's own `max-width`. */
+.tk-bar-name.k-text[data-clamped] {
+  min-width: 0;
+  max-width: var(--size-bar_label);
+}
+
+/* The sheet's content: `size.panel` wide, `space.s8` inside, as Counters'. */
+.tk-sheet {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: var(--size-panel);
+  padding: var(--space-s8);
+}
+
+.tk-body {
+  align-self: stretch;
+  /* The list's room past `MOST_ROWS` rows: seven two-line rows, their gaps and the well's ends. */
+  --tk-list-height: calc(7 * var(--size-row_two_line) + 6 * var(--space-s4) + 2 * var(--space-s12));
+}
+
+.tk-value {
+  flex: none;
+}
+
+/* A passed countdown, dimmed whole. */
+.tk-row[data-passed] > * {
+  opacity: var(--opacity-disabled_content);
+}
+
+/* A row whose menu is open stays lit under it. */
+.tk-row[data-menu] {
+  --lit: 1;
+}
+
+/* The laps start under the row's title and end under its value's end. */
+.tk-laps,
+.tk-laps-scroll {
+  box-sizing: border-box;
+  padding-inline: calc(var(--space-s16) + var(--size-control_md) + var(--space-s12)) var(--space-s16);
+}
+
+.tk-laps-scroll > * {
+  padding-inline: 0;
+}
+
+.tk-lap {
+  height: var(--size-row_compact);
+}
+
+/* The ringing block, `space.s8` in from the sheet's edges as the rows' words are. */
+.tk-ringing {
+  box-sizing: border-box;
+  padding: var(--space-s8);
+}
+
+.tk-since {
+  white-space: nowrap;
+}
+
+/* A menu at the pointer, over the sheet. */
+.tk-placed {
+  position: absolute;
+  left: var(--tk-x);
+  top: var(--tk-y);
+  z-index: 2;
+}
+
+/* The block on the lock: on glass, `size.panel` wide, centred `space.s32` under the clock's digits. */
+.tk-lock-card {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--tk-top, 50%) + var(--space-s32));
+  translate: -50% 0;
+  box-sizing: border-box;
+  width: var(--size-panel);
+  padding: var(--space-s8);
+  border-radius: var(--radius-surface);
+}
+
+/* What a frame cuts the lock to (`site/framed.ts`): the box round the digits and the block, unseen. */
+.tk-lock-subject {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* The bar's right end alone: a strip of the screen as tall as the bar. */
+.tk-strip {
+  overflow: hidden;
+}
+
+/* A mark with no size on the lock's digits' baseline, read and taken away at once. */
+.tk-baseline {
+  display: inline-block;
+  width: 0;
+  height: 0;
+}
