@@ -7,7 +7,7 @@ command = ["./kotodama-kubaos"]
 word = "kubaos"
 title = "KubaOS"
 icon = "preferences-system"
-about = "KubaOS's own actions, the keyboard layouts, and Wi-Fi, Bluetooth, audio, brightness and power profiles, which work with the shell down. Date queries such as `days until christmas` are answered with the clock popup's holidays and zones. `cpu`, `ram` and `battery` are answered from the system monitor, and `kill chrome` or `end slack` finds the processes to stop, each stop confirmed first. Every app offers Start on login, or Don't start on login when it starts with the session. Highlight the path of a file or folder and open the menu to show it in Files. Add your own actions and hide these in ~/.config/kubaos/menu/kotodama/user.toml."
+about = "KubaOS's own actions, the keyboard layouts, and Wi-Fi, Bluetooth, audio, brightness and power profiles, which work with the shell down. Date queries such as `days until christmas` are answered with the clock popup's holidays and zones. `cpu`, `ram` and `battery` are answered from the system monitor, and `kill chrome` or `end slack` finds the processes to stop, each stop confirmed first. Every app offers Start on login, or Don't start on login when it starts with the session. Highlight the path of a file and open the menu to show it in Files. Add your own actions and hide these in ~/.config/kubaos/menu/kotodama/user.toml."
 examples = [
     { query = "wifi", result = "Turn Wi-Fi on or off" },
     { query = "volume 40", result = "Set the volume to 40%" },
@@ -42,7 +42,7 @@ triggers = [
 ]
 debounce_ms = 0
 
-# Highlighted text that may name a file or folder, which "Show in Files" shows in Files
+# Highlighted text that may name a file, which "Show in Files" shows in Files
 # (src/selected_text/show.rs): one word, between any blanks, that starts with `/`, or is `~`,
 # `$HOME` or `${HOME}` or starts with one of them and `/`. Nothing else is sent, so prose and
 # relative paths never reach the Extension.

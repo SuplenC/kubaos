@@ -98,9 +98,11 @@ fn text_longer_than_any_path_names_nothing() {
 }
 
 #[test]
-fn a_folder_that_exists_is_shown_as_a_folder_with_its_spelling_under_it() {
+fn a_file_that_exists_is_shown_with_its_spelling_under_it() {
     let dir = tempfile::tempdir().unwrap();
-    let text = dir.path().to_str().unwrap();
+    let file = dir.path().join("report.pdf");
+    std::fs::write(&file, "").unwrap();
+    let text = file.to_str().unwrap();
 
     let reading = candidate(text, None).unwrap().check().unwrap();
 
@@ -108,14 +110,16 @@ fn a_folder_that_exists_is_shown_as_a_folder_with_its_spelling_under_it() {
     assert_eq!(reading.item.id, READING);
     assert_eq!(reading.item.title, "Show in Files");
     assert_eq!(reading.item.subtitle.as_deref(), Some(text));
-    assert_eq!(
-        reading.item.kind,
-        ItemKind::Folder {
-            path: dir.path().to_path_buf()
-        }
-    );
+    assert_eq!(reading.item.kind, ItemKind::File { path: file.clone() });
     assert_eq!(reading.item.actions.len(), 1);
     assert_eq!(reading.item.actions[0].id, SHOW);
+}
+
+#[test]
+fn a_folder_has_no_reading_as_kotodamas_open_already_shows_it_in_files() {
+    let dir = tempfile::tempdir().unwrap();
+
+    assert!(candidate(dir.path().to_str().unwrap(), None).unwrap().check().is_none());
 }
 
 #[test]
@@ -161,12 +165,14 @@ fn neither_a_candidate_nor_its_reading_debug_prints_the_text() {
 #[test]
 fn a_look_answers_on_its_own_thread_and_the_next_may_start_once_it_has() {
     let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("report.pdf");
+    std::fs::write(&file, "").unwrap();
     let checks = Checks::default();
     let (send, answers) = mpsc::channel();
 
     let first = send.clone();
     assert!(
-        checks.check(candidate(dir.path().to_str().unwrap(), None).unwrap(), move |reading| {
+        checks.check(candidate(file.to_str().unwrap(), None).unwrap(), move |reading| {
             first.send(reading.is_some()).unwrap();
         })
     );
@@ -215,7 +221,7 @@ fn show_in_files_starts_files_with_the_entry_selected() {
 
 #[test]
 fn a_failed_show_in_files_says_nothing_of_the_text() {
-    let kind = ItemKind::Folder {
+    let kind = ItemKind::File {
         path: PathBuf::from("/home/tester/secret-plans"),
     };
 
@@ -245,13 +251,16 @@ fn a_failure_of_any_kind_names_neither_the_path_nor_the_command() {
 }
 
 #[test]
-fn another_action_or_a_kind_with_no_path_is_refused() {
+fn another_action_or_a_kind_that_is_no_file_is_refused() {
     let runner = FakeRunner::default();
     let file = ItemKind::File {
         path: PathBuf::from("/etc/hosts"),
     };
     let text = ItemKind::Text {
         text: "/etc/hosts".to_owned(),
+    };
+    let folder = ItemKind::Folder {
+        path: PathBuf::from("/etc"),
     };
 
     assert_eq!(
@@ -260,7 +269,11 @@ fn another_action_or_a_kind_with_no_path_is_refused() {
     );
     assert_eq!(
         run(SHOW, &text, &runner).unwrap_err(),
-        "\"Show in Files\" got no path to show"
+        "\"Show in Files\" got no file to show"
+    );
+    assert_eq!(
+        run(SHOW, &folder, &runner).unwrap_err(),
+        "\"Show in Files\" got no file to show"
     );
     assert!(runner.launched.borrow().is_empty());
 }

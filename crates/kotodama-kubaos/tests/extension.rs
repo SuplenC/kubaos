@@ -481,7 +481,7 @@ fn a_show_in_files_that_fails_says_nothing_of_the_text() {
     extension.added();
     let reading = ItemRef {
         id: "reading:show-in-files".to_owned(),
-        kind: ItemKind::Folder {
+        kind: ItemKind::File {
             path: "/home/tester/secret-plans".into(),
         },
     };

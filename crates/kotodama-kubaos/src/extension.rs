@@ -358,7 +358,7 @@ impl<B: Bus, R: Runner> Extension<B, R> {
             proxy::KIND if action == proxy::SHOW && !self.registry.hides(&item.id) => {
                 Ok(Ran::Push(proxy::view(&proxy::now())))
             }
-            "file" | "folder" if item.id == show::READING => show::run(action, &item.kind, &self.runner),
+            "file" if item.id == show::READING => show::run(action, &item.kind, &self.runner),
             _ if startup::is_action(action) => startup::run(action, &item.kind, &self.runner),
             _ => Err(unknown()),
         }

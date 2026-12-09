@@ -1,8 +1,9 @@
-//! The Selected text's Reading of KubaOS's own: highlighted text that names a file or folder that
-//! exists offers "Show in Files", which opens Files with that entry selected in its folder.
+//! The Selected text's Reading of KubaOS's own: highlighted text that names a file that exists
+//! offers "Show in Files", which opens Files with the file selected in its folder. A folder has
+//! none: Kotodama's own path Reading, "Open", already opens it in Files.
 //!
-//! The Reading carries its path in its kind (`file` or `folder`), which the Daemon hands back when
-//! the Action runs, so the Extension holds nothing of the text once it has answered.
+//! The Reading carries its path in its kind (`file`), which the Daemon hands back when the Action
+//! runs, so the Extension holds nothing of the text once it has answered.
 //!
 //! # Owns
 //!
@@ -89,19 +90,19 @@ pub fn candidate(text: &str, home: Option<&Path>) -> Option<Candidate> {
 }
 
 impl Candidate {
-    /// The Reading of the path, when something is there: a folder, or any other entry, as a
-    /// file. A link is read as what it points to, under its own name.
+    /// The Reading of the path, when something other than a folder is there. A link is read as
+    /// what it points to, under its own name.
     ///
     /// It costs a `stat`, which on a hung network mount may block for good, so it runs on
     /// [`Checks`]' thread.
     #[must_use]
     pub fn check(&self) -> Option<Reading> {
         let metadata = fs::metadata(&self.path).ok()?;
-        let path = self.path.clone();
-        let kind = if metadata.is_dir() {
-            ItemKind::Folder { path }
-        } else {
-            ItemKind::File { path }
+        if metadata.is_dir() {
+            return None;
+        }
+        let kind = ItemKind::File {
+            path: self.path.clone(),
         };
         Some(Reading {
             sort: SORT.to_owned(),
@@ -157,18 +158,18 @@ impl Checks {
     }
 }
 
-/// Runs `action` on the Reading of the kind `kind`, as the Daemon hands it back: shows the entry
+/// Runs `action` on the Reading of the kind `kind`, as the Daemon hands it back: shows the file
 /// in Files. The error is what the user reads, and names neither the path nor the text.
 ///
 /// # Errors
 ///
-/// When there is no such Action, the kind holds no path, or Files can't be started.
+/// When there is no such Action, the kind is no file, or Files can't be started.
 pub fn run(action: &str, kind: &ItemKind, runner: &impl Runner) -> Result<Ran, String> {
     if action != SHOW {
         return Err(format!("\"Show in Files\" has no Action `{action}`"));
     }
-    let (ItemKind::File { path } | ItemKind::Folder { path }) = kind else {
-        return Err("\"Show in Files\" got no path to show".to_owned());
+    let ItemKind::File { path } = kind else {
+        return Err("\"Show in Files\" got no file to show".to_owned());
     };
     let path = path.to_str().ok_or("\"Show in Files\" got a path that isn't text")?;
     runner
