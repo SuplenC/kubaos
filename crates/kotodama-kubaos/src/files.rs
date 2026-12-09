@@ -6,6 +6,7 @@
 //! # Owns
 //!
 //! - Reading `user-dirs.dirs`, the folder Items, and what their Action runs.
+//! - What shows an entry in Files, for "Show in Files" on the Selected text.
 //!
 //! # Not here
 //!
@@ -37,6 +38,8 @@ pub const YAZI: &str = "yazi";
 const PREFIX: &str = "files:";
 /// What opens a folder in Files, a window of its own each time, as `SUPER + SHIFT + F` does.
 const FILE_MANAGER: [&str; 2] = ["nautilus", "--new-window"];
+/// What shows an entry selected in its folder in Files, the path after it.
+const SHOW_IN_FILE_MANAGER: [&str; 2] = ["nautilus", "--select"];
 /// What opens a folder in yazi, in a terminal window: `crates/kubaos-files`.
 const YAZI_OPENER: [&str; 2] = ["kubaos-files", "open"];
 /// The file `xdg-user-dirs` writes, under the config folder.
@@ -175,6 +178,12 @@ impl UserFolders {
             actions: vec![Action::new(OPEN, "Open"), Action::new(YAZI, "Open in yazi")],
         }
     }
+}
+
+/// What shows the entry at `path` selected in its folder in Files.
+pub fn show(path: &str) -> Vec<String> {
+    let [program, select] = SHOW_IN_FILE_MANAGER;
+    [program, select, path].map(str::to_owned).to_vec()
 }
 
 fn item_id(folder: &Folder) -> String {

@@ -1,9 +1,9 @@
 //! Which file events the Extension's watchers act on: a write, a rename or a removal of the one
-//! file each watches, never a read of it.
+//! file each watches, or of any file of a kind in a folder, never a read of it.
 //!
 //! # Owns
 //!
-//! - Telling a change of a watched file from a read of it.
+//! - Telling a change of a watched file, or of a folder's files, from a read of it.
 //! - Saying why a watcher couldn't start, naming the kernel's limit when it is one.
 //!
 //! # Not here
@@ -25,6 +25,18 @@ const EMFILE: i32 = 24;
 #[must_use]
 pub fn changes(event: &Event, file: &Path) -> bool {
     !event.kind.is_access() && event.paths.iter().any(|path| path == file)
+}
+
+/// Whether `event` changes a file named `*.<extension>` right in `dir`: one made, written, renamed
+/// or removed there, so a file that appears after the watch starts counts too. Not a read, as in
+/// [`changes`].
+#[must_use]
+pub fn changes_in(event: &Event, dir: &Path, extension: &str) -> bool {
+    !event.kind.is_access()
+        && event
+            .paths
+            .iter()
+            .any(|path| path.parent() == Some(dir) && path.extension().is_some_and(|ext| ext == extension))
 }
 
 /// Why a watcher couldn't start: `err`, and the sysctl to raise when the user's inotify instances

@@ -9,6 +9,7 @@ use kotodama_extension::watch::notify::event::AccessKind;
 use kotodama_extension::watch::notify::event::AccessMode;
 use kotodama_extension::watch::notify::event::CreateKind;
 use kotodama_extension::watch::notify::event::ModifyKind;
+use kotodama_extension::watch::notify::event::RemoveKind;
 use kotodama_extension::watch::notify::event::RenameMode;
 use tempfile::TempDir;
 
@@ -79,6 +80,67 @@ fn a_watcher_reading_its_file_once_it_settles_isnt_set_off_again() {
 
     assert_eq!(reads.recv_timeout(Duration::from_secs(5)).unwrap(), "2");
     assert!(reads.recv_timeout(Duration::from_millis(500)).is_err());
+}
+
+#[test]
+fn a_toml_file_made_written_or_removed_in_the_folder_changes_it() {
+    let dir = Path::new("/home/tester/.config/kotodama");
+
+    for kind in [
+        EventKind::Create(CreateKind::File),
+        EventKind::Modify(ModifyKind::Any),
+        EventKind::Modify(ModifyKind::Name(RenameMode::To)),
+        EventKind::Remove(RemoveKind::File),
+    ] {
+        assert!(
+            changes_in(&event(kind, "/home/tester/.config/kotodama/zz.toml"), dir, "toml"),
+            "{kind:?}"
+        );
+    }
+}
+
+#[test]
+fn reading_a_toml_file_or_changing_another_file_doesnt_change_the_folder() {
+    let dir = Path::new("/home/tester/.config/kotodama");
+    let write = EventKind::Modify(ModifyKind::Any);
+
+    for (kind, path) in [
+        (
+            EventKind::Access(AccessKind::Open(AccessMode::Read)),
+            "/home/tester/.config/kotodama/zz.toml",
+        ),
+        (write, "/home/tester/.config/kotodama/user.toml.new"),
+        (write, "/home/tester/.config/kotodama/extensions/x/manifest.toml"),
+        (write, "/home/tester/.config/other/zz.toml"),
+    ] {
+        assert!(!changes_in(&event(kind, path), dir, "toml"), "{kind:?} {path}");
+    }
+}
+
+#[test]
+fn a_toml_file_made_in_a_folder_that_appears_after_the_watch_starts_is_seen() {
+    let root = TempDir::new().unwrap();
+    let dir = root.path().canonicalize().unwrap().join("kotodama");
+    let (settled, seen) = mpsc::channel();
+    let folder = dir.clone();
+    let watcher = Watcher::start(
+        "watch",
+        RecursiveMode::NonRecursive,
+        Duration::from_millis(50),
+        move |event, _| changes_in(event, &folder, "toml"),
+        move |_| {
+            let _ = settled.send(());
+        },
+    )
+    .unwrap_or_else(|err| panic!("starting the watcher: {}", why(&err)));
+    watcher.watch(vec![dir.clone()]);
+
+    fs::create_dir(&dir).unwrap();
+    // The folder is watched once the watcher has seen it appear.
+    std::thread::sleep(Duration::from_millis(200));
+    fs::write(dir.join("zz.toml"), "[selected_text]\nenabled = false\n").unwrap();
+
+    assert!(seen.recv_timeout(Duration::from_secs(5)).is_ok());
 }
 
 #[test]

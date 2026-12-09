@@ -415,3 +415,82 @@ fn start_on_login_is_offered_on_the_apps_that_do_not_start_and_its_opposite_on_t
         ]
     );
 }
+
+#[test]
+fn a_highlighted_path_that_exists_is_read_as_show_in_files() {
+    let home = tempfile::tempdir().expect("a home");
+    std::fs::write(home.path().join("notes.md"), "").expect("write a file");
+    let mut extension = spawn(|command| {
+        command.env("HOME", home.path());
+    });
+    extension.send(config(""));
+    extension.added();
+
+    extension.send(ToExtension::SelectedText {
+        id: 4,
+        text: "~/notes.md".to_owned(),
+    });
+
+    let FromExtension::Readings {
+        selected_text,
+        readings,
+        done,
+    } = extension.recv()
+    else {
+        panic!("expected readings");
+    };
+    assert_eq!((selected_text, done), (4, true));
+    assert_eq!(readings.len(), 1);
+    assert_eq!(readings[0].sort, "path");
+    assert_eq!(readings[0].item.title, "Show in Files");
+    assert_eq!(
+        readings[0].item.kind,
+        ItemKind::File {
+            path: home.path().join("notes.md")
+        }
+    );
+}
+
+#[test]
+fn highlighted_text_that_names_nothing_on_disk_is_answered_with_nothing() {
+    let mut extension = start();
+    extension.send(config(""));
+    extension.added();
+
+    for (id, text) in [(1, "/nonexistent/kubaos/notes.md"), (2, "notes.md")] {
+        extension.send(ToExtension::SelectedText {
+            id,
+            text: text.to_owned(),
+        });
+
+        assert!(
+            matches!(
+                extension.recv(),
+                FromExtension::Readings { selected_text, ref readings, done: true }
+                    if selected_text == id && readings.is_empty()
+            ),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_show_in_files_that_fails_says_nothing_of_the_text() {
+    let mut extension = start();
+    extension.send(config(""));
+    extension.added();
+    let reading = ItemRef {
+        id: "reading:show-in-files".to_owned(),
+        kind: ItemKind::File {
+            path: "/home/tester/secret-plans".into(),
+        },
+    };
+
+    extension.start_run(3, "show", reading, BTreeMap::new());
+
+    let Outcome::Failed { message } = extension.outcome(3, |_| false) else {
+        panic!("expected a failure, as the sandbox has no Files");
+    };
+    assert!(message.starts_with("Files couldn't be started"), "{message}");
+    assert!(!message.contains("secret-plans"), "{message}");
+}

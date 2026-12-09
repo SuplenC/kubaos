@@ -43,6 +43,18 @@ Or pin a screen to a group, and it shows that group whatever port it's on, where
 
 An app opens on the workspace you launched it from, even if you've moved to another screen or workspace while it starts: its window lands there without taking the focus from where you are. If you stayed, it opens and takes the focus as usual; if the workspace you launched it from is gone (an empty one you left), it opens where you are. "Open apps where you are" in the Command menu (or `kubaos-launches off`) opens every app on the workspace focused when its window shows; "Open apps where you launched them" turns it back on. The watcher is the `kubaos-launches` user unit.
 
+## Highlighted text in the Command menu
+
+Highlight text in any window, then press `SUPER + Space`: the first rows of the Command menu are what can be done with it. Highlight the path of a file (`/etc/hosts`, `~/Downloads/report.pdf`, `$HOME/notes.md`) and two rows offer it: "Open <path>", Kotodama's, opens the file in its app, and "Show in Files", KubaOS's, opens Files with the file selected in its folder. "Open" reads a path that starts with `/` or `~/`, and leaves out a file that could run as a program; "Show in Files" reads `~`, `$HOME` and `${HOME}` too. A file always gets "Show in Files"; a folder gets it only when "Open" can't read how it is written, such as `$HOME/Downloads`, since "Open" already opens a folder in Files. A relative path, or one that doesn't exist, gets neither. Kotodama's own Extensions read sums, links and more, and a plain row for the text itself runs a web search on Enter, with the other Actions on text in its Action panel (Ctrl+K). Up to two rows of what was read come first, above the plain row; type a word (`sum`, `files`) to find the rest. A highlight counts for 30 seconds, and once you've run something on it the menu opens as usual until you highlight again; Esc keeps it on offer.
+
+What happens to the text:
+
+- The menu reads it only as it opens within those seconds, never in the background, and never what you highlight in the menu's own search box, text over 64 kB, or text a password manager marks sensitive.
+- Neither KubaOS nor the menu logs it or writes it to a file, and the menu drops it when it closes. An Extension gets it only when it signed up for text like it; KubaOS's is sent only text that starts like a path, and keeps nothing of it once it has answered. When you run "Show in Files", the path is handed to Files on its command line, which the system keeps in memory until Files closes. Other Extensions may keep the results of their rows, never the text, for ten minutes at most.
+- It leaves the machine only when you run something that needs the network, such as the web search. A result you copy from a row is an ordinary copy, which the clipboard history keeps.
+
+"Selected text in the menu off" in the Command menu turns it all off, and "… on" back on: that is `enabled` under `[selected_text]` in `~/.config/kubaos/menu/kotodama/user.toml`. "Offer selected text for…" (`selected-text-for 10`) sets how long a highlight counts, 1 to 3600 seconds, as `fresh_seconds` there. Both keep the rest of the file as you wrote it. In the same table, `refused = ["web-search"]` keeps an Extension from ever getting the text, and `primary_action` names what Enter runs on the plain row; `kotodama check` says which Extensions get it.
+
 ## Files
 
 The file manager is Files (GNOME's Nautilus), with [yazi](https://yazi-rs.github.io/) in Ghostty a key away for when the mouse is too far. Files opens from:
@@ -438,7 +450,7 @@ In the Command menu, "Settings folder" opens it in Files, and "Settings: Desktop
 | lazygit, bacon, yazi | `~/.config/kubaos/tools/{lazygit/config.yml,bacon/prefs.toml,yazi/yazi.toml,yazi/keymap.toml}` | next start (lazygit and bacon: in a new shell). The yazi keymap starts with KubaOS's drag key ("Files") |
 | bat, fastfetch | `~/.config/kubaos/tools/bat/config`, `~/.config/kubaos/terminal/fastfetch/config.jsonc` | after `dot-config apply` |
 | btop, tms | `~/.config/btop/btop.conf`, `~/.config/tms/config.toml`: they rewrite their own file, so it's yours as is | next start |
-| Command menu: your own actions, hiding KubaOS's | `~/.config/kubaos/menu/kotodama/user.toml` (below) | on save |
+| Command menu: your own actions, hiding KubaOS's, highlighted text | `~/.config/kubaos/menu/kotodama/user.toml` (below, and "Highlighted text in the Command menu" above) | on save |
 | Nix packages and home-manager options | `~/.config/kubaos/home/home.nix`, e.g. `home.packages = [ pkgs.hello ];` | `home-manager switch --flake ~/.config/kubaos/home` |
 | A package, without writing Nix | `kubaos package add ripgrep` (`remove`, `list`); `kubaos try cowsay` opens a shell with it and installs nothing | the switch `add` and `remove` queue |
 | Unfree packages: allowed (the default) or free ones only | `kubaos package unfree off` (`on`; without either it prints which). In the Command menu: "Free packages only", "Allow unfree packages" | the switch it queues |

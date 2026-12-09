@@ -5,11 +5,12 @@
 //! read from, and to the counters' file; each config also reads the user folders and the states
 //! again; each run is answered with its outcome, after the View it pushes or pops. Each keystroke
 //! in a View that filters itself is answered with the View again, and each Live query at once, with
-//! a monitor answer, processes to stop, a date answer, or nothing. The apps the startup Actions are
-//! offered on are sent at the start, at each config and at each change to an autostart entry or an
-//! app's desktop file. An app Job is sent as it starts, at each step and at its end. The apps of
-//! the Apps catalog are read off the loop at the start, at each config and at each change to
-//! their files, or at a Job's end when those can't be watched.
+//! a monitor answer, processes to stop, a date answer, or nothing. Each Selected text is answered
+//! with "Show in Files" once the disk shows its path is there, or with nothing. The apps the
+//! startup Actions are offered on are sent at the start, at each config and at each change to an
+//! autostart entry or an app's desktop file. An app Job is sent as it starts, at each step and at
+//! its end. The apps of the Apps catalog are read off the loop at the start, at each config and at
+//! each change to their files, or at a Job's end when those can't be watched.
 //!
 //! # Owns
 //!
@@ -57,6 +58,8 @@ use kotodama_kubaos::files::UserFolders;
 use kotodama_kubaos::keyboard::Keyboards;
 use kotodama_kubaos::layouts::LayoutsApp;
 use kotodama_kubaos::run::Programs;
+use kotodama_kubaos::selected_text::show;
+use kotodama_kubaos::selected_text::show::Checks;
 use kotodama_kubaos::startup::StartupApps;
 use kotodama_kubaos::states::Places;
 use kotodama_kubaos::states::States;
@@ -74,6 +77,7 @@ use kotodama_protocol::FromExtension;
 use kotodama_protocol::JobState;
 use kotodama_protocol::LiveResult;
 use kotodama_protocol::Outcome;
+use kotodama_protocol::Reading;
 use kotodama_protocol::ToExtension;
 use kubaos_clock::settings as clock_settings;
 use kubaos_core::autostart::Dirs as AutostartDirs;
@@ -111,6 +115,8 @@ enum Own {
     Apps(Apps),
     /// An app Job's program wrote a line, or ended.
     AppJob(Heard),
+    /// What the disk showed of the Selected text of this id: the Reading, if anything was there.
+    Reading(u64, Option<Reading>),
 }
 
 /// What answers Live queries: the system monitor, then the dates.
@@ -220,6 +226,7 @@ fn run() -> Result<(), Error> {
     // The toggles work on any machine, and the actions need only their programs.
     SentStatus::default().usable(&mut writer)?;
     let reporting = events.clone();
+    let selected = SelectedTexts::new(events.clone());
     extension.set_reporter(Reporter::new(move |heard| {
         let _ = reporting.send(Event::Own(Own::AppJob(heard)));
     }));
@@ -246,6 +253,8 @@ fn run() -> Result<(), Error> {
             }
             Event::Own(Own::Startup(apps)) => startup.send(&mut writer, apps)?,
             Event::Own(Own::AppJob(heard)) => job_heard(&mut extension, &mut writer, heard, unwatched_apps.as_ref())?,
+            Event::Own(Own::Reading(id, reading)) => answer(&mut writer, id, reading)?,
+            Event::Message(ToExtension::SelectedText { id, text }) => selected.read(&mut writer, id, text)?,
             Event::Own(own) => {
                 match own {
                     Own::Pending(pending) => extension.set_pending(pending),
@@ -256,7 +265,7 @@ fn run() -> Result<(), Error> {
                     Own::States(states) => extension.set_states(states),
                     Own::Counters(counters) => extension.set_counters(counters),
                     Own::Apps(apps) => extension.set_apps(apps),
-                    Own::Startup(_) | Own::AppJob(_) => {}
+                    Own::Startup(_) | Own::AppJob(_) | Own::Reading(..) => {}
                 }
                 if configured {
                     sent.publish(&mut writer, extension.items())?;
@@ -300,6 +309,54 @@ fn run() -> Result<(), Error> {
         }
     }
     Ok(())
+}
+
+/// What answers the Selected text: the home `~` and `$HOME` stand for, and the looks at the disk,
+/// which hand their Readings back to the loop; without them every Selected text is answered with
+/// nothing.
+struct SelectedTexts {
+    home: Option<PathBuf>,
+    checks: Option<Checks>,
+}
+
+impl SelectedTexts {
+    fn new(events: Sender<Event<Own>>) -> Self {
+        let checks = Checks::start(show::Candidate::check, move |id, reading| {
+            let _ = events.send(Event::Own(Own::Reading(id, reading)));
+        })
+        .map_err(|err| kotodama_extension::log!("not reading paths in the Selected text: {err}"))
+        .ok();
+        SelectedTexts {
+            home: std::env::var_os("HOME")
+                .filter(|home| !home.is_empty())
+                .map(PathBuf::from),
+            checks,
+        }
+    }
+
+    /// Hands the path the Selected text `id` names to the looks, whose Reading comes back to the
+    /// loop as [`Own::Reading`], or answers with nothing at once; a path it replaces in the wait is
+    /// answered with nothing too. The text is dropped here, unkept.
+    fn read(&self, writer: &mut Writer, id: u64, text: String) -> Result<(), Error> {
+        let candidate = show::candidate(&text, self.home.as_deref());
+        drop(text);
+        let (Some(candidate), Some(checks)) = (candidate, &self.checks) else {
+            return answer(writer, id, None);
+        };
+        match checks.check(id, candidate) {
+            Some(replaced) => answer(writer, replaced, None),
+            None => Ok(()),
+        }
+    }
+}
+
+/// Answers the Selected text `id` with `reading`, or with nothing, and says that is all.
+fn answer(writer: &mut Writer, id: u64, reading: Option<Reading>) -> Result<(), Error> {
+    writer.send(&FromExtension::Readings {
+        selected_text: id,
+        readings: reading.into_iter().collect(),
+        done: true,
+    })
 }
 
 /// What the Extension reads its Items and the startup apps from, and the watches that read them
@@ -727,6 +784,12 @@ fn read_states(
 fn watch_states(places: Places, events: Sender<Event<Own>>) -> Option<Watcher> {
     let mut dirs: Vec<PathBuf> = Vec::new();
     let mut changed = Vec::new();
+    // A folder that doesn't exist yet is watched for by the watcher, and its files once it does.
+    let folders: Vec<PathBuf> = places
+        .folders()
+        .into_iter()
+        .map(|dir| dir.canonicalize().unwrap_or(dir))
+        .collect();
     for file in places.files() {
         let (Some(dir), Some(name)) = (file.parent(), file.file_name()) else {
             continue;
@@ -738,13 +801,21 @@ fn watch_states(places: Places, events: Sender<Event<Own>>) -> Option<Watcher> {
             dirs.push(dir);
         }
     }
+    for dir in &folders {
+        if !dirs.contains(dir) {
+            dirs.push(dir.clone());
+        }
+    }
     let watcher = Watcher::start(
         "states",
         RecursiveMode::NonRecursive,
         SETTLE,
         // Most of the files are written through a temporary one and a rename, and the flag files
         // are made and removed: each is a change of the file itself.
-        move |event, _| changed.iter().any(|file| watched::changes(event, file)),
+        move |event, _| {
+            changed.iter().any(|file| watched::changes(event, file))
+                || folders.iter().any(|dir| watched::changes_in(event, dir, "toml"))
+        },
         move |_| {
             let _ = events.send(Event::Own(Own::States(States::read(&places))));
         },
