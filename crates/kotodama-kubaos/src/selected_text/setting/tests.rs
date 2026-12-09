@@ -155,3 +155,55 @@ fn the_file_is_under_the_menu_folder_of_the_user_layer() {
         Path::new("/home/tester/.config/kubaos/menu/kotodama/user.toml")
     );
 }
+
+#[test]
+fn a_key_goes_into_an_inline_table_as_one_of_its_keys() {
+    let (_dir, path) = file("selected_text = { enabled = true }\n");
+
+    set_fresh_seconds(&path, 20).unwrap();
+
+    assert_eq!(read(&path), "selected_text = { enabled = true, fresh_seconds = 20 }\n");
+    assert!(read_enabled(&path).unwrap());
+}
+
+#[test]
+fn a_dangling_link_stays_a_link_and_its_target_is_made() {
+    let dir = tempfile::tempdir().unwrap();
+    let link = dir.path().join(FILE);
+    std::os::unix::fs::symlink("dotfiles/menu.toml", &link).unwrap();
+
+    set_enabled(&link, false).unwrap();
+
+    assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
+    assert_eq!(
+        read(&dir.path().join("dotfiles/menu.toml")),
+        "[selected_text]\nenabled = false\n"
+    );
+}
+
+#[test]
+fn the_file_keeps_its_mode() {
+    use std::os::unix::fs::PermissionsExt;
+    let (_dir, path) = file("");
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+
+    set_enabled(&path, false).unwrap();
+
+    assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+}
+
+#[test]
+fn a_write_that_fails_leaves_no_temporary_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join(FILE);
+    fs::create_dir(&target).unwrap();
+    fs::write(target.join("in-the-way"), "").unwrap();
+
+    assert!(replace(&target, "[selected_text]\n").is_err());
+
+    let left: Vec<_> = fs::read_dir(dir.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(left, [FILE]);
+}

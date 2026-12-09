@@ -149,9 +149,13 @@ fn the_daemon_reads_what_the_items_write_as_meant() {
 
 #[test]
 fn kubaos_defaults_are_the_daemons_own() {
-    let (settings, problems) = daemon_reads(include_str!("../../../../config/kotodama/kubaos.toml"));
+    let text = include_str!("../../../../config/kotodama/kubaos.toml");
+    let (settings, problems) = daemon_reads(text);
+    let stated: toml_edit::DocumentMut = text.parse().unwrap();
 
     assert_eq!(problems, 0);
+    assert_eq!(stated["selected_text"]["enabled"].as_bool(), Some(true));
+    assert_eq!(stated["selected_text"]["fresh_seconds"].as_integer(), Some(30));
     assert_eq!(settings, Settings::default());
     assert_eq!(setting::DEFAULT_ENABLED, Settings::default().enabled);
 }

@@ -120,6 +120,11 @@ fn set(path: &Path, key: &str, value: Value) -> Result<(), SettingError> {
         *written.decor_mut() = decor;
     } else {
         table.insert(key, Item::Value(value));
+        // A key added to an inline table takes the spacing after the last value, ` , `; laid out
+        // again, the table reads as one written by hand.
+        if let Some(inline) = doc.get_mut(TABLE).and_then(Item::as_inline_table_mut) {
+            inline.fmt();
+        }
     }
     save(path, &doc)
 }
@@ -150,17 +155,46 @@ fn document(path: &Path) -> Result<DocumentMut, SettingError> {
 }
 
 /// Writes `doc` over the file at `path` through a temporary file and a rename, so the Daemon
-/// never reads half a file. A link at `path` stays a link: the file it points to is the one
-/// replaced.
+/// never reads half a file. A link at `path` stays a link, even one that points nowhere yet: the
+/// file it points to is the one written.
 fn save(path: &Path, doc: &DocumentMut) -> Result<(), SettingError> {
-    let target = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    replace(&followed(path), &doc.to_string()).map_err(SettingError::Write)
+}
+
+/// The most links followed, as Linux follows at most 40 in a path (`MAXSYMLINKS`).
+const MAX_LINKS: usize = 40;
+
+/// The file a write at `path` lands in: `path`, or the end of the links there, which may not
+/// exist yet.
+fn followed(path: &Path) -> PathBuf {
+    let mut path = path.to_path_buf();
+    for _ in 0..MAX_LINKS {
+        let Ok(target) = fs::read_link(&path) else {
+            break;
+        };
+        // An absolute target replaces the whole path in `join`; a relative one is beside the link.
+        path = path.parent().map_or_else(|| target.clone(), |dir| dir.join(&target));
+    }
+    path
+}
+
+/// Replaces the file `target` with `text`, through a temporary file beside it that takes the
+/// replaced file's mode, so a file the user kept private stays so. The temporary file never
+/// outlives a failure.
+fn replace(target: &Path, text: &str) -> io::Result<()> {
     if let Some(dir) = target.parent() {
-        fs::create_dir_all(dir).map_err(SettingError::Write)?;
+        fs::create_dir_all(dir)?;
     }
     // Not `*.toml`: the Daemon merges every one in the folder, and never reads this one.
     let tmp = target.with_extension("toml.new");
-    fs::write(&tmp, doc.to_string()).map_err(SettingError::Write)?;
-    fs::rename(&tmp, &target).map_err(SettingError::Write)
+    let mode = fs::metadata(target).ok().map(|metadata| metadata.permissions());
+    let written = fs::write(&tmp, text)
+        .and_then(|()| mode.map_or(Ok(()), |mode| fs::set_permissions(&tmp, mode)))
+        .and_then(|()| fs::rename(&tmp, target));
+    if written.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    written
 }
 
 #[cfg(test)]
