@@ -32,7 +32,6 @@ export interface DateTimeValues {
   holidays: number;
   /** The month's column of week numbers; off, a line under the month names the week. */
   weekNumbers: boolean;
-  barCountdown: number;
   /** How long Snooze waits before an alarm rings again, by its index in `SNOOZES`. */
   snooze: number;
   /** What the bar's clock shows beside the time. */

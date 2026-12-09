@@ -7,7 +7,6 @@
 // reads. The zone and the time are the system's (systemd-timedated and systemd-timesyncd), which
 // nothing in KubaOS writes yet.
 
-import { COUNTDOWNS } from "../../../shell/clock-parts.ts";
 import { ZONES, zoneName } from "../../../kobo/kobo-data.ts";
 import type { Setting, SettingsSection } from "../settings-parts.ts";
 import { own, type Values } from "../settings-values.ts";
@@ -27,7 +26,6 @@ const DEFAULTS: DateTimeValues = {
   firstWeekday: 0,
   holidays: 0,
   weekNumbers: false,
-  barCountdown: 0,
   snooze: 1,
   seal: true,
   date: true,
@@ -46,7 +44,6 @@ const DEFAULTS: DateTimeValues = {
 const SNOOZES = ["5 min", "10 min", "15 min", "20 min"] as const;
 
 const COUNTRIES = ["Auto (United Kingdom)", "None", "Germany", "Japan", "Poland", "United Kingdom", "United States"] as const;
-const BAR_COUNTDOWNS = ["None", ...COUNTDOWNS.filter((each) => !each.passed).map((each) => each.name)];
 
 /** A time typed by hand, as the clock reads one: `21:47`, `27 oct 21:47`, or `2026-10-27 21:47`. */
 function timeProblem(value: string): string | null {
@@ -127,12 +124,11 @@ export function dateTime(values: Values): SettingsSection {
       },
       {
         title: "Calendar",
-        body: "What the popup's month marks, and the bar's countdown.",
+        body: "What the popup's month marks.",
         wells: [
           [
             pick("holidays", "Public holidays", "Marked in the calendar and left out of working days.", COUNTRIES, () => v.holidays, (index) => (v.holidays = index), { initial: () => DEFAULTS.holidays }),
             toggle("week-numbers", "Week numbers", "A column of them; off, a line under the month names the week.", () => v.weekNumbers, (on) => (v.weekNumbers = on), { initial: () => DEFAULTS.weekNumbers }),
-            pick("bar-countdown", "Countdown in the bar", "Time left to one of your countdowns, in the bar.", BAR_COUNTDOWNS, () => v.barCountdown, (index) => (v.barCountdown = index), { initial: () => DEFAULTS.barCountdown }),
           ],
         ],
       },

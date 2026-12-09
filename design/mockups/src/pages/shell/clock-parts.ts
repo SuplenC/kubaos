@@ -492,17 +492,3 @@ export function clockOnScreen(options: ClockOptions = {}, width = 1440, height =
   }
   return room.element;
 }
-
-/** The countdowns the Settings app's "Countdown in the bar" picks from, as the shots' stand-ins hold them. */
-export interface Countdown {
-  readonly name: string;
-  readonly left: string;
-  readonly at: string;
-  readonly passed?: boolean;
-}
-
-export const COUNTDOWNS: readonly Countdown[] = [
-  { name: "Vacation", left: "52 d 2 h", at: "19 Dec" },
-  { name: "Release", left: "6 d 2 h", at: "3 Nov" },
-  { name: "Conference", left: "", at: "12 Oct", passed: true },
-];
