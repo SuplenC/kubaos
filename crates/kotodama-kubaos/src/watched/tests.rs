@@ -122,12 +122,12 @@ fn a_toml_file_made_in_a_folder_that_appears_after_the_watch_starts_is_seen() {
     let root = TempDir::new().unwrap();
     let dir = root.path().canonicalize().unwrap().join("kotodama");
     let (settled, seen) = mpsc::channel();
-    let watched = dir.clone();
+    let folder = dir.clone();
     let watcher = Watcher::start(
         "watch",
         RecursiveMode::NonRecursive,
         Duration::from_millis(50),
-        move |event, _| changes_in(event, &watched, "toml"),
+        move |event, _| changes_in(event, &folder, "toml"),
         move |_| {
             let _ = settled.send(());
         },
