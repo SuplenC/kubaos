@@ -7,7 +7,8 @@
 import { banner } from "../../lib/banner.ts";
 import { type ButtonBarOptions, buttonBar } from "../../lib/button-bar.ts";
 import { card } from "../../lib/card.ts";
-import { dialog } from "../../lib/dialog.ts";
+import { type Caller, dialog } from "../../lib/dialog.ts";
+import { EDITOR, KUBAOS } from "../callers.ts";
 import { shown, type Words } from "../../lib/content.ts";
 import { filling, flow, stack, within } from "../../lib/layout.ts";
 import { text } from "../../lib/text.ts";
@@ -59,13 +60,13 @@ function inRoom(options: ButtonBarOptions, width = DIALOG): HTMLElement {
 }
 
 /** `options`' bar set in as one box, as a dialog ends with it: the box reaches past the content's edges. */
-function inDialog(options: ButtonBarOptions, title = "Restart now?", body = "Everything open closes."): HTMLElement {
-  return dialog({ title, body, ...(options.antagonists ? { antagonists: options.antagonists } : {}), protagonists: options.protagonists, landed: true }).element;
+function inDialog(options: ButtonBarOptions, title = "Restart now?", body = "Everything open closes.", caller: Caller = KUBAOS): HTMLElement {
+  return dialog({ caller, title, body, ...(options.antagonists ? { antagonists: options.antagonists } : {}), protagonists: options.protagonists, landed: true }).element;
 }
 
 /** `options`' bar ending a dialog about unsaved changes. */
 function inSaveDialog(options: ButtonBarOptions): HTMLElement {
-  return inDialog(options, "Save the changes?", "The notes have changes that are not saved.");
+  return inDialog(options, "Save the changes?", "The notes have changes that are not saved.", EDITOR);
 }
 
 /** A dialog's bar that says which button was pressed, Esc pressing its lead antagonist. */

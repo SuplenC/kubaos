@@ -15,6 +15,7 @@ import { buttonBar, hangs } from "../../../../lib/button-bar.ts";
 import { card, cardHeader } from "../../../../lib/card.ts";
 import { actionCell, descriptionList, type Fact } from "../../../../lib/description.ts";
 import { type DialogOptions, dialogOver } from "../../../../lib/dialog.ts";
+import { SETTINGS } from "../../../callers.ts";
 import { errorBlock } from "../../../../lib/error-block.ts";
 import { field, labelled, note, setInvalid } from "../../../../lib/field.ts";
 import { iconButton } from "../../../../lib/icon-button.ts";
@@ -429,7 +430,7 @@ export function nameProblem(name: string): string | null {
 /** The rename dialog's options around `asks`, Rename disabled until `ok`. */
 function renameOptions(asks: HTMLElement, ok: boolean): DialogOptions {
   return {
-    icon: "draw",
+    caller: SETTINGS,
     title: "Rename this machine",
     body: "Its name on the network, in the terminal's prompt, and to your phone.",
     asks,

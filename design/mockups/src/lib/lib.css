@@ -3727,7 +3727,7 @@
   pointer-events: none;
 }
 
-/* The title, the middle and the buttons, filling the dialog's height and shrinking with it, the
+/* The head, the middle and the buttons, filling the dialog's height and shrinking with it, the
    middle alone below its own height. */
 .k-dialog > .k-dialog-column {
   flex: 1 1 auto;
@@ -3738,7 +3738,7 @@
   align-self: stretch;
 }
 
-/* Another program's head: an md tile beside the app's name over what the title says besides. The
+/* The head: who asks, as an md tile beside its name over what the title says besides. The
    pair of lines is taller than the tile and centred on it, so it reaches `--dialog-lift` past the
    tile's top; the dialog's padding gives that back above it (`data-lifted`), so the tile's top is
    on the content's edge, `space.s32` in, and the lines grow downward from there as they wrap. */
@@ -3784,7 +3784,7 @@
   initial-value: 1;
 }
 
-/* A program's lit kind: a neon tube inside the rim along one edge, between its corners' curves, in
+/* A lit kind: a neon tube inside the rim along one edge, between its corners' curves, in
    the kind's core with the focus tube's near and far glow, and the light it casts inward over the
    head as far as the tile and the gap beyond it, at `opacity.tint`. The dialog's edge cuts both.
    By day the tube is the kind's unlit glass and nothing glows, as every neon by day. */
@@ -3847,8 +3847,8 @@
   background: linear-gradient(to bottom, rgb(from var(--neon-tone) r g b / calc(var(--opacity-tint) * var(--signs) * var(--tube-wash))), transparent var(--neon-reach));
 }
 
-/* The middle, `space.s12` under the title, `space.s16` under a program's head (a gap of the
-   column's), its scroller faded at an edge with more beyond it. */
+/* The middle, `space.s16` under the head (a gap of the column's), its scroller faded at an edge
+   with more beyond it. */
 .k-dialog-middle {
   --foot: var(--space-s24);
   position: relative;
@@ -3861,7 +3861,7 @@
   flex: 0 1 auto;
 }
 
-/* The body and what follows it, on the dialog's content edge under the symbol and the title,
+/* The body and what follows it, on the dialog's content edge under the head,
    scrolling with no bar of its own. It reaches out to the dialog's edges and holds the whole `space.s24` above the buttons under its
    end (`--foot`), so a lit field's glow inside it is never cut and never reads as more to scroll.
    It takes the scrolls' fades (`lists.css`): while more is below, it shows only down to `--foot`
@@ -3899,7 +3899,7 @@
   flex: 1 0 0;
 }
 
-/* The body keeps the program's line breaks: a break starts a line, and a blank line is one of the
+/* The body keeps the caller's line breaks: a break starts a line, and a blank line is one of the
    body's lines empty, the gap between paragraphs. Runs of spaces close up as any text's do. */
 .k-text.k-dialog-body {
   white-space: pre-line;

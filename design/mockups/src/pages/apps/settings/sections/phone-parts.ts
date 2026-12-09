@@ -15,6 +15,7 @@ import { button } from "../../../../lib/button.ts";
 import { hangs } from "../../../../lib/button-bar.ts";
 import { card } from "../../../../lib/card.ts";
 import type { DialogOptions } from "../../../../lib/dialog.ts";
+import { SETTINGS } from "../../../callers.ts";
 import { emptyState } from "../../../../lib/empty-state.ts";
 import { errorBlock } from "../../../../lib/error-block.ts";
 import { row, stack } from "../../../../lib/layout.ts";
@@ -212,6 +213,7 @@ export function rowAction(label: string, icon: string | undefined, press: () => 
 export function forgetQuestion(phone: Phone): DialogOptions {
   return {
     tone: "Danger",
+    caller: SETTINGS,
     title: `Forget ${phone.name}?`,
     body: `This laptop stops trusting it: no clipboard, files or ringing until ${phone.name} pairs again.`,
     antagonists: [{ label: "Cancel" }],

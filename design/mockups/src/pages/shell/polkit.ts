@@ -6,6 +6,7 @@
 import { backdrop } from "../../lib/backdrop.ts";
 import type { Words } from "../../lib/content.ts";
 import { dialog } from "../../lib/dialog.ts";
+import { KUBAOS } from "../callers.ts";
 import { field, labelled } from "../../lib/field.ts";
 import { type Easing, doesntApply, type Move, type NonEmpty, nonEmpty, page, type Track } from "../../site/page.ts";
 import { ALL } from "../../site/settings.ts";
@@ -38,7 +39,7 @@ export interface PromptOptions {
   readonly reader?: boolean;
 }
 
-/** The dialog: the shield, the title, PAM's message, the field and its note, Cancel and Authenticate. */
+/** The dialog: KubaOS asking, the title, PAM's message, the field and its note, Cancel and Authenticate. */
 function prompt(options: PromptOptions) {
   const moment = options.moment ?? "asking";
   const asked = options.asked ?? "Password";
@@ -57,7 +58,7 @@ function prompt(options: PromptOptions) {
   });
   const note = failed ? { note: FAILED, invalid: true } : cue ? { note: cue } : {};
   return dialog({
-    icon: "admin_panel_settings",
+    caller: KUBAOS,
     title: "Authentication required",
     body: forWho ? (options.message ?? MESSAGE) : `${options.message ?? MESSAGE}\nAs ${WHO}`,
     asks: labelled(forWho ? `${asked} for ${WHO}` : asked, password, note),
@@ -219,7 +220,7 @@ export default page<Shown>({
   },
   content: {
     text: [{ name: "PAM's message", words: LONG, sample: (words: string) => polkit({ message: words }) }],
-    missingPicture: doesntApply("its symbols are the font's."),
+    missingPicture: doesntApply("KubaOS's mark ships with it; its symbols are the font's."),
     counts: doesntApply("one field, one prompt at a time."),
   },
   motion: { arrives: [ARRIVES], leaves: [LEAVES], between: doesntApply("its field and buttons move on their own pages.") },

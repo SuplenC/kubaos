@@ -3,29 +3,25 @@
 //
 // The dialog is `size.dialog` wide, `space.s32` inside at the top and sides, at the content
 // radius, on the shell's glass (`lib/glass.ts`), the ladder's step 3 (`lib/elevation.ts`).
-// Everything in it starts on that one content edge: a 24 symbol (`heading`'s) beside a `heading`
-// title on one row, the `body` `space.s12` under them, what it lists or asks for (a labelled field)
-// `space.s16` under the body, each across the whole width, and its button bar (`lib/button-bar.ts`)
-// `space.s24` under the last, set in as one box (`inset`): every button in it takes a regular
-// button's padding, and the box reaches that far into the dialog's padding, so both end labels'
-// outer ends are on the content's edges. The dialog's padding under the bar is `space.s32` less
-// that padding, so the bar's box is as far from the foot as from the sides. A Danger dialog shows the warning sign in `error`
-// with an edge of `error`, and its lead protagonist is a Danger button.
+// Everything in it starts on that one content edge: its head, the body `space.s16` under it, what
+// it lists or asks for (a labelled field) `space.s16` under the body, each across the whole width,
+// and its button bar (`lib/button-bar.ts`) `space.s24` under the last, set in as one box (`inset`):
+// every button in it takes a regular button's padding, and the box reaches that far into the
+// dialog's padding, so both end labels' outer ends are on the content's edges. The dialog's
+// padding under the bar is `space.s32` less that padding, so the bar's box is as far from the foot
+// as from the sides. A Danger dialog has an edge of `error`, and its lead protagonist is a Danger
+// button.
 //
-// Its kind is what it tells, by its symbol in that kind's fixed role: Info (a question, or news)
-// `info` in `primary`, Warning the warning sign in `warning`, Error `error` in `error`. An Error
+// Every dialog's head says who asks: the caller's md IconTile (its icon, else its symbol, else its
+// initial; with no caller known, the window symbol), its top on the content's edge, beside the
+// caller's name in `heading` over what the title says besides, in `body`, the pair centred on the
+// tile and growing downward as the second line wraps. The kind is no symbol: a Warning or an Error
+// lights a neon tube along one edge of the dialog (`TUBE_EDGE`) in that kind's colour, its glow
+// falling inward and cut by the dialog's edge; by day it is unlit glass. Info stays plain. An Error
 // dialog is not a Danger one: nothing is destroyed by answering it, so its rim and its buttons are
-// a Normal dialog's.
+// a Normal dialog's; a Danger dialog never lights the tube.
 //
-// Where another program asks (zenity), its head is the app instead of a symbol: the app's md
-// IconTile (its icon, else its initial; with no app known, the window symbol), its top on the
-// content's edge, beside the app's name in `heading` over what the title says besides, in `body`,
-// the pair centred on the tile and growing downward as the second line wraps. The kind is no
-// symbol there: a Warning or an Error lights a neon tube along one edge of the dialog
-// (`TUBE_EDGE`) in that kind's colour, its glow falling inward and cut by the dialog's edge; by day
-// it is unlit glass. Info stays plain, and a Danger dialog keeps its own look.
-//
-// The body is the program's words, its line breaks kept (a blank line is a line's gap): plain, or
+// The body is the caller's words, its line breaks kept (a blank line is a line's gap): plain, or
 // in Pango's markup (`<b>`, `<i>`, `<a href>` and its entities, `lib/text.ts`'s `markup`), or kept
 // to the caller's own lines and spaces in `mono` (`noWrap`), a line longer than the dialog still
 // breaking. A dialog that answers itself after a while shows the time left as a timed bar with its
@@ -45,7 +41,7 @@
 // they land on into view; the arrows, the page keys, Home and End scroll a middle too tall to show
 // whole; Esc is its lead antagonist; closing gives the keyboard back to what opened it.
 
-import { iconInLine, METRICS } from "./button.ts";
+import { METRICS } from "./button.ts";
 import { type Antagonist, buttonBar, type Protagonist, type Tone } from "./button-bar.ts";
 import { glass } from "./glass.ts";
 import { iconTile } from "./icon-tile.ts";
@@ -59,20 +55,14 @@ import { cubic, durationMs, length } from "./tokens.ts";
 
 export type { Antagonist, Protagonist, Tone } from "./button-bar.ts";
 
-/** What a dialog tells, by its symbol: news or a question, a warning, or an error. */
+/** What a dialog tells: news or a question, a warning, or an error, the last two by a lit tube. */
 export type DialogKind = "Info" | "Warning" | "Error";
 
-/** Each kind's symbol and the fixed role it is drawn in. */
-const KIND_SYMBOLS: Record<DialogKind, { readonly icon: string; readonly role: string }> = {
-  Info: { icon: "info", role: "primary" },
-  Warning: { icon: "warning", role: "warning" },
-  Error: { icon: "error", role: "error" },
-};
-
-/** The app another program's dialog asks for: its name, and its icon where it has one. */
+/** Who asks: the app's name, and its icon where it has one, else a symbol of its own. */
 export interface Caller {
   readonly name: string;
   readonly picture?: string;
+  readonly glyph?: string;
 }
 
 /**
@@ -117,10 +107,9 @@ const LIT_KINDS: ReadonlySet<DialogKind> = new Set(["Warning", "Error"]);
 
 export interface DialogOptions {
   readonly tone?: Tone;
-  /** Info unless named: Warning and Error change the symbol and its role, not the tone. */
+  /** Info unless named: Warning and Error light the tube, and change nothing else. */
   readonly kind?: DialogKind;
-  /** A symbol of its own in place of Info's, in `primary`; on another program's dialog, the
-   *  symbol on the tile of an app with no icon of its own. */
+  /** The symbol on the tile of a caller with no icon of its own: a program's `--icon-name`. */
   readonly icon?: string;
   readonly title: string;
   readonly body: string;
@@ -128,9 +117,7 @@ export interface DialogOptions {
   readonly markup?: boolean;
   /** The body keeps its own lines, in `mono`. */
   readonly noWrap?: boolean;
-  /** Another program asks: its head is the app's tile and name, its kind a lit tube. */
-  readonly program?: boolean;
-  /** The app that asks, where it is known; a dialog with one is another program's. */
+  /** Who asks, where it is known: its tile and name head the dialog. */
   readonly caller?: Caller;
   /** The keyboard lands on the lead antagonist, so Enter backs out. */
   readonly defaultCancel?: boolean;
@@ -178,7 +165,6 @@ export function dialog(options: DialogOptions): Dialog {
   surface.toggleAttribute("data-danger", danger);
   // The padding under its buttons is its side padding less a regular button's own.
   surface.style.setProperty("--action-padding", `var(--space-${METRICS.Md.padding})`);
-  const program = options.program === true || options.caller !== undefined;
   const body = options.markup ? markup(options.body, "body", "on_surface_variant") : wrapped(options.body, "body", "on_surface_variant");
   body.classList.add("k-dialog-body");
   body.toggleAttribute("data-no-wrap", options.noWrap ?? false);
@@ -202,9 +188,9 @@ export function dialog(options: DialogOptions): Dialog {
   const room = document.createElement("span");
   room.className = "k-dialog-middle";
   room.append(scroller);
-  const head = program ? programHead(options, surface) : row("s12", "start", ownSymbol(options), filling(wrapped(options.title, "heading")));
+  const head = callerHead(options, surface);
   const kind = options.kind ?? "Info";
-  if (program && !danger && LIT_KINDS.has(kind)) {
+  if (!danger && LIT_KINDS.has(kind)) {
     const lit = tube(kind);
     surface.append(lit);
     if (!options.landed) lightTube(lit);
@@ -217,7 +203,7 @@ export function dialog(options: DialogOptions): Dialog {
   const antagonists = bar?.antagonists ?? [];
   const protagonists = bar?.protagonists ?? [];
   const dismiss = antagonists[0] ?? null;
-  const column = stack(0, "start", head, gap(program ? "s16" : "s12"), room);
+  const column = stack(0, "start", head, gap("s16"), room);
   column.classList.add("k-dialog-column");
   if (bar) {
     // What the dialog's least height leaves over goes here, above its buttons.
@@ -293,18 +279,8 @@ export function dialog(options: DialogOptions): Dialog {
     scroller.scrollTo({ top: to, behavior: reduced ? "instant" : "smooth" });
   }
 
-  // Another program's head is a tile and two lines, not a symbol, so its parts sit elsewhere.
-  probe(surface, { role: "component", name: "Dialog", variant: variant(options.tone ?? "Normal", program && "app"), fixed: { width: true, height: false } });
+  probe(surface, { role: "component", name: "Dialog", variant: variant(options.tone ?? "Normal"), fixed: { width: true, height: false } });
   return result;
-}
-
-/** The symbol before a dialog's title: Danger's warning sign, a symbol of its own on Info, else its kind's. */
-function ownSymbol(options: DialogOptions): HTMLElement {
-  if (options.tone === "Danger") return iconInLine("warning", "heading", "var(--color-error)");
-  const kind = options.kind ?? "Info";
-  if (options.icon && kind === "Info") return iconInLine(options.icon, "heading", "var(--color-primary)");
-  const { icon, role } = KIND_SYMBOLS[kind];
-  return iconInLine(icon, "heading", `var(--color-${role})`);
 }
 
 /**
@@ -323,16 +299,18 @@ export function besidesName(title: string, name: string): string {
 }
 
 /**
- * Another program's head: the app's md tile, its top on the content's edge, beside its name in
- * `heading` over what the title says besides in `body`. One line is centred on the tile; two are
- * centred on it as a pair and wrap downward, the tile staying put. With no app known, the window
- * symbol (or the program's own) on the tile and the title alone.
+ * The head: who asks, as its md tile, its top on the content's edge, beside its name in `heading`
+ * over what the title says besides in `body`. One line is centred on the tile; two are centred on
+ * it as a pair and wrap downward, the tile staying put. The tile shows the caller's icon, else the
+ * program's symbol or the caller's own, else its initial; with no caller known, the window symbol
+ * (or the program's own) on the tile and the title alone.
  */
-function programHead(options: DialogOptions, surface: HTMLElement): HTMLElement {
+function callerHead(options: DialogOptions, surface: HTMLElement): HTMLElement {
   const caller = options.caller;
   const first = caller ? caller.name : options.title;
   const second = caller ? besidesName(options.title, caller.name) : "";
-  const own = caller?.picture ? {} : options.icon ? { glyph: options.icon } : caller ? {} : { glyph: "app_window" };
+  const symbol = options.icon ?? caller?.glyph;
+  const own = caller?.picture ? {} : symbol ? { glyph: symbol } : caller ? {} : { glyph: "app_window" };
   const tile = iconTile({ name: first, size: "Md", ...(caller?.picture ? { picture: caller.picture } : {}), ...own });
   tile.setAttribute("role", "img");
   tile.setAttribute("aria-label", caller ? caller.name : "");

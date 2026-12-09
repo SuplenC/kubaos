@@ -113,7 +113,6 @@ function drawn(call: Call, landed: boolean) {
     ...(marked ? { markup: true } : {}),
     ...(call.noWrap ? { noWrap: true } : {}),
     ...(call.app ? { caller: { name: call.app, ...(call.picture ? { picture: call.picture } : {}) } } : {}),
-    program: true,
     ...(call.icon ? { icon: call.icon } : {}),
     ...(entry ? { asks: field({ ...(call.hidden ? { secret: true, icon: "key" } : {}), ...(call.value ? { value: call.value } : {}) }) } : {}),
     ...(call.timeout ? { timeout: call.timeout } : {}),
