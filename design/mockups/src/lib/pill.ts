@@ -30,13 +30,13 @@ import { cubic } from "./tokens.ts";
 import { settings } from "../site/settings.ts";
 
 /**
- * A pill's tone: the bar's own, a screen recording's, the live preview's cold tint, or what is on
- * air. The bar's own and the preview's lie flat, their symbols in their colours; a recording, the
- * screen shared and the camera in use sit in a capsule on their meaning's container, found at a
- * glance: the screen shared on `sharing_container`, the camera on `error_container`, red as a
- * recording.
+ * A pill's tone: the bar's own, a screen recording's, the live preview's cold tint, what is on
+ * air, or a timer or an alarm ringing. The bar's own and the preview's lie flat, their symbols in
+ * their colours; a recording, the screen shared, the camera in use and a ringing one sit in a
+ * capsule, found at a glance: the screen shared on `sharing_container`, the camera on
+ * `error_container`, red as a recording, and a ringing one on `primary` until it is answered.
  */
-export type PillTone = "neutral" | "recording" | "preview" | "sharing" | "camera";
+export type PillTone = "neutral" | "recording" | "preview" | "sharing" | "camera" | "ringing";
 
 /** A capsule's colours: its fill at rest, hovered and pressed, its ink, and the tone its tube lights in. */
 interface Fill {
@@ -62,10 +62,11 @@ const FILLS: Record<PillTone, Fill> = {
   preview: flat("var(--color-cold)", "cold"),
   sharing: toned("var(--color-sharing_container)", "var(--color-on_sharing_container)", "sharing"),
   camera: toned("var(--color-error_container)", "var(--color-on_error_container)", "recording"),
+  ringing: toned("var(--color-primary)", "var(--color-on_primary)", "accent"),
 };
 
 /** The tones drawn in a capsule inside the glass. */
-const CAPSULED: ReadonlySet<PillTone> = new Set(["recording", "sharing", "camera"]);
+const CAPSULED: ReadonlySet<PillTone> = new Set(["recording", "sharing", "camera", "ringing"]);
 
 export interface PillOptions {
   readonly content: readonly Element[];
@@ -103,18 +104,28 @@ export function pill(options: PillOptions): HTMLElement {
   return makePill(options).element;
 }
 
+/**
+ * Paints `element`, a pill, in `tone`: flat or in its capsule, its fills and its ink. A pill whose
+ * tone changes while it stays in the bar (a timer that starts ringing) keeps its element, so a
+ * card standing under it stays there.
+ */
+export function paintPill(element: HTMLElement, tone: PillTone): void {
+  const fill = FILLS[tone];
+  element.toggleAttribute("data-capsule", CAPSULED.has(tone));
+  element.style.setProperty("--fill", fill.fill);
+  element.style.setProperty("--fill-hover", fill.hover);
+  element.style.setProperty("--fill-pressed", fill.pressed);
+  element.style.setProperty("--ink", fill.ink);
+}
+
 export function makePill(options: PillOptions): Pill {
   const tone = FILLS[options.tone ?? "neutral"];
   const element = document.createElement("span");
   element.className = "k-pill";
   element.toggleAttribute("data-lone", options.lone);
-  element.toggleAttribute("data-capsule", CAPSULED.has(options.tone ?? "neutral"));
   if (options.opens) opens(element);
   else if (options.interactive) hovers(element);
-  element.style.setProperty("--fill", tone.fill);
-  element.style.setProperty("--fill-hover", tone.hover);
-  element.style.setProperty("--fill-pressed", tone.pressed);
-  element.style.setProperty("--ink", tone.ink);
+  paintPill(element, options.tone ?? "neutral");
   if (options.end !== undefined) element.style.setProperty("--end", `var(--space-${options.end})`);
   const clip = document.createElement("span");
   clip.className = "k-pill-clip k-bar-dip";
