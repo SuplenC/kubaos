@@ -81,6 +81,12 @@
   border-radius: var(--radius-surface);
 }
 
+/* What a frame cuts the lock to (`site/framed.ts`): the box round the digits and the block, unseen. */
+.tk-lock-subject {
+  position: absolute;
+  pointer-events: none;
+}
+
 /* The bar's right end alone: a strip of the screen as tall as the bar. */
 .tk-strip {
   overflow: hidden;

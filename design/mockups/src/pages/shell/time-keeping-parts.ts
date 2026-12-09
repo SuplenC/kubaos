@@ -923,7 +923,9 @@ export function lockRinging(thing: Thing, since: number, time = "14:44"): HTMLEl
   const card = glass(document.createElement("span"));
   card.classList.add("tk-lock-card");
   card.append(ringBlock(thing, since, { locked: true }));
-  shown.querySelector(".k-screen-over")?.append(card);
+  const subject = document.createElement("span");
+  subject.className = "tk-lock-subject";
+  shown.querySelector(".k-screen-over")?.append(card, subject);
   const clock = shown.querySelector<HTMLElement>(".k-lock-clock");
   // Under the clock's digits wherever the lock has placed them, which only layout knows.
   const place = () => {
@@ -935,9 +937,19 @@ export function lockRinging(thing: Thing, since: number, time = "14:44"): HTMLEl
     const mark = document.createElement("span");
     mark.className = "tk-baseline";
     digits.append(mark);
-    const top = (mark.getBoundingClientRect().bottom - shown.getBoundingClientRect().top) / zoom;
+    const origin = shown.getBoundingClientRect();
+    const top = (mark.getBoundingClientRect().bottom - origin.top) / zoom;
     mark.remove();
     card.style.setProperty("--tk-top", `${Math.round(top)}px`);
+    // The subject a frame cuts the lock to: the digits and the block under them.
+    const ink = digits.getBoundingClientRect();
+    const block = card.getBoundingClientRect();
+    const left = Math.min(ink.left, block.left);
+    const right = Math.max(ink.right, block.right);
+    subject.style.left = `${Math.round((left - origin.left) / zoom)}px`;
+    subject.style.top = `${Math.round((ink.top - origin.top) / zoom)}px`;
+    subject.style.width = `${Math.round((right - left) / zoom)}px`;
+    subject.style.height = `${Math.round((block.bottom - ink.top) / zoom)}px`;
   };
   new ResizeObserver(place).observe(shown);
   requestAnimationFrame(() => requestAnimationFrame(place));

@@ -4,6 +4,7 @@
 // sheet opens by itself with it on top, and the lock screen shows the same block. Not built yet.
 
 import type { Words } from "../../lib/content.ts";
+import { framedOn } from "../../site/framed.ts";
 import { powerMoves } from "../../site/moves.ts";
 import { doesntApply, type Move, nonEmpty, page, screen } from "../../site/page.ts";
 import { liveTimeKeeping } from "./time-keeping-live.ts";
@@ -69,7 +70,8 @@ const ringingOn = screen((things: readonly Thing[], id: number, since: number, n
 
 const withMenu = screen((thing: Thing, current?: number) => onScreen({ content: sheetBody(THINGS, { list: { menuOpen: thing.id } }), over: { card: rowMenu(thing, current !== undefined ? { current } : {}), ...AT } }));
 
-const lockScreen = screen((thing: Thing, since: number) => lockRinging(thing, since));
+/** The lock at its own size, cut to the clock's digits and the ringing block under them. */
+const lockScreen = screen((thing: Thing, since: number) => framedOn(lockRinging(thing, since), ".tk-lock-subject"));
 
 const live = screen(() => liveTimeKeeping({ controls: true }));
 
