@@ -237,8 +237,11 @@ export default page<Shown>({
   keyboard: {
     keys: [
       { keys: ["Enter"], does: "in the box: makes what it read, or shows why not" },
+      { keys: ["Tab", "Shift+Tab"], does: "the block's buttons, the box, the chips, the list" },
       { keys: ["↑", "↓", "j", "k"], does: "the rows, round" },
-      { keys: ["Space"], does: "on an alarm: its Switch" },
+      { keys: ["Home", "End"], does: "the first row, the last" },
+      { keys: ["Page Up", "Page Down"], does: "the rows a list's height at a time" },
+      { keys: ["Space", "Enter"], does: "on an alarm: its Switch" },
       { keys: ["Menu", "Shift+F10"], does: "the row's menu, under it" },
       { keys: ["Esc"], does: "closes the menu, then the sheet; stops a ring" },
     ],

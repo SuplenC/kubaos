@@ -640,13 +640,18 @@ export interface ListHooks {
 }
 
 /** The list, in the order things ring, flush on the sheet; past `MOST_ROWS` rows it scrolls. */
-export function thingsList(things: readonly Thing[], now: number, options: { hooks?: ListHooks; current?: number; down?: number; menuOpen?: number } = {}): HTMLElement {
+/**
+ * The list. `current` is the keyboard's row by its place; `currentId` by its thing, which keeps
+ * the keyboard on that thing when the list is drawn again in another order.
+ */
+export function thingsList(things: readonly Thing[], now: number, options: { hooks?: ListHooks; current?: number; currentId?: number; down?: number; menuOpen?: number } = {}): HTMLElement {
   const parts = groups(things, now);
   const rows: HTMLElement[] = [];
+  const shown: Thing[] = [];
   const children: Element[] = [];
   const rowOf = (thing: Thing): HTMLElement => {
     const hooks = options.hooks?.row(thing) ?? {};
-    const current = options.current === rows.length;
+    const current = options.currentId !== undefined ? thing.id === options.currentId : options.current === rows.length;
     const made = thing.kind === "timer" ? timerRow(thing, now, hooks, current) : thing.kind === "alarm" ? alarmRow(thing, now, hooks, current) : thing.kind === "countdown" ? countdownRow(thing, now, current) : stopwatchRow(thing, now, hooks, current);
     if (options.menuOpen === thing.id) made.dataset.menu = "";
     if (options.hooks?.onMenu && thing.kind !== "stopwatch") {
@@ -657,6 +662,7 @@ export function thingsList(things: readonly Thing[], now: number, options: { hoo
       });
     }
     rows.push(made);
+    shown.push(thing);
     return made;
   };
   if (parts.stopwatch) {
@@ -691,7 +697,24 @@ export function thingsList(things: readonly Thing[], now: number, options: { hoo
     }
   } else box = well("List", column);
   flush(box);
-  listRows(box, pane, () => rows, { ...(options.current !== undefined ? { current: options.current } : {}), vimKeys: true });
+  const at = options.currentId !== undefined ? shown.findIndex((each) => each.id === options.currentId) : (options.current ?? -1);
+  const keys = listRows(box, pane, () => rows, { ...(at >= 0 ? { current: at } : {}), vimKeys: true });
+  // Space turns the keyboard's alarm on or off, as its row's press does; Menu or Shift+F10 opens
+  // the keyboard's row's menu under it, as a right click does under the pointer.
+  box.addEventListener("keydown", (event) => {
+    const at = rows.findIndex((each) => each === keys.current());
+    const made = rows[at];
+    const thing = shown[at];
+    if (!made || !thing) return;
+    if (event.key === " " && thing.kind === "alarm") {
+      if (!event.repeat) made.click();
+    } else if ((event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) && options.hooks?.onMenu && thing.kind !== "stopwatch") {
+      const edge = made.getBoundingClientRect();
+      options.hooks.onMenu(thing, { x: edge.left + edge.width / 2, y: edge.bottom }, made);
+    } else return;
+    event.preventDefault();
+    event.stopPropagation();
+  });
   box.classList.add("tk-list");
   return box;
 }

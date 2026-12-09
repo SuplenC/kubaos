@@ -264,9 +264,14 @@ export function liveTimeKeeping(options: LiveOptions = {}): HTMLElement {
     const any = listed.stopwatch || listed.today.length || listed.later.length || listed.paused.length;
     const pane = listSlot.querySelector<HTMLElement>(".k-scroll-view, [data-scroll-probe]");
     const down = pane?.scrollTop ?? 0;
-    listSlot.replaceChildren(any ? thingsList(things, t, { hooks: { row: hooksOf, onMenu: place } }) : emptyBody());
+    // The keyboard stays in the list, on the same thing, as it is drawn again.
+    const focused = listSlot.contains(document.activeElement);
+    const on = listSlot.querySelector<HTMLElement>(".tk-row[data-current]")?.dataset.thing;
+    const currentId = focused && on !== undefined ? { currentId: Number(on) } : {};
+    listSlot.replaceChildren(any ? thingsList(things, t, { hooks: { row: hooksOf, onMenu: place }, ...currentId }) : emptyBody());
     const fresh = listSlot.querySelector<HTMLElement>(".k-scroll-view, [data-scroll-probe]");
     if (fresh) fresh.scrollTop = down;
+    if (focused) listSlot.querySelector<HTMLElement>(".tk-list")?.focus({ preventScroll: true });
   }
 
   function redraw(): void {
@@ -341,10 +346,15 @@ export function liveTimeKeeping(options: LiveOptions = {}): HTMLElement {
 
   // ------------------------------------------------------------ the menu and renaming --
 
+  /** The list the menu was opened from with the keyboard, which takes the keyboard back. */
+  let menuFrom: HTMLElement | null = null;
   function closeMenu(): void {
     card?.remove();
     card = null;
     room.element.querySelector("[data-menu]")?.removeAttribute("data-menu");
+    const back = menuFrom;
+    menuFrom = null;
+    if (back?.isConnected) back.focus({ preventScroll: true });
   }
   function closeAsk(): void {
     asking?.remove();
@@ -353,6 +363,8 @@ export function liveTimeKeeping(options: LiveOptions = {}): HTMLElement {
 
   function place(thing: Thing, at: { x: number; y: number }, target: HTMLElement): void {
     closeMenu();
+    const list = target.closest<HTMLElement>(".tk-list");
+    menuFrom = list && list.contains(document.activeElement) ? list : null;
     target.dataset.menu = "";
     const screenBox = room.element.getBoundingClientRect();
     const scale = screenBox.width / room.element.offsetWidth || 1;
