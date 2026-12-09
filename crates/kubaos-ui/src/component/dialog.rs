@@ -52,33 +52,34 @@ impl Tone {
     }
 }
 
-/// A dialog: `glyph` and `title` on the first line, `body` under them, then the buttons. A
-/// dangerous one shows the warning sign instead of `glyph`. `dismiss` is the button on the left
-/// that backs out (Cancel); `actions` sit on the right, the one Enter presses last.
+/// A dialog: `glyph` and `title` on the first line, `body` under them, then its button bar. A
+/// dangerous one shows the warning sign instead of `glyph`. `antagonist` is the button on the left
+/// that backs out (Cancel), the one Esc presses; `protagonists` go forward and sit on the right,
+/// given lead first and drawn lead last: the lead is the one Enter presses.
 pub fn dialog<'a, M: 'a>(
     look: &Look,
     tone: Tone,
     glyph: Icon,
     title: impl IntoFragment<'a>,
     body: impl IntoFragment<'a>,
-    dismiss: Option<Element<'a, M>>,
-    actions: impl IntoIterator<Item = Element<'a, M>>,
+    antagonist: Option<Element<'a, M>>,
+    protagonists: impl IntoIterator<Item = Element<'a, M>>,
 ) -> Element<'a, M> {
-    compose(look, tone, glyph, title, body, None, dismiss, actions)
+    compose(look, tone, glyph, title, body, None, antagonist, protagonists)
 }
 
 /// A dialog that asks for something to be typed: `dialog` in the `Normal` tone with `control` (a
 /// labelled field) 16 under the body and 32 above the buttons. A prompt never destroys anything;
-/// its action uses what was typed. The app owns the field's keys, so it sends the action's message
-/// on Enter in the field too: Enter does what the action does.
+/// its lead protagonist uses what was typed. The app owns the field's keys, so it sends the lead
+/// protagonist's message on Enter in the field too: Enter does what the lead does.
 pub fn prompt<'a, M: 'a>(
     look: &Look,
     glyph: Icon,
     title: impl IntoFragment<'a>,
     body: impl IntoFragment<'a>,
     control: impl Into<Element<'a, M>>,
-    dismiss: Option<Element<'a, M>>,
-    actions: impl IntoIterator<Item = Element<'a, M>>,
+    antagonist: Option<Element<'a, M>>,
+    protagonists: impl IntoIterator<Item = Element<'a, M>>,
 ) -> Element<'a, M> {
     compose(
         look,
@@ -87,8 +88,8 @@ pub fn prompt<'a, M: 'a>(
         title,
         body,
         Some(control.into()),
-        dismiss,
-        actions,
+        antagonist,
+        protagonists,
     )
 }
 
@@ -105,8 +106,8 @@ fn compose<'a, M: 'a>(
     title: impl IntoFragment<'a>,
     body: impl IntoFragment<'a>,
     control: Option<Element<'a, M>>,
-    dismiss: Option<Element<'a, M>>,
-    actions: impl IntoIterator<Item = Element<'a, M>>,
+    antagonist: Option<Element<'a, M>>,
+    protagonists: impl IntoIterator<Item = Element<'a, M>>,
 ) -> Element<'a, M> {
     let variant = [tone.name(), "", ""];
     let c = look.colors;
@@ -119,10 +120,12 @@ fn compose<'a, M: 'a>(
         ),
     };
     let mut buttons = row(look, Space::S8).center();
-    if let Some(dismiss) = dismiss {
-        buttons = buttons.push(dismiss);
+    if let Some(antagonist) = antagonist {
+        buttons = buttons.push(antagonist);
     }
-    buttons = buttons.push(fill()).extend(actions);
+    let mut protagonists: Vec<_> = protagonists.into_iter().collect();
+    protagonists.reverse();
+    buttons = buttons.push(fill()).extend(protagonists);
     let mut content = stack(look, Gap::NONE)
         .push(
             row(look, Space::S12)

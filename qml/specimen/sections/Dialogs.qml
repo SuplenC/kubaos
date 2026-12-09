@@ -20,20 +20,20 @@ K.Section {
                 icon: "power_settings_new"
                 title: "Restart now?"
                 body: "Everything open closes. I'll be back in a few seconds."
-                dismiss: K.Button {
+                antagonist: K.Button {
                     text: "Cancel"
                     kind: "Text"
                 }
-                actions: [
-                    K.Button {
-                        text: "Shut down"
-                        kind: "Tonal"
-                        icon: "power_settings_new"
-                    },
+                protagonists: [
                     K.Button {
                         text: "Restart"
                         icon: "restart_alt"
                         focused: true
+                    },
+                    K.Button {
+                        text: "Shut down"
+                        kind: "Tonal"
+                        icon: "power_settings_new"
                     }
                 ]
             }
@@ -49,12 +49,12 @@ K.Section {
                 icon: "warning"
                 title: "Last chance"
                 body: "Everything on Samsung SSD 990 PRO (nvme0n1, 2 TB) gets erased. There's no undo."
-                dismiss: K.Button {
+                antagonist: K.Button {
                     text: "Cancel"
                     kind: "Text"
                     focused: true
                 }
-                actions: [
+                protagonists: [
                     K.Button {
                         text: "Erase and install"
                         kind: "Danger"
@@ -73,11 +73,11 @@ K.Section {
                 icon: "admin_panel_settings"
                 title: "Authentication required"
                 body: "Installing btop needs your password."
-                dismiss: K.Button {
+                antagonist: K.Button {
                     text: "Cancel"
                     kind: "Text"
                 }
-                actions: [
+                protagonists: [
                     K.Button {
                         text: "Authenticate"
                     }

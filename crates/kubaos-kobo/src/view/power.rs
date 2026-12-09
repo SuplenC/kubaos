@@ -97,7 +97,7 @@ pub(super) fn power_menu<'a>(app: &'a App, look: &Look) -> El<'a> {
     let copy = power_copy(app);
     let busy = copy.status.is_some();
     let tone = if copy.danger { Tone::Danger } else { Tone::Normal };
-    let (dismiss, actions): (Option<El>, Vec<El>) = match copy.status {
+    let (antagonist, protagonists): (Option<El>, Vec<El>) = match copy.status {
         Some(status) => (
             None,
             vec![
@@ -122,17 +122,17 @@ pub(super) fn power_menu<'a>(app: &'a App, look: &Look) -> El<'a> {
                     .view(look),
             ),
             vec![
-                button(copy.restart)
-                    .kind(Kind::Tonal)
-                    .icon(Icon::RestartAlt)
-                    .on_press(Message::Click(F::PowerRestart))
-                    .focused(app.is_focused(F::PowerRestart))
-                    .view(look),
                 button(copy.off)
                     .kind(if copy.danger { Kind::Danger } else { Kind::Filled })
                     .icon(Icon::PowerSettingsNew)
                     .on_press(Message::Click(F::PowerOff))
                     .focused(app.is_focused(F::PowerOff))
+                    .view(look),
+                button(copy.restart)
+                    .kind(Kind::Tonal)
+                    .icon(Icon::RestartAlt)
+                    .on_press(Message::Click(F::PowerRestart))
+                    .focused(app.is_focused(F::PowerRestart))
                     .view(look),
             ],
         ),
@@ -143,8 +143,8 @@ pub(super) fn power_menu<'a>(app: &'a App, look: &Look) -> El<'a> {
         Icon::PowerSettingsNew,
         copy.title,
         copy.body,
-        dismiss,
-        actions,
+        antagonist,
+        protagonists,
     );
     let mut area = widget::mouse_area(scrim(look, widget::opaque(menu)));
     if !busy {

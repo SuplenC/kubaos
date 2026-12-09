@@ -63,12 +63,12 @@ Scope {
                     return root.forWho || root.who === "" ? message : `${message}\nAs ${root.who}`;
                 }
                 onDismissed: root.flow?.cancelAuthenticationRequest()
-                dismiss: K.Button {
+                antagonist: K.Button {
                     text: "Cancel"
                     kind: "Text"
                     onActivated: root.flow?.cancelAuthenticationRequest()
                 }
-                actions: [
+                protagonists: [
                     K.Button {
                         text: "Authenticate"
                         enabled: root.flow?.isResponseRequired ?? false
