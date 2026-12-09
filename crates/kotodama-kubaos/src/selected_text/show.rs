@@ -215,19 +215,21 @@ impl Checks {
     /// answers with nothing.
     pub fn check(&self, id: u64, candidate: Candidate) -> Option<u64> {
         let mut waiting = self.shared.lock();
-        if let Some(since) = waiting.looking_since
-            && !waiting.told
-            && since.elapsed() >= STUCK
-        {
-            waiting.told = true;
-            kotodama_extension::log!(
-                "a look at the disk for \"Show in Files\" hasn't returned for {} s: the disk isn't answering, and the newest path waits for it",
-                since.elapsed().as_secs()
-            );
-        }
+        let stuck = waiting
+            .looking_since
+            .map(|since| since.elapsed())
+            .filter(|stuck| !waiting.told && *stuck >= STUCK);
+        waiting.told |= stuck.is_some();
         let replaced = waiting.next.replace((id, candidate)).map(|(id, _)| id);
         drop(waiting);
         self.shared.wake.notify_one();
+        // Logged after the lock is let go, so a slow log never holds up the thread's next look.
+        if let Some(stuck) = stuck {
+            kotodama_extension::log!(
+                "a look at the disk for \"Show in Files\" hasn't returned for {} s: the disk isn't answering, and the newest path waits for it",
+                stuck.as_secs()
+            );
+        }
         replaced
     }
 }
