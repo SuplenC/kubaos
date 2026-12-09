@@ -239,7 +239,8 @@ export function dialog(options: DialogOptions): Dialog {
     scroller.scrollTo({ top: to, behavior: reduced ? "instant" : "smooth" });
   }
 
-  probe(surface, { role: "component", name: "Dialog", variant: variant(options.tone ?? "Normal"), fixed: { width: true, height: false } });
+  // The app's tile is wider than the symbol, so a dialog with one is told apart from one without.
+  probe(surface, { role: "component", name: "Dialog", variant: variant(options.tone ?? "Normal", options.caller && "app"), fixed: { width: true, height: false } });
   return result;
 }
 
@@ -252,11 +253,15 @@ function signOf(options: DialogOptions): Sign {
   return { name: icon, color: role };
 }
 
-/** The app's small tile, its icon or its initial, with the dialog's sign on its corner. */
+/**
+ * The app's small tile, its icon or its initial, with the dialog's sign on its corner, in a slot as
+ * wide as the tile and as tall as the title's line, so the title's row lines up on that line.
+ */
 function appTile(caller: Caller, sign: Sign): HTMLElement {
-  const tile = signedTile({ tile: { name: caller.name, size: "Sm", ...(caller.picture ? { picture: caller.picture } : {}) }, sign, label: caller.name });
-  tile.classList.add("k-dialog-app");
-  return tile;
+  const slot = document.createElement("span");
+  slot.className = "k-dialog-app";
+  slot.append(signedTile({ tile: { name: caller.name, size: "Sm", ...(caller.picture ? { picture: caller.picture } : {}) }, sign, label: caller.name }));
+  return slot;
 }
 
 /**

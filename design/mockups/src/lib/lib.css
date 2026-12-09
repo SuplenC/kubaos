@@ -3763,12 +3763,20 @@
   align-self: stretch;
 }
 
-/* The app's tile in the symbol's place, centred on the title's first line and past it evenly above
-   and below, an odd device pixel below, so the title's line keeps its height. */
+/* The app's tile in the symbol's place: a slot the title's line tall, the tile centred on it and
+   past it evenly above and below, an odd device pixel below, so the title's line keeps its height. */
 .k-dialog-app {
-  --past: round(down, calc((var(--size-control_sm) - var(--type-heading-line)) / 2), 1px);
-  margin-top: calc(-1 * var(--past));
-  margin-bottom: calc(var(--past) + var(--type-heading-line) - var(--size-control_sm));
+  display: block;
+  flex: none;
+  position: relative;
+  width: var(--size-control_sm);
+  height: var(--type-heading-line);
+}
+
+.k-dialog-app > .k-badged {
+  position: absolute;
+  left: 0;
+  top: calc(-1 * round(down, calc((var(--size-control_sm) - var(--type-heading-line)) / 2), 1px));
 }
 
 /* The middle, `space.s12` under the title (a gap of the column's), its scroller faded at an edge

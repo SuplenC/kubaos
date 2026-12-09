@@ -50,11 +50,6 @@ function signed(sign: Sign = SIGNS[0]!.sign, picture = true): HTMLElement {
   return signedTile({ tile: { name: "Steam", size: "Sm", ...(picture ? { picture: steam } : {}) }, sign, label: "Steam" });
 }
 
-/** Each sign on Steam's tile and on an initial's, side by side `space.s16` apart. */
-function signs(): HTMLElement {
-  return row("s16", "centre", ...SIGNS.map(({ sign }) => signed(sign)), ...SIGNS.map(({ sign }) => signed(sign, false)));
-}
-
 /** Every count at `size`, side by side `space.s16` apart: each box its own width. */
 function counts(size: BadgedSize): HTMLElement {
   return row("s16", "centre", ...COUNTS.map(({ options }) => badgedIcon({ name: "notifications", size, ...options })));
@@ -67,7 +62,7 @@ export default page({
   lede: "A symbol or an app's tile with a badge on its top right corner: how many wait, a dot, or a sign.",
   code: { qml: "BadgedIcon", unbuilt: "Rust: not built yet" },
   stage: {
-    live: () => within("100%", filling(flow("s32", bar(), counts("s16"), counts("s20"), counts("s24"), signs()))),
+    live: () => within("100%", filling(flow("s32", bar(), counts("s16"), counts("s20"), counts("s24")))),
     hint: "a mark: nothing to press",
     daylight: true,
   },
