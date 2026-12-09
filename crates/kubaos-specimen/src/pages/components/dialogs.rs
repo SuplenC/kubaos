@@ -45,15 +45,15 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
         "Everything open closes. I'll be back in a few seconds.",
         Some(button("Cancel").kind(Kind::Text).on_press(Message::Sample).view(look)),
         [
-            button("Shut down")
-                .kind(Kind::Tonal)
-                .icon(Icon::PowerSettingsNew)
-                .on_press(Message::Sample)
-                .view(look),
             button("Restart")
                 .icon(Icon::RestartAlt)
                 .on_press(Message::Sample)
                 .focused(true)
+                .view(look),
+            button("Shut down")
+                .kind(Kind::Tonal)
+                .icon(Icon::PowerSettingsNew)
+                .on_press(Message::Sample)
                 .view(look),
         ],
     );

@@ -740,20 +740,20 @@ export function gallery(options: GalleryOptions = {}): HTMLElement {
       stepper.append(cell);
     }
     const actions = buttonBar({
-      dismiss: "Cancel",
-      actions: [...(S.view === "lock" ? [{ label: S.awake ? "Rest" : "Wake", kind: "Text" as const }, { label: "Clock", kind: "Text" as const, icon: "schedule" }] : []), { label: "Apply", kind: "Filled" }],
+      antagonists: [{ label: "Cancel" }],
+      protagonists: [{ label: "Apply", kind: "Filled" }, ...(S.view === "lock" ? [{ label: "Clock", kind: "Text" as const, icon: "schedule" }, { label: S.awake ? "Rest" : "Wake", kind: "Text" as const }] : [])],
       size: "Sm",
     });
-    tipOn(actions.dismiss!, "Cancel", "Esc");
-    actions.dismiss!.addEventListener("click", (event) => (event.stopPropagation(), void cancel()));
-    const apply = actions.actions.at(-1)!;
+    tipOn(actions.antagonists[0]!, "Cancel", "Esc");
+    actions.antagonists[0]!.addEventListener("click", (event) => (event.stopPropagation(), void cancel()));
+    const apply = actions.protagonists[0]!;
     tipOn(apply, "Apply", "↵");
     apply.addEventListener("click", (event) => (event.stopPropagation(), void applyIt()));
     if (S.view === "lock") {
-      const waker = actions.actions[0]!;
+      const waker = actions.protagonists[2]!;
       tipOn(waker, S.awake ? "Rest" : "Wake", "W");
       waker.addEventListener("click", (event) => (event.stopPropagation(), void wake(!S.awake)));
-      const clock = actions.actions[1]!;
+      const clock = actions.protagonists[1]!;
       tipOn(clock, "Clock", "E");
       clock.addEventListener("click", (event) => (event.stopPropagation(), void editor?.enter()));
     }

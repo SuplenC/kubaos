@@ -61,9 +61,9 @@ function prompt(options: PromptOptions) {
     title: "Authentication required",
     body: forWho ? (options.message ?? MESSAGE) : `${options.message ?? MESSAGE}\nAs ${WHO}`,
     asks: labelled(forWho ? `${asked} for ${WHO}` : asked, password, note),
-    dismiss: "Cancel",
+    antagonists: [{ label: "Cancel" }],
     // PAM asks for nothing while it checks or while the key waits for a finger or a touch.
-    actions: [{ label: "Authenticate", ...(moment === "checking" || cue ? { disabled: true } : {}) }],
+    protagonists: [{ label: "Authenticate", ...(moment === "checking" || cue ? { disabled: true } : {}) }],
     landed: options.landed ?? true,
   });
 }

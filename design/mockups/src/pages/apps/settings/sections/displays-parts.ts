@@ -506,7 +506,7 @@ function keepDialog(v: DisplaysValues, asking: Asking, frame: HTMLElement): HTML
   let done = false;
   const over = dialogOver(
     frame,
-    { icon: "desktop_windows", title: words.title, body: words.body, asks: captioned, dismiss: "Go back", actions: [{ label: "Keep", icon: "check" }] },
+    { icon: "desktop_windows", title: words.title, body: words.body, asks: captioned, antagonists: [{ label: "Go back" }], protagonists: [{ label: "Keep", icon: "check" }] },
     (label) => {
       done = true;
       const keep = label === "Keep";

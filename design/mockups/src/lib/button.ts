@@ -13,7 +13,9 @@
 //
 // A quiet kind can wear the sharing colour instead of the accent (`colour: "sharing"`): the same
 // kind, the same weight and states, in the sharing roles and lighting in violet, for the controls
-// that share something off the machine (the share picker's).
+// that share something off the machine (the share picker's). A Text button can wear the error
+// instead (`colour: "error"`), the same weight and states in the error roles, lighting in red: the
+// antagonist of a button bar that destroys something (Delete).
 
 import { type Pinned, pin } from "./control.ts";
 import { focusRing, type Tone, toneColour } from "./focus.ts";
@@ -113,8 +115,8 @@ export const COLOURS: Record<Kind, Colours> = {
   Warning: burning("burn_warning"),
 };
 
-/** The colours a kind wears: the accent's, or the sharing violet's. */
-export type ButtonColour = "accent" | "sharing";
+/** The colours a kind wears: the accent's, the sharing violet's, or the error's red. */
+export type ButtonColour = "accent" | "sharing" | "error";
 
 /** The kinds that can wear the sharing colour, and their colours in it, by the accent kinds' recipes. */
 export const SHARING_COLOURS: Partial<Record<Kind, Colours>> = {
@@ -142,17 +144,32 @@ export const SHARING_COLOURS: Partial<Record<Kind, Colours>> = {
   },
 };
 
-/** `kind`'s colours in `colour`; a kind with no sharing colours can't be asked for one. */
+/** The kinds that can wear the error, and their colours in it: a Text button that destroys something. */
+export const ERROR_COLOURS: Partial<Record<Kind, Colours>> = {
+  Text: {
+    fill: null,
+    fillLit: null,
+    fillOff: null,
+    fillPressed: null,
+    label: "error_rest",
+    labelLit: "error_lit",
+    labelOff: "error_rest",
+    line: "error",
+    lineOff: "error_glass",
+  },
+};
+
+/** `kind`'s colours in `colour`; a kind with no colours in it can't be asked for one. */
 export function coloursOf(kind: Kind, colour: ButtonColour = "accent"): Colours {
   if (colour === "accent") return COLOURS[kind];
-  const colours = SHARING_COLOURS[kind];
-  if (!colours) throw new Error(`a ${kind} button has no sharing colour`);
+  const colours = (colour === "sharing" ? SHARING_COLOURS : ERROR_COLOURS)[kind];
+  if (!colours) throw new Error(`a ${kind} button has no ${colour} colour`);
   return colours;
 }
 
 /** The tone `kind` lights in when it wears `colour`. */
 export function toneOf(kind: Kind, colour: ButtonColour = "accent"): Tone {
-  return colour === "sharing" ? "sharing" : TONES[kind];
+  return colour === "accent" ? TONES[kind] : colour;
 }
 
 /** A burning kind's colours: signs off, its fill stays lit, since a fill isn't a light, and its line is glass. */
@@ -221,7 +238,7 @@ export interface ButtonOptions {
   readonly hold?: () => void;
   /** A held button drawn this far through its hold, 0 to 1: a sample's. */
   readonly held?: number;
-  /** The accent's colours, or, for Tonal and Text, the sharing violet's. */
+  /** The accent's colours, or, for Tonal and Text, the sharing violet's, or, for Text, the error's. */
   readonly colour?: ButtonColour;
 }
 
@@ -238,8 +255,11 @@ const HOLD_FILL: Record<Kind, { readonly fill: string; readonly label: string }>
   Warning: { fill: "burn_warning_line", label: "on_burn_warning" },
 };
 
-/** What a sharing button fills with as it is held: the violet, as the quiet kinds fill with the accent. */
-const SHARING_HOLD = { fill: "sharing", label: "on_sharing" } as const;
+/** What a sharing or an error button fills with as it is held: its tone, as the quiet kinds fill with the accent. */
+const COLOUR_HOLD = {
+  sharing: { fill: "sharing", label: "on_sharing" },
+  error: { fill: "error", label: "on_error" },
+} as const;
 
 /** A symbol in a box as wide as itself and as tall as the label's line beside it. */
 export function iconInLine(name: string, style: TypeStyle, color: string): HTMLElement {
@@ -329,7 +349,7 @@ export function button(options: ButtonOptions): HTMLButtonElement {
     const fill = document.createElement("span");
     fill.className = "k-button-hold";
     fill.setAttribute("aria-hidden", "true");
-    const holding = colour === "sharing" ? SHARING_HOLD : HOLD_FILL[kind];
+    const holding = colour === "accent" ? HOLD_FILL[kind] : COLOUR_HOLD[colour];
     fill.style.setProperty("--hold-fill", role(holding.fill));
     fill.style.setProperty("--shown", role(holding.label));
     const copy = content.cloneNode(true) as HTMLElement;

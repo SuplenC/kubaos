@@ -1429,10 +1429,10 @@ export function clockEditor(host: EditorHost): Editor {
     }
     const rule = document.createElement("span");
     rule.className = "gl-bar-rule";
-    const actions = buttonBar({ dismiss: "Cancel", actions: [{ label: "Done", kind: "Filled" }], size: "Sm" });
-    host.tipOn(actions.dismiss!, "Cancel", "Esc");
-    actions.dismiss!.addEventListener("click", (event) => (event.stopPropagation(), void leave(false)));
-    const done = actions.actions[0]!;
+    const actions = buttonBar({ antagonists: [{ label: "Cancel" }], protagonists: [{ label: "Done", kind: "Filled" }], size: "Sm" });
+    host.tipOn(actions.antagonists[0]!, "Cancel", "Esc");
+    actions.antagonists[0]!.addEventListener("click", (event) => (event.stopPropagation(), void leave(false)));
+    const done = actions.protagonists[0]!;
     host.tipOn(done, "Done", "↵");
     done.addEventListener("click", (event) => (event.stopPropagation(), void leave(true)));
     return [title, stepper, rule, actions.element];

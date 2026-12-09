@@ -35,7 +35,7 @@ function withActions(): CardOptions {
   return {
     header: { glyph: "hard_drive", title: shown(TITLE), subtitle: "2 TB · NVMe · 3 partitions" },
     body: [wrapped(shown(BODY), "body", "on_surface")],
-    actions: buttonBar({ actions: [{ label: "Pick another disk", kind: "Tonal" }] }).element,
+    actions: buttonBar({ protagonists: [{ label: "Pick another disk", kind: "Tonal" }] }).element,
   };
 }
 

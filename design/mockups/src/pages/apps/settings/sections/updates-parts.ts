@@ -213,8 +213,8 @@ export interface UpdateActions {
 
 /** The card's button bar: small, as every control on a Settings page is. */
 function bar(label: string, icon: string, act: () => void, kind?: "Tonal"): HTMLElement {
-  const made = buttonBar({ actions: [{ label, icon, ...(kind ? { kind } : {}) }], size: "Sm" });
-  made.actions[0]!.addEventListener("click", act);
+  const made = buttonBar({ protagonists: [{ label, icon, ...(kind ? { kind } : {}) }], size: "Sm" });
+  made.protagonists[0]!.addEventListener("click", act);
   return made.element;
 }
 
@@ -243,7 +243,7 @@ function checking(values: UpdateValues): HTMLElement {
         { label: "Channel", value: CHANNELS[values.channel]! },
       ]),
     ],
-    actions: buttonBar({ actions: [{ label: "Check now", icon: "manage_search", kind: "Tonal", disabled: true }], size: "Sm" }).element,
+    actions: buttonBar({ protagonists: [{ label: "Check now", icon: "manage_search", kind: "Tonal", disabled: true }], size: "Sm" }).element,
   });
 }
 
@@ -355,15 +355,15 @@ export function channelQuestion(channel: number, version: string): DialogOptions
         icon: "git_branch",
         title: "Follow edge?",
         body: "Each update then takes main as it lands, checked against KubaOS's keys: new things first, and the bugs with them. Nothing changes until the next update.",
-        dismiss: "Cancel",
-        actions: [{ label: "Follow edge", icon: "git_branch" }],
+        antagonists: [{ label: "Cancel" }],
+        protagonists: [{ label: "Follow edge", icon: "git_branch" }],
       }
     : {
         icon: "key",
         title: "Back to stable?",
         body: `Each update then takes signed releases only. Until one is newer than ${releaseName(version)}, updates bring packages alone.`,
-        dismiss: "Cancel",
-        actions: [{ label: "Follow stable", icon: "key" }],
+        antagonists: [{ label: "Cancel" }],
+        protagonists: [{ label: "Follow stable", icon: "key" }],
       };
 }
 
@@ -373,7 +373,7 @@ export function rollBackQuestion(version: string): DialogOptions {
     icon: "history",
     title: `Roll back to ${releaseName(version)}?`,
     body: "KubaOS's release, your flake.lock and your Suites' tools go back to where this update found them. What the migrations changed stays.",
-    dismiss: "Cancel",
-    actions: [{ label: "Roll back", icon: "history" }],
+    antagonists: [{ label: "Cancel" }],
+    protagonists: [{ label: "Roll back", icon: "history" }],
   };
 }

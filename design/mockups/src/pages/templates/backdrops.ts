@@ -50,8 +50,8 @@ export function polkit(moment: Moment = "rest"): HTMLElement {
     title: "Authentication required",
     body: "Installing btop needs your password.",
     asks: labelled("Password for Kuba", password, moment === "error" ? { note: "That didn't work. Fat fingers? Try again.", invalid: true } : {}),
-    dismiss: "Cancel",
-    actions: [{ label: "Authenticate", ...(moment === "loading" ? { disabled: true } : {}) }],
+    antagonists: [{ label: "Cancel" }],
+    protagonists: [{ label: "Authenticate", ...(moment === "loading" ? { disabled: true } : {}) }],
     landed: true,
   });
   const { screen } = desk(SAMPLE.width, SAMPLE.height);

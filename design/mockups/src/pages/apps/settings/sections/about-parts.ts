@@ -433,8 +433,8 @@ function renameOptions(asks: HTMLElement, ok: boolean): DialogOptions {
     title: "Rename this machine",
     body: "Its name on the network, in the terminal's prompt, and to your phone.",
     asks,
-    dismiss: "Cancel",
-    actions: [{ label: "Rename", icon: "check", disabled: !ok }],
+    antagonists: [{ label: "Cancel" }],
+    protagonists: [{ label: "Rename", icon: "check", disabled: !ok }],
   };
 }
 
@@ -469,7 +469,7 @@ export function renameDialog(frame: HTMLElement, from: string, renamed: (name: s
 
 /** The banner a rename leaves on About until the restart. */
 export function restartBanner(was: string, restart: () => void): HTMLElement {
-  const bar = buttonBar({ actions: [{ label: "Restart", icon: "restart_alt" }], size: "Sm" });
-  bar.actions[0]!.addEventListener("click", restart);
+  const bar = buttonBar({ protagonists: [{ label: "Restart", icon: "restart_alt" }], size: "Sm" });
+  bar.protagonists[0]!.addEventListener("click", restart);
   return banner({ tone: "Info", icon: "restart_alt", title: "Restart to finish", body: `Apps that are open still know this machine as ${was}.`, actions: bar.element });
 }

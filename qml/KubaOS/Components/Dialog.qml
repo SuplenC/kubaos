@@ -4,18 +4,19 @@ import KubaOS.Components as K
 
 // A question over a dimmed screen: `kubaos-ui`'s `dialog::dialog`. One width, 32 inside, the
 // surface radius, the dialog shadow. A 24 icon and a `headline` title, the `body` 12 under them,
-// the buttons 32 under that: the dismiss button (Cancel) on the left, the actions on the right,
-// the one Enter presses last. A `Danger` dialog shows the warning sign and the error colour.
+// its button bar 32 under that: the antagonist (Cancel) on the left, the protagonists on the
+// right, the lead last, the one Enter presses. A `Danger` dialog shows the warning sign and the
+// error colour.
 // Children are what it asks for (a labelled field), 16 under the body: `kubaos-ui`'s
 // `dialog::prompt`.
 //
 // Opening it (making it visible, or loading it visible) moves focus into it, onto `initialFocus`;
 // closing it puts focus back where it was. Tab and Shift+Tab go round what it asks for and its
-// buttons, and never leave it. Esc dismisses it, as its dismiss button does.
+// buttons, and never leave it. Esc dismisses it, as its antagonist does.
 FocusScope {
     id: root
 
-    // Esc, or the dismiss button: back out.
+    // Esc, or the antagonist: back out.
     signal dismissed
 
     // `Normal` or `Danger`.
@@ -23,15 +24,17 @@ FocusScope {
     property string icon: "info"
     property string title
     property string body
-    // The button on the left that backs out, or none.
-    property Item dismiss: null
-    // The buttons on the right, the one Enter presses last.
-    property list<Item> actions
+    // The button on the left that backs out, the one Esc presses, or none.
+    property Item antagonist: null
+    // The buttons on the right that go forward, lead first: drawn lead last, the one Enter presses.
+    property list<Item> protagonists
+    // The protagonists in the order they are drawn, the lead last.
+    readonly property var drawnProtagonists: [...root.protagonists].reverse()
     // What it asks for, between the body and the buttons, or nothing.
     default property alias content: asked.data
     // What the keyboard starts on, unless set: the first control of what it asks for (a prompt's
-    // field), else the last action.
-    property Item initialFocus: root.tabStops(asked)[0] ?? (root.actions.length > 0 ? root.actions[root.actions.length - 1] : root.dismiss)
+    // field), else the lead protagonist.
+    property Item initialFocus: root.tabStops(asked)[0] ?? (root.protagonists.length > 0 ? root.protagonists[0] : root.antagonist)
     // What had the keyboard before it opened, given back when it closes.
     property Item returnFocus: null
     // Whether opening it takes the keyboard. Off only for a picture of a dialog, as in the
@@ -85,7 +88,7 @@ FocusScope {
     // Moves the keyboard `step` controls along, from what it asks for to the buttons, round from
     // the last to the first and back.
     function cycle(step: int): void {
-        const stops = [...root.tabStops(asked), root.dismiss, ...root.actions].filter(item => item && item.visible && item.enabled);
+        const stops = [...root.tabStops(asked), root.antagonist, ...root.drawnProtagonists].filter(item => item && item.visible && item.enabled);
         if (stops.length === 0)
             return;
         const at = stops.findIndex(item => item.activeFocus);
@@ -110,7 +113,7 @@ FocusScope {
         event.accepted = true;
     }
     Component.onCompleted: {
-        for (const item of [root.dismiss, spacer, ...root.actions]) {
+        for (const item of [root.antagonist, spacer, ...root.drawnProtagonists]) {
             if (item)
                 item.parent = buttons;
         }
@@ -202,6 +205,6 @@ FocusScope {
         }
     }
 
-    // Between the dismiss button and the actions, pushing the actions to the right.
+    // Between the antagonist and the protagonists, pushing the protagonists to the right.
     property Item spacer: K.Fill {}
 }

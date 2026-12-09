@@ -214,8 +214,8 @@ export function forgetQuestion(phone: Phone): DialogOptions {
     tone: "Danger",
     title: `Forget ${phone.name}?`,
     body: `This laptop stops trusting it: no clipboard, files or ringing until ${phone.name} pairs again.`,
-    dismiss: "Cancel",
-    actions: [{ label: "Forget", kind: "Danger", icon: "warning" }],
+    antagonists: [{ label: "Cancel" }],
+    protagonists: [{ label: "Forget", kind: "Danger", icon: "warning" }],
   };
 }
 

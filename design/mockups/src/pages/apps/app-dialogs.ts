@@ -9,7 +9,7 @@
 
 import { backdrop } from "../../lib/backdrop.ts";
 import type { Words } from "../../lib/content.ts";
-import { type Action, type DialogKind, type DialogOptions, dialog } from "../../lib/dialog.ts";
+import { type DialogKind, type DialogOptions, dialog, type Protagonist } from "../../lib/dialog.ts";
 import { field } from "../../lib/field.ts";
 import { within } from "../../lib/layout.ts";
 import { log } from "../../lib/log.ts";
@@ -96,7 +96,7 @@ const NOBODY: Call = { kind: "warning", text: WINE.text };
 function drawn(call: Call, landed: boolean) {
   const mode = MODES[call.kind];
   const entry = call.kind === "entry";
-  const actions: Action[] = [...(call.extra ? [{ label: call.extra, kind: "Tonal" as const }] : []), { label: call.ok ?? "OK" }];
+  const protagonists: Protagonist[] = [{ label: call.ok ?? "OK" }, ...(call.extra ? [{ label: call.extra, kind: "Tonal" as const }] : [])];
   const marked = markupText(call.text) !== call.text;
   const options: DialogOptions = {
     kind: mode.kind,
@@ -108,9 +108,9 @@ function drawn(call: Call, landed: boolean) {
     ...(call.hidden ? { icon: "lock" } : call.icon ? { icon: call.icon } : entry ? { icon: "draw" } : {}),
     ...(entry ? { asks: field({ ...(call.hidden ? { secret: true, icon: "key" } : {}), ...(call.value ? { value: call.value } : {}) }) } : {}),
     ...(call.timeout ? { timeout: call.timeout } : {}),
-    ...(call.kind === "question" || entry ? { dismiss: call.cancel ?? "Cancel" } : {}),
+    ...(call.kind === "question" || entry ? { antagonists: [{ label: call.cancel ?? "Cancel" }] } : {}),
     ...(call.defaultCancel ? { defaultCancel: true } : {}),
-    actions,
+    protagonists,
     landed,
   };
   return dialog(options);
