@@ -71,18 +71,17 @@ fn step_sample<'a>(look: &Look, step: Option<Step>) -> Element<'a, Message> {
     let words = widget::container(centre(look.scale, number_text))
         .width(side)
         .height(side);
-    let sample = match step {
-        Some(step) => raised(look, Raised::new(step, day_fill(step)), Radius::Control, words),
-        None => {
-            let surface = look.colors.surface;
-            words
-                .style(move |_theme| container::Style {
-                    background: Some(Background::Color(surface)),
-                    border: Border::default().rounded(radius(Radius::Control)),
-                    ..container::Style::default()
-                })
-                .into()
-        }
+    let sample = if let Some(step) = step {
+        raised(look, Raised::new(step, day_fill(step)), Radius::Control, words)
+    } else {
+        let surface = look.colors.surface;
+        words
+            .style(move |_theme| container::Style {
+                background: Some(Background::Color(surface)),
+                border: Border::default().rounded(radius(Radius::Control)),
+                ..container::Style::default()
+            })
+            .into()
     };
     probe::component("Raised", ["Step", number, ""], Fixed::BOTH, sample)
 }
