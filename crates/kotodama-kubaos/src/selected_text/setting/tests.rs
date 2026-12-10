@@ -393,3 +393,160 @@ fn this_environment_gives_the_daemons_own_folders() {
         assert_eq!(daemon_dirs(), dirs);
     }
 }
+
+/// `text` with its line `line`, ending included, taken out.
+fn without(text: &str, line: &str) -> String {
+    assert!(text.contains(line), "{text:?} has no {line:?}");
+    text.replacen(line, "", 1)
+}
+
+#[test]
+fn removing_the_limit_takes_out_its_line_and_leaves_every_other_byte() {
+    let texts = [
+        "# Mine.\n[selected_text]\n# Quieter.\nenabled = false  # for now\nfresh_seconds = 10\n\n[extensions.kubaos]\nhide = []\n",
+        "[a]\nx = 1\n\n[selected_text]\nfresh_seconds = 10\n# enabled = false\n\n[b]\n",
+        "[a]\nx = 1\n\n[selected_text]\nfresh_seconds = 10\n# enabled = false\n",
+        "[selected_text]\nfresh_seconds = 10\n\n[extensions.kubaos]\nhide = []\n",
+    ];
+
+    for text in texts {
+        let (_dir, path) = file(text);
+        unset_fresh_seconds(&path).unwrap();
+        assert_eq!(read(&path), without(text, "fresh_seconds = 10\n"));
+    }
+}
+
+#[test]
+fn a_comment_above_the_limit_stays_and_one_on_its_line_goes_with_it() {
+    let above = "[selected_text]\n# my settings\nfresh_seconds = 10\nenabled = false\n";
+    let last = "[selected_text]\nenabled = false\n# my limit\n  fresh_seconds = 10  # short\n\n[b]\n";
+    let dotted = "# mine\nselected_text.fresh_seconds = 5\nother = 1\n";
+
+    for (text, line) in [
+        (above, "fresh_seconds = 10\n"),
+        (last, "  fresh_seconds = 10  # short\n"),
+        (dotted, "selected_text.fresh_seconds = 5\n"),
+    ] {
+        let (_dir, path) = file(text);
+        unset_fresh_seconds(&path).unwrap();
+        assert_eq!(read(&path), without(text, line));
+    }
+}
+
+#[test]
+fn removing_the_limit_set_in_the_seeded_file_leaves_its_table() {
+    let (_dir, path) = file(SEEDED);
+    set_fresh_seconds(&path, 45).unwrap();
+
+    unset_fresh_seconds(&path).unwrap();
+
+    assert_eq!(read(&path), format!("{SEEDED}\n[selected_text]\n"));
+}
+
+#[test]
+fn removing_the_limit_keeps_the_line_endings_and_the_end_of_the_file() {
+    let crlf = "[selected_text]\r\nfresh_seconds = 10\r\nenabled = false\r\n";
+    let crlf_last = "[selected_text]\r\nenabled = false\r\nfresh_seconds = 10\r\n";
+    let unended = "[selected_text]\nenabled = false\nfresh_seconds = 10";
+    let unended_crlf = "[selected_text]\r\nenabled = false\r\nfresh_seconds = 10";
+
+    for (text, kept) in [
+        (crlf, "[selected_text]\r\nenabled = false\r\n"),
+        (crlf_last, "[selected_text]\r\nenabled = false\r\n"),
+        (unended, "[selected_text]\nenabled = false"),
+        (unended_crlf, "[selected_text]\r\nenabled = false"),
+    ] {
+        let (_dir, path) = file(text);
+        unset_fresh_seconds(&path).unwrap();
+        assert_eq!(read(&path), kept, "from {text:?}");
+    }
+}
+
+#[test]
+fn removing_the_limit_from_an_inline_table_keeps_the_table() {
+    let (_both_dir, both) = file("selected_text = { enabled = true, fresh_seconds = 20 }\n");
+    let (_alone_dir, alone) = file("selected_text = { fresh_seconds = 20 }\nother = 1\n");
+
+    unset_fresh_seconds(&both).unwrap();
+    unset_fresh_seconds(&alone).unwrap();
+
+    assert_eq!(read(&both), "selected_text = { enabled = true }\n");
+    assert_eq!(read(&alone), "selected_text = {}\nother = 1\n");
+}
+
+#[test]
+fn with_no_limit_in_the_file_nothing_is_written() {
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join(FILE);
+    let (_seeded_dir, seeded) = file(SEEDED);
+
+    unset_fresh_seconds(&missing).unwrap();
+    unset_fresh_seconds(&seeded).unwrap();
+
+    assert!(!missing.exists());
+    assert_eq!(read(&seeded), SEEDED);
+}
+
+#[test]
+fn a_limit_in_a_selected_text_that_is_no_table_is_left_as_it_is() {
+    let (_dir, path) = file("selected_text = 3\n");
+
+    let err = unset_fresh_seconds(&path).unwrap_err();
+
+    assert!(matches!(err, SettingError::NotATable), "{err:?}");
+    assert_eq!(read(&path), "selected_text = 3\n");
+}
+
+#[test]
+fn the_merged_limit_names_the_file_that_sets_it_last() {
+    let root = tempfile::tempdir().unwrap();
+    write_all(
+        root.path(),
+        &[
+            ("etc/xdg/kotodama/site.toml", "[selected_text]\nfresh_seconds = 60\n"),
+            (
+                "config/kotodama/home-manager.toml",
+                "[selected_text]\nfresh_seconds = 30\n",
+            ),
+            ("config/kotodama/user.toml", "[selected_text]\nenabled = true\n"),
+        ],
+    );
+
+    let limit = read_merged_limit(&config_dirs(root.path()));
+
+    assert_eq!(
+        limit,
+        Merged::Set {
+            value: 30,
+            file: root.path().join("config/kotodama/home-manager.toml")
+        }
+    );
+}
+
+#[test]
+fn the_merged_limit_is_none_where_no_file_sets_one_the_daemon_takes() {
+    let cases: [&[(&str, &str)]; 4] = [
+        &[],
+        &[("config/kotodama/user.toml", "[selected_text]\nenabled = false\n")],
+        &[("config/kotodama/user.toml", "[selected_text]\nfresh_seconds = 0\n")],
+        &[
+            ("config/kotodama/a.toml", "[selected_text]\nfresh_seconds = 30\n"),
+            ("config/kotodama/b.toml", "selected_text = 1\n"),
+        ],
+    ];
+
+    for files in cases {
+        let root = tempfile::tempdir().unwrap();
+        write_all(root.path(), files);
+        assert_eq!(read_merged_limit(&config_dirs(root.path())), Merged::Unset, "{files:?}");
+    }
+}
+
+#[test]
+fn the_merged_limit_has_no_reading_while_a_file_is_no_toml() {
+    let root = tempfile::tempdir().unwrap();
+    write_all(root.path(), &[("config/kotodama/user.toml", "[selected_text\n")]);
+
+    assert_eq!(read_merged_limit(&config_dirs(root.path())), Merged::Unknown);
+    assert_eq!(read_merged_limit(&[]), Merged::Unknown);
+}

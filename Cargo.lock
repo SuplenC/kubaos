@@ -2059,7 +2059,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 [[package]]
 name = "kotodama-extension"
 version = "1.0.0"
-source = "git+https://github.com/SuplenC/kotodama?rev=3bfd320db27098e799d591742c2d26a864a367d4#3bfd320db27098e799d591742c2d26a864a367d4"
+source = "git+https://github.com/SuplenC/kotodama?rev=207f9a96b12f55db64fb9e4a7ac19a5cbc103503#207f9a96b12f55db64fb9e4a7ac19a5cbc103503"
 dependencies = [
  "kotodama-protocol",
  "libc",
@@ -2102,7 +2102,7 @@ dependencies = [
 [[package]]
 name = "kotodama-protocol"
 version = "1.0.0"
-source = "git+https://github.com/SuplenC/kotodama?rev=3bfd320db27098e799d591742c2d26a864a367d4#3bfd320db27098e799d591742c2d26a864a367d4"
+source = "git+https://github.com/SuplenC/kotodama?rev=207f9a96b12f55db64fb9e4a7ac19a5cbc103503#207f9a96b12f55db64fb9e4a7ac19a5cbc103503"
 dependencies = [
  "base64 0.23.1",
  "itoa",
@@ -2117,7 +2117,7 @@ dependencies = [
 [[package]]
 name = "kotodamad"
 version = "0.1.0"
-source = "git+https://github.com/SuplenC/kotodama?rev=3bfd320db27098e799d591742c2d26a864a367d4#3bfd320db27098e799d591742c2d26a864a367d4"
+source = "git+https://github.com/SuplenC/kotodama?rev=207f9a96b12f55db64fb9e4a7ac19a5cbc103503#207f9a96b12f55db64fb9e4a7ac19a5cbc103503"
 dependencies = [
  "kotodama-extension",
  "kotodama-protocol",

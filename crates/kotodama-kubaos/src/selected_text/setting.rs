@@ -6,11 +6,13 @@
 //! # Owns
 //!
 //! - Reading `enabled` as the Daemon merges it from all its config files, and from the one file.
-//! - Setting either key in place: the user's comments, other keys and tables stay as they are, and
-//!   the file is written through a temporary one and a rename.
+//! - Setting either key in place, and taking `fresh_seconds` out: the user's comments, other keys
+//!   and tables stay as they are, and the file is written through a temporary one and a rename.
 //!
 //! # Not here
 //!
+//! - A limit set in another of the Daemon's config files (home-manager's, `/etc/xdg`'s): taking it
+//!   out of this file leaves that one in force, and no value here means "no limit".
 //! - What the keys do: Kotodama's Daemon. Their defaults as KubaOS ships them:
 //!   `config/kotodama/kubaos.toml`.
 //! - The menu's Items for them: [`crate::selected_text`].
@@ -19,11 +21,13 @@ use std::env;
 use std::ffi::OsString;
 use std::fs;
 use std::io;
-use std::ops::RangeInclusive;
+use std::ops::Range;
+use std::ops::RangeFrom;
 use std::path::Path;
 use std::path::PathBuf;
 
 use kubaos_user_layer::App;
+use toml_edit::Document;
 use toml_edit::DocumentMut;
 use toml_edit::Item;
 use toml_edit::Table;
@@ -35,14 +39,15 @@ pub const FILE: &str = "user.toml";
 const TABLE: &str = "selected_text";
 /// Whether the menu offers the Selected text at all.
 pub const ENABLED: &str = "enabled";
-/// How long after a highlight the menu offers it, in seconds.
+/// How long after a highlight the menu offers it, in seconds; without it, until the next highlight.
 pub const FRESH_SECONDS: &str = "fresh_seconds";
 
 /// Whether the menu offers the Selected text while no file sets `enabled`: Kotodama's default,
 /// which `config/kotodama/kubaos.toml` keeps.
 pub const DEFAULT_ENABLED: bool = true;
-/// What the Daemon takes for `fresh_seconds`; it sets aside any other value as a problem.
-pub const FRESH_SECONDS_RANGE: RangeInclusive<u32> = 1..=3600;
+/// What the Daemon takes for `fresh_seconds`, up to the largest TOML integer; it sets aside any
+/// other value as a problem.
+pub const FRESH_SECONDS_RANGE: RangeFrom<i64> = 1..;
 
 /// Why the file couldn't be read or changed. The messages are what the menu says.
 #[derive(Debug, thiserror::Error)]
@@ -118,30 +123,82 @@ fn daemon_dirs_from(named: Option<OsString>, system: Option<OsString>, config_ho
     dirs
 }
 
-/// Whether the Daemon leaves the Selected text on, reading the `*.toml` files of `dirs` as it
-/// does: folder by folder, each folder's files by name, a later `selected_text` table merged over
-/// an earlier one key by key, anything else replacing it whole. [`DEFAULT_ENABLED`] where no file
-/// sets `enabled` to true or false.
+/// What the Daemon's merged config says of one key of `selected_text`.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Merged<T> {
+    /// No folders, or a file that can't be read or isn't TOML: the Daemon then keeps the config it
+    /// had, which the files no longer say.
+    Unknown,
+    /// No file sets it.
+    Unset,
+    /// The value, and the file the Daemon takes it from.
+    Set { value: T, file: PathBuf },
+}
+
+/// Whether the Daemon leaves the Selected text on, reading the `*.toml` files of `dirs` as
+/// [`read_merged_key`] does. [`DEFAULT_ENABLED`] where no file sets `enabled` to true or false.
 ///
-/// None without folders, and when a file can't be read or isn't TOML: the Daemon then keeps the
-/// config it had, which the files no longer say.
+/// None when the reading is [`Merged::Unknown`].
 pub fn read_merged(dirs: &[PathBuf]) -> Option<bool> {
-    if dirs.is_empty() {
-        return None;
+    match read_merged_key(dirs, ENABLED) {
+        Merged::Unknown => None,
+        Merged::Unset => Some(DEFAULT_ENABLED),
+        Merged::Set { value, .. } => Some(value.as_bool().unwrap_or(DEFAULT_ENABLED)),
     }
-    let mut enabled = None;
+}
+
+/// The limit the Daemon reads from the `*.toml` files of `dirs`, and the file that sets it, as
+/// [`read_merged_key`] reads it; unset where the merged `fresh_seconds` is no whole number from 1,
+/// which the Daemon takes as no limit.
+pub fn read_merged_limit(dirs: &[PathBuf]) -> Merged<i64> {
+    match read_merged_key(dirs, FRESH_SECONDS) {
+        Merged::Unknown => Merged::Unknown,
+        Merged::Unset => Merged::Unset,
+        Merged::Set { value, file } => match value
+            .as_integer()
+            .filter(|seconds| FRESH_SECONDS_RANGE.contains(seconds))
+        {
+            Some(value) => Merged::Set { value, file },
+            None => Merged::Unset,
+        },
+    }
+}
+
+/// The value of `key` in `selected_text` as the Daemon merges the `*.toml` files of `dirs`, and the
+/// file it came from: folder by folder, each folder's files by name, a later `selected_text` table
+/// merged over an earlier one key by key, anything else replacing it whole.
+fn read_merged_key(dirs: &[PathBuf], key: &str) -> Merged<Value> {
+    if dirs.is_empty() {
+        return Merged::Unknown;
+    }
+    let mut merged = Merged::Unset;
     for dir in dirs {
-        for path in config_files(dir).ok()? {
-            let doc: DocumentMut = fs::read_to_string(path).ok()?.parse().ok()?;
+        let Ok(files) = config_files(dir) else {
+            return Merged::Unknown;
+        };
+        for path in files {
+            let Some(doc) = fs::read_to_string(&path)
+                .ok()
+                .and_then(|text| text.parse::<DocumentMut>().ok())
+            else {
+                return Merged::Unknown;
+            };
             if let Some(item) = doc.get(TABLE) {
-                enabled = match item.as_table_like() {
-                    Some(table) => table.get(ENABLED).map(Item::as_bool).or(enabled),
-                    None => None,
+                merged = match item.as_table_like() {
+                    Some(table) => match table.get(key).and_then(Item::as_value) {
+                        Some(value) => Merged::Set {
+                            value: value.clone(),
+                            file: path,
+                        },
+                        None if table.contains_key(key) => Merged::Unset,
+                        None => merged,
+                    },
+                    None => Merged::Unset,
                 };
             }
         }
     }
-    Some(enabled.flatten().unwrap_or(DEFAULT_ENABLED))
+    merged
 }
 
 /// The `*.toml` files in `dir` by name, as the Daemon reads them; none without the folder.
@@ -183,13 +240,78 @@ pub fn set_enabled(path: &Path, on: bool) -> Result<(), SettingError> {
     set(path, ENABLED, Value::from(on))
 }
 
-/// Sets `fresh_seconds` in the file at `path` to `seconds`, as [`set_enabled`] does `enabled`.
+/// Sets `fresh_seconds` in the file at `path` to `seconds`, as [`set_enabled`] does `enabled`;
+/// `seconds` is within [`FRESH_SECONDS_RANGE`].
 ///
 /// # Errors
 ///
 /// As [`set_enabled`].
-pub fn set_fresh_seconds(path: &Path, seconds: u32) -> Result<(), SettingError> {
-    set(path, FRESH_SECONDS, Value::from(i64::from(seconds)))
+pub fn set_fresh_seconds(path: &Path, seconds: i64) -> Result<(), SettingError> {
+    set(path, FRESH_SECONDS, Value::from(seconds))
+}
+
+/// Takes `fresh_seconds` out of the file at `path`, so this file sets no limit. Only the key's
+/// line goes, with a comment at its end; every other byte stays, the table and the comments around
+/// it included, as [`set_enabled`] never takes a table out either. In an inline table the key goes
+/// and the table is laid out again. Nothing is written when the file sets no limit.
+///
+/// # Errors
+///
+/// As [`read_enabled`], when `selected_text` is there and isn't a table, and when the file
+/// can't be written.
+pub fn unset_fresh_seconds(path: &Path) -> Result<(), SettingError> {
+    let text = read(path)?;
+    let doc = Document::parse(text.as_str()).map_err(SettingError::Toml)?;
+    let Some(item) = doc.get(TABLE) else {
+        return Ok(());
+    };
+    let table = item.as_table_like().ok_or(SettingError::NotATable)?;
+    let Some((key, value)) = table.get_key_value(FRESH_SECONDS) else {
+        return Ok(());
+    };
+    let line = key
+        .span()
+        .zip(value.span())
+        .and_then(|(key, value)| line_of(&text, key.start, value.end));
+    let Some(line) = line.filter(|_| !item.is_inline_table()) else {
+        return unset_in_document(path, doc.into_mut());
+    };
+    let mut kept = text;
+    kept.replace_range(line, "");
+    replace(&followed(path), &kept).map_err(SettingError::Write)
+}
+
+/// The bytes of `text` a key from `start` to its value's `end` takes up when it is alone on its
+/// line: from the line's start through its line break, or, on a last line with none, from the line
+/// break before it. None when anything but a dotted path is before the key on its line.
+fn line_of(text: &str, start: usize, end: usize) -> Option<Range<usize>> {
+    let line_start = text[..start].rfind('\n').map_or(0, |at| at + 1);
+    let before = &text[line_start..start];
+    if before.contains(['=', '{', ',', '[']) {
+        return None;
+    }
+    if let Some(at) = text[end..].find('\n') {
+        return Some(line_start..end + at + 1);
+    }
+    let head = &text[..line_start];
+    let line_break = if head.ends_with("\r\n") {
+        2
+    } else {
+        usize::from(head.ends_with('\n'))
+    };
+    Some(line_start - line_break..text.len())
+}
+
+/// Takes `fresh_seconds` out of `doc` where its line can't be cut out alone, as in an inline table,
+/// laid out again then.
+fn unset_in_document(path: &Path, mut doc: DocumentMut) -> Result<(), SettingError> {
+    if let Some(table) = doc.get_mut(TABLE).and_then(Item::as_table_like_mut) {
+        table.remove(FRESH_SECONDS);
+    }
+    if let Some(inline) = doc.get_mut(TABLE).and_then(Item::as_inline_table_mut) {
+        inline.fmt();
+    }
+    save(path, &doc)
 }
 
 fn set(path: &Path, key: &str, value: Value) -> Result<(), SettingError> {
@@ -234,12 +356,16 @@ fn insert_table(doc: &mut DocumentMut) {
 
 /// The file as a document to edit, empty when missing.
 fn document(path: &Path) -> Result<DocumentMut, SettingError> {
-    let text = match fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(err) if err.kind() == io::ErrorKind::NotFound => String::new(),
-        Err(err) => return Err(SettingError::Read(err)),
-    };
-    text.parse().map_err(SettingError::Toml)
+    read(path)?.parse().map_err(SettingError::Toml)
+}
+
+/// The file's text, empty when missing.
+fn read(path: &Path) -> Result<String, SettingError> {
+    match fs::read_to_string(path) {
+        Ok(text) => Ok(text),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(String::new()),
+        Err(err) => Err(SettingError::Read(err)),
+    }
 }
 
 /// Writes `doc` over the file at `path` through a temporary file and a rename, so the Daemon

@@ -6,14 +6,13 @@
 
 # Text you highlight in any window comes first as the menu opens, answered by
 # the Extensions that read it; KubaOS's reads paths ("Show in Files"). The
-# menu reads it only on a plain open within `fresh_seconds` of the highlight,
-# and never keeps it (docs/USING.md, "Highlighted text in the Command menu").
-# "Selected text in the menu off" and "Offer selected text for…" in the menu
-# write these two into user.toml.
+# menu reads it on every plain open until the next highlight, and never keeps
+# it (docs/USING.md, "Highlighted text in the Command menu"). `fresh_seconds`,
+# how long after a highlight it is offered, is left unset: no limit. "Selected
+# text in the menu off" and "Offer selected text for…" in the menu write
+# `enabled` and `fresh_seconds` into user.toml.
 [selected_text]
 enabled = true
-# How long after a highlight it is offered, 1 to 3600 seconds.
-fresh_seconds = 30
 
 [extensions.apps]
 # What starts apps with `Terminal=true`; the app's command follows.

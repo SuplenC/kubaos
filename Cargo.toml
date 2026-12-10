@@ -89,10 +89,10 @@ tempfile = "3"
 # runs under. They aren't on crates.io yet. Bump `rev` with every
 # `nix flake update kotodama`: the harness's `menu_kubaos` check fails while
 # the two differ.
-kotodama-extension = { git = "https://github.com/SuplenC/kotodama", rev = "3bfd320db27098e799d591742c2d26a864a367d4" }
-kotodama-protocol = { git = "https://github.com/SuplenC/kotodama", rev = "3bfd320db27098e799d591742c2d26a864a367d4" }
+kotodama-extension = { git = "https://github.com/SuplenC/kotodama", rev = "207f9a96b12f55db64fb9e4a7ac19a5cbc103503" }
+kotodama-protocol = { git = "https://github.com/SuplenC/kotodama", rev = "207f9a96b12f55db64fb9e4a7ac19a5cbc103503" }
 # The Daemon, for its ranking: the Extension's tests rank its Items as the menu does.
-kotodamad = { git = "https://github.com/SuplenC/kotodama", rev = "3bfd320db27098e799d591742c2d26a864a367d4" }
+kotodamad = { git = "https://github.com/SuplenC/kotodama", rev = "207f9a96b12f55db64fb9e4a7ac19a5cbc103503" }
 
 # The lints of docs/agents/code-quality.md, which every crate takes with
 # `[lints] workspace = true`. `just lint` runs clippy with -D warnings, so
