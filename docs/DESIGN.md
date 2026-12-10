@@ -369,6 +369,7 @@ Each component reports its shared name, its variant (the words below that apply,
 | Name | Variant words | Fixed | Corner |
 |---|---|---|---|
 | `Button` | kind `Filled`, `Tonal`, `Text`, `Danger`, `Success`, `Warning`; size `Sm`, `Md`, `Lg`; `leading-icon`, `trailing-icon` or `disclosure` | height | control |
+| `ButtonBar` | `stacked` | none | none |
 | `IconButton` | kind `Filled`, `Tonal`, `Text`, `Danger`; size `Sm`, `Md`, `Lg` | both | full |
 | `Chip` | kind `Neutral`, `Selected`, `Accent`, `Cold`, `Warning`, `Filled`; `icon`; `removable` | height | control |
 | `IconTile` | size `Sm`, `Md`, `Lg`; `initials` | both | control |
