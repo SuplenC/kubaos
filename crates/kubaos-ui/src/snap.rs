@@ -64,8 +64,9 @@ pub(crate) fn whole<'a, M: 'a>(scale: Scale, content: impl Into<Element<'a, M>>)
 }
 
 /// `content`, a row or another box of children, with its box rounded up to whole device pixels
-/// and each child moved to the nearest one: iced centres a row's children down it by half the
-/// difference in height, which is half a device pixel whenever that is odd.
+/// and each child moved to the nearest one, a tie toward the start: iced centres a row's children
+/// down it by half the difference in height, which is half a device pixel whenever that is odd, and
+/// the odd pixel goes after the child, as [`Scale::centre`] puts it.
 pub fn placed<'a, M: 'a>(scale: Scale, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
     Element::new(Snap {
         content: content.into(),
@@ -147,7 +148,7 @@ impl<M> Widget<M, Theme, Renderer> for Snap<'_, M> {
                 let at = child.bounds().position();
                 child
                     .clone()
-                    .move_to(iced::Point::new(scale.snap(at.x), scale.snap(at.y)))
+                    .move_to(iced::Point::new(scale.centre(2.0 * at.x), scale.centre(2.0 * at.y)))
             })
             .collect();
         let placed = layout::Node::with_children(node.size(), children).move_to(node.bounds().position());
