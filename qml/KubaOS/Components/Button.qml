@@ -42,7 +42,10 @@ K.Pressable {
 
     readonly property var metrics: K.ButtonMetrics.of(root.size)
     readonly property bool boxed: root.kind !== "Text"
-    readonly property real padding: root.boxed ? root.metrics.padding : root.metrics.textPadding
+    // The space at its sides where a button bar sets it in as one box (`ButtonBar.inset`), or 0 for
+    // its size's own.
+    property real barPadding: 0
+    readonly property real padding: root.barPadding > 0 ? root.barPadding : root.boxed ? root.metrics.padding : root.metrics.textPadding
     readonly property var colours: K.ButtonMetrics.colours(root.kind, root.wears)
     readonly property bool lit: root.focused && root.enabled
     readonly property string glow: K.ButtonMetrics.glow(root.kind)
@@ -117,7 +120,9 @@ K.Pressable {
     Loader {
         id: content
 
-        x: root.boxed ? root.padding + K.Look.centre(root.width - root.padding * 2 - content.implicitWidth, root.dpr) : root.padding
+        // Centred where it is held wider than it needs: a box's least width, or the full width of
+        // a stacked button bar.
+        x: root.padding + K.Look.centre(root.width - root.padding * 2 - content.implicitWidth, root.dpr)
         y: (root.metrics.height - root.metrics.label.line) / 2
         sourceComponent: inside
         onLoaded: {

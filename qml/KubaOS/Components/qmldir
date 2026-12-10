@@ -37,6 +37,7 @@ Keycap 1.0 Keycap.qml
 KeyHints 1.0 KeyHints.qml
 Tooltip 1.0 Tooltip.qml
 Button 1.0 Button.qml
+ButtonBar 1.0 ButtonBar.qml
 IconButton 1.0 IconButton.qml
 Field 1.0 Field.qml
 Select 1.0 Select.qml
