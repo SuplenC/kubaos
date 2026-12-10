@@ -10,8 +10,8 @@
 //!
 //! # Not here
 //!
-//! - What the stutter does: the active window's border in `config/hypr/focus.lua`, and the
-//!   power change's flicker in `KubaOS.Components`' `Motion` and `kubaos-ui`'s `motion`. The bell:
+//! - What the stutter does: the active window's border in `config/hypr/focus.lua`, and the power
+//!   change's flicker in `KubaOS.Components`' `Motion` and `kubaos-ui`'s `motion`. The bell:
 //!   `config/quickshell/modules/bar/Bell.qml`.
 
 use std::fs;
