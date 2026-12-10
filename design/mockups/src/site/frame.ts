@@ -153,7 +153,7 @@ function walk(element: Element, at: Walk, into: FrameNode[]): void {
   // Tab) lists its children in the order they are drawn, as a toolkit's column would hold them.
   if (role.role === "layout" && style.flexDirection.endsWith("-reverse")) children.reverse();
   let kept = children;
-  while (kept.length === 1 && kept[0]!.role === "box" && !marked(kept[0]!) && !mid.has(kept[0]!) && same(kept[0]!.bounds, bounds)) kept = kept[0]!.children;
+  while (kept.length === 1 && kept[0]!.role === "box" && !marked(kept[0]!) && !own.has(kept[0]!) && same(kept[0]!.bounds, bounds)) kept = kept[0]!.children;
   // A box whose one child is placed out of the flow over it (a select's surface in its room) is
   // what its layout lays out, so it stays: standing in for that child would leave the layout a gap.
   if (role.role === "box" && !marked(role) && kept.length === 1 && kept[0]!.over !== true && same(kept[0]!.bounds, bounds)) {
@@ -161,7 +161,9 @@ function walk(element: Element, at: Walk, into: FrameNode[]): void {
     return;
   }
   const node: FrameNode = { ...role, role: String(role.role), bounds, children: kept };
-  if (changing) mid.add(node);
+  // A flow's lines are no layout, so it stays a box however its room folds: its children handed to
+  // the layout round it would be held to that one's gap and its edge.
+  if (changing || element.classList.contains("k-flow")) own.add(node);
   into.push((scrollsDown || scroller) && role.role !== "scroll" ? scrolledOf(element, style, node, scroller) : node);
 }
 
@@ -179,8 +181,8 @@ function scrolledOf(element: Element, style: CSSStyleDeclaration, node: FrameNod
   return { role: "scroll", ...(across ? { across: true } : {}), bounds: node.bounds, children: [inner] };
 }
 
-/** Rows caught mid-change, reported as boxes: each stays one, never taken for its parent's room. */
-const mid = new WeakSet<FrameNode>();
+/** Rows caught mid-change and flows, reported as boxes: each stays one, never taken for its parent's room. */
+const own = new WeakSet<FrameNode>();
 
 /** Whether a box says more than that it is a box: what folding it into its child would lose. */
 function marked(node: Record<string, unknown>): boolean {
