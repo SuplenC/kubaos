@@ -26,7 +26,9 @@ use iced::advanced::layout;
 use iced::advanced::renderer;
 use iced::advanced::widget::Tree;
 use iced::advanced::widget::tree;
+use iced::alignment::Horizontal;
 use iced::mouse;
+use iced::widget;
 use iced::widget::canvas;
 use iced::widget::canvas::Path;
 use iced::widget::canvas::Stroke;
@@ -36,6 +38,11 @@ use crate::focus::ContentGlow;
 use crate::focus::Tone;
 use crate::focus::stroke_glow;
 use crate::icon;
+use crate::icon::Icon;
+use crate::icon::icon;
+use crate::layout::Extent;
+use crate::layout::row;
+use crate::layout::stack;
 use crate::look::Look;
 use crate::look::radius;
 use crate::motion::Tween;
@@ -46,6 +53,7 @@ use crate::probe::Fixed;
 use crate::probe::Tag;
 use crate::scale::Scale;
 use crate::tokens;
+use crate::text::text;
 use crate::tokens::Duration;
 use crate::tokens::Easing;
 use crate::tokens::IconSize;
@@ -54,6 +62,8 @@ use crate::tokens::Opacity;
 use crate::tokens::Radius;
 use crate::tokens::Shadow as ShadowToken;
 use crate::tokens::Size;
+use crate::tokens::Space;
+use crate::tokens::Type;
 
 /// A bar filled to `fraction` (0 to 1), the fill glowing in its own colour. The fill follows the
 /// work over [`Duration::Short`] on [`Easing::Linear`], so it moves with the work instead of
@@ -77,6 +87,30 @@ pub fn timed_bar<'a, M: 'a>(look: &Look, fraction: f32) -> Element<'a, M> {
 /// [`timed_bar`] on a danger banner's red: how long the button that erases a disk has been held.
 pub fn danger_timed_bar<'a, M: 'a>(look: &Look, fraction: f32) -> Element<'a, M> {
     drawn(look, fraction, false, Fill::Danger)
+}
+
+/// `bar` under a caption over its end, a symbol and its words (how long is left): the caption's
+/// line is `space.s8` above the bar and as wide as it, and keeps a line's height with nothing on
+/// it, so the bar never moves as the caption comes and goes.
+pub fn captioned<'a, M: 'a>(
+    look: &Look,
+    bar: impl Into<Element<'a, M>>,
+    caption: Option<(Icon, String)>,
+) -> Element<'a, M> {
+    let muted = look.colors.on_surface_variant;
+    let line: Element<'a, M> = if let Some((glyph, words)) = caption {
+        row(look, Space::S8)
+            .center()
+            .push(icon(look, glyph, Type::Small.icon(), muted))
+            .push(text(words, Type::Small, muted))
+            .into()
+    } else {
+        widget::Space::new()
+            .height(Length::Fixed(f32::from(Type::Small.line())))
+            .into()
+    };
+    let line = widget::container(line).width(Length::Fill).align_x(Horizontal::Right);
+    stack(look, Space::S8).width(Extent::Fill).push(line).push(bar).into()
 }
 
 /// What a bar's fill says.

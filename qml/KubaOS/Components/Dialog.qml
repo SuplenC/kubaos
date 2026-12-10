@@ -27,6 +27,8 @@ FocusScope {
 
     // Esc, with no antagonist to press.
     signal dismissed
+    // It ran out of time (`timeout`): it closes as on Esc, with neither answer.
+    signal timedOut
 
     // `Normal` or `Danger`.
     property string tone: "Normal"
@@ -46,6 +48,15 @@ FocusScope {
     property var lists: []
     // What it asks for, between the body and the buttons: a labelled field.
     default property alias content: asked.data
+    // How many seconds until it answers itself, 0 for never: a timed bar under what it asks for,
+    // emptying as they run out, its caption counting them.
+    property real timeout: 0
+    // The seconds it has left.
+    property real remaining: root.timeout
+    // Whether it still waits for its answer: its scrim's `open`.
+    property bool asking: true
+    // Whether its time runs. Off for a picture of it.
+    property bool counting: root.timeout > 0 && root.visible && root.asking
     // Its buttons: a `ButtonBar`, which the dialog sets in as one box, in its tone.
     property Item bar: null
     // Lands the keyboard on the lead antagonist, so Enter backs out.
@@ -169,6 +180,33 @@ FocusScope {
             root.bar.back();
         else
             root.dismissed();
+    }
+
+    onCountingChanged: {
+        if (root.counting)
+            root.remaining = root.timeout;
+    }
+
+    // HAZARD: timed by the clock and woken only as often as the bar's fill moves a device pixel.
+    // An animation would draw every frame for as long as the dialog waits.
+    Timer {
+        id: clock
+
+        property real opened: 0
+
+        // The bar's pixels, no more often than a frame and often enough for the caption's seconds.
+        // design-allow(duration): how often the clock is read, not a motion.
+        interval: Math.max(16, Math.min(100, root.timeout * 1000 / Math.max(1, column.width * root.dpr)))
+        repeat: true
+        running: root.counting
+        onRunningChanged: clock.opened = Date.now()
+        onTriggered: {
+            root.remaining = Math.max(0, root.timeout - (Date.now() - clock.opened) / 1000);
+            if (root.remaining > 0)
+                return;
+            clock.stop();
+            root.timedOut();
+        }
     }
 
     onVisibleChanged: root.visible ? root.takeFocus() : root.giveFocusBack()
@@ -524,6 +562,19 @@ FocusScope {
                             id: asked
 
                             visible: asked.children.length > 0
+                        }
+
+                        K.Gap {
+                            visible: root.timeout > 0
+                            space: Tokens.space.s16
+                        }
+
+                        K.CaptionedBar {
+                            visible: root.timeout > 0
+                            timed: true
+                            value: root.timeout > 0 ? root.remaining / root.timeout : 0
+                            icon: "timer"
+                            caption: `Closes in ${Math.ceil(root.remaining)} s`
                         }
                     }
                 }

@@ -57,6 +57,23 @@ TestCase {
         }
     }
 
+    K.Dialog {
+        id: timed
+
+        visible: false
+        takesFocus: false
+        caller: "update.sh"
+        title: "Restart"
+        body: "Updates are installed. Restart now?"
+    }
+
+    SignalSpy {
+        id: timedOut
+
+        target: timed
+        signalName: "timedOut"
+    }
+
     SignalSpy {
         id: accepted
 
@@ -104,6 +121,34 @@ TestCase {
         verify(dialog.isInside(dialog.Window.activeFocusItem, field));
         keyClick(Qt.Key_Backtab);
         verify(authenticate.activeFocus);
+    }
+
+    function test_a_timed_one_runs_out_once_with_neither_answer() {
+        // design-allow(duration): a test's fixture, not a design value.
+        timed.timeout = 0.3;
+        timed.visible = true;
+        compare(timed.remaining, 0.3);
+        timedOut.wait(1000);
+        compare(timed.remaining, 0);
+        wait(100);
+        compare(timedOut.count, 1);
+        timed.visible = false;
+    }
+
+    function test_a_timed_one_stops_once_it_is_answered() {
+        timedOut.clear();
+        timed.timeout = 30;
+        timed.visible = true;
+        tryVerify(() => timed.remaining < 30);
+        timed.asking = false;
+        const left = timed.remaining;
+        wait(50);
+        compare(timed.remaining, left);
+        timed.asking = true;
+        compare(timed.remaining, 30);
+        timed.visible = false;
+        timed.timeout = 0;
+        compare(timedOut.count, 0);
     }
 
     function test_it_grows_with_what_it_asks_for() {

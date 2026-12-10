@@ -165,6 +165,13 @@ Item {
     Binding {
         when: root.asked !== null
         target: root.asked
+        property: "asking"
+        value: root.open
+    }
+
+    Binding {
+        when: root.asked !== null
+        target: root.asked
         property: "lit"
         value: root.lit(root.struck)
     }

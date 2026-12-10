@@ -70,6 +70,8 @@ use crate::component::button_bar::ButtonBar;
 use crate::component::icon_tile::TileSize;
 use crate::component::icon_tile::icon_tile;
 use crate::component::icon_tile::initial_tile;
+use crate::component::progress::captioned;
+use crate::component::progress::timed_bar;
 use crate::elevation::Snapshot;
 use crate::elevation::glass;
 use crate::focus;
@@ -302,6 +304,44 @@ enum Words {
     Lines,
 }
 
+/// How long a dialog that answers itself has left, from how long ago the app opened it: once it is
+/// [`Timeout::over`] the app closes the dialog as on Esc, with neither answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Timeout {
+    of: time::Duration,
+    left: time::Duration,
+}
+
+impl Timeout {
+    /// `elapsed` into the `of` it waits.
+    #[must_use]
+    pub fn new(of: time::Duration, elapsed: time::Duration) -> Timeout {
+        Timeout {
+            of,
+            left: of.saturating_sub(elapsed),
+        }
+    }
+
+    /// Whether its time has run out.
+    pub fn over(self) -> bool {
+        self.left.is_zero()
+    }
+
+    /// How much of its time is left, 0 to 1.
+    fn fraction(self) -> f32 {
+        if self.of.is_zero() {
+            0.0
+        } else {
+            self.left.as_secs_f32() / self.of.as_secs_f32()
+        }
+    }
+
+    /// The whole seconds left, the one it is in counted.
+    fn seconds(self) -> u64 {
+        self.left.as_secs() + u64::from(self.left.subsec_nanos() > 0)
+    }
+}
+
 /// A dialog, built up and then drawn with [`Dialog::view`].
 pub struct Dialog<'a, M> {
     caller: Caller,
@@ -313,6 +353,7 @@ pub struct Dialog<'a, M> {
     icon: Option<Icon>,
     lists: Vec<String>,
     asks: Option<Element<'a, M>>,
+    timeout: Option<Timeout>,
     bar: Option<ButtonBar<'a, M>>,
     busy: Option<Element<'a, M>>,
     shown: Shown,
@@ -355,6 +396,7 @@ pub fn dialog<'a, M: Clone + 'a>(caller: Caller, title: impl Into<String>, body:
         icon: None,
         lists: Vec::new(),
         asks: None,
+        timeout: None,
         bar: None,
         busy: None,
         shown: Shown::Open,
@@ -427,6 +469,16 @@ impl<'a, M: Clone + 'a> Dialog<'a, M> {
         }
     }
 
+    /// It answers itself: a timed bar `space.s16` under what is above it, emptying as its time runs
+    /// out, its caption counting the seconds.
+    #[must_use]
+    pub fn timeout(self, timeout: Timeout) -> Self {
+        Dialog {
+            timeout: Some(timeout),
+            ..self
+        }
+    }
+
     /// Its buttons: the bar, which the dialog sets in as one box, in its tone.
     #[must_use]
     pub fn buttons(self, bar: ButtonBar<'a, M>) -> Self {
@@ -494,6 +546,15 @@ impl<'a, M: Clone + 'a> Dialog<'a, M> {
         }
         if let Some(asks) = self.asks {
             middle = middle.push(gap(Space::S16)).push(asks);
+        }
+        if let Some(timeout) = self.timeout {
+            let caption = format!("Closes in {} s", timeout.seconds());
+            let bar = captioned(
+                &look,
+                timed_bar(&look, timeout.fraction()),
+                Some((Icon::Timer, caption)),
+            );
+            middle = middle.push(gap(Space::S16)).push(bar);
         }
         let foot = if answered { Gap::from(Space::S24) } else { Gap::NONE };
         let middle = middle.padding(Inset::x(Space::S32).bottom(foot));

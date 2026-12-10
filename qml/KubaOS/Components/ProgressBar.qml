@@ -13,6 +13,9 @@ Item {
     // On a danger banner's red: the fill in the error colour on a pale track, so the work that
     // destroys something reads as red all the way.
     property bool danger: false
+    // Drawn where the clock puts it (how long a button has been held, how long is left), with no
+    // easing to trail behind it.
+    property bool timed: false
     readonly property color fillColour: root.danger ? Tokens.color.error : Tokens.color.primary
 
     readonly property bool fillWidth: true
@@ -68,6 +71,8 @@ Item {
             color: root.fillColour
 
             Behavior on fraction {
+                enabled: !root.timed
+
                 NumberAnimation {
                     duration: Tokens.duration.short
                     easing.type: Easing.BezierSpline
