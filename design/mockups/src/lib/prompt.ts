@@ -1,7 +1,7 @@
-// One value asked for in a popover: `Prompt`, new, in neither library yet. Its label in `label` type
-// with an Enter keycap at the row's end, the Field under it with all of its value selected, and the
-// Field's Note under that when there is something to say: the library's `Labelled`, `Field`, `Keycap`
-// and `Note`, nothing of its own.
+// One value asked for in a popover: `kubaos-ui`'s `prompt::prompt`, `KubaOS.Components`' `Prompt`.
+// Its label in `label` type with an Enter keycap at the row's end, the Field under it with all of
+// its value selected, and the Field's Note under that when there is something to say: the library's
+// `Labelled`, `Field`, `Keycap` and `Note`, nothing of its own.
 //
 // It floats on its own Popover, `space.s8` under the text it changes, its label and Field lined up
 // with that text's start (or its end, for text at a panel's end); or it sits inside a

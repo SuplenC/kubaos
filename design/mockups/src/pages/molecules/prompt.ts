@@ -1,4 +1,4 @@
-// The Prompt page: new, in neither library yet. One value asked for in a popover: its label with an
+// The Prompt page: `docs/design/components/prompt.md`. One value asked for in a popover: its label with an
 // Enter keycap, the library's Field with all of it selected, and the Field's Note. It floats under
 // the text it changes (a counter's name or value), or sits inside a menu's popover (Auto reset's
 // type box): one part for both.
@@ -169,7 +169,7 @@ export default page<Shown>({
   slug: "prompt",
   title: "Prompt",
   lede: "One value asked for in a popover: its label and Enter, the Field all selected, its Note.",
-  code: { unbuilt: "New: in neither library yet" },
+  code: { rust: "prompt::prompt", qml: "Prompt" },
   stage: { live, hint: "double-click the name or the value; F2, Shift+F2; Enter, Esc", daylight: true },
   variants: [
     { name: "Floating", for: "on its own Popover, under the text it changes", sample: () => asking("name") },

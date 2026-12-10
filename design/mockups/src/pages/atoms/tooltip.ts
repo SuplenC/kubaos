@@ -73,7 +73,7 @@ export default page({
   slug: "tooltip",
   title: "Tooltip",
   lede: "What a control does, on a card over it while it is lit: a title, a line or two, its keys.",
-  code: { rust: "tooltip::tooltip, tooltip::with_tooltip", qml: "Tooltip" },
+  code: { rust: "tooltip::tooltip, tooltip::key_tooltip, tooltip::with_tooltip", qml: "Tooltip" },
   stage: { live: () => row("s48", "end", shownOver(), explained()), hint: "hover the right chip, or Tab to it", daylight: true },
   variants: [
     { name: "Above", for: "with room above: `space.s8` over it, from its start", sample: () => explained({ shown: true }) },
@@ -107,7 +107,7 @@ export default page({
       { name: "Name, key and a line", cell: () => keyTooltip(RESTART.name, RESTART.key, shown(RESTART_LINE)) },
     ],
     looks: {
-      rest: "step 4 on `surface_container`, `radius.control`; no line, no glow",
+      rest: "step 4 on the glass, `radius.control`; no line, no glow",
     },
   },
   focus: doesntApply("not a control and not neon: no line and no glow; its control lights."),
