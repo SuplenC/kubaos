@@ -1592,8 +1592,10 @@
   height: calc(var(--size-keycap) + var(--space-s4) - 2 * var(--stroke-hairline_device_px));
 }
 
+/* As wide as the key and its padding, not the rest of the keycap: the box iced's padded row is. */
 .k-keycap-label {
   position: relative;
+  width: max-content;
   padding: 0 var(--space-s4);
   margin-left: round(nearest, calc((max(var(--size-keycap), var(--inner)) - var(--inner)) / 2), 1px);
 }
@@ -1619,17 +1621,31 @@
     0 0 var(--focus-far) rgb(from var(--color-primary) r g b / calc(var(--focus-far_opacity) * (1 - var(--day)) * (1 + (var(--focus-pressed_glow) - 1) * var(--press))));
 }
 
-.k-key-prompt[data-pinned="pressed"] > .k-key-prompt-cap {
+/* A KeyPrompt round its line of keys. */
+.k-key-prompt {
+  display: block;
+  flex: none;
+}
+
+.k-key-prompt[data-pinned="pressed"] .k-key-prompt-cap {
   --press: 1;
 }
 
-/* Key hints given a room: a hint past it wraps onto a line of its own, which is cut away, and so
-   does every hint after it, so none is cut through a keycap. */
+/* Key hints round their line, as wide as the hints shown. */
+.k-key-hints {
+  display: block;
+  flex: none;
+}
+
+/* Key hints given a room: laid out wrapping in it, so a hint past it starts a line of its own,
+   which `keepToRoom` in `lib/keycap.ts` leaves out with every hint after it, so none is cut
+   through a keycap. */
 .k-key-hints[data-room] {
-  flex-wrap: wrap;
   max-width: var(--room);
-  height: var(--size-keycap);
-  overflow: hidden;
+}
+
+.k-key-hints[data-room] > .k-row {
+  flex-wrap: wrap;
 }
 
 /* A part raised inside its plane (`lib/elevation.ts`, `[elevation]`): its step's contact and
@@ -1699,7 +1715,12 @@
 
 /* The shortcuts popover (`lib/shortcuts.ts`): `size.panel` wide, each row as tall as a compact row,
    its keys in a column at its end. */
-.k-popover.k-shortcuts {
+.k-shortcuts {
+  display: block;
+  flex: none;
+}
+
+.k-shortcuts > .k-popover {
   --popover-width: var(--size-panel);
 }
 
