@@ -36,7 +36,7 @@ use crate::component::layered;
 use crate::component::media::Aspect;
 use crate::component::media::media_disabled;
 use crate::component::media::media_under;
-use crate::focus::RingColor;
+use crate::focus::Tone;
 use crate::focus::focus_ring;
 use crate::icon::Icon;
 use crate::layout::Inset;
@@ -247,12 +247,12 @@ impl<'a, M: Clone + 'a> PictureChoice<'a, M> {
         let tile = layered(pressable, CORNER, content, enabled, self.preview.map(Preview::pin));
         // The tube says picked, or where the keyboard is; on a picked tile the keyboard's is cold.
         let ring = if self.picked && self.focused {
-            RingColor::Cold
+            Tone::Cold
         } else {
-            RingColor::Accent
+            Tone::Accent
         };
         let lit = (self.picked || self.focused) && !self.disabled;
-        let ringed = focus_ring(look, tile, CORNER, lit, ring);
+        let ringed: Element<'a, M> = focus_ring(look, tile, CORNER, lit, ring).into();
         let mut column = stack(look, Space::S8).center().push(ringed);
         if self.place == NamePlace::Under {
             let words = if self.disabled {

@@ -10,7 +10,7 @@ use iced::widget;
 use iced::widget::container;
 
 use crate::color;
-use crate::focus::RingColor;
+use crate::focus::Tone;
 use crate::focus::focus_ring;
 use crate::layout::Extent;
 use crate::layout::Inset;
@@ -98,6 +98,6 @@ pub fn choice_card<'a, M: Clone + 'a>(
                 snap: true,
             }
         });
-    let view: Element<'a, M> = focus_ring(look, pressable, CARD_RADIUS, focused && enabled, RingColor::Cold);
+    let view: Element<'a, M> = focus_ring(look, pressable, CARD_RADIUS, focused && enabled, Tone::Cold).into();
     probe::component("ChoiceCard", ["", "", ""], Fixed::HOLDS, view)
 }

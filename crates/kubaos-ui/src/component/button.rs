@@ -13,9 +13,11 @@ use crate::color;
 use crate::component::Pin;
 use crate::component::hint::hint;
 use crate::component::layered;
-use crate::focus::RingColor;
+use crate::focus::ContentGlow;
+use crate::focus::Drawn;
+use crate::focus::Tone;
 use crate::focus::focus_ring;
-use crate::focus::focus_ring_on_fill;
+use crate::focus::lit_content;
 use crate::icon::Icon;
 use crate::icon::icon;
 use crate::layout::Inset;
@@ -56,6 +58,48 @@ impl Kind {
             Kind::Tonal => "Tonal",
             Kind::Text => "Text",
             Kind::Danger => "Danger",
+        }
+    }
+
+    /// The tone its line and glow light in: the burning kind its fixed tone, the others the accent.
+    pub fn tone(self) -> Tone {
+        match self {
+            Kind::Danger => Tone::BurnError,
+            Kind::Filled | Kind::Tonal | Kind::Text => Tone::Accent,
+        }
+    }
+
+    /// Whether it has a fill, so the line inside its edge is the tone's core, the thin stroke wide.
+    pub fn filled(self) -> bool {
+        matches!(self, Kind::Filled | Kind::Danger)
+    }
+
+    /// How its label and symbol glow while it is lit at night: a Text button's are drawn in its
+    /// tone with nothing under them, so they burn as a tube; a Filled button's letters, on its
+    /// fill, take a tiny glow. Tonal's and the burning kind's don't glow.
+    pub fn glow(self) -> Option<ContentGlow> {
+        match self {
+            Kind::Text => Some(ContentGlow::Content),
+            Kind::Filled => Some(ContentGlow::Label),
+            Kind::Tonal | Kind::Danger => None,
+        }
+    }
+}
+
+/// How a button's content glows while it is lit: whether it is, in which tone and which glow.
+#[derive(Debug, Clone, Copy)]
+struct Glow {
+    lit: bool,
+    tone: Tone,
+    which: Option<ContentGlow>,
+}
+
+impl Glow {
+    /// `content`, `drawn` as it is, glowing as the button's content does.
+    fn around<'a, M: 'a>(self, look: &Look, content: Element<'a, M>, drawn: Drawn) -> Element<'a, M> {
+        match self.which {
+            Some(which) => lit_content(look, content, drawn, self.lit, self.tone, which).into(),
+            None => content,
         }
     }
 }
@@ -178,8 +222,16 @@ fn face(
 
 /// `glyph` at `size`, centred on a whole device pixel in a box `line` tall, so it shares the
 /// label's line box and the row needs no centring of its own.
-fn icon_in_line<'a, M: 'a>(look: &Look, glyph: Icon, size: IconSize, line: u16, colour: Color) -> Element<'a, M> {
-    widget::container(centre(look.scale, icon(look, glyph, size, colour)))
+fn icon_in_line<'a, M: 'a>(
+    look: &Look,
+    glyph: Icon,
+    size: IconSize,
+    line: u16,
+    colour: Color,
+    glow: Glow,
+) -> Element<'a, M> {
+    let symbol = glow.around(look, icon(look, glyph, size, colour), Drawn::Symbol(glyph, size));
+    widget::container(centre(look.scale, symbol))
         .width(f32::from(size.px()))
         .height(f32::from(line))
         .into()
@@ -308,16 +360,25 @@ impl<'a, M: Clone + 'a> Button<'a, M> {
         // The label's line box fills the control's content height, so the label centres on the
         // grid.
         let pad_y = (m.height.px() - line) / 2;
-        let label = text(self.label, m.label, shown);
+        let glow = Glow {
+            lit: self.focused && enabled,
+            tone: self.kind.tone(),
+            which: self.kind.glow(),
+        };
+        let label = glow.around(
+            look,
+            text(self.label, m.label, shown),
+            Drawn::Words(self.label.to_owned(), m.label),
+        );
         let mut content_row = row(look, m.gap);
         content_row = match (self.icon, self.trailing) {
             (None, _) => content_row.push(label),
             (Some(glyph), false) => content_row
-                .push(icon_in_line(look, glyph, m.icon, line, shown))
+                .push(icon_in_line(look, glyph, m.icon, line, shown, glow))
                 .push(label),
             (Some(glyph), true) => content_row
                 .push(label)
-                .push(icon_in_line(look, glyph, m.icon, line, shown)),
+                .push(icon_in_line(look, glyph, m.icon, line, shown, glow)),
         };
         let inset = iced::Padding {
             top: f32::from(pad_y),
@@ -361,12 +422,12 @@ impl<'a, M: Clone + 'a> Button<'a, M> {
             enabled,
             self.preview.map(Preview::pin),
         );
-        let ringed = if self.kind == Kind::Filled {
-            focus_ring_on_fill
-        } else {
-            focus_ring
-        };
-        let view: Element<'a, M> = ringed(look, pressable, Radius::Control, self.focused, RingColor::Accent);
+        let mut ringed =
+            focus_ring(look, pressable, Radius::Control, self.focused, self.kind.tone()).filled(self.kind.filled());
+        if self.kind == Kind::Text {
+            ringed = ringed.hot();
+        }
+        let view: Element<'a, M> = ringed.into();
         probe::component("Button", variant, Fixed::HEIGHT, view)
     }
 }
@@ -471,12 +532,9 @@ impl<'a, M: Clone + 'a> IconButton<'a, M> {
             enabled,
             self.preview.map(Preview::pin),
         );
-        let ring = if self.kind == Kind::Filled {
-            focus_ring_on_fill
-        } else {
-            focus_ring
-        };
-        let ringed = ring(look, pressable, Radius::Full, self.focused, RingColor::Accent);
+        let ringed: Element<'a, M> = focus_ring(look, pressable, Radius::Full, self.focused, self.kind.tone())
+            .filled(self.kind.filled())
+            .into();
         let view: Element<'a, M> = if self.explained {
             ringed
         } else {
