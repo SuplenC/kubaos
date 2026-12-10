@@ -508,7 +508,8 @@ impl<'a, M: Clone + 'a> Dialog<'a, M> {
                 Some(snapshot) => surface.over_window(Some(&snapshot.clone().dimmed(dim))),
                 None => surface.opaque(),
             }
-            .fading(shown.opacity(&look));
+            .fading(shown.opacity(&look))
+            .rising(f32::from(Space::S16.px()));
         }
         probe::component(
             "Dialog",
