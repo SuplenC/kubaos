@@ -7,6 +7,7 @@
 //! left of the whole once theirs is taken off. The browser blurs in the picture's own sRGB values,
 //! the edges mirrored, and so does this.
 
+use iced::Color;
 use iced::Rectangle;
 
 use super::Pixels;
@@ -25,8 +26,9 @@ pub(super) struct Blurred {
 }
 
 /// The stretch of `picture` under `through`, the picture covering `covers`, blurred and saturated,
-/// as a grid to be drawn stretched over `through`.
-pub(super) fn through(picture: Pixels<'_>, covers: Rectangle, through: Rectangle) -> Blurred {
+/// as a grid to be drawn stretched over `through`; seen under `dim`, a colour laid over the whole
+/// picture first (a dialog's scrim), where there is one.
+pub(super) fn through(picture: Pixels<'_>, covers: Rectangle, through: Rectangle, dim: Option<Color>) -> Blurred {
     let sigma = f32::from(Size::GlassBlur.px());
     let columns = cells(through.width, sigma);
     let rows = cells(through.height, sigma);
@@ -35,6 +37,15 @@ pub(super) fn through(picture: Pixels<'_>, covers: Rectangle, through: Rectangle
     let step_y = through.height / rows as f32;
     blur_rows(&mut grid, columns, rows, left_over(sigma, step_x));
     blur_columns(&mut grid, columns, rows, left_over(sigma, step_y));
+    // One colour laid evenly over a picture and then blurred is the blurred picture under it, the
+    // blur being a weighted mean, so it is laid over the small grid rather than the whole picture.
+    if let Some(dim) = dim {
+        for pixel in grid.chunks_exact_mut(4) {
+            for (channel, over) in pixel.iter_mut().zip([dim.r, dim.g, dim.b]) {
+                *channel = *channel * (1.0 - dim.a) + over * 255.0 * dim.a;
+            }
+        }
+    }
     let rgba = grid
         .chunks_exact(4)
         .flat_map(|pixel| {
