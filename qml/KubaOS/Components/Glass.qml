@@ -85,13 +85,18 @@ Item {
         }
     }
 
-    // What is behind, as the glass sees it: blurred `size.glass_blur`, a Gaussian's deviation,
-    // whose reach MultiEffect's radius takes as two of them, and made `scale.glass_saturate` times
-    // as colourful, MultiEffect's saturation being what it adds to 1.
+    // What is behind, as the glass sees it: blurred `size.glass_blur`, a Gaussian's deviation as
+    // CSS's `blur()` takes it, and made `scale.glass_saturate` times as colourful, MultiEffect's
+    // saturation being what it adds to 1. MultiEffect's radius, held to the 64 its levels reach,
+    // takes two deviations, and its multiplier doubles that: measured against CSS's blur, the two
+    // spread a picture alike at every scale.
+    // Laid over the glass at no opacity rather than hidden: Qt draws nothing into a hidden source,
+    // and the blur would blur nothing.
     ShaderEffectSource {
         id: seen
 
-        visible: false
+        anchors.fill: parent
+        opacity: 0
         live: true
         sourceItem: root.behind
         // Read again whenever the glass moves or changes size.
@@ -121,7 +126,11 @@ Item {
         blurEnabled: true
         blur: 1
         blurMax: 2 * K.Tokens.size.glass_blur
+        blurMultiplier: 1
         saturation: K.Tokens.scale.glass_saturate - 1
+        // Held to the glass: padded, the blur would spill past its edge, where the mask doesn't
+        // reach.
+        autoPaddingEnabled: false
         maskEnabled: true
         maskSource: shape
     }
@@ -130,7 +139,16 @@ Item {
         anchors.fill: parent
         radius: root.corner
         color: K.Look.alpha(K.Tokens.color.surface, root.alpha)
-        border.width: root.flush ? 0 : K.Look.hairline(root.dpr)
+    }
+
+    // The ring, over the fill: a rectangle's own border takes the place of its fill, and the
+    // blurred picture would show through the ring without the glass's surface over it.
+    Rectangle {
+        anchors.fill: parent
+        visible: !root.flush
+        radius: root.corner
+        color: "transparent"
+        border.width: K.Look.hairline(root.dpr)
         border.color: root.day ? K.Look.sunken("soft") : K.Look.alpha(K.Tokens.color.on_surface, K.Tokens.opacity.glass_ring)
     }
 
