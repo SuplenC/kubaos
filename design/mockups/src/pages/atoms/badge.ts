@@ -35,14 +35,14 @@ export default page({
   slug: "badge",
   title: "Badge and BadgedIcon",
   lede: "What is new about something, on its icon's top right corner: a count or a dot.",
-  code: { rust: "badge::badge, badge::accent_badge", qml: "Badge, BadgedIcon" },
+  code: { rust: "badge::badge, badge::accent_badge, badge::meaning_badge", qml: "Badge, BadgedIcon" },
   stage: { live: () => row("s48", "centre", bar(), badges(), meanings()), hint: "a mark, not a control: nothing to press", daylight: true },
   variants: [
     { name: "Count", for: "how many: security updates waiting", sample: () => row("s16", "centre", badge({ count: 3 }), badge({ count: 42 }), badge({ count: 128 })) },
     { name: "Dot", for: "new or wrong, with no number to give", sample: () => badge() },
     { name: "Accent", for: "unread, not wrong: `primary` under `on_primary`", sample: () => row("s16", "centre", badge({ count: 3, accent: true }), badge({ accent: true })) },
     { name: "In a meaning", for: "only a dot: a share, the microphone, a recording", sample: meanings },
-    { name: "BadgedIcon", for: "the bar's symbol with its badge: QML only", sample: bar },
+    { name: "BadgedIcon", for: "the bar's symbol with its badge", sample: bar },
   ],
   sizes: [
     { name: "Count", for: "`size.badge` tall, one digit a circle", sample: () => row("s16", "centre", badge({ count: 3 }), badge({ count: 99 })) },

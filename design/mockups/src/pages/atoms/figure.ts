@@ -1,6 +1,6 @@
 // The Figure page: `docs/design/components/figure.md`. A number that ticks, in a box as wide as the
-// same text with every digit a 0, so what sits beside it holds still as its digits change. QML
-// only, the clock popup's; it isn't a control and has no states of its own.
+// same text with every digit a 0, so what sits beside it holds still as its digits change. It
+// isn't a control and has no states of its own.
 
 import type { Words } from "../../lib/content.ts";
 import { figure, tick } from "../../lib/figure.ts";
@@ -69,7 +69,7 @@ export default page({
   slug: "figure",
   title: "Figure",
   lede: "A number that ticks, in a box as wide as its widest, so what sits beside it holds still.",
-  code: { qml: "Figure", unbuilt: "Rust: not built yet" },
+  code: { rust: "figure::figure", qml: "Figure" },
   stage: {
     live: () => row("s64", "centre", figure("21:47", "hero_number"), stack("s16", "start", beside(true), beside(false))),
     hint: "watch the words beside each stopwatch",

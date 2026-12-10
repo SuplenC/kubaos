@@ -1,7 +1,8 @@
-// A number that ticks: QML's `Figure` (`docs/design/components/figure.md`). Geist's figures are
-// proportional, so the box is as wide as the same text with every digit a 0, the widest, and the
-// text starts at its left edge: what sits beside it holds still as the digits change. Only digits
-// are held; a colon, a sign or a unit takes its own width.
+// A number that ticks: `kubaos-ui`'s `figure::figure`, `KubaOS.Components`' `Figure`
+// (`docs/design/components/figure.md`). Geist's figures are proportional, so the box is as wide as
+// the same text with every digit a 0, the widest, and the text starts at its left edge: what sits
+// beside it holds still as the digits change. Only digits are held; a colon, a sign or a unit takes
+// its own width.
 
 import { probe } from "./probe.ts";
 import { advance, centreFor, text, type TypeStyle } from "./text.ts";
