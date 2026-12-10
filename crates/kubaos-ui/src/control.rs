@@ -426,9 +426,18 @@ struct State {
     hover: Fade,
     press: Fade,
     holding: Holding,
-    /// Whether its hold is a ring, and whether a sample shows it held.
-    ringed: bool,
-    sampled: bool,
+    ring: Ringed,
+}
+
+/// Whether a control's hold is drawn as a ring, and when.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Ringed {
+    /// No ring: its hold fills it, or it has none.
+    No,
+    /// A ring while the hold fills.
+    Live,
+    /// A ring a sample pins part way round.
+    Pinned,
 }
 
 /// Whether the control whose tree this is shows its hold ring now: held, its ring in place of its
@@ -438,10 +447,25 @@ pub(crate) fn rings(tree: &Tree) -> bool {
         return false;
     }
     let state = tree.state.downcast_ref::<State>();
-    state.ringed && (state.sampled || state.holding.filling)
+    match state.ring {
+        Ringed::No => false,
+        Ringed::Live => state.holding.filling,
+        Ringed::Pinned => true,
+    }
 }
 
 impl<M> Pressable<'_, M> {
+    /// How its hold is drawn: a ring pinned where a sample holds it part way, enabled.
+    fn ringed(&self) -> Ringed {
+        if self.ring.is_none() {
+            Ringed::No
+        } else if self.enabled && self.held.is_some_and(|(held, _)| held > 0.0) {
+            Ringed::Pinned
+        } else {
+            Ringed::Live
+        }
+    }
+
     /// Whether the pointer is over it and whether it is pressed, as the pin or the pointer and the
     /// keys have it.
     fn targets(&self, state: &State) -> (f32, f32) {
@@ -462,8 +486,7 @@ impl<M> Pressable<'_, M> {
         state.hover.to(hover, motion, now);
         state.press.to(press, motion, now);
         state.light.to(self.focused, motion, now);
-        state.ringed = self.ring.is_some();
-        state.sampled = self.enabled && self.held.is_some_and(|(held, _)| held > 0.0);
+        state.ring = self.ringed();
         if self.hold.is_some() {
             if self.key_pressed && !state.key_down {
                 state.holding.start(motion, now);
@@ -512,8 +535,7 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Pressable<'_, M> {
                 from: 0.0,
                 at: now,
             },
-            ringed: self.ring.is_some(),
-            sampled: self.enabled && self.held.is_some_and(|(held, _)| held > 0.0),
+            ring: self.ringed(),
         };
         // A pinned state shows at once: nothing moved to it.
         let (hover, press) = self.targets(&state);
