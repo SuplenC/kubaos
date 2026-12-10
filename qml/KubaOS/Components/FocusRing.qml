@@ -32,6 +32,9 @@ Item {
     property bool pressed: false
     // A tube with nothing filled under it: a key's press runs it to the core.
     property bool hot: false
+    // The line's colours on a filled control whose fill has line roles of its own, with the signs
+    // on and off, `[lit, glass]`, in place of the tone's core and unlit core: `FocusRing::line`.
+    property var line: null
     // How brightly the signs burn, 0 to 1: the scene's, unless a sample shows another.
     property real signs: K.Look.signs
 
@@ -62,11 +65,11 @@ Item {
         }
     }
     readonly property color tube: root.colours[0]
-    readonly property color core: root.colours[1]
+    readonly property color core: root.line ? root.line[0] : root.colours[1]
     readonly property color glass: root.colours[2]
-    readonly property color unlit: root.colours[3]
+    readonly property color unlit: root.line ? root.line[1] : root.colours[3]
     // The line with the signs as they are, and a hot tube run toward its core by a key's press.
-    readonly property color line: {
+    readonly property color shownLine: {
         const line = root.filled ? K.Look.mix(root.unlit, root.core, root.signs) : K.Look.mix(root.glass, root.tube, root.signs);
         return root.hot && !root.filled ? K.Look.mix(line, root.core, root.press * root.signs) : line;
     }
@@ -141,6 +144,6 @@ Item {
         radius: root.controlRadius
         color: "transparent"
         border.width: root.filled ? K.Look.thin(root.dpr) : K.Look.stroke(Tokens.focus.tube, root.dpr)
-        border.color: root.line
+        border.color: root.shownLine
     }
 }

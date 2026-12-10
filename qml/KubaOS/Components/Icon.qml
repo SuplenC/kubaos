@@ -12,6 +12,8 @@ Item {
     // The icon beside body text by default; beside another style, that style's `icon`.
     property int size: Tokens.type.body.icon
     property color color: Tokens.color.on_surface
+    // How far the drawing is turned about its centre, in degrees; its box stays where it is.
+    property real turned: 0
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     readonly property var probe: ({
@@ -24,6 +26,7 @@ Item {
 
     Image {
         anchors.fill: parent
+        rotation: root.turned
         sourceSize.width: Math.round(root.size * root.dpr)
         sourceSize.height: Math.round(root.size * root.dpr)
         // The colour's alpha goes to the opacity, so a disabled or fading icon dims like its label.

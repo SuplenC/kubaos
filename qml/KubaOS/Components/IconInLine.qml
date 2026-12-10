@@ -10,6 +10,8 @@ Item {
     property int size: Tokens.type.button.icon
     property int line: Tokens.type.button.line
     property color color: Tokens.color.on_surface
+    // How far the symbol is turned about its centre, in degrees: `Icon.turned`.
+    property real turned: 0
 
     implicitWidth: root.size
     implicitHeight: root.line
@@ -21,5 +23,6 @@ Item {
         name: root.name
         size: root.size
         color: root.color
+        turned: root.turned
     }
 }
