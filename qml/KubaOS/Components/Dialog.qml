@@ -197,7 +197,6 @@ FocusScope {
         property real opened: 0
 
         // The bar's pixels, no more often than a frame and often enough for the caption's seconds.
-        // design-allow(duration): how often the clock is read, not a motion.
         interval: Math.max(16, Math.min(100, root.timeout * 1000 / Math.max(1, column.width * root.dpr)))
         repeat: true
         running: root.counting

@@ -539,7 +539,7 @@ impl<'a, M: Clone + 'a> Dialog<'a, M> {
         let look = shown.look(look);
         let c = look.colors;
         let said = Said::new(&self.caller, &self.title, self.kind);
-        let lifted = said.besides.is_some();
+        let paired = said.besides.is_some();
         let head = head(&look, &self.caller, said, self.icon);
         let answered = self.bar.is_some() || self.busy.is_some();
         let words = match self.words {
@@ -589,7 +589,7 @@ impl<'a, M: Clone + 'a> Dialog<'a, M> {
             middle: scroll.into(),
             spare: probe::probe(Tag::Spacer { fill: true }, widget::Space::new()),
             foot,
-            lift: if lifted { lift() } else { 0.0 },
+            lift: if paired { lift() } else { 0.0 },
             tube: lit.map(|kind| Tube::new(&look, kind, shown.tube(&look))),
             edge: (self.tone == Tone::Danger).then(|| color::alpha(c.error, Opacity::DangerEdge.value())),
             scale: look.scale,
