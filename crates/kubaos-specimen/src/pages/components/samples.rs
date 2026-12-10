@@ -66,6 +66,8 @@ static TRANSLATIONS: LazyLock<Vec<(&'static str, String)>> = LazyLock::new(|| {
             "Share the whole left screen",
             "Draw a region to share",
             "Delete the downloaded files",
+            "Print Screen",
+            "Open it in a new window beside this one",
         ])
         .chain(Kind::ALL.iter().map(|&kind| super::icon_buttons::sample_words(kind).2))
         .chain([super::hints::NAME.1])
