@@ -70,6 +70,7 @@ impl Target for QmlTokens {
         out.line("    // alone.");
         out.line("    property var matugen: null");
         rules(&mut out, tokens);
+        lights(&mut out, tokens);
         icon_tile(&mut out, tokens);
         lengths(&mut out, tokens);
         container(&mut out, tokens);
@@ -291,6 +292,10 @@ fn rules(out: &mut Writer, tokens: &Tokens) {
             out.line(format!("        readonly property int offset: {}", focus.offset));
         },
     );
+}
+
+/// What turns and strikes: the spinner and a neon tube.
+fn lights(out: &mut Writer, tokens: &Tokens) {
     let spinner = &tokens.spinner;
     out.group(
         "    ",
