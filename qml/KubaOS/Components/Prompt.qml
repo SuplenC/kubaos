@@ -85,6 +85,11 @@ Item {
         field.selectAll();
     }
 
+    // All of the value selected, wherever the keyboard is: the specimen's view of it.
+    function selectValue(): void {
+        field.selectAll();
+    }
+
     // Enter: takes the value, or turns the Field invalid with the reason.
     function take(): void {
         if (root.check(field.text) !== "") {
