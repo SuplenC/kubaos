@@ -29,7 +29,7 @@ The app owns the value and its editing: it keeps the `Caret` (where it is, what 
 
 **Motion.** Lighting up and going back to rest are fades over `short` on `standard`; turning invalid fades the tone from the accent to the error's over `short`. The caret moves and typed text appears at once. The flicker is for power changes, and for the caret: as the keyboard comes in it strikes on through `neon.strike`'s steps over `medium`, by night and by day, while the field's line lights up with its fade. At night its glow strikes with it, then holds and fades as after typing. With the flicker off the strike is a fade over `short`; with reduced motion the caret just shows, and its glow shows and hides at once.
 
-*Not built yet: both libraries draw the hairline in `outline_variant` at rest, hovering only darkens it to `outline` and the tube is the keyboard's alone, the hairline changes over `micro`, the tube strikes, a read-only field never lights and can't be selected, and the caret blinks, the line's full height in `primary`, tight against the letter, `primary` on an invalid field too; neither library has the trailing icon; the mockups' Field page (`design/mockups/src/pages/atoms/field.ts`) draws the rule.*
+*Not built yet: both libraries draw the hairline in `outline_variant` at rest, hovering only darkens it to `outline` and the tube is the keyboard's alone, the hairline changes over `micro`, a read-only field never lights and can't be selected, and the caret blinks, the line's full height in `primary`, tight against the letter, `primary` on an invalid field too; neither library has the trailing icon; the mockups' Field page (`design/mockups/src/pages/atoms/field.ts`) draws the rule.*
 
 ## `Labelled`
 

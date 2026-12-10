@@ -754,6 +754,6 @@ export default foundation({
     { check: "The geometry check", holds: "the tube and glow take no room, so focus never moves layout" },
     { check: "kubaos-tokens", holds: "derives every `_core`, `_unlit` and `_glass` from its live tone" },
     { check: "kubaos-ui and KubaOS.Components", holds: "draw the glow as bands, one device pixel apart" },
-    { check: "Not built yet", holds: "the libraries still strike focus; Hyprland strikes the window's border" },
+    { check: "Not built yet", holds: "Hyprland still strikes the window's border" },
   ],
 });
