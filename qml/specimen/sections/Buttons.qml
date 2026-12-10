@@ -15,7 +15,7 @@ K.Section {
             name: `${kind} ${size.toLowerCase()}`,
             kind,
             size,
-            colour: "Accent",
+            wears: "Accent",
             text: shows.short,
             icon: shows.icon,
             trailing: shows.trailing
@@ -28,7 +28,7 @@ K.Section {
             name: `${row.kind} ${row.size.toLowerCase()}, ${row.colour === "Sharing" ? "sharing" : "error"}`,
             kind: row.kind,
             size: row.size,
-            colour: row.colour,
+            wears: row.colour,
             text: row.short,
             icon: row.icon,
             trailing: false
@@ -74,7 +74,7 @@ K.Section {
                         name: kind,
                         kind,
                         size: "Md",
-                        colour: "Accent",
+                        wears: "Accent",
                         short: shows.short,
                         long: shows.long,
                         icon: shows.icon,
@@ -84,7 +84,7 @@ K.Section {
                             name: `${row.kind}, ${row.colour === "Sharing" ? "sharing" : "error"}`,
                             kind: row.kind,
                             size: row.size,
-                            colour: row.colour,
+                            wears: row.colour,
                             short: row.short,
                             long: row.long,
                             icon: row.icon,
@@ -117,7 +117,7 @@ K.Section {
                                 text: modelData
                                 kind: lengths.modelData.kind
                                 size: lengths.modelData.size
-                                colour: lengths.modelData.colour
+                                wears: lengths.modelData.wears
                                 icon: lengths.modelData.icon
                                 trailing: lengths.modelData.trailing
                             }
@@ -128,7 +128,7 @@ K.Section {
                         text: Samples.translated(lengths.modelData.long)
                         kind: lengths.modelData.kind
                         size: lengths.modelData.size
-                        colour: lengths.modelData.colour
+                        wears: lengths.modelData.wears
                         icon: lengths.modelData.icon
                         trailing: lengths.modelData.trailing
                     }
@@ -283,7 +283,7 @@ K.Section {
                     K.Button {
                         text: "Delete"
                         kind: "Text"
-                        colour: "Error"
+                        wears: "Error"
                         icon: "delete"
                     }
                 }
