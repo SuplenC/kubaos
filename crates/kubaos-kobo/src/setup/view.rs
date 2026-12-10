@@ -173,8 +173,11 @@ fn input_state<'a>(
 /// picks one. The picked one has the focus tube while the choice has the keyboard.
 fn choice<'a>(s: &'a Setup, f: SF, options: Vec<(&'a str, bool, Message)>, look: &Look) -> El<'a> {
     let focused = s.is_focused(f);
-    let radios = options
-        .into_iter()
-        .map(|(label, on, pick)| radio(look, label, on, (!s.running()).then_some(pick), focused && on));
+    let radios = options.into_iter().map(|(label, on, pick)| {
+        radio(label, on)
+            .on_press_maybe((!s.running()).then_some(pick))
+            .focused(focused && on)
+            .view(look)
+    });
     flow(look, Space::S20, radios)
 }
