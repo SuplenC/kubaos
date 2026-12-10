@@ -17,7 +17,7 @@ use iced::widget::canvas::Stroke;
 
 use crate::color;
 use crate::color::Colors;
-use crate::focus::RingColor;
+use crate::focus::Tone;
 use crate::focus::focus_ring;
 use crate::look::Look;
 use crate::probe;
@@ -51,7 +51,7 @@ pub fn switch<'a, M: Clone + 'a>(
             background: None,
             ..widget::button::Style::default()
         });
-    let view: Element<'a, M> = focus_ring(look, pressable, Radius::Full, focused, RingColor::Accent);
+    let view: Element<'a, M> = focus_ring(look, pressable, Radius::Full, focused, Tone::Accent).into();
     probe::component("Switch", ["", "", ""], Fixed::BOTH, view)
 }
 

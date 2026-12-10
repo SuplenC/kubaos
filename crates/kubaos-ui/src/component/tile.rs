@@ -22,9 +22,8 @@ use iced::widget;
 
 use crate::color;
 use crate::component::layered;
-use crate::focus::RingColor;
+use crate::focus::Tone;
 use crate::focus::focus_ring;
-use crate::focus::focus_ring_on_fill;
 use crate::icon::Icon;
 use crate::icon::icon;
 use crate::layout::Extent;
@@ -179,12 +178,9 @@ impl<M: Clone> Tile<M> {
                 .padding(Inset::NONE.right(Space::S12).padding());
             tile = widget::Stack::with_children([tile, over.into()]).into();
         }
-        let ring = if self.checked && enabled {
-            focus_ring_on_fill
-        } else {
-            focus_ring
-        };
-        let view: Element<'a, M> = ring(look, tile, CORNER, self.focused, RingColor::Accent);
+        let view: Element<'a, M> = focus_ring(look, tile, CORNER, self.focused, Tone::Accent)
+            .filled(self.checked && enabled)
+            .into();
         probe::component(
             "Tile",
             [if detail { "detail" } else { "" }, "", ""],

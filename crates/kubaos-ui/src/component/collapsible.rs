@@ -22,7 +22,7 @@ use iced::widget;
 
 use crate::color;
 use crate::component::layered;
-use crate::focus::RingColor;
+use crate::focus::Tone;
 use crate::focus::focus_ring;
 use crate::icon::Icon;
 use crate::icon::icon;
@@ -88,7 +88,7 @@ pub fn collapsible<'a, M: Clone + 'a>(
             snap: true,
         });
     let header = layered(header, Radius::Control, c.on_surface, enabled, None);
-    let header = focus_ring(look, header, Radius::Control, focused && enabled, RingColor::Accent);
+    let header: Element<'a, M> = focus_ring(look, header, Radius::Control, focused && enabled, Tone::Accent).into();
     let mut view = stack(look, Space::S8).width(Extent::Fill).push(header);
     if open {
         // In line with the title: the header's own inset at the sides, once, so the content

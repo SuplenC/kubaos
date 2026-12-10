@@ -27,6 +27,9 @@ pub struct Look {
     pub colors: Colors,
     pub scale: Scale,
     pub motion: Motion,
+    /// The neon signs are off at night, as a power change puts them out: a lit control shows its
+    /// line as glass, with no glow. By day they are off whatever this says.
+    pub signs_off: bool,
 }
 
 impl Look {
@@ -38,6 +41,7 @@ impl Look {
             colors: color::colors(mode),
             scale,
             motion: Motion::default(),
+            signs_off: false,
         }
     }
 
@@ -45,6 +49,23 @@ impl Look {
     #[must_use]
     pub fn with_motion(self, motion: Motion) -> Look {
         Look { motion, ..self }
+    }
+
+    /// The same, with the neon signs out at night when `off`, as a power change puts them out.
+    #[must_use]
+    pub fn with_signs_off(self, off: bool) -> Look {
+        Look { signs_off: off, ..self }
+    }
+
+    /// How brightly the neon signs burn, 0 or 1: at night unless a power change has put them out,
+    /// never by day. A lit control's glow and lit content show only while they burn, and its line
+    /// is glass while they don't.
+    pub fn signs(&self) -> f32 {
+        if self.mode == Mode::Dark && !self.signs_off {
+            1.0
+        } else {
+            0.0
+        }
     }
 
     /// The same, with matugen's colours from the wallpaper.

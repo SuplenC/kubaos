@@ -19,7 +19,7 @@
 
 use iced::Element;
 
-use crate::focus::RingColor;
+use crate::focus::Tone;
 use crate::focus::focus_ring;
 use crate::icon::Icon;
 use crate::look::Look;
@@ -464,7 +464,7 @@ impl<'a, M: Clone + 'a> Slider<'a, M> {
         let size = self.size;
         let focused = self.focused;
         let pill: Element<'a, M> = Element::new(pill::Pill::new(look, self));
-        let view: Element<'a, M> = focus_ring(look, pill, Radius::Full, focused, RingColor::Accent);
+        let view: Element<'a, M> = focus_ring(look, pill, Radius::Full, focused, Tone::Accent).into();
         let variant = [size.word(), if stepped { "stepped" } else { "" }, ""];
         probe::component("Slider", variant, Fixed::HEIGHT, view)
     }

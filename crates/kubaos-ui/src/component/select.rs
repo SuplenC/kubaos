@@ -19,7 +19,7 @@ use iced::widget;
 
 use crate::color;
 use crate::component::layered;
-use crate::focus::RingColor;
+use crate::focus::Tone;
 use crate::focus::focus_ring;
 use crate::icon::Icon;
 use crate::icon::icon;
@@ -141,7 +141,7 @@ impl<M: Clone> Select<M> {
                 snap: true,
             });
         let layered = layered(pressable, Radius::Control, c.on_surface, enabled, None);
-        let view: Element<'a, M> = focus_ring(look, layered, Radius::Control, self.focused, RingColor::Accent);
+        let view: Element<'a, M> = focus_ring(look, layered, Radius::Control, self.focused, Tone::Accent).into();
         let words = [if self.icon.is_some() { "icon" } else { "" }, "", ""];
         probe::component("Select", words, Fixed::HEIGHT, view)
     }

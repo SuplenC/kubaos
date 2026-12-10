@@ -16,7 +16,7 @@ use iced::widget::container;
 use iced::widget::text::IntoFragment;
 
 use crate::color;
-use crate::focus::RingColor;
+use crate::focus::Tone;
 use crate::focus::focus_ring;
 use crate::icon::Icon;
 use crate::icon::icon;
@@ -176,7 +176,7 @@ fn labelled<'a, M: Clone + 'a>(
     };
     let content = row(look, Space::S12)
         .center()
-        .push(focus_ring(look, shape, shape_radius, focused, RingColor::Accent))
+        .push(focus_ring(look, shape, shape_radius, focused, Tone::Accent))
         .push(text(label, Type::Body, colour));
     widget::button(content)
         .padding(0)

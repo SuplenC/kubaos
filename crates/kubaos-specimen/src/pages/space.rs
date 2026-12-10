@@ -14,7 +14,7 @@ use kubaos_ui::component::chip::ChipKind;
 use kubaos_ui::component::chip::chip;
 use kubaos_ui::component::list::list_row;
 use kubaos_ui::component::list::scrolling_list;
-use kubaos_ui::focus::RingColor;
+use kubaos_ui::focus::Tone;
 use kubaos_ui::focus::focus_ring;
 use kubaos_ui::grid::columns;
 use kubaos_ui::icon::Icon;
@@ -224,7 +224,7 @@ fn strokes<'a>(look: &Look) -> Element<'a, Message> {
             ..container::Style::default()
         });
     let rings = row(look, Space::S32)
-        .push(focus_ring(look, target, Radius::Control, true, RingColor::Accent))
+        .push(focus_ring(look, target, Radius::Control, true, Tone::Accent))
         .push(focus_ring(
             look,
             widget::container(text("Picked card", Type::Body, c.on_surface))
@@ -236,7 +236,7 @@ fn strokes<'a>(look: &Look) -> Element<'a, Message> {
                 }),
             Radius::Surface,
             true,
-            RingColor::Cold,
+            Tone::Cold,
         ));
     split(look, &[1, 3], Space::S24)
         .center()

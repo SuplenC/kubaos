@@ -25,7 +25,7 @@ use crate::component::chip::chip;
 use crate::component::icon_tile::TileSize;
 use crate::component::icon_tile::icon_tile;
 use crate::component::layered;
-use crate::focus::RingColor;
+use crate::focus::Tone;
 use crate::focus::focus_ring;
 use crate::icon::Icon;
 use crate::icon::icon;
@@ -494,7 +494,7 @@ fn well<'a, M: 'a>(
     } else {
         WELL_RADIUS.corner()
     };
-    let view: Element<'a, M> = focus_ring(look, well, corner, focused, RingColor::Accent);
+    let view: Element<'a, M> = focus_ring(look, well, corner, focused, Tone::Accent).into();
     let variant = if drawn == Well::Flush { "Flush" } else { "" };
     probe::component("List", [variant, "", ""], Fixed::NONE, view)
 }
