@@ -185,7 +185,6 @@ fn tones<'a>(look: &Look) -> Element<'a, Message> {
 fn text_buttons<'a>(look: &Look) -> Element<'a, Message> {
     let c = look.colors;
     row(look, Space::S16)
-        .center()
         .extend(ButtonSize::ALL.map(|size| {
             stack(look, Space::S8)
                 .push(text(size.name().to_lowercase(), Type::Label, c.on_surface_variant))
