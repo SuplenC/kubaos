@@ -14,6 +14,7 @@ chip
 dialog
 divider
 elevation
+field
 figure
 focus
 header
@@ -35,10 +36,12 @@ radio
 ring
 shortcuts
 skeleton
+slider
 spinner
 spinner-in-context
 stepper
 switch
+tabs
 text
 tooltip
 tray
