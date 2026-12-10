@@ -49,7 +49,7 @@ What KubaOS ships, draws on or is designed around.
 | playerctl | Media keys and the shell's player controls | Tony Crisci | LGPL-3.0 | [github.com/acrisci/playerctl](https://github.com/acrisci/playerctl) |
 | polkit | Lets the shell and Kōbō ask for an administrator's password | David Zeuthen | LGPL-2.0-or-later | [github.com/polkit-org/polkit](https://github.com/polkit-org/polkit) |
 | Qalculate! (`qalc`) | The fallback calculator | Hanna Knutsson | GPL-2.0-or-later | [qalculate.github.io](http://qalculate.github.io) |
-| Qt 6 | The toolkit the shell and `KubaOS.Components` run on, with Qt Multimedia, Qt 5 Compat and Qt Image Formats | The Qt Company Ltd. | LGPL-3.0-or-later, GPL-2.0-or-later | [qt.io](https://www.qt.io/) |
+| Qt 6 | The toolkit the shell and `KubaOS.Components` run on, with Qt Multimedia, Qt 5 Compat and Qt Image Formats; Qt Shader Tools' `qsb` bakes the library's shaders (`qml/bake-shaders`) | The Qt Company Ltd. | LGPL-3.0-or-later, GPL-2.0-or-later | [qt.io](https://www.qt.io/) |
 | qt5ct | Qt 5 apps' theme and font settings | trialuser02 | BSD | [sourceforge.net/projects/qt5ct](https://sourceforge.net/projects/qt5ct/) |
 | qt6ct | Qt 6 apps' theme and font settings | trialuser | BSD-2-Clause | [opencode.net/trialuser/qt6ct](https://www.opencode.net/trialuser/qt6ct) |
 | Quickshell | The desktop shell's runtime: the bar, panels, lock screen and Command menu are QML on it (`config/quickshell/`) | outfoxxed | LGPL-3.0 | [quickshell.outfoxxed.me](https://quickshell.outfoxxed.me) |

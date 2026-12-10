@@ -193,6 +193,8 @@ shell_side() {
   local side=$1 tree=$2 dir=$3 stage
   stage=$work/stage-$side
   python3 -I "$here/stage.py" "$tree" "$here" "$stage" "$KUBAOS_SHOTS_WALLPAPERS" "$KUBAOS_SHOTS_ICONS"
+  # Either side's shaders are baked by this tree's recipe; a tree with none has nothing to bake.
+  "$repo/qml/bake-shaders" "$stage/imports/KubaOS"
   local name driver crop mode scale args
   while read -r name _ driver crop args; do
     for mode in "${modes[@]}"; do

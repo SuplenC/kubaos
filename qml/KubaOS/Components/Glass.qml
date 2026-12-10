@@ -31,58 +31,16 @@ Item {
     readonly property real alpha: K.Look.glassAlpha(root.setting)
     // The corner as drawn: a pill's is half its shorter side.
     readonly property real corner: Math.min(root.radius, root.width / 2, root.height / 2)
-    // How far past the glass its shadows reach on every side.
-    readonly property real reach: Math.max(K.Tokens.shadow.glass.y + K.Tokens.shadow.glass.blur, K.Tokens.shadow.glass_contact.y + K.Tokens.shadow.glass_contact.blur)
 
-    // The shadows, with the glass's own shape cut out of them.
-    Item {
-        id: shadows
-
-        x: -root.reach
-        y: -root.reach
-        width: root.width + 2 * root.reach
-        height: root.height + 2 * root.reach
-        layer.enabled: true
-        layer.effect: MultiEffect {
-            maskEnabled: true
-            maskInverted: true
-            maskSource: cut
-        }
-
-        Repeater {
-            model: [K.Tokens.shadow.glass, K.Tokens.shadow.glass_contact]
-
-            RectangularShadow {
-                required property QtObject modelData
-
-                x: root.reach
-                y: root.reach
-                width: root.width
-                height: root.height
-                radius: root.corner
-                offset.y: modelData.y
-                blur: modelData.blur
-                color: K.Look.alpha(K.Tokens.color.shadow, modelData.opacity)
-            }
-        }
-    }
-
-    // The glass's shape in the shadows' box, the part of them left out.
-    Item {
-        id: cut
-
-        width: shadows.width
-        height: shadows.height
-        visible: false
-        layer.enabled: true
-
-        Rectangle {
-            x: root.reach
-            y: root.reach
-            width: root.width
-            height: root.height
-            radius: root.corner
-        }
+    // The shadows, the glass's own shape left out of them.
+    BoxShadow {
+        corner: root.corner
+        nearY: K.Tokens.shadow.glass_contact.y
+        nearBlur: K.Tokens.shadow.glass_contact.blur
+        nearOpacity: K.Tokens.shadow.glass_contact.opacity
+        farY: K.Tokens.shadow.glass.y
+        farBlur: K.Tokens.shadow.glass.blur
+        farOpacity: K.Tokens.shadow.glass.opacity
     }
 
     // What is behind, as the glass sees it: blurred `size.glass_blur`, a Gaussian's deviation as

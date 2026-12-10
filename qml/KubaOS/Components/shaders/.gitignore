@@ -1,0 +1,3 @@
+# The shaders as Qt loads them, baked from these sources by qml/bake-shaders where they are read:
+# the Nix build of the library and the shots' staged copy of it.
+*.qsb
