@@ -138,7 +138,7 @@ FocusScope {
         radius: Tokens.radius.surface
         color: Tokens.color.surface_container_high
         border.width: K.Look.hairline(root.dpr)
-        border.color: K.Look.alpha(root.tint, root.danger ? Tokens.opacity.danger_edge : Tokens.opacity.dialog_edge)
+        border.color: K.Look.over(K.Look.alpha(root.tint, root.danger ? Tokens.opacity.danger_edge : Tokens.opacity.dialog_edge), color)
     }
 
     K.Slot {
