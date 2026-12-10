@@ -17,6 +17,7 @@ use kubaos_ui::component::list::scrolling_list;
 use kubaos_ui::component::progress::spinner;
 use kubaos_ui::component::step::StepState;
 use kubaos_ui::component::step::step;
+use kubaos_ui::focus::Tone;
 use kubaos_ui::icon::Icon;
 use kubaos_ui::layout::Extent;
 use kubaos_ui::layout::Gap;
@@ -52,7 +53,7 @@ pub(super) fn left<'a>(s: &'a Setup, look: &Look) -> El<'a> {
     let detecting: El = if s.detecting() && s.status.is_some() {
         row(look, Space::S8)
             .center()
-            .push(spinner(look, IconSize::S16, seconds, c.primary))
+            .push(spinner(look, IconSize::S16, seconds, Tone::Accent))
             .push(text("Checking again…", Type::Small, c.on_surface_variant))
             .into()
     } else {
@@ -115,7 +116,7 @@ fn left_cards<'a>(s: &'a Setup, seconds: f32, look: &Look) -> El<'a> {
             row(look, Space::S12)
                 .center()
                 .padding(Inset::xy(Space::S12, Space::S12))
-                .push(spinner(look, IconSize::S20, seconds, c.primary))
+                .push(spinner(look, IconSize::S20, seconds, Tone::Accent))
                 .push(text(
                     "Checking what this machine has…",
                     Type::Body,

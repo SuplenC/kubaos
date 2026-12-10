@@ -13,6 +13,7 @@ use kubaos_ui::Look;
 use kubaos_ui::component::progress::bar;
 use kubaos_ui::component::progress::spinner;
 use kubaos_ui::component::toast::toast;
+use kubaos_ui::focus::Tone;
 use kubaos_ui::icon::Icon;
 use kubaos_ui::layout::Extent;
 use kubaos_ui::layout::Gap;
@@ -20,6 +21,7 @@ use kubaos_ui::layout::fill;
 use kubaos_ui::layout::row;
 use kubaos_ui::layout::stack;
 use kubaos_ui::text::text;
+use kubaos_ui::tokens;
 use kubaos_ui::tokens::IconSize;
 use kubaos_ui::tokens::Space;
 use kubaos_ui::tokens::Type;
@@ -43,15 +45,23 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
         .push(bar(look, 0.0))
         .push(bar(look, 0.42))
         .push(bar(look, 1.0));
-    let spinners = row(look, Space::S24)
+    // Held 0.7 of a turn in, as the mockups' shots hold theirs.
+    let held = 0.7 * f32::from(tokens::SPINNER_TURN) / 1000.0;
+    let beside = row(look, Space::S24)
         .center()
         .extend(
             IconSize::ALL
                 .into_iter()
                 .take(3)
-                .map(|size| spinner(look, size, 0.7, c.primary)),
+                .map(|size| spinner(look, size, held, Tone::Accent)),
         )
         .push(text("Poking at the hardware…", Type::Body, c.on_surface_variant));
+    let pages = row(look, Space::S48)
+        .center()
+        .push(spinner(look, IconSize::S32, held, Tone::Accent))
+        .push(spinner(look, IconSize::S48, held, Tone::Accent))
+        .push(spinner(look, IconSize::S20, held, Tone::Error));
+    let spinners = stack(look, Space::S16).push(beside).push(pages);
     let install = stack(look, Space::S12)
         .push(
             row(look, Space::S12)

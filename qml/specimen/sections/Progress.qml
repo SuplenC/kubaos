@@ -46,25 +46,56 @@ K.Section {
                     }
                 }
 
-                K.Row {
-                    gap: K.Tokens.space.s24
-                    align: "centre"
+                K.Stack {
+                    // Held 0.7 of a turn in, as the mockups' shots hold theirs.
+                    readonly property real held: 0.7 * K.Tokens.spinner.turn / 1000
 
-                    Repeater {
-                        model: [K.Tokens.icon.s16, K.Tokens.icon.s20, K.Tokens.icon.s24]
+                    gap: K.Tokens.space.s16
 
-                        K.Spinner {
-                            required property int modelData
+                    K.Row {
+                        gap: K.Tokens.space.s24
+                        align: "centre"
 
-                            size: modelData
-                            running: false
-                            seconds: 0.7
+                        Repeater {
+                            model: [K.Tokens.icon.s16, K.Tokens.icon.s20, K.Tokens.icon.s24]
+
+                            K.Spinner {
+                                required property int modelData
+
+                                size: modelData
+                                running: false
+                                seconds: parent.parent.held
+                            }
+                        }
+
+                        K.Text {
+                            text: "Poking at the hardware…"
+                            color: K.Tokens.color.on_surface_variant
                         }
                     }
 
-                    K.Text {
-                        text: "Poking at the hardware…"
-                        color: K.Tokens.color.on_surface_variant
+                    K.Row {
+                        gap: K.Tokens.space.s48
+                        align: "centre"
+
+                        K.Spinner {
+                            size: K.Tokens.icon.s32
+                            running: false
+                            seconds: parent.parent.held
+                        }
+
+                        K.Spinner {
+                            size: K.Tokens.icon.s48
+                            running: false
+                            seconds: parent.parent.held
+                        }
+
+                        K.Spinner {
+                            size: K.Tokens.icon.s20
+                            tone: "error"
+                            running: false
+                            seconds: parent.parent.held
+                        }
                     }
                 }
             }
