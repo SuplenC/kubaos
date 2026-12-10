@@ -61,7 +61,9 @@ K.Pressable {
 
     K.FocusRing {
         shown: root.focused && root.enabled
-        filled: root.kind === "Filled"
+        tone: K.ButtonMetrics.tone(root.kind)
+        filled: K.ButtonMetrics.filled(root.kind)
+        pressed: root.keyDown
         controlRadius: Tokens.radius.full
     }
 

@@ -74,6 +74,6 @@ K.Pressable {
     K.FocusRing {
         shown: root.focused && root.enabled
         controlRadius: Tokens.radius.surface
-        cold: true
+        tone: "cold"
     }
 }

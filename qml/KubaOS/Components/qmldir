@@ -27,6 +27,7 @@ Header 1.0 Header.qml
 Section 1.0 Section.qml
 Divider 1.0 Divider.qml
 FocusRing 1.0 FocusRing.qml
+LitContent 1.0 LitContent.qml
 StateLayer 1.0 StateLayer.qml
 Pressable 1.0 Pressable.qml
 IconInLine 1.0 IconInLine.qml

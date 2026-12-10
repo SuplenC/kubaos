@@ -93,7 +93,11 @@ Item {
 
         K.FocusRing {
             shown: press.focused
+            tone: root.kind === "Cold" ? "cold" : "accent"
             filled: root.kind === "Filled"
+            // A tube with nothing of its tone's fill under it runs to its core while a key holds it.
+            hot: root.kind !== "Filled" && root.kind !== "Selected"
+            pressed: press.keyDown
             controlRadius: Tokens.radius.control
         }
     }
