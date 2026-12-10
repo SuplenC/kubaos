@@ -7,6 +7,7 @@
 //!
 //! - [`keycap`], one key, and [`key_hints`], keys and what they do side by side; [`keys`], a
 //!   combination split into its keys.
+//! - [`key_prompt`], the keys a surface asks to be pressed now, large and lit.
 //!
 //! # Not here
 //!
@@ -100,12 +101,14 @@ pub fn keys<'a>(combination: &'a str) -> Vec<&'a str> {
 
 /// Key hints side by side, 16 apart: each combination's keys as keycaps 4 apart, then what it does
 /// in a `caption` line 8 after them, when it says. A combination is written `Ctrl+K`, and
-/// each of its keys is a keycap of its own ([`keys`]).
+/// each of its keys is a keycap of its own ([`keys`]). The hints take the width they are given as
+/// their room: a hint that would pass it is left out whole, and so is every hint after it, so none
+/// is cut through a keycap.
 pub fn key_hints<'a, M: 'a>(look: &Look, hints: &[(&'a str, &'a str)]) -> Element<'a, M> {
     let c = look.colors;
-    let line = row(look, Space::S16)
-        .center()
-        .extend(hints.iter().map(|&(combination, what)| {
+    let hints = hints
+        .iter()
+        .map(|&(combination, what)| {
             let caps = row(look, Space::S4)
                 .center()
                 .extend(keys(combination).into_iter().map(|key| keycap(look, key)));
@@ -115,8 +118,9 @@ pub fn key_hints<'a, M: 'a>(look: &Look, hints: &[(&'a str, &'a str)]) -> Elemen
             } else {
                 hint.push(text(what, Type::Caption, c.on_surface_variant)).into()
             }
-        }));
-    probe::component("KeyHints", ["", "", ""], Fixed::NONE, line)
+        })
+        .collect();
+    probe::component("KeyHints", ["", "", ""], Fixed::NONE, room::fitting(look, hints))
 }
 
 /// A keycap's face around its label: at least as wide as tall, the label centred across it on a
@@ -255,6 +259,12 @@ impl<M> Widget<M, Theme, Renderer> for Face<'_, M> {
             .overlay(&mut tree.children[0], content, renderer, viewport, translation)
     }
 }
+
+mod prompt;
+mod room;
+
+pub use prompt::KeyPrompt;
+pub use prompt::key_prompt;
 
 #[cfg(test)]
 mod tests;
