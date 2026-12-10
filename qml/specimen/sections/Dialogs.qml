@@ -180,6 +180,7 @@ K.Section {
                 }
             }
         }
+                        focused: true
 
         Room {
             K.Dialog {
@@ -212,8 +213,10 @@ K.Section {
                         secret: true
                         status: "Invalid"
                     }
+                        cursorPosition: 6
                 }
             }
+                        focused: true
         }
 
         Room {
@@ -247,6 +250,7 @@ K.Section {
                 }
             }
         }
+                        focused: true
 
         Room {
             K.Dialog {

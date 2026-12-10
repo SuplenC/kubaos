@@ -32,6 +32,7 @@ use kubaos_ui::component::dialog::nobody;
 use kubaos_ui::component::dialog::prompt;
 use kubaos_ui::component::dialog::scrim;
 use kubaos_ui::component::field::State;
+use kubaos_ui::component::field::Caret;
 use kubaos_ui::component::field::field;
 use kubaos_ui::component::field::labelled;
 use kubaos_ui::component::field::note;
@@ -209,7 +210,11 @@ fn long<'a>(photos: Vec<String>) -> Dialog<'a, Message> {
 
 /// The password prompt: wrong once when `wrong`, its action waiting when `waiting`.
 fn password<'a>(look: &Look, wrong: bool, waiting: bool) -> Dialog<'a, Message> {
-    let typed = field(if wrong { "hunter" } else { "" }, "").icon(Icon::Key).secret();
+    let value = if wrong { "hunter" } else { "" };
+    let typed = field(value, "")
+        .icon(Icon::Key)
+        .secret()
+        .caret(Caret::at(value.chars().count()));
     let typed = if wrong { typed.state(State::Invalid) } else { typed };
     let said = wrong.then(|| note(look, "That didn't work. Fat fingers? Try again.", true));
     let lead = if waiting {
