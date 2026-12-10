@@ -164,6 +164,14 @@ FocusScope {
         }
     }
 
+    // The caret shows where the app owns the focus too; with Qt's, the input sets it itself.
+    Binding {
+        target: input
+        property: "cursorVisible"
+        value: true
+        when: root.focused && !root.inert && !input.activeFocus
+    }
+
     HoverHandler {
         id: hover
 
