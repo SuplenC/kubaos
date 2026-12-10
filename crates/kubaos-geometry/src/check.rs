@@ -457,6 +457,10 @@ impl Walk<'_> {
     }
 }
 
+/// The shortest line of any type style, in logical pixels, so in device pixels at any scale it is
+/// no shorter.
+const SMALLEST_LINE: i64 = 16;
+
 /// Whether two frames are at one scale. Scales are the few the tokens list, never computed.
 fn same_scale(a: f32, b: f32) -> bool {
     (a - b).abs() < f32::EPSILON
@@ -601,7 +605,18 @@ fn centred_label(variant: &str) -> bool {
 /// their middles within half a device pixel, as an icon tile's initial is, whatever the letter.
 fn same_text(a: &Part, b: &Part, centred: bool) -> bool {
     let middles = || centred && a.middle.zip(b.middle).is_some_and(|(m, n)| (m - n).abs() <= 1);
-    (a.x == b.x || middles()) && a.y == b.y && a.height == b.height
+    (a.x == b.x || middles()) && a.y == b.y && lines_alike(a.height, b.height)
+}
+
+/// Whether two texts `a` and `b` device pixels tall are set on one line height: how many lines a
+/// note's words wrap onto is its content's to decide, how tall each is isn't. A line both heights
+/// are whole numbers of is at least the smallest type's.
+fn lines_alike(a: i64, b: i64) -> bool {
+    let (mut line, mut rest) = (a, b);
+    while rest != 0 {
+        (line, rest) = (rest, line % rest);
+    }
+    a == b || line >= SMALLEST_LINE
 }
 
 /// Whether two instances place their parts alike. What an instance shows is its content's to

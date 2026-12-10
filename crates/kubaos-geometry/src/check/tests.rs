@@ -201,12 +201,22 @@ fn cards_holding_different_content_are_still_identical() {
 }
 
 #[test]
+fn two_notes_whose_words_wrap_onto_more_lines_are_still_identical() {
+    assert_eq!(holding_lines("Note", Fixed::NONE, 48.0, 32.0), [] as [Rule; 0]);
+}
+
+#[test]
 fn two_toasts_with_their_text_set_differently_are_not_identical() {
     assert_eq!(two_holding("Toast", Fixed::NONE), [Rule::Identical]);
 }
 
 /// The rules broken by two `name`s fixing `fixed`, one with a 24 tall line in it and one with 16.
 fn two_holding(name: &str, fixed: Fixed) -> Vec<Rule> {
+    holding_lines(name, fixed, 24.0, 16.0)
+}
+
+/// Two components called `name` fixing `fixed`, each with a text: one `first` tall, one `second`.
+fn holding_lines(name: &str, fixed: Fixed, first: f32, second: f32) -> Vec<Rule> {
     let holder = |y: f32, content: Node| {
         with(
             Node::new(
@@ -221,7 +231,7 @@ fn two_holding(name: &str, fixed: Fixed) -> Vec<Rule> {
         )
     };
     let line = |height: f32, y: f32| text("Disk", Size { width: 40.0, height }, rect(16.0, y, 40.0, height));
-    let (big, small) = (line(24.0, 16.0), line(16.0, 84.0));
+    let (big, small) = (line(first, 16.0), line(second, 84.0));
     let root = stack(
         8.0,
         Align::Start,
