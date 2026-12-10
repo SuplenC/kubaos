@@ -180,10 +180,22 @@ fn a_state_model_recipe_is_bound_to_the_live_roles() {
 }
 
 #[test]
-fn a_recipe_that_fits_text_is_not_built_into_the_singleton_yet() {
+fn a_recipe_that_fits_text_is_bound_to_the_live_roles_it_reads_on() {
     let singleton = render(&QmlTokens);
 
-    assert!(!singleton.contains("primary_rest"));
+    assert!(singleton.contains(
+        "readonly property color on_burn_error: tokens.fit(tokens.lift(tokens.color.burn_error, -1, 0.25, 0, 1), [tokens.color.burn_error, tokens.color.burn_error_lit, tokens.color.burn_error_pressed], 4.5)"
+    ));
+    assert!(singleton.contains("function fit(c: color, backgrounds: var, minimum: real): color {"));
+}
+
+#[test]
+fn a_tint_is_laid_over_its_live_ground() {
+    let singleton = render(&QmlTokens);
+
+    assert!(singleton.contains(
+        "readonly property color primary_tint_container: tokens.over(tokens.color.primary, tokens.color.surface_container, "
+    ));
 }
 
 #[test]

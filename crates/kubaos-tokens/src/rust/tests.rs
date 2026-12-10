@@ -171,10 +171,12 @@ fn a_state_model_recipe_is_a_recipe_over_the_live_roles() {
 }
 
 #[test]
-fn a_recipe_that_fits_text_is_not_built_into_the_module_yet() {
+fn a_recipe_that_fits_text_names_what_it_is_text_on() {
     let module = module();
 
-    assert!(!module.contains("PRIMARY_REST"));
+    assert!(module.contains("pub const PRIMARY_REST: Recipe = Recipe {"));
+    assert!(module.contains("            Base::Role(Role::SurfaceContainerHigh),"));
+    assert!(module.contains("        minimum: 4.5,"));
 }
 
 #[test]

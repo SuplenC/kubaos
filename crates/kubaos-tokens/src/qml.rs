@@ -685,7 +685,8 @@ fn colors(out: &mut Writer, tokens: &Tokens) {
                 if !colors.is_live_recipe(role) {
                     continue;
                 }
-                let [dark, light] = [Mode::Dark, Mode::Light].map(|mode| step(role, derived.in_mode(mode)));
+                let [dark, light] = [Mode::Dark, Mode::Light]
+                    .map(|mode| step(role, derived.in_mode(mode), &colors.opacities, colors.fit_minimum(role, mode)));
                 out.line(format!("        // `{role}` by its recipe in each mode, from the live roles."));
                 if dark == light {
                     out.line(format!("        readonly property color {role}: {dark}"));
@@ -744,17 +745,8 @@ fn lift(out: &mut Writer) {
     out.line("    // `chroma`, then fitted into sRGB by lowering the chroma alone, so its hue and lightness hold,");
     out.line("    // each 8-bit channel rounded half up. `kubaos-tokens`' `oklch` module, in JavaScript.");
     out.line("    function lift(c: color, at: real, lightness: real, lighter: real, chroma: real): color {");
-    out.line("        const linear = v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);");
     out.line("        const encoded = v => v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;");
-    out.line("        const [r, g, b] = [c.r, c.g, c.b].map(v => linear(Math.round(v * 255) / 255));");
-    out.line("        const long = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);");
-    out.line("        const medium = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);");
-    out.line("        const short = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);");
-    out.line("        let l = 0.2104542553 * long + 0.793617785 * medium - 0.0040720468 * short;");
-    out.line("        const a = 1.9779984951 * long - 2.428592205 * medium + 0.4505937099 * short;");
-    out.line("        const bb = 0.0259040371 * long + 0.7827717662 * medium - 0.808675766 * short;");
-    out.line("        let chromaNow = Math.hypot(a, bb);");
-    out.line("        const hue = chromaNow < 1e-6 ? 0 : Math.atan2(bb, a);");
+    out.line("        let [l, chromaNow, hue] = tokens.oklch(c);");
     out.line("        if (at >= 0)");
     out.line("            l = at;");
     out.line("        l = Math.min(1, Math.max(0, l * lightness + lighter));");
@@ -785,10 +777,69 @@ fn lift(out: &mut Writer) {
     out.line("        return Qt.rgba(red, green, blue, 1);");
     out.line("    }");
     out.blank();
+    out.line("    // `c`'s OKLCH lightness, chroma and hue in radians, from its 8-bit channels. A grey's hue is 0.");
+    out.line("    function oklch(c: color): var {");
+    out.line("        const linear = v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);");
+    out.line("        const [r, g, b] = [c.r, c.g, c.b].map(v => linear(Math.round(v * 255) / 255));");
+    out.line("        const long = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);");
+    out.line("        const medium = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);");
+    out.line("        const short = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);");
+    out.line("        const l = 0.2104542553 * long + 0.793617785 * medium - 0.0040720468 * short;");
+    out.line("        const a = 1.9779984951 * long - 2.428592205 * medium + 0.4505937099 * short;");
+    out.line("        const bb = 0.0259040371 * long + 0.7827717662 * medium - 0.808675766 * short;");
+    out.line("        const chroma = Math.hypot(a, bb);");
+    out.line("        return [l, chroma, chroma < 1e-6 ? 0 : Math.atan2(bb, a)];");
+    out.line("    }");
+    out.blank();
+    out.line("    // `c` at `alpha` over the opaque `under`, as it is seen, each 8-bit channel rounded half up.");
+    out.line("    function over(c: color, under: color, alpha: real): color {");
+    out.line("        const mixed = (top, bottom) => {");
+    out.line("            const [t, b] = [Math.round(top * 255), Math.round(bottom * 255)];");
+    out.line("            return Math.min(255, Math.max(0, Math.floor(b + (t - b) * alpha + 0.5))) / 255;");
+    out.line("        };");
+    out.line("        return Qt.rgba(mixed(c.r, under.r), mixed(c.g, under.g), mixed(c.b, under.b), 1);");
+    out.line("    }");
+    out.blank();
+    out.line("    // `c` with its OKLCH lightness moved only as far as it takes to hold `minimum` as text on every");
+    out.line("    // one of `backgrounds`: up when it starts lighter than them all, down otherwise, and the other");
+    out.line("    // way when that way can't hold. `kubaos-tokens`' `fit_text`, in JavaScript.");
+    out.line("    function fit(c: color, backgrounds: var, minimum: real): color {");
+    out.line("        const luminance = x => {");
+    out.line("            const channel = v => {");
+    out.line("                const s = Math.round(v * 255) / 255;");
+    out.line("                return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);");
+    out.line("            };");
+    out.line("            return 0.2126 * channel(x.r) + 0.7152 * channel(x.g) + 0.0722 * channel(x.b);");
+    out.line("        };");
+    out.line("        const ratio = (x, y) => {");
+    out.line("            const [lx, ly] = [luminance(x), luminance(y)];");
+    out.line("            return (Math.max(lx, ly) + 0.05) / (Math.min(lx, ly) + 0.05);");
+    out.line("        };");
+    out.line("        const holds = x => backgrounds.every(bg => ratio(x, bg) >= minimum);");
+    out.line("        if (holds(c))");
+    out.line("            return c;");
+    out.line("        const start = tokens.oklch(c)[0];");
+    out.line("        const lighter = backgrounds.every(bg => tokens.oklch(bg)[0] <= start);");
+    out.line("        const at = l => tokens.lift(c, l, 1, 0, 1);");
+    out.line("        const first = lighter ? 1 : 0;");
+    out.line("        const end = [first, 1 - first].find(e => holds(at(e)));");
+    out.line("        if (end === undefined)");
+    out.line("            return at(first);");
+    out.line("        let [failing, holding] = [start, end];");
+    out.line("        for (let i = 0; i < 40; i++) {");
+    out.line("            const middle = (failing + holding) / 2;");
+    out.line("            if (holds(at(middle)))");
+    out.line("                holding = middle;");
+    out.line("            else");
+    out.line("                failing = middle;");
+    out.line("        }");
+    out.line("        return at(holding);");
+    out.line("    }");
+    out.blank();
 }
 
 /// A live recipe's colour in one mode, as a QML expression over the live roles.
-fn step(role: &str, recipe: &Derived) -> String {
+fn step(role: &str, recipe: &Derived, opacities: &BTreeMap<String, f32>, minimum: f32) -> String {
     let (name, way) = match (&recipe.mix, recipe.way()) {
         (Some(mix), Some(way)) => (mix.as_str(), Some(way)),
         _ => (recipe.from.as_deref().unwrap_or(role), None),
@@ -808,6 +859,18 @@ fn step(role: &str, recipe: &Derived) -> String {
             number(recipe.lightness.unwrap_or(1.0)),
             number(recipe.lighter.unwrap_or(0.0) - recipe.darker.unwrap_or(0.0)),
             number(recipe.chroma.unwrap_or(1.0)),
+        );
+    }
+    if let (Some(under), Some(opacity)) = (&recipe.over, &recipe.opacity) {
+        let alpha = opacities.get(opacity).copied().unwrap_or(1.0);
+        colour = format!("tokens.over({colour}, tokens.color.{under}, {})", number(alpha));
+    }
+    if let Some(on) = &recipe.text_on {
+        let backgrounds: Vec<String> = on.iter().map(|bg| format!("tokens.color.{bg}")).collect();
+        colour = format!(
+            "tokens.fit({colour}, [{}], {})",
+            backgrounds.join(", "),
+            number(minimum)
         );
     }
     colour
