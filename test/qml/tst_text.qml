@@ -99,7 +99,7 @@ TestCase {
             text: "H",
             style: data.style
         });
-        const metrics = K.Advances.metricsFor(K.Advances.fontKey(data.style, false), data.style, false);
+        const metrics = K.Advances.metricsFor(K.Advances.fontKey(data.style, false, false), data.style, false, false);
         const ascent = metrics.ascent / K.Advances.precision;
         const descent = metrics.descent / K.Advances.precision;
 

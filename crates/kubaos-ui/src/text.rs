@@ -9,6 +9,7 @@
 //! - [`inked`] and [`widest`]: a label in the colour its control gives it ([`crate::control`]), and
 //!   one as wide as the widest of the labels it changes between.
 //! - Where text draws its ink ([`ink`]).
+//! - Another program's words in its markup ([`markup`]).
 //!
 //! # Not here
 //!
@@ -48,14 +49,20 @@ use crate::tokens::Type;
 use crate::tokens::Weight;
 
 pub(crate) mod ink;
+mod markup;
 
-/// Every font the type styles use, for `iced::Settings::fonts`. An app loads them at
-/// start, so it draws the same on a machine with none installed.
+pub(crate) use markup::MarkupState;
+pub use markup::markup;
+
+/// Every font the type styles use, and the slants of the body's, for `iced::Settings::fonts`. An
+/// app loads them at start, so it draws the same on a machine with none installed.
 pub const FONTS: &[&[u8]] = &[
     include_bytes!("../assets/fonts/Geist-Light.ttf"),
     include_bytes!("../assets/fonts/Geist-Regular.ttf"),
     include_bytes!("../assets/fonts/Geist-Medium.ttf"),
     include_bytes!("../assets/fonts/Geist-SemiBold.ttf"),
+    include_bytes!("../assets/fonts/Geist-Italic.ttf"),
+    include_bytes!("../assets/fonts/Geist-MediumItalic.ttf"),
     include_bytes!("../assets/fonts/GeistMono-Regular.ttf"),
     include_bytes!("../assets/fonts/GeistMono-Medium.ttf"),
     include_bytes!("../assets/fonts/MPLUS1-subset.ttf"),

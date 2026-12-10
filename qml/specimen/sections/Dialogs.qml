@@ -386,6 +386,24 @@ K.Section {
         Room {
             K.Dialog {
                 takesFocus: false
+                caller: "backup.sh"
+                title: "Backup"
+                body: 'Installed <b>14 updates</b>, <i>one needs a restart</i>. Notes at <a href="https://kubaos.dev/notes">kubaos.dev/notes</a> &amp; in the log.'
+                markup: true
+                bar: K.ButtonBar {
+                    protagonists: [
+                        K.Button {
+                            text: "OK"
+                            focused: true
+                        }
+                    ]
+                }
+            }
+        }
+
+        Room {
+            K.Dialog {
+                takesFocus: false
                 caller: "KubaOS"
                 picture: Samples.picture(K.Tokens.color.primary, K.Tokens.color.cold)
                 title: "Restart now to finish installing the updates you downloaded?"

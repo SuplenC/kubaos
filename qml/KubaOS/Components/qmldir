@@ -11,6 +11,7 @@ singleton Ink 1.0 Ink.qml
 singleton Breath 1.0 Breath.qml
 SheetPath 1.0 sheetpath.js
 Text 1.0 Text.qml
+Markup 1.0 Markup.qml
 Icon 1.0 Icon.qml
 Layout 1.0 Layout.qml
 Row 1.0 Row.qml

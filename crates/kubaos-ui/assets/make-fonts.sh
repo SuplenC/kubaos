@@ -7,7 +7,8 @@
 # Needs curl, unzip, sha256sum and Nix; fontTools comes from the repo's pinned
 # nixpkgs. Every source is pinned: Geist by its release zip's hash, M PLUS 1
 # by flake.lock's nixpkgs.
-# - Geist and Geist Mono 1.8.1 (SIL OFL 1.1): the weights the type styles use.
+# - Geist and Geist Mono 1.8.1 (SIL OFL 1.1): the weights the type styles use,
+#   and the slants of the body's two.
 # - M PLUS 1 Medium (SIL OFL 1.1): a subset with only the characters of `jp`
 #   below, the Japanese accents the apps show.
 # KubaOS Symbols are drawings, not a font: make-symbols.sh fetches them.
@@ -30,7 +31,7 @@ jp+="みシダッドナバプメョラリロ・一七三九二五京代信先八
 curl -fsSL -o "$tmp/geist.zip" "$geist_url"
 echo "$geist_sha256  $tmp/geist.zip" | sha256sum -c --quiet
 unzip -qo "$tmp/geist.zip" -d "$tmp/geist"
-for w in Light Regular Medium SemiBold; do
+for w in Light Regular Medium SemiBold Italic MediumItalic; do
   cp "$tmp/geist/geist-font/Geist/ttf/Geist-$w.ttf" .
 done
 for w in Regular Medium; do
