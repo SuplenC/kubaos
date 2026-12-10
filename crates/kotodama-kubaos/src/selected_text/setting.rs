@@ -6,11 +6,13 @@
 //! # Owns
 //!
 //! - Reading `enabled` as the Daemon merges it from all its config files, and from the one file.
-//! - Setting either key in place: the user's comments, other keys and tables stay as they are, and
-//!   the file is written through a temporary one and a rename.
+//! - Setting either key in place, and taking `fresh_seconds` out: the user's comments, other keys
+//!   and tables stay as they are, and the file is written through a temporary one and a rename.
 //!
 //! # Not here
 //!
+//! - A limit set in another of the Daemon's config files (home-manager's, `/etc/xdg`'s): taking it
+//!   out of this file leaves that one in force, and no value here means "no limit".
 //! - What the keys do: Kotodama's Daemon. Their defaults as KubaOS ships them:
 //!   `config/kotodama/kubaos.toml`.
 //! - The menu's Items for them: [`crate::selected_text`].
@@ -19,13 +21,16 @@ use std::env;
 use std::ffi::OsString;
 use std::fs;
 use std::io;
-use std::ops::RangeInclusive;
+use std::iter;
+use std::ops::RangeFrom;
 use std::path::Path;
 use std::path::PathBuf;
 
 use kubaos_user_layer::App;
+use toml_edit::Decor;
 use toml_edit::DocumentMut;
 use toml_edit::Item;
+use toml_edit::RawString;
 use toml_edit::Table;
 use toml_edit::Value;
 
@@ -35,14 +40,15 @@ pub const FILE: &str = "user.toml";
 const TABLE: &str = "selected_text";
 /// Whether the menu offers the Selected text at all.
 pub const ENABLED: &str = "enabled";
-/// How long after a highlight the menu offers it, in seconds.
+/// How long after a highlight the menu offers it, in seconds; without it, until the next highlight.
 pub const FRESH_SECONDS: &str = "fresh_seconds";
 
 /// Whether the menu offers the Selected text while no file sets `enabled`: Kotodama's default,
 /// which `config/kotodama/kubaos.toml` keeps.
 pub const DEFAULT_ENABLED: bool = true;
-/// What the Daemon takes for `fresh_seconds`; it sets aside any other value as a problem.
-pub const FRESH_SECONDS_RANGE: RangeInclusive<u32> = 1..=3600;
+/// What the Daemon takes for `fresh_seconds`, up to the largest TOML integer; it sets aside any
+/// other value as a problem.
+pub const FRESH_SECONDS_RANGE: RangeFrom<i64> = 1..;
 
 /// Why the file couldn't be read or changed. The messages are what the menu says.
 #[derive(Debug, thiserror::Error)]
@@ -183,13 +189,127 @@ pub fn set_enabled(path: &Path, on: bool) -> Result<(), SettingError> {
     set(path, ENABLED, Value::from(on))
 }
 
-/// Sets `fresh_seconds` in the file at `path` to `seconds`, as [`set_enabled`] does `enabled`.
+/// Sets `fresh_seconds` in the file at `path` to `seconds`, as [`set_enabled`] does `enabled`;
+/// `seconds` is within [`FRESH_SECONDS_RANGE`].
 ///
 /// # Errors
 ///
 /// As [`set_enabled`].
-pub fn set_fresh_seconds(path: &Path, seconds: u32) -> Result<(), SettingError> {
-    set(path, FRESH_SECONDS, Value::from(i64::from(seconds)))
+pub fn set_fresh_seconds(path: &Path, seconds: i64) -> Result<(), SettingError> {
+    set(path, FRESH_SECONDS, Value::from(seconds))
+}
+
+/// Takes `fresh_seconds` out of the file at `path`, so this file sets no limit. A table that is
+/// left empty goes too, as [`insert_table`] would have added it, unless comments above it would go
+/// with it. Nothing is written when the file sets no limit.
+///
+/// # Errors
+///
+/// As [`read_enabled`], when `selected_text` is there and isn't a table, and when the file
+/// can't be written.
+pub fn unset_fresh_seconds(path: &Path) -> Result<(), SettingError> {
+    let mut doc = document(path)?;
+    let Some(item) = doc.get_mut(TABLE) else {
+        return Ok(());
+    };
+    let table = item.as_table_like_mut().ok_or(SettingError::NotATable)?;
+    if table.remove(FRESH_SECONDS).is_none() {
+        return Ok(());
+    }
+    if table.is_empty() {
+        remove_empty_table(&mut doc);
+    } else if let Some(inline) = doc.get_mut(TABLE).and_then(Item::as_inline_table_mut) {
+        inline.fmt();
+    }
+    save(path, &doc)
+}
+
+/// Takes the empty `selected_text` out of `doc`. Comments above a table written last go back to
+/// the end of the document, where [`insert_table`] took them from; an empty table with comments
+/// above it anywhere else stays, so they stay where the user wrote them.
+fn remove_empty_table(doc: &mut DocumentMut) {
+    let last = last_position(doc.as_table());
+    let (comments, at_end) = match doc.get(TABLE) {
+        Some(Item::Table(table)) if !table.is_dotted() => (comments_of(table.decor()), table.position() >= last),
+        Some(Item::Value(_)) => (doc.key(TABLE).and_then(|key| comments_of(key.leaf_decor())), false),
+        _ => (None, true),
+    };
+    match comments {
+        None => {}
+        Some(comments) if at_end => {
+            let comments = comments.strip_suffix('\n').unwrap_or(&comments);
+            let trailing = doc.trailing().as_str().unwrap_or_default();
+            let trailing = format!("{comments}{trailing}");
+            doc.set_trailing(trailing);
+        }
+        Some(_) => return,
+    }
+    doc.remove(TABLE);
+    if doc.to_string().starts_with('\n') {
+        trim_first_table(doc.as_table_mut());
+    }
+}
+
+/// Takes the blank lines off the top of the table written first in `root`, which a removed table
+/// above it had below itself.
+fn trim_first_table(root: &mut Table) {
+    let Some(first) = tables(root).into_iter().filter_map(Table::position).min() else {
+        return;
+    };
+    visit_tables(root, &mut |table| {
+        if table.position() == Some(first) {
+            let prefix = prefix_text(table.decor()).trim_start_matches('\n').to_owned();
+            table.decor_mut().set_prefix(prefix);
+        }
+    });
+}
+
+fn prefix_text(decor: &Decor) -> &str {
+    decor.prefix().and_then(RawString::as_str).unwrap_or_default()
+}
+
+/// The tables in `table`, at any depth.
+fn tables(table: &Table) -> Vec<&Table> {
+    table
+        .iter()
+        .flat_map(|(_, item)| match item {
+            Item::Table(table) => vec![table],
+            Item::ArrayOfTables(tables) => tables.iter().collect(),
+            _ => Vec::new(),
+        })
+        .flat_map(|table| iter::once(table).chain(tables(table)))
+        .collect()
+}
+
+/// Calls `visit` on each table in `table`, at any depth.
+fn visit_tables(table: &mut Table, visit: &mut impl FnMut(&mut Table)) {
+    for (_, item) in table.iter_mut() {
+        match item {
+            Item::Table(table) => {
+                visit(table);
+                visit_tables(table, visit);
+            }
+            Item::ArrayOfTables(array) => {
+                for table in array.iter_mut() {
+                    visit(table);
+                    visit_tables(table, visit);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The text written before an item, when it holds a comment.
+fn comments_of(decor: &Decor) -> Option<String> {
+    Some(prefix_text(decor))
+        .filter(|prefix| prefix.lines().any(|line| line.trim_start().starts_with('#')))
+        .map(str::to_owned)
+}
+
+/// The position of the table written last in `table`, at any depth.
+fn last_position(table: &Table) -> Option<isize> {
+    tables(table).into_iter().filter_map(Table::position).max()
 }
 
 fn set(path: &Path, key: &str, value: Value) -> Result<(), SettingError> {

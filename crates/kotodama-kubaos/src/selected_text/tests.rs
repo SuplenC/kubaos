@@ -89,22 +89,52 @@ fn the_seconds_may_have_their_s_after_a_space() {
 }
 
 #[test]
+fn any_whole_number_of_seconds_from_1_sets_a_limit() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join(setting::FILE);
+
+    run(FOR, RUN, &typed("86400"), &file).unwrap();
+
+    assert_eq!(
+        fs::read_to_string(&file).unwrap(),
+        "[selected_text]\nfresh_seconds = 86400\n"
+    );
+}
+
+#[test]
+fn always_removes_the_limit_and_keeps_the_rest_of_the_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join(setting::FILE);
+    fs::write(&file, SEED).unwrap();
+    run(OFF, RUN, &BTreeMap::new(), &file).unwrap();
+    let off = fs::read_to_string(&file).unwrap();
+    run(FOR, RUN, &typed("10"), &file).unwrap();
+
+    run(FOR, RUN, &typed(" Always "), &file).unwrap();
+
+    assert_eq!(fs::read_to_string(&file).unwrap(), off);
+}
+
+#[test]
 fn seconds_the_daemon_would_refuse_write_nothing_and_say_what_it_takes() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join(setting::FILE);
 
-    let errors: Vec<String> = ["0", "3601", "half a minute", "30ss", "+30", "3 0", ""]
+    let errors: Vec<String> = ["0", "9223372036854775808", "half a minute", "30ss", "+30", "3 0", ""]
         .into_iter()
         .map(|seconds| run(FOR, RUN, &typed(seconds), &file).unwrap_err())
         .collect();
 
-    assert_eq!(errors[0], "Type the seconds, from 1 to 3600, not `0`");
-    assert_eq!(errors[1], "Type the seconds, from 1 to 3600, not `3601`");
-    assert_eq!(errors[2], "Type the seconds, from 1 to 3600, not `half a minute`");
-    assert_eq!(errors[3], "Type the seconds, from 1 to 3600, not `30ss`");
-    assert_eq!(errors[4], "Type the seconds, from 1 to 3600, not `+30`");
-    assert_eq!(errors[5], "Type the seconds, from 1 to 3600, not `3 0`");
-    assert_eq!(errors[6], "Type the seconds after it, from 1 to 3600");
+    assert_eq!(errors[0], "Type the seconds, 1 or more, or always, not `0`");
+    assert_eq!(
+        errors[1],
+        "Type the seconds, 1 or more, or always, not `9223372036854775808`"
+    );
+    assert_eq!(errors[2], "Type the seconds, 1 or more, or always, not `half a minute`");
+    assert_eq!(errors[3], "Type the seconds, 1 or more, or always, not `30ss`");
+    assert_eq!(errors[4], "Type the seconds, 1 or more, or always, not `+30`");
+    assert_eq!(errors[5], "Type the seconds, 1 or more, or always, not `3 0`");
+    assert_eq!(errors[6], "Type the seconds after it, 1 or more, or always");
     assert!(!file.exists());
 }
 
@@ -152,12 +182,16 @@ fn the_daemon_reads_what_the_items_write_as_meant() {
     fs::write(&file, SEED).unwrap();
 
     run(OFF, RUN, &BTreeMap::new(), &file).unwrap();
-    run(FOR, RUN, &typed("3600"), &file).unwrap();
-    let (settings, problems) = daemon_reads(&fs::read_to_string(&file).unwrap());
+    run(FOR, RUN, &typed("9223372036854775807"), &file).unwrap();
+    let (limited, limited_problems) = daemon_reads(&fs::read_to_string(&file).unwrap());
+    run(FOR, RUN, &typed("always"), &file).unwrap();
+    let (always, always_problems) = daemon_reads(&fs::read_to_string(&file).unwrap());
 
-    assert_eq!(problems, 0);
-    assert!(!settings.enabled);
-    assert_eq!(settings.fresh, Some(Duration::from_hours(1)));
+    assert_eq!((limited_problems, always_problems), (0, 0));
+    assert!(!limited.enabled);
+    assert_eq!(limited.fresh, Some(Duration::from_secs(i64::MAX.unsigned_abs())));
+    assert!(!always.enabled);
+    assert_eq!(always.fresh, None);
 }
 
 #[test]

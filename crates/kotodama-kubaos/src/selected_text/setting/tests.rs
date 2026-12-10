@@ -393,3 +393,92 @@ fn this_environment_gives_the_daemons_own_folders() {
         assert_eq!(daemon_dirs(), dirs);
     }
 }
+
+#[test]
+fn removing_the_limit_takes_out_only_its_key_and_keeps_the_comments() {
+    let text = "\
+# Mine.
+[selected_text]
+# Quieter.
+enabled = false  # for now
+fresh_seconds = 10
+
+[extensions.kubaos]
+hide = [\"bluetooth\"]  # never used
+";
+    let (_dir, path) = file(text);
+
+    unset_fresh_seconds(&path).unwrap();
+
+    assert_eq!(read(&path), text.replace("fresh_seconds = 10\n", ""));
+}
+
+#[test]
+fn removing_the_limit_set_in_the_seeded_file_gives_back_the_seeded_file() {
+    let (_dir, path) = file(SEEDED);
+    set_fresh_seconds(&path, 45).unwrap();
+
+    unset_fresh_seconds(&path).unwrap();
+
+    assert_eq!(read(&path), SEEDED);
+}
+
+#[test]
+fn a_table_left_empty_below_others_goes_with_its_key() {
+    let (_dir, path) = file("[extensions.kubaos]\nhide = []\n\n[selected_text]\nfresh_seconds = 10\n");
+
+    unset_fresh_seconds(&path).unwrap();
+
+    assert_eq!(read(&path), "[extensions.kubaos]\nhide = []\n");
+}
+
+#[test]
+fn a_table_left_empty_above_others_goes_unless_comments_head_it() {
+    let (_bare_dir, bare) = file("[selected_text]\nfresh_seconds = 10\n\n[extensions.kubaos]\nhide = []\n");
+    let commented = "# Mine.\n[selected_text]\nfresh_seconds = 10\n\n[extensions.kubaos]\nhide = []\n";
+    let (_commented_dir, kept) = file(commented);
+
+    unset_fresh_seconds(&bare).unwrap();
+    unset_fresh_seconds(&kept).unwrap();
+
+    assert_eq!(read(&bare), "[extensions.kubaos]\nhide = []\n");
+    assert_eq!(read(&kept), commented.replace("fresh_seconds = 10\n", ""));
+}
+
+#[test]
+fn removing_the_limit_from_an_inline_or_dotted_table_leaves_no_empty_one() {
+    let (_inline_dir, inline) = file("selected_text = { enabled = true, fresh_seconds = 20 }\n");
+    let (_alone_dir, alone) = file("selected_text = { fresh_seconds = 20 }\nother = 1\n");
+    let (_dotted_dir, dotted) = file("selected_text.fresh_seconds = 20\nother = 1\n");
+
+    for path in [&inline, &alone, &dotted] {
+        unset_fresh_seconds(path).unwrap();
+    }
+
+    assert_eq!(read(&inline), "selected_text = { enabled = true }\n");
+    assert_eq!(read(&alone), "other = 1\n");
+    assert_eq!(read(&dotted), "other = 1\n");
+}
+
+#[test]
+fn with_no_limit_in_the_file_nothing_is_written() {
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join(FILE);
+    let (_seeded_dir, seeded) = file(SEEDED);
+
+    unset_fresh_seconds(&missing).unwrap();
+    unset_fresh_seconds(&seeded).unwrap();
+
+    assert!(!missing.exists());
+    assert_eq!(read(&seeded), SEEDED);
+}
+
+#[test]
+fn a_limit_in_a_selected_text_that_is_no_table_is_left_as_it_is() {
+    let (_dir, path) = file("selected_text = 3\n");
+
+    let err = unset_fresh_seconds(&path).unwrap_err();
+
+    assert!(matches!(err, SettingError::NotATable), "{err:?}");
+    assert_eq!(read(&path), "selected_text = 3\n");
+}

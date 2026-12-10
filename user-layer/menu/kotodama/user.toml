@@ -24,7 +24,7 @@
 # Text you highlight in any window comes first as the menu opens, until you highlight
 # again (KubaOS: on, with no time limit; fresh_seconds offers it only that many seconds
 # after the highlight). "Selected text in the menu off" and "Offer selected text for…"
-# in the menu write these for you.
+# in the menu write these for you; "selected-text-for always" takes the limit out.
 # [selected_text]
 # enabled = false
 # fresh_seconds = 600
