@@ -8,6 +8,7 @@ use iced::Task;
 use kubaos_ui::elevation;
 
 use super::App;
+use super::BEHIND_WAIT;
 use super::F;
 use super::Key;
 use super::Message;
@@ -24,7 +25,7 @@ impl App {
         self.power = Some(PowerMenu {
             return_focus: self.focus,
             stopping: None,
-            opened: self.now,
+            opened: self.now + BEHIND_WAIT,
         });
         self.power_left = None;
         self.power_behind = None;
