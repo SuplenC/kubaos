@@ -1061,7 +1061,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2059,7 +2059,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 [[package]]
 name = "kotodama-extension"
 version = "1.0.0"
-source = "git+https://github.com/SuplenC/kotodama?rev=3bfd320db27098e799d591742c2d26a864a367d4#3bfd320db27098e799d591742c2d26a864a367d4"
+source = "git+https://github.com/SuplenC/kotodama?rev=207f9a96b12f55db64fb9e4a7ac19a5cbc103503#207f9a96b12f55db64fb9e4a7ac19a5cbc103503"
 dependencies = [
  "kotodama-protocol",
  "libc",
@@ -2102,7 +2102,7 @@ dependencies = [
 [[package]]
 name = "kotodama-protocol"
 version = "1.0.0"
-source = "git+https://github.com/SuplenC/kotodama?rev=3bfd320db27098e799d591742c2d26a864a367d4#3bfd320db27098e799d591742c2d26a864a367d4"
+source = "git+https://github.com/SuplenC/kotodama?rev=207f9a96b12f55db64fb9e4a7ac19a5cbc103503#207f9a96b12f55db64fb9e4a7ac19a5cbc103503"
 dependencies = [
  "base64 0.23.1",
  "itoa",
@@ -2117,7 +2117,7 @@ dependencies = [
 [[package]]
 name = "kotodamad"
 version = "0.1.0"
-source = "git+https://github.com/SuplenC/kotodama?rev=3bfd320db27098e799d591742c2d26a864a367d4#3bfd320db27098e799d591742c2d26a864a367d4"
+source = "git+https://github.com/SuplenC/kotodama?rev=207f9a96b12f55db64fb9e4a7ac19a5cbc103503#207f9a96b12f55db64fb9e4a7ac19a5cbc103503"
 dependencies = [
  "kotodama-extension",
  "kotodama-protocol",
@@ -3962,7 +3962,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -4432,7 +4432,7 @@ dependencies = [
  "getrandom 0.3.4",
  "once_cell",
  "rustix 1.1.6",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -5219,7 +5219,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

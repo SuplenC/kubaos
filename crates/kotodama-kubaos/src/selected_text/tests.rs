@@ -157,7 +157,7 @@ fn the_daemon_reads_what_the_items_write_as_meant() {
 
     assert_eq!(problems, 0);
     assert!(!settings.enabled);
-    assert_eq!(settings.fresh, Duration::from_hours(1));
+    assert_eq!(settings.fresh, Some(Duration::from_hours(1)));
 }
 
 #[test]
