@@ -26,9 +26,6 @@
 //! - Which part stands at which step, and which is glass: each component.
 //! - The compositor's blur: Hyprland's `decoration:blur` and its layer rules, `config/hypr/`.
 
-use std::f32::consts::FRAC_PI_2;
-use std::f32::consts::PI;
-use std::f32::consts::TAU;
 use std::fmt;
 use std::slice;
 
@@ -62,7 +59,6 @@ use iced::advanced::widget::Operation;
 use iced::advanced::widget::Tree;
 use iced::widget::canvas;
 use iced::widget::canvas::Path;
-use iced::widget::canvas::path::Arc;
 
 use crate::color;
 use crate::look::Corner;
@@ -552,21 +548,17 @@ impl Paint {
 /// the corners' curves.
 fn crescent(size: Size, corner: f32, thickness: f32) -> Path {
     let (w, r, t) = (size.width, corner, thickness);
-    let arc = |center: Point, start: f32, end: f32| Arc {
-        center,
-        radius: r,
-        start_angle: Radians(start),
-        end_angle: Radians(end),
-    };
+    // Tangent arcs, each turning the way the outline goes: an `Arc` from a larger angle to a
+    // smaller one sweeps the long way round, three quarters of a circle.
     Path::new(|b| {
         b.move_to(Point::new(0.0, r));
-        b.arc(arc(Point::new(r, r), PI, PI + FRAC_PI_2));
+        b.arc_to(Point::ORIGIN, Point::new(r, 0.0), r);
         b.line_to(Point::new(w - r, 0.0));
-        b.arc(arc(Point::new(w - r, r), PI + FRAC_PI_2, TAU));
+        b.arc_to(Point::new(w, 0.0), Point::new(w, r), r);
         b.line_to(Point::new(w, r + t));
-        b.arc(arc(Point::new(w - r, r + t), TAU, PI + FRAC_PI_2));
+        b.arc_to(Point::new(w, t), Point::new(w - r, t), r);
         b.line_to(Point::new(r, t));
-        b.arc(arc(Point::new(r, r + t), PI + FRAC_PI_2, PI));
+        b.arc_to(Point::new(0.0, t), Point::new(0.0, r + t), r);
         b.close();
     })
 }
