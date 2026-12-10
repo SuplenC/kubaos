@@ -104,6 +104,9 @@ K.Stack {
                 S.FocusRings {
                 }
 
+                S.Elevation {
+                }
+
                 S.Toggles {
                 }
 
