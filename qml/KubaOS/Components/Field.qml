@@ -241,7 +241,9 @@ FocusScope {
             color: root.valueColor
             // The field draws its own selection and its own caret.
             selectionColor: "transparent"
-            selectedTextColor: root.valueColor
+            // HAZARD: Qt draws a selected word over the same word unselected. Any colour here sets it
+            // twice, so it reads bold; the unselected one already shows through the selection.
+            selectedTextColor: "transparent"
             cursorDelegate: Item {}
             font.family: root.style.family
             font.weight: root.style.weight
