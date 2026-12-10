@@ -1,4 +1,11 @@
+use iced::Point;
+use iced::Rectangle;
+use iced::Vector;
+use iced::advanced::image;
+use iced::window;
+
 use super::Raised;
+use super::Snapshot;
 use super::Step;
 use super::Sunken;
 use super::glass;
@@ -142,4 +149,48 @@ fn the_highlight_is_a_line_along_the_top_edge() {
     for (x, y) in [(140, 42), (140, 60), (60, 52), (220, 52), (50, 70), (230, 70)] {
         assert_eq!(at(x, y), fill, "({x}, {y}) is the glass's fill");
     }
+}
+
+/// A snapshot at 2 of a window 200 by 100, red on its left half and blue on its right.
+fn halves() -> Snapshot {
+    let rgba: Vec<u8> = (0..400 * 200)
+        .flat_map(|at| {
+            if at % 400 < 200 {
+                [255, 0, 0, 255]
+            } else {
+                [0, 0, 255, 255]
+            }
+        })
+        .collect();
+    Snapshot::from(window::Screenshot::new(rgba, iced::Size::new(400, 200), 2.0))
+}
+
+/// The middle pixel of what the glass at `through` sees of `snapshot`.
+fn seen(snapshot: &Snapshot, through: Rectangle) -> [u8; 4] {
+    let image::Handle::Rgba {
+        width, height, pixels, ..
+    } = snapshot.under(through)
+    else {
+        panic!("a blurred stretch is a picture of pixels");
+    };
+    let at = ((height / 2 * width + width / 2) * 4) as usize;
+    [pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]]
+}
+
+#[test]
+fn the_glass_sees_the_stretch_of_the_window_under_it() {
+    let through = Rectangle::new(Point::new(130.0, 20.0), iced::Size::new(40.0, 60.0));
+
+    let [red, _, blue, _] = seen(&halves(), through);
+
+    assert!(blue > 200 && red < 40, "{red} {blue}");
+}
+
+#[test]
+fn a_glass_in_a_scroll_sees_what_the_window_drew_under_it_before_the_scroll_moved() {
+    let through = Rectangle::new(Point::new(130.0, 20.0), iced::Size::new(40.0, 60.0));
+
+    let [red, _, blue, _] = seen(&halves().scrolled(Vector::new(100.0, 0.0)), through);
+
+    assert!(red > 200 && blue < 40, "{red} {blue}");
 }
