@@ -15,6 +15,8 @@
 //! # Owns
 //!
 //! - [`popover`], [`menu`], [`menu_item`] (built up with [`MenuItem`]) and [`menu_separator`].
+//! - [`glass_popover`], the popover on the shell's glass at the control radius, which the shortcuts
+//!   and a name-and-key tooltip stand on.
 //!
 //! # Not here
 //!
@@ -40,6 +42,8 @@ use crate::component::button::Preview;
 use crate::component::hover_layered;
 use crate::component::keycap::keycap;
 use crate::component::layered;
+use crate::elevation::Snapshot;
+use crate::elevation::glass;
 use crate::icon::Icon;
 use crate::icon::icon;
 use crate::layout::Extent;
@@ -99,6 +103,76 @@ pub fn popover<'a, M: 'a>(look: &Look, width: Extent, content: impl Into<Element
         })
         .into();
     probe::component("Popover", ["", "", ""], Fixed::HOLDS, view)
+}
+
+/// `content` on a popover on the shell's glass at the control radius, `inset` inside it and
+/// `width` wide (its content's width with `None`), seen over what the compositor blurs; over the
+/// window's own content, [`GlassPopover::over_window`].
+pub fn glass_popover<'a, M: 'a>(
+    width: Option<Extent>,
+    inset: Inset,
+    content: impl Into<Element<'a, M>>,
+) -> GlassPopover<'a, M> {
+    GlassPopover {
+        width,
+        inset,
+        content: content.into(),
+        under: Under::Compositor,
+    }
+}
+
+/// What a glass popover is seen over, which decides who blurs it.
+#[derive(Debug, Clone, Copy)]
+pub enum Under<'a> {
+    /// What the compositor blurs: a surface of its own.
+    Compositor,
+    /// The window's own content, as a snapshot caught it, which the toolkit blurs; `None` until
+    /// the snapshot is there, when the glass is not drawn.
+    Window(Option<&'a Snapshot>),
+}
+
+/// A popover on the glass, built by [`glass_popover`] and drawn by [`GlassPopover::view`].
+pub struct GlassPopover<'a, M> {
+    width: Option<Extent>,
+    inset: Inset,
+    content: Element<'a, M>,
+    under: Under<'a>,
+}
+
+impl<M> std::fmt::Debug for GlassPopover<'_, M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GlassPopover")
+            .field("width", &self.width)
+            .field("inset", &self.inset)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<'a, M: 'a> GlassPopover<'a, M> {
+    /// Over the window's own content, as `snapshot` caught it ([`crate::elevation::snapshot`]):
+    /// a popover an app floats over its own view. Until the snapshot is there, `None`, it is not
+    /// drawn.
+    #[must_use]
+    pub fn over_window(self, snapshot: Option<&'a Snapshot>) -> Self {
+        GlassPopover {
+            under: Under::Window(snapshot),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn view(self, look: &Look) -> Element<'a, M> {
+        let mut inside = widget::container(self.content).padding(self.inset.padding());
+        if let Some(width) = self.width {
+            inside = inside.width(width.length());
+        }
+        let surface = glass(look, Radius::Control, inside);
+        let surface = match self.under {
+            Under::Window(snapshot) => surface.over_window(snapshot),
+            Under::Compositor => surface,
+        };
+        probe::component("Popover", ["", "", ""], Fixed::HOLDS, surface)
+    }
 }
 
 /// `entries` one under the other: [`menu_item`]s and [`menu_separator`]s.
