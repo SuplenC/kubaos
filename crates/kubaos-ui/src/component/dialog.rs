@@ -299,6 +299,8 @@ fn tube_strike(look: &Look) -> (time::Duration, time::Duration) {
 enum Words {
     /// Wrapped to the dialog, its line breaks kept.
     Wrapped,
+    /// In Pango's markup ([`crate::text::markup`]).
+    Markup,
     /// The caller's own lines and spaces in `mono` (zenity's `--no-wrap`); a line longer than the
     /// dialog still breaks.
     Lines,
@@ -442,6 +444,15 @@ impl<'a, M: Clone + 'a> Dialog<'a, M> {
         }
     }
 
+    /// The body is Pango's markup: `<b>`, `<i>`, `<a href>` and its entities.
+    #[must_use]
+    pub fn markup(self) -> Self {
+        Dialog {
+            words: Words::Markup,
+            ..self
+        }
+    }
+
     /// The body is the caller's own lines and spaces, in `mono`.
     #[must_use]
     pub fn no_wrap(self) -> Self {
@@ -533,6 +544,7 @@ impl<'a, M: Clone + 'a> Dialog<'a, M> {
         let answered = self.bar.is_some() || self.busy.is_some();
         let words = match self.words {
             Words::Wrapped => body(&self.body, Type::Body, c.on_surface_variant),
+            Words::Markup => crate::text::markup(&look, &self.body, Type::Body, c.on_surface_variant),
             Words::Lines => body(&self.body, Type::Mono, c.on_surface_variant),
         };
         let mut middle = stack(&look, Gap::NONE).push(words);

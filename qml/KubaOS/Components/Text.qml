@@ -151,7 +151,7 @@ Item {
         width: root.width
         height: root.height
         text: root.lit ? root.markup : root.lines.map(line => line.text).join("\n")
-        textFormat: root.lit ? Text.StyledText : Text.AutoText
+        textFormat: root.lit ? Text.StyledText : Text.PlainText
         color: root.color
         horizontalAlignment: root.horizontalAlignment
         // The lines laid out above already fit the room, but for the last kept of words cut at a
