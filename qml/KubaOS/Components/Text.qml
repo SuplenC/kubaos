@@ -16,8 +16,9 @@ Item {
     property real room: Infinity
     // How the lines sit across the box: `Text.AlignLeft`, or `Text.AlignHCenter`.
     property int horizontalAlignment: Text.AlignLeft
-    // The most lines it takes, 0 for as many as the words need. Past them, the last line ends in
-    // an ellipsis where it reaches `room`: a window's title, a notification's body.
+    // The most lines it takes, 0 for as many as the words need: a window's title, a notification's
+    // body. Past them it ends in an ellipsis: one line where it reaches `room`, as iced's
+    // `text::line`; several after the last whole word that fits with it.
     property int maximumLines: 0
     // The same words as Qt's `StyledText` with runs of them in other colours, as Kotodama lights
     // the characters a query matched; empty for none. `text` is laid out and measured, and the
@@ -39,12 +40,13 @@ Item {
     // Each line's words and its width in logical pixels.
     // The words in lines as they wrap in `room`, before `maximumLines` cuts them.
     readonly property var laid: root.layOut(root.text, root.room, root.style, root.shaped)
-    readonly property var lines: root.clamped(root.laid)
-    // Whether `maximumLines` cuts the words: more lines than it keeps, or one wider than the room or
-    // than a box its owner made narrower.
+    readonly property var fitted: root.wholeWords(root.laid)
+    readonly property var lines: root.clamped(root.fitted)
+    // Whether Qt cuts the words: more lines than `maximumLines` keeps, or one wider than the room
+    // or than a box its owner made narrower.
     // HAZARD: wrap and elide only then. Qt wraps a line laid out exactly as wide as its own
     // advance onto a second line now and then, and a kept line count of one drops what moved.
-    readonly property bool cut: root.maximumLines > 0 && (root.laid.length > root.maximumLines || root.laid.some(line => line.width > Math.min(root.room, root.width + 1e-3)))
+    readonly property bool cut: root.maximumLines > 0 && (root.fitted.length > root.maximumLines || root.fitted.some(line => line.width > Math.min(root.room, root.width + 1e-3)))
     readonly property bool lit: root.markup !== "" && root.lines.length === 1
     readonly property real naturalWidth: root.alternatives.reduce((widest, words) => Math.max(widest, K.Advances.of(root.style, root.style.tabular || /[^\x00-\x7f]/.test(words), words)), root.lines.reduce((widest, line) => Math.max(widest, line.width), 0))
     readonly property real naturalHeight: root.lines.length * root.style.line
@@ -62,6 +64,32 @@ Item {
 
     function advance(words: string): real {
         return K.Advances.of(root.style, root.shaped, words);
+    }
+
+    // `lines`, or where there are more of them than the several `maximumLines` keeps, as many of
+    // their words as fit in that many with an ellipsis after the last, never inside one: a comma,
+    // a semicolon or a colon left at the cut goes with it. Lines break the same whatever comes
+    // after them, so only the last kept one is laid out again, and the ones before it where not
+    // one of its words fits. Where no word fits at all it is `lines`, which Qt cuts.
+    function wholeWords(lines: var): var {
+        const most = root.maximumLines;
+        if (most <= 1 || lines.length <= most)
+            return lines;
+        for (let last = most - 1; last >= 0; last--) {
+            const words = lines[last].text.split(" ").filter(word => word !== "");
+            for (let kept = words.length; kept > 0; kept--) {
+                const text = `${words.slice(0, kept).join(" ").replace(/[,;:]$/, "")}…`;
+                const width = root.advance(text);
+                if (width <= root.room)
+                    return [...lines.slice(0, last),
+                        {
+                            text,
+                            width
+                        }
+                    ];
+            }
+        }
+        return lines;
     }
 
     // `lines` cut to `maximumLines`: the last one kept takes every word after it, and each is
@@ -125,8 +153,8 @@ Item {
         textFormat: root.lit ? Text.StyledText : Text.AutoText
         color: root.color
         horizontalAlignment: root.horizontalAlignment
-        // The lines laid out above already fit the room but the last kept, which Qt wraps and cuts
-        // at the ellipsis.
+        // The lines laid out above already fit the room, but for the last kept of words cut at a
+        // character, which Qt wraps and cuts at the ellipsis.
         wrapMode: root.cut ? Text.Wrap : Text.NoWrap
         maximumLineCount: root.cut ? root.maximumLines : Number.MAX_SAFE_INTEGER
         elide: root.cut ? Text.ElideRight : Text.ElideNone

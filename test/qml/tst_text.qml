@@ -3,7 +3,8 @@ import QtTest
 import KubaOS.Components as K
 
 // What keeps `K.Text` cheap enough for the Command menu's keystroke: a text is measured once, in
-// the shared metrics, and key hints past their room are left out whole.
+// the shared metrics, and key hints past their room are left out whole; and where it cuts words
+// kept to several lines.
 TestCase {
     id: suite
 
@@ -92,6 +93,39 @@ TestCase {
         compare(made.implicitHeight, K.Tokens.type.body_strong.line);
         compare(drawn.lineCount, 1);
         verify(drawn.truncated);
+    }
+
+    function test_several_lines_are_cut_after_a_whole_word_at_every_width() {
+        const words = "The specimen's shots came out clean: all of them, in both modes, at every scale it draws.";
+        const made = createTemporaryObject(text, suite, {
+            text: words,
+            maximumLines: 2
+        });
+
+        for (let room = 120; room <= 600; room += 7) {
+            made.room = room;
+            const shown = made.lines.map(line => line.text).join(" ");
+
+            verify(made.lines.length <= 2);
+            verify(made.lines.every(line => line.width <= room));
+            verify(!made.children[0].truncated);
+            if (shown === words)
+                continue;
+            verify(shown.endsWith("…"));
+            const kept = shown.slice(0, -1);
+            verify(words.startsWith(kept));
+            verify(/^[,;:]? /.test(words.slice(kept.length)), `${room}: ${shown}`);
+        }
+    }
+
+    function test_several_lines_hold_every_word_when_they_fit() {
+        const made = createTemporaryObject(text, suite, {
+            text: "Two short\nlines",
+            maximumLines: 2,
+            room: 300
+        });
+
+        compare(made.lines.map(line => line.text), ["Two short", "lines"]);
     }
 
     // The hints' delegates, in order, in the hints' one line; the Repeater is a child there too.
