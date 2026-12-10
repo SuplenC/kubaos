@@ -45,7 +45,7 @@ Item {
         radius: Tokens.radius.surface
         color: K.Look.alpha(Tokens.color.surface_container_low, Tokens.opacity.well)
         border.width: K.Look.hairline(root.dpr)
-        border.color: K.Look.alpha(Tokens.color.outline_variant, Tokens.opacity.outline_soft)
+        border.color: K.Look.over(K.Look.sunken("soft"), color)
     }
 
     K.Slot {

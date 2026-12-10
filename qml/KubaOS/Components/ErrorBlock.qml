@@ -38,7 +38,7 @@ Item {
         radius: Tokens.radius.surface
         color: K.Look.alpha(Tokens.color.error_container, Tokens.opacity.error_fill)
         border.width: K.Look.hairline(root.dpr)
-        border.color: K.Look.alpha(Tokens.color.error, Tokens.opacity.error_edge)
+        border.color: K.Look.over(K.Look.alpha(Tokens.color.error, Tokens.opacity.error_edge), color)
     }
 
     K.Slot {

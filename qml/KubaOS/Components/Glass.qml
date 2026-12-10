@@ -135,21 +135,13 @@ Item {
         maskSource: shape
     }
 
+    // The surface, and its ring laid over it.
     Rectangle {
         anchors.fill: parent
         radius: root.corner
         color: K.Look.alpha(K.Tokens.color.surface, root.alpha)
-    }
-
-    // The ring, over the fill: a rectangle's own border takes the place of its fill, and the
-    // blurred picture would show through the ring without the glass's surface over it.
-    Rectangle {
-        anchors.fill: parent
-        visible: !root.flush
-        radius: root.corner
-        color: "transparent"
-        border.width: K.Look.hairline(root.dpr)
-        border.color: root.day ? K.Look.sunken("soft") : K.Look.alpha(K.Tokens.color.on_surface, K.Tokens.opacity.glass_ring)
+        border.width: root.flush ? 0 : K.Look.hairline(root.dpr)
+        border.color: K.Look.over(root.day ? K.Look.sunken("soft") : K.Look.alpha(K.Tokens.color.on_surface, K.Tokens.opacity.glass_ring), color)
     }
 
     // The highlight: the glass's shape less itself moved a device pixel down, so it is a device

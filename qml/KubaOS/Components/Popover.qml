@@ -75,7 +75,7 @@ Item {
         radius: Tokens.radius.surface
         color: Tokens.color.surface_container
         border.width: K.Look.hairline(root.dpr)
-        border.color: K.Look.alpha(Tokens.color.outline_variant, Tokens.opacity.outline_soft)
+        border.color: K.Look.over(K.Look.sunken("soft"), color)
     }
 
     // Clicks on the surface stay on it.
