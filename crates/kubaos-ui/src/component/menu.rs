@@ -384,21 +384,7 @@ impl<'a, M: Clone + 'a> MenuItem<'a, M> {
             color::recipe(&c, look.mode, &tokens::SECONDARY_CONTAINER_PRESSED)
         };
         let pin = self.preview.map(Preview::pin);
-        let (fill, ink) = if !enabled {
-            (None, color::alpha(c.on_surface, Opacity::DisabledContent.value()))
-        } else if held {
-            // Lit, a held item lies on the error at `tint`, so the sweep has room to show.
-            let tint = self.highlighted.then(|| color::alpha(c.error, Opacity::Tint.value()));
-            (tint, c.error)
-        } else if lit && self.danger {
-            (Some(c.error), c.on_error)
-        } else if self.highlighted {
-            (Some(c.secondary_container), c.on_secondary_container)
-        } else if self.danger {
-            (None, c.error)
-        } else {
-            (None, c.on_surface)
-        };
+        let (fill, ink) = self.paint(look, enabled);
         let mut variant = [""; 3];
         let words = [
             self.mark.is_some().then_some("icon"),
@@ -477,6 +463,26 @@ impl<'a, M: Clone + 'a> MenuItem<'a, M> {
             }
         };
         probe::component("MenuItem", variant, Fixed::HEIGHT, view)
+    }
+
+    /// Its fill, if it lies on one, and the ink of what is on it.
+    fn paint(&self, look: &Look, enabled: bool) -> (Option<iced::Color>, iced::Color) {
+        let c = look.colors;
+        if !enabled {
+            (None, color::alpha(c.on_surface, Opacity::DisabledContent.value()))
+        } else if self.hold.is_some() {
+            // Lit, a held item lies on the error at `tint`, so the sweep has room to show.
+            let tint = self.highlighted.then(|| color::alpha(c.error, Opacity::Tint.value()));
+            (tint, c.error)
+        } else if self.highlighted && self.danger {
+            (Some(c.error), c.on_error)
+        } else if self.highlighted {
+            (Some(c.secondary_container), c.on_secondary_container)
+        } else if self.danger {
+            (None, c.error)
+        } else {
+            (None, c.on_surface)
+        }
     }
 
     /// The item's mark, words, value, keys, check and chevron in `ink`, across its width.

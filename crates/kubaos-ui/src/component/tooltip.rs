@@ -105,22 +105,19 @@ impl<'a, M: 'a> Tooltip<'a, M> {
         let c = look.colors;
         let name = text(self.title, Type::Label, c.on_surface);
         let body = (!self.body.is_empty()).then(|| text(self.body, Type::Small, c.on_surface_variant));
-        let (variant, content) = match self.combination {
-            Some(combination) => {
-                let caps = row(look, Space::S4)
-                    .center()
-                    .extend(keys(combination).into_iter().map(|key| keycap(look, key)));
-                let name = row(look, Space::S12).center().push(name).push(caps);
-                let content = match body {
-                    Some(body) => stack(look, Space::S4).push(name).push(body).into(),
-                    None => name.into(),
-                };
-                ("key", content)
-            }
-            None => {
-                let words = stack(look, Space::S4).push(name).extend(body);
-                ("", stack(look, Space::S8).push(words).extend(self.extra).into())
-            }
+        let (variant, content) = if let Some(combination) = self.combination {
+            let caps = row(look, Space::S4)
+                .center()
+                .extend(keys(combination).into_iter().map(|key| keycap(look, key)));
+            let name = row(look, Space::S12).center().push(name).push(caps);
+            let content = match body {
+                Some(body) => stack(look, Space::S4).push(name).push(body).into(),
+                None => name.into(),
+            };
+            ("key", content)
+        } else {
+            let words = stack(look, Space::S4).push(name).extend(body);
+            ("", stack(look, Space::S8).push(words).extend(self.extra).into())
         };
         let content: Element<'a, M> = content;
         let widest = f32::from(Size::Tooltip.px()) - 2.0 * f32::from(SIDES.px());
