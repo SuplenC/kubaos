@@ -5,18 +5,18 @@
 //!
 //! # Owns
 //!
-//! - Buttons with a label or an icon alone ([`button`]) and the hint naming an icon button
-//!   ([`hint`]), the text field ([`field`]), the switch ([`switch`]), the slider ([`slider`]),
-//!   checkboxes and radio buttons ([`check`]), list rows and their well ([`list`]), chips
-//!   ([`chip`]), cards ([`card`]), dialogs ([`dialog`]), toasts ([`toast`]), progress
-//!   ([`progress`]), empty states ([`empty`]), errors with a hint and a log ([`error`]), keycaps
-//!   and key hints ([`keycap`]), pictures in a box of a fixed aspect ([`media`]) and pictures to
-//!   pick ([`picture`]), tabs ([`tabs`]), quick toggle tiles ([`tile`]), meters and sparklines
-//!   ([`meter`]), sheets ([`sheet`]), calendars ([`calendar`]), icon tiles ([`icon_tile`]), badges
-//!   ([`badge`]), skeletons ([`skeleton`]), popovers and menus ([`menu`]), a value asked for in a
-//!   popover ([`prompt`]), counts that roll ([`rolling`]), selects ([`select`]), tables
-//!   ([`table`]), collapsibles ([`collapsible`]), banners ([`banner`]), steps ([`step`]) and
-//!   description lists ([`description`]).
+//! - Buttons with a label or an icon alone ([`button`]), the row of them that ends a surface
+//!   ([`button_bar`]) and the hint naming an icon button ([`hint`]), the text field ([`field`]),
+//!   the switch ([`switch`]), the slider ([`slider`]), checkboxes and radio buttons ([`check`]),
+//!   list rows and their well ([`list`]), chips ([`chip`]), cards ([`card`]), dialogs ([`dialog`]),
+//!   toasts ([`toast`]), progress ([`progress`]), empty states ([`empty`]), errors with a hint and
+//!   a log ([`error`]), keycaps and key hints ([`keycap`]), pictures in a box of a fixed aspect
+//!   ([`media`]) and pictures to pick ([`picture`]), tabs ([`tabs`]), quick toggle tiles
+//!   ([`tile`]), meters and sparklines ([`meter`]), sheets ([`sheet`]), calendars ([`calendar`]),
+//!   icon tiles ([`icon_tile`]), badges ([`badge`]), skeletons ([`skeleton`]), popovers and menus
+//!   ([`menu`]), a value asked for in a popover ([`prompt`]), counts that roll ([`rolling`]),
+//!   selects ([`select`]), tables ([`table`]), collapsibles ([`collapsible`]), banners
+//!   ([`banner`]), steps ([`step`]) and description lists ([`description`]).
 //!
 //! # Not here
 //!
@@ -25,6 +25,7 @@
 pub mod badge;
 pub mod banner;
 pub mod button;
+pub mod button_bar;
 pub mod calendar;
 pub mod card;
 pub mod check;
