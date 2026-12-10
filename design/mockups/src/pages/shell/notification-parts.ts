@@ -455,16 +455,27 @@ export function popupStackOnScreen(options: PopupStackOptions = {}): HTMLElement
   let held = false;
   const reduced = () => room.element.closest("[data-reduced]") !== null;
 
-  /** The pointer anywhere on the stack holds every timer; an open popup's stays held until it folds. */
+  let away = false;
+
+  /**
+   * The pointer anywhere on the stack holds every timer; an open popup's stays held until it folds.
+   * Out of view they hold too, as a player does: a running timer has the renderer lay out and
+   * paint the whole page every frame for a line no one sees, and a page of stacks keeps it busy
+   * enough to answer a call in 40 ms rather than 1.
+   */
   const sync = () => {
     for (const each of live) {
       if (!each.run) continue;
-      if (held || each.open) each.run.pause();
+      if (held || away || each.open) each.run.pause();
       else if (each.run.playState === "paused") each.run.play();
     }
   };
   stack.addEventListener("pointerenter", () => ((held = true), sync()));
   stack.addEventListener("pointerleave", () => ((held = false), sync()));
+  new IntersectionObserver(([entry]) => {
+    away = !(entry?.isIntersecting ?? false);
+    sync();
+  }).observe(room.element);
 
   function leave(each: Popped, how: "side" | "up"): void {
     if (!live.has(each)) return;
