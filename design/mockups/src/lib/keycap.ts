@@ -86,12 +86,37 @@ export function keyHints(hints: readonly KeyHint[], options: KeyHintsOptions = {
     return row("s8", "centre", caps, ...(does === "" ? [] : [text(does, "caption", options.color ?? "on_surface_variant")]));
   });
   const line = row("s16", "centre", ...parts);
-  line.classList.add("k-key-hints");
+  const box = document.createElement("span");
+  box.className = "k-key-hints";
+  box.append(line);
   if (options.room) {
-    line.dataset.room = "";
-    line.style.setProperty("--room", options.room);
+    box.dataset.room = "";
+    box.style.setProperty("--room", options.room);
+    keepToRoom(box, line);
   }
-  return probe(line, { role: "component", name: "KeyHints", variant: "", fixed: { width: false, height: false } });
+  return probe(box, { role: "component", name: "KeyHints", variant: "", fixed: { width: false, height: false } });
+}
+
+/**
+ * Leaves out each hint of `line` that would pass its room, and every one after it, as the libraries
+ * do: all are laid out wrapping in the room, and those on a line after the first go. Laid out again
+ * whenever the hints' box or the room round it changes size; which hint is last that fits is a
+ * text's advance, which the CSS can't compare with the room.
+ */
+function keepToRoom(box: HTMLElement, line: HTMLElement): void {
+  const hints = [...line.children] as HTMLElement[];
+  const fit = () => {
+    for (const hint of hints) hint.style.display = "";
+    const top = hints[0]?.offsetTop ?? 0;
+    const past = hints.findIndex((hint) => hint.offsetTop > top);
+    if (past >= 0) for (const hint of hints.slice(past)) hint.style.display = "none";
+  };
+  let room: Element | null = null;
+  const watch = new ResizeObserver(() => {
+    if (!room && box.parentElement) watch.observe((room = box.parentElement));
+    fit();
+  });
+  watch.observe(box);
 }
 
 export interface KeyPromptOptions {
@@ -108,9 +133,11 @@ export function keyPrompt(combination: string, options: KeyPromptOptions = {}): 
     return at === 0 ? [cap] : [text("+", "subheading", "on_surface_variant"), cap];
   });
   const line = row("s12", "centre", ...parts);
-  line.classList.add("k-key-prompt");
-  if (options.pinned) line.dataset.pinned = options.pinned;
-  return probe(line, { role: "component", name: "KeyPrompt", variant: "", fixed: { width: false, height: true } });
+  const box = document.createElement("span");
+  box.className = "k-key-prompt";
+  box.append(line);
+  if (options.pinned) box.dataset.pinned = options.pinned;
+  return probe(box, { role: "component", name: "KeyPrompt", variant: "", fixed: { width: false, height: true } });
 }
 
 /**
