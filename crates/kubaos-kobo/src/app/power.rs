@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use iced::Task;
+use kubaos_ui::elevation;
 
 use super::App;
 use super::F;
@@ -14,17 +15,22 @@ use super::PowerAction;
 use super::PowerMenu;
 
 impl App {
-    pub(super) fn open_power(&mut self) {
+    pub(super) fn open_power(&mut self) -> Task<Message> {
         if self.power.is_some() || self.shutting_down.is_some() {
-            return;
+            return Task::none();
         }
         self.hold = None;
+        self.now = Instant::now();
         self.power = Some(PowerMenu {
             return_focus: self.focus,
             stopping: None,
+            opened: self.now,
         });
+        self.power_left = None;
+        self.power_behind = None;
         // The safe answer first: Enter twice in a row never takes the machine down.
         self.set_focus(Some(F::PowerCancel));
+        elevation::snapshot().map(Message::PowerBehind)
     }
 
     /// Closes the power menu, unless it's already taking the machine down.
@@ -36,6 +42,8 @@ impl App {
             return;
         }
         self.power = None;
+        self.now = Instant::now();
+        self.power_left = Some(self.now);
         self.set_focus(menu.return_focus);
     }
 

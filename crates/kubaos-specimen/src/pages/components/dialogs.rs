@@ -1,4 +1,6 @@
-//! The components page's "Dialogs" section.
+//! The components page's "Dialogs" section: the Dialog and Scrim mockup page's samples, with its
+//! words, each over its scrim in a room as the page draws it, so the mockup check finds a twin for
+//! each.
 //!
 //! # Owns
 //!
@@ -12,9 +14,16 @@ use iced::Element;
 use iced::Length;
 use iced::widget;
 use kubaos_ui::Look;
-use kubaos_ui::component::button::Kind;
+use kubaos_ui::Mode;
+use kubaos_ui::component::button::Button;
 use kubaos_ui::component::button::button;
+use kubaos_ui::component::button_bar::ButtonBar;
+use kubaos_ui::component::button_bar::button_bar;
+use kubaos_ui::component::dialog::Caller;
+use kubaos_ui::component::dialog::Dialog;
+use kubaos_ui::component::dialog::Kind;
 use kubaos_ui::component::dialog::Tone;
+use kubaos_ui::component::dialog::caller;
 use kubaos_ui::component::dialog::dialog;
 use kubaos_ui::component::dialog::prompt;
 use kubaos_ui::component::dialog::scrim;
@@ -23,86 +32,184 @@ use kubaos_ui::component::field::field;
 use kubaos_ui::component::field::labelled;
 use kubaos_ui::component::field::note;
 use kubaos_ui::icon::Icon;
-use kubaos_ui::layout::grid;
+use kubaos_ui::layout::stack;
 use kubaos_ui::tokens::Size;
 use kubaos_ui::tokens::Space;
 
 use super::Section;
+use super::samples::PICTURES;
 use crate::specimen::Message;
 
 pub const SECTION: Section = Section {
     title: "Dialogs",
-    lede: Some("A question, the confirmation before something is destroyed, and a prompt for what only you can type."),
+    lede: Some(
+        "A question over a dimmed screen, raised to step 3, with the keyboard kept inside until it is answered.",
+    ),
     view,
 };
 
+const BODY: &str = "Everything open closes. I'll be back in a few seconds.";
+const BODY_LONG: &str = "Everything open closes, and anything you haven't saved is lost. The updates install while the \
+                         screen is dark, and I'll be back in about a minute.";
+const TITLE_LONG: &str = "Restart now to finish installing the updates you downloaded?";
+
+/// An app with an icon of its own: the sample picture, where the page shows the app's.
+fn pictured(look: &Look, name: &str) -> Caller {
+    caller(name).picture(Some(PICTURES[usize::from(look.mode == Mode::Light)].clone()))
+}
+
+/// Rights asked for by no app polkit names: KubaOS, under the shield.
+fn polkit() -> Caller {
+    caller("KubaOS").glyph(Icon::AdminPanelSettings)
+}
+
+/// The Files samples' middles scrolled part of the way, by id, and how far, 0 to 1: the page shows
+/// the long dialog at its start, half way down and at its end. The page is scrolled to these as it
+/// is laid out ([`crate::shot`]).
+pub const SCROLLED: [(&str, f32); 2] = [("dialogs-long-half", 0.5), ("dialogs-long-end", 1.0)];
+
+fn files() -> Caller {
+    caller("Files").glyph(Icon::Folder)
+}
+
+fn sample(label: &str) -> Button<'_, Message> {
+    button(label).on_press(Message::Sample)
+}
+
 fn view<'a>(look: &Look) -> Element<'a, Message> {
-    let normal = dialog(
-        look,
-        Tone::Normal,
-        Icon::PowerSettingsNew,
-        "Restart now?",
-        "Everything open closes. I'll be back in a few seconds.",
-        Some(button("Cancel").kind(Kind::Text).on_press(Message::Sample).view(look)),
-        [
-            button("Restart")
-                .icon(Icon::RestartAlt)
-                .on_press(Message::Sample)
-                .focused(true)
-                .view(look),
-            button("Shut down")
-                .kind(Kind::Tonal)
-                .icon(Icon::PowerSettingsNew)
-                .on_press(Message::Sample)
-                .view(look),
-        ],
-    );
-    let danger = dialog(
-        look,
-        Tone::Danger,
-        Icon::Warning,
+    let photos: Vec<String> = (1..=40).map(|n| format!("holiday-{n:02}.jpg")).collect();
+    let column = stack(look, Space::S24)
+        .push(still(look, question(look, "Restart now?", BODY, "Restart")))
+        .push(still(
+            look,
+            question(look, "Restart now?", "Everything open closes.", "Restart"),
+        ))
+        .push(capped(look, long(photos.clone())))
+        .push(capped(look, long(photos.clone()).middle_id(SCROLLED[0].0)))
+        .push(capped(look, long(photos).middle_id(SCROLLED[1].0)))
+        .push(still(look, danger(look)))
+        .push(still(look, password(look, false, false)))
+        .push(still(look, password(look, true, false)))
+        .push(still(look, password(look, false, true)))
+        .push(still(
+            look,
+            news(
+                caller("backup.sh"),
+                "Backup",
+                "Backup finished: 12,480 files, 38.2 GB, in 4 min 12 s.",
+            ),
+        ))
+        .push(still(
+            look,
+            news(
+                caller("Lutris"),
+                "Lutris",
+                "Wine 9.0 is not installed. The game may not start.",
+            )
+            .kind(Kind::Warning),
+        ))
+        .push(still(
+            look,
+            news(
+                pictured(look, "Steam"),
+                "Steam - Fatal Error",
+                "Steam requires the 32-bit graphics driver, which is missing or broken.",
+            )
+            .kind(Kind::Error),
+        ))
+        .push(still(look, called()))
+        .push(still(
+            look,
+            news(
+                caller("backup.sh"),
+                "Backup",
+                "nvme0n1   2.0 TB   41% used\nsda       4.0 TB   87% used",
+            )
+            .no_wrap(),
+        ))
+        .push(still(look, question(look, TITLE_LONG, BODY, "Restart")))
+        .push(still(look, question(look, "Restart now?", BODY_LONG, "Restart")))
+        .push(still(
+            look,
+            question(look, "Restart now?", BODY_LONG, "Restart and install the updates"),
+        ));
+    column.into()
+}
+
+/// `dialog` over its scrim in a room as wide and tall as it is with `space.s32` round it.
+fn still<'a>(look: &Look, dialog: Dialog<'a, Message>) -> Element<'a, Message> {
+    let room = f32::from(Size::Dialog.px() + 2 * Space::S32.px());
+    widget::container(scrim(look, dialog.view(look)).hugging())
+        .width(Length::Fixed(room))
+        .into()
+}
+
+/// `dialog` over its scrim in a room an app's least height tall, which caps it.
+fn capped<'a>(look: &Look, dialog: Dialog<'a, Message>) -> Element<'a, Message> {
+    let room = f32::from(Size::Dialog.px() + 2 * Space::S32.px());
+    widget::container(scrim(look, dialog.view(look)))
+        .width(Length::Fixed(room))
+        .height(Length::Fixed(f32::from(Size::AppMinHeight.px())))
+        .into()
+}
+
+/// A restart: Cancel, and the lead `lead` with Shut down beside it.
+fn question<'a>(look: &Look, title: &'a str, body: &'a str, lead: &'a str) -> Dialog<'a, Message> {
+    dialog(pictured(look, "KubaOS"), title, body).buttons(
+        button_bar(sample(lead).icon(Icon::RestartAlt).focused(true))
+            .protagonist(sample("Shut down").icon(Icon::PowerSettingsNew))
+            .antagonist(sample("Cancel")),
+    )
+}
+
+fn danger<'a>(look: &Look) -> Dialog<'a, Message> {
+    dialog(
+        pictured(look, "Kōbō"),
         "Last chance",
         "Everything on Samsung SSD 990 PRO (nvme0n1, 2 TB) gets erased. There's no undo.",
-        Some(
-            button("Cancel")
-                .kind(Kind::Text)
-                .on_press(Message::Sample)
-                .focused(true)
-                .view(look),
-        ),
-        [button("Erase and install")
-            .kind(Kind::Danger)
-            .icon(Icon::Warning)
-            .on_press(Message::Sample)
-            .view(look)],
-    );
-    let asking = prompt(
-        look,
-        Icon::AdminPanelSettings,
+    )
+    .tone(Tone::Danger)
+    .buttons(button_bar(sample("Erase and install").icon(Icon::Warning)).antagonist(sample("Cancel").focused(true)))
+}
+
+/// Forty files to delete: more than an app's least window shows, so its middle scrolls.
+fn long<'a>(photos: Vec<String>) -> Dialog<'a, Message> {
+    dialog(files(), "Delete 40 files?", "These go for good, not to the bin:")
+        .tone(Tone::Danger)
+        .lists(photos)
+        .buttons(button_bar(sample("Delete 40 files").icon(Icon::Warning)).antagonist(sample("Cancel").focused(true)))
+}
+
+/// The password prompt: wrong once when `wrong`, its action waiting when `waiting`.
+fn password<'a>(look: &Look, wrong: bool, waiting: bool) -> Dialog<'a, Message> {
+    let typed = field(if wrong { "hunter" } else { "" }, "").icon(Icon::Key).secret();
+    let typed = if wrong { typed.state(State::Invalid) } else { typed };
+    let said = wrong.then(|| note(look, "That didn't work. Fat fingers? Try again.", true));
+    let lead = if waiting {
+        button("Authenticate")
+    } else {
+        sample("Authenticate")
+    };
+    prompt(
+        polkit(),
         "Authentication required",
         "Installing btop needs your password.",
-        labelled(
-            look,
-            "Password for Kuba",
-            None,
-            field("hunter", "")
-                .icon(Icon::Key)
-                .secret()
-                .state(State::Invalid)
-                .view(look),
-            Some(note(look, "That didn't work. Fat fingers? Try again.", true)),
-        ),
-        Some(button("Cancel").kind(Kind::Text).on_press(Message::Sample).view(look)),
-        [button("Authenticate").on_press(Message::Sample).view(look)],
-    );
-    let stage = |d: Element<'a, Message>| -> Element<'a, Message> {
-        widget::container(scrim(look, d))
-            .height(Length::Fixed(f32::from(Size::Column.px() / 2 + Space::S64.px())))
-            .into()
-    };
-    grid(look, 2, Space::S24)
-        .push(stage(normal))
-        .push(stage(danger))
-        .push(stage(asking))
-        .into()
+        labelled(look, "Password for Kuba", None, typed.view(look), said),
+    )
+    .buttons(cancel_or(lead))
+}
+
+/// Another program's news: OK alone.
+fn news<'a>(asks: Caller, title: &'a str, body: &'a str) -> Dialog<'a, Message> {
+    dialog(asks, title, body).buttons(button_bar(sample("OK").focused(true)))
+}
+
+/// Another program's question: the app's tile and name over its title.
+fn called<'a>() -> Dialog<'a, Message> {
+    dialog(caller("update.sh"), "Restart", "Updates are installed. Restart now?").buttons(cancel_or(sample("Restart")))
+}
+
+/// `lead` with Cancel before it.
+fn cancel_or(lead: Button<'_, Message>) -> ButtonBar<'_, Message> {
+    button_bar(lead).antagonist(sample("Cancel"))
 }

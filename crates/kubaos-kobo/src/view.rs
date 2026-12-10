@@ -126,8 +126,8 @@ pub fn view(app: &App) -> El<'_> {
             .align_right(Length::Fill)
             .padding(Inset::all(Space::S16).padding()),
     );
-    if app.power.is_some() {
-        layers = layers.push(power_menu(app, &look));
+    if let Some(menu) = power_menu(app, &look) {
+        layers = layers.push(menu);
     }
     if let Some(toast) = ui::toast(&look, app.toast.as_ref(), app.now) {
         layers = layers.push(toast);
@@ -179,6 +179,11 @@ fn background<'a>(app: &'a App, look: &Look) -> El<'a> {
                 .style(scrim),
         )
         .into()
+}
+
+/// KubaOS's mark in `look`'s mode: Kōbō's own tile, heading the dialogs it asks.
+pub(super) fn mark(look: &Look) -> svg::Handle {
+    LOGO[usize::from(look.mode == Mode::Light)].0.clone()
 }
 
 /// クバ beside "KubaOS", the mark a symbol tall and the wordmark a line of title text.
