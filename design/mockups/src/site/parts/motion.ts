@@ -537,7 +537,11 @@ function player(move: Move): Player {
           const alone = move.sample();
           for (const each of playing.timed) {
             for (const layer of alone.querySelectorAll<HTMLElement>(each.track.target)) {
-              if (!layer.matches(target)) layer.style.visibility = "hidden";
+              if (layer.matches(target)) continue;
+              layer.style.visibility = "hidden";
+              // With a layer gone, what is round it is no sample of its component: the geometry
+              // check doesn't hold it to the libraries' whole one.
+              for (let at: Element | null = layer.parentElement; at instanceof HTMLElement; at = at.parentElement) delete at.dataset.probe;
             }
           }
           if (alone.hasAttribute("data-layout")) {
