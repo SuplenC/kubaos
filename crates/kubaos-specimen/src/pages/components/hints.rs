@@ -55,7 +55,12 @@ fn labelled<'a>(look: &Look, name: &str, sample: impl Into<Element<'a, Message>>
 
 fn view<'a>(look: &Look) -> Element<'a, Message> {
     let (short, long) = NAME;
-    let pointed = [(Icon::Settings, "Settings"), (Icon::VolumeUp, "Volume"), (Icon::Wifi, "Wi-Fi")].map(|(glyph, label)| {
+    let pointed = [
+        (Icon::Settings, "Settings"),
+        (Icon::VolumeUp, "Volume"),
+        (Icon::Wifi, "Wi-Fi"),
+    ]
+    .map(|(glyph, label)| {
         icon_button::<Message>(glyph, label)
             .kind(Kind::Text)
             .on_press(Message::Sample)
@@ -63,9 +68,23 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
     });
     let held = row(look, Space::S64)
         .push(labelled(look, "Centred", lit(short).view(look)))
-        .push(labelled(look, "Held to its start", lit(short).hint_at_start().view(look)))
-        .push(labelled(look, "Held inside the window", lit(short).hint_at_end().view(look)))
-        .push(labelled(look, "Two side by side", row(look, Space::S16).push(lit("Settings").view(look)).push(lit(short).view(look))));
+        .push(labelled(
+            look,
+            "Held to its start",
+            lit(short).hint_at_start().view(look),
+        ))
+        .push(labelled(
+            look,
+            "Held inside the window",
+            lit(short).hint_at_end().view(look),
+        ))
+        .push(labelled(
+            look,
+            "Two side by side",
+            row(look, Space::S16)
+                .push(lit("Settings").view(look))
+                .push(lit(short).view(look)),
+        ));
     let alone = row(look, Space::S16)
         .push(bubble(look, short))
         .push(bubble(look, long))
