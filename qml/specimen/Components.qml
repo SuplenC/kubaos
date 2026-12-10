@@ -149,6 +149,9 @@ K.Stack {
                 S.Tooltips {
                 }
 
+                S.Shortcuts {
+                }
+
                 S.Cards {
                 }
 
