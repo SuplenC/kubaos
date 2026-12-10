@@ -196,6 +196,36 @@ fn a_glass_in_a_scroll_sees_what_the_window_drew_under_it_before_the_scroll_move
 }
 
 #[test]
+fn a_glass_rising_into_place_blurs_the_window_under_it_once() {
+    let night = look(Mode::Dark);
+    let snapshot = halves();
+    let surface = super::Surface::<()> {
+        content: iced::widget::Space::new().into(),
+        paint: super::Paint {
+            corner: 0.0,
+            fill: night.colors.surface,
+            edge: None,
+            highlight: None,
+            shadows: Step::Two.shadows(&night),
+            scale: 1.0,
+            behind: super::Behind::Window(Some(snapshot)),
+            shown: 1.0,
+            rise: 16.0,
+        },
+    };
+    let kept = super::Kept::default();
+    let at = |y: f32| Rectangle::new(Point::new(130.0, y), iced::Size::new(40.0, 60.0));
+
+    let (first, through) = surface.picture(&kept, at(36.0)).expect("a blurred stretch");
+    assert_eq!((through.y, through.height), (20.0, 76.0));
+    for y in (20_u8..36).rev() {
+        let (handle, laid) = surface.picture(&kept, at(f32::from(y))).expect("a blurred stretch");
+        assert_eq!(handle.id(), first.id(), "blurred again at {y}");
+        assert_eq!(laid, through, "the picture stays on the window as the glass rises");
+    }
+}
+
+#[test]
 fn a_snapshot_holds_only_what_the_window_showed() {
     let inside = Rectangle::new(Point::new(130.0, 20.0), iced::Size::new(40.0, 60.0));
     let below = Rectangle::new(Point::new(130.0, 80.0), iced::Size::new(40.0, 60.0));

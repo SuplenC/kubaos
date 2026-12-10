@@ -248,6 +248,7 @@ pub fn raised<'a, M: 'a>(
             scale: look.scale.factor(),
             behind: Behind::Compositor,
             shown: 1.0,
+            rise: 0.0,
         },
     })
 }
@@ -324,6 +325,7 @@ pub struct Glass<'a, M> {
     flush: bool,
     behind: Behind,
     shown: f32,
+    rise: f32,
 }
 
 /// `content` on the glass, its corners `corner`, translucent for the compositor's blur: a surface
@@ -338,6 +340,7 @@ pub fn glass<'a, M: 'a>(look: &Look, corner: impl Into<Corner>, content: impl In
         flush: false,
         behind: Behind::Compositor,
         shown: 1.0,
+        rise: 0.0,
     }
 }
 
@@ -422,6 +425,13 @@ impl<'a, M: 'a> Glass<'a, M> {
         }
     }
 
+    /// How far it rises into place from where it is first drawn, in logical pixels: the stretch of
+    /// the window blurred for it takes in all it rises over, so it is blurred once.
+    #[must_use]
+    pub fn rising(self, rise: f32) -> Self {
+        Glass { rise, ..self }
+    }
+
     /// The share of `surface` the glass is drawn at.
     fn alpha(&self) -> f32 {
         let mode = self.look.mode;
@@ -468,6 +478,7 @@ impl<'a, M: 'a> From<Glass<'a, M>> for Element<'a, M> {
                 scale: look.scale.factor(),
                 behind: glass.behind,
                 shown: glass.shown,
+                rise: glass.rise,
             },
         })
     }
@@ -586,6 +597,16 @@ impl Snapshot {
         }
     }
 
+    /// `through` and `rise` more above it, as far as the window shows it.
+    fn reach(&self, through: Rectangle, rise: f32) -> Rectangle {
+        let rise = rise.min(self.drawn(through).y).max(0.0);
+        Rectangle {
+            y: through.y - rise,
+            height: through.height + rise,
+            ..through
+        }
+    }
+
     /// Whether the window held all of what is under `through` when the snapshot was taken.
     fn holds(&self, through: Rectangle) -> bool {
         let drawn = self.drawn(through);
@@ -652,6 +673,14 @@ struct Blurred {
     handle: image::Handle,
 }
 
+/// Whether `outer` holds all of `inner`.
+fn holds(outer: Rectangle, inner: Rectangle) -> bool {
+    outer.x <= inner.x
+        && outer.y <= inner.y
+        && outer.x + outer.width >= inner.x + inner.width
+        && outer.y + outer.height >= inner.y + inner.height
+}
+
 /// A line inside a surface's edge.
 #[derive(Debug, Clone, Copy)]
 struct Edge {
@@ -673,6 +702,8 @@ struct Paint {
     behind: Behind,
     /// How far the picture under the fill shows, as the surface fades in or out.
     shown: f32,
+    /// How far over where it is first drawn the surface rises into place.
+    rise: f32,
 }
 
 impl Paint {
@@ -789,18 +820,19 @@ impl<M> Surface<'_, M> {
                 if let Some(kept) = blurred.as_ref()
                     && kept.id == snapshot.id
                     && kept.dim == snapshot.dim
-                    && kept.through == bounds
+                    && holds(kept.through, bounds)
                 {
-                    return Some((kept.handle.clone(), bounds));
+                    return Some((kept.handle.clone(), kept.through));
                 }
-                let handle = snapshot.under(bounds);
+                let through = snapshot.reach(bounds, self.paint.rise);
+                let handle = snapshot.under(through);
                 *blurred = Some(Blurred {
                     id: snapshot.id,
                     dim: snapshot.dim,
-                    through: bounds,
+                    through,
                     handle: handle.clone(),
                 });
-                Some((handle, bounds))
+                Some((handle, through))
             }
         }
     }
