@@ -55,5 +55,5 @@ pub fn with_tooltip<'a, M: 'a>(
     tip: Element<'a, M>,
     shown: bool,
 ) -> Element<'a, M> {
-    floating(look, content, tip, shown, Side::Above)
+    floating(look, content, tip, shown, Side::Card)
 }
