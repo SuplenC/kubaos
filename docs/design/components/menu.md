@@ -12,7 +12,7 @@ A popover's menu and a select's open list (`select.md`) are one build, the rule 
 
 **By its anchor.** A popover opened from a control stands 8 (`space.s8`) off the control's edge, above or below it, as a hint or a tooltip floats off its control, centred across it and held inside its room's padding at either end, on whole pixels (`anchorPopover` in the mockups). It moves with its anchor when the room lays out again. Where the window has no room for it on its side, `kubaos-ui` stands it on the other. A press outside it asks its owner to close it.
 
-## `Menu`, `MenuItem`
+## `Menu`, `MenuItem`, `MenuHeading`
 
 Rust `menu::menu`, `menu::scrolled_menu`, `menu::menu_item`, `menu::menu_separator`, `menu::menu_heading`; QML `Menu`, whose entries are items, separators and headings, and `MenuItem`.
 
