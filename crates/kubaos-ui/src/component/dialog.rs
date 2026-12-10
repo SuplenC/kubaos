@@ -131,6 +131,17 @@ pub enum Kind {
     Error,
 }
 
+impl Kind {
+    /// What it is called, heading a dialog nobody known asks and that has no title.
+    fn word(self) -> &'static str {
+        match self {
+            Kind::Info => "Information",
+            Kind::Warning => "Warning",
+            Kind::Error => "Error",
+        }
+    }
+}
+
 /// Who asks: an app's name, with its icon where it has one, else a symbol of its own.
 #[derive(Debug, Clone)]
 pub struct Caller {
@@ -155,6 +166,13 @@ pub fn caller(name: impl Into<String>) -> Caller {
         picture: None,
         glyph: None,
     }
+}
+
+/// No app known to ask: the window symbol, or the program's own ([`Dialog::icon`]), heads the
+/// dialog beside its title alone, or what its kind is called with no title either.
+#[must_use]
+pub fn nobody() -> Caller {
+    caller("")
 }
 
 impl Caller {
@@ -457,7 +475,9 @@ impl<'a, M: Clone + 'a> Dialog<'a, M> {
         let dim = scrim_colour(look);
         let look = shown.look(look);
         let c = look.colors;
-        let head = head(&look, &self.caller, &self.title, self.icon);
+        let said = Said::new(&self.caller, &self.title, self.kind);
+        let lifted = said.besides.is_some();
+        let head = head(&look, &self.caller, said, self.icon);
         let answered = self.bar.is_some() || self.busy.is_some();
         let words = match self.words {
             Words::Wrapped => body(&self.body, Type::Body, c.on_surface_variant),
@@ -489,7 +509,6 @@ impl<'a, M: Clone + 'a> Dialog<'a, M> {
             (Some(bar), None) => Some((bar.tone(self.tone).inset().view(&look), true)),
             (None, None) => None,
         };
-        let lifted = !besides_name(&self.title, &self.caller.name).is_empty();
         let lit = (self.tone == Tone::Normal && self.kind != Kind::Info).then_some(self.kind);
         let body = Element::new(Body {
             head,
@@ -561,30 +580,53 @@ pub fn besides_name(title: &str, name: &str) -> String {
         .map_or_else(|| said.to_owned(), |besides| besides.trim().to_owned())
 }
 
+/// What a dialog's head says: who asks, over what the title says besides, if it does.
+struct Said {
+    who: String,
+    besides: Option<String>,
+}
+
+impl Said {
+    fn new(caller: &Caller, title: &str, kind: Kind) -> Said {
+        let alone = |who: &str| Said {
+            who: who.to_owned(),
+            besides: None,
+        };
+        if caller.name.is_empty() {
+            return alone(if title.is_empty() { kind.word() } else { title });
+        }
+        let besides = besides_name(title, &caller.name);
+        Said {
+            besides: (!besides.is_empty()).then_some(besides),
+            ..alone(&caller.name)
+        }
+    }
+}
+
 /// The head: who asks, as its md tile, beside its name in `heading` over what the title says
 /// besides in `body`. One line is centred on the tile; two are centred on it as a pair, the tile
 /// held at the top of a slot [`lift`] taller, and wrap downward.
-fn head<'a, M: 'a>(look: &Look, caller: &Caller, title: &str, icon: Option<Icon>) -> Element<'a, M> {
+fn head<'a, M: 'a>(look: &Look, caller: &Caller, said: Said, icon: Option<Icon>) -> Element<'a, M> {
     let c = look.colors;
     let who = match (&caller.picture, icon.or(caller.glyph)) {
         (Some(Picture::Raster(picture)), _) => initial_tile(&caller.name, TileSize::Md).picture(Some(picture.clone())),
         (Some(Picture::Drawing(drawing)), _) => initial_tile(&caller.name, TileSize::Md).drawing(Some(drawing.clone())),
         (None, Some(glyph)) => icon_tile(glyph, TileSize::Md),
+        (None, None) if caller.name.is_empty() => icon_tile(Icon::AppWindow, TileSize::Md),
         (None, None) => initial_tile(&caller.name, TileSize::Md),
     }
     .on_dialog()
     .view(look);
-    let second = besides_name(title, &caller.name);
-    if second.is_empty() {
-        let name = filling(caller.name.clone(), Type::Heading, c.on_surface);
+    let Some(second) = said.besides else {
+        let name = filling(said.who, Type::Heading, c.on_surface);
         return row(look, Space::S12).center().push(who).push(name).into();
-    }
+    };
     let slot = widget::container(who)
         .padding(iced::Padding::ZERO.top(lift()))
         .height(Length::Shrink);
     let lines = stack(look, Gap::NONE)
         .width(crate::layout::Extent::Fill)
-        .push(crate::text::text(caller.name.clone(), Type::Heading, c.on_surface))
+        .push(crate::text::text(said.who, Type::Heading, c.on_surface))
         .push(Wrapping(crate::text::text(second, Type::Body, c.on_surface_variant)));
     row(look, Space::S12).push(slot).push(lines).into()
 }

@@ -25,6 +25,7 @@ use kubaos_ui::component::dialog::Kind;
 use kubaos_ui::component::dialog::Tone;
 use kubaos_ui::component::dialog::caller;
 use kubaos_ui::component::dialog::dialog;
+use kubaos_ui::component::dialog::nobody;
 use kubaos_ui::component::dialog::prompt;
 use kubaos_ui::component::dialog::scrim;
 use kubaos_ui::component::field::State;
@@ -118,6 +119,15 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
             .kind(Kind::Error),
         ))
         .push(still(look, called()))
+        .push(still(
+            look,
+            news(
+                nobody(),
+                "",
+                "Wine could not find a Gecko package, which is needed for applications embedding HTML. Install it?",
+            )
+            .kind(Kind::Warning),
+        ))
         .push(still(
             look,
             news(
