@@ -15,9 +15,9 @@
 //!   ([`tile`]), meters and sparklines ([`meter`]), sheets ([`sheet`]), calendars ([`calendar`]),
 //!   icon tiles ([`icon_tile`]), badges ([`badge`]), skeletons ([`skeleton`]), popovers and menus
 //!   ([`menu`]), a value asked for in a popover ([`prompt`]), counts that roll ([`rolling`]),
-//!   selects ([`select`]), tables ([`table`]), collapsibles ([`collapsible`]), banners
-//!   ([`banner`]), steps ([`step`]) and description lists ([`description`]), and the shortcuts
-//!   popover and its button ([`shortcuts`]).
+//!   numbers that tick ([`figure`]), selects ([`select`]), tables ([`table`]), collapsibles
+//!   ([`collapsible`]), banners ([`banner`]), steps ([`step`]) and description lists
+//!   ([`description`]), and the shortcuts popover and its button ([`shortcuts`]).
 //!
 //! # Not here
 //!
@@ -37,6 +37,7 @@ pub mod dialog;
 pub mod empty;
 pub mod error;
 pub mod field;
+pub mod figure;
 pub mod hint;
 pub mod icon_tile;
 pub mod keycap;

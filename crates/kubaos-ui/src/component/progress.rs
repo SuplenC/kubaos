@@ -35,8 +35,8 @@ use crate::color;
 use crate::focus::ContentGlow;
 use crate::focus::Tone;
 use crate::focus::stroke_glow;
+use crate::icon;
 use crate::look::Look;
-use crate::tokens::Mode;
 use crate::look::radius;
 use crate::motion::Tween;
 use crate::probe;
@@ -49,6 +49,7 @@ use crate::tokens;
 use crate::tokens::Duration;
 use crate::tokens::Easing;
 use crate::tokens::IconSize;
+use crate::tokens::Mode;
 use crate::tokens::Opacity;
 use crate::tokens::Radius;
 use crate::tokens::Shadow as ShadowToken;
@@ -234,12 +235,12 @@ impl<M> Widget<M, Theme, Renderer> for Bar {
 
 /// A spinner `size` across, `seconds` into its turn, in `tone`: a lit stretch of neon running round
 /// an unlit ring. The ring is the tone at [`Opacity::SpinnerTrack`]; the arc,
-/// [`tokens::SPINNER_ARC`] of the ring with round ends, is the tone's core at night with the content
-/// glow round it, and the tone by day with none, as any lit line. It turns once every
+/// [`tokens::SPINNER_ARC`] of the ring with round ends, is the tone's core at night with the
+/// content glow round it, and the tone by day with none, as any lit line. It turns once every
 /// [`tokens::SPINNER_TURN`] at one length, never breathing, and keeps turning with reduced motion:
 /// a spinner standing still reads as a hang.
 pub fn spinner<'a, M: 'a>(look: &Look, size: IconSize, seconds: f32, tone: Tone) -> Element<'a, M> {
-    let variant = [size_name(size), "", ""];
+    let variant = [icon::size_word(size), "", ""];
     let px = f32::from(size.px());
     let night = look.mode == Mode::Dark;
     let view: Element<'a, M> = canvas(Spinner {
@@ -316,17 +317,6 @@ impl<M> canvas::Program<M> for Spinner {
                 .with_line_cap(canvas::LineCap::Round),
         );
         vec![frame.into_geometry()]
-    }
-}
-
-/// A spinner's size as its variant's name.
-fn size_name(size: IconSize) -> &'static str {
-    match size {
-        IconSize::S16 => "16",
-        IconSize::S20 => "20",
-        IconSize::S24 => "24",
-        IconSize::S32 => "32",
-        IconSize::S48 => "48",
     }
 }
 

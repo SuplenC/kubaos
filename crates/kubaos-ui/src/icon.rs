@@ -72,6 +72,17 @@ pub fn icon<'a, M: 'a>(look: &Look, glyph: Icon, size: IconSize, color: Color) -
     probe(Tag::Icon(glyph.name()), drawn)
 }
 
+/// A symbol's size as a component's variant says it, where a part's size is one: `"24"`.
+pub(crate) fn size_word(size: IconSize) -> &'static str {
+    match size {
+        IconSize::S16 => "16",
+        IconSize::S20 => "20",
+        IconSize::S24 => "24",
+        IconSize::S32 => "32",
+        IconSize::S48 => "48",
+    }
+}
+
 /// `glyph`'s drawing at `size` and `scale`, its stroke whole device pixels, for a widget that draws
 /// the symbol itself.
 pub(crate) fn symbol(glyph: Icon, size: IconSize, scale: Scale) -> svg::Handle {
