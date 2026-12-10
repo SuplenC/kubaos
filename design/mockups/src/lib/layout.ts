@@ -215,10 +215,12 @@ function centreRows(box: HTMLElement, count: number): void {
 /**
  * Children side by side, `gap` apart both ways, a new line started where the next doesn't fit:
  * chips, tags, checkboxes. Each child is no wider than the room. Its lines tell the geometry check
- * nothing, as iced's wrapping row's don't; each child still says what it is.
+ * nothing, as iced's wrapping row's don't; each child still says what it is. It is a box that
+ * claims nothing, so its children aren't read as the layout's round it, side by side in a stack;
+ * parity passes over a box, as over iced's row, which reports none.
  */
 export function flow(gap: string, ...children: Element[]): HTMLElement {
-  const box = document.createElement("span");
+  const box = probe(document.createElement("span"), { role: "box" });
   box.className = "k-flow";
   box.style.setProperty("--gap", spaceOf(gap));
   box.append(...children);
