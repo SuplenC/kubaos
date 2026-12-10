@@ -14,6 +14,11 @@ import KubaOS.Components as K
 // it, and it is no part of the page's layout: the tooltip fills its control, its parent. As a
 // hint's, it shows only while its control shows whole, never for one a scroll has cut. In place
 // (the specimen), it is laid out where it is, as tall as the card.
+//
+// For a control with a key of its own that its surface doesn't show beside it, `combination`
+// names the key and the card is `kubaos-ui`'s `tooltip::key_tooltip`: the title in `label` and the
+// keys as keycaps 12 after it, 4 apart, on one line, on the glass popover at the control radius,
+// as wide as its words, 8 inside above and below and 12 at the sides.
 Item {
     id: root
 
@@ -21,6 +26,8 @@ Item {
     property string title
     property string body
     property bool shown: false
+    // The control's own key, as a combination (`?`, `Ctrl+K`): the card names it beside the title.
+    property string combination: ""
     property bool floating: true
     // The box the card keeps inside, a panel, rather than the whole window; it opens below where
     // the box leaves no room above.
@@ -29,6 +36,7 @@ Item {
     // shows no card, as a `Hint` shows no bubble. Read as the card is placed.
     property bool inView: true
 
+    readonly property bool keyed: root.combination !== ""
     // What a geometry dump leaves out: a floating card is no part of the page.
     readonly property bool overlay: root.floating
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
@@ -94,9 +102,9 @@ Item {
             readonly property var probe: ({
                     role: "component",
                     name: "Tooltip",
-                    variant: "",
+                    variant: root.keyed ? "key" : "",
                     fixed: {
-                        width: true,
+                        width: false,
                         height: false
                     }
                 })
@@ -111,10 +119,39 @@ Item {
 
                 width: implicitWidth
                 height: implicitHeight
-                fixedWidth: Tokens.size.menu
-                room: Tokens.size.menu
+                glass: root.keyed
+                fixedWidth: root.keyed ? 0 : Tokens.size.menu
+                room: root.keyed ? Tokens.size.tooltip : Tokens.size.menu
+                insetY: root.keyed ? Tokens.space.s8 : Tokens.space.s12
+
+                K.Row {
+                    visible: root.keyed
+                    gap: Tokens.space.s12
+                    align: "centre"
+
+                    K.Text {
+                        text: root.title
+                        style: Tokens.type.label
+                    }
+
+                    K.Row {
+                        gap: Tokens.space.s4
+                        align: "centre"
+
+                        Repeater {
+                            model: root.keyed ? K.Keys.split(root.combination) : []
+
+                            K.Keycap {
+                                required property string modelData
+
+                                key: modelData
+                            }
+                        }
+                    }
+                }
 
                 K.Stack {
+                    visible: !root.keyed
                     gap: Tokens.space.s8
 
                     K.Stack {
