@@ -42,12 +42,14 @@ use kubaos_geometry::Frame;
 use kubaos_ui::Look;
 use kubaos_ui::Mode;
 use kubaos_ui::Scale;
+use kubaos_ui::elevation::Snapshot;
 use kubaos_ui::probe::Collect;
 use kubaos_ui::tokens::Type;
 
 use crate::pages::icons;
 use crate::specimen;
 use crate::specimen::Message;
+use crate::specimen::Page;
 use crate::specimen::Specimen;
 
 /// Every font the specimen draws with: kubaos-ui's, then the four icon sets of the comparison
@@ -106,25 +108,41 @@ pub fn load_fonts() {
 /// [`Error::Renderer`] when the tiny-skia renderer can't start.
 pub fn render(specimen: &Specimen, width: f32) -> Result<Shot, Error> {
     let mut renderer = headless()?;
+    if specimen.page != Page::Space {
+        return Ok(draw(specimen, None, width, &mut renderer));
+    }
+    // The page's glass over the window waits for a snapshot of what is under it: the page drawn
+    // once without it, as the live window draws it before the snapshot comes.
+    let under = draw(specimen, None, width, &mut renderer);
+    let snapshot = Snapshot::from(window::Screenshot::new(
+        under.rgba,
+        Size::new(under.width, under.height),
+        specimen.scale.factor(),
+    ));
+    Ok(draw(specimen, Some(&snapshot), width, &mut renderer))
+}
+
+/// `specimen` drawn by `renderer`, `behind` the snapshot its glass over the window blurs.
+fn draw(specimen: &Specimen, behind: Option<&Snapshot>, width: f32, renderer: &mut Renderer) -> Shot {
     let look = Look::new(specimen.mode, specimen.scale);
     let factor = specimen.scale.factor();
-    let (mut ui, physical) = lay_out(specimen, width, &mut renderer);
+    let (mut ui, physical) = lay_out(specimen, behind, width, renderer);
     let mut audit = Audit {
         scale: specimen.scale,
         off_grid: Vec::new(),
     };
-    ui.operate(&renderer, &mut audit);
+    ui.operate(renderer, &mut audit);
 
     let mut messages = Vec::new();
     let _ = ui.update(
         &[Event::Window(window::Event::RedrawRequested(Instant::now()))],
         mouse::Cursor::Unavailable,
-        &mut renderer,
+        renderer,
         &mut clipboard::Null,
         &mut messages,
     );
     ui.draw(
-        &mut renderer,
+        renderer,
         &Theme::Dark,
         &renderer::Style {
             text_color: look.colors.on_surface,
@@ -132,12 +150,12 @@ pub fn render(specimen: &Specimen, width: f32) -> Result<Shot, Error> {
         mouse::Cursor::Unavailable,
     );
     let rgba = renderer.screenshot(physical, factor, look.colors.surface);
-    Ok(Shot {
+    Shot {
         rgba,
         width: physical.width,
         height: physical.height,
         off_grid: audit.off_grid,
-    })
+    }
 }
 
 /// `specimen` laid out `width` logical pixels wide, as the geometry check reads it: every box and
@@ -149,7 +167,7 @@ pub fn render(specimen: &Specimen, width: f32) -> Result<Shot, Error> {
 /// reports no boxes.
 pub fn frame(specimen: &Specimen, width: f32) -> Result<Frame, Error> {
     let mut renderer = headless()?;
-    let (mut ui, _) = lay_out(specimen, width, &mut renderer);
+    let (mut ui, _) = lay_out(specimen, None, width, &mut renderer);
     let mut collect = Collect::new();
     ui.operate(&renderer, &mut collect);
     let root = collect.into_tree().ok_or(Error::Empty)?;
@@ -183,12 +201,13 @@ fn headless() -> Result<Renderer, Error> {
 /// size in device pixels.
 fn lay_out<'a>(
     specimen: &'a Specimen,
+    behind: Option<&Snapshot>,
     width: f32,
     renderer: &mut Renderer,
 ) -> (UserInterface<'a, Message, Theme, Renderer>, Size<u32>) {
     let factor = specimen.scale.factor();
     let mut ui = UserInterface::build(
-        specimen::view(specimen),
+        specimen::view(specimen, behind),
         Size::new(width, MEASURE_HEIGHT),
         user_interface::Cache::default(),
         renderer,

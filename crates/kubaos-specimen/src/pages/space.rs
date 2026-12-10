@@ -10,10 +10,19 @@ use iced::widget;
 use iced::widget::container;
 use kubaos_ui::Look;
 use kubaos_ui::color;
+use kubaos_ui::component::button::ButtonSize;
+use kubaos_ui::component::button::Kind;
+use kubaos_ui::component::button::button;
+use kubaos_ui::component::card::card;
 use kubaos_ui::component::chip::ChipKind;
 use kubaos_ui::component::chip::chip;
 use kubaos_ui::component::list::list_row;
 use kubaos_ui::component::list::scrolling_list;
+use kubaos_ui::component::menu::menu;
+use kubaos_ui::component::menu::menu_item;
+use kubaos_ui::component::menu::popover;
+use kubaos_ui::elevation::Snapshot;
+use kubaos_ui::elevation::glass;
 use kubaos_ui::focus::Tone;
 use kubaos_ui::focus::focus_ring;
 use kubaos_ui::grid::columns;
@@ -68,8 +77,15 @@ fn name<'a>(look: &Look, label: String, value: String) -> Element<'a, Message> {
         .into()
 }
 
-pub fn view<'a>(look: &Look) -> Element<'a, Message> {
+/// The page, `behind` the snapshot of the window its glass over the window's own content blurs.
+pub fn view<'a>(look: &Look, behind: Option<&Snapshot>) -> Element<'a, Message> {
     stack(look, Space::S48)
+        .push(section(
+            look,
+            "The glass, over a surface and over the window",
+            Some("The same shell card on the glass: over a plain surface, and over the window's own parts, blurred and saturated from a snapshot of the window taken as it opens."),
+            glass_over(look, behind),
+        ))
         .push(section(look, "Spacing", Some("Gaps, paddings and insets."), spacing(look)))
         .push(section(
             look,
@@ -103,6 +119,76 @@ pub fn view<'a>(look: &Look) -> Element<'a, Message> {
             Some("A list taller than its well scrolls in it, the 4 px thumb in the well's padding; a title too long for its row ends in an ellipsis. Chips flow onto a new line where the next doesn't fit."),
             scroll_demo(look),
         ))
+        .into()
+}
+
+/// A shell card on the glass, as the Elevation page's desktop has it under the bar: a heading over
+/// a card a thumbnail wide.
+fn shell_card<'a>(look: &Look) -> Element<'a, Message> {
+    let c = look.colors;
+    let body = stack(look, Space::S4)
+        .width(Extent::Fill)
+        .push(text("Projects", Type::BodyStrong, c.on_surface))
+        .push(text("12 folders · 3.4 GB", Type::Small, c.on_surface_variant));
+    let held = card(look, stack(look, Space::S16).width(Extent::Fill).push(body));
+    widget::container(
+        stack(look, Space::S16)
+            .width(Extent::Fill)
+            .push(text("Recent", Type::Subheading, c.on_surface))
+            .push(widget::container(held).width(Extent::Fixed(Size::ThumbnailWidth).length())),
+    )
+    .padding(Inset::all(Space::S16).padding())
+    .width(Extent::Fixed(Size::Panel).length())
+    .into()
+}
+
+/// A window's worth of the specimen's parts, as the Elevation page's desktop has its Files window
+/// under the shell's card: a title, a card, an open menu and a button.
+fn window_parts<'a>(look: &Look) -> Element<'a, Message> {
+    let c = look.colors;
+    let item = |label: &'static str| menu_item(label).on_press(Message::Sample).view(look);
+    let open = popover(
+        look,
+        Extent::Fixed(Size::Rail),
+        menu(look, [item("Open"), item("Rename"), item("Move to trash")]),
+    );
+    let parts = stack(look, Space::S16)
+        .push(text("Files", Type::BodyStrong, c.on_surface))
+        .push(
+            row(look, Space::S16)
+                .push(card(
+                    look,
+                    text("12 folders · 3.4 GB", Type::Small, c.on_surface_variant),
+                ))
+                .push(open),
+        )
+        .push(
+            button("Sort")
+                .kind(Kind::Tonal)
+                .size(ButtonSize::Sm)
+                .on_press(Message::Sample)
+                .view(look),
+        );
+    let fill = c.surface_container;
+    widget::container(parts)
+        .padding(Inset::all(Space::S16).padding())
+        .style(move |_theme| container::Style {
+            background: Some(Background::Color(fill)),
+            border: Border::default().rounded(radius(Radius::Surface)),
+            ..container::Style::default()
+        })
+        .into()
+}
+
+/// The shell card on the glass over a plain surface, and laid over the window's own parts, where
+/// it blurs `behind`, the window's snapshot, and waits, drawn nowhere, until it is taken.
+fn glass_over<'a>(look: &Look, behind: Option<&Snapshot>) -> Element<'a, Message> {
+    let plain = glass(look, Radius::Surface, shell_card(look));
+    let over = glass(look, Radius::Surface, shell_card(look)).over_window(behind);
+    let laid = widget::container(over).padding(Inset::NONE.top(Space::S48).left(Space::S64).padding());
+    row(look, Space::S24)
+        .push(plain)
+        .push(widget::stack([window_parts(look), laid.into()]))
         .into()
 }
 
