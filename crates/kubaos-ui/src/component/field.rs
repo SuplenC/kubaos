@@ -44,7 +44,7 @@ use iced::window;
 
 use crate::color;
 use crate::color::Colors;
-use crate::focus::RingColor;
+use crate::focus::Tone;
 use crate::focus::focus_ring;
 use crate::icon::Icon;
 use crate::icon::icon;
@@ -263,12 +263,12 @@ impl<'a, M: Clone + 'a> Field<'a, M> {
         });
         let focused = caret.is_some();
         let tint = if self.state == State::Invalid {
-            RingColor::Error
+            Tone::Error
         } else {
-            RingColor::Accent
+            Tone::Accent
         };
         let Some(glyph) = self.icon else {
-            let view: Element<'a, M> = focus_ring(look, input, Radius::Control, focused, tint);
+            let view: Element<'a, M> = focus_ring(look, input, Radius::Control, focused, tint).into();
             return probe::component("Field", variant, Fixed::HEIGHT, view);
         };
         // The icon is drawn over the field, in a box 12 wider than itself on each side, so it
@@ -286,7 +286,7 @@ impl<'a, M: Clone + 'a> Field<'a, M> {
         .width(well)
         .height(Length::Fill);
         let field = widget::Stack::with_children([input, mark.into()]);
-        let view: Element<'a, M> = focus_ring(look, field, Radius::Control, focused, tint);
+        let view: Element<'a, M> = focus_ring(look, field, Radius::Control, focused, tint).into();
         probe::component("Field", variant, Fixed::HEIGHT, view)
     }
 }

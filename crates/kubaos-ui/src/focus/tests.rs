@@ -1,9 +1,12 @@
 use std::time::Duration;
 use std::time::Instant;
 
+use super::ContentGlow;
 use super::Light;
+use super::content_rings;
 use super::glow;
 use super::rings;
+use super::rings_at;
 use crate::motion::Motion;
 use crate::scale::Scale;
 use crate::tokens;
@@ -77,36 +80,36 @@ fn a_control_shown_focused_is_lit_at_once() {
 }
 
 #[test]
-fn focus_arriving_strikes_the_tube_on() {
+fn focus_arriving_fades_in_and_never_strikes() {
     let now = Instant::now();
-    let motion = Motion::default();
+    let motion = Motion::default().stutter();
     let mut light = Light::new(false, now);
 
     light.to(true, motion, now);
 
-    let step = Duration::from_millis(30);
-    for (i, &brightness) in tokens::NEON_STRIKE.iter().enumerate() {
-        let at = now + step * i as u32 + step / 2;
-        assert!((light.value(motion, at) - brightness).abs() < 1e-6, "step {i}");
-        assert!(light.moving(motion, at));
+    let mut last = 0.0;
+    for ms in (10..200).step_by(10) {
+        let at = light.value(motion, now + Duration::from_millis(ms));
+        assert!(at >= last, "the light dims at {ms} ms");
+        last = at;
     }
-    let done = now + Duration::from_millis(300);
-    assert!((light.value(motion, done) - 1.0).abs() < f32::EPSILON);
-    assert!(!light.moving(motion, done));
+    assert!((light.value(motion, now + Duration::from_millis(200)) - 1.0).abs() < 1e-6);
+    assert!(!light.moving(motion, now + Duration::from_millis(200)));
 }
 
 #[test]
-fn with_the_stutter_off_focus_fades_in() {
+fn with_the_stutter_off_focus_fades_in_the_same_way() {
     let now = Instant::now();
-    let motion = Motion::default().no_stutter();
-    let mut light = Light::new(false, now);
+    let mut with = Light::new(false, now);
+    let mut without = Light::new(false, now);
 
-    light.to(true, motion, now);
+    with.to(true, Motion::default().stutter(), now);
+    without.to(true, Motion::default().no_stutter(), now);
 
-    let early = light.value(motion, now + Duration::from_millis(20));
-    let later = light.value(motion, now + Duration::from_millis(100));
-    assert!(early > 0.0 && early < later && later < 1.0);
-    assert!((light.value(motion, now + Duration::from_millis(200)) - 1.0).abs() < 1e-6);
+    for ms in [20, 60, 120] {
+        let at = now + Duration::from_millis(ms);
+        assert!((with.value(Motion::default(), at) - without.value(Motion::default(), at)).abs() < 1e-6);
+    }
 }
 
 #[test]
@@ -148,4 +151,59 @@ fn the_same_focus_again_restarts_nothing() {
     light.to(true, motion, later);
 
     assert!((light.value(motion, later) - before).abs() < f32::EPSILON);
+}
+
+#[test]
+fn a_key_s_press_swells_the_glow_by_its_gain() {
+    for scale in Scale::SUPPORTED {
+        let pressed: Vec<(f32, f32)> = rings_at(scale, tokens::FOCUS_PRESSED_GLOW).collect();
+
+        let hairline = scale.hairline();
+        for i in 0..pressed.len() {
+            let clear: f32 = pressed[i..].iter().map(|&(_, opacity)| 1.0 - opacity).product();
+            let wanted = (glow(hairline * (i as f32 + 0.5)) * tokens::FOCUS_PRESSED_GLOW).min(1.0);
+            assert!((1.0 - clear - wanted).abs() < 1e-5, "at {scale:?}, pixel {i}");
+        }
+    }
+}
+
+#[test]
+fn lit_content_glows_as_far_as_its_reach_one_device_pixel_a_copy() {
+    for scale in Scale::SUPPORTED {
+        for which in [ContentGlow::Content, ContentGlow::Label] {
+            let copies = content_rings(scale, which);
+
+            let reach = match which {
+                ContentGlow::Content => tokens::FOCUS_CONTENT_NEAR,
+                ContentGlow::Label => tokens::FOCUS_LABEL_NEAR,
+            };
+            assert_eq!(copies.len(), (f32::from(reach) * scale.factor()).ceil() as usize);
+            assert!(copies.iter().all(|&(_, opacity)| (0.0..1.0).contains(&opacity)));
+        }
+    }
+}
+
+#[test]
+fn lit_content_s_copies_give_its_glow_beside_a_straight_stroke() {
+    for scale in Scale::SUPPORTED {
+        let copies = content_rings(scale, ContentGlow::Content);
+
+        let hairline = scale.hairline();
+        for pixel in 0..copies.len() {
+            let middle = pixel as f32 + 0.5;
+            let clear: f32 = copies
+                .iter()
+                .enumerate()
+                .flat_map(|(k, &(_, opacity))| {
+                    let k = (k + 1) as f32;
+                    [1.0, 1.0, 1.0]
+                        .into_iter()
+                        .filter(move |along| k * along + 1e-4 >= middle)
+                        .map(move |_| 1.0 - opacity)
+                })
+                .product();
+            let wanted = ContentGlow::Content.at(hairline * middle);
+            assert!((1.0 - clear - wanted).abs() < 1e-4, "at {scale:?}, pixel {pixel}");
+        }
+    }
 }
