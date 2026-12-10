@@ -18,9 +18,9 @@ use kubaos_ui::component::chip::ChipKind;
 use kubaos_ui::component::chip::chip;
 use kubaos_ui::component::list::list_row;
 use kubaos_ui::component::list::scrolling_list;
+use kubaos_ui::component::menu::glass_popover;
 use kubaos_ui::component::menu::menu;
 use kubaos_ui::component::menu::menu_item;
-use kubaos_ui::component::menu::popover;
 use kubaos_ui::elevation::Snapshot;
 use kubaos_ui::elevation::glass;
 use kubaos_ui::focus::Tone;
@@ -147,11 +147,12 @@ fn shell_card<'a>(look: &Look) -> Element<'a, Message> {
 fn window_parts<'a>(look: &Look) -> Element<'a, Message> {
     let c = look.colors;
     let item = |label: &'static str| menu_item(label).on_press(Message::Sample).view(look);
-    let open = popover(
-        look,
-        Extent::Fixed(Size::Rail),
-        menu(look, [item("Open"), item("Rename"), item("Move to trash")]),
-    );
+    let open = glass_popover(
+        Some(Extent::Fixed(Size::Rail)),
+        Inset::all(Space::S4),
+        menu([item("Open"), item("Rename"), item("Move to trash")]),
+    )
+    .view(look);
     let parts = stack(look, Space::S16)
         .push(text("Files", Type::BodyStrong, c.on_surface))
         .push(

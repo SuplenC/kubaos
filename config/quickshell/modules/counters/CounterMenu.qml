@@ -21,6 +21,8 @@ Item {
     property point at: Qt.point(0, 0)
 
     readonly property bool open: root.counter !== null
+    // The counter its entries are of, kept while the menu fades out.
+    property var drawn: null
 
     // Rename, History or a reset: the sheet does it, once the menu has closed.
     signal renameAsked(var counter)
@@ -79,8 +81,12 @@ Item {
             Counters.remove(counter.name);
     }
 
+    onCounterChanged: {
+        if (root.counter)
+            root.drawn = root.counter;
+    }
     anchors.fill: parent
-    visible: root.open
+    visible: root.open || popover.opacity > 0
     z: 998
 
     // The counter changed while its menu shows (its value, its rule): the menu shows it as it is
@@ -101,6 +107,7 @@ Item {
 
     MouseArea {
         anchors.fill: parent
+        enabled: root.open
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onPressed: root.close()
     }
@@ -111,6 +118,8 @@ Item {
         readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
 
         floating: true
+        menu: true
+        shown: root.open
         fixedWidth: K.Tokens.size.menu
         // At the pointer, kept inside the window `space.s8` from its edges.
         x: K.Look.snap(Math.max(K.Tokens.space.s8, Math.min(root.at.x, root.width - width - K.Tokens.space.s8)), dpr)
@@ -123,7 +132,7 @@ Item {
                 id: menu
 
                 visible: root.view === "menu"
-                entries: root.counter ? Logic.menuEntries(root.counter) : []
+                entries: root.drawn ? Logic.menuEntries(root.drawn) : []
                 onActivated: index => root.take(index)
                 onDismissed: root.close()
             }
@@ -175,7 +184,7 @@ Item {
                 id: choices
 
                 visible: root.view === "auto"
-                entries: root.counter ? Logic.autoEntries(root.counter) : []
+                entries: root.drawn ? Logic.autoEntries(root.drawn) : []
                 onActivated: index => {
                     if (index === 0) {
                         Counters.setRule(root.counter.name, "never");

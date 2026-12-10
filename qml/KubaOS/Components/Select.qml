@@ -148,9 +148,11 @@ K.Pressable {
 
         parent: root.Window.window ? root.Window.window.contentItem : root
         floating: true
+        glass: false
+        menu: true
         fillWidth: true
         width: root.width
-        visible: root.open && root.placed
+        shown: root.open && root.placed
 
         K.Menu {
             id: menu

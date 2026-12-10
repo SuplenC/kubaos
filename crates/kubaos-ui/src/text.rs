@@ -232,7 +232,9 @@ impl<M> Widget<M, Theme, Renderer> for Widest {
 const ELLIPSIS: &str = "…";
 
 /// `content` in `style` on one line, as wide as the room it gets at most: cut after the last
-/// character that fits, with an ellipsis, where it is wider. Its box is the line it shows.
+/// character that fits, with an ellipsis, where it is wider. Its box is the line it shows, and all
+/// of the room where that cuts it, so what comes after it stays where it is whatever letter it is
+/// cut at.
 pub fn line<'a, M: 'a>(content: impl Into<String>, style: Type, color: Color) -> Element<'a, M> {
     probe(
         Tag::Text,
@@ -255,15 +257,21 @@ struct Line {
 #[derive(Default)]
 pub(crate) struct LineState {
     shown: Plain<Paragraph>,
+    /// Whether what it shows is cut short.
+    cut: bool,
     /// The content and the room it was last fitted to.
     content: String,
     room: Option<u32>,
 }
 
 impl LineState {
-    /// The size the text it shows needs.
+    /// The size the text it shows needs: all of its room where that cuts it.
     pub(crate) fn min_bounds(&self) -> Size {
-        self.shown.min_bounds()
+        let needed = self.shown.min_bounds();
+        match self.room {
+            Some(room) if self.cut => Size::new(f32::from_bits(room), needed.height),
+            _ => needed,
+        }
     }
 }
 
@@ -323,7 +331,8 @@ impl<M> Widget<M, Theme, Renderer> for Line {
         if state.room != Some(room.to_bits()) || state.content != self.content {
             // Shaped whole first: most lines fit, and then that is the only shaping.
             state.shown.update(self.shaped(&self.content));
-            if state.shown.min_width() > room {
+            state.cut = state.shown.min_width() > room;
+            if state.cut {
                 let cut = self.fit(room);
                 state.shown.update(self.shaped(&cut));
             }
@@ -334,7 +343,10 @@ impl<M> Widget<M, Theme, Renderer> for Line {
         layout::Node::new(limits.resolve(
             Length::Shrink,
             Length::Shrink,
-            Size::new(needed.width.min(room), f32::from(self.style.line())),
+            Size::new(
+                if state.cut { room } else { needed.width },
+                f32::from(self.style.line()),
+            ),
         ))
     }
 

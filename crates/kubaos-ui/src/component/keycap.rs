@@ -36,6 +36,7 @@ use iced::advanced::renderer;
 use iced::advanced::widget::Operation;
 use iced::advanced::widget::Tree;
 
+use crate::color;
 use crate::layout::Gap;
 use crate::layout::Inset;
 use crate::layout::row;
@@ -45,6 +46,7 @@ use crate::probe;
 use crate::probe::Fixed;
 use crate::scale::Scale;
 use crate::text::text;
+use crate::tokens::Opacity;
 use crate::tokens::Radius;
 use crate::tokens::Size;
 use crate::tokens::Space;
@@ -55,15 +57,38 @@ use crate::tokens::Type;
 /// one-letter key is square. It sits inline with body and caption text without making the line
 /// taller.
 pub fn keycap<'a, M: 'a>(look: &Look, key: &'a str) -> Element<'a, M> {
+    toned_keycap(look, key, KeycapTone::Rest)
+}
+
+/// How a keycap reads on the part it is in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum KeycapTone {
+    Rest,
+    /// On a menu's lit item: its key and its edge in the accent.
+    Lit,
+    /// On a menu's disabled item.
+    Dimmed,
+}
+
+/// A [`keycap`] in `tone`.
+pub(crate) fn toned_keycap<'a, M: 'a>(look: &Look, key: &'a str, tone: KeycapTone) -> Element<'a, M> {
     let c = look.colors;
+    let (ink, edge) = match tone {
+        KeycapTone::Lit => (c.primary, c.primary),
+        KeycapTone::Rest | KeycapTone::Dimmed => (c.on_surface_variant, c.outline_variant),
+    };
+    let seen = |color: Color| match tone {
+        KeycapTone::Dimmed => color::alpha(color, Opacity::DisabledContent.value()),
+        KeycapTone::Rest | KeycapTone::Lit => color,
+    };
     let label = row(look, Gap::NONE)
         .padding(Inset::x(Space::S4))
-        .push(text(key, Type::Keycap, c.on_surface_variant));
+        .push(text(key, Type::Keycap, seen(ink)));
     let face = Element::new(Face {
         content: label.into(),
         scale: look.scale,
-        fill: c.surface_container_highest,
-        edge: c.outline_variant,
+        fill: seen(c.surface_container_highest),
+        edge: seen(edge),
     });
     probe::component("Keycap", ["", "", ""], Fixed::HEIGHT, face)
 }

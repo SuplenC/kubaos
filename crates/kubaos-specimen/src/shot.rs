@@ -34,6 +34,8 @@ use iced::advanced::renderer;
 use iced::advanced::renderer::Headless;
 use iced::advanced::widget::Id;
 use iced::advanced::widget::Operation;
+use iced::advanced::widget::operation::scrollable::AbsoluteOffset;
+use iced::advanced::widget::operation::scrollable::scroll_to;
 use iced::mouse;
 use iced::window;
 use iced_runtime::UserInterface;
@@ -46,6 +48,8 @@ use kubaos_ui::elevation::Snapshot;
 use kubaos_ui::probe::Collect;
 use kubaos_ui::tokens::Type;
 
+use crate::pages::components::menus::MONTHS_MENU;
+use crate::pages::components::menus::MONTHS_SCROLLED;
 use crate::pages::icons;
 use crate::specimen;
 use crate::specimen::Message;
@@ -219,7 +223,15 @@ fn lay_out<'a>(
     // Whole device pixels both ways; the page is laid out at what they come to in logical pixels.
     let physical = Size::new((width * factor).round() as u32, (height * factor).ceil() as u32);
     let logical = Size::new(physical.width as f32 / factor, physical.height as f32 / factor);
-    (ui.relayout(logical, renderer), physical)
+    let mut ui = ui.relayout(logical, renderer);
+    // A menu's keyboard item is in view, as the app that shows it scrolls it.
+    let down = AbsoluteOffset {
+        x: None,
+        y: Some(MONTHS_SCROLLED),
+    };
+    let mut reveal = scroll_to::<()>(Id::new(MONTHS_MENU), down);
+    ui.operate(renderer, &mut reveal);
+    (ui, physical)
 }
 
 /// Writes `shot` to `path` as an RGBA PNG.

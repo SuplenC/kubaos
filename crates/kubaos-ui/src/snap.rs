@@ -89,6 +89,18 @@ pub fn centre<'a, M: 'a>(scale: Scale, content: impl Into<Element<'a, M>>) -> El
         content: content.into(),
         scale,
         vertical: true,
+        ties_down: false,
+    })
+}
+
+/// `content`, a row across all the width there is, in the middle of the height: an odd device pixel
+/// goes after it, as a row centres its children.
+pub(crate) fn middle<'a, M: 'a>(scale: Scale, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
+    Element::new(Centre {
+        content: content.into(),
+        scale,
+        vertical: true,
+        ties_down: true,
     })
 }
 
@@ -98,6 +110,7 @@ pub fn centre_x<'a, M: 'a>(scale: Scale, content: impl Into<Element<'a, M>>) -> 
         content: content.into(),
         scale,
         vertical: false,
+        ties_down: false,
     })
 }
 
@@ -232,6 +245,8 @@ struct Centre<'a, M> {
     scale: Scale,
     /// Centred down as well as across.
     vertical: bool,
+    /// Down the height, an odd device pixel goes after it.
+    ties_down: bool,
 }
 
 impl<M> Widget<M, Theme, Renderer> for Centre<'_, M> {
@@ -269,7 +284,15 @@ impl<M> Widget<M, Theme, Renderer> for Centre<'_, M> {
         }
         .max(0.0);
         let y = if self.vertical {
-            self.scale.snap((room.height - size.height) / 2.0).max(0.0)
+            let spare = room.height - size.height;
+            if self.ties_down {
+                self.scale.centre(spare)
+            } else {
+                // A hair over the half, so a tie lands on one side whatever float error the room
+                // came with.
+                self.scale.snap(spare / 2.0 + 1e-3)
+            }
+            .max(0.0)
         } else {
             0.0
         };

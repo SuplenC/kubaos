@@ -94,7 +94,8 @@ function menuEntries(counter) {
         },
         {
             text: "Auto reset",
-            icon: "repeat"
+            icon: "repeat",
+            submenu: true
         },
         {
             text: "History",

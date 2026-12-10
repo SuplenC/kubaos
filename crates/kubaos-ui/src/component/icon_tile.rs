@@ -15,6 +15,7 @@
 
 use iced::Background;
 use iced::Border;
+use iced::Color;
 use iced::ContentFit;
 use iced::Element;
 use iced::Length;
@@ -28,6 +29,7 @@ use crate::look::Look;
 use crate::look::radius;
 use crate::probe;
 use crate::probe::Fixed;
+use crate::probe::Tag;
 use crate::snap::centre;
 use crate::tokens;
 use crate::tokens::IconSize;
@@ -148,6 +150,14 @@ pub fn initial_tile(name: impl AsRef<str>, size: TileSize) -> IconTile {
         danger: false,
         accent: false,
     }
+}
+
+/// The initial of `name` in `ink` where a 16 symbol would stand, for an app with no icon of its
+/// own: a menu item's.
+pub(crate) fn small_initial<'a, M: 'a>(look: &Look, name: &str, ink: Color) -> Element<'a, M> {
+    let side = f32::from(IconSize::S16.px());
+    let letter = initial::painted(initial::initial(name), Type::Label, ink, look.scale);
+    probe::probe(Tag::Icon("initial"), widget::container(letter).width(side).height(side))
 }
 
 impl IconTile {

@@ -82,7 +82,7 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
     let button = row(look, Space::S16)
         .center()
         .push(shortcuts_button(&PICKER, Message::Sample).view(look))
-        .push(key_tooltip(look, "Shortcuts", "?"));
+        .push(key_tooltip("Shortcuts", "?").view(look));
     stack(look, Space::S16)
         .push(button)
         .push(shortcuts(&PICKER).view(look))

@@ -31,6 +31,8 @@ Item {
     property bool inMenu: false
     // Over the window, under its anchor, while `open`; laid out in place otherwise (the specimen).
     property bool floating: false
+    // What lies behind its glass in its own window, as `Popover.behind`.
+    property Item behind: null
     property bool open: false
     // Enter was pressed on a value it can't take, and the value hasn't become one since.
     property bool invalid: false
@@ -109,25 +111,19 @@ Item {
 
     // Floating, it takes no room where it is declared.
     implicitWidth: root.inMenu || root.floating ? 0 : Tokens.size.menu
-    implicitHeight: root.floating ? 0 : root.inMenu ? labelled.implicitHeight : card.implicitHeight
+    implicitHeight: root.floating ? 0 : root.inMenu ? labelled.implicitHeight + Tokens.space.s8 * 2 : card.implicitHeight
 
     K.Popover {
         id: card
 
+        // The prompt itself, to the geometry check.
+        probe: null
         parent: root.floating && root.Window.window ? root.Window.window.contentItem : root
         floating: root.floating
         fixedWidth: Tokens.size.menu
         width: Tokens.size.menu
-        visible: !root.inMenu && opacity > 0
-        opacity: !root.floating || root.open ? 1 : 0
-
-        Behavior on opacity {
-            NumberAnimation {
-                duration: K.Motion.reduced ? Tokens.duration.instant : root.open ? Tokens.duration.short : Tokens.duration.micro
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: root.open ? Tokens.easing.emphasized_decel : Tokens.easing.emphasized_accel
-            }
-        }
+        shown: !root.inMenu && (!root.floating || root.open)
+        behind: root.behind
 
         // The Labelled's room when the prompt has a popover of its own.
         K.Slot {
@@ -141,7 +137,9 @@ Item {
         id: labelled
 
         parent: root.inMenu ? root : inCard
-        width: root.inMenu ? root.width : inCard.width
+        x: root.inMenu ? Tokens.space.s8 : 0
+        y: x
+        width: root.inMenu ? root.width - Tokens.space.s8 * 2 : inCard.width
         label: root.label
         action: enter
         note: root.invalid ? root.check(field.text) : root.note(field.text)
