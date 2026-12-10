@@ -38,9 +38,10 @@ Singleton {
     // nothing sliding or moving. The user layer's `menuMotion` wins.
     readonly property string menuMotion: ["full", "fades"].includes(user.menuMotion) ? user.menuMotion : "full"
 
-    // The focus tube strikes on as focus arrives on a control, as the neon sign does: true, or
-    // false for a plain fade. The user layer's `focusStutter` wins; the Command
-    // menu's "Focus stutter" Item writes it.
+    // The neon's flicker through a power change, as a sign's: true, or false for a
+    // plain fade. Focus never strikes: a control's tube and the active window's
+    // border fade in. The user layer's `focusStutter` wins; the Command menu's
+    // "Focus stutter" Item writes it.
     readonly property bool focusStutter: typeof user.focusStutter === "boolean" ? user.focusStutter : true
 
     // The Command menu's hidden and renamed apps, and the terminal for apps

@@ -45,7 +45,7 @@ impl Look {
         }
     }
 
-    /// The same, moving as `motion` says: the focus stutter, and reduced motion.
+    /// The same, moving as `motion` says: the power change's stutter, and reduced motion.
     #[must_use]
     pub fn with_motion(self, motion: Motion) -> Look {
         Look { motion, ..self }
