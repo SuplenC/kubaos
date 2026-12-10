@@ -48,6 +48,18 @@ pub fn snap<'a, M: 'a>(scale: Scale, content: impl Into<Element<'a, M>>) -> Elem
         content: content.into(),
         scale,
         place: false,
+        slot: true,
+    })
+}
+
+/// [`snap`], reporting no slot of its own to the geometry check: the box of a part its probe
+/// reports, as a hint's words, which the probe around them names.
+pub(crate) fn whole<'a, M: 'a>(scale: Scale, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
+    Element::new(Snap {
+        content: content.into(),
+        scale,
+        place: false,
+        slot: false,
     })
 }
 
@@ -59,6 +71,7 @@ pub fn placed<'a, M: 'a>(scale: Scale, content: impl Into<Element<'a, M>>) -> El
         content: content.into(),
         scale,
         place: true,
+        slot: true,
     })
 }
 
@@ -92,6 +105,8 @@ struct Snap<'a, M> {
     scale: Scale,
     /// The children moved to the nearest device pixel, too.
     place: bool,
+    /// Whether it reports its box as a slot.
+    slot: bool,
 }
 
 impl<M> Widget<M, Theme, Renderer> for Snap<'_, M> {
@@ -140,10 +155,14 @@ impl<M> Widget<M, Theme, Renderer> for Snap<'_, M> {
     }
 
     fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
+        let content = &mut self.content;
+        if !self.slot {
+            content.as_widget_mut().operate(tree, layout, renderer, operation);
+            return;
+        }
         // The slot is reported even when its content reports nothing (a canvas, an image), so the
         // geometry check sees every child of a row or stack.
         operation.container(None, layout.bounds());
-        let content = &mut self.content;
         operation.traverse(&mut |operation| {
             content.as_widget_mut().operate(tree, layout, renderer, operation);
         });

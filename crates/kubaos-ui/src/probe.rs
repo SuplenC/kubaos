@@ -76,6 +76,12 @@ pub enum Tag {
     Scroll(Reach),
 }
 
+/// A part floating over the page beside its control, which it reports with its control's parts
+/// through [`Operation::custom`]: a hint's bubble, a layer of its own anchored to the control, as
+/// the mockups mark it (`floats`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Floating(pub Role);
+
 /// `content`, reported to the geometry check as `tag` says.
 pub fn probe<'a, M: 'a>(tag: Tag, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
     Element::new(Probe {
@@ -259,6 +265,8 @@ struct Collected {
     /// A probe whose content's own report has been folded into it.
     folded: bool,
     probe: bool,
+    /// A layer floating over the page, anchored to its control ([`Floating`]).
+    floats: bool,
 }
 
 /// Where reports land: under `parent`, after `last`.
@@ -285,6 +293,7 @@ impl Default for Collect {
                 children: Vec::new(),
                 folded: true,
                 probe: false,
+                floats: false,
             }],
             scopes: vec![Scope {
                 parent: 0,
@@ -341,6 +350,7 @@ impl Collect {
             return only;
         }
         let mut built = Node::new(node.role.clone(), rect(node.bounds));
+        built.marks.floats = node.floats;
         built.children = children;
         built
     }
@@ -374,6 +384,7 @@ impl Collect {
             children: Vec::new(),
             folded: false,
             probe,
+            floats: false,
         });
         self.nodes[scope.parent].children.push(index);
         self.scope().last = Last::Node(index);
@@ -424,6 +435,10 @@ impl Operation for Collect {
     fn custom(&mut self, _id: Option<&Id>, bounds: Rectangle, state: &mut dyn Any) {
         if let Some(role) = state.downcast_ref::<Role>() {
             self.report(role.clone(), bounds, true);
+        } else if let Some(Floating(role)) = state.downcast_ref::<Floating>() {
+            self.report(role.clone(), bounds, true);
+            let index = self.nodes.len() - 1;
+            self.nodes[index].floats = true;
         }
     }
 }

@@ -389,18 +389,6 @@ pub fn components(references: &[Frame], other: &Frame, names: (&str, &str)) -> C
             report.unmatched.push(kind(component));
             continue;
         };
-        // Where the specimen draws it at the same size, that twin; else the first, held only to
-        // what the component fixes along the measures its parent sets.
-        let twin = twins
-            .find(|twin| {
-                same_box(
-                    moved_rect(twin.bounds),
-                    moved_rect(component.bounds),
-                    other.scale,
-                    Stretch::default(),
-                )
-            })
-            .unwrap_or(first);
         report.compared += 1;
         let alone = |node: &Node| Frame {
             page: format!("{} {}", other.page, reading(component)),
@@ -408,8 +396,31 @@ pub fn components(references: &[Frame], other: &Frame, names: (&str, &str)) -> C
             scale: other.scale,
             root: moved(node, node.bounds.x, node.bounds.y),
         };
-        let stretch = stretch_of(component, twin);
-        let found = compare_stretched(&alone(twin), &alone(component), names, stretch);
+        let held = |twin: &Node| compare_stretched(&alone(twin), &alone(component), names, stretch_of(component, twin));
+        // A twin it matches, where the specimen draws one: twins with the same parts may still
+        // place a part apart (a hint held to its control's start or end, not centred). Else, where
+        // the specimen draws it at the same size, that twin; else the first, held only to what the
+        // component fixes along the measures its parent sets.
+        let twins: Vec<&Node> = twins.copied().collect();
+        let found = twins
+            .iter()
+            .map(|twin| held(twin))
+            .find(Vec::is_empty)
+            .unwrap_or_else(|| {
+                let twin = twins
+                    .iter()
+                    .find(|twin| {
+                        same_box(
+                            moved_rect(twin.bounds),
+                            moved_rect(component.bounds),
+                            other.scale,
+                            Stretch::default(),
+                        )
+                    })
+                    .copied()
+                    .unwrap_or(first);
+                held(twin)
+            });
         match &component.marks.ahead {
             // A declaration a library caught up with is stale: it would hide the next difference.
             Some(reason) if found.is_empty() => report.differences.push(Difference {
