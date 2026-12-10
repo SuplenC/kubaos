@@ -82,11 +82,18 @@ pub enum Tag {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Floating(pub Role);
 
+/// A part that hangs past the part it is placed over, by design, as a count badge over its
+/// symbol's corner: it and what it holds are held to the boxes from it inward, as the mockups mark
+/// it (`overhangs`).
+#[derive(Debug, Clone, PartialEq)]
+struct Overhanging(Role);
+
 /// `content`, reported to the geometry check as `tag` says.
 pub fn probe<'a, M: 'a>(tag: Tag, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
     Element::new(Probe {
         content: content.into(),
         tag,
+        overhangs: false,
     })
 }
 
@@ -101,9 +108,25 @@ pub fn component<'a, M: 'a>(
     probe(Tag::Component { name, variant, fixed }, content)
 }
 
+/// [`component`], for one that hangs past the part it is placed over, by design.
+pub fn overhanging<'a, M: 'a>(
+    name: &'static str,
+    variant: [&'static str; 3],
+    fixed: Fixed,
+    content: impl Into<Element<'a, M>>,
+) -> Element<'a, M> {
+    Element::new(Probe {
+        content: content.into(),
+        tag: Tag::Component { name, variant, fixed },
+        overhangs: true,
+    })
+}
+
 struct Probe<'a, M> {
     content: Element<'a, M>,
     tag: Tag,
+    /// Whether it hangs past the part it is placed over, by design.
+    overhangs: bool,
 }
 
 impl Tag {
@@ -162,8 +185,13 @@ impl<M> Widget<M, Theme, Renderer> for Probe<'_, M> {
     }
 
     fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
-        let mut role = self.tag.role(tree, layout.bounds());
-        operation.custom(None, layout.bounds(), &mut role);
+        let role = self.tag.role(tree, layout.bounds());
+        if self.overhangs {
+            operation.custom(None, layout.bounds(), &mut Overhanging(role));
+        } else {
+            let mut role = role;
+            operation.custom(None, layout.bounds(), &mut role);
+        }
         let content = &mut self.content;
         operation.traverse(&mut |operation| {
             content.as_widget_mut().operate(tree, layout, renderer, operation);
@@ -267,6 +295,8 @@ struct Collected {
     probe: bool,
     /// A layer floating over the page, anchored to its control ([`Floating`]).
     floats: bool,
+    /// Whether it hangs past the part it is placed over, by design ([`Overhanging`]).
+    overhangs: bool,
 }
 
 /// Where reports land: under `parent`, after `last`.
@@ -294,6 +324,7 @@ impl Default for Collect {
                 folded: true,
                 probe: false,
                 floats: false,
+                overhangs: false,
             }],
             scopes: vec![Scope {
                 parent: 0,
@@ -351,6 +382,7 @@ impl Collect {
         }
         let mut built = Node::new(node.role.clone(), rect(node.bounds));
         built.marks.floats = node.floats;
+        built.marks.overhangs = node.overhangs;
         built.children = children;
         built
     }
@@ -385,6 +417,7 @@ impl Collect {
             folded: false,
             probe,
             floats: false,
+            overhangs: false,
         });
         self.nodes[scope.parent].children.push(index);
         self.scope().last = Last::Node(index);
@@ -439,6 +472,10 @@ impl Operation for Collect {
             self.report(role.clone(), bounds, true);
             let index = self.nodes.len() - 1;
             self.nodes[index].floats = true;
+        } else if let Some(Overhanging(role)) = state.downcast_ref::<Overhanging>() {
+            self.report(role.clone(), bounds, true);
+            let index = self.nodes.len() - 1;
+            self.nodes[index].overhangs = true;
         }
     }
 }

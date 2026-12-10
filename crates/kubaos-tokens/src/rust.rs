@@ -615,7 +615,7 @@ fn types(out: &mut Writer, tokens: &Tokens) {
         out.line(format!("        Type::{},", variant(name)));
     }
     out.line("    ];");
-    let getters: [(&str, &str, &str); 5] = [
+    let getters: [(&str, &str, &str); 6] = [
         ("The font size in logical pixels.", "size", "u16"),
         ("The line height in logical pixels.", "line", "u16"),
         (
@@ -625,6 +625,7 @@ fn types(out: &mut Writer, tokens: &Tokens) {
         ),
         ("The weight.", "weight", "Weight"),
         ("The family.", "family", "Family"),
+        ("The style's name, as the tokens spell it.", "name", "&'static str"),
     ];
     for (doc, getter, ty) in getters {
         out.blank();
@@ -637,7 +638,8 @@ fn types(out: &mut Writer, tokens: &Tokens) {
                 "line" => style.line.to_string(),
                 "icon" => format!("IconSize::S{}", style.icon),
                 "weight" => format!("Weight::{}", weight_variant(style.weight)),
-                _ => format!("Family::{}", family_variant(style.family)),
+                "family" => format!("Family::{}", family_variant(style.family)),
+                _ => format!("{name:?}"),
             };
             out.line(format!("            Type::{} => {value},", variant(name)));
         }

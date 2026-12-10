@@ -15,6 +15,7 @@
 //!
 //! - What each section shows: its module. The page's header and the bar: [`super`].
 
+mod badges;
 mod banners;
 mod button_bars;
 mod buttons;
@@ -28,6 +29,7 @@ mod elevation;
 mod empty_states;
 mod errors;
 mod fields;
+mod figures;
 mod focus_rings;
 mod hints;
 mod icon_buttons;
@@ -86,6 +88,7 @@ const SECTIONS: &[Section] = &[
     tabs::SECTION,
     tiles::SECTION,
     icon_tiles::SECTION,
+    badges::SECTION,
     skeletons::SECTION,
     lists::SECTION,
     page_scroll::SECTION,
@@ -93,6 +96,7 @@ const SECTIONS: &[Section] = &[
     chips::SECTION,
     keycaps::SECTION,
     rolling_numbers::SECTION,
+    figures::SECTION,
     tooltips::SECTION,
     shortcuts::SECTION,
     cards::SECTION,
