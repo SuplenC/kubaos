@@ -65,13 +65,10 @@ pub(super) fn folder_ticks<'a>(s: &'a Setup, look: &Look) -> El<'a> {
     let focused = s.is_focused(SF::Folders) && !s.running();
     let boxes = s.bw_folders().into_iter().enumerate().map(|(i, name)| {
         let on = s.form.folders.iter().any(|f| f == name);
-        checkbox(
-            look,
-            name.to_string(),
-            if on { Tick::Full } else { Tick::Empty },
-            (!s.running()).then(|| Message::Setup(super::Msg::Folder(name.to_string()))),
-            focused && i == s.form.folder_at,
-        )
+        checkbox(name.to_string(), if on { Tick::Full } else { Tick::Empty })
+            .on_press_maybe((!s.running()).then(|| Message::Setup(super::Msg::Folder(name.to_string()))))
+            .focused(focused && i == s.form.folder_at)
+            .view(look)
     });
     flow(look, Space::S20, boxes)
 }

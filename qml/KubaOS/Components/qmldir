@@ -30,6 +30,7 @@ FocusRing 1.0 FocusRing.qml
 LitContent 1.0 LitContent.qml
 StateLayer 1.0 StateLayer.qml
 ControlFace 1.0 ControlFace.qml
+CheckShape 1.0 CheckShape.qml
 Pressable 1.0 Pressable.qml
 IconInLine 1.0 IconInLine.qml
 MorphIcon 1.0 MorphIcon.qml
