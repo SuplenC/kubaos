@@ -12,6 +12,7 @@ import { divider, filling, row, stack } from "../../lib/layout.ts";
 import { flush, listRow, listRows, scrolled, well } from "../../lib/list.ts";
 import { isItem, type MenuEntry, menu, menuSeparator } from "../../lib/menu.ts";
 import { pill } from "../../lib/pill.ts";
+import { declare } from "../../lib/probe.ts";
 import { floatUnder, type PromptHeld, prompt } from "../../lib/prompt.ts";
 import { rollingNumber } from "../../lib/rolling-number.ts";
 import { hang, screen, sheet } from "../../lib/sheet.ts";
@@ -158,7 +159,7 @@ export function counterRow(counter: Counter, options: RowOptions): CounterRow {
   const nameBox = document.createElement("span");
   nameBox.className = "ct-name";
   const nameOf = (words: string) => {
-    const made = clamped(words, "body_strong");
+    const made = declare(clamped(words, "body_strong"), { variable: true });
     made.classList.add("k-list-title");
     made.style.color = "var(--title)";
     requestAnimationFrame(() => {
