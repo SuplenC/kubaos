@@ -786,7 +786,15 @@ struct Glowing<'a, M> {
 impl<M> Glowing<'_, M> {
     /// The content once, moved by `by`, in `color`, where it is laid out at `bounds`; a morphing
     /// symbol `morphed` of the way to its second state.
-    fn copy(&self, renderer: &mut Renderer, bounds: Rectangle, by: Vector, color: Color, clip: Rectangle, morphed: f32) {
+    fn copy(
+        &self,
+        renderer: &mut Renderer,
+        bounds: Rectangle,
+        by: Vector,
+        color: Color,
+        clip: Rectangle,
+        morphed: f32,
+    ) {
         use iced::advanced::svg::Renderer as _;
         use iced::advanced::text::Renderer as _;
         let at = bounds.position() + by;

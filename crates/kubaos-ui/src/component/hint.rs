@@ -48,8 +48,8 @@ use crate::motion::Motion;
 use crate::probe;
 use crate::probe::Fixed;
 use crate::probe::Floating;
-use crate::probe::Tag;
 use crate::probe::Role;
+use crate::probe::Tag;
 use crate::scale::Scale;
 use crate::snap::whole;
 use crate::text;
@@ -502,10 +502,7 @@ impl<M> overlay::Overlay<M, Theme, Renderer> for Bubble<'_, '_, M> {
         // A card keeps inside the window; a hint inside the box that cuts its control.
         let cut = match self.place.side {
             Side::Card => window,
-            Side::Below | Side::Above => self
-                .cut
-                .and_then(|cut| cut.intersection(&window))
-                .unwrap_or(window),
+            Side::Below | Side::Above => self.cut.and_then(|cut| cut.intersection(&window)).unwrap_or(window),
         };
         let at = place(self.place, self.anchor, node.size(), Some(cut), self.scale);
         let y = at.y.max(0.0);
