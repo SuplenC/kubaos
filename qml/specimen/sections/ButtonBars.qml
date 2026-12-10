@@ -4,7 +4,8 @@ import KubaOS.Components as K
 // The components page's "Button bars" section, drawn with `KubaOS.Components`: the section
 // `crates/kubaos-specimen/src/pages/components/button_bars.rs` draws with `kubaos-ui`, box for box.
 // The Button bar mockup page's samples, with its words, in the rooms it draws them in: a dialog's
-// and a panel's.
+// and a panel's; last, one of each set in as a dialog sets it, which the page draws inside its
+// dialogs.
 K.Section {
     id: section
 
@@ -151,6 +152,24 @@ K.Section {
 
                 RestartBar {
                     lead: "Réštárt áñd íñštáll thé üpdátéš Réštárt áñd íñštáll"
+                }
+            }
+
+            BarRoom {
+                width: section.dialogRoom
+
+                K.ButtonBar {
+                    inset: true
+                    antagonists: [
+                        K.Button {
+                            text: "Cancel"
+                        }
+                    ]
+                    protagonists: [
+                        K.Button {
+                            text: "Authenticate"
+                        }
+                    ]
                 }
             }
         }
