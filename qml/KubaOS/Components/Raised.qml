@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import KubaOS.Components as K
 
 // A part raised on the ladder, drawn under the content its owner lays over it: `kubaos-ui`'s
@@ -22,20 +21,15 @@ Item {
     // The colour of the words on it.
     readonly property color ink: root.inverse ? K.Tokens.color.surface : K.Tokens.color.on_surface
 
-    RectangularShadow {
-        anchors.fill: surface
-        radius: surface.radius
-        offset.y: K.Tokens.elevation.contact.y + root.step * K.Tokens.elevation.contact.y_step
-        blur: K.Tokens.elevation.contact.blur + root.step * K.Tokens.elevation.contact.blur_step
-        color: K.Look.alpha(K.Tokens.color.shadow, K.Tokens.elevation.contact.opacity)
-    }
-
-    RectangularShadow {
-        anchors.fill: surface
-        radius: surface.radius
-        offset.y: K.Tokens.elevation.ambient.y + root.step * K.Tokens.elevation.ambient.y_step
-        blur: K.Tokens.elevation.ambient.blur + root.step * K.Tokens.elevation.ambient.blur_step
-        color: K.Look.alpha(K.Tokens.color.shadow, K.Tokens.elevation.ambient.opacity)
+    BoxShadow {
+        corner: surface.radius
+        opaque: true
+        nearY: K.Tokens.elevation.contact.y + root.step * K.Tokens.elevation.contact.y_step
+        nearBlur: K.Tokens.elevation.contact.blur + root.step * K.Tokens.elevation.contact.blur_step
+        nearOpacity: K.Tokens.elevation.contact.opacity
+        farY: K.Tokens.elevation.ambient.y + root.step * K.Tokens.elevation.ambient.y_step
+        farBlur: K.Tokens.elevation.ambient.blur + root.step * K.Tokens.elevation.ambient.blur_step
+        farOpacity: K.Tokens.elevation.ambient.opacity
     }
 
     Rectangle {
