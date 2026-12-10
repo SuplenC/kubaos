@@ -110,14 +110,15 @@ fn sunken_sample<'a>(look: &Look) -> Element<'a, Message> {
 /// over a card a thumbnail wide.
 fn glass_sample<'a>(look: &Look) -> Element<'a, Message> {
     let c = look.colors;
-    let held = card(
-        look,
-        stack(look, Space::S4)
-            .push(text("Projects", Type::BodyStrong, c.on_surface))
-            .push(text("12 folders · 3.4 GB", Type::Small, c.on_surface_variant)),
-    );
+    // A card holds its parts `space.s16` apart, as the mockups' card does, here a single one.
+    let body = stack(look, Space::S4)
+        .width(Extent::Fill)
+        .push(text("Projects", Type::BodyStrong, c.on_surface))
+        .push(text("12 folders · 3.4 GB", Type::Small, c.on_surface_variant));
+    let held = card(look, stack(look, Space::S16).width(Extent::Fill).push(body));
     let content = widget::container(
         stack(look, Space::S16)
+            .width(Extent::Fill)
             .push(text("Recent", Type::Subheading, c.on_surface))
             .push(widget::container(held).width(Extent::Fixed(Size::ThumbnailWidth).length())),
     )
