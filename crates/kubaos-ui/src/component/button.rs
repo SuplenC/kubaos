@@ -509,6 +509,8 @@ pub struct Button<'a, M> {
     focused: bool,
     key_pressed: bool,
     preview: Option<Preview>,
+    /// The space at its sides where a button bar sets it in: its size's otherwise.
+    padding: Option<Space>,
 }
 
 /// A [`Kind::Filled`], [`ButtonSize::Md`] button reading `label`, disabled until it gets an action.
@@ -527,7 +529,19 @@ pub fn button<M>(label: &str) -> Button<'_, M> {
         focused: false,
         key_pressed: false,
         preview: None,
+        padding: None,
     }
+}
+
+/// The horizontal padding of a Text button at `size`: how far a button bar hangs one at its start.
+pub(crate) fn text_padding(size: ButtonSize) -> Space {
+    metrics(size).text_padding
+}
+
+/// The horizontal padding of a button with a box at `size`: every button's in a bar set in as one
+/// box, a Text one's too.
+pub(crate) fn box_padding(size: ButtonSize) -> Space {
+    metrics(size).padding
 }
 
 impl<'a, M: Clone + 'a> Button<'a, M> {
@@ -657,6 +671,18 @@ impl<'a, M: Clone + 'a> Button<'a, M> {
         }
     }
 
+    /// As a button bar wears it: the kind its role gives it, the bar's size, and the bar's button
+    /// padding at its sides where the bar is set in as one box.
+    #[must_use]
+    pub(crate) fn in_bar(self, kind: Kind, size: ButtonSize, padding: Option<Space>) -> Self {
+        Button {
+            kind,
+            size,
+            padding,
+            ..self
+        }
+    }
+
     pub fn view(self, look: &Look) -> Element<'a, M> {
         let placement = match self.glyph {
             Glyph::None => "",
@@ -670,7 +696,7 @@ impl<'a, M: Clone + 'a> Button<'a, M> {
             self.on_press.is_some() || self.press_down.is_some() || self.hold.is_some() || self.held.is_some();
         let colours = colours(look, self.kind, self.colour);
         let boxed = self.kind != Kind::Text;
-        let padding = if boxed { m.padding } else { m.text_padding };
+        let padding = self.padding.unwrap_or(if boxed { m.padding } else { m.text_padding });
         let line = m.label.line();
         let pad_y = (m.height.px() - line) / 2;
         let glow = Glow {
