@@ -72,6 +72,40 @@ TestCase {
         compare(made.implicitWidth, K.Look.snapUp(words, 1));
     }
 
+    // The rows "H" inks: its feet stand on the baseline.
+    function feet(made: Item): int {
+        const image = grabImage(made);
+        const blank = image.pixel(0, 0);
+        for (let y = made.height - 1; y >= 0; y--) {
+            for (let x = 0; x < made.width; x++) {
+                if (!Qt.colorEqual(image.pixel(x, y), blank))
+                    return y + 1;
+            }
+        }
+        return 0;
+    }
+
+    function test_a_line_stands_on_the_baseline_iced_gives_it_data(): var {
+        return ["caption", "label", "body_strong", "subheading", "heading", "headline", "title", "display", "hero_number"].map(name => ({
+                    tag: name,
+                    style: K.Tokens.type[name]
+                }));
+    }
+
+    // The font's height centred in the line, its baseline on the nearest pixel, in whichever font
+    // draws it: the checks' sandbox has none of KubaOS's.
+    function test_a_line_stands_on_the_baseline_iced_gives_it(data: var): void {
+        const made = createTemporaryObject(text, suite, {
+            text: "H",
+            style: data.style
+        });
+        const metrics = K.Advances.metricsFor(K.Advances.fontKey(data.style, false), data.style, false);
+        const ascent = metrics.ascent / K.Advances.precision;
+        const descent = metrics.descent / K.Advances.precision;
+
+        compare(suite.feet(made), Math.round((data.style.line - ascent - descent) / 2 + ascent));
+    }
+
     function test_markup_is_drawn_where_the_words_keep_to_one_line() {
         const made = createTemporaryObject(text, suite, {
             text: "Firefox",
