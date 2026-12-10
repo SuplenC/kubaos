@@ -96,9 +96,8 @@ pub(super) fn going_down(action: PowerAction) -> &'static str {
 }
 
 /// The power menu, a dialog over the dimmed screen, while it is open or still leaving. Its scrim
-/// takes every press, so nothing behind it reacts, and one on it cancels unless an answer is taken.
-/// Once an answer is taken, a spinner row stands where its buttons were until the machine goes
-/// down.
+/// takes every press, so nothing behind it reacts. Once an answer is taken, a spinner row stands
+/// where its buttons were until the machine goes down.
 pub(super) fn power_menu<'a>(app: &'a App, look: &Look) -> Option<El<'a>> {
     let shown = match (app.power, app.power_left) {
         // Until the window behind it has been taken it isn't drawn, nor its scrim, which would be
@@ -119,7 +118,6 @@ pub(super) fn power_menu<'a>(app: &'a App, look: &Look) -> Option<El<'a>> {
         .tone(tone)
         .shown(shown)
         .over_window(app.power_behind.as_ref());
-    let busy = copy.status.is_some();
     let menu = match copy.status {
         Some(status) => menu.busy(
             row(look, Space::S12)
@@ -156,13 +154,5 @@ pub(super) fn power_menu<'a>(app: &'a App, look: &Look) -> Option<El<'a>> {
             ),
         ),
     };
-    let room = scrim(look, menu.view(look)).shown(shown);
-    Some(
-        if busy {
-            room
-        } else {
-            room.on_press(Message::Click(F::PowerCancel))
-        }
-        .into(),
-    )
+    Some(scrim(look, menu.view(look)).shown(shown).into())
 }
