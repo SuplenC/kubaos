@@ -372,7 +372,7 @@ Each component reports its shared name, its variant (the words below that apply,
 | `ButtonBar` | `stacked` | none | none |
 | `IconButton` | kind `Filled`, `Tonal`, `Text`, `Danger`, `Success`, `Warning`; size `Sm`, `Md`, `Lg` | both | full |
 | `Hint` | none | height | row |
-| `Chip` | kind `Neutral`, `Selected`, `Accent`, `Cold`, `Warning`, `Filled`; `icon`; `removable` | height | control |
+| `Chip` | kind `Neutral`, `Selected`, `Accent`, `Cold`, `Warning`, `Filled`; `icon` or `icon-only`; `removable` | height | control |
 | `IconTile` | size `Sm`, `Md`, `Lg`; `initials` | both | control |
 | `Badge` | `count` or `dot`; `accent` | height | full |
 | `Skeleton` | `line`, `circle` or `block` | none | small, full, or the caller's |
