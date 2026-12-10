@@ -81,6 +81,11 @@ FocusScope {
         input.select(from, to);
     }
 
+    // Whether words are shaped, as `Text` shapes them: only past plain ASCII.
+    function shaped(words: string): bool {
+        return /[^\x00-\x7f]/.test(words);
+    }
+
     // How far in the text starts or ends: past an icon there, or at the field's own inset.
     function inset(icon: string): real {
         return icon === "" ? Tokens.space.s12 : Tokens.space.s12 + root.style.icon + Tokens.space.s8;
@@ -193,6 +198,7 @@ FocusScope {
     Item {
         id: room
 
+        readonly property real drop: K.Advances.drop(root.style, root.dpr)
         // What the field says is its room's: longer than that it scrolls, or ends in an ellipsis,
         // so it is never wider than the room.
         readonly property var probe: root.words === "" ? null : ({
@@ -227,8 +233,21 @@ FocusScope {
         TextInput {
             id: input
 
-            // Scrolled left until the caret ends inside the room; its start shows otherwise.
-            x: root.focused ? Math.min(0, room.width - input.cursorRectangle.x - caret.width / 2) : 0
+            readonly property bool shaped: root.shaped(input.displayText)
+            // Where the caret's middle may stand, its whole width inside the room.
+            readonly property real reach: root.focused ? room.width - caret.width / 2 : Infinity
+
+            // Scrolls left until the caret ends inside the room; the value's start shows otherwise.
+            // A binding would loop: reading where the caret is lays the text out, which says the
+            // caret moved.
+            function scroll(): void {
+                input.x = Math.min(0, input.reach - input.cursorRectangle.x);
+            }
+
+            onCursorRectangleChanged: input.scroll()
+            onReachChanged: input.scroll()
+            // Its glyphs sit as a `Text`'s do.
+            y: room.drop
             width: Math.max(room.width, input.contentWidth + caret.width)
             height: root.style.line
             focus: true
@@ -248,9 +267,8 @@ FocusScope {
             font.family: root.style.family
             font.weight: root.style.weight
             font.pixelSize: root.style.size
-            // Shaped as `Text` shapes its words: only past plain ASCII.
-            font.kerning: /[^\x00-\x7f]/.test(input.displayText)
-            font.preferShaping: font.kerning
+            font.kerning: input.shaped
+            font.preferShaping: input.shaped
             font.hintingPreference: Font.PreferNoHinting
             // Drawn by the font engine as `Text` draws its words, so typed text and its placeholder
             // set in the same glyphs as the labels round the field.
@@ -273,7 +291,13 @@ FocusScope {
         }
 
         Text {
-            anchors.fill: parent
+            id: hint
+
+            readonly property bool shaped: root.shaped(root.placeholder)
+
+            y: room.drop
+            width: room.width
+            height: room.height
             visible: root.empty
             text: root.placeholder
             elide: Text.ElideRight
@@ -282,8 +306,8 @@ FocusScope {
             font.family: root.style.family
             font.weight: root.style.weight
             font.pixelSize: root.style.size
-            font.kerning: /[^\x00-\x7f]/.test(root.placeholder)
-            font.preferShaping: font.kerning
+            font.kerning: hint.shaped
+            font.preferShaping: hint.shaped
             font.hintingPreference: Font.PreferNoHinting
             renderType: Text.NativeRendering
         }
