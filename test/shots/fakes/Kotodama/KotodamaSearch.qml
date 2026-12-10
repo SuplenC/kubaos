@@ -340,6 +340,9 @@ ListModel {
     function shown(): void {
     }
 
+    function hidden(): void {
+    }
+
     function leaveScope(): bool {
         return false;
     }
