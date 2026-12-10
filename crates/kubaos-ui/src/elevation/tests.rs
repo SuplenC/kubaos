@@ -194,3 +194,13 @@ fn a_glass_in_a_scroll_sees_what_the_window_drew_under_it_before_the_scroll_move
 
     assert!(red > 200 && blue < 40, "{red} {blue}");
 }
+
+#[test]
+fn a_snapshot_holds_only_what_the_window_showed() {
+    let inside = Rectangle::new(Point::new(130.0, 20.0), iced::Size::new(40.0, 60.0));
+    let below = Rectangle::new(Point::new(130.0, 80.0), iced::Size::new(40.0, 60.0));
+
+    assert!(halves().holds(inside));
+    assert!(!halves().holds(below));
+    assert!(halves().scrolled(Vector::new(0.0, 60.0)).holds(below));
+}
