@@ -226,7 +226,6 @@ K.Section {
         property real signs: K.Look.signs
 
         gap: K.Tokens.space.s16
-        align: "centre"
 
         Repeater {
             model: ["Sm", "Md", "Lg"]
