@@ -3,6 +3,7 @@
 // text starts at its left edge: what sits beside it holds still as the digits change. Only digits
 // are held; a colon, a sign or a unit takes its own width.
 
+import { probe } from "./probe.ts";
 import { advance, centreFor, text, type TypeStyle } from "./text.ts";
 
 /** `words` with every digit a 0: the widest the same shape gets. */
@@ -16,7 +17,8 @@ export function figure(words: string, style: TypeStyle, color = "on_surface"): H
   box.className = "k-figure";
   box.append(text(words, style, color));
   hold(box, style, words);
-  return box;
+  // Its style is in its variant: each style is a box of its own. Its width follows its words' shape.
+  return probe(box, { role: "component", name: "Figure", variant: style, fixed: { width: false, height: true } });
 }
 
 /** Shows `words` in a figure made by `figure`, its box held as wide as their widest. */
