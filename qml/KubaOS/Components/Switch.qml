@@ -70,6 +70,8 @@ K.Pressable {
 
     K.FocusRing {
         shown: root.focused && root.enabled
+        // On, the track is filled with the accent, so its line is the core inside the fill's edge.
+        filled: root.checked
         controlRadius: Tokens.radius.full
     }
 }

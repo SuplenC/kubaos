@@ -36,6 +36,8 @@ pub fn switch<'a, M: Clone + 'a>(
     focused: bool,
 ) -> Element<'a, M> {
     let t = if on { progress } else { 1.0 - progress };
+    // On, the track is filled with the accent, so its line is the core inside the fill's edge.
+    let filled = on && on_toggle.is_some();
     let knob = canvas(Knob {
         t: t.clamp(0.0, 1.0),
         enabled: on_toggle.is_some(),
@@ -51,7 +53,9 @@ pub fn switch<'a, M: Clone + 'a>(
             background: None,
             ..widget::button::Style::default()
         });
-    let view: Element<'a, M> = focus_ring(look, pressable, Radius::Full, focused, Tone::Accent).into();
+    let view: Element<'a, M> = focus_ring(look, pressable, Radius::Full, focused, Tone::Accent)
+        .filled(filled)
+        .into();
     probe::component("Switch", ["", "", ""], Fixed::BOTH, view)
 }
 
