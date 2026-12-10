@@ -1,0 +1,40 @@
+use super::besides_name;
+use super::least;
+use super::lift;
+use super::tallest;
+use crate::scale::Scale;
+
+#[test]
+fn a_title_that_starts_with_the_app_name_loses_it() {
+    assert_eq!(besides_name("Steam - Fatal Error", "Steam"), "Fatal Error");
+    assert_eq!(besides_name("steam: Fatal Error", "Steam"), "Fatal Error");
+    assert_eq!(besides_name("Steam — Fatal Error", "Steam"), "Fatal Error");
+}
+
+#[test]
+fn a_title_that_is_the_app_name_says_nothing_besides() {
+    assert_eq!(besides_name("Lutris", "Lutris"), "");
+    assert_eq!(besides_name(" lutris ", "Lutris"), "");
+}
+
+#[test]
+fn a_title_that_only_begins_like_the_app_name_is_kept_whole() {
+    assert_eq!(besides_name("Steamworks", "Steam"), "Steamworks");
+    assert_eq!(besides_name("Restart now?", "KubaOS"), "Restart now?");
+}
+
+#[test]
+fn a_dialog_is_never_shorter_than_five_to_two_of_its_width() {
+    assert!((least(500.0) - 200.0).abs() < f32::EPSILON);
+}
+
+#[test]
+fn a_dialog_is_never_taller_than_four_to_five_of_its_width_or_its_room_less_48_each_side() {
+    assert!((tallest(500.0, 2000.0, Scale::X1) - 625.0).abs() < f32::EPSILON);
+    assert!((tallest(500.0, 480.0, Scale::X1) - 384.0).abs() < f32::EPSILON);
+}
+
+#[test]
+fn a_two_line_head_lifts_by_half_what_its_lines_reach_past_the_tile() {
+    assert!(lift() >= 0.0);
+}

@@ -44,6 +44,7 @@ use kubaos_geometry::Rules;
 use kubaos_ui::Look;
 use kubaos_ui::Mode;
 use kubaos_ui::Scale;
+use kubaos_ui::elevation::Snapshot;
 use kubaos_ui::motion::Motion;
 use kubaos_ui::probe::Collect;
 use kubaos_ui::tokens;
@@ -253,6 +254,10 @@ fn settle_app(app: &mut App) {
     app.switched = None;
     app.nudged = None;
     app.hold = held.map(|held| ago(now, held));
+    if let Some(menu) = &mut app.power {
+        menu.opened = ago(now, Duration::from_secs(5));
+    }
+    app.power_left = None;
     if let Some((_, at)) = &mut app.wallpaper {
         *at = ago(now, Duration::from_secs(5));
     }
@@ -306,6 +311,17 @@ fn take_every_look_scrolled(out: &mut Out, name: &str, app: &mut App, scrolled: 
             app.mode = mode;
             app.system_scale = scale.factor();
             let look = app.look();
+            app.power_behind = match app.power.take() {
+                Some(menu) if out.shots.is_some() => {
+                    let behind = behind(&mut out.renderer, app);
+                    app.power = Some(menu);
+                    Some(behind)
+                }
+                menu => {
+                    app.power = menu;
+                    None
+                }
+            };
             let shot = out
                 .shots
                 .as_ref()
@@ -325,6 +341,37 @@ fn take_every_look_scrolled(out: &mut Out, name: &str, app: &mut App, scrolled: 
     }
     app.mode = Mode::Dark;
     app.system_scale = 1.0;
+}
+
+/// The window under the power menu, as the menu's glass is handed it.
+fn behind(renderer: &mut Renderer, app: &App) -> Snapshot {
+    let look = app.look();
+    let mut ui = UserInterface::build(
+        crate::view::view(app),
+        WINDOW,
+        user_interface::Cache::default(),
+        renderer,
+    );
+    let mut messages = Vec::new();
+    let _ = ui.update(
+        &[Event::Window(window::Event::RedrawRequested(app.now))],
+        mouse::Cursor::Unavailable,
+        renderer,
+        &mut clipboard::Null,
+        &mut messages,
+    );
+    ui.draw(
+        renderer,
+        &Theme::Dark,
+        &renderer::Style {
+            text_color: look.colors.on_surface,
+        },
+        mouse::Cursor::Unavailable,
+    );
+    let factor = look.scale.factor();
+    let size = Size::new((WINDOW.width * factor) as u32, (WINDOW.height * factor) as u32);
+    let rgba = renderer.screenshot(size, factor, look.colors.surface);
+    Snapshot::from(window::Screenshot::new(rgba, size, factor))
 }
 
 fn take_setup(out: &mut Out, name: &str, s: &mut Setup) {

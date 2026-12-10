@@ -260,12 +260,18 @@ fn every_screen_draws_a_clickable_power_button() {
     }
 }
 
+/// The window as the menu's glass is handed it, with nothing in it.
+fn window_picture() -> kubaos_ui::elevation::Snapshot {
+    iced::window::Screenshot::new(vec![0; 1280 * 800 * 4], Size::new(1280, 800), 1.0).into()
+}
+
 #[test]
 fn the_open_menu_draws_its_choices_and_keeps_clicks_from_the_screen_behind() {
     use iced_test::simulator::Simulator;
     let (mut app, _) = recorded(Recorder::default());
     let _ = app.go(Screen::Language);
     let _ = app.update_inner(Message::Click(F::Power));
+    let _ = app.update_inner(Message::PowerBehind(window_picture()));
     let mut ui = Simulator::with_size(
         iced::Settings::default(),
         Size::new(1280.0, 800.0),

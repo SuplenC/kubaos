@@ -36,6 +36,8 @@ use iced::advanced::widget::Id;
 use iced::advanced::widget::Operation;
 use iced::advanced::widget::operation::scrollable::AbsoluteOffset;
 use iced::advanced::widget::operation::scrollable::scroll_to;
+use iced::advanced::widget::operation::scrollable;
+use iced::advanced::widget::operation::scrollable::RelativeOffset;
 use iced::mouse;
 use iced::window;
 use iced_runtime::UserInterface;
@@ -231,6 +233,11 @@ fn lay_out<'a>(
     };
     let mut reveal = scroll_to::<()>(Id::new(MONTHS_MENU), down);
     ui.operate(renderer, &mut reveal);
+    // The samples shown scrolled part of the way, as their mockup scrolls them.
+    for (id, y) in crate::pages::components::dialogs::SCROLLED {
+        let mut snap = scrollable::snap_to(Id::new(id), RelativeOffset { x: None, y: Some(y) });
+        ui.operate(renderer, &mut snap);
+    }
     (ui, physical)
 }
 

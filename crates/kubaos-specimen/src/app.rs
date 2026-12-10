@@ -118,7 +118,13 @@ impl App {
         self.specimen.page = page;
         self.offset = Vector::ZERO;
         self.recapture();
-        operation::snap_to(specimen::SCROLL, operation::RelativeOffset::START)
+        let scrolled = crate::pages::components::dialogs::SCROLLED
+            .map(|(id, y)| operation::snap_to(id, operation::RelativeOffset { x: 0.0, y }));
+        Task::batch(
+            [operation::snap_to(specimen::SCROLL, operation::RelativeOffset::START)]
+                .into_iter()
+                .chain(scrolled),
+        )
     }
 
     /// Drops the snapshot under the Space page's glass, which then waits, and wants a new one once

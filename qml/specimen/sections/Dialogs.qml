@@ -1,87 +1,205 @@
 import QtQuick
 import KubaOS.Components as K
+import "samples.js" as Samples
 
 // The components page's "Dialogs" section, drawn with `KubaOS.Components`: the section
-// `crates/kubaos-specimen/src/pages/components/dialogs.rs` draws with `kubaos-ui`, box for box.
+// `crates/kubaos-specimen/src/pages/components/dialogs.rs` draws with `kubaos-ui`, box for box:
+// the Dialog and Scrim mockup page's samples, with its words, each over its scrim in a room.
 K.Section {
     title: "Dialogs"
-    description: "A question, the confirmation before something is destroyed, and a prompt for what only you can type."
+    description: "A question over a dimmed screen, raised to step 3, with the keyboard kept inside until it is answered."
 
-    K.Grid {
-        columns: 2
-        gap: K.Tokens.space.s24
+    // A dialog over its scrim in a room as wide as it is with `space.s32` either side: a picture,
+    // already there, that leaves the keyboard where it is.
+    component Room: K.Scrim {
+        implicitWidth: K.Tokens.size.dialog + 2 * K.Tokens.space.s32
+        hugging: true
+        still: true
+    }
 
-        K.Scrim {
-            implicitHeight: K.Tokens.size.column / 2 + K.Tokens.space.s64
+    // Forty files to delete, in a room as tall as the smallest window, which caps it: its middle
+    // scrolls, `down` of the way.
+    component Long: Room {
+        id: long
 
-            K.Dialog {
-                // A picture of a dialog: it leaves the keyboard where it is.
-                takesFocus: false
-                icon: "power_settings_new"
-                title: "Restart now?"
-                body: "Everything open closes. I'll be back in a few seconds."
-                antagonist: K.Button {
-                    text: "Cancel"
-                    kind: "Text"
-                }
-                protagonists: [
+        property real down: 0
+
+        hugging: false
+        fillWidth: false
+        implicitHeight: K.Tokens.size.app_min_height
+
+        K.Dialog {
+            takesFocus: false
+            tone: "Danger"
+            caller: "Files"
+            glyph: "folder"
+            title: "Delete 40 files?"
+            body: "These go for good, not to the bin:"
+            lists: Array.from({
+                length: 40
+            }, (_, n) => `holiday-${String(n + 1).padStart(2, "0")}.jpg`)
+            contentY: Math.round(travel * long.down)
+            bar: K.ButtonBar {
+                antagonists: [
                     K.Button {
-                        text: "Restart"
-                        icon: "restart_alt"
+                        text: "Cancel"
                         focused: true
-                    },
-                    K.Button {
-                        text: "Shut down"
-                        kind: "Tonal"
-                        icon: "power_settings_new"
                     }
                 ]
-            }
-        }
-
-        K.Scrim {
-            implicitHeight: K.Tokens.size.column / 2 + K.Tokens.space.s64
-
-            K.Dialog {
-                // A picture of a dialog: it leaves the keyboard where it is.
-                takesFocus: false
-                tone: "Danger"
-                icon: "warning"
-                title: "Last chance"
-                body: "Everything on Samsung SSD 990 PRO (nvme0n1, 2 TB) gets erased. There's no undo."
-                antagonist: K.Button {
-                    text: "Cancel"
-                    kind: "Text"
-                    focused: true
-                }
                 protagonists: [
                     K.Button {
-                        text: "Erase and install"
-                        kind: "Danger"
+                        text: "Delete 40 files"
                         icon: "warning"
                     }
                 ]
             }
         }
+    }
 
-        K.Scrim {
-            implicitHeight: K.Tokens.size.column / 2 + K.Tokens.space.s64
+    K.Stack {
+        gap: K.Tokens.space.s24
 
+        Room {
             K.Dialog {
-                // A picture of a dialog: it leaves the keyboard where it is.
                 takesFocus: false
-                icon: "admin_panel_settings"
+                caller: "KubaOS"
+                picture: Samples.picture(K.Tokens.color.primary, K.Tokens.color.cold)
+                title: "Restart now?"
+                body: "Everything open closes. I'll be back in a few seconds."
+                bar: K.ButtonBar {
+                    antagonists: [
+                        K.Button {
+                            text: "Cancel"
+                        }
+                    ]
+                    protagonists: [
+                        K.Button {
+                            text: "Restart"
+                            icon: "restart_alt"
+                            focused: true
+                        },
+                        K.Button {
+                            text: "Shut down"
+                            icon: "power_settings_new"
+                        }
+                    ]
+                }
+            }
+        }
+
+        Room {
+            K.Dialog {
+                takesFocus: false
+                caller: "KubaOS"
+                picture: Samples.picture(K.Tokens.color.primary, K.Tokens.color.cold)
+                title: "Restart now?"
+                body: "Everything open closes."
+                bar: K.ButtonBar {
+                    antagonists: [
+                        K.Button {
+                            text: "Cancel"
+                        }
+                    ]
+                    protagonists: [
+                        K.Button {
+                            text: "Restart"
+                            icon: "restart_alt"
+                            focused: true
+                        },
+                        K.Button {
+                            text: "Shut down"
+                            icon: "power_settings_new"
+                        }
+                    ]
+                }
+            }
+        }
+
+        Long {}
+
+        Long {
+            down: 0.5
+        }
+
+        Long {
+            down: 1
+        }
+
+        Room {
+            K.Dialog {
+                takesFocus: false
+                tone: "Danger"
+                caller: "Kōbō"
+                picture: Samples.picture(K.Tokens.color.primary, K.Tokens.color.cold)
+                title: "Last chance"
+                body: "Everything on Samsung SSD 990 PRO (nvme0n1, 2 TB) gets erased. There's no undo."
+                bar: K.ButtonBar {
+                    antagonists: [
+                        K.Button {
+                            text: "Cancel"
+                            focused: true
+                        }
+                    ]
+                    protagonists: [
+                        K.Button {
+                            text: "Erase and install"
+                            icon: "warning"
+                        }
+                    ]
+                }
+            }
+        }
+
+        Room {
+            K.Dialog {
+                takesFocus: false
+                caller: "KubaOS"
+                glyph: "admin_panel_settings"
                 title: "Authentication required"
                 body: "Installing btop needs your password."
-                antagonist: K.Button {
-                    text: "Cancel"
-                    kind: "Text"
+                bar: K.ButtonBar {
+                    antagonists: [
+                        K.Button {
+                            text: "Cancel"
+                        }
+                    ]
+                    protagonists: [
+                        K.Button {
+                            text: "Authenticate"
+                        }
+                    ]
                 }
-                protagonists: [
-                    K.Button {
-                        text: "Authenticate"
+
+                K.Labelled {
+                    label: "Password for Kuba"
+
+                    K.Field {
+                        icon: "key"
+                        secret: true
                     }
-                ]
+                }
+            }
+        }
+
+        Room {
+            K.Dialog {
+                takesFocus: false
+                caller: "KubaOS"
+                glyph: "admin_panel_settings"
+                title: "Authentication required"
+                body: "Installing btop needs your password."
+                bar: K.ButtonBar {
+                    antagonists: [
+                        K.Button {
+                            text: "Cancel"
+                        }
+                    ]
+                    protagonists: [
+                        K.Button {
+                            text: "Authenticate"
+                        }
+                    ]
+                }
 
                 K.Labelled {
                     label: "Password for Kuba"
@@ -94,6 +212,215 @@ K.Section {
                         secret: true
                         status: "Invalid"
                     }
+                }
+            }
+        }
+
+        Room {
+            K.Dialog {
+                takesFocus: false
+                caller: "KubaOS"
+                glyph: "admin_panel_settings"
+                title: "Authentication required"
+                body: "Installing btop needs your password."
+                bar: K.ButtonBar {
+                    antagonists: [
+                        K.Button {
+                            text: "Cancel"
+                        }
+                    ]
+                    protagonists: [
+                        K.Button {
+                            text: "Authenticate"
+                            enabled: false
+                        }
+                    ]
+                }
+
+                K.Labelled {
+                    label: "Password for Kuba"
+
+                    K.Field {
+                        icon: "key"
+                        secret: true
+                    }
+                }
+            }
+        }
+
+        Room {
+            K.Dialog {
+                takesFocus: false
+                caller: "backup.sh"
+                title: "Backup"
+                body: "Backup finished: 12,480 files, 38.2 GB, in 4 min 12 s."
+                bar: K.ButtonBar {
+                    protagonists: [
+                        K.Button {
+                            text: "OK"
+                            focused: true
+                        }
+                    ]
+                }
+            }
+        }
+
+        Room {
+            K.Dialog {
+                takesFocus: false
+                caller: "Lutris"
+                title: "Lutris"
+                body: "Wine 9.0 is not installed. The game may not start."
+                kind: "Warning"
+                bar: K.ButtonBar {
+                    protagonists: [
+                        K.Button {
+                            text: "OK"
+                            focused: true
+                        }
+                    ]
+                }
+            }
+        }
+
+        Room {
+            K.Dialog {
+                takesFocus: false
+                caller: "Steam"
+                picture: Samples.picture(K.Tokens.color.primary, K.Tokens.color.cold)
+                title: "Steam - Fatal Error"
+                body: "Steam requires the 32-bit graphics driver, which is missing or broken."
+                kind: "Error"
+                bar: K.ButtonBar {
+                    protagonists: [
+                        K.Button {
+                            text: "OK"
+                            focused: true
+                        }
+                    ]
+                }
+            }
+        }
+
+        Room {
+            K.Dialog {
+                takesFocus: false
+                caller: "update.sh"
+                title: "Restart"
+                body: "Updates are installed. Restart now?"
+                bar: K.ButtonBar {
+                    antagonists: [
+                        K.Button {
+                            text: "Cancel"
+                        }
+                    ]
+                    protagonists: [
+                        K.Button {
+                            text: "Restart"
+                        }
+                    ]
+                }
+            }
+        }
+
+        Room {
+            K.Dialog {
+                takesFocus: false
+                caller: "backup.sh"
+                title: "Backup"
+                body: "nvme0n1   2.0 TB   41% used\nsda       4.0 TB   87% used"
+                noWrap: true
+                bar: K.ButtonBar {
+                    protagonists: [
+                        K.Button {
+                            text: "OK"
+                            focused: true
+                        }
+                    ]
+                }
+            }
+        }
+
+        Room {
+            K.Dialog {
+                takesFocus: false
+                caller: "KubaOS"
+                picture: Samples.picture(K.Tokens.color.primary, K.Tokens.color.cold)
+                title: "Restart now to finish installing the updates you downloaded?"
+                body: "Everything open closes. I'll be back in a few seconds."
+                bar: K.ButtonBar {
+                    antagonists: [
+                        K.Button {
+                            text: "Cancel"
+                        }
+                    ]
+                    protagonists: [
+                        K.Button {
+                            text: "Restart"
+                            icon: "restart_alt"
+                            focused: true
+                        },
+                        K.Button {
+                            text: "Shut down"
+                            icon: "power_settings_new"
+                        }
+                    ]
+                }
+            }
+        }
+
+        Room {
+            K.Dialog {
+                takesFocus: false
+                caller: "KubaOS"
+                picture: Samples.picture(K.Tokens.color.primary, K.Tokens.color.cold)
+                title: "Restart now?"
+                body: "Everything open closes, and anything you haven't saved is lost. The updates install while the screen is dark, and I'll be back in about a minute."
+                bar: K.ButtonBar {
+                    antagonists: [
+                        K.Button {
+                            text: "Cancel"
+                        }
+                    ]
+                    protagonists: [
+                        K.Button {
+                            text: "Restart"
+                            icon: "restart_alt"
+                            focused: true
+                        },
+                        K.Button {
+                            text: "Shut down"
+                            icon: "power_settings_new"
+                        }
+                    ]
+                }
+            }
+        }
+
+        Room {
+            K.Dialog {
+                takesFocus: false
+                caller: "KubaOS"
+                picture: Samples.picture(K.Tokens.color.primary, K.Tokens.color.cold)
+                title: "Restart now?"
+                body: "Everything open closes, and anything you haven't saved is lost. The updates install while the screen is dark, and I'll be back in about a minute."
+                bar: K.ButtonBar {
+                    antagonists: [
+                        K.Button {
+                            text: "Cancel"
+                        }
+                    ]
+                    protagonists: [
+                        K.Button {
+                            text: "Restart and install the updates"
+                            icon: "restart_alt"
+                            focused: true
+                        },
+                        K.Button {
+                            text: "Shut down"
+                            icon: "power_settings_new"
+                        }
+                    ]
                 }
             }
         }
