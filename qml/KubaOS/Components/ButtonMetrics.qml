@@ -57,4 +57,21 @@ QtObject {
             shown: K.Look.alpha(c.on_surface, Tokens.opacity.disabled_content)
         };
     }
+
+    // The tone a kind lights in: `kubaos-ui`'s `Kind::tone`. Danger burns on the error tone.
+    function tone(kind: string): string {
+        return kind === "Danger" ? "burn_error" : "accent";
+    }
+
+    // Whether a kind is filled with its tone, so its line is the core inside the fill's edge.
+    function filled(kind: string): bool {
+        return kind === "Filled" || kind === "Danger";
+    }
+
+    // How a kind's label and symbol glow while it is lit at night: `Kind::glow`. A Text button's
+    // burn as a tube (`content`), a Filled button's letters take a tiny glow (`label`), and the
+    // other kinds' none (``).
+    function glow(kind: string): string {
+        return kind === "Text" ? "content" : kind === "Filled" ? "label" : "";
+    }
 }

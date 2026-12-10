@@ -11,6 +11,13 @@ QtObject {
     // The grid every symbol is drawn on, in units: each drawing's viewBox.
     readonly property int symbolGrid: 24
 
+    // The signs are off at night too, while a power change has the lights out: the host sets it,
+    // as it sets `Tokens.mode`.
+    property bool signsOff: false
+    // How brightly the signs burn, 0 or 1: at night, unless they are off; by day, never. Lit
+    // controls glow only with them on (`kubaos-ui`'s `Look::signs`).
+    readonly property real signs: Tokens.mode === "dark" && !look.signsOff ? 1 : 0
+
     // `c` with its alpha multiplied by `a`.
     function alpha(c: color, a: real): color {
         return Qt.alpha(c, c.a * a);

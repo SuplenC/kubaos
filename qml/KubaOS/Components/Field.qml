@@ -170,7 +170,7 @@ FocusScope {
 
     K.FocusRing {
         shown: root.focused && !root.inert
-        error: root.status === "Invalid"
+        tone: root.status === "Invalid" ? "error" : "accent"
         controlRadius: Tokens.radius.control
     }
 }

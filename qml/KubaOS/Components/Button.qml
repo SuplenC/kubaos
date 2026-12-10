@@ -16,10 +16,14 @@ K.Pressable {
     property string icon: ""
     // The icon after the label: a button that goes forward.
     property bool trailing: false
+    // How brightly the signs burn, 0 to 1: the scene's, unless a sample shows another.
+    property real signs: K.Look.signs
 
     readonly property var metrics: K.ButtonMetrics.of(root.size)
     readonly property real padding: root.kind === "Text" ? root.metrics.textPadding : root.metrics.padding
     readonly property var colours: K.ButtonMetrics.colours(root.kind, root.enabled)
+    readonly property bool lit: root.focused && root.enabled
+    readonly property string glow: K.ButtonMetrics.glow(root.kind)
     readonly property var probe: ({
             role: "component",
             name: "Button",
@@ -60,12 +64,28 @@ K.Pressable {
             size: root.metrics.icon
             line: root.metrics.label.line
             color: root.colours.shown
+
+            K.LitContent {
+                shown: root.lit && root.glow !== ""
+                tone: K.ButtonMetrics.tone(root.kind)
+                which: root.glow
+                signs: root.signs
+                copy: symbol
+            }
         }
 
         K.Text {
             text: root.text
             style: root.metrics.label
             color: root.colours.shown
+
+            K.LitContent {
+                shown: root.lit && root.glow !== ""
+                tone: K.ButtonMetrics.tone(root.kind)
+                which: root.glow
+                signs: root.signs
+                copy: words
+            }
         }
 
         K.IconInLine {
@@ -74,12 +94,43 @@ K.Pressable {
             size: root.metrics.icon
             line: root.metrics.label.line
             color: root.colours.shown
+
+            K.LitContent {
+                shown: root.lit && root.glow !== ""
+                tone: K.ButtonMetrics.tone(root.kind)
+                which: root.glow
+                signs: root.signs
+                copy: symbol
+            }
+        }
+    }
+
+    Component {
+        id: words
+
+        K.Text {
+            text: root.text
+            style: root.metrics.label
+        }
+    }
+
+    Component {
+        id: symbol
+
+        K.IconInLine {
+            name: root.icon
+            size: root.metrics.icon
+            line: root.metrics.label.line
         }
     }
 
     K.FocusRing {
-        shown: root.focused && root.enabled
-        filled: root.kind === "Filled"
+        shown: root.lit
+        tone: K.ButtonMetrics.tone(root.kind)
+        filled: K.ButtonMetrics.filled(root.kind)
+        hot: root.kind === "Text"
+        pressed: root.keyDown
+        signs: root.signs
         controlRadius: Tokens.radius.control
     }
 }
