@@ -11,6 +11,7 @@ button
 button-bar
 checkbox
 chip
+dialog
 divider
 elevation
 figure
