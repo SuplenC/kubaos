@@ -96,5 +96,6 @@ fn a_centred_row_puts_each_child_on_a_whole_device_pixel() {
     let short = ui.find(selector::id("short")).expect("short").bounds();
 
     assert!(Scale::X1_25.is_whole(short.y), "{short:?}");
-    assert!((short.y - 11.2).abs() < 1e-4, "{short:?}");
+    // The spare 21.6 is 27 device pixels: 13.5 each side, the tie toward the start.
+    assert!((short.y - 10.4).abs() < 1e-4, "{short:?}");
 }

@@ -54,7 +54,7 @@ K.Layout {
         let x = root.leftPadding;
         for (const kid of kids) {
             const spare = cross - kid.height;
-            const down = root.align === "centre" ? K.Look.snap(spare / 2, dpr) : root.align === "end" ? spare : 0;
+            const down = root.align === "centre" ? K.Look.centre(spare, dpr) : root.align === "end" ? spare : 0;
             kid.x = x;
             kid.y = root.topPadding + down;
             x += kid.width + root.gap;
