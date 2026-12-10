@@ -247,6 +247,7 @@ pub fn raised<'a, M: 'a>(
             shadows: part.shadows(look),
             scale: look.scale.factor(),
             behind: Behind::Compositor,
+            shown: 1.0,
         },
     })
 }
@@ -322,6 +323,7 @@ pub struct Glass<'a, M> {
     setting: Option<f32>,
     flush: bool,
     behind: Behind,
+    shown: f32,
 }
 
 /// `content` on the glass, its corners `corner`, translucent for the compositor's blur: a surface
@@ -335,6 +337,7 @@ pub fn glass<'a, M: 'a>(look: &Look, corner: impl Into<Corner>, content: impl In
         setting: None,
         flush: false,
         behind: Behind::Compositor,
+        shown: 1.0,
     }
 }
 
@@ -399,6 +402,16 @@ impl<'a, M: 'a> Glass<'a, M> {
         }
     }
 
+    /// How far it has faded in or out, 0 to 1, as the look it was built with is faded: the picture
+    /// under it fades with its colours.
+    #[must_use]
+    pub fn fading(self, shown: f32) -> Self {
+        Glass {
+            shown: shown.clamp(0.0, 1.0),
+            ..self
+        }
+    }
+
     /// The share of `surface` the glass is drawn at.
     fn alpha(&self) -> f32 {
         let mode = self.look.mode;
@@ -444,6 +457,7 @@ impl<'a, M: 'a> From<Glass<'a, M>> for Element<'a, M> {
                 shadows,
                 scale: look.scale.factor(),
                 behind: glass.behind,
+                shown: glass.shown,
             },
         })
     }
@@ -473,7 +487,7 @@ impl Backdrop {
     /// the glass's own layout, and `through` is where the glass is laid out.
     #[must_use]
     pub fn cover(picture: Pixels<'_>, covers: Rectangle, through: Rectangle) -> Backdrop {
-        let blurred = blur::through(picture, covers, through);
+        let blurred = blur::through(picture, covers, through, None);
         Backdrop {
             handle: image::Handle::from_rgba(blurred.width, blurred.height, blurred.rgba),
             through,
@@ -490,6 +504,8 @@ pub struct Snapshot {
     picture: window::Screenshot,
     /// The offset of the scroll the glass lies in when the snapshot was taken.
     scrolled: Vector,
+    /// What lies over the whole window under the glass, which it sees through: a dialog's scrim.
+    dim: Option<Color>,
 }
 
 impl fmt::Debug for Snapshot {
@@ -499,6 +515,7 @@ impl fmt::Debug for Snapshot {
             .field("size", &self.picture.size)
             .field("scale", &self.picture.scale_factor)
             .field("scrolled", &self.scrolled)
+            .field("dim", &self.dim)
             .finish_non_exhaustive()
     }
 }
@@ -515,6 +532,7 @@ impl From<window::Screenshot> for Snapshot {
             id: next_id(),
             picture: screenshot,
             scrolled: Vector::ZERO,
+            dim: None,
         }
     }
 }
@@ -531,6 +549,15 @@ impl Snapshot {
             scrolled: offset,
             ..self
         }
+    }
+
+    /// Seen under `dim`, a colour laid over the whole window between it and the glass: a dialog's
+    /// glass sees the window as it shows under the scrim, which the snapshot, taken as the dialog
+    /// opens, doesn't hold.
+    #[must_use]
+    pub fn dimmed(self, dim: Color) -> Snapshot {
+        // The same picture: it keeps its id, and the blur kept for it is told apart by its dim.
+        Snapshot { dim: Some(dim), ..self }
     }
 
     /// The window's size in logical pixels when it was taken.
@@ -566,7 +593,12 @@ impl Snapshot {
             height: self.picture.size.height,
             rgba: &self.picture.rgba,
         };
-        let blurred = blur::through(picture, Rectangle::with_size(self.logical()), self.drawn(through));
+        let blurred = blur::through(
+            picture,
+            Rectangle::with_size(self.logical()),
+            self.drawn(through),
+            self.dim,
+        );
         image::Handle::from_rgba(blurred.width, blurred.height, blurred.rgba)
     }
 }
@@ -595,8 +627,17 @@ enum Behind {
 /// it blurred, and the window's size, once it has been resized.
 #[derive(Debug, Default)]
 struct Kept {
-    blurred: RefCell<Option<(u64, Rectangle, image::Handle)>>,
+    blurred: RefCell<Option<Blurred>>,
     resized: Option<Size>,
+}
+
+/// A stretch of a snapshot, blurred: which snapshot, seen under which dim, and where.
+#[derive(Debug)]
+struct Blurred {
+    id: u64,
+    dim: Option<Color>,
+    through: Rectangle,
+    handle: image::Handle,
 }
 
 /// A line inside a surface's edge.
@@ -618,6 +659,8 @@ struct Paint {
     /// Device pixels a logical one, which the shadows' pictures are made at.
     scale: f32,
     behind: Behind,
+    /// How far the picture under the fill shows, as the surface fades in or out.
+    shown: f32,
 }
 
 impl Paint {
@@ -643,7 +686,7 @@ impl Paint {
                 filter_method: image::FilterMethod::Linear,
                 rotation: Radians(0.0),
                 border_radius: self.corner(bounds).into(),
-                opacity: 1.0,
+                opacity: self.shown,
                 snap: false,
             },
             *through,
@@ -728,14 +771,20 @@ impl<M> Surface<'_, M> {
                     return None;
                 }
                 let mut blurred = kept.blurred.borrow_mut();
-                if let Some((id, through, handle)) = blurred.as_ref()
-                    && *id == snapshot.id
-                    && *through == bounds
+                if let Some(kept) = blurred.as_ref()
+                    && kept.id == snapshot.id
+                    && kept.dim == snapshot.dim
+                    && kept.through == bounds
                 {
-                    return Some((handle.clone(), bounds));
+                    return Some((kept.handle.clone(), bounds));
                 }
                 let handle = snapshot.under(bounds);
-                *blurred = Some((snapshot.id, bounds, handle.clone()));
+                *blurred = Some(Blurred {
+                    id: snapshot.id,
+                    dim: snapshot.dim,
+                    through: bounds,
+                    handle: handle.clone(),
+                });
                 Some((handle, bounds))
             }
         }
