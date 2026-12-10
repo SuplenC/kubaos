@@ -32,7 +32,9 @@ StateLayer 1.0 StateLayer.qml
 ControlFace 1.0 ControlFace.qml
 Pressable 1.0 Pressable.qml
 IconInLine 1.0 IconInLine.qml
+MorphIcon 1.0 MorphIcon.qml
 Hint 1.0 Hint.qml
+HintBubble 1.0 HintBubble.qml
 Keycap 1.0 Keycap.qml
 KeyHints 1.0 KeyHints.qml
 Tooltip 1.0 Tooltip.qml
