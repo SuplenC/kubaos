@@ -108,6 +108,34 @@ function breakOut(page: HTMLElement): void {
   }
 }
 
+/**
+ * Widens every column of `page`'s tables but the last to a whole device pixel. A column as wide as
+ * its words is a fraction of one, and every cell after it would start between two. The last column
+ * keeps the room left: one that claims all of it is given that room in pixels, since a percentage
+ * there would squeeze the others back to their words.
+ */
+function wholeColumns(page: HTMLElement): void {
+  // The page's CSS pixels are device pixels: its zoom shrinks them in the viewport's.
+  const devicePerViewport = page.offsetWidth / page.getBoundingClientRect().width || 1;
+  for (const table of page.querySelectorAll<HTMLElement>(".page-table")) {
+    const heads = [...table.querySelectorAll<HTMLElement>(":scope > thead > tr > th")];
+    const last = heads.pop();
+    if (!last) continue;
+    last.dataset.rest ??= last.style.width;
+    last.style.width = last.dataset.rest;
+    for (const head of heads) head.style.width = "";
+    const widths = heads.map((head) => Math.ceil(head.getBoundingClientRect().width * devicePerViewport - 1e-3));
+    heads.forEach((head, i) => {
+      head.style.boxSizing = "border-box";
+      head.style.width = `${widths[i]!}px`;
+    });
+    if (last.dataset.rest !== "100%") continue;
+    const room = table.getBoundingClientRect().width * devicePerViewport;
+    last.style.boxSizing = "border-box";
+    last.style.width = `${room - widths.reduce((sum, width) => sum + width, 0)}px`;
+  }
+}
+
 /** Lays out what script lays out on `page`, after its CSS has. */
 export function settle(page: HTMLElement): void {
   fitContainer(page);
@@ -116,6 +144,7 @@ export function settle(page: HTMLElement): void {
   // A grid of bands is split for the container's room before a box is let out for what it holds.
   reflowBands(page);
   breakOut(page);
+  wholeColumns(page);
   refitStages();
   centreMocks(page);
   centreOnPixels(page);
