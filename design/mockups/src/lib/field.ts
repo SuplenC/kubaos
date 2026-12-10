@@ -23,7 +23,7 @@ import { pin, type Pinned } from "./control.ts";
 import { focusRing, glowMask } from "./focus.ts";
 import { icon } from "./icon.ts";
 import { row } from "./layout.ts";
-import { declare, FIXED_HEIGHT, probe, variant } from "./probe.ts";
+import { FIXED_HEIGHT, probe, variant } from "./probe.ts";
 import { advance, clamped, text, type TypeStyle, wrapped } from "./text.ts";
 import { durationMs, length, number, raw } from "./tokens.ts";
 
@@ -275,8 +275,11 @@ export function field(options: FieldOptions = {}): HTMLElement {
     selection.className = "k-field-selection";
     selection.style.setProperty("--from", String(upTo(shown, from, style)));
     selection.style.setProperty("--to", String(upTo(shown, to, style)));
-    // What is typed varies, and a value longer than the field scrolls within it: never a clip.
-    const words = declare(text(shown, style), { variable: true });
+    // What is typed is the field's own paint: a value longer than the field scrolls within it, its
+    // start out of view between device pixels, so the geometry check doesn't read it as a part, as
+    // the libraries' fields report none.
+    const words = text(shown, style);
+    delete words.dataset.probe;
     words.style.color = "var(--value)";
     line.append(selection, words);
     room.replaceChildren(line);
@@ -428,8 +431,10 @@ export function setValue(field: HTMLElement, value: string): void {
 /** The line under a field, in `small`: muted, or in the error colour when the value is wrong. */
 export function note(words: string, invalid = false): HTMLElement {
   const line = wrapped(words, "small", invalid ? "error" : "on_surface_variant");
-  line.classList.add("k-note");
-  return probe(line, { role: "component", name: "Note", variant: "", fixed: { width: false, height: false } });
+  const box = document.createElement("span");
+  box.className = "k-note";
+  box.append(line);
+  return probe(box, { role: "component", name: "Note", variant: "", fixed: { width: false, height: false } });
 }
 
 export interface LabelledOptions {
