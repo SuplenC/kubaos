@@ -172,7 +172,7 @@ K.Sheet {
         K.Tabs {
             id: tabBar
 
-            room: parent.width
+            width: parent.width
             labels: ["Wi-Fi", "Bluetooth", "Audio", "Keyboard"]
             currentIndex: root.tab
             onPicked: index => root.tab = index

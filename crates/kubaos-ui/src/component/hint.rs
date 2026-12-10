@@ -38,6 +38,7 @@ use iced::advanced::widget::Operation;
 use iced::advanced::widget::Tree;
 use iced::advanced::widget::tree;
 use iced::widget;
+use iced::widget::text::IntoFragment;
 
 use crate::color;
 use crate::focus::Light;
@@ -104,7 +105,7 @@ pub fn hint_at_start<'a, M: 'a>(
 pub fn placed_hint<'a, M: 'a>(
     look: &Look,
     content: impl Into<Element<'a, M>>,
-    label: &'a str,
+    label: impl IntoFragment<'a>,
     shown: bool,
     held: Held,
     opens: Opens,
@@ -143,7 +144,7 @@ pub fn bubble<'a, M: 'a>(look: &Look, label: &'a str) -> Element<'a, M> {
 
 /// A bubble's words, in `colour` or its overlay's, their box rounded up to whole device pixels as
 /// the bubble's is.
-fn words<'a, M: 'a>(look: &Look, label: &'a str, colour: Option<Color>) -> Element<'a, M> {
+fn words<'a, M: 'a>(look: &Look, label: impl IntoFragment<'a>, colour: Option<Color>) -> Element<'a, M> {
     let shaped = widget::text(label)
         .font(text::font(Type::Label))
         .size(f32::from(Type::Label.size()))
@@ -192,15 +193,13 @@ pub(crate) fn floating<'a, M: 'a>(
     bubble: impl Into<Element<'a, M>>,
     shown: bool,
     side: Side,
+    held: Held,
 ) -> Element<'a, M> {
     Element::new(Hint {
         content: content.into(),
         bubble: bubble.into(),
         shown,
-        place: Place {
-            side,
-            held: Held::Start,
-        },
+        place: Place { side, held },
         look: None,
         scale: look.scale,
         motion: look.motion,
@@ -283,20 +282,25 @@ impl<M> Widget<M, Theme, Renderer> for Hint<'_, M> {
         self.content
             .as_widget_mut()
             .operate(&mut content_tree[0], layout, renderer, operation);
-        // A hint shown is part of what its control holds for the geometry check, floating beside
-        // it as the mockups' is; a card is a component of its own.
+        // A bubble shown is part of what its control holds for the geometry check, floating beside
+        // it as the mockups' is.
         let state = tree.state.downcast_ref::<State>();
-        if self.look.is_none() || !self.open(state) {
+        if !self.open(state) {
             return;
         }
         let node = bubble_node(&mut self.bubble, &mut rest[0], renderer, self.scale);
         let placed = place(self.place, layout.bounds(), node.size(), None, self.scale);
         let node = node.move_to(placed);
         let bounds = Rectangle::new(placed, node.size());
-        let mut role = Floating(Role::Component {
-            name: "Hint".to_owned(),
-            variant: String::new(),
-            fixed: Fixed::HEIGHT,
+        // A card's own probe names it.
+        let mut role = Floating(if self.look.is_some() {
+            Role::Component {
+                name: "Hint".to_owned(),
+                variant: String::new(),
+                fixed: Fixed::HEIGHT,
+            }
+        } else {
+            Role::Box
         });
         operation.custom(None, bounds, &mut role);
         let bubble = &mut self.bubble;

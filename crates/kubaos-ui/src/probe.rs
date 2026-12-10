@@ -399,8 +399,9 @@ impl Collect {
         if node.role == Role::Box
             && let [only] = children.as_slice()
             && only.bounds == rect(node.bounds)
-            && let Some(only) = children.pop()
+            && let Some(mut only) = children.pop()
         {
+            only.marks.floats |= node.marks.floats;
             return only;
         }
         let mut built = Node::new(node.role.clone(), rect(node.bounds));

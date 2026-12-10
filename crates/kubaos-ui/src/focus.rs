@@ -290,16 +290,18 @@ impl<'a, M: 'a> From<FocusRing<'a, M>> for Element<'a, M> {
 /// The glow's opacity `d` logical pixels outside the control's edge: the near glow and the far
 /// one, each fading from its opacity at the edge to nothing at its reach.
 pub fn glow(d: f32) -> f32 {
-    let fade = |reach: u16, opacity: f32| {
-        let reach = f32::from(reach);
-        if d >= reach {
-            return 0.0;
-        }
-        opacity * (1.0 - d / reach).powi(2)
-    };
-    let near = fade(tokens::FOCUS_NEAR, tokens::FOCUS_NEAR_OPACITY);
-    let far = fade(tokens::FOCUS_FAR, tokens::FOCUS_FAR_OPACITY);
+    let near = fade(d, tokens::FOCUS_NEAR, tokens::FOCUS_NEAR_OPACITY);
+    let far = fade(d, tokens::FOCUS_FAR, tokens::FOCUS_FAR_OPACITY);
     1.0 - (1.0 - near) * (1.0 - far)
+}
+
+/// A glow's opacity `d` logical pixels out from the edge, where it is `opacity`, gone at `reach`.
+pub(crate) fn fade(d: f32, reach: u16, opacity: f32) -> f32 {
+    let reach = f32::from(reach);
+    if d >= reach {
+        return 0.0;
+    }
+    opacity * (1.0 - d / reach).powi(2)
 }
 
 /// The glow at `scale`, as bands that all start at the control's edge
@@ -313,13 +315,19 @@ pub fn rings(scale: Scale) -> impl Iterator<Item = (f32, f32)> {
 
 /// [`rings`] for the glow `gain` times as bright, as far as fully opaque: a key's press swells it.
 pub fn rings_at(scale: Scale, gain: f32) -> impl Iterator<Item = (f32, f32)> {
+    bands(scale, tokens::FOCUS_FAR, move |d| glow(d) * gain)
+}
+
+/// Any glow at `scale` as bands, as [`rings`] draws a control's: `opacity` `d` logical pixels out
+/// from the edge, gone at `reach`.
+pub(crate) fn bands(scale: Scale, reach: u16, opacity: impl Fn(f32) -> f32) -> impl Iterator<Item = (f32, f32)> {
     let hairline = scale.hairline();
-    let count = device_reach(tokens::FOCUS_FAR, scale);
+    let count = device_reach(reach, scale);
     let at = move |i: u16| {
         if i >= count {
             return 0.0;
         }
-        (glow(hairline * (f32::from(i) + 0.5)) * gain).min(1.0)
+        opacity(hairline * (f32::from(i) + 0.5)).min(1.0)
     };
     (0..count).map(move |i| {
         // Every band out to this one covers this device pixel, so this one adds what takes the
@@ -412,6 +420,79 @@ impl Lit {
 
     fn moving(&self, motion: Motion, now: Instant) -> bool {
         self.light.moving(motion, now) || self.press.moving(now)
+    }
+}
+
+/// A lit edge as drawn: its line inside the edge and its glow outside.
+pub(crate) struct Neon {
+    /// The glow's colour: the tone.
+    glow: Color,
+    line: Color,
+    width: f32,
+    signs: f32,
+    corner: Corner,
+    scale: Scale,
+}
+
+impl Neon {
+    /// The tube of a control with nothing filled under it, for a part a widget draws itself.
+    pub(crate) fn tube(look: &Look, corner: impl Into<Corner>, tone: Tone) -> Neon {
+        Neon {
+            glow: tone.tube(look),
+            line: color::mix(tone.glass(look), tone.tube(look), look.signs()),
+            width: look.scale.stroke(tokens::FOCUS_TUBE),
+            signs: look.signs(),
+            corner: corner.into(),
+            scale: look.scale,
+        }
+    }
+
+    /// Draws it on `bounds`, `lit` of the way lit and `press` of the way down a key's press.
+    pub(crate) fn draw(&self, renderer: &mut Renderer, bounds: Rectangle, lit: f32, press: f32, viewport: &Rectangle) {
+        if self.signs > 0.0 {
+            let gain = 1.0 + (tokens::FOCUS_PRESSED_GLOW - 1.0) * press;
+            for (out, opacity) in rings_at(self.scale, gain) {
+                renderer.fill_quad(
+                    renderer::Quad {
+                        bounds: bounds.expand(out),
+                        border: Border {
+                            color: color::alpha(self.glow, opacity * lit * self.signs),
+                            width: out,
+                            radius: crate::look::outset(self.corner, out).into(),
+                        },
+                        snap: true,
+                        ..renderer::Quad::default()
+                    },
+                    Background::Color(Color::TRANSPARENT),
+                );
+            }
+        }
+        // The line is the control's edge, over everything the control holds. Left in this layer it
+        // would sit under a picture the control holds, since a layer draws its pictures after its
+        // quads, and under the layers a control opens of its own (a list's scroll, a stack laid
+        // over a picture, a field's text), since a later layer draws over an earlier one. Its own
+        // layer, opened after the content's, keeps it on top. A layer's clip replaces its
+        // parent's instead of narrowing it, so it is clipped to the viewport by hand, a device
+        // pixel wider than the line: the clip has no anti-aliasing, and would cut the line's
+        // half-covered outer pixels where a scroll leaves it between device pixels.
+        let Some(clip) = bounds.expand(self.scale.hairline()).intersection(viewport) else {
+            return;
+        };
+        renderer.with_layer(clip, |renderer| {
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds,
+                    border: Border {
+                        color: color::alpha(self.line, lit),
+                        width: self.width,
+                        radius: radius(self.corner).into(),
+                    },
+                    snap: true,
+                    ..renderer::Quad::default()
+                },
+                Background::Color(Color::TRANSPARENT),
+            );
+        });
     }
 }
 
@@ -567,52 +648,15 @@ impl<M> Widget<M, Theme, Renderer> for Ring<'_, M> {
             return;
         }
         let press = state.press.value(now);
-        let bounds = layout.bounds();
-        if self.signs > 0.0 {
-            let gain = 1.0 + (tokens::FOCUS_PRESSED_GLOW - 1.0) * press;
-            for (out, opacity) in rings_at(self.scale, gain) {
-                renderer.fill_quad(
-                    renderer::Quad {
-                        bounds: bounds.expand(out),
-                        border: Border {
-                            color: color::alpha(self.glow, opacity * lit * self.signs),
-                            width: out,
-                            radius: crate::look::outset(self.corner, out).into(),
-                        },
-                        snap: true,
-                        ..renderer::Quad::default()
-                    },
-                    Background::Color(Color::TRANSPARENT),
-                );
-            }
+        Neon {
+            glow: self.glow,
+            line: self.line(press),
+            width: self.width,
+            signs: self.signs,
+            corner: self.corner,
+            scale: self.scale,
         }
-        // The line is the control's edge, over everything the control holds. Left in this layer it
-        // would sit under a picture the control holds, since a layer draws its pictures after its
-        // quads, and under the layers a control opens of its own (a list's scroll, a stack laid
-        // over a picture, a field's text), since a later layer draws over an earlier one. Its own
-        // layer, opened after the content's, keeps it on top. A layer's clip replaces its
-        // parent's instead of narrowing it, so it is clipped to the viewport by hand, a device
-        // pixel wider than the line: the clip has no anti-aliasing, and would cut the line's
-        // half-covered outer pixels where a scroll leaves it between device pixels.
-        let Some(clip) = bounds.expand(self.scale.hairline()).intersection(viewport) else {
-            return;
-        };
-        let line = self.line(press);
-        renderer.with_layer(clip, |renderer| {
-            renderer.fill_quad(
-                renderer::Quad {
-                    bounds,
-                    border: Border {
-                        color: color::alpha(line, lit),
-                        width: self.width,
-                        radius: radius(self.corner).into(),
-                    },
-                    snap: true,
-                    ..renderer::Quad::default()
-                },
-                Background::Color(Color::TRANSPARENT),
-            );
-        });
+        .draw(renderer, layout.bounds(), lit, press, viewport);
     }
 
     fn overlay<'b>(
@@ -654,11 +698,7 @@ impl ContentGlow {
     /// Its opacity `d` logical pixels outside the content.
     pub fn at(self, d: f32) -> f32 {
         let (reach, opacity) = self.reach();
-        let reach = f32::from(reach);
-        if d >= reach {
-            return 0.0;
-        }
-        opacity * (1.0 - d / reach).powi(2)
+        fade(d, reach, opacity)
     }
 }
 
