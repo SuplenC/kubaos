@@ -334,7 +334,13 @@ impl<B: Bus, R: Runner> Extension<B, R> {
             }
             selected_text::KIND if !self.registry.hides(&item.id) => {
                 let file = selected_text::setting::path().ok_or("There's no home folder to keep the setting in")?;
-                selected_text::run(&item.id, action, arguments, &file)
+                selected_text::run(
+                    &item.id,
+                    action,
+                    arguments,
+                    &file,
+                    &selected_text::setting::daemon_dirs(),
+                )
             }
             power::KIND if action == power::SHOW && !self.registry.hides(&item.id) => {
                 Ok(Ran::Push(power::view(&power_now())))

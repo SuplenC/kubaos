@@ -14,6 +14,7 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::path::PathBuf;
 
 use kotodama_extension::Chain;
 use kotodama_protocol::Action;
@@ -89,27 +90,59 @@ pub fn ids() -> [&'static str; 3] {
 }
 
 /// Runs `action` on the Item `id` with `arguments`, writing the menu file `file`; the error is
-/// what the user reads.
+/// what the user reads. `dirs` are the Daemon's config folders, read after a limit is set or taken
+/// out to tell whether another file's limit holds over the user's.
 ///
 /// # Errors
 ///
 /// When there is no such Item or Action, what was typed is neither a whole number of seconds from 1
-/// nor `always`, or the file can't be read, isn't TOML or can't be written.
-pub fn run(id: &str, action: &str, arguments: &BTreeMap<String, String>, file: &Path) -> Result<Ran, String> {
+/// nor `always`, or the file can't be read, isn't TOML or can't be written. Also after a limit is
+/// written, when another file's limit holds in the merged config.
+pub fn run(
+    id: &str,
+    action: &str,
+    arguments: &BTreeMap<String, String>,
+    file: &Path,
+    dirs: &[PathBuf],
+) -> Result<Ran, String> {
     if action != RUN {
         return Err(format!("`{id}` has no Action `{action}`"));
     }
     let set = match id {
         ON => setting::set_enabled(file, true),
         OFF => setting::set_enabled(file, false),
-        FOR => match seconds(arguments)? {
-            Some(seconds) => setting::set_fresh_seconds(file, seconds),
-            None => setting::unset_fresh_seconds(file),
-        },
+        FOR => {
+            let seconds = seconds(arguments)?;
+            let written = match seconds {
+                Some(seconds) => setting::set_fresh_seconds(file, seconds),
+                None => setting::unset_fresh_seconds(file),
+            };
+            written.map_err(|err| Chain(&err).to_string())?;
+            return limit_held(seconds, dirs).map_or(Ok(Ran::Close), Err);
+        }
         _ => return Err(format!("`{id}` isn't a setting of the Selected text")),
     };
     set.map_err(|err| Chain(&err).to_string())?;
     Ok(Ran::Close)
+}
+
+/// What the user reads when the merged config of `dirs` holds another limit than the `written`
+/// one; none when it holds the user's, or the files can't be read, as the Daemon then keeps the
+/// config it had.
+fn limit_held(written: Option<i64>, dirs: &[PathBuf]) -> Option<String> {
+    let setting::Merged::Set { value: seconds, file } = setting::read_merged_limit(dirs) else {
+        return None;
+    };
+    let path = file.display();
+    match written {
+        Some(written) if written == seconds => None,
+        Some(written) => Some(format!(
+            "Your menu settings say {written} seconds, but {path} sets fresh_seconds = {seconds}, which wins"
+        )),
+        None => Some(format!(
+            "Your menu settings set no limit now, but {path} still sets fresh_seconds = {seconds}"
+        )),
+    }
 }
 
 /// The `seconds` Argument: digits, with or without one `s` after them, within what the Daemon

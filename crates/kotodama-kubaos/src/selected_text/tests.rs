@@ -12,6 +12,11 @@ fn ids_of(items: &[Item]) -> Vec<&str> {
     items.iter().map(|item| item.id.as_str()).collect()
 }
 
+/// Runs `id` as the menu does, with Daemon config folders that hold no other file.
+fn run(id: &str, action: &str, arguments: &BTreeMap<String, String>, file: &Path) -> Result<Ran, String> {
+    super::run(id, action, arguments, file, &[])
+}
+
 fn typed(seconds: &str) -> BTreeMap<String, String> {
     BTreeMap::from([(SECONDS.to_owned(), seconds.to_owned())])
 }
@@ -206,4 +211,61 @@ fn kubaos_defaults_are_the_daemons_own() {
     assert_eq!(settings, Settings::default());
     assert_eq!(settings.fresh, None);
     assert_eq!(setting::DEFAULT_ENABLED, Settings::default().enabled);
+}
+
+/// A menu file in the folder the Daemon reads last, with `others` beside it, and those folders.
+fn layered(others: &[(&str, &str)]) -> (tempfile::TempDir, PathBuf, Vec<PathBuf>) {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path().join("kotodama");
+    fs::create_dir_all(&dir).unwrap();
+    for (name, text) in others {
+        fs::write(dir.join(name), text).unwrap();
+    }
+    let file = dir.join("user.toml");
+    (root, file, vec![dir])
+}
+
+#[test]
+fn always_says_which_file_still_sets_a_limit() {
+    let (_root, file, dirs) = layered(&[("home-manager.toml", "[selected_text]\nfresh_seconds = 30\n")]);
+    fs::write(&file, "[selected_text]\nfresh_seconds = 10\n").unwrap();
+
+    let err = super::run(FOR, RUN, &typed("always"), &file, &dirs).unwrap_err();
+
+    assert_eq!(
+        err,
+        format!(
+            "Your menu settings set no limit now, but {} still sets fresh_seconds = 30",
+            dirs[0].join("home-manager.toml").display()
+        )
+    );
+    assert_eq!(fs::read_to_string(&file).unwrap(), "[selected_text]\n");
+}
+
+#[test]
+fn seconds_a_later_file_overrides_say_which_file_wins() {
+    let (_root, file, dirs) = layered(&[("zz-site.toml", "[selected_text]\nfresh_seconds = 30\n")]);
+
+    let err = super::run(FOR, RUN, &typed("600"), &file, &dirs).unwrap_err();
+
+    assert_eq!(
+        err,
+        format!(
+            "Your menu settings say 600 seconds, but {} sets fresh_seconds = 30, which wins",
+            dirs[0].join("zz-site.toml").display()
+        )
+    );
+    assert_eq!(
+        fs::read_to_string(&file).unwrap(),
+        "[selected_text]\nfresh_seconds = 600\n"
+    );
+}
+
+#[test]
+fn a_limit_an_earlier_file_sets_gives_way_to_the_users_seconds_quietly() {
+    let (_root, file, dirs) = layered(&[("home-manager.toml", "[selected_text]\nfresh_seconds = 30\n")]);
+
+    let ran = super::run(FOR, RUN, &typed("600"), &file, &dirs).unwrap();
+
+    assert_eq!(ran, Ran::Close);
 }
