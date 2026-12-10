@@ -605,6 +605,45 @@ fn surfaces(out: &mut Writer, tokens: &Tokens) {
             }
         },
     );
+    elevation(out, tokens);
+}
+
+/// The ladder: its steps, how many container roles a raised part lifts at night, the rim's
+/// opacity and each layer's, following `mode`, and each layer's offset and blur at step 0 with
+/// what every step adds.
+fn elevation(out: &mut Writer, tokens: &Tokens) {
+    let elevation = &tokens.elevation;
+    let by_mode = |night: f32, day: f32| format!("tokens.mode === \"light\" ? {} : {}", number(day), number(night));
+    out.group(
+        "    ",
+        Some(
+            "The ladder a part rises on inside its plane: steps 1 to `steps`, each casting a contact and an ambient layer of the `shadow` role, `y` and `blur` plus the step times `y_step` and `blur_step`, and the rim inside its edge; the opacities follow `mode`.",
+        ),
+        "elevation",
+        |out| {
+            out.line(format!("        readonly property int steps: {}", elevation.steps));
+            out.line(format!(
+                "        readonly property int lighter_at_night: {}",
+                elevation.lighter_at_night
+            ));
+            out.line(format!(
+                "        readonly property real rim: {}",
+                by_mode(elevation.rim, elevation.light_rim)
+            ));
+            for (name, layer) in [("contact", &elevation.contact), ("ambient", &elevation.ambient)] {
+                out.line(format!("        readonly property QtObject {name}: QtObject {{"));
+                out.line(format!("            readonly property int y: {}", layer.y));
+                out.line(format!("            readonly property int blur: {}", layer.blur));
+                out.line(format!("            readonly property int y_step: {}", layer.y_step));
+                out.line(format!("            readonly property int blur_step: {}", layer.blur_step));
+                out.line(format!(
+                    "            readonly property real opacity: {}",
+                    by_mode(layer.opacity, layer.light_opacity)
+                ));
+                out.line("        }");
+            }
+        },
+    );
 }
 
 fn colors(out: &mut Writer, tokens: &Tokens) {
