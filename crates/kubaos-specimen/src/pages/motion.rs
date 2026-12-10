@@ -217,13 +217,12 @@ fn frames<'a>(look: &Look) -> Element<'a, Message> {
     let switches = grid(look, 9, Space::S16).extend(times.clone().map(|t| {
         stack(look, Space::S8)
             .center()
-            .push(switch(
-                look,
-                true,
-                ease(Easing::Standard, t),
-                Some(Message::Sample),
-                false,
-            ))
+            .push(
+                switch(true)
+                    .progress(ease(Easing::Standard, t))
+                    .on_toggle(Message::Sample)
+                    .view(look),
+            )
             .push(text(
                 format!("{:.0} ms", t * Duration::Short.ms() as f32),
                 Type::Mono,

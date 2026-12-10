@@ -251,13 +251,13 @@ fn setting<'a>(app: &'a App, glyph: Icon, title: &'a str, sub: &'a str, on: bool
                 .push(text(title, Type::BodyStrong, c.on_surface))
                 .push(text(sub, Type::Small, c.on_surface_variant)),
         )
-        .push(switch(
-            look,
-            on,
-            app.switch_progress(f),
-            Some(Message::Click(f)),
-            app.is_focused(f),
-        ))
+        .push(
+            switch(on)
+                .progress(app.switch_progress(f))
+                .on_toggle(Message::Click(f))
+                .focused(app.is_focused(f))
+                .view(look),
+        )
         .into()
 }
 
