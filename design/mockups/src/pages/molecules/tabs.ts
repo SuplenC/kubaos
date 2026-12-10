@@ -177,7 +177,7 @@ export default page({
     signsOff: (index: number) => row(ROWS[index]!.choices, ROWS[index]!.picked, "signs-off"),
   },
   content: {
-    text: [{ name: "A choice's words", words: LONG, sample: (words: string) => row([{ label: "Always" }, { label: words }, { label: "Never" }], 1) }],
+    text: [{ name: "A choice's words", words: LONG, sample: (words: string) => row([{ label: words }, { label: "Never" }], 0) }],
     missingPicture: doesntApply("a symbol is optional: a row's choices all have one or none."),
     counts: [
       { name: "Two", for: "the fewest: the clock's tools", sample: () => row(TOOLS, 0) },
