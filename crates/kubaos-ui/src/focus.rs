@@ -64,6 +64,7 @@ use iced::alignment;
 
 use crate::color;
 use crate::icon::Icon;
+use crate::icon::Morph;
 use crate::icon::symbol;
 use crate::look::Corner;
 use crate::look::Look;
@@ -561,7 +562,8 @@ impl<M> Widget<M, Theme, Renderer> for Ring<'_, M> {
         let now = Instant::now();
         let state = tree.state.downcast_ref::<Lit>();
         let lit = state.light.value(self.motion, now);
-        if lit <= 0.0 {
+        // A held control's ring stands in for its line and glow while it is held.
+        if lit <= 0.0 || crate::control::rings(&tree.children[0]) {
             return;
         }
         let press = state.press.value(now);
@@ -708,6 +710,9 @@ pub enum Drawn {
     Words(String, Type),
     /// A symbol at a size, as [`crate::icon::icon`] draws it.
     Symbol(Icon, IconSize),
+    /// A morphing symbol at a size, as [`crate::icon::morphing`] draws it: its glow follows its
+    /// shapes where they stand.
+    Morph(Morph, IconSize),
 }
 
 /// `content` (a control's label or symbol, `drawn` as it is) glowing in `tone` when `focused`,
@@ -779,8 +784,9 @@ struct Glowing<'a, M> {
 }
 
 impl<M> Glowing<'_, M> {
-    /// The content once, moved by `by`, in `color`, where it is laid out at `bounds`.
-    fn copy(&self, renderer: &mut Renderer, bounds: Rectangle, by: Vector, color: Color, clip: Rectangle) {
+    /// The content once, moved by `by`, in `color`, where it is laid out at `bounds`; a morphing
+    /// symbol `morphed` of the way to its second state.
+    fn copy(&self, renderer: &mut Renderer, bounds: Rectangle, by: Vector, color: Color, clip: Rectangle, morphed: f32) {
         use iced::advanced::svg::Renderer as _;
         use iced::advanced::text::Renderer as _;
         let at = bounds.position() + by;
@@ -808,6 +814,7 @@ impl<M> Glowing<'_, M> {
                 Rectangle::new(Point::new(at.x, at.y), bounds.size()),
                 clip,
             ),
+            Drawn::Morph(pair, size) => pair.fill(renderer, at, f32::from(size.px()), morphed, color),
         }
     }
 }
@@ -925,6 +932,7 @@ impl<M> Widget<M, Theme, Renderer> for Glowing<'_, M> {
         let lit = tree.state.downcast_ref::<Light>().value(self.motion, Instant::now()) * self.signs;
         if lit > 0.0 {
             let bounds = content.bounds();
+            let morphed = crate::icon::morphed(&tree.children[0], self.motion);
             // The copies go under the content, so its own colour is untouched where it is drawn.
             for &(out, opacity) in self.rings.iter().rev() {
                 let color = color::alpha(self.color, opacity * lit);
@@ -935,6 +943,7 @@ impl<M> Widget<M, Theme, Renderer> for Glowing<'_, M> {
                         Vector::new(across * out, down * out),
                         color,
                         *viewport,
+                        morphed,
                     );
                 }
             }
