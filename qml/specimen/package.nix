@@ -29,13 +29,16 @@
 }:
 let
   specimen = lib.fileset.toSource {
-    root = ./.;
+    root = ../..;
     fileset = lib.fileset.unions [
       ./main.qml
       ./Components.qml
       ./ShellOnly.qml
       ./sections
       ./shell
+      # The icons the Dialogs section's callers show.
+      ../../crates/kubaos-kobo/assets/logo/kubaos-mark.svg
+      ../../design/mockups/src/assets/apps/steam.svg
     ];
   };
   # HAZARD: nixpkgs' `makeFontsConf` also lists the user's and the system's font directories and
@@ -179,10 +182,10 @@ writeShellApplication {
         name="components-$mode-''${scale}x"
         renders+=("$name")
         if [[ $what == frames ]]; then
-          offscreen "$scale" ${qt6.qtdeclarative}/bin/qml ${specimen}/main.qml -- 1280 "$mode" \
+          offscreen "$scale" ${qt6.qtdeclarative}/bin/qml ${specimen}/qml/specimen/main.qml -- 1280 "$mode" \
             >"$work/$name.log" 2>&1 || true
         else
-          isolated "$scale" timeout 300 ${qt6.qtdeclarative}/bin/qml ${specimen}/main.qml -- 1280 "$mode" \
+          isolated "$scale" timeout 300 ${qt6.qtdeclarative}/bin/qml ${specimen}/qml/specimen/main.qml -- 1280 "$mode" \
             "$work/$name" "$band" >"$work/$name.log" 2>&1 &
         fi
       done

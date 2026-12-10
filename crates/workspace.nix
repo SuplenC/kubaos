@@ -42,6 +42,10 @@ let
     kubaos-ui = [ ../design/tokens.toml ];
     kubaos-cursor = [ ../design/tokens.toml ];
     kubaos-kobo = [ ../design/tokens.toml ];
+    kubaos-specimen = [
+      ./kubaos-kobo/assets/logo/kubaos-mark.svg
+      ../design/mockups/src/assets/apps/steam.svg
+    ];
   };
 
   # The workspace crates `crate` builds against, as cargo resolves them: its
