@@ -23,6 +23,7 @@ mod chips;
 mod collapsibles;
 mod description_lists;
 mod dialogs;
+mod elevation;
 mod empty_states;
 mod errors;
 mod fields;
@@ -76,6 +77,7 @@ const SECTIONS: &[Section] = &[
     fields::SECTION,
     notes::SECTION,
     focus_rings::SECTION,
+    elevation::SECTION,
     toggles::SECTION,
     sliders::SECTION,
     tabs::SECTION,
