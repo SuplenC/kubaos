@@ -17,6 +17,7 @@ use std::path::Path;
 use crate::contrast::Mode;
 use crate::model::Derived;
 use crate::model::Family;
+use crate::model::Layer;
 use crate::model::Rgb;
 use crate::model::Tokens;
 use crate::model::Toward;
@@ -799,6 +800,85 @@ fn surfaces(out: &mut Writer, tokens: &Tokens) {
                 _ => format!("{:?}", shadow.light_opacity.unwrap_or(shadow.opacity)),
             };
             out.line(format!("            Shadow::{} => {value},", camel(name)));
+        }
+        out.line("        }");
+        out.line("    }");
+    }
+    out.line("}");
+    elevation(out, tokens);
+}
+
+/// `base` plus `per` for every step, as Rust, without the terms that add or multiply nothing,
+/// which clippy refuses.
+fn grown(base: u16, per: u16) -> String {
+    match (base, per) {
+        (base, 0) => base.to_string(),
+        (0, 1) => "step".to_string(),
+        (0, per) => format!("step * {per}"),
+        (base, 1) => format!("{base} + step"),
+        (base, per) => format!("{base} + step * {per}"),
+    }
+}
+
+/// The ladder: its steps, the night's lift, the rim and the two layers each step casts.
+fn elevation(out: &mut Writer, tokens: &Tokens) {
+    let elevation = &tokens.elevation;
+    out.blank();
+    out.line("/// The steps a part rises to over its plane's surface, step 0.");
+    out.line(format!("pub const ELEVATION_STEPS: u16 = {};", elevation.steps));
+    out.blank();
+    out.line("/// How many container roles above its day one a raised part sits at night.");
+    out.line(format!(
+        "pub const ELEVATION_LIGHTER_AT_NIGHT: u16 = {};",
+        elevation.lighter_at_night
+    ));
+    out.blank();
+    out.line("/// The rim's opacity of the colour of a raised part's words, at night.");
+    out.line(format!("pub const ELEVATION_RIM: f32 = {:?};", elevation.rim));
+    out.blank();
+    out.line("/// The rim's opacity by day.");
+    out.line(format!("pub const ELEVATION_LIGHT_RIM: f32 = {:?};", elevation.light_rim));
+    out.blank();
+    out.line("/// One of the two layers of the `shadow` role every step of the ladder casts.");
+    out.line("#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]");
+    out.line("pub enum ElevationLayer {");
+    out.line("    /// Tight, the same at every step: it keeps the edge crisp.");
+    out.line("    Contact,");
+    out.line("    /// Falling further and softer with each step.");
+    out.line("    Ambient,");
+    out.line("}");
+    out.blank();
+    out.line("impl ElevationLayer {");
+    let layers = [("Contact", &elevation.contact), ("Ambient", &elevation.ambient)];
+    let getters: [(&str, &str, &str, fn(&Layer) -> String); 4] = [
+        (
+            "How far down the layer falls at `step`, in logical pixels.",
+            "y(self, step: u16)",
+            "u16",
+            |layer| grown(layer.y, layer.y_step),
+        ),
+        (
+            "The layer's blur radius at `step`, in logical pixels.",
+            "blur(self, step: u16)",
+            "u16",
+            |layer| grown(layer.blur, layer.blur_step),
+        ),
+        ("The opacity at night, 0 to 1.", "opacity(self)", "f32", |layer| {
+            format!("{:?}", layer.opacity)
+        }),
+        ("The opacity by day, 0 to 1.", "light_opacity(self)", "f32", |layer| {
+            format!("{:?}", layer.light_opacity)
+        }),
+    ];
+    for (i, (doc, signature, ty, value)) in getters.into_iter().enumerate() {
+        if i > 0 {
+            out.blank();
+        }
+        out.line(format!("    /// {doc}"));
+        out.line(format!("    pub const fn {signature} -> {ty} {{"));
+        out.line("        match self {");
+        for (name, layer) in layers {
+            out.line(format!("            ElevationLayer::{name} => {},", value(layer)));
         }
         out.line("        }");
         out.line("    }");

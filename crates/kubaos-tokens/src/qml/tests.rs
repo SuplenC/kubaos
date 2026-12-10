@@ -185,3 +185,12 @@ fn a_recipe_that_fits_text_is_not_built_into_the_singleton_yet() {
 
     assert!(!singleton.contains("primary_rest"));
 }
+
+#[test]
+fn the_ladder_s_opacities_follow_the_mode() {
+    let singleton = render(&QmlTokens);
+
+    assert!(singleton.contains("readonly property QtObject elevation: QtObject {"));
+    assert!(singleton.contains("readonly property real rim: tokens.mode === \"light\" ? 0.06 : 0.08"));
+    assert!(singleton.contains("readonly property int blur_step: 16"));
+}

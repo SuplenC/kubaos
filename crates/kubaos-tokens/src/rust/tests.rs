@@ -176,3 +176,12 @@ fn a_recipe_that_fits_text_is_not_built_into_the_module_yet() {
 
     assert!(!module.contains("PRIMARY_REST"));
 }
+
+#[test]
+fn every_step_s_layers_grow_from_their_base_by_the_step() {
+    let module = module();
+
+    assert!(module.contains("ElevationLayer::Contact => 4,"));
+    assert!(module.contains("ElevationLayer::Ambient => step * 16,"));
+    assert!(module.contains("pub const ELEVATION_LIGHT_RIM: f32 = 0.06;"));
+}
