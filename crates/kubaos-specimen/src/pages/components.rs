@@ -45,6 +45,7 @@ mod prompts;
 mod rolling_numbers;
 mod samples;
 mod sheets;
+mod shortcuts;
 mod skeletons;
 mod sliders;
 mod steps;
@@ -93,6 +94,7 @@ const SECTIONS: &[Section] = &[
     keycaps::SECTION,
     rolling_numbers::SECTION,
     tooltips::SECTION,
+    shortcuts::SECTION,
     cards::SECTION,
     sheets::SECTION,
     calendars::SECTION,
