@@ -32,7 +32,7 @@ QtObject {
 
     // The width of `words` in `style`, shaped or not, in logical pixels.
     function of(style: QtObject, shaped: bool, words: string): real {
-        const font = `${style.family}|${style.weight}|${style.size}|${shaped}|${style.tabular}`;
+        const font = advances.fontKey(style, shaped);
         const key = `${font}|${words}`;
         const known = advances.widths.get(key);
         if (known !== undefined)
@@ -42,6 +42,23 @@ QtObject {
             advances.widths.clear();
         advances.widths.set(key, width);
         return width;
+    }
+
+    // How far down from where Qt draws a line of `style` its glyphs go to sit as iced's do, in whole
+    // device pixels at `dpr`: the font's height centred in the style's line.
+    // HAZARD: Qt rounds that height up to a whole pixel before it centres it, so its baseline is up
+    // to half a pixel high, and a style 24 tall in its line of 32 draws a pixel up.
+    function drop(style: QtObject, dpr: real): real {
+        const metrics = advances.metricsFor(advances.fontKey(style, style.tabular), style, style.tabular);
+        const ascent = metrics.ascent / advances.precision;
+        const height = ascent + metrics.descent / advances.precision;
+        const baseline = (style.line - height) / 2 + ascent;
+        const drawn = baseline - (Math.ceil(height) - height) / 2;
+        return (Math.round(baseline * dpr) - Math.round(drawn * dpr)) / dpr;
+    }
+
+    function fontKey(style: QtObject, shaped: bool): string {
+        return `${style.family}|${style.weight}|${style.size}|${shaped}|${style.tabular}`;
     }
 
     function metricsFor(font: string, style: QtObject, shaped: bool): FontMetrics {
