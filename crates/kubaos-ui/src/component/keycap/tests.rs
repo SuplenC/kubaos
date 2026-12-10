@@ -6,6 +6,7 @@ use iced_test::selector;
 use iced_test::simulator::Simulator;
 
 use super::key_hints;
+use super::key_prompt;
 use super::keycap;
 use super::keys;
 use crate::look::Look;
@@ -87,4 +88,48 @@ fn key_hints_are_as_tall_as_their_keycaps() {
     let line = bounds(key_hints(&look, &[("Enter", "continue"), ("Ctrl+K", "actions")]));
 
     assert!((line.height - 20.0).abs() < 1e-4, "{line:?}");
+}
+
+#[test]
+fn hints_past_their_room_are_left_out_whole() {
+    let look = Look::new(Mode::Dark, Scale::X1);
+    let hints = [("Enter", "continue"), ("Ctrl+K", "actions"), ("Esc", "close")];
+    let all = bounds(key_hints(&look, &hints));
+
+    let room = all.width - 1.0;
+    let roomed = bounds(widget::container(key_hints(&look, &hints)).max_width(room).into());
+
+    assert!(roomed.width < room, "{roomed:?} in {room}");
+    assert!(roomed.width > 0.0, "{roomed:?}");
+    assert!((roomed.height - 20.0).abs() < 1e-4, "{roomed:?}");
+}
+
+#[test]
+fn no_hints_take_no_room() {
+    let look = Look::new(Mode::Dark, Scale::X1);
+
+    let none = bounds(key_hints(&look, &[]));
+
+    assert!(none.width.abs() < 1e-4 && none.height.abs() < 1e-4, "{none:?}");
+}
+
+#[test]
+fn a_key_prompt_is_a_large_control_tall_at_every_scale() {
+    for scale in Scale::SUPPORTED {
+        let look = Look::new(Mode::Dark, scale);
+
+        let prompt = bounds(key_prompt("Super+Space").view(&look));
+
+        assert!((prompt.height - 48.0).abs() < 1e-4, "{scale:?}: {prompt:?}");
+        assert!(scale.is_whole(prompt.width), "{scale:?}: {prompt:?}");
+    }
+}
+
+#[test]
+fn a_prompt_key_is_never_narrower_than_tall() {
+    let look = Look::new(Mode::Dark, Scale::X1);
+
+    let prompt = bounds(key_prompt("I").view(&look));
+
+    assert!(prompt.width >= 48.0 - 1e-4, "{prompt:?}");
 }
