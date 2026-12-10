@@ -387,9 +387,10 @@ impl<'a, M: 'a> Glass<'a, M> {
     /// glass and its content are not drawn and take no input, so a snapshot taken meanwhile is of
     /// what is under it alone. The glass is cut from the snapshot where it is laid out: an overlay
     /// (a dialog, a menu, a tooltip) or a part outside any scroll is where the window draws it,
-    /// and a part in a scroll takes the scroll's offset with [`Snapshot::scrolled`]. Once the
-    /// window's size is no longer the snapshot's, what was under the glass has moved, and the
-    /// glass is drawn opaque.
+    /// and a part in a scroll takes the scroll's offset with [`Snapshot::scrolled`]. Where the
+    /// snapshot doesn't hold all of what is under the glass (it lay out of the window's view), or
+    /// once the window's size is no longer the snapshot's and what was under the glass has moved,
+    /// the glass is drawn opaque.
     #[must_use]
     pub fn over_window(self, snapshot: Option<&Snapshot>) -> Self {
         Glass {
@@ -539,6 +540,25 @@ impl Snapshot {
         Size::new(width as f32 / scale, height as f32 / scale)
     }
 
+    /// Where the window drew what is under `through` when the snapshot was taken.
+    fn drawn(&self, through: Rectangle) -> Rectangle {
+        Rectangle {
+            x: through.x - self.scrolled.x,
+            y: through.y - self.scrolled.y,
+            ..through
+        }
+    }
+
+    /// Whether the window held all of what is under `through` when the snapshot was taken.
+    fn holds(&self, through: Rectangle) -> bool {
+        let drawn = self.drawn(through);
+        let window = self.logical();
+        drawn.x >= 0.0
+            && drawn.y >= 0.0
+            && drawn.x + drawn.width <= window.width
+            && drawn.y + drawn.height <= window.height
+    }
+
     /// The stretch under `through`, blurred and saturated as the glass sees it.
     fn under(&self, through: Rectangle) -> image::Handle {
         let picture = Pixels {
@@ -546,12 +566,7 @@ impl Snapshot {
             height: self.picture.size.height,
             rgba: &self.picture.rgba,
         };
-        let drawn = Rectangle {
-            x: through.x - self.scrolled.x,
-            y: through.y - self.scrolled.y,
-            ..through
-        };
-        let blurred = blur::through(picture, Rectangle::with_size(self.logical()), drawn);
+        let blurred = blur::through(picture, Rectangle::with_size(self.logical()), self.drawn(through));
         image::Handle::from_rgba(blurred.width, blurred.height, blurred.rgba)
     }
 }
@@ -702,14 +717,14 @@ impl<M> Surface<'_, M> {
     }
 
     /// The picture under the fill and the stretch it is laid over, if any; for the window's own
-    /// content, its snapshot's stretch under `bounds`, blurred the first time, and none once the
-    /// window is no longer the snapshot's size.
+    /// content, its snapshot's stretch under `bounds`, blurred the first time, and none where the
+    /// snapshot doesn't hold it or once the window is no longer the snapshot's size.
     fn picture(&self, kept: &Kept, bounds: Rectangle) -> Option<(image::Handle, Rectangle)> {
         match &self.paint.behind {
             Behind::Compositor | Behind::Window(None) => None,
             Behind::Picture(handle, through) => Some((handle.clone(), *through)),
             Behind::Window(Some(snapshot)) => {
-                if kept.resized.is_some_and(|size| size != snapshot.logical()) {
+                if kept.resized.is_some_and(|size| size != snapshot.logical()) || !snapshot.holds(bounds) {
                     return None;
                 }
                 let mut blurred = kept.blurred.borrow_mut();
