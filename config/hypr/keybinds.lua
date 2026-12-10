@@ -49,7 +49,10 @@ bind("SUPER + SHIFT + ALT + B", "Browser (incognito)", browser("--incognito"))
 bind("SUPER + SHIFT + F", "File manager (Files)", "nautilus --new-window")
 bind("SUPER + CTRL + F", "File manager (yazi)", "kubaos-files open")
 bind("SUPER + SHIFT + N", "Editor (nvim)", tui("nvim"))
-bind("SUPER + CTRL + Return", "Terminal in tmux", tui("tmux new-session -A -s main"))
+-- A Ghostty of its own, because a window of the background instance can't
+-- take a setting of its own: this one closes without asking, as the session
+-- lives on in tmux and the same bind brings it back.
+bind("SUPER + CTRL + Return", "Terminal in tmux", "ghostty --confirm-close-surface=false -e tmux new-session -A -s main")
 bind("SUPER + SHIFT + D", "Docker (lazydocker)", tui("lazydocker"))
 bind("SUPER + CTRL + T", "Activity (btop)", tui("btop"))
 bind("SUPER + F1", "Keyboard shortcuts", "kotodama open --view hyprland/shortcuts")
