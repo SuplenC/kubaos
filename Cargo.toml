@@ -140,7 +140,8 @@ unwrap_used = "warn"
 # 16 px picture drawn 256 wide lands up to 16 px off) and ignores its clip and border radius, so
 # a `Media` picture overflowed its box with square corners. It also draws a quad's shadow under the
 # quad itself, where the wgpu renderer leaves it out, so a translucent glass would show its own shadow
-# through it. The changes are marked `KubaOS:` in `vendor/iced_tiny_skia/src/engine.rs` and
-# `raster.rs`. Drop it when iced fixes all three.
+# through it. And it draws a turned symbol, which 0.14.1 rasterises at a negative size and leaves out
+# (a disclosing button's open chevron). The changes are marked `KubaOS:` in
+# `vendor/iced_tiny_skia/src/engine.rs`, `raster.rs` and `vector.rs`. Drop it when iced fixes them.
 [patch.crates-io]
 iced_tiny_skia = { path = "vendor/iced_tiny_skia" }
