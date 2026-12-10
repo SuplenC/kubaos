@@ -266,6 +266,26 @@ fn rules(out: &mut Writer, tokens: &Tokens) {
             ));
             out.comment(
                 "        ",
+                "Content drawn in its tone, lit (a Text button's label and symbol): a faint near glow round its letters and strokes, its reach in logical pixels and its opacity at the content.",
+            );
+            out.line(format!("        readonly property int content_near: {}", focus.content_near));
+            out.line(format!(
+                "        readonly property real content_glow: {}",
+                number(focus.content_glow)
+            ));
+            out.comment(
+                "        ",
+                "A lit label on a fill (a Filled button's, at night): a tiny glow round its letters, its reach in logical pixels and its opacity at the letters.",
+            );
+            out.line(format!("        readonly property int label_near: {}", focus.label_near));
+            out.line(format!("        readonly property real label_glow: {}", number(focus.label_glow)));
+            out.line("        // A focused control pressed by a key, at night: the lit glow this many times brighter.");
+            out.line(format!(
+                "        readonly property real pressed_glow: {}",
+                number(focus.pressed_glow)
+            ));
+            out.comment(
+                "        ",
                 "The band a picture keeps round itself inside its own box where its neighbours leave no more room (a wallpaper thumbnail in its grid cell), in logical pixels. A scroll is not held to it: it reaches past its box as far as the far glow.",
             );
             out.line(format!("        readonly property int offset: {}", focus.offset));
