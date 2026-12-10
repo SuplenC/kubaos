@@ -19,7 +19,7 @@ K.Pressable {
     property bool explained: false
 
     readonly property var metrics: K.ButtonMetrics.of(root.size)
-    readonly property var colours: K.ButtonMetrics.colours(root.kind, root.enabled)
+    readonly property var colours: K.ButtonMetrics.iconColours(root.kind, root.enabled)
     readonly property var probe: ({
             role: "component",
             name: "IconButton",
