@@ -252,12 +252,6 @@ impl<'a, M: 'a> FocusRing<'a, M> {
     pub fn hot(self) -> Self {
         FocusRing { hot: true, ..self }
     }
-
-    /// A tube drawn without the heat: the default.
-    #[must_use]
-    pub fn no_hot(self) -> Self {
-        FocusRing { hot: false, ..self }
-    }
 }
 
 impl<'a, M: 'a> From<FocusRing<'a, M>> for Element<'a, M> {
@@ -847,10 +841,15 @@ impl<M> Widget<M, Theme, Renderer> for Glowing<'_, M> {
     }
 
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
-        let node = self
-            .content
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits);
+        // Rounded up to device pixels as a row rounds what it holds, so wrapping a label in its
+        // glow never changes its box.
+        let node = snapped(
+            self.scale,
+            &self
+                .content
+                .as_widget_mut()
+                .layout(&mut tree.children[0], renderer, limits),
+        );
         layout::Node::with_children(node.size(), vec![node])
     }
 
