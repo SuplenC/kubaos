@@ -25,9 +25,30 @@ Item {
     readonly property bool overlay: true
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
-    // The tone's role: the accent is `primary`.
-    readonly property string role: root.tone === "accent" ? "primary" : root.tone
-    readonly property color colour: Tokens.color[root.role]
+    // The tone's own colour, as `FocusRing`'s tube.
+    readonly property color colour: {
+        const c = Tokens.color;
+        switch (root.tone) {
+        case "cold":
+            return c.cold;
+        case "error":
+            return c.error;
+        case "success":
+            return c.success;
+        case "warning":
+            return c.warning;
+        case "sharing":
+            return c.sharing;
+        case "burn_error":
+            return c.burn_error;
+        case "burn_success":
+            return c.burn_success;
+        case "burn_warning":
+            return c.burn_warning;
+        default:
+            return c.primary;
+        }
+    }
     readonly property real reach: root.which === "label" ? Tokens.focus.label_near : Tokens.focus.content_near
     readonly property real strength: root.which === "label" ? Tokens.focus.label_glow : Tokens.focus.content_glow
     readonly property int bands: Math.ceil(root.reach * root.dpr - 1e-3)
