@@ -1503,10 +1503,9 @@ burn_recording = "oklch(0.55 0.22 29)"
 # output computes (`color-mix` in CSS, `Tokens.towardWhite` in QML,
 # `color::derived` in iced). A role of ours given by a recipe reaches iced and
 # QML as a value, computed from the fallback palettes. The state model's roles
-# that fit no text and lay nothing over another role are recipes iced and QML
-# compute from the live palette, as the tokens do (`color::recipe` in iced, a
-# binding over `Tokens.lift` in QML); the ones that fit text or lay a tint only
-# the mockups' CSS computes yet.
+# are recipes iced and QML compute from the live palette, as the tokens do
+# (`color::recipe` in iced, a binding over `Tokens.lift`, `Tokens.over` and
+# `Tokens.fit` in QML).
 #
 # The states (`docs/DESIGN.md`, "States"): rest, hovered, pressed, lit (focused
 # from the keyboard) and disabled. Hovered and pressed are quiet: the fill a

@@ -1,6 +1,6 @@
-//! Moving a colour in OKLCH, Björn Ottosson's perceptual space, as the tokens' recipes do:
-//! `kubaos-tokens`' `oklch` module, on 8-bit channels, so a role computed here from the live
-//! palette is the one the tokens compute from the fallback.
+//! Moving a colour in OKLCH, Björn Ottosson's perceptual space, as the tokens' recipes do, and
+//! fitting a label's lightness to a contrast: `kubaos-tokens`' `oklch` module, on 8-bit channels,
+//! so a role computed here from the live palette is the one the tokens compute from the fallback.
 //!
 //! <https://bottosson.github.io/posts/oklab/>
 
@@ -102,4 +102,50 @@ impl Oklch {
             byte
         })
     }
+}
+
+/// WCAG 2.1's contrast ratio of two 8-bit colours, as `kubaos-tokens`' `contrast::ratio` works it
+/// out, in `f32` on channels 0 to 1, so a fit lands where the tokens' does.
+fn ratio(a: [u8; 3], b: [u8; 3]) -> f32 {
+    let luminance = |c: [u8; 3]| {
+        let channel = |v: u8| {
+            let v = f32::from(v) / 255.0;
+            if v <= 0.040_45 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * channel(c[0]) + 0.7152 * channel(c[1]) + 0.0722 * channel(c[2])
+    };
+    let (la, lb) = (luminance(a), luminance(b));
+    let (light, dark) = if la > lb { (la, lb) } else { (lb, la) };
+    (light + 0.05) / (dark + 0.05)
+}
+
+/// `colour` with its OKLCH lightness moved, at the same hue and chroma, only as far as it takes to
+/// hold `minimum` against every one of `backgrounds`: up when it starts lighter than them all,
+/// down otherwise, and the other way when that way can't hold. `kubaos-tokens`' `fit_text`.
+pub(crate) fn fit_text(colour: [u8; 3], backgrounds: &[[u8; 3]], minimum: f32) -> [u8; 3] {
+    let holds = |c: [u8; 3]| backgrounds.iter().all(|&bg| ratio(c, bg) >= minimum);
+    if holds(colour) {
+        return colour;
+    }
+    let start = Oklch::of(colour);
+    let lighter = backgrounds.iter().all(|&bg| Oklch::of(bg).l <= start.l);
+    let at = |l: f64| Oklch { l, ..start }.to_rgb();
+    let first = if lighter { 1.0 } else { 0.0 };
+    let Some(end) = [first, 1.0 - first].into_iter().find(|&end| holds(at(end))) else {
+        return at(first);
+    };
+    let (mut failing, mut holding) = (start.l, end);
+    for _ in 0..HALVINGS {
+        let middle = f64::midpoint(failing, holding);
+        if holds(at(middle)) {
+            holding = middle;
+        } else {
+            failing = middle;
+        }
+    }
+    at(holding)
 }

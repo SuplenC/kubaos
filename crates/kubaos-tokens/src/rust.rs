@@ -15,6 +15,7 @@ use std::io;
 use std::path::Path;
 
 use crate::contrast::Mode;
+use crate::model::Colors;
 use crate::model::Derived;
 use crate::model::Family;
 use crate::model::Layer;
@@ -996,10 +997,19 @@ fn recipes(out: &mut Writer, tokens: &Tokens) {
     out.line("    Recipe(&'static Recipe),");
     out.line("}");
     out.blank();
+    out.line("/// A role a recipe lays its colour over, and the opacity it lays it at.");
+    out.line("#[derive(Debug, Clone, Copy, PartialEq)]");
+    out.line("pub struct Over {");
+    out.line("    pub under: Base,");
+    out.line("    pub opacity: f32,");
+    out.line("}");
+    out.blank();
     out.line("/// A derived role's recipe in one mode: its base taken `white` of the way to white and `black`");
     out.line("/// of the way to black in sRGB; then, when `oklch`, its OKLCH lightness set to `at_lightness`,");
     out.line("/// multiplied by `lightness`, raised by `lighter` and lowered by `darker`, and its chroma");
-    out.line("/// multiplied by `chroma`, fitted back into sRGB by lowering the chroma alone.");
+    out.line("/// multiplied by `chroma`, fitted back into sRGB by lowering the chroma alone; then laid `over`");
+    out.line("/// another role as it is seen there; last, its lightness moved only as far as it takes to hold");
+    out.line("/// `minimum` as text on every role of `text_on`.");
     out.line("#[derive(Debug, Clone, Copy, PartialEq)]");
     out.line("pub struct Step {");
     out.line("    pub base: Base,");
@@ -1011,6 +1021,9 @@ fn recipes(out: &mut Writer, tokens: &Tokens) {
     out.line("    pub lighter: f32,");
     out.line("    pub darker: f32,");
     out.line("    pub chroma: f32,");
+    out.line("    pub over: Option<Over>,");
+    out.line("    pub text_on: &'static [Base],");
+    out.line("    pub minimum: f32,");
     out.line("}");
     out.blank();
     out.line("/// A role computed from whichever palette is drawn by its recipe in each mode, so it follows the");
@@ -1041,16 +1054,7 @@ fn recipes(out: &mut Writer, tokens: &Tokens) {
                 (Some(mix), Some((Toward::Black, t))) => (mix, 0.0, t),
                 _ => (recipe.from.as_ref().unwrap_or(role), 0.0, 0.0),
             };
-            let base = if colors.source.contains_key(name) {
-                format!("Base::Role(Role::{})", camel(name))
-            } else if colors.is_live_recipe(name) {
-                format!("Base::Recipe(&{})", name.to_uppercase())
-            } else {
-                match colors.derived.get(name).and_then(Derived::toward) {
-                    Some((Toward::Black, _)) => format!("Base::Darkened({})", name.to_uppercase()),
-                    _ => format!("Base::Derived({})", name.to_uppercase()),
-                }
-            };
+            let base = base_of(colors, name);
             let at = recipe
                 .at_lightness
                 .map_or_else(|| "None".to_owned(), |at| format!("Some({at:?})"));
@@ -1067,9 +1071,43 @@ fn recipes(out: &mut Writer, tokens: &Tokens) {
             out.line(format!("        lighter: {:?},", recipe.lighter.unwrap_or(0.0)));
             out.line(format!("        darker: {:?},", recipe.darker.unwrap_or(0.0)));
             out.line(format!("        chroma: {:?},", recipe.chroma.unwrap_or(1.0)));
+            let over = match (&recipe.over, &recipe.opacity) {
+                (Some(under), Some(opacity)) => format!(
+                    "Some(Over {{ under: {}, opacity: {:?} }})",
+                    base_of(colors, under),
+                    colors.opacities.get(opacity).copied().unwrap_or(1.0)
+                ),
+                _ => "None".to_owned(),
+            };
+            out.line(format!("        over: {over},"));
+            match &recipe.text_on {
+                Some(on) => {
+                    out.line("        text_on: &[");
+                    for bg in on {
+                        out.line(format!("            {},", base_of(colors, bg)));
+                    }
+                    out.line("        ],");
+                }
+                None => out.line("        text_on: &[],"),
+            }
+            out.line(format!("        minimum: {:?},", colors.fit_minimum(role, mode)));
             out.line("    },");
         }
         out.line("};");
+    }
+}
+
+/// Where a recipe reads `name` from, as a `Base`: the palette, another recipe, or a mix.
+fn base_of(colors: &Colors, name: &str) -> String {
+    if colors.source.contains_key(name) {
+        format!("Base::Role(Role::{})", camel(name))
+    } else if colors.is_live_recipe(name) {
+        format!("Base::Recipe(&{})", name.to_uppercase())
+    } else {
+        match colors.derived.get(name).and_then(Derived::toward) {
+            Some((Toward::Black, _)) => format!("Base::Darkened({})", name.to_uppercase()),
+            _ => format!("Base::Derived({})", name.to_uppercase()),
+        }
     }
 }
 
