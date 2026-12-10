@@ -8,8 +8,7 @@
 //!
 //! # Not here
 //!
-//! - Where the section goes on the page: [`super::SECTIONS`]. The recipes:
-//!   `kubaos_ui::elevation`.
+//! - Where the section goes on the page: [`super::SECTIONS`]. The recipes: `kubaos_ui::elevation`.
 
 use iced::Background;
 use iced::Border;
@@ -93,16 +92,19 @@ fn sunken_sample<'a>(look: &Look) -> Element<'a, Message> {
     let c = look.colors;
     let fill = c.surface_container_high;
     let edge = Sunken::INPUT.border(look, Radius::Control);
-    let field = widget::container(snap(look.scale, text("Passphrase", Type::BodyLarge, c.on_surface_variant)))
-        .padding(Inset::x(Space::S12).padding())
-        .width(Extent::Fixed(Size::Rail).length())
-        .height(Extent::Fixed(Size::ControlMd).length())
-        .center_y(Extent::Fixed(Size::ControlMd).length())
-        .style(move |_theme| container::Style {
-            background: Some(Background::Color(fill)),
-            border: edge,
-            ..container::Style::default()
-        });
+    let field = widget::container(snap(
+        look.scale,
+        text("Passphrase", Type::BodyLarge, c.on_surface_variant),
+    ))
+    .padding(Inset::x(Space::S12).padding())
+    .width(Extent::Fixed(Size::Rail).length())
+    .height(Extent::Fixed(Size::ControlMd).length())
+    .center_y(Extent::Fixed(Size::ControlMd).length())
+    .style(move |_theme| container::Style {
+        background: Some(Background::Color(fill)),
+        border: edge,
+        ..container::Style::default()
+    });
     probe::component("Sunken", ["Input", "", ""], Fixed::BOTH, field)
 }
 
@@ -124,7 +126,12 @@ fn glass_sample<'a>(look: &Look) -> Element<'a, Message> {
     )
     .padding(Inset::all(Space::S16).padding())
     .width(Extent::Fixed(Size::Panel).length());
-    probe::component("Glass", ["", "", ""], Fixed::HOLDS, glass(look, Radius::Surface, content))
+    probe::component(
+        "Glass",
+        ["", "", ""],
+        Fixed::HOLDS,
+        glass(look, Radius::Surface, content),
+    )
 }
 
 fn view<'a>(look: &Look) -> Element<'a, Message> {
