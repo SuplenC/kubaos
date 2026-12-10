@@ -6,6 +6,8 @@
 //!   bundled font files ([`FONTS`]).
 //! - [`line`]: one line that ends in an ellipsis where it doesn't fit, for boxes whose height is
 //!   fixed (a list row, a card's name).
+//! - [`inked`] and [`widest`]: a label in the colour its control gives it ([`crate::control`]), and
+//!   one as wide as the widest of the labels it changes between.
 //! - Where text draws its ink ([`ink`]).
 //!
 //! # Not here
@@ -98,7 +100,133 @@ pub fn line_height(style: Type) -> LineHeight {
     LineHeight::Absolute(Pixels(f32::from(style.line())))
 }
 
+/// `content` in `style` on the style's line height, in the label colour its control draws its
+/// content with ([`crate::control`]), so it fades with the control as it lights.
+pub fn inked<'a, M: 'a>(content: impl IntoFragment<'a>, style: Type) -> Element<'a, M> {
+    let shaped = widget::text(content)
+        .font(font(style))
+        .size(f32::from(style.size()))
+        .line_height(line_height(style));
+    probe(Tag::Text, shaped)
+}
+
+/// `shown` in `style`, in its control's label colour as [`inked`] is, in a box as wide as the
+/// widest of `shown` and `alternatives`, centred in it: a label that changes between a few (Show
+/// and Hide) keeps its width whichever it says.
+pub fn widest<'a, M: 'a>(shown: impl Into<String>, alternatives: &[&str], style: Type) -> Element<'a, M> {
+    probe(
+        Tag::Text,
+        Element::new(Widest {
+            shown: shown.into(),
+            alternatives: alternatives.iter().map(|&words| words.to_owned()).collect(),
+            style,
+        }),
+    )
+}
+
 type Paragraph = <Renderer as text::Renderer>::Paragraph;
+
+struct Widest {
+    shown: String,
+    alternatives: Vec<String>,
+    style: Type,
+}
+
+/// A [`widest`]'s shaped label, and the width the widest of its words needs.
+#[derive(Default)]
+pub(crate) struct WidestState {
+    shown: Plain<Paragraph>,
+    words: Vec<String>,
+    width: f32,
+}
+
+impl WidestState {
+    /// The size the widest of its words needs, the box its shown words are centred in: the
+    /// geometry check's natural size.
+    pub(crate) fn min_bounds(&self) -> Size {
+        Size::new(self.width, self.shown.min_bounds().height)
+    }
+}
+
+impl Widest {
+    fn shaped<'b>(&self, content: &'b str) -> text::Text<&'b str, Font> {
+        text::Text {
+            content,
+            bounds: Size::INFINITE,
+            size: Pixels(f32::from(self.style.size())),
+            line_height: line_height(self.style),
+            font: font(self.style),
+            align_x: text::Alignment::Default,
+            align_y: alignment::Vertical::Top,
+            shaping: text::Shaping::default(),
+            wrapping: text::Wrapping::None,
+        }
+    }
+
+    fn words(&self) -> Vec<String> {
+        std::iter::once(self.shown.clone())
+            .chain(self.alternatives.iter().cloned())
+            .collect()
+    }
+}
+
+impl<M> Widget<M, Theme, Renderer> for Widest {
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<WidestState>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(WidestState::default())
+    }
+
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Shrink, Length::Shrink)
+    }
+
+    fn layout(&mut self, tree: &mut Tree, _renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
+        let state = tree.state.downcast_mut::<WidestState>();
+        let words = self.words();
+        if state.words != words {
+            state.shown.update(self.shaped(&self.shown));
+            state.width = words
+                .iter()
+                .map(|each| Paragraph::with_text(self.shaped(each)).min_width())
+                .fold(0.0, f32::max);
+            state.words = words;
+        }
+        layout::Node::new(limits.resolve(
+            Length::Shrink,
+            Length::Shrink,
+            Size::new(state.width, f32::from(self.style.line())),
+        ))
+    }
+
+    fn operate(&mut self, _tree: &mut Tree, layout: Layout<'_>, _renderer: &Renderer, operation: &mut dyn Operation) {
+        operation.text(None, layout.bounds(), &self.shown);
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut Renderer,
+        _theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        use iced::advanced::text::Renderer as _;
+        let state = tree.state.downcast_ref::<WidestState>();
+        let bounds = layout.bounds();
+        let spare = (bounds.width - state.shown.min_width()).max(0.0);
+        renderer.fill_paragraph(
+            state.shown.raw(),
+            Point::new(bounds.x + spare / 2.0, bounds.y),
+            style.text_color,
+            *viewport,
+        );
+    }
+}
 
 /// What ends a line cut short.
 const ELLIPSIS: &str = "…";

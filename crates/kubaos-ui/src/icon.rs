@@ -16,7 +16,8 @@
 //!
 //! # Owns
 //!
-//! - [`icon`], a symbol in a square box of its size, and its stroke at a scale.
+//! - [`icon`], a symbol in a square box of its size, and its stroke at a scale; [`inked`], one in
+//!   the colour its control gives it, and [`turning`], one that turns a half as it discloses.
 //!
 //! # Not here
 //!
@@ -40,6 +41,11 @@ use crate::scale::Scale;
 use crate::tokens;
 pub use crate::tokens::Icon;
 use crate::tokens::IconSize;
+
+mod inked;
+
+pub use self::inked::inked;
+pub use self::inked::turning;
 
 /// The grid every symbol is drawn on, in units.
 const GRID: f32 = 24.0;
