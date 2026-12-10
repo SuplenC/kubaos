@@ -10,13 +10,14 @@
 //!
 //! - Where the section goes on the page: [`super::SECTIONS`]. The components: `kubaos-ui`.
 
+use std::sync::LazyLock;
 use std::time::Duration;
 
 use iced::Element;
 use iced::Length;
 use iced::widget;
+use iced::widget::svg;
 use kubaos_ui::Look;
-use kubaos_ui::Mode;
 use kubaos_ui::component::button::Button;
 use kubaos_ui::component::button::button;
 use kubaos_ui::component::button_bar::ButtonBar;
@@ -31,8 +32,8 @@ use kubaos_ui::component::dialog::dialog;
 use kubaos_ui::component::dialog::nobody;
 use kubaos_ui::component::dialog::prompt;
 use kubaos_ui::component::dialog::scrim;
-use kubaos_ui::component::field::State;
 use kubaos_ui::component::field::Caret;
+use kubaos_ui::component::field::State;
 use kubaos_ui::component::field::field;
 use kubaos_ui::component::field::labelled;
 use kubaos_ui::component::field::note;
@@ -42,7 +43,6 @@ use kubaos_ui::tokens::Size;
 use kubaos_ui::tokens::Space;
 
 use super::Section;
-use super::samples::PICTURES;
 use crate::specimen::Message;
 
 pub const SECTION: Section = Section {
@@ -58,9 +58,18 @@ const BODY_LONG: &str = "Everything open closes, and anything you haven't saved 
                          screen is dark, and I'll be back in about a minute.";
 const TITLE_LONG: &str = "Restart now to finish installing the updates you downloaded?";
 
-/// An app with an icon of its own: the sample picture, where the page shows the app's.
-fn pictured(look: &Look, name: &str) -> Caller {
-    caller(name).picture(Some(PICTURES[usize::from(look.mode == Mode::Light)].clone()))
+/// The icons the page's callers show, the files the mockup page shows them from: KubaOS's mark,
+/// Kōbō's too, and Steam's. Made once, as a handle made from bytes is drawn anew each time.
+static MARK: LazyLock<svg::Handle> = LazyLock::new(|| {
+    svg::Handle::from_memory(include_bytes!("../../../../kubaos-kobo/assets/logo/kubaos-mark.svg").as_slice())
+});
+static STEAM: LazyLock<svg::Handle> = LazyLock::new(|| {
+    svg::Handle::from_memory(include_bytes!("../../../../../design/mockups/src/assets/apps/steam.svg").as_slice())
+});
+
+/// KubaOS, or Kōbō, under KubaOS's mark.
+fn marked(name: &str) -> Caller {
+    caller(name).drawing(Some(MARK.clone()))
 }
 
 /// Rights asked for by no app polkit names: KubaOS, under the shield.
@@ -84,15 +93,15 @@ fn sample(label: &str) -> Button<'_, Message> {
 fn view<'a>(look: &Look) -> Element<'a, Message> {
     let photos: Vec<String> = (1..=40).map(|n| format!("holiday-{n:02}.jpg")).collect();
     let column = stack(look, Space::S24)
-        .push(still(look, question(look, "Restart now?", BODY, "Restart")))
+        .push(still(look, question("Restart now?", BODY, "Restart")))
         .push(still(
             look,
-            question(look, "Restart now?", "Everything open closes.", "Restart"),
+            question("Restart now?", "Everything open closes.", "Restart"),
         ))
         .push(capped(look, long(photos.clone())))
         .push(capped(look, long(photos.clone()).middle_id(SCROLLED[0].0)))
         .push(capped(look, long(photos).middle_id(SCROLLED[1].0)))
-        .push(still(look, danger(look)))
+        .push(still(look, danger()))
         .push(still(look, password(look, false, false)))
         .push(still(look, password(look, true, false)))
         .push(still(look, password(look, false, true)))
@@ -116,7 +125,7 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
         .push(still(
             look,
             news(
-                pictured(look, "Steam"),
+                caller("Steam").drawing(Some(STEAM.clone())),
                 "Steam - Fatal Error",
                 "Steam requires the 32-bit graphics driver, which is missing or broken.",
             )
@@ -155,11 +164,11 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
             )
             .markup(),
         ))
-        .push(still(look, question(look, TITLE_LONG, BODY, "Restart")))
-        .push(still(look, question(look, "Restart now?", BODY_LONG, "Restart")))
+        .push(still(look, question(TITLE_LONG, BODY, "Restart")))
+        .push(still(look, question("Restart now?", BODY_LONG, "Restart")))
         .push(still(
             look,
-            question(look, "Restart now?", BODY_LONG, "Restart and install the updates"),
+            question("Restart now?", BODY_LONG, "Restart and install the updates"),
         ));
     column.into()
 }
@@ -182,17 +191,17 @@ fn capped<'a>(look: &Look, dialog: Dialog<'a, Message>) -> Element<'a, Message> 
 }
 
 /// A restart: Cancel, and the lead `lead` with Shut down beside it.
-fn question<'a>(look: &Look, title: &'a str, body: &'a str, lead: &'a str) -> Dialog<'a, Message> {
-    dialog(pictured(look, "KubaOS"), title, body).buttons(
+fn question<'a>(title: &'a str, body: &'a str, lead: &'a str) -> Dialog<'a, Message> {
+    dialog(marked("KubaOS"), title, body).buttons(
         button_bar(sample(lead).icon(Icon::RestartAlt).focused(true))
             .protagonist(sample("Shut down").icon(Icon::PowerSettingsNew))
             .antagonist(sample("Cancel")),
     )
 }
 
-fn danger<'a>(look: &Look) -> Dialog<'a, Message> {
+fn danger<'a>() -> Dialog<'a, Message> {
     dialog(
-        pictured(look, "Kōbō"),
+        marked("Kōbō"),
         "Last chance",
         "Everything on Samsung SSD 990 PRO (nvme0n1, 2 TB) gets erased. There's no undo.",
     )

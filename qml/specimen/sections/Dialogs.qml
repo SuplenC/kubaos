@@ -1,11 +1,15 @@
 import QtQuick
 import KubaOS.Components as K
-import "samples.js" as Samples
 
 // The components page's "Dialogs" section, drawn with `KubaOS.Components`: the section
 // `crates/kubaos-specimen/src/pages/components/dialogs.rs` draws with `kubaos-ui`, box for box:
 // the Dialog and Scrim mockup page's samples, with its words, each over its scrim in a room.
 K.Section {
+    id: root
+
+    // KubaOS's mark, Kōbō's too.
+    readonly property url mark: Qt.resolvedUrl("../../../crates/kubaos-kobo/assets/logo/kubaos-mark.svg")
+
     title: "Dialogs"
     description: "A question over a dimmed screen, raised to step 3, with the keyboard kept inside until it is answered."
 
@@ -63,7 +67,7 @@ K.Section {
             K.Dialog {
                 takesFocus: false
                 caller: "KubaOS"
-                picture: Samples.picture(K.Tokens.color.primary, K.Tokens.color.cold)
+                picture: root.mark
                 title: "Restart now?"
                 body: "Everything open closes. I'll be back in a few seconds."
                 bar: K.ButtonBar {
@@ -91,7 +95,7 @@ K.Section {
             K.Dialog {
                 takesFocus: false
                 caller: "KubaOS"
-                picture: Samples.picture(K.Tokens.color.primary, K.Tokens.color.cold)
+                picture: root.mark
                 title: "Restart now?"
                 body: "Everything open closes."
                 bar: K.ButtonBar {
@@ -130,7 +134,7 @@ K.Section {
                 takesFocus: false
                 tone: "Danger"
                 caller: "Kōbō"
-                picture: Samples.picture(K.Tokens.color.primary, K.Tokens.color.cold)
+                picture: root.mark
                 title: "Last chance"
                 body: "Everything on Samsung SSD 990 PRO (nvme0n1, 2 TB) gets erased. There's no undo."
                 bar: K.ButtonBar {
@@ -176,11 +180,11 @@ K.Section {
                     K.Field {
                         icon: "key"
                         secret: true
+                        focused: true
                     }
                 }
             }
         }
-                        focused: true
 
         Room {
             K.Dialog {
@@ -209,14 +213,14 @@ K.Section {
 
                     K.Field {
                         text: "hunter"
+                        cursorPosition: 6
                         icon: "key"
                         secret: true
+                        focused: true
                         status: "Invalid"
                     }
-                        cursorPosition: 6
                 }
             }
-                        focused: true
         }
 
         Room {
@@ -246,11 +250,11 @@ K.Section {
                     K.Field {
                         icon: "key"
                         secret: true
+                        focused: true
                     }
                 }
             }
         }
-                        focused: true
 
         Room {
             K.Dialog {
@@ -291,7 +295,7 @@ K.Section {
             K.Dialog {
                 takesFocus: false
                 caller: "Steam"
-                picture: Samples.picture(K.Tokens.color.primary, K.Tokens.color.cold)
+                picture: Qt.resolvedUrl("../../../design/mockups/src/assets/apps/steam.svg")
                 title: "Steam - Fatal Error"
                 body: "Steam requires the 32-bit graphics driver, which is missing or broken."
                 kind: "Error"
@@ -409,7 +413,7 @@ K.Section {
             K.Dialog {
                 takesFocus: false
                 caller: "KubaOS"
-                picture: Samples.picture(K.Tokens.color.primary, K.Tokens.color.cold)
+                picture: root.mark
                 title: "Restart now to finish installing the updates you downloaded?"
                 body: "Everything open closes. I'll be back in a few seconds."
                 bar: K.ButtonBar {
@@ -437,7 +441,7 @@ K.Section {
             K.Dialog {
                 takesFocus: false
                 caller: "KubaOS"
-                picture: Samples.picture(K.Tokens.color.primary, K.Tokens.color.cold)
+                picture: root.mark
                 title: "Restart now?"
                 body: "Everything open closes, and anything you haven't saved is lost. The updates install while the screen is dark, and I'll be back in about a minute."
                 bar: K.ButtonBar {
@@ -465,7 +469,7 @@ K.Section {
             K.Dialog {
                 takesFocus: false
                 caller: "KubaOS"
-                picture: Samples.picture(K.Tokens.color.primary, K.Tokens.color.cold)
+                picture: root.mark
                 title: "Restart now?"
                 body: "Everything open closes, and anything you haven't saved is lost. The updates install while the screen is dark, and I'll be back in about a minute."
                 bar: K.ButtonBar {
