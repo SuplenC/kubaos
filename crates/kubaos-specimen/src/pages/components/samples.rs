@@ -19,9 +19,13 @@ use kubaos_ui::Mode;
 use kubaos_ui::component::button::ButtonSize;
 use kubaos_ui::component::button::Kind;
 use kubaos_ui::component::button::button;
+use kubaos_ui::component::chip::ChipKind;
 use kubaos_ui::icon::Icon;
 use kubaos_ui::tokens::Size;
 
+use super::chips::chip_words;
+use super::toggles::CHECKBOX_WORDS;
+use super::toggles::RADIO_WORDS;
 use crate::specimen::Message;
 
 /// What each kind shows on the Button page (`SAMPLES` in
@@ -71,6 +75,8 @@ static TRANSLATIONS: LazyLock<Vec<(&'static str, String)>> = LazyLock::new(|| {
         ])
         .chain(Kind::ALL.iter().map(|&kind| super::icon_buttons::sample_words(kind).2))
         .chain([super::hints::NAME.1])
+        .chain(ChipKind::ALL.map(|kind| chip_words(kind).1))
+        .chain([CHECKBOX_WORDS.1, RADIO_WORDS.1])
         .map(|long| (long, translate(long)))
         .collect()
 });
@@ -128,7 +134,7 @@ fn translate(english: &str) -> String {
     out
 }
 
-/// `long`'s stand-in translation, as the Button page shows it.
+/// `long`'s stand-in translation, as the Button and Chip pages show it.
 ///
 /// # Panics
 ///
