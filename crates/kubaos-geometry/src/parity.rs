@@ -30,8 +30,10 @@ use crate::Role;
 const EPSILON: f32 = 1e-2;
 
 /// The largest difference in a text's natural size, in logical pixels, that still counts as none:
-/// two toolkits sum a line's advances in their own precision.
-const NATURAL_EPSILON: f32 = 1e-2;
+/// two toolkits sum a line's advances in their own precision, and the mockups read a wrapped line's
+/// width from Chromium's layout, which keeps lengths in 64ths of a CSS pixel, a device pixel there:
+/// at 1× a 64th is over 1e-2.
+const NATURAL_EPSILON: f32 = 2e-2;
 
 /// How many differences of one frame are listed; the count says how many there are.
 pub const SHOWN: usize = 10;
