@@ -290,8 +290,8 @@ fn the_open_menu_draws_its_choices_and_keeps_clicks_from_the_screen_behind() {
             _ => None,
         })
         .collect();
-    // The last click lands on the scrim over Continue, which closes the menu.
-    assert_eq!(clicks, [F::PowerOff, F::PowerRestart, F::PowerCancel, F::PowerCancel]);
+    // The last click lands on the scrim over Continue, and does nothing.
+    assert_eq!(clicks, [F::PowerOff, F::PowerRestart, F::PowerCancel]);
 }
 
 #[test]
