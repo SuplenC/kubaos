@@ -663,7 +663,7 @@ line = 20
 icon = 16
 weight = "medium"
 family = "sans"
-use = "A workspace's digit in the bar: the kanji's size and stroke, one weight lit or not, so a switch moves nothing."
+use = "The bar's workspace digit, the kanji's size, one weight lit or not."
 
 [type.mono]
 size = 12
