@@ -1,6 +1,7 @@
 //! The components page's "Button bars" section: the Button bar mockup page's samples, with its
 //! words, in the rooms it draws them in (a dialog's and a panel's), so the mockup check finds a
-//! twin for each.
+//! twin for each; last, one of each set in as a dialog sets it, which the page draws inside its
+//! dialogs.
 //!
 //! # Owns
 //!
@@ -62,7 +63,8 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
         .push(room(dialog, full()))
         .push(room(dialog, danger()))
         .push(room(dialog, two("Restart and install the updates")))
-        .push(room(dialog, two("Réštárt áñd íñštáll thé üpdátéš Réštárt áñd íñštáll")));
+        .push(room(dialog, two("Réštárt áñd íñštáll thé üpdátéš Réštárt áñd íñštáll")))
+        .push(room(dialog, one().inset()));
     let narrow = stack(look, Space::S24)
         .push(room(panel, small()))
         .push(room(panel, danger()))
