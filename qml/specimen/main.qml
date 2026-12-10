@@ -22,10 +22,12 @@ Window {
     readonly property var arguments: Qt.application.arguments.slice(Qt.application.arguments.indexOf("--") + 1)
     readonly property real pageWidth: Number(window.arguments[0])
     readonly property string bands: window.arguments[2] ?? ""
+    // How tall a band is, in logical pixels, as given.
+    readonly property string band: window.arguments[3] ?? ""
     readonly property real pageHeight: specimen.height + shellOnly.height
 
     width: window.pageWidth
-    height: window.bands === "" ? window.pageHeight : Number(window.arguments[3])
+    height: window.bands === "" ? window.pageHeight : Number(window.band)
     visible: true
     color: K.Tokens.color.surface
 
@@ -139,10 +141,10 @@ Window {
     // grab draws an item where it is in itself, so the content can't move as one.
     function grabBand(index: int): void {
         const top = index * window.height;
-        band.y = -top;
+        shift.y = -top;
         if (index === 0) {
             for (const child of window.contentItem.children)
-                child.transform = Array.from(child.transform).concat([band]);
+                child.transform = Array.from(child.transform).concat([shift]);
         }
         window.contentItem.grabToImage(result => {
             result.saveToFile(`${window.bands}-${index}.png`);
@@ -196,7 +198,7 @@ Window {
 
     // Last on each child's transforms, after the child's own.
     Translate {
-        id: band
+        id: shift
     }
 
     // Lays out until two reports in a row agree, measures a pass, then lays out until two reports
