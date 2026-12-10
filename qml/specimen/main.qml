@@ -35,28 +35,39 @@ Window {
     // the page's top left, with the items that say nothing left out and their children kept. A
     // layout's child that says nothing is a plain box, since the layout's rules hold its edges,
     // and a plain box around one child with its bounds is that child, as iced reports them.
-    function node(item: Item, into: var): void {
-        if (!item.visible || item.overlay === true)
+    //
+    // `moved` is how far the item's floating ancestor has moved aside from where it is held (a
+    // hint's bubble moved into the box that cuts its control), taken back off: it is read where it
+    // is held, as iced reports it.
+    function node(item: Item, into: var, moved: real): void {
+        if (!item.visible)
             return;
+        // A floating part (a hint's bubble) is read where it floats, as part of its control, as
+        // iced reports its overlay.
+        if (item.overlay === true) {
+            if (item.floated)
+                window.node(item.floated, into, item.floated.moved ?? 0);
+            return;
+        }
         const laidOut = item.parent && typeof item.parent.managed === "function" && typeof item.itemAt !== "function";
         const role = item.probe ? item.probe : laidOut ? {
             role: "box"
         } : null;
         if (!role) {
             for (const child of item.children)
-                window.node(child, into);
+                window.node(child, into, moved);
             return;
         }
         const at = item.mapToItem(page, 0, 0);
         const bounds = {
-            x: at.x,
+            x: at.x - (moved ?? 0),
             y: at.y,
             width: item.width,
             height: item.height
         };
         let children = [];
         for (const child of item.children)
-            window.node(child, children);
+            window.node(child, children, moved);
         // A layout drawn the other way round (a stacked `ButtonBar`'s line) lists its children in
         // the order they are drawn, as the toolkits' columns hold them.
         if (item.drawnReversed === true)
@@ -78,7 +89,7 @@ Window {
     // check needs.
     function frame(): var {
         const roots = [];
-        window.node(specimen, roots);
+        window.node(specimen, roots, 0);
         if (roots.length !== 1) {
             console.error(`the page has ${roots.length} roots, not one`);
             return null;

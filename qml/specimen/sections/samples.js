@@ -3,17 +3,13 @@
 // What the components page's sections share, as the iced page's modules share it
 // (`crates/kubaos-specimen/src/pages/components/buttons.rs` and `media.rs`).
 
-// The states an icon button is shown in, left to right.
-var stateNames = ["Resting", "Hovered", "Pressed", "Focused", "Disabled"];
-// The states a label button is shown in, left to right: as an icon button's, and focused with the
-// signs off too.
+// The states a button is shown in, left to right: resting, hovered, pressed, focused, focused with
+// the signs off, and disabled.
 var buttonStates = ["Resting", "Hovered", "Pressed", "Focused", "Signs off", "Disabled"];
 var kinds = ["Filled", "Tonal", "Text", "Danger", "Success", "Warning"];
-// The kinds of icon button.
-var iconKinds = ["Filled", "Tonal", "Text", "Danger"];
 var sizes = ["Sm", "Md", "Lg"];
-// The columns of the icon button tables: the kinds' names, then one per state.
-var columns = [1, 2, 2, 2, 2, 2];
+// The columns of the icon button tables: the rows' names, then one per state.
+var columns = [2, 1, 1, 1, 1, 1, 1];
 // The states each half of a label button table shows: a table of all six squeezes a large button,
 // so each table is two, resting to pressed, then focused to disabled.
 var halves = [[0, 1, 2], [3, 4, 5]];
@@ -41,6 +37,28 @@ function words(kind) {
         return { short: "Continue", long: "Continue to the disks", icon: "arrow_forward", trailing: true };
     }
 }
+
+// What an icon button of `kind` shows on the IconButton page (`SAMPLES` in
+// `design/mockups/src/pages/atoms/icon-button.ts`): its symbol and its label, short and long.
+function iconWords(kind) {
+    switch (kind) {
+    case "Tonal":
+        return { icon: "settings", short: "Settings", long: "Settings for notifications and sounds" };
+    case "Text":
+        return { icon: "close", short: "Close", long: "Close the panel and go back" };
+    case "Danger":
+        return { icon: "power_settings_new", short: "Shut down", long: "Shut down the computer now" };
+    case "Success":
+        return { icon: "check", short: "Finish", long: "Finish and restart the computer" };
+    case "Warning":
+        return { icon: "restart_alt", short: "Restart now", long: "Restart now and lose the open windows" };
+    default:
+        return { icon: "add", short: "New", long: "New snapshot of the home folder" };
+    }
+}
+
+// The name the Hint page's samples show, short and long.
+var hintName = { short: "Close", long: "Close the panel and go back to the desktop" };
 
 // The rows in a colour other than the accent: Tonal and Text sharing, sm, and Text in the error's,
 // sm and md, with the words and symbol each shows.
