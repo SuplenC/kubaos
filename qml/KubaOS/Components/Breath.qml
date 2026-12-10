@@ -12,6 +12,9 @@ QtObject {
     // How many bones show and breathe; a `Skeleton` counts itself.
     property int bones: 0
     property real warm: 0
+    // Held at rest whatever shows, by a host that waits for the window to be still to take its
+    // picture.
+    property bool held: false
 
     // `standard` the way back.
     readonly property var falling: {
@@ -20,7 +23,7 @@ QtObject {
     }
 
     readonly property SequentialAnimation breathing: SequentialAnimation {
-        running: root.bones > 0 && !K.Motion.reduced
+        running: root.bones > 0 && !root.held && !K.Motion.reduced
         loops: Animation.Infinite
         onRunningChanged: {
             if (!running)

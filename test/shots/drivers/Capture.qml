@@ -1,4 +1,5 @@
 import QtQuick
+import KubaOS.Components as K
 
 // Saves `window`'s content as `path` once it is still, then quits. `start()` begins the wait:
 // at least `interval` ms, then until the window has presented no frame for `quiet` ms, so a
@@ -18,6 +19,10 @@ Item {
     property real lastFrame: 0
 
     function start(): void {
+        // A breathing skeleton draws every frame, so it would hold the wait open for good. A tree
+        // drawn as the "before" can be one whose skeletons don't breathe.
+        if (K.Breath)
+            K.Breath.held = true;
         capture.started = Date.now();
         capture.lastFrame = Date.now();
         poll.start();
