@@ -154,9 +154,10 @@ function walk(element: Element, at: Walk, into: FrameNode[]): void {
     role.content = element.textContent ?? "";
     role.natural = naturalOf(element, style, drawn, bounds, at.perCss);
     // The libraries' words that wrap are as wide as their longest line, which CSS can't make a box
-    // that wraps: it keeps all its room. The check reads the words' own width.
+    // that wraps: it keeps all its room. The check reads the words' own width, unless they are set
+    // to fill their layout.
     const natural = Math.ceil((role.natural as Bounds).width * at.perCss - 1e-3) / at.perCss;
-    if (element.matches("[data-wrapped]") && style.textAlign === "start" && natural < bounds.width) bounds = { ...bounds, width: natural };
+    if (element.matches("[data-wrapped]:not([data-fill])") && style.textAlign === "start" && natural < bounds.width) bounds = { ...bounds, width: natural };
   }
   // A layout drawn in reverse (a stacked button bar, the dismiss button at the bottom but first for
   // Tab) lists its children in the order they are drawn, as a toolkit's column would hold them.
