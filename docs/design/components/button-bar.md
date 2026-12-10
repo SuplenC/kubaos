@@ -45,5 +45,3 @@ A caller may name another kind for a protagonist where its surface's own rule as
 **The keyboard.** Tab and Shift+Tab go through its buttons in order, and Enter or Space presses the one the keyboard is on. On its surface, Enter presses the lead protagonist and Esc the lead antagonist; where the keyboard lands is the surface's. In QML the surface calls the bar's `accept()` and `back()`, which press them, and its `lead` and `leadAntagonist` name them; in Rust the app, which owns the keyboard, sends their messages.
 
 **Motion.** None of its own: it arrives and leaves with its surface, and stacking cuts from one line to the stack as the room narrows.
-
-*Not built yet: the Dialog lays its buttons out itself, in Rust `dialog::dialog` and `dialog::prompt` and in QML `Dialog`, taking one `antagonist` and its `protagonists` lead first: one line 8 apart with a fill before the protagonists, its Cancel's box on the content's edge, the kinds the caller's, not set in and never stacking ([Dialog](dialog.md)). The mockup draws the rule.*
