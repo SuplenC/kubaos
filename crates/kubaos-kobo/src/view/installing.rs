@@ -12,6 +12,7 @@ use kubaos_ui::component::error::error_block;
 use kubaos_ui::component::error::log;
 use kubaos_ui::component::progress::spinner;
 use kubaos_ui::component::progress::timed_bar;
+use kubaos_ui::focus::Tone;
 use kubaos_ui::icon::Icon;
 use kubaos_ui::icon::icon;
 use kubaos_ui::layout::Extent;
@@ -53,7 +54,7 @@ fn step_lead<'a>(state: StepState, seconds: f32, look: &Look) -> El<'a> {
     let c = look.colors;
     match state {
         StepState::Done => icon(look, Icon::CheckCircle, IconSize::S20, c.primary),
-        StepState::Running => spinner(look, IconSize::S20, seconds, c.primary),
+        StepState::Running => spinner(look, IconSize::S20, seconds, Tone::Accent),
         StepState::Failed => icon(look, Icon::Error, IconSize::S20, c.error),
         StepState::Pending => icon(look, Icon::Circle, IconSize::S20, c.outline_variant),
     }

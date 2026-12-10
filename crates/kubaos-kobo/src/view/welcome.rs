@@ -7,6 +7,7 @@ use kubaos_ui::component::button::button;
 use kubaos_ui::component::chip::ChipKind;
 use kubaos_ui::component::chip::chip;
 use kubaos_ui::component::progress::spinner;
+use kubaos_ui::focus::Tone;
 use kubaos_ui::icon::Icon;
 use kubaos_ui::icon::icon;
 use kubaos_ui::layout::Gap;
@@ -82,7 +83,7 @@ fn welcome_status<'a>(app: &'a App, look: &Look) -> El<'a> {
     match &app.probe {
         ProbeState::Loading => row(look, Space::S12)
             .center()
-            .push(spinner(look, IconSize::S20, seconds, c.primary))
+            .push(spinner(look, IconSize::S20, seconds, Tone::Accent))
             .push(text("Poking at the hardware…", Type::Body, c.on_surface_variant))
             .into(),
         ProbeState::Failed(e) => refused(format!("Couldn't read this machine: {e}.")),

@@ -9,6 +9,7 @@ use kubaos_ui::component::button::ButtonSize;
 use kubaos_ui::component::button::Kind;
 use kubaos_ui::component::button::button;
 use kubaos_ui::component::progress::spinner;
+use kubaos_ui::focus::Tone;
 use kubaos_ui::icon::Icon;
 use kubaos_ui::layout::Gap;
 use kubaos_ui::layout::gap;
@@ -103,7 +104,7 @@ fn done_actions<'a>(app: &'a App, look: &Look) -> El<'a> {
                 look,
                 IconSize::S20,
                 (app.now - app.epoch).as_secs_f32(),
-                c.primary,
+                Tone::Accent,
             ))
             .push(text(going_down(action), Type::Body, c.on_surface_variant))
             .into()

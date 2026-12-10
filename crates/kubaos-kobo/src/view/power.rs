@@ -9,6 +9,7 @@ use kubaos_ui::component::dialog::Tone;
 use kubaos_ui::component::dialog::dialog;
 use kubaos_ui::component::dialog::scrim;
 use kubaos_ui::component::progress::spinner;
+use kubaos_ui::focus;
 use kubaos_ui::icon::Icon;
 use kubaos_ui::layout::row;
 use kubaos_ui::text::text;
@@ -107,7 +108,7 @@ pub(super) fn power_menu<'a>(app: &'a App, look: &Look) -> El<'a> {
                         look,
                         IconSize::S20,
                         (app.now - app.epoch).as_secs_f32(),
-                        if copy.danger { c.error } else { c.primary },
+                        if copy.danger { focus::Tone::Error } else { focus::Tone::Accent },
                     ))
                     .push(text(status, Type::Body, c.on_surface_variant))
                     .into(),

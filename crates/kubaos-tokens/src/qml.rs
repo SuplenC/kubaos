@@ -291,6 +291,18 @@ fn rules(out: &mut Writer, tokens: &Tokens) {
             out.line(format!("        readonly property int offset: {}", focus.offset));
         },
     );
+    let spinner = &tokens.spinner;
+    out.group(
+        "    ",
+        Some("The spinner: a lit arc running round its unlit ring, at a steady pace. It never breathes."),
+        "spinner",
+        |out| {
+            out.line("        // One turn of the arc, in milliseconds.");
+            out.line(format!("        readonly property int turn: {}", spinner.turn));
+            out.line("        // The arc's length, as a share of the ring.");
+            out.line(format!("        readonly property real arc: {}", number(spinner.arc)));
+        },
+    );
     out.group("    ", None, "neon", |out| {
         out.line("        // A neon tube striking: its brightness, 0 to 1, through even steps over `medium`.");
         let steps: Vec<String> = tokens.neon.strike.iter().map(|&v| number(v)).collect();

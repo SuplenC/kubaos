@@ -703,6 +703,30 @@ pub fn content_rings(scale: Scale, which: ContentGlow) -> Vec<(f32, f32)> {
         .collect()
 }
 
+/// `which`'s glow round a stroke at `scale`, as bands that all start at the stroke and reach a
+/// device pixel further out each: each band's reach, in logical pixels either side of the stroke,
+/// and its opacity. Stroked wider by twice its reach under the stroke, they make `which`'s glow at
+/// the middle of every device pixel out, as [`rings`] make a control's: a spinner's lit arc.
+pub fn stroke_glow(scale: Scale, which: ContentGlow) -> Vec<(f32, f32)> {
+    let (near, _) = which.reach();
+    let count = device_reach(near, scale);
+    let hairline = scale.hairline();
+    let at = |i: u16| {
+        if i >= count {
+            return 0.0;
+        }
+        which.at(hairline * (f32::from(i) + 0.5))
+    };
+    (0..count)
+        .map(|i| {
+            // Every band out to this one covers this device pixel, so this one adds what takes the
+            // glow from the next pixel out's to its own.
+            let opacity = 1.0 - (1.0 - at(i)) / (1.0 - at(i + 1)).max(f32::EPSILON);
+            (hairline * (f32::from(i) + 1.0), opacity)
+        })
+        .collect()
+}
+
 /// What lit content is, for its glow to be drawn round it.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Drawn {

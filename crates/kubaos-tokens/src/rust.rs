@@ -185,6 +185,12 @@ fn rules(out: &mut Writer, tokens: &Tokens) {
     out.line("/// room (a wallpaper thumbnail in its grid cell), in logical pixels. A scroll is not held to it:");
     out.line("/// it reaches past its box as far as the far glow.");
     out.line(format!("pub const FOCUS_OFFSET: u16 = {};", focus.offset));
+    let spinner = &tokens.spinner;
+    out.blank();
+    out.line("/// The spinner: one turn of its lit arc in milliseconds, at a steady pace, and the arc's share of");
+    out.line("/// the ring. It never breathes: a tube is lit or not.");
+    out.line(format!("pub const SPINNER_TURN: u16 = {};", spinner.turn));
+    out.line(format!("pub const SPINNER_ARC: f32 = {:?};", spinner.arc));
     let icon_tile = &tokens.icon_tile;
     out.blank();
     out.line("/// An icon tile's app icon, measured once when it loads: its drawing's box is its pixels more");
