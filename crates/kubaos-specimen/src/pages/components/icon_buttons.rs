@@ -1,4 +1,4 @@
-//! The components page's "Icon buttons" section: the IconButton page's samples
+//! The components page's "Icon buttons" section: the `IconButton` page's samples
 //! (`design/mockups/src/pages/atoms/icon-button.ts`), with its words.
 //!
 //! # Owns
@@ -44,7 +44,7 @@ const STATES: [&str; 6] = ["Resting", "Hovered", "Pressed", "Focused", "Signs of
 /// A table's columns: the row's name, then one per state.
 const COLUMNS: [u16; 7] = [2, 1, 1, 1, 1, 1, 1];
 
-/// What an icon button of each kind shows on the IconButton page (`SAMPLES` in
+/// What an icon button of each kind shows on the `IconButton` page (`SAMPLES` in
 /// `design/mockups/src/pages/atoms/icon-button.ts`): its symbol and its label, short and long.
 pub(super) fn sample_words(kind: Kind) -> (Icon, &'static str, &'static str) {
     match kind {
