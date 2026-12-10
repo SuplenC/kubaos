@@ -16,6 +16,7 @@ use std::fmt;
 use iced::Element;
 use iced::widget;
 
+use crate::component::hint::Held;
 use crate::component::hint::Side;
 use crate::component::hint::floating;
 use crate::component::keycap::keycap;
@@ -143,5 +144,17 @@ pub fn with_tooltip<'a, M: 'a>(
     tip: Element<'a, M>,
     shown: bool,
 ) -> Element<'a, M> {
-    floating(look, content, tip, shown, Side::Card)
+    placed_tooltip(look, content, tip, shown, Held::Start)
+}
+
+/// [`with_tooltip`], the card `held` across its control: to its end for one in the second half of
+/// what it is in, so the card stays over that.
+pub fn placed_tooltip<'a, M: 'a>(
+    look: &Look,
+    content: impl Into<Element<'a, M>>,
+    tip: Element<'a, M>,
+    shown: bool,
+    held: Held,
+) -> Element<'a, M> {
+    floating(look, content, tip, shown, Side::Card, held)
 }

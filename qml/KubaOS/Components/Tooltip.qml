@@ -5,8 +5,10 @@ import KubaOS.Components as K
 // `kubaos-ui`'s `tooltip::tooltip`. Where a `Hint` names a control in one line, a tooltip
 // explains one: its name in `label`, the body in `small` under it, and what it holds 8 below (its
 // keys, as `KeyHints`). The card is a `Popover` as wide as its words, `size.tooltip` at most, 8
-// inside above and below and 12 at the sides. It stands 8 above the control, or 8 below where there is no room above (a header's button), starting where it starts and held
-// inside the window, or inside `within` (a panel), on whole device pixels: wider than a chip at a
+// inside above and below and 12 at the sides. It stands 8 above the control, or 8 below where there
+// is no room above (a header's button), starting where it starts (or, `held` at its "end", ending
+// where it ends: a choice in the second half of a row of tabs) and kept inside the window, or
+// inside `within` (a panel), on whole device pixels: wider than a chip at a
 // toolbar's start, a centred card would hang past the panel.
 //
 // Floating (`floating`, the default), the card is drawn on the window's own content item, as a
@@ -30,6 +32,9 @@ Item {
     // The control's own key, as a combination (`?`, `Ctrl+K`): the card names it beside the title.
     property string combination: ""
     property bool floating: true
+    // Where the card sits across its control: "start", its left edge on the control's, or "end",
+    // its right edge on the control's.
+    property string held: "start"
     // The box the card keeps inside, a panel, rather than the whole window; it opens below where
     // the box leaves no room above.
     property Item within: null
@@ -45,8 +50,10 @@ Item {
     readonly property bool open: root.shown || root.explaining
 
     readonly property bool keyed: root.combination !== ""
-    // What a geometry dump leaves out: a floating card is no part of the page.
+    // What a geometry dump leaves out: a floating card is no part of the page's flow; the dump
+    // reads the card itself, as part of its control, while it shows.
     readonly property bool overlay: root.floating
+    readonly property Item floated: root.floating && root.open ? card : null
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     // Where the card floats: the window's content item, or the control when there is no window.
     readonly property Item host: Window.window ? Window.window.contentItem : null
@@ -64,7 +71,8 @@ Item {
         const right = root.within ? box.x + root.within.width : root.host.width;
         const above = at.y - Tokens.space.s8 - card.height;
         const below = at.y + root.height + Tokens.space.s8;
-        floater.x = K.Look.snap(Math.max(left, Math.min(at.x, right - card.width)), root.dpr);
+        const start = root.held === "end" ? at.x + root.width - card.width : at.x;
+        floater.x = K.Look.snap(Math.max(left, Math.min(start, right - card.width)), root.dpr);
         floater.y = K.Look.snap(above < box.y ? below : above, root.dpr);
     }
 
@@ -117,6 +125,7 @@ Item {
             readonly property var probe: ({
                     role: "component",
                     name: "Tooltip",
+                    floats: root.floating,
                     variant: root.keyed ? "key" : "",
                     fixed: {
                         width: false,

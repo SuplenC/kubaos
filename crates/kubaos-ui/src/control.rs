@@ -191,6 +191,8 @@ pub fn control<'a, M: 'a>(
         off_ink: None,
         tinted: false,
         inherits: false,
+        press_picks: false,
+        dims_ink: false,
         face: None,
         checked: None,
         focused: false,
@@ -220,6 +222,8 @@ pub struct Control<'a, M> {
     off_ink: Option<Ink>,
     tinted: bool,
     inherits: bool,
+    press_picks: bool,
+    dims_ink: bool,
     face: Option<Box<dyn Face + 'a>>,
     checked: Option<bool>,
     focused: bool,
@@ -313,6 +317,23 @@ impl<'a, M: Clone + 'a> Control<'a, M> {
         Control { inherits: true, ..self }
     }
 
+    /// A press shows its label as picked ([`Control::checked`]) before letting go picks it: a tab's
+    /// words.
+    #[must_use]
+    pub fn press_picks(self) -> Self {
+        Control {
+            press_picks: true,
+            ..self
+        }
+    }
+
+    /// Disabled, its label keeps its own colour, dimmed, rather than going grey: a tab, which shows
+    /// its pick all the same.
+    #[must_use]
+    pub fn dims_ink(self) -> Self {
+        Control { dims_ink: true, ..self }
+    }
+
     /// Whether the keyboard is on it.
     #[must_use]
     pub fn focused(self, focused: bool) -> Self {
@@ -404,6 +425,8 @@ impl<'a, M: Clone + 'a> From<Control<'a, M>> for Element<'a, M> {
             off_ink: control.off_ink,
             tinted: control.tinted,
             inherits: control.inherits,
+            press_picks: control.press_picks,
+            dims_ink: control.dims_ink,
             face: control.face,
             checked: control.checked,
             enabled,
@@ -421,7 +444,7 @@ impl<'a, M: Clone + 'a> From<Control<'a, M>> for Element<'a, M> {
 
 /// A value fading to the last it was given over a duration and a curve, under the motion settings.
 #[derive(Debug, Clone, Copy)]
-struct Fade {
+pub(crate) struct Fade {
     from: f32,
     to: f32,
     at: Instant,
@@ -429,7 +452,7 @@ struct Fade {
 }
 
 impl Fade {
-    fn new(value: f32, duration: Duration, now: Instant) -> Fade {
+    pub(crate) fn new(value: f32, duration: Duration, now: Instant) -> Fade {
         Fade {
             from: value,
             to: value,
@@ -438,7 +461,7 @@ impl Fade {
         }
     }
 
-    fn to(&mut self, to: f32, motion: Motion, now: Instant) {
+    pub(crate) fn to(&mut self, to: f32, motion: Motion, now: Instant) {
         if (to - self.to).abs() <= f32::EPSILON {
             return;
         }
@@ -447,12 +470,12 @@ impl Fade {
         self.at = now;
     }
 
-    fn value(&self, motion: Motion, now: Instant) -> f32 {
+    pub(crate) fn value(&self, motion: Motion, now: Instant) -> f32 {
         let t = motion.progress(self.duration, Easing::Standard, now.saturating_duration_since(self.at));
         self.from + (self.to - self.from) * t
     }
 
-    fn moving(&self, motion: Motion, now: Instant) -> bool {
+    pub(crate) fn moving(&self, motion: Motion, now: Instant) -> bool {
         now.saturating_duration_since(self.at) < motion.duration(self.duration)
             && (self.to - self.from).abs() > f32::EPSILON
     }
@@ -523,6 +546,8 @@ struct Pressable<'a, M> {
     off_ink: Option<Ink>,
     tinted: bool,
     inherits: bool,
+    press_picks: bool,
+    dims_ink: bool,
     face: Option<Box<dyn Face + 'a>>,
     checked: Option<bool>,
     enabled: bool,
@@ -641,26 +666,29 @@ impl<M> Pressable<'_, M> {
         let shows = self
             .off_ink
             .map_or(1.0, |ink| 1.0 + (ink.rest.a - 1.0) * (1.0 - checked));
+        let on = self.ink.shown(lit, signs);
+        let ink = self
+            .off_ink
+            .map_or(on, |off| color::mix(off.shown(lit, signs), on, checked));
         let (fill, ink) = if self.enabled {
             let fill = match (self.fill, self.off_fill) {
                 (Some(on), Some(off)) => color::mix(off.shown(lit, signs, rise), on.shown(lit, signs, rise), checked),
                 (Some(on), None) => on.shown(lit, signs, rise),
                 (None, _) => state_layer(&self.look, rise),
             };
-            let on = self.ink.shown(lit, signs);
-            let ink = self
-                .off_ink
-                .map_or(on, |off| color::mix(off.shown(lit, signs), on, checked));
             (fill, ink)
         } else {
             let fill = match self.fill {
                 Some(_) => color::alpha(c.on_surface, Opacity::DisabledContainer.value()),
                 None => Color::TRANSPARENT,
             };
-            (
-                fill,
-                color::alpha(c.on_surface, Opacity::DisabledContent.value() * shows),
-            )
+            let dimmed = Opacity::DisabledContent.value();
+            let ink = if self.dims_ink {
+                color::alpha(ink, ink.a * dimmed)
+            } else {
+                color::alpha(c.on_surface, dimmed * shows)
+            };
+            (fill, ink)
         };
         (fill, if self.inherits { around } else { ink })
     }
@@ -873,8 +901,10 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Pressable<'_, M> {
         let state = tree.state.downcast_ref::<State>();
         let signs = self.look.signs();
         let lit = state.light.value(motion, now);
-        let rise = rise(state.hover.value(motion, now), state.press.value(motion, now));
-        let checked = state.checked.value(motion, now);
+        let press = state.press.value(motion, now);
+        let rise = rise(state.hover.value(motion, now), press);
+        let picked = state.checked.value(motion, now);
+        let checked = if self.press_picks { picked.max(press) } else { picked };
         let (fill, ink) = self.shown(lit, signs, rise, checked, style.text_color);
         let bounds = layout.bounds();
         let shape = Border::default().rounded(radius(self.corner));

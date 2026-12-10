@@ -116,6 +116,7 @@ K.Stack {
 
         // The order is picked with the pointer only: it is no stop for Tab.
         K.Tabs {
+            hugs: true
             labels: ["CPU", "Memory"]
             currentIndex: root.order === "cpu" ? 0 : 1
             activeFocusOnTab: false

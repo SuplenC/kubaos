@@ -130,6 +130,7 @@ K.Sheet {
             id: tabs
 
             labels: [...root.folders.map(f => `${f.name.charAt(0).toUpperCase()}${f.name.slice(1).replace(/-/g, " ")} ${(Wallpapers.images[f.name] ?? []).length}`), "Settings"]
+            hugs: true
             currentIndex: root.folderIndex
             activeFocusOnTab: false
             onPicked: index => root.pick(index)
