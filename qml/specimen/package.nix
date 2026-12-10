@@ -5,14 +5,24 @@
 #
 #   qml-specimen frames DIR   each frame as DIR/components-MODE-SCALEx.json
 #   qml-specimen shots DIR    each page as DIR/components-MODE-SCALEx.png
+#   qml-specimen self-test    checks a shot's render can't reach the desktop session
 #
 # Either fails when one pass over the page arranges a layout more than twice.
+#
+# The frames are laid out on Qt's offscreen platform, which needs nothing but Qt. Its software
+# renderer draws no shader effects, so the shots are drawn the way the shell's are
+# (test/shots/shots): in a private headless sway, by the scene graph's GL renderer on Mesa's
+# llvmpipe, which draws the shadows, the glass's blur and its highlight as the shell does.
 #
 # `kubaos-specimen parity DIR` holds the frames to the iced page's boxes
 # (crates/checks.nix, design-parity).
 {
   lib,
   qt6,
+  sway-unwrapped,
+  mesa,
+  imagemagick,
+  coreutils,
   writeShellApplication,
   writeText,
   kubaos-components,
@@ -42,6 +52,7 @@ let
     qt6.qtbase
     qt6.qtsvg
     qt6.qtdeclarative
+    qt6.qtwayland
   ];
   imports = lib.makeSearchPath "lib/qt-6/qml" [
     qt6.qtdeclarative
@@ -50,56 +61,169 @@ let
 in
 writeShellApplication {
   name = "qml-specimen";
+  runtimeInputs = [ coreutils ];
   text = ''
     usage() {
-      echo "usage: qml-specimen frames DIR | qml-specimen shots DIR" >&2
+      echo "usage: qml-specimen frames DIR | qml-specimen shots DIR | qml-specimen self-test" >&2
       exit 2
     }
-    [[ $# -eq 2 ]] || usage
-    what=$1
+    what=''${1:-}
+    [[ $what == self-test && $# -eq 1 ]] || [[ ($what == frames || $what == shots) && $# -eq 2 ]] || usage
+
+    # A page is grabbed in bands this many logical pixels tall: llvmpipe's textures are at most
+    # 16384 device pixels a side, and the page at 2x is taller. A multiple of 4, so a band's edge
+    # falls on a device pixel at every scale.
+    band=4000
+    # The eight shots are drawn side by side, the cores shared out among them.
+    threads=$((($(nproc) + 7) / 8))
+
+    # isolated SCALE CMD...: runs CMD in a private headless sway, from an emptied environment:
+    # Qt, Mesa and the fonts, a private home and runtime dir, and that sway's socket. Nothing of
+    # the desktop's (WAYLAND_DISPLAY, HYPRLAND_INSTANCE_SIGNATURE, DISPLAY, the D-Bus session)
+    # reaches it. The sway and the runtime dir go when it ends, however it ends.
+    isolated() (
+      scale=$1
+      shift
+      rt=$(mktemp -d "''${TMPDIR:-/tmp}/qml-specimen.XXXXXX")
+      sway=
+      trap 'if [[ -n $sway ]]; then kill "$sway" 2>/dev/null; wait "$sway" 2>/dev/null; fi; rm -rf "$rt"' EXIT
+      trap 'exit 130' INT TERM
+      # The window is a band tall and may be taller than the output; sway would otherwise hold a
+      # floating window to the output's size.
+      printf '%s\n' 'output HEADLESS-1 resolution 1600x1000 scale 1' 'default_border none' \
+        'default_floating_border none' 'floating_maximum_size -1 x -1' \
+        'for_window [app_id=".*"] floating enable' >"$rt/config"
+      clean=(
+        env -i
+        HOME="$rt" PATH="${lib.makeBinPath [ coreutils ]}" LANG=C.UTF-8 TZ=UTC
+        XDG_RUNTIME_DIR="$rt" FONTCONFIG_FILE=${fonts} XDG_CACHE_HOME="$rt/cache"
+        LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe LP_NUM_THREADS="$threads"
+        __EGL_VENDOR_LIBRARY_FILENAMES=${mesa}/share/glvnd/egl_vendor.d/50_mesa.json
+        LIBGL_DRIVERS_PATH=${mesa}/lib/dri
+      )
+      "''${clean[@]}" WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
+        ${lib.getExe sway-unwrapped} -c "$rt/config" >"$rt/sway.log" 2>&1 &
+      sway=$!
+      for _ in $(seq 400); do
+        [[ -S $rt/wayland-1 ]] && break
+        sleep 0.05
+      done
+      if [[ ! -S $rt/wayland-1 ]]; then
+        echo "qml-specimen: the private sway didn't start:" >&2
+        cat "$rt/sway.log" >&2
+        exit 1
+      fi
+      "''${clean[@]}" WAYLAND_DISPLAY="$rt/wayland-1" QT_QPA_PLATFORM=wayland QSG_RENDER_LOOP=basic \
+        QT_WAYLAND_DISABLE_WINDOWDECORATION=1 QT_FORCE_STDERR_LOGGING=1 QT_SCALE_FACTOR="$scale" \
+        QT_PLUGIN_PATH=${plugins} NIXPKGS_QT6_QML_IMPORT_PATH=${imports} "$@"
+    )
+
+    # offscreen SCALE CMD...: runs CMD on Qt's offscreen platform, without the desktop's own Qt
+    # settings (a platform theme, a style, its scaling, its QML imports), which would change what
+    # is laid out.
+    offscreen() (
+      scale=$1
+      shift
+      export QT_QPA_PLATFORM=offscreen
+      export QT_PLUGIN_PATH=${plugins}
+      export NIXPKGS_QT6_QML_IMPORT_PATH=${imports}
+      export FONTCONFIG_FILE=${fonts}
+      export QT_FORCE_STDERR_LOGGING=1
+      export HOME=''${HOME:-$(mktemp -d)}
+      export XDG_RUNTIME_DIR=''${XDG_RUNTIME_DIR:-$(mktemp -d)}
+      unset WAYLAND_DISPLAY DISPLAY QML_IMPORT_PATH QML2_IMPORT_PATH QT_QPA_PLATFORMTHEME \
+        QT_STYLE_OVERRIDE QT_QUICK_CONTROLS_STYLE QT_AUTO_SCREEN_SCALE_FACTOR QT_SCREEN_SCALE_FACTORS \
+        QT_ENABLE_HIGHDPI_SCALING QT_FONT_DPI
+      QT_SCALE_FACTOR=$scale "$@"
+    )
+
+    # Runs `env` in a render's place with the desktop's session variables set, and holds what it
+    # sees to the render's own.
+    self_test() {
+      local report bad=0
+      report=$(WAYLAND_DISPLAY=wayland-1 HYPRLAND_INSTANCE_SIGNATURE=live DISPLAY=:0 \
+        DBUS_SESSION_BUS_ADDRESS=unix:path=/live QS_CONFIG_PATH=/live isolated 1 env)
+      if grep -E '^(HYPRLAND_INSTANCE_SIGNATURE|DISPLAY|QS_[A-Z_]*|SWAYSOCK|DBUS_SESSION_BUS_ADDRESS)=' <<<"$report"; then
+        bad=1
+      fi
+      local rt way home
+      rt=$(sed -n 's/^XDG_RUNTIME_DIR=//p' <<<"$report")
+      way=$(sed -n 's/^WAYLAND_DISPLAY=//p' <<<"$report")
+      home=$(sed -n 's/^HOME=//p' <<<"$report")
+      [[ $rt == */qml-specimen.* ]] || { echo "runtime dir is $rt" >&2; bad=1; }
+      [[ $way == "$rt/wayland-1" ]] || { echo "WAYLAND_DISPLAY is $way" >&2; bad=1; }
+      [[ $home == "$rt" ]] || { echo "HOME is $home" >&2; bad=1; }
+      [[ ! -e $rt ]] || { echo "the private runtime dir $rt was left behind" >&2; bad=1; }
+      if ((bad)); then
+        echo "qml-specimen: self-test failed" >&2
+        exit 1
+      fi
+      echo "qml-specimen: self-test passed: no session variable of the desktop reaches a shot's render, and its home, runtime dir and sway are its own and removed after"
+    }
+    if [[ $what == self-test ]]; then
+      self_test
+      exit 0
+    fi
+
     dir=$2
-    [[ $what == frames || $what == shots ]] || usage
     mkdir -p "$dir"
-    export QT_QPA_PLATFORM=offscreen
-    export QT_PLUGIN_PATH=${plugins}
-    export NIXPKGS_QT6_QML_IMPORT_PATH=${imports}
-    export FONTCONFIG_FILE=${fonts}
-    export QT_FORCE_STDERR_LOGGING=1
-    export HOME=''${HOME:-$(mktemp -d)}
-    export XDG_RUNTIME_DIR=''${XDG_RUNTIME_DIR:-$(mktemp -d)}
-    # The desktop's own Qt settings (a platform theme, a style, its scaling, its QML imports)
-    # would change what is laid out.
-    unset WAYLAND_DISPLAY DISPLAY QML_IMPORT_PATH QML2_IMPORT_PATH QT_QPA_PLATFORMTHEME \
-      QT_STYLE_OVERRIDE QT_QUICK_CONTROLS_STYLE QT_AUTO_SCREEN_SCALE_FACTOR QT_SCREEN_SCALE_FACTORS \
-      QT_ENABLE_HIGHDPI_SCALING QT_FONT_DPI
+    dir=$(cd "$dir" && pwd)
+
+    # A render spends most of its time waiting for the page to hold still, so the shots are drawn
+    # side by side, each in its own sway.
+    work=$(mktemp -d "$dir/.qml-specimen.XXXXXX")
+    trap 'kill $(jobs -p) 2>/dev/null || true; wait; rm -rf "$work"' EXIT
+    renders=()
     for scale in 1 1.25 1.5 2; do
       for mode in dark light; do
         name="components-$mode-''${scale}x"
-        shot=""
-        [[ $what == shots ]] && shot="$dir/$name.png"
-        log=$(QT_SCALE_FACTOR=$scale ${qt6.qtdeclarative}/bin/qml ${specimen}/main.qml -- 1280 "$mode" "$shot" 2>&1 || true)
-        frame=$(sed -n 's/^.*frame {/{/p' <<<"$log")
-        if [[ -z $frame ]]; then
-          echo "qml-specimen: $name reported no frame:" >&2
-          echo "$log" >&2
-          exit 1
-        fi
-        # One pass over the page arranges each layout once; twice is the most a layout may take,
-        # when a child learns only as it lays out that it fills.
-        passes=""
-        layouts=""
-        read -r passes layouts < <(sed -n 's/^.*passes \([0-9]*\) layouts \([0-9]*\).*$/\1 \2/p' <<<"$log") || true
-        if [[ -z $passes || $passes -gt $((2 * layouts)) ]]; then
-          echo "qml-specimen: $name took ''${passes:-no} arrangements in one pass over ''${layouts:-its} layouts" >&2
-          exit 1
-        fi
+        renders+=("$name")
         if [[ $what == frames ]]; then
-          echo "$frame" >"$dir/$name.json"
-          echo "$dir/$name.json"
+          offscreen "$scale" ${qt6.qtdeclarative}/bin/qml ${specimen}/main.qml -- 1280 "$mode" \
+            >"$work/$name.log" 2>&1 || true
         else
-          echo "$shot"
+          isolated "$scale" timeout 300 ${qt6.qtdeclarative}/bin/qml ${specimen}/main.qml -- 1280 "$mode" \
+            "$work/$name" "$band" >"$work/$name.log" 2>&1 &
         fi
       done
+    done
+    wait || true
+
+    for name in "''${renders[@]}"; do
+      log=$(<"$work/$name.log")
+      frame=$(sed -n 's/^.*frame {/{/p' <<<"$log")
+      if [[ -z $frame ]]; then
+        echo "qml-specimen: $name reported no frame:" >&2
+        echo "$log" >&2
+        exit 1
+      fi
+      # One pass over the page arranges each layout once; twice is the most a layout may take,
+      # when a child learns only as it lays out that it fills.
+      passes=""
+      layouts=""
+      read -r passes layouts < <(sed -n 's/^.*passes \([0-9]*\) layouts \([0-9]*\).*$/\1 \2/p' <<<"$log") || true
+      if [[ -z $passes || $passes -gt $((2 * layouts)) ]]; then
+        echo "qml-specimen: $name took ''${passes:-no} arrangements in one pass over ''${layouts:-its} layouts" >&2
+        exit 1
+      fi
+      if [[ $what == frames ]]; then
+        echo "$frame" >"$dir/$name.json"
+        echo "$dir/$name.json"
+        continue
+      fi
+      # The bands, top to bottom, cut to the page's size in device pixels.
+      size=$(sed -n 's/^.*shot \([0-9]*x[0-9]*\) in \([0-9]*\) bands.*$/\1 \2/p' <<<"$log")
+      if [[ -z $size ]]; then
+        echo "qml-specimen: $name wasn't drawn:" >&2
+        echo "$log" >&2
+        exit 1
+      fi
+      read -r px count <<<"$size"
+      parts=()
+      for ((i = 0; i < count; i++)); do parts+=("$work/$name-$i.png"); done
+      ${lib.getExe' imagemagick "magick"} -limit height 100KP "''${parts[@]}" -append -crop "$px+0+0" \
+        +repage -alpha off -define png:exclude-chunks=date,time "$dir/$name.png"
+      echo "$dir/$name.png"
     done
   '';
 }

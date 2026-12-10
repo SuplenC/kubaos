@@ -23,7 +23,7 @@
 #                          menu (QEMU) and the pointer (`kubaos cursor`); test/shots/boot
 #   shots publish BRANCH   pushes changed.txt's pairs to the image-only BRANCH and prints the
 #                          Markdown table for the PR body
-#   shots self-test        checks a render can't reach the desktop session
+#   shots self-test        checks a render, the QML specimen's too, can't reach the desktop session
 #
 # Without SURFACE it renders the surfaces and specimen pages whose sources changed against REV,
 # from the table in `surfaces`: a change to the tokens, the lockfiles or this harness renders every
@@ -478,8 +478,13 @@ self_test() {
     echo "a render can start Quickshell" >&2
     bad=1
   fi
+  # The specimen's QML shots render in a sway of their own, set up by qml-specimen.
+  local flake
+  flake=$repo#checks.$(nix eval --impure --raw --expr builtins.currentSystem).qml-specimen
+  WAYLAND_DISPLAY=wayland-1 HYPRLAND_INSTANCE_SIGNATURE=live DISPLAY=:0 QS_CONFIG_PATH=/live \
+    nix run "$flake" -- self-test || bad=1
   ((bad == 0)) || die "self-test failed"
-  echo "shots: self-test passed: no session variable of the desktop reaches a render, its home, runtime dir and sway are its own and removed after, and neither qs nor quickshell is on its PATH"
+  echo "shots: self-test passed: no session variable of the desktop reaches a render, the specimen's QML shots' too, its home, runtime dir and sway are its own and removed after, and neither qs nor quickshell is on its PATH"
 }
 
 publish() {

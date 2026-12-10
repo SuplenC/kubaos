@@ -4,11 +4,15 @@ import KubaOS.Components as K
 // Lays the QML specimen out headless and reports it, for the cross-toolkit test
 // (`kubaos-specimen parity`) and for screenshots to set beside `kubaos-specimen`'s:
 //
-//   qml main.qml -- WIDTH MODE [PNG]
+//   qml main.qml -- WIDTH MODE [BANDS HEIGHT]
 //
 // WIDTH is the page's width in logical pixels, MODE `dark` or `light`; the scale is the
 // display's (`QT_SCALE_FACTOR`). Once the layout has settled, the page's geometry frame is printed
-// as one line starting `frame `, the screenshot written to PNG when given, and the runner quits.
+// as one line starting `frame `, and the runner quits. With BANDS, the window is HEIGHT logical
+// pixels tall and the page is grabbed down it a window at a time, into BANDS-0.png, BANDS-1.png
+// and on; `shot WxH in N bands` then gives the page's size in device pixels and their number,
+// for `qml-specimen` to join them. A GL renderer can't grab the whole page at once: it is taller
+// than the largest texture llvmpipe makes.
 //
 // The "Shell only" page (`ShellOnly.qml`) is laid out under the components page and is in the
 // screenshot, but not in the frame: its parts have no iced twin for parity to hold them to.
@@ -17,10 +21,11 @@ Window {
 
     readonly property var arguments: Qt.application.arguments.slice(Qt.application.arguments.indexOf("--") + 1)
     readonly property real pageWidth: Number(window.arguments[0])
-    readonly property string shot: window.arguments[2] ?? ""
+    readonly property string bands: window.arguments[2] ?? ""
+    readonly property real pageHeight: specimen.height + shellOnly.height
 
     width: window.pageWidth
-    height: specimen.height + shellOnly.height
+    height: window.bands === "" ? window.pageHeight : Number(window.arguments[3])
     visible: true
     color: K.Tokens.color.surface
 
@@ -87,7 +92,7 @@ Window {
         id: page
 
         width: window.width
-        height: specimen.height + shellOnly.height
+        height: window.pageHeight
         color: K.Tokens.color.surface
 
         Components {
@@ -129,6 +134,71 @@ Window {
         console.log(`passes ${passes} layouts ${window.layouts(specimen)} ms ${took}`);
     }
 
+    // Grabs the band at INDEX and the ones under it. Everything on the window's content moves up
+    // under the window, the hints that float over the page with it, as iced's overlay does; a
+    // grab draws an item where it is in itself, so the content can't move as one.
+    function grabBand(index: int): void {
+        const top = index * window.height;
+        band.y = -top;
+        if (index === 0) {
+            for (const child of window.contentItem.children)
+                child.transform = Array.from(child.transform).concat([band]);
+        }
+        window.contentItem.grabToImage(result => {
+            result.saveToFile(`${window.bands}-${index}.png`);
+            if (top + window.height < window.pageHeight) {
+                window.grabBand(index + 1);
+                return;
+            }
+            // The page is as tall as a window of its height: whole logical pixels, the fraction
+            // dropped, times the scale.
+            const ratio = window.devicePixelRatio;
+            console.log(`shot ${Math.round(window.width * ratio)}x${Math.round(Math.trunc(window.pageHeight) * ratio)} in ${index + 1} bands`);
+            Qt.quit();
+        });
+    }
+
+    // Waits for the page to hold still before it is grabbed: a skeleton's sheen sweeps a few
+    // times as it shows, and caught mid-way, two runs would differ. Still is no frame drawn for
+    // `quiet` ms, longer than the longest a part rests between its moves (a skeleton's `slow`
+    // between sweeps); a page still drawing after `longest` ms fails rather than be grabbed
+    // half-way.
+    Timer {
+        id: still
+
+        readonly property int quiet: K.Tokens.duration.slow + K.Tokens.duration.short
+        readonly property int longest: 20000
+        property real started: 0
+        property real lastFrame: 0
+
+        function begin(): void {
+            still.started = Date.now();
+            still.lastFrame = still.started;
+            still.restart();
+        }
+
+        interval: 50
+        repeat: true
+        onTriggered: {
+            const now = Date.now();
+            if (now - still.lastFrame >= still.quiet) {
+                still.stop();
+                window.grabBand(0);
+            } else if (now - still.started > still.longest) {
+                still.stop();
+                console.error(`the page was still drawing after ${still.longest} ms`);
+                Qt.exit(1);
+            }
+        }
+    }
+
+    onFrameSwapped: still.lastFrame = Date.now()
+
+    // Last on each child's transforms, after the child's own.
+    Translate {
+        id: band
+    }
+
     // Lays out until two reports in a row agree, measures a pass, then lays out until two reports
     // agree again and reports.
     Timer {
@@ -160,16 +230,11 @@ Window {
             }
             running = false;
             console.log(`frame ${JSON.stringify(frame)}`);
-            if (window.shot === "") {
+            if (window.bands === "") {
                 Qt.quit();
                 return;
             }
-            // The window's whole content: hints float over the page on it, as iced's overlay
-            // does.
-            window.contentItem.grabToImage(result => {
-                result.saveToFile(window.shot);
-                Qt.quit();
-            });
+            still.begin();
         }
     }
 }
