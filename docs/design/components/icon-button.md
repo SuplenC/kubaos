@@ -18,7 +18,7 @@ Rust `button::icon_button(glyph, label)`; QML `IconButton`.
 
 **Motion.** Lighting up, going back to rest and pressing are fades (`short`, and `micro` for the press); the hint fades in and out over `short`. The flicker is for power changes only: in a theme change and dark ⇄ light a lit icon button flickers to its signs-off look and back, and one at rest just recolours.
 
-*Not built yet: the libraries draw hover and press as state layers, strike focus, light `Danger` in the accent on `error`, have no `Success` or `Warning` kind and round the hint at the small radius (4); the mockups' IconButton page (`design/mockups/src/pages/atoms/icon-button.ts`) draws the rule.*
+*Not built yet: the libraries draw hover and press as state layers, have no `Success` or `Warning` kind and round the hint at the small radius (4); the mockups' IconButton page (`design/mockups/src/pages/atoms/icon-button.ts`) draws the rule.*
 
 ## `Hint`
 

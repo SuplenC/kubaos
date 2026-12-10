@@ -20,4 +20,4 @@ Its close button is a control of its own, lit as a Text icon button is: the tube
 
 **Motion.** Lighting up and going back to rest are fades over `short` on `standard`, a press over `micro`, and a toggling chip fades between Neutral and Selected over `short`. The flicker is for power changes only, where a lit chip flickers to its signs-off look and back and every other chip just recolours.
 
-*Not built yet: the libraries have no `Warning` kind, fill `Filled` with `primary` under `on_primary`, draw hover and press as state layers (the close button's too), light a `Cold` chip in the accent and strike focus; the mockups' Chip page (`design/mockups/src/pages/atoms/chip.ts`) draws the rule.*
+*Not built yet: the libraries have no `Warning` kind, fill `Filled` with `primary` under `on_primary` and draw hover and press as state layers (the close button's too), and `kubaos-ui`'s chip draws no focus line; the mockups' Chip page (`design/mockups/src/pages/atoms/chip.ts`) draws the rule.*
