@@ -722,6 +722,44 @@ impl Colors {
         }
     }
 
+    /// Whether `role` is a derived role the toolkits build from the live palette as a recipe: in
+    /// each mode it starts from a palette role, a mix or another such recipe, may be mixed toward
+    /// white or black and moved in OKLCH, and fits no text and lays nothing over another role. A
+    /// mix alone is a formula of its own ([`Derived::toward`]), and a role of ours given by a
+    /// recipe is a palette value ([`Colors::by_recipe`]).
+    #[must_use]
+    pub fn is_live_recipe(&self, role: &str) -> bool {
+        self.live_recipe(role, &mut Vec::new())
+    }
+
+    fn live_recipe(&self, role: &str, seen: &mut Vec<String>) -> bool {
+        let Some(derived) = self.derived.get(role) else {
+            return false;
+        };
+        if derived.is_mix() || self.by_recipe(role) || self.source.contains_key(role) {
+            return false;
+        }
+        if seen.iter().any(|each| each == role) {
+            return false;
+        }
+        seen.push(role.to_owned());
+        let live = [Mode::Dark, Mode::Light].into_iter().all(|mode| {
+            let recipe = derived.in_mode(mode);
+            let base = match (&recipe.mix, &recipe.from) {
+                (Some(mix), None) if recipe.way().is_some() => mix,
+                (None, Some(from)) if recipe.way().is_none() => from,
+                _ => return false,
+            };
+            recipe.over.is_none()
+                && recipe.text_on.is_none()
+                && (self.source.contains_key(base)
+                    || self.derived.get(base).is_some_and(Derived::is_mix)
+                    || self.live_recipe(base, seen))
+        });
+        seen.pop();
+        live
+    }
+
     /// Whether `role` changes with the wallpaper in `mode`: one matugen gives, or one derived from
     /// a role that does, but never one of ours given by a recipe, which keeps its fallback value.
     fn follows_wallpaper(&self, role: &str, mode: Mode, seen: &mut Vec<String>) -> bool {
