@@ -32,7 +32,7 @@ FocusScope {
     property string tone: "Normal"
     // `Info`, `Warning` or `Error`: the last two light the tube, on a `Normal` dialog only.
     property string kind: "Info"
-    // Who asks: its name, its app's icon, its own symbol.
+    // Who asks: its name, its app's icon, its own symbol. With no name, no app is known to ask.
     property string caller
     property url picture: ""
     property string glyph: ""
@@ -72,7 +72,9 @@ FocusScope {
     readonly property bool danger: root.tone === "Danger"
     readonly property bool tubeLit: !root.danger && (root.kind === "Warning" || root.kind === "Error")
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
-    readonly property string besides: root.besidesName(root.title, root.caller)
+    readonly property string besides: root.caller === "" ? "" : root.besidesName(root.title, root.caller)
+    // Who the head names: who asks, else the title, else what the kind is called.
+    readonly property string heading: root.caller || root.title || (root.kind === "Info" ? "Information" : root.kind)
     // How far the head's pair of lines reaches past the tile above it when centred on it, which
     // the padding gives back above them, so the tile's top stays on the content's edge.
     readonly property real lift: root.besides === "" ? 0 : Math.floor((Tokens.type.heading.line + Tokens.type.body.line - Tokens.size.control_md) / 2)
@@ -329,7 +331,7 @@ FocusScope {
                     size: "Md"
                     onDialog: true
                     name: root.caller
-                    icon: root.icon !== "" ? root.icon : root.glyph
+                    icon: root.icon || root.glyph || (root.caller === "" ? "app_window" : "")
                     source: root.picture
                 }
             }
@@ -338,7 +340,7 @@ FocusScope {
                 readonly property bool fillWidth: true
 
                 visible: root.besides === ""
-                text: root.caller
+                text: root.heading
                 style: Tokens.type.heading
                 color: Tokens.color.on_surface
             }

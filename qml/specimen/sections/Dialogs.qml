@@ -326,6 +326,22 @@ K.Section {
         Room {
             K.Dialog {
                 takesFocus: false
+                body: "Wine could not find a Gecko package, which is needed for applications embedding HTML. Install it?"
+                kind: "Warning"
+                bar: K.ButtonBar {
+                    protagonists: [
+                        K.Button {
+                            text: "OK"
+                            focused: true
+                        }
+                    ]
+                }
+            }
+        }
+
+        Room {
+            K.Dialog {
+                takesFocus: false
                 caller: "backup.sh"
                 title: "Backup"
                 body: "nvme0n1   2.0 TB   41% used\nsda       4.0 TB   87% used"
