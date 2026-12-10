@@ -535,14 +535,27 @@ function player(move: Move): Player {
         const box = el("div", "page-part-stage mock");
         const draw = (): Element => {
           const alone = move.sample();
+          const hidden: HTMLElement[] = [];
           for (const each of playing.timed) {
             for (const layer of alone.querySelectorAll<HTMLElement>(each.track.target)) {
               if (layer.matches(target)) continue;
               layer.style.visibility = "hidden";
-              // With a layer gone, what is round it is no sample of its component: the geometry
-              // check doesn't hold it to the libraries' whole one.
-              for (let at: Element | null = layer.parentElement; at instanceof HTMLElement; at = at.parentElement) delete at.dataset.probe;
+              hidden.push(layer);
             }
+          }
+          // Short of words or a symbol it has, a component here is only a piece of itself, and so
+          // is what it holds.
+          const component = "[data-probe*='\"component\"']";
+          for (const layer of hidden) {
+            if (!layer.matches("[data-probe]") && !layer.querySelector("[data-probe]")) continue;
+            for (let whole = layer.closest<HTMLElement>(component); whole; whole = whole.parentElement?.closest<HTMLElement>(component) ?? null) {
+              for (const each of [whole, ...whole.querySelectorAll<HTMLElement | SVGElement>("[data-probe]")]) delete each.dataset.probe;
+            }
+          }
+          // With a layer gone, what is round it is no sample of its component: the geometry check
+          // doesn't hold it to the libraries' whole one.
+          for (const layer of hidden) {
+            for (let at: Element | null = layer.parentElement; at instanceof HTMLElement; at = at.parentElement) delete at.dataset.probe;
           }
           if (alone.hasAttribute("data-layout")) {
             for (const child of [...alone.children]) {

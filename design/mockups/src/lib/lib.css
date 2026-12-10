@@ -2646,7 +2646,10 @@
   left: 0;
   pointer-events: none;
   --tooltip-shown: 0;
-  transition: --tooltip-shown var(--motion-short) var(--easing-standard);
+  visibility: hidden;
+  transition:
+    --tooltip-shown var(--motion-short) var(--easing-standard),
+    visibility var(--motion-short) var(--easing-standard);
 }
 
 .k-tab > .k-tooltip[data-held="end"] {
@@ -2657,6 +2660,7 @@
 .k-tab:is(:hover, :focus-visible, [data-pinned]) > .k-tooltip,
 .k-tab > .k-tooltip[data-shown] {
   --tooltip-shown: 1;
+  visibility: visible;
 }
 
 .k-tab[data-pinned] > .k-tooltip,
