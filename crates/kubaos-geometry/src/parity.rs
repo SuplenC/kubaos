@@ -342,7 +342,7 @@ fn same_role(a: &Role, b: &Role) -> bool {
 pub struct Components {
     /// How many components had a twin to be held to.
     pub compared: usize,
-    /// The components with no twin, as `Button(Filled Md) reading "Continue to the disks"`.
+    /// The components with no twin, one entry each, by name and variant: `Button Filled Md`.
     pub unmatched: Vec<String>,
     /// Where a component and its twin part ways.
     pub differences: Vec<Difference>,
@@ -386,7 +386,7 @@ pub fn components(references: &[Frame], other: &Frame, names: (&str, &str)) -> C
             .filter(|twin| twin.role == component.role && parts(twin) == key)
             .peekable();
         let Some(&first) = twins.peek() else {
-            report.unmatched.push(reading(component));
+            report.unmatched.push(kind(component));
             continue;
         };
         // Where the specimen draws it at the same size, that twin; else the first, held only to
@@ -492,6 +492,14 @@ fn parts(node: &Node) -> Vec<String> {
         })
         .map(|f| f.node.role.label())
         .collect()
+}
+
+/// A component's name and its variant's words, as `Button Filled Md`.
+fn kind(node: &Node) -> String {
+    match &node.role {
+        Role::Component { name, variant, .. } if !variant.is_empty() => format!("{name} {variant}"),
+        role => role.label(),
+    }
 }
 
 /// A component as a finding names it: its label and its words.

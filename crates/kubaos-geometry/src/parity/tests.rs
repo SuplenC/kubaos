@@ -242,10 +242,7 @@ fn a_component_with_no_twin_of_its_name_variant_and_words_is_unmatched() {
     let report = components(&[iced], &mockup, ("iced", "mockup"));
 
     assert_eq!(report.compared, 0);
-    assert_eq!(
-        report.unmatched,
-        ["Button(Filled Md) reading \"Continue to the disks\""]
-    );
+    assert_eq!(report.unmatched, ["Button Filled Md"]);
 }
 
 #[test]

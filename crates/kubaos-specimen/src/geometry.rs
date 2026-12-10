@@ -12,6 +12,7 @@
 //!
 //! - Laying one page out: [`crate::shot::frame`]. The rules themselves: `kubaos-geometry`.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -153,8 +154,10 @@ pub struct Mockup {
     pub frames: usize,
     /// How many of their components had a twin in the specimen.
     pub compared: usize,
-    /// The components with no twin: words the specimen doesn't show, such as the long ones.
-    pub unmatched: Vec<String>,
+    /// The components with no twin (words the specimen doesn't show, a part it doesn't draw), by
+    /// name and variant (`Dialog Info`), each with how many the pages draw: the most any one frame
+    /// of a page holds, added up over the pages.
+    pub unmatched: BTreeMap<String, usize>,
     /// The components drawn ahead of their twins, each with why and how many places it differs,
     /// as `Popover reading "Open": 3 difference(s), menu.md: …`.
     pub ahead: Vec<String>,
@@ -193,6 +196,7 @@ pub fn mockup(dir: &Path) -> Result<Mockup, ParityError> {
     let specimen = frames().map_err(ParityError::Shot)?;
     let mut report = Mockup::default();
     let mut mockups = Vec::new();
+    let mut twinless = Twinless::default();
     for path in paths {
         let text = read(&path)?;
         let frame: Frame = serde_json::from_str(&text).map_err(|source| ParityError::Frame { path, source })?;
@@ -210,7 +214,7 @@ pub fn mockup(dir: &Path) -> Result<Mockup, ParityError> {
                 found.differences.len() - parity::SHOWN
             ));
         }
-        report.unmatched.extend(found.unmatched);
+        twinless.add(&frame.page, found.unmatched);
         report.ahead.extend(
             found
                 .ahead
@@ -222,11 +226,42 @@ pub fn mockup(dir: &Path) -> Result<Mockup, ParityError> {
     let findings = kubaos_geometry::check(&mockups, &rules());
     report.findings = findings.len();
     report.lines.extend(findings.iter().map(ToString::to_string));
-    report.unmatched.sort();
-    report.unmatched.dedup();
+    report.unmatched = twinless.counted();
     report.ahead.sort();
     report.ahead.dedup();
     Ok(report)
+}
+
+/// The components with no twin, counted per page. Every frame of a page draws the same samples,
+/// but for one drawn in one mode only, so a page draws as many of a kind as its fullest frame.
+#[derive(Debug, Default)]
+struct Twinless {
+    /// Per page, per kind (`Dialog Info`), the most any one of its frames holds.
+    pages: BTreeMap<String, BTreeMap<String, usize>>,
+}
+
+impl Twinless {
+    /// One frame of `page`, with the kind of each component in it that has no twin.
+    fn add(&mut self, page: &str, kinds: Vec<String>) {
+        let mut in_frame: BTreeMap<String, usize> = BTreeMap::new();
+        for kind in kinds {
+            *in_frame.entry(kind).or_default() += 1;
+        }
+        let most = self.pages.entry(page.to_owned()).or_default();
+        for (kind, count) in in_frame {
+            let page_most = most.entry(kind).or_default();
+            *page_most = (*page_most).max(count);
+        }
+    }
+
+    /// Each kind with how many the pages draw, added up over them.
+    fn counted(self) -> BTreeMap<String, usize> {
+        let mut counted = BTreeMap::new();
+        for (kind, count) in self.pages.into_values().flatten() {
+            *counted.entry(kind).or_default() += count;
+        }
+        counted
+    }
 }
 
 #[cfg(test)]

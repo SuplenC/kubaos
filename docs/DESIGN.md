@@ -839,7 +839,7 @@ That run is Qt drawing `mono` text in a proportional font from the desktop's own
 
 The QML shots come from the same runner, `nix run .#checks.x86_64-linux.qml-specimen -- shots DIR`. Headless, Qt draws with its software renderer, which leaves `RectangularShadow` out: the dialogs' shadow and the progress bar's glow are missing from these shots.
 
-**The mockups.** Every mocked element in `design/mockups/` carries the same probe, and the site reports a page's boxes as a frame (`scripts/render.ts --frames`, in headless Chromium at every scale, light and dark). `just mockups-check` holds each frame to the rules above, and each mocked component to its twin on the specimen's pages, of the same name, variant and words at the same mode and scale, wherever each page puts it (`kubaos-specimen mockup DIR`): its boxes to a hundredth of a device pixel and its texts' natural sizes to a hundredth of a logical pixel, as parity does. A component whose width or height its parent sets (a tile, a progress bar, a meter, a divider) is held to a twin drawn at the same size where the specimen has one; at another size, each box inside it is held to what the component fixes: the same place from its start, its end, both or its middle, along the measure its parent sets. A component whose words the specimen doesn't show (a translation's) is held to the rules alone.
+**The mockups.** Every mocked element in `design/mockups/` carries the same probe, and the site reports a page's boxes as a frame (`scripts/render.ts --frames`, in headless Chromium at every scale, light and dark). `just mockups-check` holds each frame to the rules above, and each mocked component to its twin on the specimen's pages, of the same name, variant and words at the same mode and scale, wherever each page puts it (`kubaos-specimen mockup DIR`): its boxes to a hundredth of a device pixel and its texts' natural sizes to a hundredth of a logical pixel, as parity does. A component whose width or height its parent sets (a tile, a progress bar, a meter, a divider) is held to a twin drawn at the same size where the specimen has one; at another size, each box inside it is held to what the component fixes: the same place from its start, its end, both or its middle, along the measure its parent sets. A component with no twin, whose words the specimen doesn't show (a translation's) or whose part it doesn't draw yet, is held to the rules alone. It is listed after the differences, one line for each name and variant with how many the pages draw (`no twin: Dialog Danger ×11`), and counted in the summary, so a page that passes says what it never compared; it doesn't fail the run, since a page is drawn before its part is built.
 
 `just mockups-check PAGE…` checks the pages named, and with none, the whole site. Pages named are checked together, so the `identical` rule holds their instances to each other's only, and a component on another page is no part of it. The run fails when its pages hold components and not one has a twin, which means the specimen's names or layout no longer reach the mockups. CI runs the check, on a pull request that changes one of the mockups' inputs (`docs/TESTING.md`, "CI"), on the pages that pass it, listed one slug a line in `design/mockups/checked-pages`, together (`just mockups-checked`, by `just design-check`): a page joins the list once `just mockups-check PAGE` passes it with no finding and no difference, and a change that breaks a listed page fails until it is fixed.
 
@@ -866,9 +866,19 @@ Three exceptions are a probe's to declare, by name, for its own box alone (`decl
 **Ahead of its twin.** The site is drawn ahead of the libraries, so a part redesigned on its mockup page and in its component's page differs from its twin until the library is rebuilt. Its probe says so, with the doc that says so first (`ahead: "menu.md: …"` in `src/lib/probe.ts`): `kubaos-specimen mockup` lists it under "ahead of their twins", with how many places it differs, and doesn't count those differences. Once it matches its twin, the declaration is stale and fails, so it goes when the library catches up.
 
 ```text
-$ just mockups-check
-kubaos-specimen mockup: 8 frame(s), 640 component(s) compared, 0 ahead, 0 difference(s), 0 finding(s)
+$ just mockups-check dialog
+no twin: Button Text Sm ×6
+no twin: Button Tonal Sm ×2
+no twin: Chip Selected ×2
+no twin: Dialog Danger ×11
+no twin: Dialog Normal ×36
+no twin: Keycap ×7
+no twin: Page ×1
+no twin: Scrim ×45
+kubaos-specimen mockup: 8 frame(s), 40 component(s) compared, 0 ahead, 110 with no twin, 0 difference(s), 0 finding(s)
 ```
+
+That page passes with not one of its dialogs compared: the specimen draws none with their words.
 
 ### Screenshot diffs
 

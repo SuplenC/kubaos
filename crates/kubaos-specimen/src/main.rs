@@ -250,17 +250,17 @@ fn mockup(dir: &Path) -> ExitCode {
                     println!("  {component}");
                 }
             }
-            if !report.unmatched.is_empty() {
-                println!("with no twin in the specimen, held to the geometry rules alone:");
-                for component in &report.unmatched {
-                    println!("  {component}");
-                }
+            // Held to the geometry rules alone: listed so a page that passes says what it never
+            // compared, and not failed, since a page is drawn before its part is built.
+            for (kind, count) in &report.unmatched {
+                println!("no twin: {kind} ×{count}");
             }
             eprintln!(
-                "kubaos-specimen mockup: {} frame(s), {} component(s) compared, {} ahead, {} difference(s), {} finding(s)",
+                "kubaos-specimen mockup: {} frame(s), {} component(s) compared, {} ahead, {} with no twin, {} difference(s), {} finding(s)",
                 report.frames,
                 report.compared,
                 report.ahead.len(),
+                report.unmatched.values().sum::<usize>(),
                 report.differences,
                 report.findings
             );
