@@ -16,6 +16,7 @@
 //! - What each section shows: its module. The page's header and the bar: [`super`].
 
 mod banners;
+mod button_bars;
 mod buttons;
 mod calendars;
 mod cards;
@@ -73,6 +74,7 @@ pub struct Section {
 const SECTIONS: &[Section] = &[
     buttons::SECTION,
     icon_buttons::SECTION,
+    button_bars::SECTION,
     hints::SECTION,
     fields::SECTION,
     notes::SECTION,

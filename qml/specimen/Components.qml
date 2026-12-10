@@ -92,6 +92,9 @@ K.Stack {
                 S.IconButtons {
                 }
 
+                S.ButtonBars {
+                }
+
                 S.Hints {
                 }
 
