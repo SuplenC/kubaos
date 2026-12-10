@@ -156,7 +156,7 @@ export default page({
   },
   focus: doesntApply("items light on the secondary container, with no tube or glow; the menu is one stop."),
   content: {
-    text: [{ name: "An item's words", words: ACTION, sample: (words: string) => onPopover([{ label: words, icon: "folder_open", keys: "Enter" }, { label: "Copy path", icon: "content_paste", keys: "Ctrl+C" }]) }],
+    text: [{ name: "An item's words", words: ACTION, sample: (words: string) => onPopover([{ label: words, icon: "folder_open", keys: "Enter", variable: true }, { label: "Copy path", icon: "content_paste", keys: "Ctrl+C" }]) }],
     missingPicture: [{ name: "No symbol", for: "words start `space.s8` in; a menu's items all have one or none", sample: () => onPopover(choices(3), 3) }],
     counts: [
       { name: "One", for: "still a menu: a tray app with only Quit", sample: () => onPopover([{ label: "Quit", icon: "logout", danger: true }]) },
@@ -243,7 +243,7 @@ export default page({
     ],
     reflow: {
       note: "As wide as its popover, as tall as its items up to its room, then it scrolls; words end in an ellipsis.",
-      sample: () => within("33%", filled(menu([{ label: shown(ACTION), icon: "folder_open", keys: "Enter" }], { current: -1 }))),
+      sample: () => within("round(down, 33%, 1px)", filled(menu([{ label: shown(ACTION), icon: "folder_open", keys: "Enter", variable: true }], { current: -1 }))),
     },
   },
 });
