@@ -202,7 +202,7 @@ fn cards_holding_different_content_are_still_identical() {
 
 #[test]
 fn two_notes_whose_words_wrap_onto_more_lines_are_still_identical() {
-    assert_eq!(holding_lines("Note", Fixed::NONE, 48.0, 32.0), [] as [Rule; 0]);
+    assert_eq!(holding_lines("Note", Fixed::NONE, 32.0, 16.0), [] as [Rule; 0]);
 }
 
 #[test]

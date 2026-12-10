@@ -172,7 +172,7 @@ fn draw(specimen: &Specimen, behind: Option<&Snapshot>, width: f32, renderer: &m
 pub fn frame(specimen: &Specimen, width: f32) -> Result<Frame, Error> {
     let mut renderer = headless()?;
     let (mut ui, _) = lay_out(specimen, None, width, &mut renderer);
-    let mut collect = Collect::new();
+    let mut collect = Collect::scrolled();
     ui.operate(&renderer, &mut collect);
     let root = collect.into_tree().ok_or(Error::Empty)?;
     Ok(Frame {
