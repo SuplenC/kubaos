@@ -714,8 +714,9 @@ keywords = ["shell", "bar", "reload"]
 run = ["dot-session", "restart-shell"]
 
 # "Focus stutter: on/off" is the Extension's own Item (crates/kotodama-kubaos,
-# shell.rs): Enter turns the focus tube's neon strike off or back on, on
-# controls, and Ctrl+K picks on or off. It
+# shell.rs): Enter turns the neon's flicker through a power change off or back
+# on (a control's focus and the active window's border always fade), and Ctrl+K
+# picks on or off. It
 # writes `focusStutter` in ~/.config/kubaos/desktop/quickshell/settings.json,
 # keeping your comments; the shell reads it again at once. "Always show the bell:
 # on/off" is one too, the same way: it writes `alwaysShowBell`, and the bar's

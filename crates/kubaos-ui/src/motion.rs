@@ -4,7 +4,8 @@
 //!
 //! - Evaluating an [`Easing`] curve, and the speed and reduce-motion settings applied to a
 //!   [`Duration`].
-//! - A neon tube striking ([`Motion::strike`]), and the stutter setting that turns it off.
+//! - The neon's flicker through a power change ([`Motion::strike`]), and the stutter setting that
+//!   turns it off. Focus never strikes: it fades (`crate::focus`).
 //! - [`Tween`]: a value a widget keeps in its state, moving to each new one its view gives it.
 //!
 //! # Not here
@@ -25,14 +26,15 @@ pub struct Motion {
     speed: f32,
     /// Moves become short fades, or nothing.
     reduced: bool,
-    /// The focus tube strikes on as focus arrives, as a neon sign does.
+    /// The lights flicker through a power change, as a neon sign's do.
     stutter: bool,
 }
 
 /// Speed 1: the durations as the tokens give them.
 pub const DEFAULT_SPEED: f32 = 1.0;
 
-/// The focus tube strikes on: it is the sign's own flicker, and the user may turn it off.
+/// The lights flicker through a power change: it is the sign's own flicker, and the user may turn
+/// it off.
 pub const DEFAULT_STUTTER: bool = true;
 
 impl Default for Motion {
@@ -71,19 +73,20 @@ impl Motion {
         self.reduced
     }
 
-    /// The focus tube strikes on as focus arrives.
+    /// The lights flicker through a power change.
     #[must_use]
     pub fn stutter(self) -> Self {
         Motion { stutter: true, ..self }
     }
 
-    /// The focus tube fades in as focus arrives.
+    /// The lights fade through a power change.
     #[must_use]
     pub fn no_stutter(self) -> Self {
         Motion { stutter: false, ..self }
     }
 
-    /// Whether a tube strikes on: the stutter is on and motion isn't reduced.
+    /// Whether the lights flicker through a power change: the stutter is on and motion isn't
+    /// reduced.
     pub fn strikes(self) -> bool {
         self.stutter && !self.reduced
     }
