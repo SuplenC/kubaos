@@ -50,7 +50,7 @@ fn a_picture_of_one_colour_blurs_to_that_colour() {
     let covers = Rectangle::new(iced::Point::ORIGIN, iced::Size::new(640.0, 480.0));
     let glass = Rectangle::new(iced::Point::new(100.0, 60.0), iced::Size::new(240.0, 120.0));
 
-    let blurred = through(picture, covers, glass);
+    let blurred = through(picture, covers, glass, None);
 
     assert_eq!((blurred.width, blurred.height), (24, 12));
     let grey = 0.213 * 40.0 + 0.715 * 90.0 + 0.072 * 160.0;
@@ -79,9 +79,28 @@ fn a_cell_averages_every_pixel_under_it() {
     let covers = Rectangle::new(iced::Point::ORIGIN, iced::Size::new(480.0, 240.0));
     let glass = Rectangle::new(iced::Point::new(80.0, 40.0), iced::Size::new(240.0, 120.0));
 
-    let blurred = through(picture, covers, glass);
+    let blurred = through(picture, covers, glass, None);
 
     for pixel in blurred.rgba.chunks_exact(4) {
         assert!(pixel[..3].iter().all(|channel| channel.abs_diff(128) <= 1), "{pixel:?}");
+    }
+}
+
+#[test]
+fn a_picture_seen_under_a_scrim_is_dimmed_before_it_is_saturated() {
+    let rgba: Vec<u8> = [200, 200, 200, 255].repeat(64 * 48);
+    let picture = Pixels {
+        width: 64,
+        height: 48,
+        rgba: &rgba,
+    };
+    let covers = Rectangle::new(iced::Point::ORIGIN, iced::Size::new(640.0, 480.0));
+    let glass = Rectangle::new(iced::Point::new(100.0, 60.0), iced::Size::new(240.0, 120.0));
+    let black_half = iced::Color::from_rgba(0.0, 0.0, 0.0, 0.5);
+
+    let blurred = through(picture, covers, glass, Some(black_half));
+
+    for pixel in blurred.rgba.chunks_exact(4) {
+        assert_eq!(pixel, [100, 100, 100, 255]);
     }
 }
