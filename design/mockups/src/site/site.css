@@ -1802,7 +1802,6 @@ div.page-framed > * {
 .f-elev-panel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-s16);
   right: var(--size-gap);
   top: calc(var(--size-bar) + var(--size-gap));
   width: var(--size-panel);
@@ -1911,6 +1910,20 @@ div.page-framed > * {
 
 .f-elev-host-panel {
   background: var(--color-surface_container);
+}
+
+/* A plane's words fill its column, so a short line ends where a long one does. */
+.f-elev-plane .page-prose {
+  align-self: stretch;
+}
+
+/* Hairlines: one device pixel, at every scale. Drawn at another scale than the page's, they lie in
+   a plain column, its gap that scale's. */
+.f-elev-lines {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-s16);
 }
 
 /* Hairlines: one device pixel, at every scale. */

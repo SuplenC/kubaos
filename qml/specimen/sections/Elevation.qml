@@ -80,6 +80,8 @@ K.Section {
 
                 x: K.Tokens.space.s16
                 y: K.Tokens.space.s16
+                width: parent.width - 2 * K.Tokens.space.s16
+                fill: true
                 gap: K.Tokens.space.s16
 
                 K.Text {
@@ -96,18 +98,26 @@ K.Section {
 
                         width: parent.width
 
+                        // A card holds its parts `space.s16` apart, as the mockups' card does,
+                        // here a single one.
                         K.Stack {
-                            gap: K.Tokens.space.s4
+                            fill: true
+                            gap: K.Tokens.space.s16
 
-                            K.Text {
-                                text: "Projects"
-                                style: K.Tokens.type.body_strong
-                            }
+                            K.Stack {
+                                fill: true
+                                gap: K.Tokens.space.s4
 
-                            K.Text {
-                                text: "12 folders · 3.4 GB"
-                                style: K.Tokens.type.small
-                                color: K.Tokens.color.on_surface_variant
+                                K.Text {
+                                    text: "Projects"
+                                    style: K.Tokens.type.body_strong
+                                }
+
+                                K.Text {
+                                    text: "12 folders · 3.4 GB"
+                                    style: K.Tokens.type.small
+                                    color: K.Tokens.color.on_surface_variant
+                                }
                             }
                         }
                     }
