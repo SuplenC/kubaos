@@ -4,7 +4,9 @@ Part of the closed set of components: [DESIGN.md, "Components"](../../DESIGN.md#
 
 ## `ButtonBar`
 
-Rust `button_bar::button_bar` and QML `ButtonBar` once built: neither library has it yet (below). Its mockup page is the source of truth: Molecules, Button bar, in `design/mockups/`.
+Rust `button_bar::button_bar(lead)`; QML `ButtonBar`. Its mockup page is the source of truth: Molecules, Button bar, in `design/mockups/`.
+
+A caller makes each button with its label, icon and action, and gives it to the bar by its role; the bar sets its kind and size. In Rust, `button_bar(lead)` takes the lead protagonist (a bar always holds one), then `.protagonist(button)` for each other, `.antagonist(button)` for each antagonist, lead first, a destroying one made with `.colour(ButtonColour::Error)`; `.protagonist_as(kind, button)` and `.lead_as(kind)` name another kind where a surface's rule asks for one; `.tone(Tone::Danger)`, `.size(ButtonSize::Sm)`, `.inset()` and `.no_hang()` as below; then `.view(look)`. In QML, `protagonists` and `antagonists`, each a list of `Button`s lead first, a destroying one with `wears: "Error"`; `protagonistKinds` names another kind by index; `tone`, `size`, `inset` and `hangs`.
 
 The row of buttons that ends a surface (a dialog, a form in a well). It holds the rules of their roles, order, kinds, keys and spacing in one place, so every surface ends the same way.
 
@@ -40,8 +42,8 @@ A caller may name another kind for a protagonist where its surface's own rule as
 - **States.** None of its own: each button keeps its own.
 - **A small room.** Where its buttons don't fit on one line (a narrow room, a long translation, both groups full), they stack 8 apart, each the bar's full width: the lead protagonist on top, the lead antagonist at the bottom, the others between in order (the other protagonists under the lead, the other antagonists over theirs). They go back to one line as soon as they fit. Tab keeps its order, antagonists first, so stacked it runs from the bottom up.
 
-**The keyboard.** Tab and Shift+Tab go through its buttons in order, and Enter or Space presses the one the keyboard is on. On its surface, Enter presses the lead protagonist and Esc the lead antagonist; where the keyboard lands is the surface's.
+**The keyboard.** Tab and Shift+Tab go through its buttons in order, and Enter or Space presses the one the keyboard is on. On its surface, Enter presses the lead protagonist and Esc the lead antagonist; where the keyboard lands is the surface's. In QML the surface calls the bar's `accept()` and `back()`, which press them, and its `lead` and `leadAntagonist` name them; in Rust the app, which owns the keyboard, sends their messages.
 
 **Motion.** None of its own: it arrives and leaves with its surface, and stacking cuts from one line to the stack as the room narrows.
 
-*Not built yet: neither `kubaos-ui` nor `KubaOS.Components` has a `ButtonBar`. A dialog lays its buttons out itself, in Rust `dialog::dialog` and `dialog::prompt` and in QML `Dialog`, taking the roles by name: one `antagonist` at most (no list, no destroying colour) and its `protagonists` lead first, as the mockup's are. It draws one line 8 apart, the antagonist first and a fill pushing the protagonists to the end, its Cancel's box on the content's edge, and sets no kinds itself: the caller passes each button made. Neither hangs a Text button's padding or stacks in a small room. The mockup draws the rule.*
+*Not built yet: the Dialog lays its buttons out itself, in Rust `dialog::dialog` and `dialog::prompt` and in QML `Dialog`, taking one `antagonist` and its `protagonists` lead first: one line 8 apart with a fill before the protagonists, its Cancel's box on the content's edge, the kinds the caller's, not set in and never stacking ([Dialog](dialog.md)). The mockup draws the rule.*
