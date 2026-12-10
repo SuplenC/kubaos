@@ -154,8 +154,7 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
             0,
         ),
     ];
-    let words = [WORDS.0, WORDS.1, translated(WORDS.1)]
-        .map(|words| hugging(look, &worded(&[words, "Never"]), 0));
+    let words = [WORDS.0, WORDS.1, translated(WORDS.1)].map(|words| hugging(look, &worded(&[words, "Never"]), 0));
     let panels = row(look, Space::S16)
         .push(panel(
             look,

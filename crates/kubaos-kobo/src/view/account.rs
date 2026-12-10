@@ -3,6 +3,7 @@
 
 use iced::widget;
 use kubaos_ui::Look;
+use kubaos_ui::component::button::Button;
 use kubaos_ui::component::button::ButtonSize;
 use kubaos_ui::component::button::Kind;
 use kubaos_ui::component::button::button;
@@ -34,7 +35,7 @@ use crate::ui;
 use crate::ui::El;
 
 /// The Show/Hide toggle for secrets: small, at the right of a field's label.
-pub(super) fn show_toggle<'a>(app: &'a App, look: &Look) -> El<'a> {
+pub(super) fn show_toggle(app: &App) -> Button<'_, Message> {
     let (label, glyph) = if app.show_secrets {
         ("Hide", Icon::VisibilityOff)
     } else {
@@ -46,14 +47,13 @@ pub(super) fn show_toggle<'a>(app: &'a App, look: &Look) -> El<'a> {
         .icon(glyph)
         .on_press(Message::Click(F::ShowSecrets))
         .focused(app.is_focused(F::ShowSecrets))
-        .view(look)
 }
 
 pub(super) fn secret_field<'a>(app: &'a App, label: &'a str, f: F, look: &Look) -> El<'a> {
     labelled(
         look,
         label,
-        Some(show_toggle(app, look)),
+        Some(show_toggle(app).into()),
         input(app, f, "", None, look),
         None,
     )
@@ -136,7 +136,7 @@ pub(super) fn account<'a>(app: &'a App, look: &Look) -> El<'a> {
         labelled(
             look,
             "Confirm password",
-            Some(show_toggle(app, look)),
+            Some(show_toggle(app).into()),
             input_state(app, F::PasswordConfirm, "", None, invalid(mismatch), look),
             ui::confirm_note(look, &f.password, &f.password_confirm),
         ),

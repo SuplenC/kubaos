@@ -398,7 +398,7 @@ fn disk_encryption<'a>(app: &'a App, look: &Look) -> El<'a> {
                         .push(labelled(
                             look,
                             "Confirm the passphrase",
-                            Some(show_toggle(app, look)),
+                            Some(show_toggle(app).into()),
                             input_state(app, F::LuksConfirm, "", None, invalid(mismatch), look),
                             ui::confirm_note(look, &f.luks, &f.luks_confirm),
                         )),

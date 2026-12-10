@@ -1,3 +1,6 @@
+use std::time;
+use std::time::Instant;
+
 use iced::Element;
 use iced::Length;
 use iced::Size;
@@ -7,13 +10,18 @@ use iced_test::selector;
 use iced_test::simulator::Simulator;
 
 use super::Caret;
+use super::ControlSize;
 use super::Pointer;
 use super::State;
+use super::Struck;
+use super::Typing;
 use super::field;
 use crate::Look;
 use crate::Mode;
 use crate::Scale;
 use crate::icon::Icon;
+use crate::motion::Motion;
+use crate::tokens::Duration;
 use crate::tokens::Size as SizeToken;
 
 #[test]
@@ -87,22 +95,116 @@ fn a_field_scrolled_up_a_page_takes_a_press_where_it_is_drawn() {
 }
 
 #[test]
-fn a_disabled_field_takes_no_press_and_shows_no_caret() {
+fn a_disabled_field_is_still_selected_with_the_pointer() {
     let look = Look::new(Mode::Dark, Scale::X1);
     let input = field::<Pointer>("Kuba", "Your name")
         .state(State::Disabled)
-        .caret(Caret::at(2))
         .on_pointer(|pointer| pointer)
         .view(&look);
     let page: Element<'_, Pointer> = widget::column![input].height(Length::Fill).into();
     let mut ui = Simulator::with_size(iced::Settings::default(), Size::new(400.0, 200.0), page);
-    let on = iced::Point::new(20.0, 20.0);
+    let past_the_value = iced::Point::new(300.0, 20.0);
 
-    ui.point_at(on);
+    ui.point_at(past_the_value);
     let _ = ui.simulate([
-        iced::Event::Mouse(iced::mouse::Event::CursorMoved { position: on }),
+        iced::Event::Mouse(iced::mouse::Event::CursorMoved {
+            position: past_the_value,
+        }),
         iced::Event::Mouse(iced::mouse::Event::ButtonPressed(iced::mouse::Button::Left)),
     ]);
 
-    assert_eq!(ui.into_messages().count(), 0);
+    let pressed: Vec<Pointer> = ui.into_messages().collect();
+    assert_eq!(pressed, [Pointer::Press { pos: 4, extend: false }]);
+}
+
+#[test]
+#[expect(
+    clippy::float_cmp,
+    reason = "Layout puts boxes on whole device pixels, so the sizes are exact: any difference is the bug."
+)]
+fn a_small_field_is_as_tall_as_a_small_control() {
+    let look = Look::new(Mode::Dark, Scale::X1);
+    let view: Element<'_, ()> =
+        widget::column![widget::container(field("tuxedo", "").size(ControlSize::Sm).view(&look)).id(Id::new("field"))]
+            .into();
+    let mut ui = Simulator::with_size(iced::Settings::default(), Size::new(400.0, 100.0), view);
+
+    let bounds = ui.find(selector::id("field")).expect("the field").bounds();
+
+    assert_eq!(bounds.height, f32::from(SizeToken::ControlSm.px()));
+}
+
+#[test]
+#[expect(
+    clippy::float_cmp,
+    reason = "The caret is fully lit, or not at all, by arithmetic with no rounding."
+)]
+fn a_caret_with_reduced_motion_is_lit_at_once() {
+    let motion = Motion::default().reduced();
+    let now = Instant::now();
+    let mut caret = Struck::default();
+
+    caret.on(now);
+
+    assert_eq!(caret.value(motion, now), 1.0);
+    assert!(!caret.moving(motion, now));
+}
+
+#[test]
+#[expect(
+    clippy::float_cmp,
+    reason = "The glow is fully lit, or not at all, by arithmetic with no rounding."
+)]
+fn typing_lights_the_caret_holds_it_then_lets_it_fade() {
+    let motion = Motion::default();
+    let now = Instant::now();
+    let rise = motion.duration(Duration::CaretGlow);
+    let hold = motion.duration(Duration::CaretHold);
+    let fade = motion.duration(Duration::CaretFade);
+    let mut glow = Typing::default();
+
+    glow.on(motion, time::Duration::ZERO, now);
+
+    assert_eq!(glow.value(motion, now), 0.0);
+    assert_eq!(glow.value(motion, now + rise), 1.0);
+    assert_eq!(glow.value(motion, now + rise + hold), 1.0);
+    assert!(glow.value(motion, now + rise + hold + fade / 2) < 1.0);
+    assert_eq!(glow.value(motion, now + rise + hold + fade), 0.0);
+    assert_eq!(glow.next(motion, now + rise + hold / 2), Some(now + rise + hold));
+    assert_eq!(glow.next(motion, now + rise + hold + fade), None);
+}
+
+#[test]
+fn a_key_mid_fade_brings_the_glow_back_without_a_jump() {
+    let motion = Motion::default();
+    let start = Instant::now();
+    let mut glow = Typing::default();
+    glow.on(motion, time::Duration::ZERO, start);
+    let mid_fade = start
+        + motion.duration(Duration::CaretGlow)
+        + motion.duration(Duration::CaretHold)
+        + motion.duration(Duration::CaretFade) / 3;
+    let before = glow.value(motion, mid_fade);
+
+    glow.on(motion, time::Duration::ZERO, mid_fade);
+
+    let jump = (glow.value(motion, mid_fade) - before).abs();
+    assert!(before > 0.0 && jump <= f32::EPSILON, "from {before}, {jump} apart");
+}
+
+#[test]
+#[expect(
+    clippy::float_cmp,
+    reason = "The glow is fully lit, or not at all, by arithmetic with no rounding."
+)]
+fn a_glow_with_reduced_motion_shows_for_its_hold_and_goes() {
+    let motion = Motion::default().reduced();
+    let now = Instant::now();
+    let hold = motion.no_reduced().duration(Duration::CaretHold);
+    let mut glow = Typing::default();
+
+    glow.on(motion, time::Duration::ZERO, now);
+
+    assert_eq!(glow.value(motion, now), 1.0);
+    assert_eq!(glow.value(motion, now + hold), 0.0);
 }

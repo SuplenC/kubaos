@@ -26,6 +26,9 @@ Item {
     // The tone the line and glow light in: `accent`, `cold`, `error`, `success`, `warning`,
     // `sharing`, or a burning `burn_error`, `burn_success` or `burn_warning`.
     property string tone: "accent"
+    // Another tone, and how far the light has turned to it, 0 to 1: a field turning invalid.
+    property string toward: "accent"
+    property real turned: 0
     // The control is filled with its tone: the line is the tone's core inside the fill's edge.
     property bool filled: false
     // A key holds the control down.
@@ -39,11 +42,20 @@ Item {
     property real signs: K.Look.signs
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
-    // The tone's tube, core, glass and unlit core: `kubaos-ui`'s `Tone::tube`, `core`, `glass` and
-    // `unlit`. A burning tone's core is its line, and its glass is its unlit core too.
+    // Its tone's colours, turned as far toward the other's as it has.
     readonly property var colours: {
+        const own = root.coloursOf(root.tone);
+        if (root.turned <= 0)
+            return own;
+        const other = root.coloursOf(root.toward);
+        return own.map((color, i) => K.Look.mix(color, other[i], root.turned));
+    }
+
+    // `tone`'s tube, core, glass and unlit core: `kubaos-ui`'s `Tone::tube`, `core`, `glass` and
+    // `unlit`. A burning tone's core is its line, and its glass is its unlit core too.
+    function coloursOf(tone: string): var {
         const c = Tokens.color;
-        switch (root.tone) {
+        switch (tone) {
         case "cold":
             return [c.cold, c.cold_core, c.cold_glass, c.cold_unlit];
         case "error":
@@ -64,6 +76,7 @@ Item {
             return [c.primary, c.primary_core, c.primary_glass, c.primary_unlit];
         }
     }
+
     readonly property color tube: root.colours[0]
     readonly property color core: root.line ? root.line[0] : root.colours[1]
     readonly property color glass: root.colours[2]

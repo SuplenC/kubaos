@@ -532,10 +532,7 @@ impl<M: Clone> Pill<'_, M> {
             } else if mark.on_fill {
                 (track.stop, color::alpha(paint.on_fill, Opacity::Subdued.value()))
             } else {
-                (
-                    track.stop,
-                    color::alpha(self.look.colors.on_surface_variant, paint.dim),
-                )
+                (track.stop, color::alpha(self.look.colors.on_surface_variant, paint.dim))
             };
             let at = Point::new(bounds.x + mark.x, bounds.y + bounds.height / 2.0);
             if self.slider.knob && mark.anchor {
@@ -562,7 +559,12 @@ impl<M: Clone> Pill<'_, M> {
         let centre = bounds.y + bounds.height / 2.0;
         let resting = self.resting(state, now);
         renderer.with_layer(*viewport, |renderer| {
-            dot(renderer, Point::new(bounds.x + left + side / 2.0, centre), side, paint.fill);
+            dot(
+                renderer,
+                Point::new(bounds.x + left + side / 2.0, centre),
+                side,
+                paint.fill,
+            );
             if let Some(rest) = resting {
                 let anchor = paint.track.anchor * state.anchor.value(now).max(0.0);
                 let at = Point::new(bounds.x + paint.track.centre(rest), centre);
@@ -596,16 +598,16 @@ impl<M: Clone> Pill<'_, M> {
             let fill = color::alpha(self.lifted(paint.tone, hover, press), shown * paint.dim);
             dot(renderer, circle.center(), circle.width, fill);
         }
-        let ink = if self.slider.knob { paint.on_track } else { paint.on_fill };
+        let ink = if self.slider.knob {
+            paint.on_track
+        } else {
+            paint.on_fill
+        };
         let icon = Type::Label.icon();
         renderer.draw_svg(
-            svg::Svg::new(symbol(
-                self.slider.glyph_at(paint.fraction),
-                icon,
-                self.look.scale,
-            ))
-            .color(Color { a: 1.0, ..ink })
-            .opacity(ink.a),
+            svg::Svg::new(symbol(self.slider.glyph_at(paint.fraction), icon, self.look.scale))
+                .color(Color { a: 1.0, ..ink })
+                .opacity(ink.a),
             self.icon_at() + Vector::new(bounds.x, bounds.y),
             *viewport,
         );

@@ -447,6 +447,17 @@ impl Neon {
         }
     }
 
+    /// [`Neon::tube`], its tone `t` of the way from `from` to `to`: a field turning invalid.
+    pub(crate) fn between(look: &Look, corner: impl Into<Corner>, from: Tone, to: Tone, t: f32) -> Neon {
+        let corner = corner.into();
+        let (from, to) = (Neon::tube(look, corner, from), Neon::tube(look, corner, to));
+        Neon {
+            glow: color::mix(from.glow, to.glow, t),
+            line: color::mix(from.line, to.line, t),
+            ..from
+        }
+    }
+
     /// Draws it on `bounds`, `lit` of the way lit and `press` of the way down a key's press.
     pub(crate) fn draw(&self, renderer: &mut Renderer, bounds: Rectangle, lit: f32, press: f32, viewport: &Rectangle) {
         if self.signs > 0.0 {

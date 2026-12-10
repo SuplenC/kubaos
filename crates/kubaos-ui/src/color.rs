@@ -161,11 +161,15 @@ pub fn mix(a: Color, b: Color, t: f32) -> Color {
     }
 }
 
-/// `fg` drawn over the opaque `bg`: what the eye sees.
+/// `fg` drawn over `bg`, either of which may let what is under it through.
 pub fn over(fg: Color, bg: Color) -> Color {
+    let a = fg.a + bg.a * (1.0 - fg.a);
+    if a <= 0.0 {
+        return fg;
+    }
     Color {
-        a: 1.0,
-        ..mix(bg, Color { a: 1.0, ..fg }, fg.a)
+        a,
+        ..mix(bg, fg, fg.a / a)
     }
 }
 

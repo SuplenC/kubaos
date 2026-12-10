@@ -269,6 +269,16 @@ impl<'a, M: 'a> Row<'a, M> {
             ..self
         }
     }
+
+    /// The last child past the row's end by `by`, the row's own box as wide as before: a Text
+    /// button whose label is to end on the row's edge.
+    #[must_use]
+    pub(crate) fn hang_end(self, by: Space) -> Self {
+        Row {
+            inner: self.inner.padding(Padding::ZERO.right(-f32::from(by.px()))),
+            ..self
+        }
+    }
 }
 
 impl<'a, M: 'a> From<Row<'a, M>> for Element<'a, M> {

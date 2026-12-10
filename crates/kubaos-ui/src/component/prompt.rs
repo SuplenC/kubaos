@@ -76,7 +76,7 @@ pub fn prompt<'a, M>(label: &'a str, field: impl Into<Element<'a, M>>) -> Prompt
     }
 }
 
-impl<'a, M: 'a> Prompt<'a, M> {
+impl<'a, M: Clone + 'a> Prompt<'a, M> {
     /// The field's [`note`](crate::component::field::note): the reason a value can't be taken, or
     /// what one reads as.
     #[must_use]
@@ -104,7 +104,13 @@ impl<'a, M: 'a> Prompt<'a, M> {
     }
 
     pub fn view(self, look: &Look) -> Element<'a, M> {
-        let asked = labelled(look, self.label, Some(keycap(look, "Enter")), self.field, self.note);
+        let asked = labelled(
+            look,
+            self.label,
+            Some(keycap(look, "Enter").into()),
+            self.field,
+            self.note,
+        );
         let fixed = Fixed {
             width: true,
             ..Fixed::NONE

@@ -394,8 +394,6 @@ pub struct App {
     pub tz_q: String,
     pub list: List,
     pub focus: Option<F>,
-    /// When focus or the caret last moved; the caret blinks from here.
-    pub focus_at: Instant,
     /// Caret and selection in the focused text field.
     pub caret: Caret,
     /// Typing hides the pointer and its hover until the mouse moves.
@@ -490,7 +488,6 @@ impl App {
             tz_q: String::new(),
             list: List::Locale,
             focus: Some(F::Start),
-            focus_at: now,
             caret: Caret::default(),
             switched: None,
             ui_scale: 1.0,
@@ -667,7 +664,6 @@ impl App {
     /// so typing replaces it (the way Tab works everywhere else).
     fn set_focus(&mut self, f: Option<F>) {
         self.focus = f;
-        self.focus_at = Instant::now();
         if let Some(f) = f.filter(|f| f.is_field()) {
             self.caret = Caret::all(self.field_value(f));
         }
@@ -984,7 +980,6 @@ impl App {
                     Pointer::Triple => Caret::all(value),
                 }
                 .clamp(value);
-                self.focus_at = Instant::now();
                 Task::none()
             }
             Message::Scrolled(id, y, h) => {
@@ -1329,7 +1324,6 @@ impl App {
         };
         let changed = edit::apply(s, &mut c, e);
         self.caret = c;
-        self.focus_at = Instant::now();
         if changed {
             self.after_edit();
         }
@@ -1567,7 +1561,6 @@ impl App {
 
     /// Side effects of editing the focused field.
     fn after_edit(&mut self) {
-        self.focus_at = Instant::now();
         match self.focus {
             Some(F::LocaleQ) => self.pick_first_match(List::Locale),
             Some(F::KeymapQ) => self.pick_first_match(List::Keymap),

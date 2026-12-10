@@ -202,13 +202,7 @@ impl<'a, M: Clone + 'a, F: Fn(usize) -> M> Tabs<'a, '_, F> {
             1.0
         };
         let well = Well::new(look, choices, dim).fills(!self.hugs);
-        let ringed = focus_ring(
-            look,
-            well,
-            Radius::Full,
-            self.focused && !self.disabled,
-            Tone::Accent,
-        );
+        let ringed = focus_ring(look, well, Radius::Full, self.focused && !self.disabled, Tone::Accent);
         let stranded = self
             .picked
             .and_then(|picked| self.choices.get(picked))
@@ -227,7 +221,14 @@ impl<'a, M: Clone + 'a, F: Fn(usize) -> M> Tabs<'a, '_, F> {
         let enabled = !self.disabled && !choice.disabled;
         let style = Type::ButtonSmall;
         let glowing = |content: Element<'a, M>, drawn: Drawn| {
-            lit_content(look, content, drawn, picked && enabled, Tone::Accent, ContentGlow::Label)
+            lit_content(
+                look,
+                content,
+                drawn,
+                picked && enabled,
+                Tone::Accent,
+                ContentGlow::Label,
+            )
         };
         let mut words = row(look, Space::S4);
         if let Some(glyph) = choice.icon {
