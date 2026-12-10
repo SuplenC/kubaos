@@ -252,7 +252,7 @@ fn held<'a>(look: &Look) -> Element<'a, Message> {
                         .kind(Kind::Danger)
                         .size(ButtonSize::Lg)
                         .icon(Icon::Download)
-                        .on_hold(Message::Sample, Message::Sample)
+                        .on_press_down(Message::Sample, Message::Sample)
                         .view(look),
                 )
                 .push(

@@ -198,8 +198,8 @@ Item {
 
                 // The note's words, then a text button at the row's end: its label's own padding
                 // puts the words 12 in, where a row's end is. Show and Hide hold one width, the
-                // wider label's with the chevron after it, so the button keeps its place and size
-                // as it flips; the chevron turns with the drawer's edge.
+                // wider label's, so the button keeps its place and size as it flips; its chevron
+                // turns with the drawer.
                 Component {
                     id: disclosureLine
 
@@ -218,41 +218,16 @@ Item {
                         K.Button {
                             id: toggle
 
-                            readonly property real labelRoom: Math.max(showLabel.implicitWidth, hideLabel.implicitWidth)
-
-                            width: K.Look.snapUp(toggle.padding * 2 + toggle.labelRoom + toggle.metrics.gap + toggle.metrics.icon, showLabel.dpr)
                             x: parent.width - width
                             y: (parent.height - height) / 2
                             text: list.unfolded ? "Hide" : "Show"
+                            alternatives: ["Show", "Hide"]
+                            disclosure: true
+                            open: list.unfolded
                             kind: "Text"
                             size: "Sm"
                             focused: live.current && list.highlightShown
                             onActivated: root.picked(live.key)
-
-                            K.Icon {
-                                x: toggle.width - toggle.padding - width
-                                y: K.Look.snap((toggle.height - height) / 2, showLabel.dpr)
-                                name: "expand_more"
-                                size: toggle.metrics.icon
-                                color: toggle.colours.shown
-                                rotation: list.drawerEdge * 180
-                            }
-
-                            K.Text {
-                                id: showLabel
-
-                                visible: false
-                                text: "Show"
-                                style: toggle.metrics.label
-                            }
-
-                            K.Text {
-                                id: hideLabel
-
-                                visible: false
-                                text: "Hide"
-                                style: toggle.metrics.label
-                            }
                         }
                     }
                 }

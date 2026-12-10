@@ -30,7 +30,7 @@ K.Section {
 
                         kind: modelData
                         size: "Md"
-                        // The first is focused, `stateNames`' fourth; the rest are resting.
+                        // The first is focused, `buttonStates`' fourth; the rest are resting.
                         shownState: index === 0 ? 3 : 0
                     }
                 }

@@ -2,7 +2,7 @@ import QtQuick
 import KubaOS.Components as K
 import "samples.js" as Samples
 
-// A button table's first row: an empty corner, then the states' names.
+// An icon button table's first row: an empty corner, then the states' names.
 Repeater {
     model: [""].concat(Samples.stateNames)
 

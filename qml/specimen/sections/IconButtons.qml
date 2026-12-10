@@ -40,7 +40,7 @@ K.Section {
                     }
 
                     Repeater {
-                        model: Samples.kinds
+                        model: Samples.iconKinds
 
                         IconButtonRow {
                             required property string modelData
