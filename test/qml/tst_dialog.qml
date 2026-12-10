@@ -124,7 +124,6 @@ TestCase {
     }
 
     function test_a_timed_one_runs_out_once_with_neither_answer() {
-        // design-allow(duration): a test's fixture, not a design value.
         timed.timeout = 0.3;
         timed.visible = true;
         compare(timed.remaining, 0.3);

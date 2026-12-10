@@ -87,6 +87,7 @@ use self::power::power_button;
 #[cfg(test)]
 pub use self::power::power_copy;
 use self::power::power_menu;
+#[cfg(test)]
 pub use self::power::power_shown;
 use self::review::summary;
 use self::timezone::timezone;
