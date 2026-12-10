@@ -301,7 +301,8 @@ QtObject {
             sheet.menuUnder(1);
             const menu = driver.find(root, it => typeof it.showAuto === "function");
             if (state === "hold") {
-                const items = driver.find(menu, it => it.entries !== undefined && it.visible);
+                // Its first menu, the counter's own, which hasn't begun to fade in yet.
+                const items = driver.find(menu, it => it.entries !== undefined);
                 items.currentIndex = 5;
                 const held = driver.find(menu, it => it.held === true && it.hold !== undefined);
                 held.hold = 0.45;
