@@ -79,6 +79,7 @@ Banner 1.0 Banner.qml
 Step 1.0 Step.qml
 DescriptionList 1.0 DescriptionList.qml
 ProgressBar 1.0 ProgressBar.qml
+CaptionedBar 1.0 CaptionedBar.qml
 Spinner 1.0 Spinner.qml
 EmptyState 1.0 EmptyState.qml
 ErrorBlock 1.0 ErrorBlock.qml

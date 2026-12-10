@@ -317,6 +317,32 @@ K.Section {
                     protagonists: [
                         K.Button {
                             text: "Restart"
+                            focused: true
+                        }
+                    ]
+                }
+            }
+        }
+
+        Room {
+            K.Dialog {
+                takesFocus: false
+                caller: "update.sh"
+                title: "Restart"
+                body: "Updates are installed. Restart now?"
+                timeout: 30
+                remaining: 18
+                counting: false
+                bar: K.ButtonBar {
+                    antagonists: [
+                        K.Button {
+                            text: "Cancel"
+                        }
+                    ]
+                    protagonists: [
+                        K.Button {
+                            text: "Restart"
+                            focused: true
                         }
                     ]
                 }

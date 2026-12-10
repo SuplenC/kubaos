@@ -10,6 +10,8 @@
 //!
 //! - Where the section goes on the page: [`super::SECTIONS`]. The components: `kubaos-ui`.
 
+use std::time::Duration;
+
 use iced::Element;
 use iced::Length;
 use iced::widget;
@@ -22,6 +24,7 @@ use kubaos_ui::component::button_bar::button_bar;
 use kubaos_ui::component::dialog::Caller;
 use kubaos_ui::component::dialog::Dialog;
 use kubaos_ui::component::dialog::Kind;
+use kubaos_ui::component::dialog::Timeout;
 use kubaos_ui::component::dialog::Tone;
 use kubaos_ui::component::dialog::caller;
 use kubaos_ui::component::dialog::dialog;
@@ -121,6 +124,10 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
         .push(still(look, called()))
         .push(still(
             look,
+            called().timeout(Timeout::new(Duration::from_secs(30), Duration::from_secs(12))),
+        ))
+        .push(still(
+            look,
             news(
                 nobody(),
                 "",
@@ -216,7 +223,8 @@ fn news<'a>(asks: Caller, title: &'a str, body: &'a str) -> Dialog<'a, Message> 
 
 /// Another program's question: the app's tile and name over its title.
 fn called<'a>() -> Dialog<'a, Message> {
-    dialog(caller("update.sh"), "Restart", "Updates are installed. Restart now?").buttons(cancel_or(sample("Restart")))
+    dialog(caller("update.sh"), "Restart", "Updates are installed. Restart now?")
+        .buttons(cancel_or(sample("Restart").focused(true)))
 }
 
 /// `lead` with Cancel before it.
