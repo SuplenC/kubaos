@@ -123,3 +123,61 @@ fn a_preview_never_moves_or_resizes_a_button() {
 
     assert_eq!(resting, hovered);
 }
+
+#[test]
+fn a_short_label_holds_a_boxed_button_at_its_sizes_least_width() {
+    let least = [(ButtonSize::Sm, 48.0), (ButtonSize::Md, 64.0), (ButtonSize::Lg, 80.0)];
+    for (size, width) in least {
+        for kind in Kind::ALL.into_iter().filter(|&kind| kind != Kind::Text) {
+            let ok = bounds(button("OK").kind(kind).size(size).on_press(()).view(&look()));
+
+            assert!((ok.width - width).abs() < 1e-4, "{kind:?} {size:?} {ok:?}");
+        }
+    }
+}
+
+#[test]
+fn a_text_button_keeps_no_least_width() {
+    let ok = bounds(
+        button("OK")
+            .kind(Kind::Text)
+            .size(ButtonSize::Lg)
+            .on_press(())
+            .view(&look()),
+    );
+
+    assert!(ok.width < 80.0, "{ok:?}");
+}
+
+#[test]
+fn a_boxed_button_pads_its_sides_more_than_a_text_one_from_md_up() {
+    for (size, more) in [(ButtonSize::Sm, 0.0), (ButtonSize::Md, 8.0), (ButtonSize::Lg, 8.0)] {
+        let label = "Continue to the disks";
+        let filled = bounds(button(label).size(size).on_press(()).view(&look()));
+        let text = bounds(button(label).kind(Kind::Text).size(size).on_press(()).view(&look()));
+
+        assert!(
+            (filled.width - text.width - more).abs() < 1e-4,
+            "{size:?} {filled:?} {text:?}"
+        );
+    }
+}
+
+#[test]
+fn a_button_with_alternatives_keeps_its_width_whichever_it_says() {
+    let words = ["Show", "Hide"];
+    let widths = words.map(|label| {
+        bounds(
+            button(label)
+                .kind(Kind::Text)
+                .size(ButtonSize::Sm)
+                .alternatives(&words)
+                .disclosure(label == "Hide")
+                .on_press(())
+                .view(&look()),
+        )
+        .width
+    });
+
+    assert!((widths[0] - widths[1]).abs() < 1e-4, "{widths:?}");
+}
