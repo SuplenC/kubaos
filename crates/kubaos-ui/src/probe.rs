@@ -44,6 +44,7 @@ use iced::advanced::widget::tree;
 pub use kubaos_geometry::Align;
 pub use kubaos_geometry::Axis;
 pub use kubaos_geometry::Fixed;
+use kubaos_geometry::Marks;
 use kubaos_geometry::Node;
 pub use kubaos_geometry::Reach;
 use kubaos_geometry::Rect;
@@ -293,10 +294,9 @@ struct Collected {
     /// A probe whose content's own report has been folded into it.
     folded: bool,
     probe: bool,
-    /// A layer floating over the page, anchored to its control ([`Floating`]).
-    floats: bool,
-    /// Whether it hangs past the part it is placed over, by design ([`Overhanging`]).
-    overhangs: bool,
+    /// What its report marks it as: a layer over the page ([`Floating`]), a part that hangs past
+    /// the one it is placed over ([`Overhanging`]).
+    marks: Marks,
 }
 
 /// Where reports land: under `parent`, after `last`.
@@ -323,8 +323,7 @@ impl Default for Collect {
                 children: Vec::new(),
                 folded: true,
                 probe: false,
-                floats: false,
-                overhangs: false,
+                marks: Marks::default(),
             }],
             scopes: vec![Scope {
                 parent: 0,
@@ -381,8 +380,7 @@ impl Collect {
             return only;
         }
         let mut built = Node::new(node.role.clone(), rect(node.bounds));
-        built.marks.floats = node.floats;
-        built.marks.overhangs = node.overhangs;
+        built.marks = node.marks.clone();
         built.children = children;
         built
     }
@@ -416,8 +414,7 @@ impl Collect {
             children: Vec::new(),
             folded: false,
             probe,
-            floats: false,
-            overhangs: false,
+            marks: Marks::default(),
         });
         self.nodes[scope.parent].children.push(index);
         self.scope().last = Last::Node(index);
@@ -471,11 +468,11 @@ impl Operation for Collect {
         } else if let Some(Floating(role)) = state.downcast_ref::<Floating>() {
             self.report(role.clone(), bounds, true);
             let index = self.nodes.len() - 1;
-            self.nodes[index].floats = true;
+            self.nodes[index].marks.floats = true;
         } else if let Some(Overhanging(role)) = state.downcast_ref::<Overhanging>() {
             self.report(role.clone(), bounds, true);
             let index = self.nodes.len() - 1;
-            self.nodes[index].overhangs = true;
+            self.nodes[index].marks.overhangs = true;
         }
     }
 }
