@@ -156,6 +156,8 @@ let
   python = python3.withPackages (p: [ p.pillow ]);
   tools = [
     qt6.qtdeclarative
+    # qsb, which bakes KubaOS.Components' shaders in the staged trees (qml/bake-shaders).
+    qt6.qtshadertools
     sway-unwrapped
     imagemagick
     python

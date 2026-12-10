@@ -26,7 +26,7 @@ Behind it is what the toolkit can see blurred by `size.glass_blur` and saturated
 
 ## Shadows
 
-Every shadow falls off as the mockups' do: each layer is the part's rounded box blurred by a Gaussian whose standard deviation is half the layer's blur, as CSS draws `box-shadow`. `kubaos-ui` draws it as a picture made once per size, corner and layer and kept, so both renderers draw the same pixels.
+Every shadow falls off as the mockups' do: each layer is the part's rounded box blurred by a Gaussian whose standard deviation is half the layer's blur, as CSS draws `box-shadow`, and none lies under the part's own box. `kubaos-ui` draws it as a picture made once per size, corner and layer and kept, so its two renderers draw the same pixels. `KubaOS.Components` works each pixel out in a shader (`BoxShadow`, `shaders/boxshadow.frag`), the blur in closed form across the box and summed down its corners' arcs, and draws both layers in one pass; the library's build bakes the shader for Qt (`qml/bake-shaders`, with Qt's `qsb`). Measured on the ladder and the glass, at 1× and 2×, dark and light, the three agree within three levels of 255 at the edge and 4, 8, 16 and 32 px out.
 
 ## A hairline over its fill
 
