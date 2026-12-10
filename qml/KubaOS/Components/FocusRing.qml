@@ -36,13 +36,35 @@ Item {
     property real signs: K.Look.signs
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
-    readonly property bool burning: root.tone.startsWith("burn_")
-    // The tone's role: the accent is `primary`.
-    readonly property string role: root.tone === "accent" ? "primary" : root.tone
-    readonly property color tube: Tokens.color[root.role]
-    readonly property color core: Tokens.color[root.burning ? `${root.role}_line` : `${root.role}_core`]
-    readonly property color glass: Tokens.color[`${root.role}_glass`]
-    readonly property color unlit: Tokens.color[root.burning ? `${root.role}_glass` : `${root.role}_unlit`]
+    // The tone's tube, core, glass and unlit core: `kubaos-ui`'s `Tone::tube`, `core`, `glass` and
+    // `unlit`. A burning tone's core is its line, and its glass is its unlit core too.
+    readonly property var colours: {
+        const c = Tokens.color;
+        switch (root.tone) {
+        case "cold":
+            return [c.cold, c.cold_core, c.cold_glass, c.cold_unlit];
+        case "error":
+            return [c.error, c.error_core, c.error_glass, c.error_unlit];
+        case "success":
+            return [c.success, c.success_core, c.success_glass, c.success_unlit];
+        case "warning":
+            return [c.warning, c.warning_core, c.warning_glass, c.warning_unlit];
+        case "sharing":
+            return [c.sharing, c.sharing_core, c.sharing_glass, c.sharing_unlit];
+        case "burn_error":
+            return [c.burn_error, c.burn_error_line, c.burn_error_glass, c.burn_error_glass];
+        case "burn_success":
+            return [c.burn_success, c.burn_success_line, c.burn_success_glass, c.burn_success_glass];
+        case "burn_warning":
+            return [c.burn_warning, c.burn_warning_line, c.burn_warning_glass, c.burn_warning_glass];
+        default:
+            return [c.primary, c.primary_core, c.primary_glass, c.primary_unlit];
+        }
+    }
+    readonly property color tube: root.colours[0]
+    readonly property color core: root.colours[1]
+    readonly property color glass: root.colours[2]
+    readonly property color unlit: root.colours[3]
     // The line with the signs as they are, and a hot tube run toward its core by a key's press.
     readonly property color line: {
         const line = root.filled ? K.Look.mix(root.unlit, root.core, root.signs) : K.Look.mix(root.glass, root.tube, root.signs);
