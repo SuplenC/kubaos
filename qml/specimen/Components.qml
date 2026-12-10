@@ -125,6 +125,9 @@ K.Stack {
                 S.IconTiles {
                 }
 
+                S.Badges {
+                }
+
                 S.Skeletons {
                 }
 
@@ -144,6 +147,9 @@ K.Stack {
                 }
 
                 S.RollingNumbers {
+                }
+
+                S.Figures {
                 }
 
                 S.Tooltips {

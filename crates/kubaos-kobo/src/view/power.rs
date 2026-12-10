@@ -108,7 +108,11 @@ pub(super) fn power_menu<'a>(app: &'a App, look: &Look) -> El<'a> {
                         look,
                         IconSize::S20,
                         (app.now - app.epoch).as_secs_f32(),
-                        if copy.danger { focus::Tone::Error } else { focus::Tone::Accent },
+                        if copy.danger {
+                            focus::Tone::Error
+                        } else {
+                            focus::Tone::Accent
+                        },
                     ))
                     .push(text(status, Type::Body, c.on_surface_variant))
                     .into(),
