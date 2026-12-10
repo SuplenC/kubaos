@@ -916,7 +916,9 @@ impl<'a, M: Clone + 'a> IconButton<'a, M> {
         };
         let symbol = match self.symbol {
             Symbol::Still(glyph) => glow.around(look, inked(look, glyph, m.icon), Drawn::Symbol(glyph, m.icon)),
-            Symbol::Morphing(pair, on) => glow.around(look, morphing(look, pair, m.icon, on), Drawn::Morph(pair, m.icon)),
+            Symbol::Morphing(pair, on) => {
+                glow.around(look, morphing(look, pair, m.icon, on), Drawn::Morph(pair, m.icon))
+            }
         };
         let side = f32::from(m.height.px());
         let content = widget::container(centre(look.scale, symbol)).width(side).height(side);
@@ -951,7 +953,14 @@ impl<'a, M: Clone + 'a> IconButton<'a, M> {
         let view: Element<'a, M> = if self.explained {
             ringed
         } else {
-            placed_hint(look, ringed, self.label, self.focused && enabled, self.held_hint, self.opens)
+            placed_hint(
+                look,
+                ringed,
+                self.label,
+                self.focused && enabled,
+                self.held_hint,
+                self.opens,
+            )
         };
         probe::component("IconButton", variant, Fixed::BOTH, view)
     }

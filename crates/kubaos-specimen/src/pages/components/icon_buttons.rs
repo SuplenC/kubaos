@@ -83,7 +83,11 @@ fn kinds_at<'a>(look: &Look, size: ButtonSize) -> Element<'a, Message> {
     let heads = std::iter::once("")
         .chain(STATES)
         .map(|head| text(head, Type::Label, c.on_surface_variant));
-    let mut rows = stack(look, Space::S40).push(split(look, &COLUMNS, Space::S16).center().extend(heads.collect::<Vec<_>>()));
+    let mut rows = stack(look, Space::S40).push(
+        split(look, &COLUMNS, Space::S16)
+            .center()
+            .extend(heads.collect::<Vec<_>>()),
+    );
     for kind in Kind::ALL {
         let (glyph, short, _) = sample_words(kind);
         let mut line = split(look, &COLUMNS, Space::S16).center().push(text(
@@ -92,11 +96,7 @@ fn kinds_at<'a>(look: &Look, size: ButtonSize) -> Element<'a, Message> {
             c.on_surface_variant,
         ));
         for state in 0..STATES.len() {
-            line = line.push(in_state(
-                look,
-                icon_button(glyph, short).kind(kind).size(size),
-                state,
-            ));
+            line = line.push(in_state(look, icon_button(glyph, short).kind(kind).size(size), state));
         }
         rows = rows.push(line);
     }

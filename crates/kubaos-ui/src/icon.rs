@@ -49,8 +49,8 @@ mod morph;
 pub use self::inked::inked;
 pub use self::inked::turning;
 pub use self::morph::Morph;
-pub use self::morph::morphing;
 pub(crate) use self::morph::morphed;
+pub use self::morph::morphing;
 
 /// The grid every symbol is drawn on, in units.
 const GRID: f32 = 24.0;

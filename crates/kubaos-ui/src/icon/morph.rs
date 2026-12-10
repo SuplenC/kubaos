@@ -142,7 +142,11 @@ impl Moving {
         if motion.is_reduced() {
             return self.to;
         }
-        let t = motion.progress(Duration::Short, Easing::Standard, now.saturating_duration_since(self.at));
+        let t = motion.progress(
+            Duration::Short,
+            Easing::Standard,
+            now.saturating_duration_since(self.at),
+        );
         self.from + (self.to - self.from) * t
     }
 
