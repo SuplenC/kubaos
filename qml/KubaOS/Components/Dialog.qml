@@ -220,7 +220,7 @@ FocusScope {
 
     // A lit kind's tube along the start edge between its corners' curves, and the light it casts
     // inward over the head as far as the tile and the gap beyond it, at `opacity.tint`; the
-    // dialog's edge cuts both. By day the tube is the kind's unlit glass and nothing glows.
+    // dialog's edge cuts it. By day the tube is the kind's unlit glass and casts nothing.
     Item {
         id: neon
 
@@ -251,20 +251,16 @@ FocusScope {
             }
         }
 
-        Item {
+        Rectangle {
+            readonly property color glass: neon.warning ? Tokens.color.warning_glass : Tokens.color.error_glass
+            readonly property color core: neon.warning ? Tokens.color.warning_core : Tokens.color.error_core
+
             x: K.Look.hairline(root.dpr)
             y: Tokens.radius.content
             width: K.Look.stroke(Tokens.focus.tube, root.dpr)
             height: Math.max(0, root.height - 2 * Tokens.radius.content)
-
-            K.FocusRing {
-                shown: true
-                controlRadius: Tokens.radius.full
-                tone: neon.warning ? "burn_warning" : "burn_error"
-                filled: true
-                signs: neon.burn
-                line: neon.warning ? [Tokens.color.warning_core, Tokens.color.warning_glass] : [Tokens.color.error_core, Tokens.color.error_glass]
-            }
+            radius: width / 2
+            color: K.Look.mix(glass, core, neon.burn)
         }
     }
 
