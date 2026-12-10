@@ -102,7 +102,11 @@ Window {
         };
     }
 
-    Component.onCompleted: K.Tokens.mode = window.arguments[1] === "light" ? "light" : "dark"
+    Component.onCompleted: {
+        K.Tokens.mode = window.arguments[1] === "light" ? "light" : "dark";
+        // A breathing skeleton draws every frame, and the page is grabbed once it draws none.
+        K.Breath.held = true;
+    }
 
     // The page on the surface, as `kubaos-specimen` draws it.
     Rectangle {
@@ -175,11 +179,9 @@ Window {
         });
     }
 
-    // Waits for the page to hold still before it is grabbed: a skeleton's sheen sweeps a few
-    // times as it shows, and caught mid-way, two runs would differ. Still is no frame drawn for
-    // `quiet` ms, longer than the longest a part rests between its moves (a skeleton's `slow`
-    // between sweeps); a page still drawing after `longest` ms fails rather than be grabbed
-    // half-way.
+    // Waits for the page to hold still before it is grabbed: caught mid-move, two runs would
+    // differ. Still is no frame drawn for `quiet` ms; a page still drawing after `longest` ms fails
+    // rather than be grabbed half-way.
     Timer {
         id: still
 
