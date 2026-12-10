@@ -338,6 +338,10 @@ pub const NUDGE: Duration = Duration::from_millis(tokens::Duration::Slow.ms() as
 /// at, since it runs before a user layer holds a speed setting.
 pub const HOLD: Duration = Duration::from_millis(tokens::Duration::Hold.ms() as u64);
 
+/// How long the power menu waits for the picture of the window its glass blurs before it arrives
+/// without one.
+pub const BEHIND_WAIT: Duration = Duration::from_millis(tokens::Duration::Micro.ms() as u64);
+
 /// How long a stopping install gets to unwind before the machine goes down anyway. A command that
 /// doesn't stream (a `mkfs`, `grub-install`) runs to its end before the engine sees the stop, and
 /// systemd unmounts whatever is left on the way down.
@@ -357,7 +361,8 @@ pub struct PowerMenu {
     return_focus: Option<F>,
     /// The install is being stopped, since then; the action follows once it has.
     pub stopping: Option<(PowerAction, Instant)>,
-    /// When it opened, or when the window behind it had been taken, which its arrival waits for.
+    /// When it starts to arrive: as the window behind it has been taken, or [`BEHIND_WAIT`] after
+    /// it was asked for when that hasn't come.
     pub opened: Instant,
 }
 
@@ -734,9 +739,9 @@ impl App {
                 .as_ref()
                 .is_some_and(|i| (i.shown - i.overall()).abs() > 0.0)
             || self.tour.is_some()
-            || self
-                .power
-                .is_some_and(|m| m.stopping.is_some() || dialog::Shown::Opening(t - m.opened).moving(&look))
+            || self.power.is_some_and(|m| {
+                m.stopping.is_some() || dialog::Shown::Opening(t.saturating_duration_since(m.opened)).moving(&look)
+            })
             || self
                 .power_left
                 .is_some_and(|at| dialog::Shown::Closing(t - at).moving(&look))
@@ -1043,11 +1048,14 @@ impl App {
                 Task::none()
             }
             Message::PowerBehind(snapshot) => {
-                self.now = Instant::now();
-                if let Some(menu) = &mut self.power {
+                // One taken once the menu shows has the menu in it.
+                if let Some(menu) = &mut self.power
+                    && self.now < menu.opened
+                {
+                    self.now = Instant::now();
                     menu.opened = self.now;
+                    self.power_behind = Some(snapshot);
                 }
-                self.power_behind = Some(snapshot);
                 Task::none()
             }
             Message::ShutDown(action, Err(e)) => {

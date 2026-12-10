@@ -1,7 +1,5 @@
 //! The power button, and the menu it opens over any screen.
 
-use std::time::Duration;
-
 use kubaos_ui::Look;
 use kubaos_ui::component::button::ButtonSize;
 use kubaos_ui::component::button::Kind;
@@ -95,21 +93,22 @@ pub(super) fn going_down(action: PowerAction) -> &'static str {
     }
 }
 
+/// How far the power menu has come in or gone out, if it is there at all. Until the picture of the
+/// window behind it is taken, or given up on, it is at its arrival's start, where neither it nor
+/// its scrim shows, so neither is taken with the window.
+pub fn power_shown(app: &App) -> Option<Shown> {
+    match (app.power, app.power_left) {
+        (Some(menu), _) => Some(Shown::Opening(app.now.saturating_duration_since(menu.opened))),
+        (None, Some(at)) => Some(Shown::Closing(app.now - at)),
+        (None, None) => None,
+    }
+}
+
 /// The power menu, a dialog over the dimmed screen, while it is open or still leaving. Its scrim
 /// takes every press, so nothing behind it reacts. Once an answer is taken, a spinner row stands
 /// where its buttons were until the machine goes down.
 pub(super) fn power_menu<'a>(app: &'a App, look: &Look) -> Option<El<'a>> {
-    let shown = match (app.power, app.power_left) {
-        // Until the window behind it has been taken it isn't drawn, nor its scrim, which would be
-        // taken with it.
-        (Some(_), _) if app.power_behind.is_none() => Shown::Opening(Duration::ZERO),
-        (Some(menu), _) => Shown::Opening(app.now - menu.opened),
-        (None, Some(at)) => Shown::Closing(app.now - at),
-        (None, None) => return None,
-    };
-    if shown.gone(look) {
-        return None;
-    }
+    let shown = power_shown(app).filter(|shown| !shown.gone(look))?;
     let c = look.colors;
     let copy = power_copy(app);
     let tone = if copy.danger { Tone::Danger } else { Tone::Normal };

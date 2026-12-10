@@ -412,6 +412,16 @@ impl<'a, M: 'a> Glass<'a, M> {
         }
     }
 
+    /// Over the window's own content with no picture of it, so drawn opaque: a glass whose snapshot
+    /// hasn't come and that doesn't wait for it.
+    #[must_use]
+    pub fn opaque(self) -> Self {
+        Glass {
+            behind: Behind::Unseen,
+            ..self
+        }
+    }
+
     /// The share of `surface` the glass is drawn at.
     fn alpha(&self) -> f32 {
         let mode = self.look.mode;
@@ -619,6 +629,8 @@ enum Behind {
     Compositor,
     /// A picture the app handed, blurred, laid over the stretch in logical pixels it shows.
     Picture(image::Handle, Rectangle),
+    /// The window's own content, of which there is no picture.
+    Unseen,
     /// The window's own content, once its snapshot is there.
     Window(Option<Snapshot>),
 }
@@ -712,7 +724,10 @@ impl Paint {
                 snap: true,
             },
             Background::Color(if opaque {
-                Color { a: 1.0, ..self.fill }
+                Color {
+                    a: self.shown,
+                    ..self.fill
+                }
             } else {
                 self.fill
             }),
@@ -764,7 +779,7 @@ impl<M> Surface<'_, M> {
     /// snapshot doesn't hold it or once the window is no longer the snapshot's size.
     fn picture(&self, kept: &Kept, bounds: Rectangle) -> Option<(image::Handle, Rectangle)> {
         match &self.paint.behind {
-            Behind::Compositor | Behind::Window(None) => None,
+            Behind::Compositor | Behind::Unseen | Behind::Window(None) => None,
             Behind::Picture(handle, through) => Some((handle.clone(), *through)),
             Behind::Window(Some(snapshot)) => {
                 if kept.resized.is_some_and(|size| size != snapshot.logical()) || !snapshot.holds(bounds) {
@@ -910,7 +925,7 @@ impl<M> Widget<M, Theme, Renderer> for Surface<'_, M> {
         let picture = self.picture(tree.state.downcast_ref::<Kept>(), bounds);
         // Over the window's own content with no picture of it, what was under the glass has
         // moved: it is drawn opaque rather than over that content unblurred.
-        let opaque = matches!(paint.behind, Behind::Window(Some(_))) && picture.is_none();
+        let opaque = matches!(paint.behind, Behind::Unseen | Behind::Window(Some(_))) && picture.is_none();
         if picture.is_none() && paint.highlight.is_none() {
             // The shadows are pictures, which a layer draws after its quads whatever the order,
             // but they lie outside the box, over nothing of the surface's own.
