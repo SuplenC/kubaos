@@ -59,8 +59,17 @@ export function modeName(mode: Mode): string {
   return mode === "dark" ? "Dark" : "Light";
 }
 
-/** `children` drawn at `scale`, whatever the page's: a box of its own whose lengths follow it. */
+/**
+ * `children` drawn at `scale`, whatever the page's: a box of its own whose lengths follow it. Its
+ * probes go: the check reads every frame at the frame's own scale, so a picture at another one
+ * would be held to the wrong grid.
+ */
 export function atScale(scale: number, ...children: Element[]): HTMLElement {
+  for (const child of children) {
+    for (const each of [child, ...child.querySelectorAll<HTMLElement | SVGElement>("[data-probe]")]) {
+      if (each instanceof HTMLElement || each instanceof SVGElement) delete each.dataset.probe;
+    }
+  }
   const box = el("div", "mock f-at-scale", ...children);
   box.style.setProperty("--scale", String(scale));
   return el("div", "f-swatch-cell", label(`${scale}×`, "label"), box);
