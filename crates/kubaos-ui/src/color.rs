@@ -50,10 +50,19 @@ pub fn derived(colors: &Colors, role: Derived) -> Color {
 }
 
 /// The role `recipe` gives in `mode`, from `colors`: computed on 8-bit channels at each step, as
-/// the tokens compute it from the fallback palettes, so it follows whichever palette is drawn.
+/// the tokens compute it from the fallback palettes, so it follows whichever palette is drawn, as
+/// far faded as that palette is ([`faded`]).
 pub fn recipe(colors: &Colors, mode: Mode, recipe: &Recipe) -> Color {
     let [r, g, b] = step(colors, mode, recipe);
-    Color::from_rgb8(r, g, b)
+    Color {
+        a: fade(colors),
+        ..Color::from_rgb8(r, g, b)
+    }
+}
+
+/// How far `colors` is faded ([`faded`]), 0 to 1: every role of a palette is opaque until then.
+pub fn fade(colors: &Colors) -> f32 {
+    colors.on_surface.a
 }
 
 fn step(colors: &Colors, mode: Mode, recipe: &Recipe) -> [u8; 3] {

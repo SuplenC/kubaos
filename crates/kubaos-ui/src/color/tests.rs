@@ -4,7 +4,9 @@ use super::Contrast;
 use super::colors;
 use super::contrast_ratio;
 use super::derived;
+use super::faded;
 use super::over;
+use super::recipe;
 use crate::tokens;
 use crate::tokens::Mode;
 
@@ -216,4 +218,13 @@ fn every_recipe_follows_another_wallpaper_as_the_tokens_do() {
     for mode in [Mode::Dark, Mode::Light] {
         every_recipe_matches_the_tokens(mode, &ANOTHER_WALLPAPER);
     }
+}
+
+#[test]
+fn a_recipe_fades_with_its_palette() {
+    let colors = colors(Mode::Dark);
+    let whole = recipe(&colors, Mode::Dark, &tokens::PRIMARY_FILL);
+    let half = recipe(&faded(colors, 0.5), Mode::Dark, &tokens::PRIMARY_FILL);
+    assert_eq!(whole, Color { a: 1.0, ..half });
+    assert!((half.a - 0.5).abs() < f32::EPSILON);
 }
