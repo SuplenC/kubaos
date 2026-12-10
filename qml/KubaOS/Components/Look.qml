@@ -33,6 +33,23 @@ QtObject {
         return blend;
     }
 
+    // `line` laid over `fill`, as one colour, for a hairline along a part's edge over its own fill.
+    // A Rectangle's border is drawn where its fill would be, not over it, so a translucent border
+    // drawn as itself would show what is behind the part rather than the part's fill; drawn in this
+    // it shows both as CSS does, whatever the fill's own alpha, at no cost of an item of its own.
+    function over(line: color, fill: color): color {
+        const a = line.a + fill.a * (1 - line.a);
+        if (a <= 0)
+            return line;
+        const under = fill.a * (1 - line.a);
+        const blend = Qt.color(line);
+        blend.r = (line.r * line.a + fill.r * under) / a;
+        blend.g = (line.g * line.a + fill.g * under) / a;
+        blend.b = (line.b * line.a + fill.b * under) / a;
+        blend.a = a;
+        return blend;
+    }
+
     // WCAG 2.1's relative luminance of an opaque colour: `kubaos-ui`'s `color::luminance`.
     function luminance(c: color): real {
         const channel = v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);

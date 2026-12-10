@@ -44,15 +44,7 @@ Item {
         anchors.fill: parent
         radius: root.radius
         color: root.inverse ? K.Tokens.color.on_surface : K.Tokens.color[K.Look.lifted(root.fill)]
-    }
-
-    // The rim, over the fill: a rectangle's own border takes the place of its fill, and the rim
-    // would then tint the shadow under it rather than the fill.
-    Rectangle {
-        anchors.fill: surface
-        radius: surface.radius
-        color: "transparent"
         border.width: K.Look.hairline(root.dpr)
-        border.color: K.Look.rim(root.ink)
+        border.color: K.Look.over(K.Look.rim(root.ink), color)
     }
 }

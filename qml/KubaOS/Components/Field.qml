@@ -60,10 +60,8 @@ FocusScope {
     activeFocusOnTab: !root.inert
 
     Rectangle {
-        anchors.fill: parent
-        radius: Tokens.radius.control
-        border.width: K.Look.hairline(root.dpr)
-        border.color: {
+        // The hairline inside its edge, laid over its fill.
+        readonly property color line: {
             const c = Tokens.color;
             if (root.disabled)
                 return K.Look.alpha(c.on_surface, Tokens.opacity.disabled_container);
@@ -75,6 +73,11 @@ FocusScope {
                 return c.primary;
             return hover.hovered ? c.outline : c.outline_variant;
         }
+
+        anchors.fill: parent
+        radius: Tokens.radius.control
+        border.width: K.Look.hairline(root.dpr)
+        border.color: K.Look.over(line, color)
         color: {
             const c = Tokens.color;
             if (root.disabled)

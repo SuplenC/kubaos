@@ -521,7 +521,7 @@ PanelWindow {
             radius: K.Tokens.radius.surface
             color: K.Look.alpha(K.Tokens.color.surface, K.Tokens.opacity.frame)
             border.width: K.Look.hairline(menu.dpr)
-            border.color: K.Look.alpha(K.Tokens.color.outline_variant, K.Tokens.opacity.outline_soft)
+            border.color: K.Look.over(K.Look.sunken("soft"), color)
         }
 
         // The field, and the jobs still running under it.

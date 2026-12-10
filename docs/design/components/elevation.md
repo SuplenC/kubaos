@@ -27,3 +27,7 @@ Behind it is what the toolkit can see blurred by `size.glass_blur` and saturated
 ## Shadows
 
 Every shadow falls off as the mockups' do: each layer is the part's rounded box blurred by a Gaussian whose standard deviation is half the layer's blur, as CSS draws `box-shadow`. `kubaos-ui` draws it as a picture made once per size, corner and layer and kept, so both renderers draw the same pixels.
+
+## A hairline over its fill
+
+A rim, a ring or a sunken hairline lies over its part's own fill, as CSS draws a border or an inset line. A QML `Rectangle` draws its border where its fill would be, not over it, so a translucent line there would show what is behind the part; each is drawn in `Look.over(line, fill)`, the line laid over the fill as one colour.
