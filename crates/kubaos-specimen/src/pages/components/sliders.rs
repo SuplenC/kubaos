@@ -43,20 +43,8 @@ pub const SECTION: Section = Section {
 /// A slider's words on its page, long: a stop's name, a toggled value's and a knob's.
 pub(super) const LONG: [&str; 3] = ["Max Performance", "Automatic brightness · 55%", "Right 100%"];
 
-const NAMES: [&str; 5] = [
-    "Super Saver",
-    "Power Saver",
-    "Balanced",
-    "Performance",
-    LONG[0],
-];
-const POWER: [Icon; 5] = [
-    Icon::Bedtime,
-    Icon::Eco,
-    Icon::Balance,
-    Icon::Bolt,
-    Icon::RocketLaunch,
-];
+const NAMES: [&str; 5] = ["Super Saver", "Power Saver", "Balanced", "Performance", LONG[0]];
+const POWER: [Icon; 5] = [Icon::Bedtime, Icon::Eco, Icon::Balance, Icon::Bolt, Icon::RocketLaunch];
 const WAVES: [Icon; 3] = [Icon::VolumeMute, Icon::VolumeDown, Icon::VolumeUp];
 
 type Sample<'a> = Slider<'a, Message>;
@@ -223,7 +211,11 @@ fn icons<'a>(look: &Look) -> Element<'a, Message> {
 
 fn view<'a>(look: &Look) -> Element<'a, Message> {
     let level = |count, index| slider(Icon::BrightnessMedium, Value::Stop { index, count });
-    let stop = |words: &'static str| profiles(4).icons([]).stops(NAMES.map(|name| if name == LONG[0] { words } else { name }));
+    let stop = |words: &'static str| {
+        profiles(4)
+            .icons([])
+            .stops(NAMES.map(|name| if name == LONG[0] { words } else { name }))
+    };
     let column = [
         volume(),
         profiles(2),
@@ -238,11 +230,7 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
     stack(look, Space::S32)
         .push(states(look))
         .push(icons(look))
-        .push(shelf(
-            look,
-            "A symbol per stop",
-            [0, 2, 4].map(profiles).into(),
-        ))
+        .push(shelf(look, "A symbol per stop", [0, 2, 4].map(profiles).into()))
         .push(shelf(
             look,
             "A symbol by level",

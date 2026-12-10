@@ -31,6 +31,9 @@ K.Stack {
         K.Row {
             align: "centre"
             fixedHeight: Tokens.size.control_sm
+            // A Text button as the action hangs its padding past the row's end, so its label ends
+            // on the control's edge.
+            rightPadding: aside.item instanceof K.Button && !aside.item.boxed ? -aside.item.padding : 0
 
             K.Text {
                 text: root.label
@@ -42,6 +45,8 @@ K.Stack {
             }
 
             Loader {
+                id: aside
+
                 active: root.action !== null
                 visible: root.action !== null
                 sourceComponent: root.action

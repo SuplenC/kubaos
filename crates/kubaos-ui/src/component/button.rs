@@ -513,6 +513,12 @@ impl<'a, M: Clone + 'a> Button<'a, M> {
         Button { colour, ..self }
     }
 
+    /// How far it hangs past the edge of what it sits at, for its label to be on that edge: a Text
+    /// button's own padding, nothing for one with a box.
+    pub(crate) fn hang(&self) -> Option<Space> {
+        (self.kind == Kind::Text).then(|| text_padding(self.size))
+    }
+
     #[must_use]
     pub fn size(self, size: ButtonSize) -> Self {
         Button { size, ..self }

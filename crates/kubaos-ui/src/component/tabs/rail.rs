@@ -408,11 +408,7 @@ impl<M> Widget<M, Theme, Renderer> for Rail<'_, M> {
             let core = color::derived(c, tokens::PRIMARY_CORE);
             let hot = color::recipe(c, look.mode, &tokens::PRIMARY_FLASH);
             let colour = color::mix(color::mix(glass, core, signs), hot, flash);
-            solid(
-                renderer,
-                stretch,
-                color::alpha(colour, if dark { dimmed } else { 1.0 }),
-            );
+            solid(renderer, stretch, color::alpha(colour, if dark { dimmed } else { 1.0 }));
         });
     }
 
