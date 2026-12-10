@@ -167,12 +167,21 @@ fn a_core_is_bound_to_its_tone_not_fixed() {
 }
 
 #[test]
-fn a_state_model_recipe_is_not_built_into_the_singleton_yet() {
+fn a_state_model_recipe_is_bound_to_the_live_roles() {
     let singleton = render(&QmlTokens);
 
     assert!(
-        !singleton.contains("primary_unlit"),
-        "an OKLCH recipe is neither a formula nor a fixed value"
+        singleton.contains("readonly property color primary_unlit: tokens.lift(tokens.color.primary, -1, 0.6, 0, 1.2)")
     );
+    assert!(singleton.contains(
+        "readonly property color primary_glass: tokens.mode === \"light\" ? tokens.color.primary : tokens.color.primary_unlit"
+    ));
     assert!(singleton.contains("function towardBlack(c: color, t: real): color {"));
+}
+
+#[test]
+fn a_recipe_that_fits_text_is_not_built_into_the_singleton_yet() {
+    let singleton = render(&QmlTokens);
+
+    assert!(!singleton.contains("primary_rest"));
 }
