@@ -17,6 +17,7 @@ use crate::tokens::Base;
 use crate::tokens::Darkened;
 use crate::tokens::Derived;
 use crate::tokens::Mode;
+use crate::tokens::Over;
 use crate::tokens::Palette;
 use crate::tokens::Recipe;
 use crate::tokens::Rgb;
@@ -66,32 +67,51 @@ fn step(colors: &Colors, mode: Mode, recipe: &Recipe) -> [u8; 3] {
         lighter,
         darker,
         chroma,
+        over,
+        text_on,
+        minimum,
     } = match mode {
         Mode::Dark => recipe.dark,
         Mode::Light => recipe.light,
     };
-    let mut rgb = match base {
-        Base::Role(role) => bytes(role.of(colors)),
-        Base::Derived(role) => bytes(derived(colors, role)),
-        Base::Darkened(role) => bytes(darkened(colors, role)),
-        Base::Recipe(inner) => step(colors, mode, inner),
-    };
+    let mut rgb = base_bytes(colors, mode, base);
     if white > 0.0 {
         rgb = rgb.map(|c| byte(f32::from(c) + (255.0 - f32::from(c)) * white));
     }
     if black > 0.0 {
         rgb = rgb.map(|c| byte(f32::from(c) * (1.0 - black)));
     }
-    if !oklch {
-        return rgb;
+    if oklch {
+        let mut lch = oklch::Oklch::of(rgb);
+        if let Some(at) = at_lightness {
+            lch.l = f64::from(at);
+        }
+        lch.l = lch.l * f64::from(lightness) + f64::from(lighter) - f64::from(darker);
+        lch.c *= f64::from(chroma);
+        rgb = lch.to_rgb();
     }
-    let mut lch = oklch::Oklch::of(rgb);
-    if let Some(at) = at_lightness {
-        lch.l = f64::from(at);
+    if let Some(Over { under, opacity }) = over {
+        let under = base_bytes(colors, mode, under);
+        rgb = [0, 1, 2].map(|i| {
+            let (top, bottom) = (f32::from(rgb[i]), f32::from(under[i]));
+            byte(bottom + (top - bottom) * opacity)
+        });
     }
-    lch.l = lch.l * f64::from(lightness) + f64::from(lighter) - f64::from(darker);
-    lch.c *= f64::from(chroma);
-    lch.to_rgb()
+    if !text_on.is_empty() {
+        let backgrounds: Vec<[u8; 3]> = text_on.iter().map(|&bg| base_bytes(colors, mode, bg)).collect();
+        rgb = oklch::fit_text(rgb, &backgrounds, minimum);
+    }
+    rgb
+}
+
+/// The 8-bit channels a recipe starts from, or reads a tint's ground or a text's background from.
+fn base_bytes(colors: &Colors, mode: Mode, base: Base) -> [u8; 3] {
+    match base {
+        Base::Role(role) => bytes(role.of(colors)),
+        Base::Derived(role) => bytes(derived(colors, role)),
+        Base::Darkened(role) => bytes(darkened(colors, role)),
+        Base::Recipe(inner) => step(colors, mode, inner),
+    }
 }
 
 /// The darkened role `role` in `colors`: its tone there taken `role.black` of the way to black,
