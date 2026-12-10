@@ -30,15 +30,20 @@
 use std::fmt;
 
 use iced::Element;
+use iced::widget;
 
 use crate::component::field::labelled;
 use crate::component::keycap::keycap;
+use crate::component::menu::Under;
 use crate::component::menu::popover;
+use crate::elevation::Snapshot;
 use crate::layout::Extent;
+use crate::layout::Inset;
 use crate::look::Look;
 use crate::probe;
 use crate::probe::Fixed;
 use crate::tokens::Size;
+use crate::tokens::Space;
 
 /// A prompt asking for `label`, built up then drawn with [`Prompt::view`].
 pub struct Prompt<'a, M> {
@@ -46,6 +51,7 @@ pub struct Prompt<'a, M> {
     field: Element<'a, M>,
     note: Option<Element<'a, M>>,
     in_menu: bool,
+    under: Under<'a>,
 }
 
 impl<M> fmt::Debug for Prompt<'_, M> {
@@ -66,6 +72,7 @@ pub fn prompt<'a, M>(label: &'a str, field: impl Into<Element<'a, M>>) -> Prompt
         field: field.into(),
         note: None,
         in_menu: false,
+        under: Under::Compositor,
     }
 }
 
@@ -86,6 +93,16 @@ impl<'a, M: 'a> Prompt<'a, M> {
         Prompt { in_menu: true, ..self }
     }
 
+    /// Floating over the app's own content, as `snapshot` caught it
+    /// ([`crate::component::menu::GlassPopover::over_window`]).
+    #[must_use]
+    pub fn over_window(self, snapshot: Option<&'a Snapshot>) -> Self {
+        Prompt {
+            under: Under::Window(snapshot),
+            ..self
+        }
+    }
+
     pub fn view(self, look: &Look) -> Element<'a, M> {
         let asked = labelled(look, self.label, Some(keycap(look, "Enter")), self.field, self.note);
         let fixed = Fixed {
@@ -93,10 +110,19 @@ impl<'a, M: 'a> Prompt<'a, M> {
             ..Fixed::NONE
         };
         if self.in_menu {
-            probe::component("Prompt", ["menu", "", ""], fixed, asked)
+            probe::component(
+                "Prompt",
+                ["menu", "", ""],
+                fixed,
+                widget::container(asked).padding(Inset::all(Space::S8).padding()),
+            )
         } else {
-            let card = popover(look, Extent::Fixed(Size::Menu), asked);
-            probe::component("Prompt", ["", "", ""], fixed, card)
+            let card = popover(Extent::Fixed(Size::Menu), asked);
+            let card = match self.under {
+                Under::Window(snapshot) => card.over_window(snapshot),
+                Under::Compositor => card,
+            };
+            probe::component("Prompt", ["", "", ""], fixed, card.surface(look))
         }
     }
 }

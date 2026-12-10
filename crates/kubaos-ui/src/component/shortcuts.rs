@@ -34,6 +34,8 @@ use iced::advanced::widget::Tree;
 use iced::advanced::widget::tree;
 use iced::widget;
 
+use crate::component::anchored::Card;
+use crate::component::anchored::Stand;
 use crate::component::button::ButtonSize;
 use crate::component::button::Kind;
 use crate::component::button::icon_button;
@@ -293,7 +295,7 @@ impl<'a, M: Clone + 'a> ShortcutsButton<'a, M> {
             .view(look);
         Element::new(Anchor {
             button,
-            tip: key_tooltip(look, "Shortcuts", "?"),
+            tip: key_tooltip("Shortcuts", "?").view(look),
             popover: self.shortcuts.view(look),
             open: self.open,
             focused: self.focused,
@@ -434,99 +436,17 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Anchor<'_, M> {
             None
         };
         let floating = floating.map(|(content, tree, on_outside)| {
-            overlay::Element::new(Box::new(Above {
+            overlay::Element::new(Box::new(Card {
                 content,
                 tree,
                 anchor,
+                stand: Stand::START,
                 scale: self.scale,
                 on_outside,
             }))
         });
         let all: Vec<_> = inner.into_iter().chain(floating).collect();
         (!all.is_empty()).then(|| overlay::Group::with_children(all).overlay())
-    }
-}
-
-/// A card floating 8 above its anchor from its start, or below where there is no room above, on
-/// whole device pixels and held inside the window.
-struct Above<'a, 'b, M> {
-    content: &'b mut Element<'a, M>,
-    tree: &'b mut Tree,
-    /// The anchor's bounds on the window.
-    anchor: Rectangle,
-    scale: Scale,
-    /// Asked for on a press outside the card and its anchor: a popover's close.
-    on_outside: Option<M>,
-}
-
-impl<M: Clone> overlay::Overlay<M, Theme, Renderer> for Above<'_, '_, M> {
-    fn layout(&mut self, renderer: &Renderer, bounds: IcedSize) -> layout::Node {
-        let node =
-            self.content
-                .as_widget_mut()
-                .layout(self.tree, renderer, &layout::Limits::new(IcedSize::ZERO, bounds));
-        let size = node.size();
-        let size = IcedSize::new(self.scale.snap_up(size.width), self.scale.snap_up(size.height));
-        let apart = f32::from(Space::S8.px());
-        let above = self.anchor.y - apart - size.height;
-        let below = self.anchor.y + self.anchor.height + apart;
-        let x = self
-            .scale
-            .snap(self.anchor.x)
-            .clamp(0.0, (bounds.width - size.width).max(0.0));
-        let y = self.scale.snap(if above < 0.0 { below } else { above }).max(0.0);
-        layout::Node::with_children(size, vec![node]).move_to(Point::new(x, y))
-    }
-
-    fn update(
-        &mut self,
-        event: &Event,
-        layout: Layout<'_>,
-        cursor: mouse::Cursor,
-        renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
-        shell: &mut Shell<'_, M>,
-    ) {
-        if let Some(on_outside) = &self.on_outside
-            && let Event::Mouse(mouse::Event::ButtonPressed(_)) = event
-            && !cursor.is_over(layout.bounds())
-            && !cursor.is_over(self.anchor)
-        {
-            shell.publish(on_outside.clone());
-        }
-        if let Some(card) = layout.children().next() {
-            self.content.as_widget_mut().update(
-                self.tree,
-                event,
-                card,
-                cursor,
-                renderer,
-                clipboard,
-                shell,
-                &Rectangle::with_size(IcedSize::INFINITE),
-            );
-        }
-    }
-
-    fn draw(
-        &self,
-        renderer: &mut Renderer,
-        theme: &Theme,
-        style: &renderer::Style,
-        layout: Layout<'_>,
-        cursor: mouse::Cursor,
-    ) {
-        if let Some(card) = layout.children().next() {
-            self.content.as_widget().draw(
-                self.tree,
-                renderer,
-                theme,
-                style,
-                card,
-                cursor,
-                &Rectangle::with_size(IcedSize::INFINITE),
-            );
-        }
     }
 }
 

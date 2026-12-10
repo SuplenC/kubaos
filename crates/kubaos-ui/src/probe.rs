@@ -304,6 +304,11 @@ struct Collected {
 struct Scope {
     parent: usize,
     last: Last,
+    /// How far what it holds is scrolled: iced reports a scrollable's content where it is laid
+    /// out, not where it is drawn.
+    scrolled: Vector,
+    /// How far the scrollable just reported has scrolled its content.
+    scrolls: Vector,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -328,6 +333,8 @@ impl Default for Collect {
             scopes: vec![Scope {
                 parent: 0,
                 last: Last::None,
+                scrolled: Vector::ZERO,
+                scrolls: Vector::ZERO,
             }],
         }
     }
@@ -393,6 +400,8 @@ impl Collect {
     /// probe with the probe's own bounds is the wrapped widget itself.
     fn report(&mut self, role: Role, bounds: Rectangle, probe: bool) {
         let scope = *self.scope();
+        let bounds = bounds - scope.scrolled;
+        self.scope().scrolls = Vector::ZERO;
         let parent = &mut self.nodes[scope.parent];
         let is_content = parent.probe && !parent.folded && parent.children.is_empty() && parent.bounds == bounds;
         if is_content && !probe {
@@ -431,6 +440,8 @@ impl Operation for Collect {
         self.scopes.push(Scope {
             parent,
             last: Last::None,
+            scrolled: scope.scrolled + scope.scrolls,
+            scrolls: Vector::ZERO,
         });
         operate(self);
         self.scopes.pop();
@@ -445,10 +456,11 @@ impl Operation for Collect {
         _id: Option<&Id>,
         bounds: Rectangle,
         _content_bounds: Rectangle,
-        _translation: Vector,
+        translation: Vector,
         _state: &mut dyn Scrollable,
     ) {
         self.report(Role::Scroll { reach: None }, bounds, false);
+        self.scope().scrolls = translation;
     }
 
     fn text(&mut self, _id: Option<&Id>, bounds: Rectangle, text: &str) {

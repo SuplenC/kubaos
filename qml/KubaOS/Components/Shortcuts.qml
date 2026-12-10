@@ -34,7 +34,6 @@ Item {
 
         width: implicitWidth
         height: implicitHeight
-        glass: true
         behind: root.behind
         fixedWidth: Tokens.size.panel
         room: Tokens.size.panel

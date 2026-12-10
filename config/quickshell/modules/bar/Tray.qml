@@ -55,6 +55,7 @@ K.Pill {
                 }
             ] : []), ...(opener.children?.values ?? []).map(entry => ({
                     text: entry.text,
+                    submenu: entry.hasChildren,
                     checkable: entry.buttonType !== QsMenuButtonType.None,
                     checked: entry.checkState === Qt.Checked,
                     enabled: entry.enabled,
@@ -127,6 +128,8 @@ K.Pill {
 
         parent: root.window ? root.window.contentItem : root
         floating: true
+        overDesktop: true
+        menu: true
         fixedWidth: K.Tokens.size.menu
         // Under the icon. The menu's own room keeps it above the window's foot; this keeps it inside
         // a window too short for even that.
@@ -134,14 +137,22 @@ K.Pill {
         // Nothing until the app's first entries arrive, so no bare surface shows while they load. A
         // submenu shows at once with its way back, so the menu, and the keyboard on it, never hide
         // between levels.
-        visible: root.menuItem !== null && Panels.current === "traymenu" && (root.trail.length > 0 || (opener.children?.values.length ?? 0) > 0)
+        shown: root.menuItem !== null && Panels.current === "traymenu" && (root.trail.length > 0 || (opener.children?.values.length ?? 0) > 0)
+
+        // Kept as they were while the menu fades out.
+        Binding {
+            target: menu
+            property: "entries"
+            value: root.entries
+            when: popover.shown
+            restoreMode: Binding.RestoreNone
+        }
 
         K.Menu {
             id: menu
 
             // No lower than the window's foot, less the popover's padding; a longer menu scrolls.
-            maxHeight: (root.window?.height ?? Infinity) - root.anchorY - K.Tokens.space.s8 - K.Tokens.space.s12 * 2
-            entries: root.entries
+            maxHeight: (root.window?.height ?? Infinity) - root.anchorY - K.Tokens.space.s8 - K.Tokens.space.s4 * 2
             onActivated: index => {
                 if (index < root.lead) {
                     root.back();

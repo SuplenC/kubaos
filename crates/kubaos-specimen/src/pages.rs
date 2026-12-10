@@ -10,7 +10,7 @@
 //! - The bar above them: [`crate::specimen`].
 
 mod colour;
-mod components;
+pub mod components;
 pub mod icons;
 mod motion;
 mod space;

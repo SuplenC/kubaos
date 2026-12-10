@@ -14,8 +14,11 @@ Item {
 
     // The key, as it is written on the keyboard: `Esc`, `K`, `↵`.
     property string key
+    // On a menu's lit item, its key and its edge in the accent.
+    property bool lit: false
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
+    readonly property color edge: root.lit ? Tokens.color.primary : Tokens.color.outline_variant
     readonly property var probe: ({
             role: "component",
             name: "Keycap",
@@ -34,7 +37,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Tokens.radius.small
-        color: Tokens.color.outline_variant
+        color: root.edge
     }
 
     Rectangle {
@@ -43,7 +46,7 @@ Item {
         radius: Tokens.radius.small
         color: Tokens.color.surface_container_highest
         border.width: K.Look.hairline(root.dpr)
-        border.color: Tokens.color.outline_variant
+        border.color: root.edge
     }
 
     // The key and the 4 either side of it, centred: the box iced's padded row is, which the
@@ -68,7 +71,7 @@ Item {
             x: Tokens.space.s4
             text: root.key
             style: Tokens.type.keycap
-            color: Tokens.color.on_surface_variant
+            color: root.lit ? Tokens.color.primary : Tokens.color.on_surface_variant
         }
     }
 }
