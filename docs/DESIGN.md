@@ -374,7 +374,9 @@ Each component reports its shared name, its variant (the words below that apply,
 | `Hint` | none | height | row |
 | `Chip` | kind `Neutral`, `Selected`, `Accent`, `Cold`, `Warning`, `Filled`; `icon` or `icon-only`; `removable` | height | control |
 | `IconTile` | size `Sm`, `Md`, `Lg`; `initials` | both | control |
-| `Badge` | `count` or `dot`; `accent` | height | full |
+| `Badge` | `count` or `dot`; `accent`, or a dot's meaning `success`, `warning`, `sharing`, `microphone`, `recording` | height | full |
+| `BadgedIcon` | `count` or `dot`; size `16`, `20`, `24` | height | none |
+| `Figure` | its text's style | height | none |
 | `Skeleton` | `line`, `circle` or `block` | none | small, full, or the caller's |
 | `ListRow` | `one-line` or `two-line`; `icon` or `tile` | height | row, nested 8 in a content box |
 | `Field` | size `Md`, `Sm`; `icon` | height | control |

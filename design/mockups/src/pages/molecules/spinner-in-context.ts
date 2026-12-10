@@ -91,7 +91,7 @@ export default page<"loading" | "rest" | "error">({
   slug: "spinner-in-context",
   title: "Spinner in context",
   lede: "The spinner where work can't tell how far it is: in a button's place, leading a row, under a field, for a page.",
-  code: { rust: "progress::spinner", qml: "Spinner", unbuilt: "steady arc: not built yet" },
+  code: { rust: "progress::spinner", qml: "Spinner" },
   stage: { live: () => stack("s32", "start", inPlace(true), installSteps(), pageLoading()), hint: "nothing to press: it turns while work runs", daylight: true },
   variants: [
     { name: "In a button's place", for: "a pressed button's place, with its words", sample: () => stack("s16", "start", inPlace(false), inPlace(true)) },
