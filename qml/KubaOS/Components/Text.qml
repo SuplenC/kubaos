@@ -147,6 +147,7 @@ Item {
     }
 
     Text {
+        y: K.Advances.drop(root.style, root.dpr)
         width: root.width
         height: root.height
         text: root.lit ? root.markup : root.lines.map(line => line.text).join("\n")
