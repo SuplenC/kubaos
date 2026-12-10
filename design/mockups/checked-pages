@@ -18,6 +18,7 @@ hint
 icon
 icon-button
 icon-tile
+keycap
 marquee
 motion
 notification-card
@@ -27,6 +28,7 @@ popover
 popup-stack
 radio
 ring
+shortcuts
 skeleton
 spinner
 spinner-in-context
