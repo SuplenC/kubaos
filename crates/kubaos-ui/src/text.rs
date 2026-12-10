@@ -50,6 +50,7 @@ use crate::tokens::Weight;
 
 pub(crate) mod ink;
 mod markup;
+pub(crate) mod tabular;
 
 pub(crate) use markup::MarkupState;
 pub use markup::markup;
