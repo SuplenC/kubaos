@@ -124,13 +124,12 @@ fn wallpaper_set_header<'a>(app: &'a App, s: usize, set: &'a kubaos_core::probe:
     widget::container(
         row(look, Space::S12)
             .center()
-            .push(checkbox(
-                look,
-                set_name(&set.id),
-                tick,
-                Some(Message::Click(f)),
-                app.is_focused(f),
-            ))
+            .push(
+                checkbox(set_name(&set.id), tick)
+                    .on_press(Message::Click(f))
+                    .focused(app.is_focused(f))
+                    .view(look),
+            )
             .push(chip(kind, count).view(look)),
     )
     .id(wallpaper_item(f).unwrap_or_default())
