@@ -236,11 +236,11 @@ impl<M> Widget<M, Theme, Renderer> for Badged<'_, M> {
         let Some(badge) = self.badge.as_mut().and_then(|badge| lay(badge, layout::Limits::NONE)) else {
             return layout::Node::with_children(IcedSize::new(side, side), vec![symbol]);
         };
-        let size = badge.size();
-        let overhang = self.scale.snap_up(size.width / 2.0);
+        let hung = badge.size();
+        let overhang = self.scale.snap_up(hung.width / 2.0);
         let at = Point::new(
-            self.scale.snap(overhang + side - size.width / 2.0),
-            self.scale.snap(-size.height / 2.0),
+            self.scale.snap(overhang + side - hung.width / 2.0),
+            self.scale.snap(-hung.height / 2.0),
         );
         layout::Node::with_children(
             IcedSize::new(side + overhang * 2.0, side),
