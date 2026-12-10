@@ -380,7 +380,8 @@ Each component reports its shared name, its variant (the words below that apply,
 | `Field` | size `Md`, `Sm`; `icon` | height | control |
 | `Select` | size `Md`, `Sm`; `icon`, `two-line` | height | control |
 | `Popover` | none | none, holds content | control |
-| `Tooltip` | none | width | control, its popover's |
+| `Tooltip` | `key` | none | control, its popover's |
+| `Shortcuts` | none | width | control, its popover's |
 | `Menu` | none | none | none |
 | `MenuItem` | `icon`, `check`, `danger`, `two-line` | height | row, nested 4 in a popover |
 | `Prompt` | `menu` | width | surface, its popover's; none in a menu |
@@ -394,6 +395,7 @@ Each component reports its shared name, its variant (the words below that apply,
 | `Radio` | none | height | full |
 | `ProgressBar` | `danger` | height | full |
 | `Keycap` | none | height | small |
+| `KeyPrompt` | none | height | control |
 | `RollingNumber` | none | height | none |
 | `Tabs` | none | height | control |
 | `Tile` | `detail` | height | control |
