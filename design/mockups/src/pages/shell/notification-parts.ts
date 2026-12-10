@@ -516,7 +516,7 @@ export function popupStackOnScreen(options: PopupStackOptions = {}): HTMLElement
       each.open = options.open === index;
       inner.append(pop);
       if (animate) {
-        each.run = pop.animate([{ "--remaining": "1" }, { "--remaining": "0" }], { duration: POPUP_TIMEOUT, fill: "forwards" });
+        each.run = pop.runDown(POPUP_TIMEOUT);
         each.run.finished.then(() => leave(each, "up"), () => {});
       }
     }
