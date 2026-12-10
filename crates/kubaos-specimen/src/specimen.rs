@@ -25,6 +25,7 @@ use kubaos_ui::component::button::icon_button;
 use kubaos_ui::component::chip::ChipKind;
 use kubaos_ui::component::chip::chip;
 use kubaos_ui::component::keycap::key_hints;
+use kubaos_ui::elevation::Snapshot;
 use kubaos_ui::icon::Icon;
 use kubaos_ui::layout::Extent;
 use kubaos_ui::layout::Gap;
@@ -122,6 +123,13 @@ pub enum Message {
     Scaled(f32),
     Frame(std::time::Instant),
     Key(iced::keyboard::Event),
+    /// The page scrolled to this offset.
+    Scrolled(iced::Vector),
+    /// The window's snapshot for the glass over its own content, with the number it was asked
+    /// for under.
+    Behind(u64, Snapshot),
+    /// The window was resized.
+    Resized,
     /// A press on a sample: the components look enabled, and nothing happens.
     Sample,
 }
@@ -129,11 +137,21 @@ pub enum Message {
 /// The id of the specimen's whole content, which a screenshot measures.
 pub const ROOT: &str = "specimen-root";
 
-pub fn view(specimen: &Specimen) -> Element<'_, Message> {
+/// The id of the live specimen's scroll, which a new page starts at the top of.
+pub const SCROLL: &str = "specimen-scroll";
+
+/// The specimen, `behind` the snapshot of its window that the glass over the window's own content
+/// blurs, none until it is taken.
+pub fn view<'a>(specimen: &'a Specimen, behind: Option<&Snapshot>) -> Element<'a, Message> {
     let look = Look::new(specimen.mode, specimen.scale);
-    let content = pages::view(specimen, &look);
+    let content = pages::view(specimen, &look, behind);
     let body: Element<'_, Message> = if specimen.live {
         widget::scrollable(page(&look, content))
+            .id(SCROLL)
+            .on_scroll(|viewport| {
+                let offset = viewport.absolute_offset();
+                Message::Scrolled(iced::Vector::new(offset.x, offset.y))
+            })
             .height(Length::Fill)
             .style(move |_theme, status| scroller(&look, status))
             .into()
