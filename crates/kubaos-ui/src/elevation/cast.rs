@@ -319,10 +319,15 @@ fn make(width: Axis, height: Axis, corner: f32, layers: &[Layer; 2]) -> Cast {
 fn shade(width: Axis, height: Axis, corner: f32, layers: &[Layer; 2]) -> Vec<u8> {
     let size = (width.length as f32, height.length as f32);
     let fields = layers.map(|layer| Field::new(&layer, width, height, corner));
-    let mut rgba = Vec::with_capacity(width.total() as usize * height.total() as usize * 4);
-    for row in 0..height.total() {
+    let total = width.total() as usize;
+    // With no layer moved sideways, each row is the same both ways from its middle, so only its
+    // first half is worked out, which halves the time a picture takes.
+    let mirrored = layers.iter().all(|layer| layer.x == 0.0);
+    let worked = if mirrored { total.div_ceil(2) } else { total };
+    let mut rgba = vec![0; total * height.total() as usize * 4];
+    for (row, line) in (0..height.total()).zip(rgba.chunks_exact_mut(total * 4)) {
         let y = row as f32 - height.before as f32 + 0.5;
-        for column in 0..width.total() {
+        for (column, pixel) in (0..).zip(line.chunks_exact_mut(4).take(worked)) {
             let x = column as f32 - width.before as f32 + 0.5;
             let open = 1.0 - coverage((x, y), size, corner);
             let mut colour = [0.0_f32; 3];
@@ -339,7 +344,12 @@ fn shade(width: Axis, height: Axis, corner: f32, layers: &[Layer; 2]) -> Vec<u8>
                     }
                 }
             }
-            rgba.extend(colour.into_iter().chain([alpha]).map(byte));
+            let [red, green, blue] = colour;
+            pixel.copy_from_slice(&[red, green, blue, alpha].map(byte));
+        }
+        for column in worked..total {
+            let from = (total - 1 - column) * 4;
+            line.copy_within(from..from + 4, column * 4);
         }
     }
     rgba
@@ -348,6 +358,9 @@ fn shade(width: Axis, height: Axis, corner: f32, layers: &[Layer; 2]) -> Vec<u8>
 /// How much of the pixel centred at `x`, `y` a box `width` by `height` with corners `corner`
 /// covers, from its distance to the edge: the same antialiasing the renderers give its fill.
 fn coverage((x, y): (f32, f32), (width, height): (f32, f32), corner: f32) -> f32 {
+    if x < -1.0 || y < -1.0 || x > width + 1.0 || y > height + 1.0 {
+        return 0.0;
+    }
     let qx = (x - width / 2.0).abs() - (width / 2.0 - corner);
     let qy = (y - height / 2.0).abs() - (height / 2.0 - corner);
     let outside = qx.max(0.0).hypot(qy.max(0.0));
@@ -365,17 +378,21 @@ fn coverage((x, y): (f32, f32), (width, height): (f32, f32), corner: f32) -> f32
 /// corners' rows are whole or out of reach.
 ///
 /// Every factor that depends on the column alone or the row alone is worked out once, so a pixel
-/// near a corner costs one sum of products over the corners' rows: a step 4 tooltip's picture at
-/// 2 takes about 15 ms where an exponential a pixel and row took 500.
+/// near a corner costs one sum of products over the corners' rows, and a pixel out of the box's
+/// reach costs nothing: a step 4 tooltip's picture at 2 takes about 6 ms, where an exponential
+/// for each pixel and corner row took 500.
 struct Field {
-    /// Each column's share of the box's width, and whether the corners are out of its reach.
+    /// Each column's share of the box's width, whether the corners are out of its reach, and
+    /// whether the whole box is.
     across: Vec<f32>,
     clear_across: Vec<bool>,
-    /// Each row's share of the band between the corners, of the corners' own rows, and whether the
-    /// corners are out of its reach.
+    out_across: Vec<bool>,
+    /// Each row's share of the band between the corners, of the corners' own rows, whether the
+    /// corners are out of its reach, and whether the whole box is.
     band: Vec<f32>,
     corners: Vec<f32>,
     clear_down: Vec<bool>,
+    out_down: Vec<bool>,
     /// How many rows the corners are cut into.
     count: usize,
     /// Each column's share of each corner row's span, a column's `count` together.
@@ -397,7 +414,7 @@ impl Field {
             .map(|row| row as f32 - height.before as f32 + 0.5 - layer.y)
             .collect();
         let below = |edge: f32, y: f32| normal((edge - y) / sigma);
-        let step = (sigma / 4.0).clamp(0.25, 1.0);
+        let step = (sigma / 8.0).clamp(0.25, 4.0);
         #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
@@ -414,25 +431,58 @@ impl Field {
             .collect();
         let density = |distance: f32| (-(distance * distance) / (2.0 * sigma * sigma)).exp();
         let scale = step / (sigma * std::f32::consts::TAU.sqrt());
+        let clear_across: Vec<bool> = xs.iter().map(|x| *x >= r + reach && *x <= w - r - reach).collect();
+        let out_across: Vec<bool> = xs.iter().map(|x| *x < -reach || *x > w + reach).collect();
+        let clear_down: Vec<bool> = ys.iter().map(|y| *y >= r + reach && *y <= h - r - reach).collect();
+        let out_down: Vec<bool> = ys.iter().map(|y| *y < -reach || *y > h + reach).collect();
+        // The corners' rows are summed only where a pixel is near a corner both ways.
+        let summed_across: Vec<bool> = clear_across
+            .iter()
+            .zip(&out_across)
+            .map(|(clear, out)| !clear && !out)
+            .collect();
+        let summed_down: Vec<bool> = clear_down
+            .iter()
+            .zip(&out_down)
+            .map(|(clear, out)| !clear && !out)
+            .collect();
         Field {
             across: xs.iter().map(|x| between(*x, 0.0, w, sigma)).collect(),
-            clear_across: xs.iter().map(|x| *x >= r + reach && *x <= w - r - reach).collect(),
+            clear_across,
+            out_across,
+            clear_down,
+            out_down,
             band: ys.iter().map(|y| (below(h - r, *y) - below(r, *y)).max(0.0)).collect(),
             corners: ys
                 .iter()
                 .map(|y| below(r, *y) - below(0.0, *y) + below(h, *y) - below(h - r, *y))
                 .collect(),
-            clear_down: ys.iter().map(|y| *y >= r + reach && *y <= h - r - reach).collect(),
+
             count,
             spans: xs
                 .iter()
-                .flat_map(|x| rows.iter().map(move |(_, inset)| between(*x, *inset, w - inset, sigma)))
+                .zip(&summed_across)
+                .flat_map(|(x, summed)| {
+                    rows.iter().map(move |(_, inset)| {
+                        if *summed {
+                            between(*x, *inset, w - inset, sigma)
+                        } else {
+                            0.0
+                        }
+                    })
+                })
                 .collect(),
             weights: ys
                 .iter()
-                .flat_map(|y| {
-                    rows.iter()
-                        .map(move |(v, _)| (density(y - v) + density(y - (h - v))) * scale)
+                .zip(&summed_down)
+                .flat_map(|(y, summed)| {
+                    rows.iter().map(move |(v, _)| {
+                        if *summed {
+                            (density(y - v) + density(y - (h - v))) * scale
+                        } else {
+                            0.0
+                        }
+                    })
                 })
                 .collect(),
         }
@@ -440,6 +490,9 @@ impl Field {
 
     fn at(&self, column: u32, row: u32) -> f32 {
         let (column, row) = (column as usize, row as usize);
+        if self.out_across[column] || self.out_down[row] {
+            return 0.0;
+        }
         let across = self.across[column];
         let band = across * self.band[row];
         if self.clear_across[column] {
