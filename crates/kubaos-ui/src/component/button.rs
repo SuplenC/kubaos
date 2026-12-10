@@ -165,7 +165,101 @@ fn colours(look: &Look, kind: Kind, colour: ButtonColour) -> Colours {
         fill: c.primary,
         ink: c.on_primary,
     };
-    match (kind, colour) {
+    if let Some(worn) = worn(look, kind, colour) {
+        return worn;
+    }
+    match kind {
+        Kind::Filled => {
+            let fill = recipe(&tokens::PRIMARY_FILL);
+            let label = recipe(&tokens::ON_PRIMARY_FILL);
+            let line = recipe(&tokens::PRIMARY_FILL_LINE);
+            Colours {
+                fill: Some(Fill::steady(fill, recipe(&tokens::PRIMARY_FILL_PRESSED))),
+                ink: Ink {
+                    rest: label,
+                    lit: recipe(&tokens::ON_PRIMARY_FILL_LIT),
+                    lit_off: label,
+                },
+                line: Some((line, recipe(&tokens::PRIMARY_FILL_GLASS))),
+                tone: Tone::Accent,
+                hold: HoldFill { fill: line, ink: label },
+            }
+        }
+        Kind::Tonal => {
+            let label = recipe(&tokens::ON_SECONDARY_CONTAINER_REST);
+            Colours {
+                fill: Some(Fill::steady(
+                    c.secondary_container,
+                    recipe(&tokens::SECONDARY_CONTAINER_PRESSED),
+                )),
+                ink: Ink {
+                    rest: label,
+                    lit: c.on_secondary_container,
+                    lit_off: label,
+                },
+                line: None,
+                tone: Tone::Accent,
+                hold: accent_hold,
+            }
+        }
+        Kind::Text => {
+            let label = recipe(&tokens::PRIMARY_REST);
+            Colours {
+                fill: None,
+                ink: Ink {
+                    rest: label,
+                    lit: recipe(&tokens::PRIMARY_LIT),
+                    lit_off: label,
+                },
+                line: None,
+                tone: Tone::Accent,
+                hold: accent_hold,
+            }
+        }
+        Kind::Danger => burning(
+            look,
+            c.burn_error,
+            [
+                &tokens::BURN_ERROR_LIT,
+                &tokens::BURN_ERROR_PRESSED,
+                &tokens::BURN_ERROR_LINE,
+                &tokens::BURN_ERROR_GLASS,
+                &tokens::ON_BURN_ERROR,
+            ],
+            Tone::BurnError,
+        ),
+        Kind::Success => burning(
+            look,
+            c.burn_success,
+            [
+                &tokens::BURN_SUCCESS_LIT,
+                &tokens::BURN_SUCCESS_PRESSED,
+                &tokens::BURN_SUCCESS_LINE,
+                &tokens::BURN_SUCCESS_GLASS,
+                &tokens::ON_BURN_SUCCESS,
+            ],
+            Tone::BurnSuccess,
+        ),
+        Kind::Warning => burning(
+            look,
+            c.burn_warning,
+            [
+                &tokens::BURN_WARNING_LIT,
+                &tokens::BURN_WARNING_PRESSED,
+                &tokens::BURN_WARNING_LINE,
+                &tokens::BURN_WARNING_GLASS,
+                &tokens::ON_BURN_WARNING,
+            ],
+            Tone::BurnWarning,
+        ),
+    }
+}
+
+/// `kind`'s colours in `colour` when it isn't the accent and the kind has colours in it: Tonal and
+/// Text in the sharing violet, Text in the error's red.
+fn worn(look: &Look, kind: Kind, colour: ButtonColour) -> Option<Colours> {
+    let c = &look.colors;
+    let colours = match (kind, colour) {
         (Kind::Tonal, ButtonColour::Sharing) => Colours {
             fill: Some(Fill::steady(c.sharing_container, c.sharing_container_pressed)),
             ink: Ink {
@@ -208,90 +302,9 @@ fn colours(look: &Look, kind: Kind, colour: ButtonColour) -> Colours {
                 ink: c.on_error,
             },
         },
-        (Kind::Filled, _) => {
-            let fill = recipe(&tokens::PRIMARY_FILL);
-            let label = recipe(&tokens::ON_PRIMARY_FILL);
-            let line = recipe(&tokens::PRIMARY_FILL_LINE);
-            Colours {
-                fill: Some(Fill::steady(fill, recipe(&tokens::PRIMARY_FILL_PRESSED))),
-                ink: Ink {
-                    rest: label,
-                    lit: recipe(&tokens::ON_PRIMARY_FILL_LIT),
-                    lit_off: label,
-                },
-                line: Some((line, recipe(&tokens::PRIMARY_FILL_GLASS))),
-                tone: Tone::Accent,
-                hold: HoldFill { fill: line, ink: label },
-            }
-        }
-        (Kind::Tonal, _) => {
-            let label = recipe(&tokens::ON_SECONDARY_CONTAINER_REST);
-            Colours {
-                fill: Some(Fill::steady(
-                    c.secondary_container,
-                    recipe(&tokens::SECONDARY_CONTAINER_PRESSED),
-                )),
-                ink: Ink {
-                    rest: label,
-                    lit: c.on_secondary_container,
-                    lit_off: label,
-                },
-                line: None,
-                tone: Tone::Accent,
-                hold: accent_hold,
-            }
-        }
-        (Kind::Text, _) => {
-            let label = recipe(&tokens::PRIMARY_REST);
-            Colours {
-                fill: None,
-                ink: Ink {
-                    rest: label,
-                    lit: recipe(&tokens::PRIMARY_LIT),
-                    lit_off: label,
-                },
-                line: None,
-                tone: Tone::Accent,
-                hold: accent_hold,
-            }
-        }
-        (Kind::Danger, _) => burning(
-            look,
-            c.burn_error,
-            [
-                &tokens::BURN_ERROR_LIT,
-                &tokens::BURN_ERROR_PRESSED,
-                &tokens::BURN_ERROR_LINE,
-                &tokens::BURN_ERROR_GLASS,
-                &tokens::ON_BURN_ERROR,
-            ],
-            Tone::BurnError,
-        ),
-        (Kind::Success, _) => burning(
-            look,
-            c.burn_success,
-            [
-                &tokens::BURN_SUCCESS_LIT,
-                &tokens::BURN_SUCCESS_PRESSED,
-                &tokens::BURN_SUCCESS_LINE,
-                &tokens::BURN_SUCCESS_GLASS,
-                &tokens::ON_BURN_SUCCESS,
-            ],
-            Tone::BurnSuccess,
-        ),
-        (Kind::Warning, _) => burning(
-            look,
-            c.burn_warning,
-            [
-                &tokens::BURN_WARNING_LIT,
-                &tokens::BURN_WARNING_PRESSED,
-                &tokens::BURN_WARNING_LINE,
-                &tokens::BURN_WARNING_GLASS,
-                &tokens::ON_BURN_WARNING,
-            ],
-            Tone::BurnWarning,
-        ),
-    }
+        _ => return None,
+    };
+    Some(colours)
 }
 
 /// A burning kind's colours on its fixed `tone`, from its lit, pressed, line, glass and label
