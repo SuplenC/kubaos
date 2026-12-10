@@ -18,6 +18,7 @@ mod type_scale;
 
 use iced::Element;
 use kubaos_ui::Look;
+use kubaos_ui::elevation::Snapshot;
 use kubaos_ui::layout::header;
 use kubaos_ui::layout::stack;
 use kubaos_ui::tokens::Space;
@@ -26,7 +27,9 @@ use crate::specimen::Message;
 use crate::specimen::Page;
 use crate::specimen::Specimen;
 
-pub fn view<'a>(specimen: &Specimen, look: &Look) -> Element<'a, Message> {
+/// The page `specimen` shows; `behind`, a snapshot of the window, is what its glass over the
+/// window's own content blurs, none until it is taken.
+pub fn view<'a>(specimen: &Specimen, look: &Look, behind: Option<&Snapshot>) -> Element<'a, Message> {
     let (accent, lede) = match specimen.page {
         Page::Type => (
             "書体",
@@ -62,7 +65,7 @@ pub fn view<'a>(specimen: &Specimen, look: &Look) -> Element<'a, Message> {
     let body = match specimen.page {
         Page::Type => type_scale::view(look),
         Page::Colour => colour::view(look),
-        Page::Space => space::view(look),
+        Page::Space => space::view(look, behind),
         Page::Components => components::view(look),
         Page::Icons => icons::view(look),
         Page::Motion => motion::view(look, specimen.seconds, specimen.live),
