@@ -1,0 +1,25 @@
+# Raised, Sunken and Glass
+
+Part of the closed set of components: [DESIGN.md, "Components"](../../DESIGN.md#components) has the rules every component keeps, its variant words and the fixed measures the geometry check holds it to.
+
+The three edges a part is drawn with, one recipe each in both libraries, so every raised, set-in or glass part draws its edge, its fill and its shadow alike ([DESIGN.md, "Space and shape"](../../DESIGN.md#space-and-shape): "An edge is one of two recipes" and "Elevation is two planes and a ladder"). Their mockup page is the source of truth: Foundations, Elevation, in `design/mockups/`. The specimen's Elevation section draws its samples: each step of the ladder, a field's sunken edge and a shell card on the glass.
+
+## `Raised`
+
+Rust `elevation::raised` with `elevation::Raised`; QML `Raised`, a background laid under its part.
+
+A part raised on the ladder to a step, 1 to 4 (`elevation::Step`; QML's `step`). It takes the container role it is given by day and the one `elevation.lighter_at_night` above it at night (`Raised::fill`; QML's `Look.lifted()`), and casts its step's two layers of `shadow`: contact, `elevation.contact` (4 blur at every step), and ambient, `elevation.ambient` (4 down and 16 blur per step), at their night or day opacity. Its rim is a hairline inside its edge in the colour of its words, at `elevation.rim` at night and `elevation.light_rim` by day. A toast's inverse fill is `Raised::inverse` (QML's `inverse`): `on_surface` in both modes, its rim in `surface`. Step 0 is the plain surface and draws nothing of its own.
+
+## `Sunken`
+
+Rust `elevation::Sunken`, a `Border` at the part's corner; QML `Look.sunken()`, the line's colour.
+
+One hairline inside the edge of a part set into its surface or lying flat on it, a tone at a strength: `SOFT` (QML `"soft"`), `outline_variant` at `opacity.outline_soft`, for a well, a scroll panel and a card; `INPUT` (`"input"`), `outline` at full, for a field and a shut select; `LOCKED` (`"locked"`), `outline` at `opacity.locked`, for a read-only field.
+
+## `Glass`
+
+Rust `elevation::glass`, a builder round the part's content; QML `Glass`, laid under its part.
+
+The shell's material: `surface` at the glass setting (`opacity.glass` at night, `glass_day` by day, never under `glass_floor` / `glass_floor_day`), a highlight inside its top edge at night (`on_surface` at `opacity.glass_highlight`, one device pixel), a ring inside its edge (`on_surface` at `opacity.glass_ring` at night, the soft hairline by day) and two shadows, `shadow.glass` and `shadow.glass_contact`, which the fill doesn't hide. A flush glass (`flush`), the bar's band, keeps its shadows alone. The setting is the user's (`setting`, kept between the floor and full).
+
+Behind it is what the toolkit can see blurred by `size.glass_blur` and saturated by `scale.glass_saturate`. QML blurs the item it is given as `behind`, inside its own window. iced blurs a picture it is given, `Backdrop::cover`, once, when it is set: the wallpaper under Kōbō's panel. Over anything else, a window or a layer of the shell, the backdrop is the compositor's blur.
