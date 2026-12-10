@@ -79,6 +79,47 @@ QtObject {
         return true;
     }
 
+    // The container roles from the darkest up, which a raised part climbs at night.
+    readonly property var containers: ["surface_container_lowest", "surface_container_low", "surface_container", "surface_container_high", "surface_container_highest"]
+
+    // A raised part's fill, by its role's name in `Tokens.color`: `day` by day, and at night the
+    // container role `elevation.lighter_at_night` above it, the highest at most. A role that isn't
+    // a container keeps itself. `kubaos-ui`'s `Raised::fill`.
+    function lifted(day: string): string {
+        const at = look.containers.indexOf(day);
+        if (at < 0 || Tokens.mode === "light")
+            return day;
+        return look.containers[Math.min(at + Tokens.elevation.lighter_at_night, look.containers.length - 1)];
+    }
+
+    // A raised part's rim: `ink`, the colour of its words, at `elevation.rim`.
+    function rim(ink: color): color {
+        return look.alpha(ink, Tokens.elevation.rim);
+    }
+
+    // The hairline inside a sunken part's edge: "soft", the soft outline of a well, a scroll panel or
+    // a card; "input", `outline` at full, for what takes input; "locked", a read-only field's.
+    // `kubaos-ui`'s `Sunken`.
+    function sunken(kind: string): color {
+        switch (kind) {
+        case "input":
+            return Tokens.color.outline;
+        case "locked":
+            return look.alpha(Tokens.color.outline, Tokens.opacity.locked);
+        default:
+            return look.alpha(Tokens.color.outline_variant, Tokens.opacity.outline_soft);
+        }
+    }
+
+    // The share of `surface` the glass is drawn at: `setting`, or under 0 the mode's own
+    // (`opacity.glass` by night, `glass_day` by day), held to the mode's floor and to 1.
+    function glassAlpha(setting: real): real {
+        const day = Tokens.mode === "light";
+        const floor = day ? Tokens.opacity.glass_floor_day : Tokens.opacity.glass_floor;
+        const unset = day ? Tokens.opacity.glass_day : Tokens.opacity.glass;
+        return Math.min(Math.max(setting < 0 ? unset : setting, floor), 1);
+    }
+
     // `v` logical pixels moved to the nearest device pixel at `dpr`.
     function snap(v: real, dpr: real): real {
         return Math.round(v * dpr) / dpr;
