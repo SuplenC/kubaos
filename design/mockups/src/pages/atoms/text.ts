@@ -6,6 +6,7 @@ import { button } from "../../lib/button.ts";
 import { shown, type Words } from "../../lib/content.ts";
 import { icon } from "../../lib/icon.ts";
 import { row, stack, within } from "../../lib/layout.ts";
+import { declare } from "../../lib/probe.ts";
 import { clamped, marked, STYLE_WORDS, styles, text, wrapped } from "../../lib/text.ts";
 import { words } from "../../lib/tokens.ts";
 import { powerMoves } from "../../site/moves.ts";
@@ -19,7 +20,12 @@ const BODY: Words = {
 
 /** A row's title in a room `size.menu` wide: one line, ending in an ellipsis where it doesn't fit. */
 function rowTitle(words = shown(TITLE)): HTMLElement {
-  return within("var(--size-menu)", clamped(words, "body_strong"));
+  return within("var(--size-menu)", title(words));
+}
+
+/** A row's title: a name that varies (a disk's, a network's), cut with an ellipsis where it doesn't fit. */
+function title(words: string): HTMLElement {
+  return declare(clamped(words, "body_strong"), { variable: true });
 }
 
 /** Running text in the reading column, breaking between words. */
@@ -140,7 +146,7 @@ export default page({
     ],
     reflow: {
       note: "Running text breaks between words up to `size.column`; a row's title ends in an ellipsis instead.",
-      sample: () => within("min(100%, var(--size-column))", wrapped(BODY.long, "body"), clamped(TITLE.long, "body_strong")),
+      sample: () => within("min(100%, var(--size-column))", wrapped(BODY.long, "body"), title(TITLE.long)),
     },
   },
 });
