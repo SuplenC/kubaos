@@ -32,7 +32,11 @@ use iced::widget::canvas::Path;
 use iced::widget::canvas::Stroke;
 
 use crate::color;
+use crate::focus::ContentGlow;
+use crate::focus::Tone;
+use crate::focus::stroke_glow;
 use crate::look::Look;
+use crate::tokens::Mode;
 use crate::look::radius;
 use crate::motion::Tween;
 use crate::probe;
@@ -41,6 +45,7 @@ use crate::probe::Axis;
 use crate::probe::Fixed;
 use crate::probe::Tag;
 use crate::scale::Scale;
+use crate::tokens;
 use crate::tokens::Duration;
 use crate::tokens::Easing;
 use crate::tokens::IconSize;
@@ -227,14 +232,26 @@ impl<M> Widget<M, Theme, Renderer> for Bar {
     }
 }
 
-/// A spinner `size` across, `seconds` into its turn: an arc that turns and breathes over a faint
-/// full ring, so its shortest arc still reads as a spinner.
-pub fn spinner<'a, M: 'a>(look: &Look, size: IconSize, seconds: f32, color: Color) -> Element<'a, M> {
+/// A spinner `size` across, `seconds` into its turn, in `tone`: a lit stretch of neon running round
+/// an unlit ring. The ring is the tone at [`Opacity::SpinnerTrack`]; the arc,
+/// [`tokens::SPINNER_ARC`] of the ring with round ends, is the tone's core at night with the content
+/// glow round it, and the tone by day with none, as any lit line. It turns once every
+/// [`tokens::SPINNER_TURN`] at one length, never breathing, and keeps turning with reduced motion:
+/// a spinner standing still reads as a hang.
+pub fn spinner<'a, M: 'a>(look: &Look, size: IconSize, seconds: f32, tone: Tone) -> Element<'a, M> {
     let variant = [size_name(size), "", ""];
     let px = f32::from(size.px());
+    let night = look.mode == Mode::Dark;
     let view: Element<'a, M> = canvas(Spinner {
-        seconds,
-        color,
+        turns: seconds * 1000.0 / f32::from(tokens::SPINNER_TURN),
+        ring: color::alpha(tone.tube(look), Opacity::SpinnerTrack.value()),
+        arc: if night { tone.core(look) } else { tone.tube(look) },
+        glow: if night {
+            stroke_glow(look.scale, ContentGlow::Content)
+        } else {
+            Vec::new()
+        },
+        tube: tone.tube(look),
         width: look.scale.thin(),
     })
     .width(px)
@@ -244,8 +261,14 @@ pub fn spinner<'a, M: 'a>(look: &Look, size: IconSize, seconds: f32, color: Colo
 }
 
 struct Spinner {
-    seconds: f32,
-    color: Color,
+    /// How many turns the arc has run.
+    turns: f32,
+    ring: Color,
+    arc: Color,
+    /// The glow round the arc, as bands out from its stroke: each one's reach and opacity.
+    glow: Vec<(f32, f32)>,
+    /// The glow's colour.
+    tube: Color,
     width: f32,
 }
 
@@ -265,27 +288,31 @@ impl<M> canvas::Program<M> for Spinner {
         let centre = Point::new(bounds.width / 2.0, bounds.height / 2.0);
         frame.stroke(
             &Path::circle(centre, r),
-            Stroke::default()
-                .with_width(self.width)
-                .with_color(color::alpha(self.color, Opacity::SpinnerTrack.value())),
+            Stroke::default().with_width(self.width).with_color(self.ring),
         );
-        // Material's spinner: 0.8 turns a second, the arc breathing between a quarter and 0.85 of
-        // a half turn.
-        let turn = self.seconds * 2.0 * PI * 0.8;
-        let sweep = PI * (0.45 + 0.6 * (0.5 + 0.5 * (self.seconds * PI * 1.2).sin()));
+        let start = self.turns.fract() * 2.0 * PI;
         let arc = Path::new(|b| {
             b.arc(canvas::path::Arc {
                 center: centre,
                 radius: r,
-                start_angle: Radians(turn),
-                end_angle: Radians(turn + sweep),
+                start_angle: Radians(start),
+                end_angle: Radians(start + tokens::SPINNER_ARC * 2.0 * PI),
             });
         });
+        for &(reach, opacity) in &self.glow {
+            frame.stroke(
+                &arc,
+                Stroke::default()
+                    .with_width(self.width + 2.0 * reach)
+                    .with_color(color::alpha(self.tube, opacity))
+                    .with_line_cap(canvas::LineCap::Round),
+            );
+        }
         frame.stroke(
             &arc,
             Stroke::default()
                 .with_width(self.width)
-                .with_color(self.color)
+                .with_color(self.arc)
                 .with_line_cap(canvas::LineCap::Round),
         );
         vec![frame.into_geometry()]

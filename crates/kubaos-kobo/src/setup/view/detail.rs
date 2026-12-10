@@ -16,6 +16,7 @@ use kubaos_ui::component::error::error_block;
 use kubaos_ui::component::error::log;
 use kubaos_ui::component::progress::bar;
 use kubaos_ui::component::progress::spinner;
+use kubaos_ui::focus::Tone;
 use kubaos_ui::icon::Icon;
 use kubaos_ui::icon::icon;
 use kubaos_ui::layout::Extent;
@@ -133,7 +134,7 @@ fn run_view<'a>(s: &'a Setup, run: &'a super::Run, look: &Look) -> El<'a> {
         (None, prompt) => {
             let (kind, message, count) = prompt.clone().unwrap_or((PromptKind::Wait, "Starting…".into(), None));
             let lead: El = if kind == PromptKind::Wait {
-                spinner(look, IconSize::S48, seconds, c.primary)
+                spinner(look, IconSize::S48, seconds, Tone::Accent)
             } else {
                 icon(look, prompt_icon(kind), IconSize::S48, c.primary)
             };
