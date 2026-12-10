@@ -95,14 +95,16 @@ export interface BadgedOptions {
 export function badgedIcon(options: BadgedOptions): HTMLElement {
   const box = document.createElement("span");
   box.className = "k-badged";
-  const size = `var(--icon-${options.size ?? "s16"})`;
-  box.style.setProperty("--glyph", size);
-  box.append(icon(options.name, size, `var(--color-${options.color ?? "on_surface_variant"})`));
+  const glyph = `var(--icon-${options.size ?? "s16"})`;
+  box.style.setProperty("--glyph", glyph);
+  box.append(icon(options.name, glyph, `var(--color-${options.color ?? "on_surface_variant"})`));
   if (options.badged) {
     box.dataset.badged = "";
     box.style.setProperty("--badge-width", badgeWidth(options.count));
     const accent = options.accent ?? false;
     box.append(badge(options.meaning ? { meaning: options.meaning } : options.count === undefined ? { accent } : { count: options.count, accent }));
   }
-  return probe(box, { role: "component", name: "BadgedIcon", variant: variant(options.badged && (options.count === undefined ? "dot" : "count")), fixed: { width: false, height: true } });
+  // Its size is in its variant: each size is a box of its own, as each of a spinner's is.
+  const size = (options.size ?? "s16").slice(1);
+  return probe(box, { role: "component", name: "BadgedIcon", variant: variant(options.badged && (options.count === undefined ? "dot" : "count"), size), fixed: { width: false, height: true } });
 }
