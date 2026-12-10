@@ -143,7 +143,7 @@ export default page({
   slug: "tabs",
   title: "Tabs",
   lede: "One of a few views or values, picked along a rail of neon in one well.",
-  code: { rust: "tabs::tabs", qml: "Tabs", unbuilt: "the neon rail: not built yet" },
+  code: { rust: "tabs::tabs", qml: "Tabs" },
   stage: { live: () => stack("s24", "start", sections(), audio(), row(MOTION, 1)), hint: "pick Music, then ← → on Input", daylight: true },
   variants: [
     { name: "Views", for: "a few views of one thing: the control center", sample: () => row(SECTIONS, 2) },
