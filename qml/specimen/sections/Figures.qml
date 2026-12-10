@@ -34,7 +34,7 @@ K.Section {
             gap: K.Tokens.space.s32
 
             Repeater {
-                model: ["0:00.3", "0:09", "59:59", "1:00:00", "1:02:11.4"]
+                model: ["0:00.3", "0:09", "59:59", "1:00:00", "1:02:11.4", "1:02:11.4 1:02:11.4"]
 
                 K.Figure {
                     required property string modelData

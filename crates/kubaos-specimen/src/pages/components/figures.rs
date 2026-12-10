@@ -39,7 +39,7 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
         )
         .push(
             row(look, Space::S32)
-                .extend(["0:00.3", "0:09", "59:59", "1:00:00", "1:02:11.4"].map(|words| shown(words, Type::Headline))),
+                .extend(["0:00.3", "0:09", "59:59", "1:00:00", "1:02:11.4", "1:02:11.4 1:02:11.4"].map(|words| shown(words, Type::Headline))),
         )
         .into()
 }
