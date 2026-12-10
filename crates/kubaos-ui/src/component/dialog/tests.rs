@@ -1,5 +1,8 @@
+use std::time::Duration;
+
 use super::Kind;
 use super::Said;
+use super::Timeout;
 use super::besides_name;
 use super::caller;
 use super::least;
@@ -35,6 +38,19 @@ fn a_dialog_nobody_known_asks_is_headed_by_its_title_else_its_kind() {
     assert_eq!(said("", Kind::Warning), "Warning");
     assert!(Said::new(&nobody(), "Backup", Kind::Info).besides.is_none());
     assert_eq!(Said::new(&caller("Steam"), "Error", Kind::Error).who, "Steam");
+}
+
+#[test]
+fn a_dialog_that_answers_itself_counts_whole_seconds_down_to_its_end() {
+    let after = |ms| Timeout::new(Duration::from_secs(30), Duration::from_millis(ms));
+    assert_eq!(after(0).seconds(), 30);
+    assert_eq!(after(11_500).seconds(), 19);
+    assert_eq!(after(12_000).seconds(), 18);
+    assert!((after(12_000).fraction() - 0.6).abs() < 1e-6);
+    assert!(!after(29_999).over());
+    assert!(after(30_000).over());
+    assert!(after(31_000).over());
+    assert!(after(31_000).fraction().abs() < f32::EPSILON);
 }
 
 #[test]
