@@ -14,10 +14,13 @@
 //!
 //! - [`Fill`] and [`Ink`], a control's fill and label in each state and look, [`rise`] and
 //!   [`state_layer`], what each shows.
-//! - [`control`]: the widget that keeps a control's pointer, press, light and hold, lays its fill
-//!   or state layer under its content, gives the content its label colour (a text with no colour of
-//!   its own, a symbol drawn by [`crate::icon::inked`]) and runs a held control's fill, or its
-//!   [`HoldRing`], over [`Duration::Hold`].
+//! - [`control`]: the widget that keeps a control's pointer, press, light, pick and hold, lays its
+//!   fill or state layer under its content (or has its [`Face`] draw what lies there), gives the
+//!   content its label colour (a text with no colour of its own, a symbol drawn by
+//!   [`crate::icon::inked`]) and runs a held control's fill, or its [`HoldRing`], over
+//!   [`Duration::Hold`].
+//! - Picked or on ([`Control::checked`]): a switch's, a checkbox's or a toggling chip's value,
+//!   fading from its colours while off to its own over [`Duration::Short`].
 //!
 //! # Not here
 //!
@@ -135,6 +138,33 @@ pub fn state_layer(look: &Look, rise: f32) -> Color {
     color::alpha(look.colors.on_surface, Opacity::Press.value() * rise)
 }
 
+/// Where a control stands at one moment, each 0 to 1: how far lit, how brightly the signs burn, how
+/// far its fill has gone toward its pressed fill ([`rise`]) and how far picked, with the label
+/// colour it shows ([`Ink`], dimmed when disabled).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Moment {
+    pub lit: f32,
+    pub signs: f32,
+    pub rise: f32,
+    pub checked: f32,
+    pub enabled: bool,
+    pub ink: Color,
+}
+
+impl Moment {
+    /// How much of the neon shows: lit, with the signs on.
+    pub fn on(&self) -> f32 {
+        self.lit * self.signs
+    }
+}
+
+/// What a control draws under its content in place of a plain fill, where its shape is no single
+/// fill: a switch's track and knob, a checkbox's box beside its label.
+pub trait Face {
+    /// Draws the face in the control's `bounds` as it stands at `moment`.
+    fn draw(&self, renderer: &mut Renderer, bounds: Rectangle, moment: Moment);
+}
+
 /// What a held control fills with as it is held, and its label over that fill.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct HoldFill {
@@ -157,6 +187,12 @@ pub fn control<'a, M: 'a>(
         corner: corner.into(),
         ink,
         fill: None,
+        off_fill: None,
+        off_ink: None,
+        tinted: false,
+        inherits: false,
+        face: None,
+        checked: None,
         focused: false,
         key_pressed: false,
         on_press: None,
@@ -170,12 +206,22 @@ pub fn control<'a, M: 'a>(
 }
 
 /// A control in the state model, built by [`control`]; it becomes an [`Element`].
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Facts a control states apart: focused, key pressed and enabled each frame, tinted and inheriting by what it is."
+)]
 pub struct Control<'a, M> {
     look: Look,
     content: Element<'a, M>,
     corner: Corner,
     ink: Ink,
     fill: Option<Fill>,
+    off_fill: Option<Fill>,
+    off_ink: Option<Ink>,
+    tinted: bool,
+    inherits: bool,
+    face: Option<Box<dyn Face + 'a>>,
+    checked: Option<bool>,
     focused: bool,
     key_pressed: bool,
     on_press: Option<M>,
@@ -193,6 +239,10 @@ impl<M> std::fmt::Debug for Control<'_, M> {
             .field("corner", &self.corner)
             .field("ink", &self.ink)
             .field("fill", &self.fill)
+            .field("off_fill", &self.off_fill)
+            .field("off_ink", &self.off_ink)
+            .field("tinted", &self.tinted)
+            .field("checked", &self.checked)
             .field("focused", &self.focused)
             .field("key_pressed", &self.key_pressed)
             .field("pin", &self.pin)
@@ -208,6 +258,59 @@ impl<'a, M: Clone + 'a> Control<'a, M> {
             fill: Some(fill),
             ..self
         }
+    }
+
+    /// Its fill is a tint of its tone, not a surface: hovered and pressed, the state layer lies
+    /// over it, as far as it is on ([`Control::checked`]).
+    #[must_use]
+    pub fn tinted(self) -> Self {
+        Control { tinted: true, ..self }
+    }
+
+    /// Whether it is picked or on: its [`Face`] is told how far, and its fill and label fade from
+    /// their colours while off ([`Control::off_fill`], [`Control::off_ink`]) to its own as it turns
+    /// on, over [`Duration::Short`].
+    #[must_use]
+    pub fn checked(self, checked: bool) -> Self {
+        Control {
+            checked: Some(checked),
+            ..self
+        }
+    }
+
+    /// Its fill while it is off ([`Control::checked`]): a toggling chip's Neutral.
+    #[must_use]
+    pub fn off_fill(self, fill: Fill) -> Self {
+        Control {
+            off_fill: Some(fill),
+            ..self
+        }
+    }
+
+    /// Its label colour while it is off ([`Control::checked`]): a toggling chip's Neutral, or an
+    /// unpicked checkbox's mark, which shows none of it.
+    #[must_use]
+    pub fn off_ink(self, ink: Ink) -> Self {
+        Control {
+            off_ink: Some(ink),
+            ..self
+        }
+    }
+
+    /// Draws `face` under its content in place of a fill: a shape no single fill makes.
+    #[must_use]
+    pub fn face(self, face: impl Face + 'a) -> Self {
+        Control {
+            face: Some(Box::new(face)),
+            ..self
+        }
+    }
+
+    /// Its label and symbols take the colour of the control round it, not an ink of its own: a
+    /// chip's close button, whose symbol is the chip's label colour as the chip lights.
+    #[must_use]
+    pub fn inherits_ink(self) -> Self {
+        Control { inherits: true, ..self }
     }
 
     /// Whether the keyboard is on it.
@@ -297,6 +400,12 @@ impl<'a, M: Clone + 'a> From<Control<'a, M>> for Element<'a, M> {
             corner: control.corner,
             ink: control.ink,
             fill: control.fill,
+            off_fill: control.off_fill,
+            off_ink: control.off_ink,
+            tinted: control.tinted,
+            inherits: control.inherits,
+            face: control.face,
+            checked: control.checked,
             enabled,
             focused: control.focused && enabled,
             key_pressed: control.key_pressed && control.focused && enabled,
@@ -400,12 +509,22 @@ impl Holding {
     }
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "The control's facts, as `Control` states them apart."
+)]
 struct Pressable<'a, M> {
     look: Look,
     content: Element<'a, M>,
     corner: Corner,
     ink: Ink,
     fill: Option<Fill>,
+    off_fill: Option<Fill>,
+    off_ink: Option<Ink>,
+    tinted: bool,
+    inherits: bool,
+    face: Option<Box<dyn Face + 'a>>,
+    checked: Option<bool>,
     enabled: bool,
     focused: bool,
     key_pressed: bool,
@@ -425,6 +544,7 @@ struct State {
     light: Light,
     hover: Fade,
     press: Fade,
+    checked: Fade,
     holding: Holding,
     ring: Ringed,
 }
@@ -480,11 +600,17 @@ impl<M> Pressable<'_, M> {
         (f32::from(u8::from(hovered)), f32::from(u8::from(pressed)))
     }
 
+    /// How far picked it is to end: all of it unless it says otherwise.
+    fn checked_target(&self) -> f32 {
+        f32::from(u8::from(self.checked.unwrap_or(true)))
+    }
+
     fn settle(&self, state: &mut State, now: Instant) {
         let motion = self.look.motion;
         let (hover, press) = self.targets(state);
         state.hover.to(hover, motion, now);
         state.press.to(press, motion, now);
+        state.checked.to(self.checked_target(), motion, now);
         state.light.to(self.focused, motion, now);
         state.ring = self.ringed();
         if self.hold.is_some() {
@@ -502,7 +628,41 @@ impl<M> Pressable<'_, M> {
         state.light.moving(motion, now)
             || state.hover.moving(motion, now)
             || state.press.moving(motion, now)
+            || state.checked.moving(motion, now)
             || (self.hold.is_some() && state.holding.moving(motion, now))
+    }
+
+    /// Its fill and label colour `lit` of the way lit with the signs `signs` of the way on, `rise`
+    /// of the way to its pressed fill and `checked` of the way on; dimmed when disabled. One that
+    /// inherits its ink takes `around`, the colour of the control round it.
+    fn shown(&self, lit: f32, signs: f32, rise: f32, checked: f32, around: Color) -> (Color, Color) {
+        let c = &self.look.colors;
+        // The share of an off ink that shows: an unpicked checkbox's mark is none of it.
+        let shows = self
+            .off_ink
+            .map_or(1.0, |ink| 1.0 + (ink.rest.a - 1.0) * (1.0 - checked));
+        let (fill, ink) = if self.enabled {
+            let fill = match (self.fill, self.off_fill) {
+                (Some(on), Some(off)) => color::mix(off.shown(lit, signs, rise), on.shown(lit, signs, rise), checked),
+                (Some(on), None) => on.shown(lit, signs, rise),
+                (None, _) => state_layer(&self.look, rise),
+            };
+            let on = self.ink.shown(lit, signs);
+            let ink = self
+                .off_ink
+                .map_or(on, |off| color::mix(off.shown(lit, signs), on, checked));
+            (fill, ink)
+        } else {
+            let fill = match self.fill {
+                Some(_) => color::alpha(c.on_surface, Opacity::DisabledContainer.value()),
+                None => Color::TRANSPARENT,
+            };
+            (
+                fill,
+                color::alpha(c.on_surface, Opacity::DisabledContent.value() * shows),
+            )
+        };
+        (fill, if self.inherits { around } else { ink })
     }
 }
 
@@ -530,6 +690,7 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Pressable<'_, M> {
             light: Light::new(self.focused, now),
             hover: Fade::new(0.0, Duration::Short, now),
             press: Fade::new(0.0, Duration::Micro, now),
+            checked: Fade::new(self.checked_target(), Duration::Short, now),
             holding: Holding {
                 filling: false,
                 from: 0.0,
@@ -610,12 +771,21 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Pressable<'_, M> {
         }
         let now = Instant::now();
         let motion = self.look.motion;
-        let over = cursor.is_over(layout.bounds());
+        // A control inside it (a chip's close button) takes the pointer from it: under the pointer
+        // that one answers, and this one rests.
+        let inner = layout.children().next().is_some_and(|content| {
+            self.content
+                .as_widget()
+                .mouse_interaction(&tree.children[0], content, cursor, viewport, renderer)
+                != mouse::Interaction::default()
+        });
+        let over = cursor.is_over(layout.bounds()) && !inner;
+        let captured = shell.is_event_captured();
         let state = tree.state.downcast_mut::<State>();
         let was = self.targets(state);
         state.hovered = over;
         match event {
-            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if over && self.enabled => {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if over && self.enabled && !captured => {
                 state.pointer_down = true;
                 if self.hold.is_some() {
                     state.holding.start(motion, now);
@@ -690,7 +860,7 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Pressable<'_, M> {
         tree: &Tree,
         renderer: &mut Renderer,
         theme: &Theme,
-        _style: &renderer::Style,
+        style: &renderer::Style,
         layout: Layout<'_>,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
@@ -704,32 +874,38 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Pressable<'_, M> {
         let signs = self.look.signs();
         let lit = state.light.value(motion, now);
         let rise = rise(state.hover.value(motion, now), state.press.value(motion, now));
-        let c = &self.look.colors;
-        let (fill, ink) = if self.enabled {
-            let fill = match self.fill {
-                Some(fill) => fill.shown(lit, signs, rise),
-                None => state_layer(&self.look, rise),
-            };
-            (fill, self.ink.shown(lit, signs))
-        } else {
-            let fill = match self.fill {
-                Some(_) => color::alpha(c.on_surface, Opacity::DisabledContainer.value()),
-                None => Color::TRANSPARENT,
-            };
-            (fill, color::alpha(c.on_surface, Opacity::DisabledContent.value()))
-        };
+        let checked = state.checked.value(motion, now);
+        let (fill, ink) = self.shown(lit, signs, rise, checked, style.text_color);
         let bounds = layout.bounds();
         let shape = Border::default().rounded(radius(self.corner));
-        if fill.a > 0.0 {
-            renderer.fill_quad(
-                renderer::Quad {
-                    bounds,
-                    border: shape,
-                    snap: true,
-                    ..renderer::Quad::default()
-                },
-                Background::Color(fill),
-            );
+        let quad = |renderer: &mut Renderer, colour: Color| {
+            if colour.a > 0.0 {
+                renderer.fill_quad(
+                    renderer::Quad {
+                        bounds,
+                        border: shape,
+                        snap: true,
+                        ..renderer::Quad::default()
+                    },
+                    Background::Color(colour),
+                );
+            }
+        };
+        if let Some(face) = &self.face {
+            let moment = Moment {
+                lit,
+                signs,
+                rise,
+                checked,
+                enabled: self.enabled,
+                ink,
+            };
+            face.draw(renderer, bounds, moment);
+        } else {
+            quad(renderer, fill);
+            if self.tinted && self.enabled {
+                quad(renderer, state_layer(&self.look, rise * checked));
+            }
         }
         let inked = renderer::Style { text_color: ink };
         self.content
