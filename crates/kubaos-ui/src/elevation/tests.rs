@@ -89,3 +89,57 @@ fn the_glass_setting_never_goes_under_its_floor() {
     assert!((thin.alpha() - Opacity::GlassFloor.value()).abs() < 1e-6);
     assert!((thin_day.alpha() - Opacity::GlassFloorDay.value()).abs() < 1e-6);
 }
+
+/// A night glass 200 by 100 at (40, 40) on a black window 280 by 180, drawn by the software
+/// renderer, as RGBA rows 280 wide.
+fn drawn_glass() -> Vec<u8> {
+    use iced::advanced::renderer;
+    use iced::advanced::renderer::Headless;
+    use iced_runtime::UserInterface;
+    use iced_runtime::user_interface;
+
+    let night = look(Mode::Dark);
+    let pane = iced::widget::container(iced::widget::Space::new())
+        .width(200.0)
+        .height(100.0);
+    let view: iced::Element<'_, ()> = iced::widget::container(glass(&night, Radius::Surface, pane))
+        .padding(40.0)
+        .into();
+    let mut renderer = iced::futures::executor::block_on(<iced::Renderer as Headless>::new(
+        iced::Font::DEFAULT,
+        iced::Pixels(14.0),
+        Some("tiny-skia"),
+    ))
+    .expect("a tiny-skia renderer");
+    let mut ui = UserInterface::build(
+        view,
+        iced::Size::new(280.0, 180.0),
+        user_interface::Cache::default(),
+        &mut renderer,
+    );
+    ui.draw(
+        &mut renderer,
+        &iced::Theme::Dark,
+        &renderer::Style {
+            text_color: iced::Color::WHITE,
+        },
+        iced::mouse::Cursor::Unavailable,
+    );
+    renderer.screenshot(iced::Size::new(280, 180), 1.0, iced::Color::BLACK)
+}
+
+#[test]
+fn the_highlight_is_a_line_along_the_top_edge() {
+    let rgba = drawn_glass();
+    let at = |x: usize, y: usize| {
+        let i = (y * 280 + x) * 4;
+        [rgba[i], rgba[i + 1], rgba[i + 2]]
+    };
+    let fill = at(140, 90);
+
+    assert_ne!(at(140, 40), fill, "the top edge's row is lit");
+    // Below the top row, the glass is its fill alone, in the middle and near the corners alike.
+    for (x, y) in [(140, 42), (140, 60), (60, 52), (220, 52), (50, 70), (230, 70)] {
+        assert_eq!(at(x, y), fill, "({x}, {y}) is the glass's fill");
+    }
+}
