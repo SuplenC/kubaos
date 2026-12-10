@@ -39,6 +39,7 @@ use iced::widget::container;
 use iced::widget::image;
 
 use crate::color;
+use crate::component::skeleton;
 use crate::look::Corner;
 use crate::look::Look;
 use crate::look::radius;
@@ -51,8 +52,8 @@ use crate::tokens::Opacity;
 
 /// `picture` filling a box as wide as the room (a thumbnail's width where the room has no end) and
 /// as tall as `aspect` makes it, cut to cover it, with `corner`'s radius; without a picture yet,
-/// the box holds the placeholder, the high container. Its height lands on a whole device pixel, so
-/// what follows it does too.
+/// the box holds a block skeleton of its own. Its height lands on a whole device pixel, so what
+/// follows it does too.
 pub fn media<'a, M: 'a>(
     look: &Look,
     picture: Option<image::Handle>,
@@ -106,26 +107,25 @@ fn media_drawn<'a, M: 'a>(
     over: impl IntoIterator<Item = Element<'a, M>>,
     dimmed: Option<Dimmed>,
 ) -> Element<'a, M> {
-    let corner = radius(corner);
-    let placeholder = dimmed.map_or(look.colors.surface_container_high, |d| d.placeholder);
-    let inner: Element<'a, M> = if let Some(handle) = picture {
-        widget::image(handle)
+    let corner = corner.into();
+    let inner: Element<'a, M> = match (picture, dimmed) {
+        (Some(handle), _) => widget::image(handle)
             .opacity(dimmed.map_or(1.0, |d| d.picture))
             .content_fit(ContentFit::Cover)
             .width(Length::Fill)
             .height(Length::Fill)
-            .border_radius(corner)
-            .into()
-    } else {
-        widget::container(widget::Space::new())
+            .border_radius(radius(corner))
+            .into(),
+        (None, None) => skeleton::glass(look, Length::Fill, Length::Fill, corner),
+        (None, Some(dimmed)) => widget::container(widget::Space::new())
             .width(Length::Fill)
             .height(Length::Fill)
             .style(move |_theme| container::Style {
-                background: Some(Background::Color(placeholder)),
-                border: iced::Border::default().rounded(corner),
+                background: Some(Background::Color(dimmed.placeholder)),
+                border: iced::Border::default().rounded(radius(corner)),
                 ..container::Style::default()
             })
-            .into()
+            .into(),
     };
     let layers = widget::Stack::with_children(std::iter::once(inner).chain(over))
         .width(Length::Fill)

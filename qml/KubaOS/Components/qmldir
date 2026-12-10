@@ -8,6 +8,7 @@ singleton FrameQueue 1.0 FrameQueue.qml
 singleton Motion 1.0 Motion.qml
 singleton Advances 1.0 Advances.qml
 singleton Ink 1.0 Ink.qml
+singleton Breath 1.0 Breath.qml
 SheetPath 1.0 sheetpath.js
 Text 1.0 Text.qml
 Icon 1.0 Icon.qml
