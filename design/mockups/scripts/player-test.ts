@@ -10,11 +10,12 @@
 // It names every player that disagrees and fails. The browser is nixpkgs' Playwright Chromium
 // (`PLAYWRIGHT_BROWSERS_PATH`, set by `nix develop`).
 //
-// Each call into the page waits 30 to 70 ms for the renderer, which every other player on the
-// page keeps busy playing. A seek is one call to find where to click, the click, and one call to
-// read what it held. Each page in each setting runs in a page of its own, `MOCKUPS_JOBS` of them
-// at once, one per CPU unless set: the players' playing keeps a CPU busy each, so more than that
-// only takes turns. What it says reads by page, then setting, whatever finishes first.
+// Each call into the page waits for the renderer, which the players in view keep busy playing; a
+// player out of view holds, as the page's live samples do. A seek is one call to find where to
+// click, the click, and one call to read what it held. Each page in each setting runs in a page of
+// its own, `MOCKUPS_JOBS` of them at once, one per CPU unless set: the players' playing keeps a CPU
+// busy each, so more than that only takes turns. What it says reads by page, then setting, whatever
+// finishes first.
 
 import { existsSync } from "node:fs";
 import path from "node:path";
