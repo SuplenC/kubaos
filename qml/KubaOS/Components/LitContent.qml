@@ -25,12 +25,17 @@ Item {
     readonly property bool overlay: true
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
-    readonly property color colour: Tokens.color[root.tone === "accent" ? "primary" : root.tone]
+    // The tone's role: the accent is `primary`.
+    readonly property string role: root.tone === "accent" ? "primary" : root.tone
+    readonly property color colour: Tokens.color[root.role]
     readonly property real reach: root.which === "label" ? Tokens.focus.label_near : Tokens.focus.content_near
     readonly property real strength: root.which === "label" ? Tokens.focus.label_glow : Tokens.focus.content_glow
     readonly property int bands: Math.ceil(root.reach * root.dpr - 1e-3)
     // The sides' and corners' directions, as how far across and down for each device pixel out.
-    readonly property var directions: [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]]
+    readonly property var directions: [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]].map(([across, down]) => ({
+                across,
+                down
+            }))
 
     // The glow at the middle of the `i`th device pixel out.
     function at(i: int): real {
@@ -64,9 +69,11 @@ Item {
             required property int index
             readonly property int ring: Math.floor(index / root.directions.length)
             readonly property var direction: root.directions[index % root.directions.length]
+            // How far out the band is, a device pixel further than the last.
+            readonly property real out: (ring + 1) / root.dpr
 
-            x: direction[0] * (ring + 1) / root.dpr
-            y: direction[1] * (ring + 1) / root.dpr
+            x: direction.across * out
+            y: direction.down * out
             opacity: root.band(ring) * root.signs
             sourceComponent: root.copy
             onLoaded: item.color = Qt.binding(() => root.colour)

@@ -788,7 +788,7 @@ impl<M> Glowing<'_, M> {
             Drawn::Words(words, style) => renderer.fill_text(
                 text::Text {
                     content: words.clone(),
-                    bounds: Size::new(bounds.width + 1.0, bounds.height),
+                    bounds: Size::new(f32::INFINITY, bounds.height),
                     size: Pixels(f32::from(style.size())),
                     line_height: line_height(*style),
                     font: font(*style),
