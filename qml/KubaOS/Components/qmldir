@@ -39,6 +39,8 @@ Keycap 1.0 Keycap.qml
 KeyHints 1.0 KeyHints.qml
 KeyPrompt 1.0 KeyPrompt.qml
 Tooltip 1.0 Tooltip.qml
+Shortcuts 1.0 Shortcuts.qml
+ShortcutsButton 1.0 ShortcutsButton.qml
 Button 1.0 Button.qml
 ButtonBar 1.0 ButtonBar.qml
 IconButton 1.0 IconButton.qml

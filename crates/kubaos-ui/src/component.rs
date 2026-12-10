@@ -16,7 +16,8 @@
 //!   icon tiles ([`icon_tile`]), badges ([`badge`]), skeletons ([`skeleton`]), popovers and menus
 //!   ([`menu`]), a value asked for in a popover ([`prompt`]), counts that roll ([`rolling`]),
 //!   selects ([`select`]), tables ([`table`]), collapsibles ([`collapsible`]), banners
-//!   ([`banner`]), steps ([`step`]) and description lists ([`description`]).
+//!   ([`banner`]), steps ([`step`]) and description lists ([`description`]), and the shortcuts
+//!   popover and its button ([`shortcuts`]).
 //!
 //! # Not here
 //!
@@ -50,6 +51,7 @@ pub mod prompt;
 pub mod rolling;
 pub mod select;
 pub mod sheet;
+pub mod shortcuts;
 pub mod skeleton;
 pub mod slider;
 pub mod step;
