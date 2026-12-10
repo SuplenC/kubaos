@@ -251,6 +251,8 @@ async function testPage(page: Page, origin: string, level: string, slug: string,
     for (let i = 0; i < (await alone.count()); i++) {
       for (const pointer of pointers(i)) {
         if ((await pointer.count()) === 0) continue;
+        // In the middle of the window: scrolled only just into view, it can sit under the site's toolbar, which takes the pointer.
+        await pointer.evaluate((element) => element.scrollIntoView({ block: "center" }));
         await pointer.hover();
         const picked = await player.evaluate((element, i) => {
           const of = (selector: string) => [...element.querySelectorAll(`${selector}[data-picked]`)].map((item) => item.getAttribute("data-pick"));
