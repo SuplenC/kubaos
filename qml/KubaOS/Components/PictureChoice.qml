@@ -140,7 +140,7 @@ Item {
 
             K.FocusRing {
                 shown: (root.picked || root.focused) && root.enabled
-                cold: root.picked && root.focused
+                tone: root.picked && root.focused ? "cold" : "accent"
                 controlRadius: Tokens.radius.control
             }
         }
