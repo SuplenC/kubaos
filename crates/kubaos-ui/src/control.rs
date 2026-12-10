@@ -16,8 +16,8 @@
 //!   [`state_layer`], what each shows.
 //! - [`control`]: the widget that keeps a control's pointer, press, light and hold, lays its fill
 //!   or state layer under its content, gives the content its label colour (a text with no colour of
-//!   its own, a symbol drawn by [`crate::icon::inked`]) and runs a held control's fill over
-//!   [`Duration::Hold`].
+//!   its own, a symbol drawn by [`crate::icon::inked`]) and runs a held control's fill, or its
+//!   [`HoldRing`], over [`Duration::Hold`].
 //!
 //! # Not here
 //!
@@ -63,6 +63,10 @@ use crate::scale::Scale;
 use crate::tokens::Duration;
 use crate::tokens::Easing;
 use crate::tokens::Opacity;
+
+mod ring;
+
+pub use self::ring::HoldRing;
 
 /// A control's own fill in each state and look: at rest, lit with the signs on and off, and
 /// pressed. Hovered is part way to pressed ([`rise`]).
@@ -158,6 +162,7 @@ pub fn control<'a, M: 'a>(
         on_press: None,
         hold: None,
         held: None,
+        ring: None,
         pin: None,
         least: 0.0,
         enabled: false,
@@ -176,6 +181,7 @@ pub struct Control<'a, M> {
     on_press: Option<M>,
     hold: Option<(M, HoldFill)>,
     held: Option<(f32, HoldFill)>,
+    ring: Option<HoldRing>,
     pin: Option<Pin>,
     least: f32,
     enabled: bool,
@@ -251,6 +257,17 @@ impl<'a, M: Clone + 'a> Control<'a, M> {
         }
     }
 
+    /// Its hold shown as `ring` round its circle rather than as a fill: a held icon button's. The
+    /// ring shows only while it is held, in place of its lit line and glow, and is gone at once as
+    /// it is let go.
+    #[must_use]
+    pub fn hold_ring(self, ring: HoldRing) -> Self {
+        Control {
+            ring: Some(ring),
+            ..self
+        }
+    }
+
     /// Shown hovered or pressed whatever the pointer does: the specimen's view of them.
     #[must_use]
     pub(crate) fn pin(self, pin: Option<Pin>) -> Self {
@@ -286,6 +303,7 @@ impl<'a, M: Clone + 'a> From<Control<'a, M>> for Element<'a, M> {
             on_press: control.on_press,
             hold: control.hold,
             held: control.held,
+            ring: control.ring,
             pin: control.pin,
             least: control.least,
         })
@@ -394,6 +412,7 @@ struct Pressable<'a, M> {
     on_press: Option<M>,
     hold: Option<(M, HoldFill)>,
     held: Option<(f32, HoldFill)>,
+    ring: Option<HoldRing>,
     pin: Option<Pin>,
     least: f32,
 }
@@ -407,6 +426,19 @@ struct State {
     hover: Fade,
     press: Fade,
     holding: Holding,
+    /// Whether its hold is a ring, and whether a sample shows it held.
+    ringed: bool,
+    sampled: bool,
+}
+
+/// Whether the control whose tree this is shows its hold ring now: held, its ring in place of its
+/// lit line and glow, which [`crate::focus`] leaves out meanwhile.
+pub(crate) fn rings(tree: &Tree) -> bool {
+    if tree.tag != tree::Tag::of::<State>() {
+        return false;
+    }
+    let state = tree.state.downcast_ref::<State>();
+    state.ringed && (state.sampled || state.holding.filling)
 }
 
 impl<M> Pressable<'_, M> {
@@ -430,6 +462,8 @@ impl<M> Pressable<'_, M> {
         state.hover.to(hover, motion, now);
         state.press.to(press, motion, now);
         state.light.to(self.focused, motion, now);
+        state.ringed = self.ring.is_some();
+        state.sampled = self.enabled && self.held.is_some_and(|(held, _)| held > 0.0);
         if self.hold.is_some() {
             if self.key_pressed && !state.key_down {
                 state.holding.start(motion, now);
@@ -478,6 +512,8 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Pressable<'_, M> {
                 from: 0.0,
                 at: now,
             },
+            ringed: self.ring.is_some(),
+            sampled: self.enabled && self.held.is_some_and(|(held, _)| held > 0.0),
         };
         // A pinned state shows at once: nothing moved to it.
         let (hover, press) = self.targets(&state);
@@ -683,6 +719,12 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Pressable<'_, M> {
             (None, None) => return,
         };
         if held <= 0.0 || !self.enabled {
+            return;
+        }
+        if let Some(ring) = self.ring {
+            if self.held.is_some() || state.holding.filling {
+                ring::draw(renderer, bounds, ring, held, self.look.scale);
+            }
             return;
         }
         // The fill and a copy of the content in the fill's own label colour, cut at how far it
