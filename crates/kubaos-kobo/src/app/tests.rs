@@ -295,6 +295,32 @@ fn the_open_menu_draws_its_choices_and_keeps_clicks_from_the_screen_behind() {
 }
 
 #[test]
+fn a_menu_whose_window_is_never_taken_opens_anyway() {
+    use iced_test::simulator::Simulator;
+    let (mut app, _) = recorded(Recorder::default());
+    let _ = app.update_inner(Message::Click(F::Power));
+    let look = app.look();
+    let opacity = |app: &App| crate::view::power_shown(app).map(|shown| shown.opacity(&look));
+    assert_eq!(opacity(&app), Some(0.0), "the window is taken before the menu shows");
+
+    let arrived = app.now + BEHIND_WAIT + look.motion.duration(tokens::Duration::Long);
+    let _ = app.update_inner(Message::Tick(arrived));
+    assert_eq!(opacity(&app), Some(1.0));
+
+    // It comes late: the menu is in it.
+    let _ = app.update_inner(Message::PowerBehind(window_picture()));
+    assert!(app.power_behind.is_none());
+
+    let mut ui = Simulator::with_size(
+        iced::Settings::default(),
+        Size::new(1280.0, 800.0),
+        crate::view::view(&app),
+    );
+    ui.click("Cancel").expect("a Cancel button");
+    assert!(ui.into_messages().any(|m| matches!(m, Message::Click(F::PowerCancel))));
+}
+
+#[test]
 fn a_menu_taking_the_machine_down_lets_no_click_through() {
     use iced_test::simulator::Simulator;
     let (mut app, _) = recorded(Recorder::default());

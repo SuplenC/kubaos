@@ -307,7 +307,7 @@ pub struct Dialog<'a, M> {
 enum Under<'a> {
     /// The screen, which the compositor blurs.
     Screen,
-    /// The app's own window, as its snapshot caught it; `None` until it is there.
+    /// The app's own window, as its snapshot caught it; `None` with none to be had.
     Window(Option<&'a Snapshot>),
 }
 
@@ -432,8 +432,8 @@ impl<'a, M: Clone + 'a> Dialog<'a, M> {
     }
 
     /// Over the window's own content, as `snapshot` caught it as the dialog opened: its glass
-    /// blurs the window as it shows under the scrim. Until the snapshot is there, `None`, the
-    /// dialog isn't drawn. Without this its glass is left for the compositor to blur.
+    /// blurs the window as it shows under the scrim. With no snapshot, `None`, the glass is opaque.
+    /// Without this its glass is left for the compositor to blur.
     #[must_use]
     pub fn over_window(self, snapshot: Option<&'a Snapshot>) -> Self {
         Dialog {
@@ -504,8 +504,11 @@ impl<'a, M: Clone + 'a> Dialog<'a, M> {
         });
         let mut surface = glass(&look, Radius::Content, body);
         if let Under::Window(under) = self.under {
-            let dimmed = under.map(|snapshot| snapshot.clone().dimmed(dim));
-            surface = surface.over_window(dimmed.as_ref()).fading(shown.opacity(&look));
+            surface = match under {
+                Some(snapshot) => surface.over_window(Some(&snapshot.clone().dimmed(dim))),
+                None => surface.opaque(),
+            }
+            .fading(shown.opacity(&look));
         }
         probe::component(
             "Dialog",
