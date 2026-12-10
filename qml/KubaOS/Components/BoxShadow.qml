@@ -28,12 +28,14 @@ ShaderEffect {
     // Four deviations past the farther layer, beyond which a Gaussian holds no visible share.
     readonly property real reach: Math.ceil(Math.max(root.nearY + 2 * root.nearBlur, root.farY + 2 * root.farBlur))
 
+    // The colour it casts: the shadow's, or a tone's for a glow.
+    property color color: K.Tokens.color.shadow
+
     // The shader's uniforms, by name.
     readonly property size size: Qt.size(root.width, root.height)
     readonly property rect box: Qt.rect(root.reach, root.reach, root.width - 2 * root.reach, root.height - 2 * root.reach)
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     readonly property real uncut: root.opaque ? 1 : 0
-    readonly property color color: K.Tokens.color.shadow
     readonly property vector4d near: Qt.vector4d(0, root.nearY, root.nearBlur / 2, root.nearOpacity)
     readonly property vector4d far: Qt.vector4d(0, root.farY, root.farBlur / 2, root.farOpacity)
 
