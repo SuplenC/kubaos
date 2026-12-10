@@ -2605,7 +2605,7 @@
 }
 
 .k-tabs > .k-tab > .k-tab-words {
-  --content: calc(round(up, calc(var(--words) * var(--px) - 0.001px), 1px) + var(--glyph, 0px));
+  --content: calc(round(up, calc(var(--advance) * var(--px) - 0.001px), 1px) + var(--glyph, 0px));
   margin-left: max(0px, round(down, calc((100% - var(--content)) / 2), 1px));
 }
 
