@@ -59,3 +59,29 @@ fn a_picture_of_one_colour_blurs_to_that_colour() {
         assert_eq!(pixel, [expected[0] as u8, expected[1] as u8, expected[2] as u8, 255]);
     }
 }
+
+#[test]
+fn a_cell_averages_every_pixel_under_it() {
+    let rgba: Vec<u8> = (0..480 * 240)
+        .flat_map(|at| {
+            if at % 2 == 0 {
+                [0, 0, 0, 255]
+            } else {
+                [255, 255, 255, 255]
+            }
+        })
+        .collect();
+    let picture = Pixels {
+        width: 480,
+        height: 240,
+        rgba: &rgba,
+    };
+    let covers = Rectangle::new(iced::Point::ORIGIN, iced::Size::new(480.0, 240.0));
+    let glass = Rectangle::new(iced::Point::new(80.0, 40.0), iced::Size::new(240.0, 120.0));
+
+    let blurred = through(picture, covers, glass);
+
+    for pixel in blurred.rgba.chunks_exact(4) {
+        assert!(pixel[..3].iter().all(|channel| channel.abs_diff(128) <= 1), "{pixel:?}");
+    }
+}

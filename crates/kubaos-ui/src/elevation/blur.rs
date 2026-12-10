@@ -91,7 +91,7 @@ fn averaged(picture: Pixels<'_>, covers: Rectangle, through: Rectangle, columns:
             index
         };
         let first = clamp(first);
-        clamp(last).max(first)..=clamp(last).max(first)
+        first..=clamp(last).max(first)
     };
     let mut grid = vec![0.0; columns * rows * 4];
     for row in 0..rows {
