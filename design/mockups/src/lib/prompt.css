@@ -18,5 +18,5 @@
 /* The Enter keycap at the label row's end, centred down the row on a whole device pixel. */
 :is(.k-prompt, .k-prompt-in) .k-labelled-head > .k-keycap {
   align-self: flex-start;
-  margin-top: round(nearest, calc((var(--size-control_sm) - var(--size-keycap)) / 2), 1px);
+  margin-top: round(down, calc((var(--size-control_sm) - var(--size-keycap)) / 2), 1px);
 }
