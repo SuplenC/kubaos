@@ -4,8 +4,10 @@ import KubaOS.Components as K
 
 // The floating surface a menu sits on: `kubaos-ui`'s `menu::popover`. The surface radius, a soft
 // hairline, the panel's shadow, 12 inside, so the items in it take 24 − 12 = 12, the control
-// radius. It floats where its owner puts it, over the window (`floating`), or sits in place where
-// it is laid out (the specimen).
+// radius. On the `glass`, `kubaos-ui`'s `menu::glass_popover`: the shell's glass at the control
+// radius, `insetX` inside its sides and `insetY` above and below, which the shortcuts and a
+// name-and-key tooltip stand on. It floats where its owner puts it, over the window
+// (`floating`), or sits in place where it is laid out (the specimen).
 Item {
     id: root
 
@@ -18,6 +20,14 @@ Item {
     property bool fillWidth: false
     // A width of its own, a size token (a menu's), or 0 for its content's.
     property real fixedWidth: 0
+    // On the shell's glass at the control radius, rather than the surface.
+    property bool glass: false
+    // What lies behind the glass in its own window, which it blurs itself (`Glass.behind`); null
+    // where the compositor blurs what is behind the window.
+    property Item behind: null
+    // How far in its content is from its sides, and from its top and bottom.
+    property int insetX: Tokens.space.s12
+    property int insetY: Tokens.space.s12
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     // A floating popover is no part of the page the geometry check reads.
@@ -41,7 +51,15 @@ Item {
     implicitHeight: slot.implicitHeight
     z: root.floating ? 1000 : 0
 
+    K.Glass {
+        visible: root.glass
+        anchors.fill: parent
+        radius: Tokens.radius.control
+        behind: root.behind
+    }
+
     RectangularShadow {
+        visible: !root.glass
         anchors.fill: surface
         radius: surface.radius
         offset.y: Tokens.shadow.panel.y
@@ -52,6 +70,7 @@ Item {
     Rectangle {
         id: surface
 
+        visible: !root.glass
         anchors.fill: parent
         radius: Tokens.radius.surface
         color: Tokens.color.surface_container
@@ -69,9 +88,9 @@ Item {
 
         width: root.width
         fill: root.fillWidth
-        leftPadding: Tokens.space.s12
-        rightPadding: Tokens.space.s12
-        topPadding: Tokens.space.s12
-        bottomPadding: Tokens.space.s12
+        leftPadding: root.insetX
+        rightPadding: root.insetX
+        topPadding: root.insetY
+        bottomPadding: root.insetY
     }
 }
