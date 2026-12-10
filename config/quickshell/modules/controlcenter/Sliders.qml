@@ -15,10 +15,12 @@ K.Stack {
     K.Slider {
         size: "Compact"
         icon: Audio.icon
-        value: Audio.muted ? 0 : Audio.volume
-        words: Audio.muted ? "Muted" : ""
-        iconButton: true
-        iconLabel: Audio.muted ? "Unmute" : "Mute"
+        value: Audio.volume
+        toggled: Audio.muted
+        toggledIcon: "volume_off"
+        toggledWords: qsTr("Muted")
+        toggleLabel: qsTr("Mute")
+        toggledLabel: qsTr("Unmute")
         Accessible.name: "Volume"
         onMoved: v => Audio.setVolume(v)
         onIconActivated: Audio.toggleMute()
@@ -28,10 +30,12 @@ K.Stack {
         visible: Audio.source !== null
         size: "Compact"
         icon: Audio.inputIcon
-        value: Audio.inputMuted ? 0 : Audio.inputVolume
-        words: Audio.inputMuted ? "Muted" : ""
-        iconButton: true
-        iconLabel: Audio.inputMuted ? "Unmute microphone" : "Mute microphone"
+        value: Audio.inputVolume
+        toggled: Audio.inputMuted
+        toggledIcon: "mic_off"
+        toggledWords: qsTr("Muted")
+        toggleLabel: qsTr("Mute microphone")
+        toggledLabel: qsTr("Unmute microphone")
         Accessible.name: "Microphone"
         onMoved: v => Audio.setInputVolume(v)
         onIconActivated: Audio.toggleInputMute()

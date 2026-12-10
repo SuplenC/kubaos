@@ -4,19 +4,28 @@ import KubaOS.Components as K
 // A value from 0 to 1, or one of a few stops, as a pill: `kubaos-ui`'s `slider::slider`. The fill
 // is the value: its round end marks it, the value being that end circle's centre, and at 0 the
 // fill is the circle behind the icon. The value, or a name for it, sits at the far end, in the
-// track's colours over the track and the fill's over the fill. Regular (36) or compact (28); a
-// compact slider shows a number only under the pointer, while held or focused, and a name always.
+// track's colours over the track and the fill's over the fill. Regular (`size.slider`) or compact
+// (`size.slider_compact`); a compact slider shows a number only under the pointer, while held or
+// focused, and a name always.
 //
 // Steps show as dots on both sides of the fill, each in its side's colour. The mark the value
 // rests on, a step or a sticky point it holds at, turns solid and pops in; no dot is drawn under
-// the icon or the label, which mark that place already.
+// the icon or the label, which mark that place already, and none on a slider of more than eight
+// stops.
+//
+// With a `knob` there is no fill: the knob moves either side of a middle, over the icon and the
+// words.
 //
 // It only reports what the user does, through `moved`, `stepped` and `iconActivated`, so `value`
 // and `index` can stay bound to a live service. A drag on a slider with stops moves freely and
 // settles on the nearest stop when released. Left and Right (h and l) step by a twentieth or a
-// stop, Home and End go to the ends, the wheel steps. The icon is a button where `iconButton` is
-// set (volume's mutes) and on a slider with stops, where each press steps from high to low and
-// back, turning at either end.
+// stop, Home and End go to the ends, Delete puts a knob back on the middle, and a sideways wheel
+// steps; an upright one scrolls what the slider is in.
+//
+// The icon is a button on a slider with stops, where each press steps from high to low and back,
+// turning at either end, and where the slider has a second state (`toggledIcon`): a volume muted,
+// a brightness on Auto. Space presses it as the key lifts. `toggled`, the fill takes the softer
+// accent and stays where the value is; the owner leaves it as the value moves.
 Item {
     id: root
 
@@ -24,10 +33,13 @@ Item {
     signal moved(real value)
     // A slider with stops moved to stop `index`.
     signal stepped(int index)
-    // The icon of a continuous slider was pressed.
+    // The icon of a continuous slider with a second state was pressed: turn `toggled` on or off.
     signal iconActivated
 
     property string icon
+    // A symbol per level on a continuous slider, lowest first, each taking an even share of the
+    // track; on one with stops, each stop's own. None keeps `icon`.
+    property var icons: []
     // "Regular" or "Compact".
     property string size: "Regular"
     property real value: 0
@@ -37,25 +49,36 @@ Item {
     property int index: 0
     // Each stop's name, the one nearest the value shown.
     property var names: []
-    // A name shown in place of the value, always: "Muted", "Auto · 55%".
-    property string words: ""
     // The number shown in place of the percentage, as the owner reads the value.
     property string number: ""
     // The widest the number reads: its box is this wide, so the number ends in one place.
     property string widest: "100%"
-    // The fill in the softer, desaturated accent: a level something else picked, as Auto
-    // brightness's.
-    property bool soft: false
     // A sticky point, a fraction along the track, or -1 for none.
     property real sticky: -1
-    // Whether the icon of a continuous slider is a button, sending `iconActivated`.
-    property bool iconButton: false
-    // What the icon's button does, for assistive technology: "Mute".
-    property string iconLabel: ""
+    // A knob in place of the fill, for a value either side of a middle.
+    property bool knob: false
+    // A slider with stops sends each one a drag passes as it passes it.
+    property bool live: false
+    // A continuous slider's step for an arrow key with Shift held, a fraction, or 0 for none.
+    property real fine: 0
+    // Whether the second state is on; and its icon and its name, which it has one by having.
+    property bool toggled: false
+    property string toggledIcon: ""
+    property string toggledWords: ""
+    // What the icon's press does, its hint and its name: while the second state is off ("Mute"),
+    // and while it is on ("Unmute").
+    property string toggleLabel: ""
+    property string toggledLabel: ""
     // Whether the keyboard is on it; Qt's focus by default, or the app's where it owns focus.
     property bool focused: root.activeFocus
     // A state shown whatever the pointer does, `hovered` or `pressed`: the specimen's view of it.
     property string preview: ""
+    // Its icon's button in a state whatever the pointer does, `hovered` or `pressed`, or lit: a
+    // sample's.
+    property string iconPreview: ""
+    property bool iconFocused: false
+    // How brightly the signs burn, 0 to 1: the scene's, unless a sample shows another.
+    property real signs: K.Look.signs
 
     readonly property bool fillWidth: true
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
@@ -64,7 +87,14 @@ Item {
     readonly property real anchorSide: root.compact ? Tokens.size.slider_anchor_compact : Tokens.size.slider_anchor
     readonly property bool stepping: root.stops > 1
     readonly property int last: root.stops - 1
-    readonly property bool iconPresses: root.enabled && (root.iconButton || root.stepping)
+    readonly property bool knobbed: root.knob && !root.stepping
+    readonly property bool toggles: root.toggledIcon !== "" && !root.stepping && !root.knobbed
+    readonly property bool softened: root.toggles && root.toggled
+    readonly property bool iconPresses: root.enabled && (root.toggles || root.stepping)
+    // The most stops it marks with dots: past a few they are a scale, where a dot a stop is noise.
+    readonly property int mostMarked: 8
+    readonly property bool marked: root.stepping && root.stops <= root.mostMarked
+    readonly property real knobSide: root.side - 2 * Tokens.space.s4
     // Where the value rests when nothing holds it: the stop, or the value.
     readonly property real rest: root.stepping ? root.index / root.last : Math.max(0, Math.min(1, root.value))
     // The fraction the fill shows: under the pointer while a drag holds it, else easing to rest.
@@ -73,24 +103,54 @@ Item {
     readonly property real valueX: root.centre(root.shown)
     // Where the fill ends, on a whole device pixel.
     readonly property real fillEnd: Math.min(root.width, K.Look.snap(root.valueX + root.side / 2, root.dpr))
-    readonly property bool hovered: root.enabled && (root.preview === "hovered" || (pointer.containsMouse && !iconArea.containsMouse))
+    // While the pointer is on its icon's button, the button answers and the slider rests.
+    readonly property bool overIcon: root.iconPresses && iconArea.containsMouse
     readonly property bool held: root.enabled && (root.preview === "pressed" || pointer.dragging)
-    // How far the fill lights up toward the bright end: a little under the pointer, and plainly
-    // while pressed or dragged.
-    readonly property real lift: root.held ? Tokens.opacity.held : root.hovered ? Tokens.opacity.press : 0
-    // What the fill brightens toward: the palette's lighter end, so a held fill lights up in both
-    // modes.
+    readonly property bool hovered: root.held || (root.enabled && (root.preview !== "" || (pointer.containsMouse && !root.overIcon)))
+    // Held by Space, its icon's button is lit and pressed in its place.
+    property bool keyed: false
+    readonly property bool iconKeyed: root.keyed && root.focused && root.iconPresses
+    readonly property bool iconDown: root.iconPresses && (root.iconPreview === "pressed" || iconArea.pressed || root.iconKeyed)
+    readonly property bool iconHovered: root.iconPresses && (root.iconPreview !== "" || root.overIcon || root.iconDown)
+    readonly property bool iconLit: root.iconPresses && (root.iconFocused || root.iconKeyed)
+    // How far it is hovered, pressed and in its second state, and its icon's button hovered,
+    // pressed and lit, 0 to 1.
+    property real hover: root.hovered ? 1 : 0
+    property real press: root.held ? 1 : 0
+    property real soft: root.softened ? 1 : 0
+    property real iconHover: root.iconHovered ? 1 : 0
+    property real iconPress: root.iconDown ? 1 : 0
+    property real iconLight: root.iconLit ? 1 : 0
+    // What a fill brightens toward: the palette's lighter end, so it lights up in both modes.
     readonly property color bright: Tokens.mode === "light" ? Tokens.color.surface : Tokens.color.on_surface
     readonly property real dim: root.enabled ? 1 : Tokens.opacity.disabled_content
-    readonly property color fillColor: K.Look.alpha(K.Look.mix(root.soft ? Tokens.color.secondary : Tokens.color.primary, root.bright, root.lift), root.dim)
-    readonly property color onFill: K.Look.alpha(root.soft ? Tokens.color.on_secondary : Tokens.color.on_primary, root.dim)
+    readonly property color tone: K.Look.mix(Tokens.color.primary, Tokens.color.secondary, root.soft)
+    readonly property color fillColor: K.Look.alpha(root.lifted(root.hover, root.press), root.dim)
+    readonly property color onFill: K.Look.alpha(K.Look.mix(Tokens.color.on_primary, Tokens.color.on_secondary, root.soft), root.dim)
     readonly property color onTrack: K.Look.alpha(Tokens.color.on_surface, root.dim)
+    // The symbol it shows: its second state's, a stop's, a level's or its own.
+    readonly property string glyph: {
+        if (root.softened)
+            return root.toggledIcon;
+        const level = Math.min(root.icons.length - 1, Math.floor(root.rest * root.icons.length));
+        return root.icons[root.stepping ? root.index : level] ?? root.icon;
+    }
+    // The stop the icon's next press goes to: one on, or back at either end.
+    readonly property int next: {
+        const ahead = root.index + root.direction;
+        return ahead < 0 || ahead > root.last ? root.index - root.direction : ahead;
+    }
+    // What the icon's press does, as its hint says it.
+    readonly property string iconLabel: root.toggles ? (root.toggled ? root.toggledLabel : root.toggleLabel) : root.stepping ? root.names[root.next] ?? root.reading(root.next / root.last) : ""
     // What the label says: a name, a stop's name, or the number.
-    readonly property bool numeric: root.words === "" && !(root.stepping && root.names.length > 0)
-    readonly property string label: root.words !== "" ? root.words : root.stepping && root.names.length > 0 ? root.names[Math.max(0, Math.min(root.last, Math.round(root.shown * root.last)))] ?? "" : root.number !== "" ? root.number : `${Math.round(root.rest * 100)}%`
-    readonly property QtObject labelStyle: root.numeric ? Tokens.type.label_number : Tokens.type.label
+    readonly property bool named: root.stepping && root.names.length > 0
+    readonly property bool numeric: !root.knobbed && !root.softened && !root.named
+    readonly property string label: root.softened ? root.toggledWords : root.named ? root.names[Math.max(0, Math.min(root.last, Math.round(root.shown * root.last)))] ?? "" : root.number !== "" ? root.number : root.reading(root.rest)
+    readonly property QtObject labelStyle: root.numeric || root.knobbed ? Tokens.type.label_number : Tokens.type.label
     // A compact slider's number shows under the pointer, while held or focused.
-    readonly property bool labelShown: !root.compact || !root.numeric || root.preview !== "" || pointer.containsMouse || pointer.dragging || root.focused
+    // No room for it between the icon and the far end: it isn't drawn.
+    readonly property bool cramped: root.labelLeft < root.side + Tokens.space.s4
+    readonly property bool labelShown: !root.compact || !root.numeric || root.preview !== "" || pointer.containsMouse || iconArea.containsMouse || pointer.dragging || root.focused
     readonly property real pad: Tokens.space.s12
     readonly property real labelWidth: root.numeric ? Math.max(onTrackText.implicitWidth, widestText.implicitWidth) : onTrackText.implicitWidth
     // Where the label's box starts.
@@ -102,6 +162,8 @@ Item {
     // Each step's fraction, or the sticky point's: what the dots stand for. It changes only with
     // the steps, so the dots aren't made again as the value moves.
     readonly property var points: {
+        if (root.stepping && !root.marked)
+            return [];
         if (root.stepping) {
             const all = [];
             for (let i = 0; i < root.stops; i++)
@@ -110,14 +172,19 @@ Item {
         }
         return root.sticky >= 0 ? [root.sticky] : [];
     }
-    // A step of a continuous slider from the keyboard or the wheel.
-    readonly property real nudge: 0.05
+    // A step of a continuous slider from the keyboard or the wheel: a twentieth, and a knob's half
+    // that, since its words count each side from the middle.
+    readonly property real nudge: root.knobbed ? 0.025 : 0.05
+    // Whether it has been laid out: a mark the value rests on from the start never pops in.
+    property bool ready: false
+    // The stop the owner was last told of, during a drag.
+    property int told: 0
     // Which way the icon steps next: -1 toward the first stop, +1 toward the last.
     property int direction: -1
     readonly property var probe: ({
             role: "component",
             name: "Slider",
-            variant: [root.compact ? "compact" : "regular", root.stepping ? "stepped" : ""].filter(word => word !== "").join(" "),
+            variant: [root.compact ? "compact" : "regular", root.stepping ? "stepped" : "", root.knobbed ? "knob" : ""].filter(word => word !== "").join(" "),
             fixed: {
                 width: false,
                 height: true
@@ -126,6 +193,50 @@ Item {
 
     implicitHeight: root.side
     activeFocusOnTab: root.enabled
+
+    Behavior on hover {
+        Fading {}
+    }
+
+    Behavior on press {
+        Fading {
+            duration: Tokens.duration.micro
+        }
+    }
+
+    Behavior on soft {
+        Fading {}
+    }
+
+    Behavior on iconHover {
+        Fading {}
+    }
+
+    Behavior on iconPress {
+        Fading {
+            duration: Tokens.duration.micro
+        }
+    }
+
+    Behavior on iconLight {
+        Fading {}
+    }
+
+    component Fading: NumberAnimation {
+        duration: Tokens.duration.short
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Tokens.easing.standard
+    }
+
+    // The tone brightened as far as it is hovered and pressed.
+    function lifted(hover: real, press: real): color {
+        return K.Look.mix(root.tone, root.bright, Math.max(hover * Tokens.opacity.hover, press * Tokens.opacity.held));
+    }
+
+    // A value as a whole percentage.
+    function reading(fraction: real): string {
+        return `${Math.round(fraction * 100)}%`;
+    }
 
     // Where the value `fraction` stands: the centre of the fill's round end.
     function centre(fraction: real): real {
@@ -152,8 +263,12 @@ Item {
         const x = root.centre(point);
         const size = Tokens.size.slider_stop;
         const anchored = root.resting >= 0 && Math.abs(root.resting - point) < 1e-4;
+        if (!root.clear(x, size) || anchored)
+            return false;
+        if (root.knobbed)
+            return Math.abs(x - root.valueX) >= (root.knobSide + size) / 2;
         const fillEnd = root.valueX + root.side / 2;
-        return root.clear(x, size) && !anchored && Math.abs(x - root.valueX) >= root.anchorSide / 2 && Math.abs(x - fillEnd) >= size / 2;
+        return Math.abs(x - root.valueX) >= root.anchorSide / 2 && Math.abs(x - fillEnd) >= size / 2;
     }
 
     // Eases the fill from where it is to where the value rests.
@@ -161,6 +276,10 @@ Item {
         settle.stop();
         if (Math.abs(root.shown - root.rest) < 1e-6)
             return;
+        if (K.Motion.reduced) {
+            root.shown = root.rest;
+            return;
+        }
         settle.from = root.shown;
         settle.to = root.rest;
         settle.start();
@@ -168,6 +287,20 @@ Item {
 
     function request(v: real): void {
         root.moved(Math.max(0, Math.min(1, v)));
+    }
+
+    // Tells the owner where a drag has the value: a continuous one as it moves, or on a live slider
+    // with stops each stop it passes.
+    function tell(): void {
+        if (!root.stepping) {
+            root.request(root.shown);
+            return;
+        }
+        const at = Math.round(root.shown * root.last);
+        if (!root.live || at === root.told)
+            return;
+        root.told = at;
+        root.stepped(at);
     }
 
     function step(to: int): void {
@@ -179,6 +312,8 @@ Item {
     // The icon's press: a slider with stops steps from high to low and back, turning at either
     // end; a continuous one sends `iconActivated`.
     function pressIcon(): void {
+        if (!root.iconPresses)
+            return;
         if (!root.stepping) {
             root.iconActivated();
             return;
@@ -190,9 +325,13 @@ Item {
 
     onRestChanged: if (!pointer.dragging)
         root.settleTo()
-    onRestingChanged: if (root.resting >= 0)
+    onRestingChanged: if (root.ready && root.resting >= 0 && !K.Motion.reduced)
         pop.restart()
-    Component.onCompleted: root.shown = root.rest
+    onActiveFocusChanged: root.keyed = false
+    Component.onCompleted: {
+        root.shown = root.rest;
+        root.ready = true;
+    }
 
     // The fill easing to rest: to a value set from outside, and onto a stop after a drag.
     NumberAnimation {
@@ -215,35 +354,126 @@ Item {
                 root.step(end ? root.last : 0);
             else
                 root.request(end ? 1 : 0);
+        } else if (k === Qt.Key_Delete && root.knobbed) {
+            root.request(0.5);
         } else if (back || forward) {
+            const by = root.fine > 0 && event.modifiers & Qt.ShiftModifier ? root.fine : root.nudge;
             if (root.stepping)
                 root.step(root.index + (forward ? 1 : -1));
             else
-                root.request(root.value + (forward ? root.nudge : -root.nudge));
+                root.request(root.value + (forward ? by : -by));
+        } else if (k === Qt.Key_Space && root.iconPresses) {
+            if (!event.isAutoRepeat)
+                root.keyed = true;
         } else {
             return;
         }
         event.accepted = true;
     }
+    Keys.onReleased: event => {
+        if (event.key !== Qt.Key_Space || event.isAutoRepeat || !root.keyed)
+            return;
+        event.accepted = true;
+        root.keyed = false;
+        root.pressIcon();
+    }
 
     Rectangle {
         anchors.fill: parent
         radius: Tokens.radius.full
-        color: K.Look.alpha(K.Look.alpha(Tokens.color.surface_container_highest, Tokens.opacity.track), root.dim)
+        color: K.Look.alpha(Tokens.color.surface_container_highest, Tokens.opacity.track * root.dim)
+    }
+
+    // A knob's icon, on the track, which the knob passes over.
+    Glyph {
+        visible: root.knobbed
+        color: root.onTrack
+    }
+
+    // The label over the track, from where the fill ends.
+    Item {
+        x: root.knobbed ? 0 : root.fillEnd
+        width: Math.max(0, root.width - x)
+        height: root.height
+        visible: opacity > 0
+        clip: true
+        opacity: root.cramped ? 0 : fillLabel.opacity
+
+        K.Text {
+            id: onTrackText
+
+            x: root.width - root.pad - width - parent.x
+            y: K.Look.snap((root.height - height) / 2, root.dpr)
+            visible: root.label !== ""
+            text: root.label
+            style: root.labelStyle
+            color: root.onTrack
+        }
     }
 
     Rectangle {
+        visible: !root.knobbed
         width: root.fillEnd
         height: root.height
         radius: Tokens.radius.full
         color: root.fillColor
+    }
 
-        Behavior on color {
-            ColorAnimation {
+    // The label over the fill, up to where it ends: the same words in the same place, which the
+    // geometry check reads once.
+    Item {
+        id: fillLabel
+
+        readonly property bool overlay: true
+
+        visible: !root.knobbed && !root.cramped
+        width: root.fillEnd
+        height: root.height
+        clip: true
+        opacity: root.labelShown ? 1 : 0
+
+        Behavior on opacity {
+            Fading {
                 duration: Tokens.duration.micro
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Tokens.easing.standard
             }
+        }
+
+        K.Text {
+            x: root.width - root.pad - width
+            y: K.Look.snap((root.height - height) / 2, root.dpr)
+            text: root.label
+            style: root.labelStyle
+            color: root.onFill
+        }
+    }
+
+    // The widest number, measured and never drawn.
+    K.Text {
+        id: widestText
+
+        visible: false
+        text: root.widest
+        style: Tokens.type.label_number
+    }
+
+    // The icon in the circle the slider starts with.
+    component Glyph: Item {
+        id: slot
+
+        property color color
+        readonly property var probe: ({
+                role: "box"
+            })
+
+        width: root.side
+        height: root.side
+
+        K.Icon {
+            x: K.Look.snap((root.side - width) / 2, root.dpr)
+            y: K.Look.snap((root.side - height) / 2, root.dpr)
+            name: root.glyph
+            size: Tokens.type.label.icon
+            color: slot.color
         }
     }
 
@@ -261,15 +491,26 @@ Item {
             width: Tokens.size.slider_stop
             height: Tokens.size.slider_stop
             radius: Tokens.radius.full
-            color: at < root.valueX + root.side / 2 ? K.Look.alpha(root.onFill, Tokens.opacity.subdued) : K.Look.alpha(Tokens.color.on_surface_variant, root.dim)
+            color: !root.knobbed && at < root.valueX + root.side / 2 ? K.Look.alpha(root.onFill, Tokens.opacity.subdued) : K.Look.alpha(Tokens.color.on_surface_variant, root.dim)
         }
     }
 
-    // The mark the value rests on, solid, popping in.
+    // The knob, its left edge on a whole device pixel, over the icon and the words.
+    Rectangle {
+        visible: root.knobbed
+        x: K.Look.snap(root.valueX - root.knobSide / 2, root.dpr)
+        y: Tokens.space.s4
+        width: root.knobSide
+        height: root.knobSide
+        radius: Tokens.radius.full
+        color: root.fillColor
+    }
+
+    // The mark the value rests on, solid, popping in: on the knob, wherever that is.
     Rectangle {
         id: anchorDot
 
-        visible: root.resting >= 0 && root.clear(root.centre(root.resting), root.anchorSide)
+        visible: root.resting >= 0 && (root.marked || !root.stepping) && (root.knobbed || root.clear(root.centre(root.resting), root.anchorSide))
         x: root.centre(Math.max(0, root.resting)) - width / 2
         y: (root.height - height) / 2
         width: root.anchorSide
@@ -306,21 +547,21 @@ Item {
         onPressed: mouse => {
             settle.stop();
             dragging = true;
+            root.told = root.index;
             root.shown = root.fractionAt(mouse.x);
-            if (!root.stepping)
-                root.request(root.shown);
+            root.tell();
         }
         onPositionChanged: mouse => {
             if (!dragging)
                 return;
             root.shown = root.fractionAt(mouse.x);
-            if (!root.stepping)
-                root.request(root.shown);
+            root.tell();
         }
         onReleased: {
-            if (dragging && root.stepping)
-                root.step(Math.round(root.shown * root.last));
+            const at = Math.round(root.shown * root.last);
             dragging = false;
+            if (root.stepping && !(root.live && at === root.told))
+                root.step(at);
             root.settleTo();
         }
         onCanceled: {
@@ -328,8 +569,13 @@ Item {
             root.settleTo();
         }
         onWheel: wheel => {
-            // A wheel's notch is 120 (Qt's QWheelEvent::angleDelta); a sideways scroll is no turn.
-            wheelTurn += wheel.angleDelta.y;
+            // Only a sideways turn steps it, right raising it: an upright one scrolls what it is in.
+            if (Math.abs(wheel.angleDelta.x) <= Math.abs(wheel.angleDelta.y)) {
+                wheel.accepted = false;
+                return;
+            }
+            // A wheel's notch is 120, positive to the left (Qt's QWheelEvent::angleDelta).
+            wheelTurn -= wheel.angleDelta.x;
             const notches = Math.trunc(wheelTurn / 120);
             if (notches === 0)
                 return;
@@ -341,103 +587,55 @@ Item {
         }
     }
 
-    // Drawn over the track by the slider itself, not laid out beside it, so the geometry check
-    // sees the slider as one box, as iced's slider reports it.
+    // The icon's button: the circle at the fill's start, holding the icon. It shows only as far as
+    // it is hovered or lit, the fill showing through it at rest.
     Item {
-        readonly property bool overlay: true
+        width: root.side
+        height: root.side
+        visible: !root.knobbed
 
-        anchors.fill: parent
+        Rectangle {
+            anchors.fill: parent
+            radius: Tokens.radius.full
+            color: K.Look.alpha(root.lifted(root.iconHover, root.iconPress), Math.max(root.iconHover, root.iconLight))
+        }
 
-        K.Icon {
-            x: K.Look.snap((root.side - width) / 2, root.dpr)
-            y: K.Look.snap((root.side - height) / 2, root.dpr)
-            name: root.icon
-            size: Tokens.type.label.icon
+        Glyph {
             color: root.onFill
         }
 
-        // The label over the track, from where the fill ends.
-        Item {
-            x: root.fillEnd
-            width: Math.max(0, root.width - root.fillEnd)
-            height: root.height
-            clip: true
-            opacity: labels.opacity
+        MouseArea {
+            id: iconArea
 
-            K.Text {
-                id: onTrackText
-
-                x: root.width - root.pad - width - parent.x
-                y: K.Look.snap((root.height - height) / 2, root.dpr)
-                text: root.label
-                style: root.labelStyle
-                color: root.onTrack
-            }
+            anchors.fill: parent
+            enabled: root.iconPresses
+            visible: root.iconPresses
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            Accessible.role: Accessible.Button
+            Accessible.name: root.iconLabel
+            // The button is the circle: a press in the square's corners goes to the track.
+            onPressed: mouse => mouse.accepted = Math.hypot(mouse.x - width / 2, mouse.y - height / 2) <= width / 2
+            onClicked: root.pressIcon()
         }
 
-        // The label over the fill, up to where it ends.
-        Item {
-            id: labels
-
-            width: root.fillEnd
-            height: root.height
-            clip: true
-            opacity: root.labelShown ? 1 : 0
-
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: Tokens.duration.micro
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Tokens.easing.standard
-                }
-            }
-
-            K.Text {
-                x: root.width - root.pad - width
-                y: K.Look.snap((root.height - height) / 2, root.dpr)
-                text: root.label
-                style: root.labelStyle
-                color: root.onFill
-            }
+        K.FocusRing {
+            shown: root.iconLit
+            pressed: root.iconDown
+            signs: root.signs
+            controlRadius: Tokens.radius.full
         }
 
-        // The widest number, measured and never drawn.
-        K.Text {
-            id: widestText
-
-            visible: false
-            text: root.widest
-            style: Tokens.type.label_number
-        }
-    }
-
-    // The icon's button: over the drawn icon, so its state layer lies over it, as every state
-    // layer lies over its content. The icon's circle is the fill's start, always on the fill.
-    MouseArea {
-        id: iconArea
-
-        width: root.side
-        height: root.side
-        enabled: root.iconPresses
-        visible: root.iconPresses
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        Accessible.role: Accessible.Button
-        Accessible.name: root.iconLabel
-        // The button is the circle: a press in the square's corners goes to the track.
-        onPressed: mouse => mouse.accepted = Math.hypot(mouse.x - width / 2, mouse.y - height / 2) <= width / 2
-        onClicked: root.pressIcon()
-
-        K.StateLayer {
-            radius: Tokens.radius.full
-            content: root.onFill
-            hovered: iconArea.containsMouse
-            pressed: iconArea.pressed
+        K.Hint {
+            text: root.iconLabel
+            shown: root.iconPresses && (root.iconHovered || root.iconLit)
+            held: "start"
         }
     }
 
     K.FocusRing {
-        shown: root.focused && root.enabled
+        shown: root.focused && root.enabled && !root.iconKeyed
+        signs: root.signs
         controlRadius: Tokens.radius.full
     }
 }

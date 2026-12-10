@@ -30,9 +30,8 @@ Item {
     property var alternatives: []
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
-    // Whether the text is shaped: iced shapes anything but plain ASCII. A style with tabular
-    // figures is shaped too, since Qt applies font features only to shaped text.
-    readonly property bool shaped: root.style.tabular || /[^\x00-\x7f]/.test(root.text)
+    // Whether the text is shaped and kerned: iced shapes anything but plain ASCII.
+    readonly property bool shaped: /[^\x00-\x7f]/.test(root.text)
     // The OpenType features the style turns on: `tnum` for tabular figures.
     readonly property var features: root.style.tabular ? {
         "tnum": 1
@@ -48,7 +47,7 @@ Item {
     // advance onto a second line now and then, and a kept line count of one drops what moved.
     readonly property bool cut: root.maximumLines > 0 && (root.fitted.length > root.maximumLines || root.fitted.some(line => line.width > Math.min(root.room, root.width + 1e-3)))
     readonly property bool lit: root.markup !== "" && root.lines.length === 1
-    readonly property real naturalWidth: root.alternatives.reduce((widest, words) => Math.max(widest, K.Advances.of(root.style, root.style.tabular || /[^\x00-\x7f]/.test(words), words)), root.lines.reduce((widest, line) => Math.max(widest, line.width), 0))
+    readonly property real naturalWidth: root.alternatives.reduce((widest, words) => Math.max(widest, K.Advances.of(root.style, /[^\x00-\x7f]/.test(words), words)), root.lines.reduce((widest, line) => Math.max(widest, line.width), 0))
     readonly property real naturalHeight: root.lines.length * root.style.line
     readonly property var probe: ({
             role: "text",
@@ -163,7 +162,8 @@ Item {
         font.weight: root.style.weight
         font.pixelSize: root.style.size
         font.kerning: root.shaped
-        font.preferShaping: root.shaped
+        // Qt applies font features only to shaped text.
+        font.preferShaping: root.shaped || root.style.tabular
         font.features: root.features
         font.hintingPreference: Font.PreferNoHinting
         // Drawn by the font engine, not as distance fields, which a text that changes every

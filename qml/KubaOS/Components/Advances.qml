@@ -65,8 +65,8 @@ QtObject {
         const made = advances.fonts[font];
         if (made)
             return made;
-        // A style with tabular figures is shaped too, since Qt applies font features only to
-        // shaped text.
+        // A style with tabular figures is shaped too, unkerned, since Qt applies font features only
+        // to shaped text.
         const metrics = advances.metrics.createObject(advances, {
             font: Qt.font({
                 family: style.family,
@@ -74,7 +74,7 @@ QtObject {
                 italic: slanted,
                 pixelSize: style.size * advances.precision,
                 kerning: shaped,
-                preferShaping: shaped,
+                preferShaping: shaped || style.tabular,
                 features: style.tabular ? {
                     "tnum": 1
                 } : {},

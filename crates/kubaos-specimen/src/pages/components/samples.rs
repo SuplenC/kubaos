@@ -77,6 +77,7 @@ static TRANSLATIONS: LazyLock<Vec<(&'static str, String)>> = LazyLock::new(|| {
         .chain([super::hints::NAME.1])
         .chain(ChipKind::ALL.map(|kind| chip_words(kind).1))
         .chain([super::tabs::WORDS.1])
+        .chain(super::sliders::LONG)
         .chain([CHECKBOX_WORDS.1, RADIO_WORDS.1])
         .chain(super::menus::LONG)
         .chain(super::tooltips::LONG)
