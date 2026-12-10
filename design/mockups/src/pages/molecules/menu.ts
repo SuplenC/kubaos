@@ -123,7 +123,7 @@ export default page({
   slug: "menu",
   title: "Menu and MenuItem",
   lede: "A few actions or choices one under the other on a popover: the item the keyboard is on is lit.",
-  code: { rust: "menu::menu, menu::menu_item, menu::menu_separator", qml: "Menu, MenuItem" },
+  code: { rust: "menu::menu, menu::menu_item, menu::menu_heading, menu::menu_separator", qml: "Menu, MenuItem" },
   stage: { live: () => row("s32", "start", onPopover(ACTIONS), onPopover(choices(3), 3), onPopover(COUNTER)), hint: "Tab in and ↑ ↓; hold the last, or Enter on it", daylight: true },
   variants: [
     { name: "Actions", for: "what can be done to one thing: symbols, keys, groups", sample: () => onPopover(ACTIONS) },
