@@ -6,6 +6,7 @@ use std::path::Path;
 use kubaos_geometry::Fixed;
 use kubaos_geometry::Role;
 
+use super::Twinless;
 use super::frames;
 use super::rules;
 use crate::shot;
@@ -154,4 +155,22 @@ fn every_documented_component_has_a_page_and_every_page_is_in_the_index() {
         "no page under docs/design/components/ has a heading for {homeless:?}"
     );
     assert!(unlisted.is_empty(), "DESIGN.md's index doesn't link {unlisted:?}");
+}
+
+#[test]
+fn components_with_no_twin_count_each_page_once_whatever_its_frames() {
+    let mut twinless = Twinless::default();
+    let dialogs = |count: usize| vec!["Dialog Info".to_owned(); count];
+    twinless.add("dialog", dialogs(6));
+    twinless.add("dialog", dialogs(6));
+    // A sample drawn in one mode only is in one of the page's frames.
+    twinless.add("dialog", [dialogs(6), vec!["Ring".to_owned()]].concat());
+    twinless.add("settings", dialogs(1));
+
+    let counted = twinless.counted();
+
+    assert_eq!(
+        counted,
+        BTreeMap::from([("Dialog Info".to_owned(), 7), ("Ring".to_owned(), 1)])
+    );
 }
