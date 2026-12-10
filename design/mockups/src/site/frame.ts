@@ -354,7 +354,9 @@ function naturalOf(element: HTMLElement | SVGElement, style: CSSStyleDeclaration
   if (!breaks) return { width: advance * grown, height: grown === 1 ? Math.max(1, Math.round(bounds.height / line)) * line : bounds.height };
   const perViewport = drawn.width > 0 ? bounds.width / drawn.width : 0;
   const rows = linesOf(element);
-  const widest = rows.reduce((most, row) => Math.max(most, (row.right - drawn.left) * perViewport), 0);
+  // Measured from the box's edge the lines start on, so one that runs out of it counts as too wide.
+  const across = (row: { left: number; right: number }) => (style.textAlign === "end" ? drawn.right - row.left : row.right - drawn.left);
+  const widest = rows.reduce((most, row) => Math.max(most, across(row) * perViewport), 0);
   return { width: widest, height: Math.max(1, rows.length) * line };
 }
 

@@ -51,6 +51,7 @@ use kubaos_geometry::Rect;
 pub use kubaos_geometry::Role;
 
 use crate::text::LineState;
+use crate::text::MarkupState;
 use crate::text::WidestState;
 
 /// What a probe says its content is. Built with every view, so it holds no allocation; the
@@ -265,6 +266,8 @@ fn natural(tree: &Tree, bounds: Rectangle) -> kubaos_geometry::Size {
         tree.state.downcast_ref::<LineState>().min_bounds()
     } else if tree.tag == tree::Tag::of::<WidestState>() {
         tree.state.downcast_ref::<WidestState>().min_bounds()
+    } else if tree.tag == tree::Tag::of::<MarkupState>() {
+        tree.state.downcast_ref::<MarkupState>().min_bounds()
     } else {
         tree.state
             .downcast_ref::<iced::widget::text::State<Paragraph>>()

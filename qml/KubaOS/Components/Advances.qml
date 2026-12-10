@@ -30,14 +30,14 @@ QtObject {
         FontMetrics {}
     }
 
-    // The width of `words` in `style`, shaped or not, in logical pixels.
-    function of(style: QtObject, shaped: bool, words: string): real {
-        const font = advances.fontKey(style, shaped);
+    // The width of `words` in `style`, shaped or not, slanted or not, in logical pixels.
+    function of(style: QtObject, shaped: bool, words: string, slanted = false): real {
+        const font = advances.fontKey(style, shaped, slanted);
         const key = `${font}|${words}`;
         const known = advances.widths.get(key);
         if (known !== undefined)
             return known;
-        const width = advances.metricsFor(font, style, shaped).advanceWidth(words) / advances.precision;
+        const width = advances.metricsFor(font, style, shaped, slanted).advanceWidth(words) / advances.precision;
         if (advances.widths.size >= advances.kept)
             advances.widths.clear();
         advances.widths.set(key, width);
@@ -49,7 +49,7 @@ QtObject {
     // HAZARD: Qt rounds that height up to a whole pixel before it centres it, so its baseline is up
     // to half a pixel high, and a style 24 tall in its line of 32 draws a pixel up.
     function drop(style: QtObject, dpr: real): real {
-        const metrics = advances.metricsFor(advances.fontKey(style, style.tabular), style, style.tabular);
+        const metrics = advances.metricsFor(advances.fontKey(style, style.tabular, false), style, style.tabular, false);
         const ascent = metrics.ascent / advances.precision;
         const height = ascent + metrics.descent / advances.precision;
         const baseline = (style.line - height) / 2 + ascent;
@@ -57,11 +57,11 @@ QtObject {
         return (Math.round(baseline * dpr) - Math.round(drawn * dpr)) / dpr;
     }
 
-    function fontKey(style: QtObject, shaped: bool): string {
-        return `${style.family}|${style.weight}|${style.size}|${shaped}|${style.tabular}`;
+    function fontKey(style: QtObject, shaped: bool, slanted: bool): string {
+        return `${style.family}|${style.weight}|${style.size}|${shaped}|${style.tabular}|${slanted}`;
     }
 
-    function metricsFor(font: string, style: QtObject, shaped: bool): FontMetrics {
+    function metricsFor(font: string, style: QtObject, shaped: bool, slanted: bool): FontMetrics {
         const made = advances.fonts[font];
         if (made)
             return made;
@@ -71,6 +71,7 @@ QtObject {
             font: Qt.font({
                 family: style.family,
                 weight: style.weight,
+                italic: slanted,
                 pixelSize: style.size * advances.precision,
                 kerning: shaped,
                 preferShaping: shaped,

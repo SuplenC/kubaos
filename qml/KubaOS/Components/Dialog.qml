@@ -42,6 +42,8 @@ FocusScope {
     property string icon: ""
     property string title
     property string body
+    // The body is Pango's markup: `<b>`, `<i>`, `<a href>` and its entities.
+    property bool markup: false
     // The body is the caller's own lines and spaces, in `mono`.
     property bool noWrap: false
     // What it is about, a line each under the body: the files it deletes.
@@ -526,8 +528,17 @@ FocusScope {
                         K.Text {
                             readonly property bool fillWidth: true
 
+                            visible: !root.markup
                             text: root.body
                             style: root.noWrap ? Tokens.type.mono : Tokens.type.body
+                            color: Tokens.color.on_surface_variant
+                        }
+
+                        K.Markup {
+                            readonly property bool fillWidth: true
+
+                            visible: root.markup
+                            words: root.markup ? root.body : ""
                             color: Tokens.color.on_surface_variant
                         }
 

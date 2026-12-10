@@ -144,6 +144,16 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
             )
             .no_wrap(),
         ))
+        .push(still(
+            look,
+            news(
+                caller("backup.sh"),
+                "Backup",
+                "Installed <b>14 updates</b>, <i>one needs a restart</i>. Notes at \
+                 <a href=\"https://kubaos.dev/notes\">kubaos.dev/notes</a> &amp; in the log.",
+            )
+            .markup(),
+        ))
         .push(still(look, question(look, TITLE_LONG, BODY, "Restart")))
         .push(still(look, question(look, "Restart now?", BODY_LONG, "Restart")))
         .push(still(
