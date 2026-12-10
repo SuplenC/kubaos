@@ -13,6 +13,7 @@ import { menu } from "../../lib/menu.ts";
 import { nested, role } from "../../lib/radius.ts";
 import { text } from "../../lib/text.ts";
 import { popover, tooltip } from "../../lib/tooltip.ts";
+import { probe } from "../../lib/probe.ts";
 import { length, names, number } from "../../lib/tokens.ts";
 import { el, label, prose } from "../../site/dom.ts";
 import { doesntApply, foundation } from "../../site/page.ts";
@@ -118,7 +119,8 @@ function desktop(): HTMLElement {
   const front = appWindow("front", "Files", true, card(), open, tip, sort);
   const back = appWindow("back", "Terminal", false, text("~/Projects/kubaos", "small", "on_surface_variant"));
   const bar = glass(el("div", "f-elev-bar", text("14:05", "label", "on_surface")), true);
-  const panel = glass(el("div", "f-elev-panel", text("Recent", "subheading", "on_surface"), card()));
+  const panel = glass(el("div", "f-elev-panel", stack("s16", "start", text("Recent", "subheading", "on_surface"), card())));
+  probe(panel, { role: "component", name: "Glass", variant: "", fixed: { width: false, height: false, holds: true } });
   return el("div", "f-elev-desktop", back, front, bar, panel);
 }
 
@@ -162,9 +164,10 @@ function planes(): HTMLElement {
   );
 }
 
-/** One step's sample: a part at that step on the plane's surface. */
+/** One step's sample: a part at that step on the plane's surface, the specimens' `Raised` twin. */
 function stepSample(step: Step | 0): HTMLElement {
   const part = el("div", "f-elev-step", text(String(step), "label", "on_surface"));
+  probe(part, { role: "component", name: "Raised", variant: `Step ${step}`, fixed: { width: true, height: true } });
   return step === 0 ? part : raised(part, step);
 }
 
@@ -229,15 +232,21 @@ function ladderIn(theme: { slug: string; name: string }): HTMLElement {
   return el("div", "f-swatch-cell", label(theme.name, "label"), painted(theme.slug, settings().mode, el("div", "f-elev-steps", ...steps().map(stepSample))));
 }
 
-/** Lines one device pixel thick: a divider in a card, a field's outline, a switch's track. */
-function hairlines(): HTMLElement {
-  return stack(
-    "s16",
-    "start",
+/**
+ * Lines one device pixel thick: a divider in a card, a field's outline, a switch's track. At the
+ * page's own scale the field's outline is the specimens' `Sunken` twin; drawn at another, its
+ * lengths and its gaps are that scale's, which no probe at the page's would match.
+ */
+function hairlines(atPage = true): HTMLElement {
+  const field = el("div", "f-outlined", text("Passphrase", "body_large", "on_surface_variant"));
+  const parts = [
     el("div", "f-divided", text("Wi-Fi", "body_strong", "on_surface"), el("div", "f-divider"), text("Bluetooth", "body_strong", "on_surface")),
-    el("div", "f-outlined", text("Passphrase", "body_large", "on_surface_variant")),
+    field,
     el("div", "f-track-outline"),
-  );
+  ];
+  if (!atPage) return el("div", "f-elev-lines", ...parts);
+  probe(field, { role: "component", name: "Sunken", variant: "Input", fixed: { width: true, height: true } });
+  return stack("s16", "start", ...parts);
 }
 
 /** Lines `stroke.thin` thick, rounded half up to device pixels: a caret, a partial checkbox's dash, a spinner's arc, a drop line. */
@@ -330,7 +339,7 @@ export default foundation({
     {
       name: "The lines",
       note: "Each box at its own scale, whatever the top bar picks.",
-      sample: () => el("div", "f-scroll", el("div", "f-row", ...SCALES.map((scale) => atScale(scale, hairlines(), thinStrokes())))),
+      sample: () => el("div", "f-scroll", el("div", "f-row", ...SCALES.map((scale) => atScale(scale, hairlines(false), thinStrokes())))),
     },
   ],
   content: doesntApply("a shadow or a line holds no words."),
