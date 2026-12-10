@@ -808,6 +808,9 @@ fn surfaces(out: &mut Writer, tokens: &Tokens) {
     elevation(out, tokens);
 }
 
+/// A getter of [`ElevationLayer`]: its doc, its signature, its type and its value for a layer.
+type Getter = (&'static str, &'static str, &'static str, fn(&Layer) -> String);
+
 /// `base` plus `per` for every step, as Rust, without the terms that add or multiply nothing,
 /// which clippy refuses.
 fn grown(base: u16, per: u16) -> String {
@@ -837,7 +840,10 @@ fn elevation(out: &mut Writer, tokens: &Tokens) {
     out.line(format!("pub const ELEVATION_RIM: f32 = {:?};", elevation.rim));
     out.blank();
     out.line("/// The rim's opacity by day.");
-    out.line(format!("pub const ELEVATION_LIGHT_RIM: f32 = {:?};", elevation.light_rim));
+    out.line(format!(
+        "pub const ELEVATION_LIGHT_RIM: f32 = {:?};",
+        elevation.light_rim
+    ));
     out.blank();
     out.line("/// One of the two layers of the `shadow` role every step of the ladder casts.");
     out.line("#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]");
@@ -850,7 +856,7 @@ fn elevation(out: &mut Writer, tokens: &Tokens) {
     out.blank();
     out.line("impl ElevationLayer {");
     let layers = [("Contact", &elevation.contact), ("Ambient", &elevation.ambient)];
-    let getters: [(&str, &str, &str, fn(&Layer) -> String); 4] = [
+    let getters: [Getter; 4] = [
         (
             "How far down the layer falls at `step`, in logical pixels.",
             "y(self, step: u16)",
