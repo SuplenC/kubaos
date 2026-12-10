@@ -89,8 +89,9 @@ export interface BadgedOptions {
 
 /**
  * A symbol, the bar's 16 in `on_surface_variant` by default, with a badge centred on its top right
- * corner while `badged`: QML's `BadgedIcon`. While it shows, the box takes the half of the badge
- * past the symbol on both sides, so the badge keeps the row's gap and the symbol stays centred.
+ * corner while `badged`: `kubaos-ui`'s `badge::badged_icon`, `KubaOS.Components`' `BadgedIcon`. While
+ * it shows, the box takes the half of the badge past the symbol on both sides, so the badge keeps
+ * the row's gap and the symbol stays centred.
  */
 export function badgedIcon(options: BadgedOptions): HTMLElement {
   const box = document.createElement("span");

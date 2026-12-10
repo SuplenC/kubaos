@@ -45,7 +45,7 @@ export default page({
   slug: "badged-icon",
   title: "BadgedIcon",
   lede: "A symbol with a badge on its top right corner: how many wait, or a dot that something does.",
-  code: { qml: "BadgedIcon", unbuilt: "Rust: not built yet" },
+  code: { rust: "badge::badged_icon", qml: "BadgedIcon" },
   stage: {
     live: () => within("100%", filling(flow("s32", bar(), counts("s16"), counts("s20"), counts("s24")))),
     hint: "a mark: nothing to press",
