@@ -1,6 +1,10 @@
+use super::Kind;
+use super::Said;
 use super::besides_name;
+use super::caller;
 use super::least;
 use super::lift;
+use super::nobody;
 use super::tallest;
 use crate::scale::Scale;
 
@@ -21,6 +25,16 @@ fn a_title_that_is_the_app_name_says_nothing_besides() {
 fn a_title_that_only_begins_like_the_app_name_is_kept_whole() {
     assert_eq!(besides_name("Steamworks", "Steam"), "Steamworks");
     assert_eq!(besides_name("Restart now?", "KubaOS"), "Restart now?");
+}
+
+#[test]
+fn a_dialog_nobody_known_asks_is_headed_by_its_title_else_its_kind() {
+    let said = |title, kind| Said::new(&nobody(), title, kind).who;
+    assert_eq!(said("Backup", Kind::Info), "Backup");
+    assert_eq!(said("", Kind::Info), "Information");
+    assert_eq!(said("", Kind::Warning), "Warning");
+    assert!(Said::new(&nobody(), "Backup", Kind::Info).besides.is_none());
+    assert_eq!(Said::new(&caller("Steam"), "Error", Kind::Error).who, "Steam");
 }
 
 #[test]

@@ -1932,6 +1932,7 @@ add_location_alt = { tabler = "map-pin-plus" }
 admin_panel_settings = { tabler = "shield-cog" }
 alarm = { tabler = "alarm" }
 alarm_add = { tabler = "alarm-plus" }
+app_window = { tabler = "app-window" }
 arrow_back = { tabler = "arrow-left" }
 arrow_downward = { tabler = "arrow-down" }
 arrow_forward = { tabler = "arrow-right" }
