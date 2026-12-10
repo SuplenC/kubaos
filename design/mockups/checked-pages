@@ -5,6 +5,7 @@
 # with the reason in its pull request (docs/DESIGN.md, "The mockups").
 backdrop
 badge
+badged-icon
 bar-audio
 button
 button-bar
@@ -35,5 +36,6 @@ spinner
 spinner-in-context
 stepper
 switch
+text
 tray
 workspaces
