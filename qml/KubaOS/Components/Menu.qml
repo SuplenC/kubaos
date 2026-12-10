@@ -2,10 +2,11 @@ import QtQuick
 import KubaOS.Components as K
 
 // A few actions or choices, one under the other: `kubaos-ui`'s `menu::menu`, on a `Popover`.
-// `entries` are `{ text, icon, value, shortcut, checkable, checked, danger, held, enabled,
-// separator }`, every key but `text` optional; a sample may pin one `preview`: "hovered" or
+// `entries` are `{ text, icon, picture, initial, value, shortcut, checkable, checked, submenu, danger,
+// held, enabled }`, every key but `text` optional, `{ separator: true }` between groups and
+// `{ heading }`, a group's name over its items; a sample may pin one `preview`: "hovered" or
 // "pressed". The keyboard moves with ↑ ↓ (and j k, Ctrl+J/K/N/P), Home and End
-// over the items that can be taken, Enter takes one (`activated`, once per press) or, kept down,
+// over the items that can be taken, the pointer moving onto one puts it there quietly, Enter takes one (`activated`, once per press) or, kept down,
 // holds a held one until it is taken, and Esc leaves it (`dismissed`). A held entry's `reach` pins
 // its sweep part of the way: a sample.
 Item {
@@ -17,6 +18,8 @@ Item {
     // Enter is down on a held item: it holds the item the keyboard is on, and lets go when the
     // keyboard moves off it.
     property bool keyHeld: false
+    // The pointer put the keyboard where it is, so its item shows quiet.
+    property bool pointed: false
 
     signal activated(int index)
     signal dismissed
@@ -30,7 +33,7 @@ Item {
 
     function takes(index: int): bool {
         const entry = root.entries[index];
-        return !!entry && !entry.separator && entry.enabled !== false;
+        return !!entry && !entry.separator && !entry.heading && entry.enabled !== false;
     }
 
     // To the next item that can be taken `delta` away, wrapping round.
@@ -40,6 +43,7 @@ Item {
         for (let i = 0; i < count; i++) {
             index = (index + delta + count) % count;
             if (root.takes(index)) {
+                root.pointed = false;
                 root.currentIndex = index;
                 return;
             }
@@ -50,6 +54,7 @@ Item {
     function jump(from: int, delta: int): void {
         for (let index = from; index >= 0 && index < root.entries.length; index += delta) {
             if (root.takes(index)) {
+                root.pointed = false;
                 root.currentIndex = index;
                 return;
             }
@@ -88,15 +93,6 @@ Item {
     onActiveFocusChanged: root.keyHeld = false
 
     readonly property bool fillWidth: true
-    readonly property var probe: ({
-            role: "component",
-            name: "Menu",
-            variant: "",
-            fixed: {
-                width: false,
-                height: false
-            }
-        })
 
     // The tallest it grows; past it, its items scroll, the one the keyboard is on kept in view.
     property real maxHeight: Infinity
@@ -120,6 +116,8 @@ Item {
     }
 
     onCurrentIndexChanged: {
+        if (!pointer.moving)
+            root.pointed = false;
         root.keyHeld = false;
         root.reveal();
     }
@@ -131,6 +129,35 @@ Item {
     }
     onHeightChanged: Qt.callLater(root.reveal)
 
+    // Only a pointer that moves takes the keyboard: a menu opening under a resting pointer keeps it
+    // where it is.
+    HoverHandler {
+        id: pointer
+
+        property point last: Qt.point(NaN, NaN)
+        property bool moving: false
+
+        onHoveredChanged: last = Qt.point(NaN, NaN)
+        onPointChanged: {
+            const at = point.scenePosition;
+            const moved = !isNaN(last.x) && (at.x !== last.x || at.y !== last.y);
+            last = Qt.point(at.x, at.y);
+            if (!hovered || !moved)
+                return;
+            const y = point.position.y + scroller.contentY;
+            for (let index = 0; index < root.entries.length; index++) {
+                const item = items.itemAt(index);
+                if (!item || y < item.y || y >= item.y + item.height || !root.takes(index))
+                    continue;
+                moving = true;
+                root.pointed = true;
+                root.currentIndex = index;
+                moving = false;
+                return;
+            }
+        }
+    }
+
     Flickable {
         id: scroller
 
@@ -138,12 +165,26 @@ Item {
         height: root.height
         contentWidth: root.width
         contentHeight: column.implicitHeight
+        readonly property var probe: interactive ? ({
+                role: "scroll"
+            }) : null
+
         interactive: column.implicitHeight > root.maxHeight
         clip: interactive
         boundsBehavior: Flickable.StopAtBounds
 
         K.Stack {
             id: column
+
+            probe: ({
+                    role: "component",
+                    name: "Menu",
+                    variant: "",
+                    fixed: {
+                        width: false,
+                        height: false
+                    }
+                })
 
             width: root.width
             fill: true
@@ -159,6 +200,11 @@ Item {
                     required property int index
 
                     text: modelData.text ?? ""
+                    heading: modelData.heading ?? ""
+                    picture: modelData.picture ?? ""
+                    initial: modelData.initial ?? false
+                    submenu: modelData.submenu ?? false
+                    pointed: root.pointed && index === root.currentIndex
                     icon: modelData.icon ?? ""
                     value: modelData.value ?? ""
                     shortcut: modelData.shortcut ?? []
@@ -170,8 +216,8 @@ Item {
                     preview: modelData.preview ?? ""
                     keyHolding: root.keyHeld && index === root.currentIndex
                     separator: modelData.separator ?? false
-                    enabled: !(modelData.separator ?? false) && modelData.enabled !== false
-                    highlighted: index === root.currentIndex
+                    enabled: !(modelData.separator ?? false) && !modelData.heading && modelData.enabled !== false
+                    highlighted: index === root.currentIndex && !root.pointed
                     onActivated: root.activated(index)
                 }
             }

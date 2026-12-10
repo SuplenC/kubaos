@@ -41,4 +41,4 @@ A control under its `label`-type label in `on_surface_variant`, with an optional
 
 Rust `field::note`; QML `Note`.
 
-The `small` line under a field: `on_surface_variant`, or `error` when invalid. A long note breaks between words in the field's width. *Not built yet: QML's `Note` takes no room, so its line runs on past the field.*
+The `small` line under a field: `on_surface_variant`, or `error` when invalid. A long note breaks between words in the field's width.

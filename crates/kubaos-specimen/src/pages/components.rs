@@ -38,7 +38,7 @@ mod keycaps;
 mod layouts;
 mod lists;
 mod media;
-mod menus;
+pub mod menus;
 mod meters;
 mod notes;
 mod page_scroll;

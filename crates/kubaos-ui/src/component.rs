@@ -23,6 +23,7 @@
 //!
 //! - The focus tube: [`crate::focus`]. Layout: [`crate::layout`].
 
+pub mod anchored;
 pub mod badge;
 pub mod banner;
 pub mod button;

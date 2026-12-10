@@ -58,6 +58,18 @@ pub(super) fn letter<'a, M: 'a>(letter: String, style: Type, color: Color, scale
         style,
         color,
         scale,
+        reported: true,
+    })
+}
+
+/// [`letter`] as paint inside a box that is reported in its place: a symbol's.
+pub(super) fn painted<'a, M: 'a>(letter: String, style: Type, color: Color, scale: Scale) -> Element<'a, M> {
+    Element::new(Initial {
+        letter,
+        style,
+        color,
+        scale,
+        reported: false,
     })
 }
 
@@ -66,6 +78,8 @@ struct Initial {
     style: Type,
     color: Color,
     scale: Scale,
+    /// Whether the geometry check reads the letter's own box.
+    reported: bool,
 }
 
 /// The letter shaped, and the middle of its ink, kept while the letter stays.
@@ -167,7 +181,7 @@ impl<M> Widget<M, Theme, Renderer> for Initial {
         let Some(letter) = layout.children().next() else {
             return;
         };
-        if self.letter.is_empty() {
+        if self.letter.is_empty() || !self.reported {
             return;
         }
         let bounds = letter.bounds();
