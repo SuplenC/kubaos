@@ -411,6 +411,9 @@ Each component reports its shared name, its variant (the words below that apply,
 | `Media` | none | none | the caller's: control in a picker, row in a card |
 | `PictureChoice` | `name-over` or `name-under` | none, holds content | control |
 | `Card`, `ChoiceCard` | none | none, holds content | content |
+| `Raised` | `Step` and its number, `0` to `4` (`0` the plain surface) | both | the caller's |
+| `Sunken` | `Soft`, `Input` or `Locked` | both | the caller's |
+| `Glass` | none | none, holds content | the caller's |
 | `Page`, `Container`, `Section` | none | none, holds content | none |
 | `Header`, `Divider`, `Labelled`, `Note`, `EmptyState`, `KeyHints` | none | none | none |
 <!-- variants:end -->
@@ -506,6 +509,7 @@ Each component has a page of its own under `design/components/`: its constructor
 - [Task](design/components/task.md)
 - [DescriptionList](design/components/description-list.md)
 - [FocusRing](design/components/focus-ring.md)
+- [Raised, Sunken and Glass](design/components/elevation.md)
 
 **Templates**
 
