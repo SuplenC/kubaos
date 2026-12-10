@@ -22,12 +22,14 @@ icon-button
 icon-tile
 keycap
 marquee
+menu
 motion
 notification-card
 order-list
 pill
 popover
 popup-stack
+prompt
 radio
 ring
 shortcuts
@@ -37,5 +39,6 @@ spinner-in-context
 stepper
 switch
 text
+tooltip
 tray
 workspaces
