@@ -168,7 +168,8 @@ fn kubaos_defaults_are_the_daemons_own() {
 
     assert_eq!(problems, 0);
     assert_eq!(stated["selected_text"]["enabled"].as_bool(), Some(true));
-    assert_eq!(stated["selected_text"]["fresh_seconds"].as_integer(), Some(30));
+    assert!(stated["selected_text"].get("fresh_seconds").is_none());
     assert_eq!(settings, Settings::default());
+    assert_eq!(settings.fresh, None);
     assert_eq!(setting::DEFAULT_ENABLED, Settings::default().enabled);
 }
