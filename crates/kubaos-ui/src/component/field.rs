@@ -648,10 +648,12 @@ pub fn labelled<'a, M: 'a>(
         head = head.push(action);
     }
     // A container of its own, which the geometry check sees through: the label's row, the control
-    // and the note are the Labelled's own.
-    let mut column = iced::widget::column![head, control.into()].spacing(f32::from(Space::S4.px()));
+    // and the note are the Labelled's own. Each lands on whole device pixels, as a stack's
+    // children do.
+    let mut column = iced::widget::column![crate::snap::snap(look.scale, head), crate::snap::snap(look.scale, control)]
+        .spacing(f32::from(Space::S4.px()));
     if let Some(note) = note {
-        column = column.push(note);
+        column = column.push(crate::snap::snap(look.scale, note));
     }
     let view: Element<'a, M> = column.into();
     probe::component("Labelled", ["", "", ""], Fixed::NONE, view)
