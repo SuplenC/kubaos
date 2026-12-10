@@ -11,7 +11,9 @@ import { type Caller, dialog } from "../../lib/dialog.ts";
 import { EDITOR, KUBAOS } from "../callers.ts";
 import { shown, type Words } from "../../lib/content.ts";
 import { filling, flow, stack, within } from "../../lib/layout.ts";
+import { probe } from "../../lib/probe.ts";
 import { text } from "../../lib/text.ts";
+import { length } from "../../lib/tokens.ts";
 import { doesntApply, nonEmpty, page } from "../../site/page.ts";
 
 /** The room a dialog gives its bar: its width less its padding on both sides. */
@@ -92,9 +94,10 @@ export default page({
   slug: "button-bar",
   title: "Button bar",
   lede: "The row that ends a surface: antagonists at the start, protagonists at the end, each led by one.",
-  code: { unbuilt: "Rust and QML: not built yet" },
+  code: { rust: "button_bar::button_bar(lead)", qml: "ButtonBar" },
   stage: {
-    live: () => within("100%", filling(flow("s32", live(), inRoom(DANGER, PANEL)))),
+    // The check draws the page wide enough for the flow's two rooms to sit on one line: a row.
+    live: () => within("100%", filling(probe(flow("s32", live(), inRoom(DANGER, PANEL)), { role: "layout", axis: "x", gap: length("space-s32"), align: "start" }))),
     hint: "click a button, or Tab and Enter; Esc presses Cancel",
     daylight: true,
   },
