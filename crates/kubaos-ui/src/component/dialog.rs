@@ -603,13 +603,15 @@ fn body<'a, M: 'a>(words: &str, style: Type, colour: Color) -> Element<'a, M> {
 }
 
 /// A lit kind's tube along the dialog's start edge, between its corners' curves, and the light it
-/// casts inward: by night in the kind's core with the focus tube's near and far glow in its burn,
-/// casting its burn at `opacity.tint` over the head as far as the tile and the gap beyond it; by
-/// day the kind's unlit glass, casting nothing.
+/// casts inward: by night in the kind's core, casting its burn at `opacity.tint` over the head as far
+/// as the tile and the gap beyond it, with no glow of its own; by day the kind's unlit glass,
+/// casting nothing.
 #[derive(Debug, Clone, Copy)]
 struct Tube {
     core: Color,
-    glow: Color,
+    /// What it casts. The wash fades to this at no opacity, not to clear black, which would dim it
+    /// on the way: iced mixes a gradient's colours unmultiplied.
+    cast: Color,
     /// How brightly it burns: 0 by day, else how far it has struck on.
     burn: f32,
     scale: Scale,
@@ -624,13 +626,13 @@ impl Tube {
         let burn = look.signs() * struck;
         Tube {
             core: color::mix(tone.glass(look), tone.core(look), burn),
-            glow: burning.tube(look),
+            cast: burning.tube(look),
             burn,
             scale: look.scale,
         }
     }
 
-    /// The tube, its glow and its wash in `bounds`, the dialog's box, cut by its edge.
+    /// The tube and its wash in `bounds`, the dialog's box, cut by its edge.
     fn draw(&self, renderer: &mut Renderer, bounds: Rectangle, viewport: &Rectangle) {
         let Some(clip) = bounds.intersection(viewport) else {
             return;
@@ -647,8 +649,8 @@ impl Tube {
             if self.burn > 0.0 {
                 let reach = f32::from(Space::S32.px() + SizeToken::ControlMd.px() + Space::S16.px());
                 let wash = gradient::Linear::new(Radians(FRAC_PI_2))
-                    .add_stop(0.0, color::alpha(self.glow, Opacity::Tint.value() * self.burn))
-                    .add_stop((reach / bounds.width).min(1.0), Color::TRANSPARENT);
+                    .add_stop(0.0, color::alpha(self.cast, Opacity::Tint.value() * self.burn))
+                    .add_stop((reach / bounds.width).min(1.0), color::alpha(self.cast, 0.0));
                 renderer.fill_quad(
                     renderer::Quad {
                         bounds,
@@ -657,21 +659,6 @@ impl Tube {
                     },
                     Background::Gradient(Gradient::Linear(wash)),
                 );
-                for (out, opacity) in focus::rings(self.scale) {
-                    renderer.fill_quad(
-                        renderer::Quad {
-                            bounds: line.expand(out),
-                            border: Border {
-                                color: color::alpha(self.glow, opacity * self.burn),
-                                width: out,
-                                radius: (width / 2.0 + out).into(),
-                            },
-                            snap: true,
-                            ..renderer::Quad::default()
-                        },
-                        Background::Color(Color::TRANSPARENT),
-                    );
-                }
             }
             renderer.fill_quad(
                 renderer::Quad {
