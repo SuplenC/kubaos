@@ -447,11 +447,6 @@ impl<M> Pressable<'_, M> {
             || state.press.moving(motion, now)
             || (self.hold.is_some() && state.holding.moving(motion, now))
     }
-
-    /// The content's box inside the control's: centred across where the control is held wider.
-    fn content_offset(&self, content: Size) -> f32 {
-        centre_offset(self.look.scale, self.least, content.width)
-    }
 }
 
 /// How far in content `width` wide sits in a control at least `least` wide: centred on a whole
@@ -509,14 +504,18 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Pressable<'_, M> {
         self.content.as_widget().size_hint()
     }
 
+    // A parent that sets its width (a stacked button bar's full-width buttons) holds it wider
+    // than it needs, as `least` does, and its content is centred in that width too.
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
+        let held = limits.min().width;
         let node = self
             .content
             .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, limits);
+            .layout(&mut tree.children[0], renderer, &limits.loose());
         let size = node.size();
-        let width = size.width.max(self.least);
-        let node = node.move_to((self.content_offset(size), 0.0));
+        let least = self.least.max(held);
+        let width = size.width.max(least);
+        let node = node.move_to((centre_offset(self.look.scale, least, size.width), 0.0));
         layout::Node::with_children(Size::new(width, size.height), vec![node])
     }
 
