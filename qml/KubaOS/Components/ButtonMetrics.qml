@@ -1,7 +1,6 @@
 pragma Singleton
 
 import QtQuick
-import KubaOS.Components as K
 
 // What `Button` and `IconButton` share: each size's measures, all from the scale, and each kind's
 // colours in each state, every one a role computed from the live tone.
@@ -132,24 +131,6 @@ QtObject {
                 hold: [c.primary_fill_line, c.on_primary_fill]
             };
         }
-    }
-
-    // An icon button's fill (transparent for `Text`), its content colour, and the colour its
-    // symbol shows in: the content's, or the dimmed one when disabled.
-    function iconColours(kind: string, enabled: bool): var {
-        const c = Tokens.color;
-        const pair = kind === "Tonal" ? [c.secondary_container, c.on_secondary_container] : kind === "Text" ? ["transparent", c.primary] : kind === "Danger" ? [c.error, c.on_error] : kind === "Success" ? [c.burn_success, c.on_burn_success] : kind === "Warning" ? [c.burn_warning, c.on_burn_warning] : [c.primary, c.on_primary];
-        if (enabled)
-            return {
-                fill: pair[0],
-                content: pair[1],
-                shown: pair[1]
-            };
-        return {
-            fill: kind === "Text" ? "transparent" : K.Look.alpha(c.on_surface, Tokens.opacity.disabled_container),
-            content: pair[1],
-            shown: K.Look.alpha(c.on_surface, Tokens.opacity.disabled_content)
-        };
     }
 
     // The tone a kind lights in: `kubaos-ui`'s `Kind::tone`. A burning kind burns on its fixed
