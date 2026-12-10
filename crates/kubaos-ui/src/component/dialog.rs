@@ -60,7 +60,6 @@ use iced::advanced::widget::Operation;
 use iced::advanced::widget::Tree;
 use iced::advanced::widget::tree;
 use iced::gradient;
-use iced::touch;
 use iced::widget;
 use iced::widget::image;
 use iced::widget::scrollable;
@@ -603,8 +602,8 @@ fn body<'a, M: 'a>(words: &str, style: Type, colour: Color) -> Element<'a, M> {
 }
 
 /// A lit kind's tube along the dialog's start edge, between its corners' curves, and the light it
-/// casts inward: by night in the kind's core, casting its burn at `opacity.tint` over the head as far
-/// as the tile and the gap beyond it, with no glow of its own; by day the kind's unlit glass,
+/// casts inward: by night in the kind's core, casting its burn at `opacity.tint` over the head as
+/// far as the tile and the gap beyond it, with no glow of its own; by day the kind's unlit glass,
 /// casting nothing.
 #[derive(Debug, Clone, Copy)]
 struct Tube {
@@ -1043,7 +1042,6 @@ pub fn scrim<'a, M: 'a>(look: &Look, dialog: impl Into<Element<'a, M>>) -> Scrim
         corner: None,
         shown: Shown::Open,
         hugs: false,
-        on_press: None,
     }
 }
 
@@ -1054,7 +1052,6 @@ pub struct Scrim<'a, M> {
     corner: Option<Radius>,
     shown: Shown,
     hugs: bool,
-    on_press: Option<M>,
 }
 
 impl<M> std::fmt::Debug for Scrim<'_, M> {
@@ -1090,19 +1087,9 @@ impl<'a, M: 'a> Scrim<'a, M> {
     pub fn shown(self, shown: Shown) -> Self {
         Scrim { shown, ..self }
     }
-
-    /// Sends `message` on a press on the scrim, outside the dialog, where a press otherwise does
-    /// nothing: a caller whose question is safe to leave unanswered, such as a menu, closes on it.
-    #[must_use]
-    pub fn on_press(self, message: M) -> Self {
-        Scrim {
-            on_press: Some(message),
-            ..self
-        }
-    }
 }
 
-impl<'a, M: Clone + 'a> From<Scrim<'a, M>> for Element<'a, M> {
+impl<'a, M: 'a> From<Scrim<'a, M>> for Element<'a, M> {
     fn from(scrim: Scrim<'a, M>) -> Self {
         let look = scrim.look;
         let dim = color::alpha(scrim_colour(&look), scrim.shown.opacity(&look));
@@ -1132,7 +1119,6 @@ impl<'a, M: Clone + 'a> From<Scrim<'a, M>> for Element<'a, M> {
             takes: !matches!(scrim.shown, Shown::Closing(_)),
             hugs: scrim.hugs,
             scale: look.scale,
-            on_press: scrim.on_press,
         })
     }
 }
@@ -1148,11 +1134,9 @@ struct Room<'a, M> {
     /// As tall as its dialog with `space.s32` round it.
     hugs: bool,
     scale: Scale,
-    /// What a press outside the dialog sends, if anything.
-    on_press: Option<M>,
 }
 
-impl<M: Clone> Widget<M, Theme, Renderer> for Room<'_, M> {
+impl<M> Widget<M, Theme, Renderer> for Room<'_, M> {
     fn children(&self) -> Vec<Tree> {
         vec![Tree::new(&self.fill), Tree::new(&self.dialog)]
     }
@@ -1238,18 +1222,6 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Room<'_, M> {
         }
         if !self.takes || !cursor.is_over(layout.bounds()) || !matches!(event, Event::Mouse(_) | Event::Touch(_)) {
             return;
-        }
-        let pressed = matches!(
-            event,
-            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
-                | Event::Touch(touch::Event::FingerPressed { .. })
-        );
-        if pressed
-            && !shell.is_event_captured()
-            && !cursor.is_over(laid.bounds())
-            && let Some(message) = &self.on_press
-        {
-            shell.publish(message.clone());
         }
         shell.capture_event();
     }
