@@ -219,7 +219,7 @@ fn every_screen_opens_the_power_menu_from_the_keyboard() {
         open_menu_with_keys(&mut app);
 
         assert!(app.power.is_some(), "no power menu on {screen:?}");
-        assert_eq!(app.focus, Some(F::PowerCancel), "{screen:?}");
+        assert_eq!(app.focus, Some(F::PowerOff), "{screen:?}");
         assert_eq!(app.screen, screen, "opening the menu left {screen:?}");
         assert_eq!(
             app.hold, None,
@@ -319,7 +319,7 @@ fn cancel_and_esc_close_the_menu_and_touch_nothing() {
     let _ = app.go(Screen::Timezone);
     app.focus = Some(F::Power);
 
-    press(&mut app, &[Key::Enter, Key::Enter]);
+    press(&mut app, &[Key::Enter, Key::Tab { shift: false }, Key::Enter]);
 
     assert!(app.power.is_none(), "Enter on Cancel closes the menu");
     assert_eq!(app.focus, Some(F::Power), "focus goes back where it was");
@@ -344,7 +344,7 @@ fn tab_and_arrows_stay_inside_the_menu() {
     let _ = app.update_inner(Message::Click(F::Power));
 
     press(&mut app, &[Key::Tab { shift: false }]);
-    assert_eq!(app.focus, Some(F::PowerRestart));
+    assert_eq!(app.focus, Some(F::PowerCancel), "Tab wraps inside the menu");
     press(
         &mut app,
         &[Key::Right {
@@ -352,9 +352,9 @@ fn tab_and_arrows_stay_inside_the_menu() {
             shift: false,
         }],
     );
-    assert_eq!(app.focus, Some(F::PowerOff));
+    assert_eq!(app.focus, Some(F::PowerRestart));
     press(&mut app, &[Key::Tab { shift: false }]);
-    assert_eq!(app.focus, Some(F::PowerCancel), "Tab wraps inside the menu");
+    assert_eq!(app.focus, Some(F::PowerOff));
     press(
         &mut app,
         &[Key::Left {
@@ -362,7 +362,7 @@ fn tab_and_arrows_stay_inside_the_menu() {
             shift: false,
         }],
     );
-    assert_eq!(app.focus, Some(F::PowerOff));
+    assert_eq!(app.focus, Some(F::PowerRestart));
 }
 
 #[test]
@@ -385,7 +385,7 @@ fn restart_before_the_install_restarts_at_once() {
     let _ = app.go(Screen::Welcome);
     let _ = app.update_inner(Message::Click(F::Power));
 
-    press(&mut app, &[Key::Tab { shift: false }, Key::Enter]);
+    press(&mut app, &[Key::Tab { shift: true }, Key::Enter]);
 
     wait_for(&recorder, "reboot");
     assert_eq!(recorder.calls(), ["reboot"]);
@@ -423,6 +423,8 @@ fn the_menu_while_installing_warns_the_disk_is_left_unbootable() {
     let disk = app.form.disk.clone().expect("a disk is picked");
 
     let copy = crate::view::power_copy(&app);
+
+    assert_eq!(app.focus, Some(F::PowerCancel), "a Danger dialog starts on Cancel");
 
     assert_eq!(copy.title, "Stop the install?");
     assert!(copy.danger);
