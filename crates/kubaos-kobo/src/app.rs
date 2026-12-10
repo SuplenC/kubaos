@@ -42,9 +42,11 @@ use kubaos_core::Probe;
 use kubaos_ui::Look;
 use kubaos_ui::Mode;
 use kubaos_ui::Scale;
+use kubaos_ui::component::dialog;
 use kubaos_ui::component::field::Caret;
 use kubaos_ui::component::field::Pointer;
 use kubaos_ui::component::toast;
+use kubaos_ui::elevation::Snapshot;
 use kubaos_ui::motion::Motion;
 use kubaos_ui::tokens;
 use kubaos_ui::tokens::Easing;
@@ -298,6 +300,8 @@ pub enum Message {
     WifiNone,
     DiskModePick(DiskMode),
 
+    /// The window as it was when the power menu opened.
+    PowerBehind(Snapshot),
     HoldStart,
     HoldEnd,
     /// `systemctl poweroff` or `reboot` answered.
@@ -353,6 +357,8 @@ pub struct PowerMenu {
     return_focus: Option<F>,
     /// The install is being stopped, since then; the action follows once it has.
     pub stopping: Option<(PowerAction, Instant)>,
+    /// When it opened, or when the window behind it had been taken, which its arrival waits for.
+    pub opened: Instant,
 }
 
 pub struct App {
@@ -413,6 +419,11 @@ pub struct App {
 
     pub hold: Option<Instant>,
     pub power: Option<PowerMenu>,
+    /// When the power menu was last closed: it is drawn leaving until its motion is over.
+    pub power_left: Option<Instant>,
+    /// The window as it was when the power menu opened, which the menu's glass blurs; `None` until
+    /// it has been taken.
+    pub power_behind: Option<Snapshot>,
     /// Power off or restart asked of systemd: the system is going down.
     pub shutting_down: Option<PowerAction>,
     /// The last battery reading; `None` until the first one, and on a machine without a battery.
@@ -489,6 +500,8 @@ impl App {
             show_secrets: false,
             hold: None,
             power: None,
+            power_left: None,
+            power_behind: None,
             shutting_down: None,
             battery: None,
             install: None,
@@ -700,6 +713,7 @@ impl App {
 
     pub fn animating(&self) -> bool {
         let t = self.now;
+        let look = self.look();
         let motion = Motion::default();
         t - self.transition.0 < motion.duration(tokens::Duration::Long)
             || self.hold.is_some()
@@ -720,7 +734,12 @@ impl App {
                 .as_ref()
                 .is_some_and(|i| (i.shown - i.overall()).abs() > 0.0)
             || self.tour.is_some()
-            || self.power.is_some_and(|m| m.stopping.is_some())
+            || self
+                .power
+                .is_some_and(|m| m.stopping.is_some() || dialog::Shown::Opening(t - m.opened).moving(&look))
+            || self
+                .power_left
+                .is_some_and(|at| dialog::Shown::Closing(t - at).moving(&look))
             || self.shutting_down.is_some()
             || self.glide.is_some()
             || (self.screen == Screen::Done && crate::done::moving(self.transition.0, t, self.motion))
@@ -1023,6 +1042,14 @@ impl App {
                 }
                 Task::none()
             }
+            Message::PowerBehind(snapshot) => {
+                self.now = Instant::now();
+                if let Some(menu) = &mut self.power {
+                    menu.opened = self.now;
+                }
+                self.power_behind = Some(snapshot);
+                Task::none()
+            }
             Message::ShutDown(action, Err(e)) => {
                 self.shutting_down = None;
                 if let Some(menu) = self.power.take() {
@@ -1238,10 +1265,7 @@ impl App {
             F::Retry => self.start_install(),
             F::Reboot => self.shut_down(PowerAction::Restart),
             F::Stay => iced::exit(),
-            F::Power => {
-                self.open_power();
-                Task::none()
-            }
+            F::Power => self.open_power(),
             F::PowerCancel => {
                 self.close_power();
                 Task::none()

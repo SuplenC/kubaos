@@ -24,7 +24,7 @@ mod cards;
 mod chips;
 mod collapsibles;
 mod description_lists;
-mod dialogs;
+pub(crate) mod dialogs;
 mod elevation;
 mod empty_states;
 mod errors;
