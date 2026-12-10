@@ -284,6 +284,8 @@ fn natural(tree: &Tree, bounds: Rectangle) -> kubaos_geometry::Size {
 pub struct Collect {
     nodes: Vec<Collected>,
     scopes: Vec<Scope>,
+    /// Whether what a scrollable holds is reported where it is scrolled to.
+    follows_scroll: bool,
 }
 
 #[derive(Debug)]
@@ -336,6 +338,7 @@ impl Default for Collect {
                 scrolled: Vector::ZERO,
                 scrolls: Vector::ZERO,
             }],
+            follows_scroll: false,
         }
     }
 }
@@ -344,6 +347,17 @@ impl Collect {
     #[must_use]
     pub fn new() -> Collect {
         Collect::default()
+    }
+
+    /// One that reports what a scrollable holds where it is drawn, scrolled, instead of where it is
+    /// laid out. iced scrolls by whole logical pixels, so it is only on whole device pixels at
+    /// every scale when scrolled by a multiple of 4.
+    #[must_use]
+    pub fn scrolled() -> Collect {
+        Collect {
+            follows_scroll: true,
+            ..Collect::default()
+        }
     }
 
     /// The view's tree: its one root, or a box around its roots.
@@ -460,7 +474,9 @@ impl Operation for Collect {
         _state: &mut dyn Scrollable,
     ) {
         self.report(Role::Scroll { reach: None }, bounds, false);
-        self.scope().scrolls = translation;
+        if self.follows_scroll {
+            self.scope().scrolls = translation;
+        }
     }
 
     fn text(&mut self, _id: Option<&Id>, bounds: Rectangle, text: &str) {
