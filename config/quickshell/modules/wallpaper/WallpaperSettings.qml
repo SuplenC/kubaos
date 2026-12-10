@@ -180,6 +180,8 @@ FocusScope {
         id: motionRow
 
         SettingRow {
+            id: motion
+
             rowIndex: parent?.index ?? -1
             label: "Motion"
             help: Motion.mode === "never" ? "Never. Posters only." : Motion.mode === "always" ? "Always, battery be damned. Loops keep moving off the charger." : "On AC. Plugged in it moves; on battery it holds still."
@@ -200,6 +202,7 @@ FocusScope {
                 readonly property list<string> options: ["always", "ac", "never"]
 
                 hugs: true
+                lit: motion.focused
                 labels: ["Always", "On AC", "Never"]
                 currentIndex: options.indexOf(Motion.mode)
                 activeFocusOnTab: false
