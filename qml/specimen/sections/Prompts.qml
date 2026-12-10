@@ -31,6 +31,7 @@ K.Section {
                 focused: true
                 invalid: modelData[2] !== ""
                 check: typed => modelData[2]
+                Component.onCompleted: selectValue()
             }
         }
 
@@ -70,6 +71,7 @@ K.Section {
                         invalid: auto.modelData[2] ?? false
                         check: typed => auto.modelData[2] ? auto.modelData[1] : ""
                         note: typed => auto.modelData[1]
+                        Component.onCompleted: selectValue()
                     }
 
                     K.MenuItem {
