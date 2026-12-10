@@ -40,23 +40,34 @@ impl Pipeline {
         transform: Transform,
         clip_mask: Option<&tiny_skia::Mask>,
     ) {
+        // KubaOS: a rotated drawing is rasterised unrotated at its scale and turned as it is
+        // drawn, about the centre `transform` turns it round. Upstream rasterises it at the
+        // transform's `sx` and `sy`, which a half turn makes negative, so it drew nothing.
+        let scale_x = transform.sx.hypot(transform.ky);
+        let scale_y = transform.kx.hypot(transform.sy);
+        let turned = transform.kx != 0.0 || transform.ky != 0.0 || transform.sx < 0.0 || transform.sy < 0.0;
+        let rotation = if turned {
+            transform.pre_scale(1.0 / scale_x, 1.0 / scale_y)
+        } else {
+            Transform::default()
+        };
         if let Some(image) = self.cache.borrow_mut().draw(
             handle,
             color,
             Size::new(
-                (bounds.width * transform.sx) as u32,
-                (bounds.height * transform.sy) as u32,
+                (bounds.width * scale_x) as u32,
+                (bounds.height * scale_y) as u32,
             ),
         ) {
             pixels.draw_pixmap(
-                (bounds.x * transform.sx) as i32,
-                (bounds.y * transform.sy) as i32,
+                (bounds.x * scale_x) as i32,
+                (bounds.y * scale_y) as i32,
                 image,
                 &tiny_skia::PixmapPaint {
                     opacity,
                     ..tiny_skia::PixmapPaint::default()
                 },
-                Transform::default(),
+                rotation,
                 clip_mask,
             );
         }
