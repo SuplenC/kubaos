@@ -19,5 +19,3 @@ Its label is `body`, `on_surface`, 12 from the disc, and the disc and the label 
 - **Disabled** (no action, `enabled: false`): grey, with no tone, no line and no glow: the disc `on_surface` at `opacity.disabled_container` with no outline, the dot and the label at `opacity.disabled_content`.
 
 **Motion.** Picking one fades its fill and dot in over `short` on `standard` as the one it unpicks fades back. Lighting up and going back to rest are fades over `short`, a press over `micro`; the flicker is for power changes only.
-
-*Not built yet: the libraries fill a picked disc with `primary` and an `on_primary` dot, dim a disabled one as a whole, have no hover or press look and show no fade on picking; the mockups' Radio page (`design/mockups/src/pages/atoms/radio.ts`) draws the rule.*
