@@ -189,8 +189,11 @@ fn compare_stretched(reference: &Frame, other: &Frame, names: (&str, &str), stre
                 b.node.bounds, names.1, a.node.bounds, names.0
             ))
         } else if let (Role::Text { natural: x, .. }, Role::Text { natural: y, .. }) = (&a.node.role, &b.node.role)
-            && ((x.width - y.width).abs() > NATURAL_EPSILON || (x.height - y.height).abs() > NATURAL_EPSILON)
+            && (!(a.node.marks.variable || b.node.marks.variable) && (x.width - y.width).abs() > NATURAL_EPSILON
+                || (x.height - y.height).abs() > NATURAL_EPSILON)
         {
+            // Words that vary are cut where they don't fit, and a toolkit may know only the line it
+            // shows, so how wide they would be whole is not held.
             Some(format!(
                 "{label} needs {}×{} in {} and {}×{} in {}",
                 y.width, y.height, names.1, x.width, x.height, names.0

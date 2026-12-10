@@ -246,6 +246,19 @@ fn a_component_with_no_twin_of_its_name_variant_and_words_is_unmatched() {
 }
 
 #[test]
+fn words_that_vary_are_not_held_to_how_wide_they_would_be_whole() {
+    let iced = page_of("components", vec![button(rect(0.0, 0.0, 101.6, 40.0), 52.956)]);
+    let mut cut = button(rect(0.0, 0.0, 101.6, 40.0), 120.0);
+    let told = components(&[iced.clone()], &page_of("button", vec![cut.clone()]), ("iced", "mockup"));
+    cut.children[0].marks.variable = true;
+
+    let report = components(&[iced], &page_of("button", vec![cut]), ("iced", "mockup"));
+
+    assert_eq!(told.differences.len(), 1);
+    assert_eq!(report.differences, []);
+}
+
+#[test]
 fn only_a_twin_of_the_same_scale_and_mode_counts() {
     let iced = page_of("components", vec![button(rect(152.0, 640.0, 101.6, 40.0), 52.956)]);
     let mut mockup = page_of("button", vec![button(rect(0.0, 0.0, 101.6, 40.0), 52.956)]);
