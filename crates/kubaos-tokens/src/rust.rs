@@ -191,6 +191,7 @@ fn rules(out: &mut Writer, tokens: &Tokens) {
     out.line("/// the ring. It never breathes: a tube is lit or not.");
     out.line(format!("pub const SPINNER_TURN: u16 = {};", spinner.turn));
     out.line(format!("pub const SPINNER_ARC: f32 = {:?};", spinner.arc));
+    lines_of_light(out, tokens);
     let icon_tile = &tokens.icon_tile;
     out.blank();
     out.line("/// An icon tile's app icon, measured once when it loads: its drawing's box is its pixels more");
@@ -214,6 +215,25 @@ fn rules(out: &mut Writer, tokens: &Tokens) {
             .collect::<Vec<_>>()
             .join(", ")
     ));
+}
+
+/// The field's caret and the tabs' rail, each a line of neon.
+fn lines_of_light(out: &mut Writer, tokens: &Tokens) {
+    let caret = &tokens.caret;
+    out.blank();
+    out.line("/// A field's caret: its height in logical pixels, centred down the field.");
+    out.line(format!("pub const CARET_HEIGHT: u16 = {};", caret.height));
+    out.blank();
+    out.line("/// The glow round a field's caret while you type: its reach in logical pixels and its opacity at");
+    out.line("/// the caret's edge.");
+    out.line(format!("pub const CARET_NEAR: u16 = {};", caret.near));
+    out.line(format!("pub const CARET_GLOW: f32 = {:?};", caret.glow));
+    let tabs = &tokens.tabs;
+    out.blank();
+    out.line("/// The rail of neon along the tabs' well, at night and by day, in logical pixels, drawn rounded");
+    out.line("/// half up to whole device pixels.");
+    out.line(format!("pub const TABS_RAIL: u16 = {};", tabs.rail));
+    out.line(format!("pub const TABS_RAIL_DAY: u16 = {};", tabs.rail_day));
 }
 
 fn join(values: &[u16]) -> String {
@@ -655,9 +675,8 @@ fn tabular(out: &mut Writer, styles: &[(&String, &TypeStyle)]) {
     out.blank();
     out.doc(
         "    ",
-        "Whether its figures are tabular (OpenType `tnum`), all one width. iced's text has no font features, so iced \
-         draws them proportional, and a component showing a changing number holds it in a box as wide as its widest \
-         value.",
+        "Whether its figures are tabular (OpenType `tnum`), all one width. iced's own text has no font features and \
+         draws them proportional; a component showing a number that changes in place shapes it itself.",
     );
     out.line("    pub const fn tabular(self) -> bool {");
     let tabular: Vec<String> = styles
