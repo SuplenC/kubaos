@@ -750,11 +750,11 @@ impl Tube {
         }
     }
 
-    /// The tube and its wash in `bounds`, the dialog's box, cut by its edge.
+    /// The tube and its wash in `bounds`, the dialog's box, inside its edge.
     fn draw(&self, renderer: &mut Renderer, bounds: Rectangle, viewport: &Rectangle) {
-        let Some(clip) = bounds.intersection(viewport) else {
+        if bounds.intersection(viewport).is_none() {
             return;
-        };
+        }
         let corner = radius(Radius::Content);
         let width = self.scale.stroke(tokens::FOCUS_TUBE);
         let line = Rectangle {
@@ -763,31 +763,30 @@ impl Tube {
             width,
             height: (bounds.height - 2.0 * corner).max(0.0),
         };
-        renderer.with_layer(clip, |renderer| {
-            if self.burn > 0.0 {
-                let reach = f32::from(Space::S32.px() + SizeToken::ControlMd.px() + Space::S16.px());
-                let wash = gradient::Linear::new(Radians(FRAC_PI_2))
-                    .add_stop(0.0, color::alpha(self.cast, Opacity::Tint.value() * self.burn))
-                    .add_stop((reach / bounds.width).min(1.0), color::alpha(self.cast, 0.0));
-                renderer.fill_quad(
-                    renderer::Quad {
-                        bounds,
-                        border: Border::default().rounded(corner),
-                        ..renderer::Quad::default()
-                    },
-                    Background::Gradient(Gradient::Linear(wash)),
-                );
-            }
+        // HAZARD: in no layer of its own, which would be drawn over the head's tile and words.
+        if self.burn > 0.0 {
+            let reach = f32::from(Space::S32.px() + SizeToken::ControlMd.px() + Space::S16.px());
+            let wash = gradient::Linear::new(Radians(FRAC_PI_2))
+                .add_stop(0.0, color::alpha(self.cast, Opacity::Tint.value() * self.burn))
+                .add_stop((reach / bounds.width).min(1.0), color::alpha(self.cast, 0.0));
             renderer.fill_quad(
                 renderer::Quad {
-                    bounds: line,
-                    border: Border::default().rounded(width / 2.0),
-                    snap: true,
+                    bounds,
+                    border: Border::default().rounded(corner),
                     ..renderer::Quad::default()
                 },
-                Background::Color(self.core),
+                Background::Gradient(Gradient::Linear(wash)),
             );
-        });
+        }
+        renderer.fill_quad(
+            renderer::Quad {
+                bounds: line,
+                border: Border::default().rounded(width / 2.0),
+                snap: true,
+                ..renderer::Quad::default()
+            },
+            Background::Color(self.core),
+        );
     }
 }
 
