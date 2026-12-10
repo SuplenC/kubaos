@@ -32,6 +32,8 @@ unicode-segmentation = "1"
 iced_test = "0.14"
 # Runs an operation over a laid-out view, so the probes' tree can be read.
 iced_runtime = "0.14"
+# Computes the derived roles from a palette as the tokens do, to hold the live recipes to them.
+kubaos-tokens.workspace = true
 
 # The tokens module, written from design/tokens.toml by build.rs.
 [build-dependencies]

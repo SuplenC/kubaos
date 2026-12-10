@@ -14,6 +14,8 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 
+use crate::contrast::Mode;
+use crate::model::Derived;
 use crate::model::Family;
 use crate::model::Rgb;
 use crate::model::Tokens;
@@ -860,8 +862,6 @@ fn colors(out: &mut Writer, tokens: &Tokens) {
     out.line("    pub black: f32,");
     out.line("}");
     out.blank();
-    out.line("// The state model's derived roles (OKLCH lightness and chroma, gamut and contrast fitting, a");
-    out.line("// recipe for each mode) aren't built here yet: only the mockups' CSS computes them.");
     for (role, derived) in &colors.derived {
         let Some((toward, t)) = derived.toward() else { continue };
         let (kind, field) = match toward {
@@ -875,6 +875,102 @@ fn colors(out: &mut Writer, tokens: &Tokens) {
             role.to_uppercase(),
             camel(derived.tone()),
         ));
+    }
+    recipes(out, tokens);
+}
+
+/// The derived roles each toolkit computes from the live palette by their recipes
+/// ([`crate::model::Colors::is_live_recipe`]), as `Recipe` constants.
+fn recipes(out: &mut Writer, tokens: &Tokens) {
+    let colors = &tokens.color;
+    out.blank();
+    out.line("/// Where a [`Step`] starts.");
+    out.line("#[derive(Debug, Clone, Copy, PartialEq)]");
+    out.line("pub enum Base {");
+    out.line("    /// A palette role.");
+    out.line("    Role(Role),");
+    out.line("    /// A role taken toward white.");
+    out.line("    Derived(Derived),");
+    out.line("    /// A role taken toward black.");
+    out.line("    Darkened(Darkened),");
+    out.line("    /// Another recipe's role.");
+    out.line("    Recipe(&'static Recipe),");
+    out.line("}");
+    out.blank();
+    out.line("/// A derived role's recipe in one mode: its base taken `white` of the way to white and `black`");
+    out.line("/// of the way to black in sRGB; then, when `oklch`, its OKLCH lightness set to `at_lightness`,");
+    out.line("/// multiplied by `lightness`, raised by `lighter` and lowered by `darker`, and its chroma");
+    out.line("/// multiplied by `chroma`, fitted back into sRGB by lowering the chroma alone.");
+    out.line("#[derive(Debug, Clone, Copy, PartialEq)]");
+    out.line("pub struct Step {");
+    out.line("    pub base: Base,");
+    out.line("    pub white: f32,");
+    out.line("    pub black: f32,");
+    out.line("    pub oklch: bool,");
+    out.line("    pub at_lightness: Option<f32>,");
+    out.line("    pub lightness: f32,");
+    out.line("    pub lighter: f32,");
+    out.line("    pub darker: f32,");
+    out.line("    pub chroma: f32,");
+    out.line("}");
+    out.blank();
+    out.line("/// A role computed from whichever palette is drawn by its recipe in each mode, so it follows the");
+    out.line("/// wallpaper.");
+    out.line("#[derive(Debug, Clone, Copy, PartialEq)]");
+    out.line("pub struct Recipe {");
+    out.line("    pub dark: Step,");
+    out.line("    pub light: Step,");
+    out.line("}");
+    out.blank();
+    out.line("/// Every role given by a [`Recipe`], by its name in `design/tokens.toml`.");
+    out.line("pub const RECIPES: &[(&str, &Recipe)] = &[");
+    for role in colors.derived.keys().filter(|role| colors.is_live_recipe(role)) {
+        out.line(format!("    ({role:?}, &{}),", role.to_uppercase()));
+    }
+    out.line("];");
+    for (role, derived) in &colors.derived {
+        if !colors.is_live_recipe(role) {
+            continue;
+        }
+        out.blank();
+        out.line(format!("/// `{role}` by its recipe in each mode."));
+        out.line(format!("pub const {}: Recipe = Recipe {{", role.to_uppercase()));
+        for mode in [Mode::Dark, Mode::Light] {
+            let recipe = derived.in_mode(mode);
+            let (name, white, black) = match (&recipe.mix, recipe.way()) {
+                (Some(mix), Some((Toward::White, t))) => (mix, t, 0.0),
+                (Some(mix), Some((Toward::Black, t))) => (mix, 0.0, t),
+                _ => (recipe.from.as_ref().unwrap_or(role), 0.0, 0.0),
+            };
+            let base = if colors.source.contains_key(name) {
+                format!("Base::Role(Role::{})", camel(name))
+            } else if colors.is_live_recipe(name) {
+                format!("Base::Recipe(&{})", name.to_uppercase())
+            } else {
+                match colors.derived.get(name).and_then(Derived::toward) {
+                    Some((Toward::Black, _)) => format!("Base::Darkened({})", name.to_uppercase()),
+                    _ => format!("Base::Derived({})", name.to_uppercase()),
+                }
+            };
+            let at = recipe
+                .at_lightness
+                .map_or_else(|| "None".to_owned(), |at| format!("Some({at:?})"));
+            out.line(format!(
+                "    {}: Step {{",
+                if mode == Mode::Dark { "dark" } else { "light" }
+            ));
+            out.line(format!("        base: {base},"));
+            out.line(format!("        white: {white:?},"));
+            out.line(format!("        black: {black:?},"));
+            out.line(format!("        oklch: {},", recipe.moves_oklch()));
+            out.line(format!("        at_lightness: {at},"));
+            out.line(format!("        lightness: {:?},", recipe.lightness.unwrap_or(1.0)));
+            out.line(format!("        lighter: {:?},", recipe.lighter.unwrap_or(0.0)));
+            out.line(format!("        darker: {:?},", recipe.darker.unwrap_or(0.0)));
+            out.line(format!("        chroma: {:?},", recipe.chroma.unwrap_or(1.0)));
+            out.line("    },");
+        }
+        out.line("};");
     }
 }
 

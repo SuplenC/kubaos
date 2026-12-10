@@ -2,8 +2,9 @@
 //!
 //! # Owns
 //!
-//! - [`Colors`], a palette of iced colours; alpha and mixing; the WCAG 2.1 contrast ratio and the
-//!   minimums every pair of roles is held to ([`Contrast`]).
+//! - [`Colors`], a palette of iced colours; alpha and mixing; the derived roles computed from the
+//!   live palette ([`derived`], [`recipe`]); the WCAG 2.1 contrast ratio and the minimums every
+//!   pair of roles is held to ([`Contrast`]).
 //!
 //! # Not here
 //!
@@ -12,10 +13,16 @@
 use iced::Color;
 
 use crate::tokens;
+use crate::tokens::Base;
+use crate::tokens::Darkened;
 use crate::tokens::Derived;
 use crate::tokens::Mode;
 use crate::tokens::Palette;
+use crate::tokens::Recipe;
 use crate::tokens::Rgb;
+use crate::tokens::Step;
+
+mod oklch;
 
 /// Every colour role, as iced colours.
 pub type Colors = Palette<Color>;
@@ -39,6 +46,75 @@ pub fn derived(colors: &Colors, role: Derived) -> Color {
         (byte + (255.0 - byte) * role.white + 0.5).floor() / 255.0
     };
     Color::from_rgb(channel(tone.r), channel(tone.g), channel(tone.b))
+}
+
+/// The role `recipe` gives in `mode`, from `colors`: computed on 8-bit channels at each step, as
+/// the tokens compute it from the fallback palettes, so it follows whichever palette is drawn.
+pub fn recipe(colors: &Colors, mode: Mode, recipe: &Recipe) -> Color {
+    let [r, g, b] = step(colors, mode, recipe);
+    Color::from_rgb8(r, g, b)
+}
+
+fn step(colors: &Colors, mode: Mode, recipe: &Recipe) -> [u8; 3] {
+    let Step {
+        base,
+        white,
+        black,
+        oklch,
+        at_lightness,
+        lightness,
+        lighter,
+        darker,
+        chroma,
+    } = match mode {
+        Mode::Dark => recipe.dark,
+        Mode::Light => recipe.light,
+    };
+    let mut rgb = match base {
+        Base::Role(role) => bytes(role.of(colors)),
+        Base::Derived(role) => bytes(derived(colors, role)),
+        Base::Darkened(role) => bytes(darkened(colors, role)),
+        Base::Recipe(inner) => step(colors, mode, inner),
+    };
+    if white > 0.0 {
+        rgb = rgb.map(|c| byte(f32::from(c) + (255.0 - f32::from(c)) * white));
+    }
+    if black > 0.0 {
+        rgb = rgb.map(|c| byte(f32::from(c) * (1.0 - black)));
+    }
+    if !oklch {
+        return rgb;
+    }
+    let mut lch = oklch::Oklch::of(rgb);
+    if let Some(at) = at_lightness {
+        lch.l = f64::from(at);
+    }
+    lch.l = lch.l * f64::from(lightness) + f64::from(lighter) - f64::from(darker);
+    lch.c *= f64::from(chroma);
+    lch.to_rgb()
+}
+
+/// The darkened role `role` in `colors`: its tone there taken `role.black` of the way to black,
+/// each 8-bit channel rounded half up as the tokens compute it.
+pub fn darkened(colors: &Colors, role: Darkened) -> Color {
+    let [r, g, b] = bytes(role.tone.of(colors)).map(|c| byte(f32::from(c) * (1.0 - role.black)));
+    Color::from_rgb8(r, g, b)
+}
+
+/// `c`'s 8-bit channels, each rounded to the nearest.
+fn bytes(c: Color) -> [u8; 3] {
+    [c.r, c.g, c.b].map(|v| byte(v * 255.0))
+}
+
+/// `v`, 0 to 255, rounded half up to a byte.
+fn byte(v: f32) -> u8 {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "Clamped to 0..=255 and rounded first."
+    )]
+    let byte = (v + 0.5).floor().clamp(0.0, 255.0) as u8;
+    byte
 }
 
 /// `c` with its alpha multiplied by `a`.

@@ -160,3 +160,60 @@ fn a_core_follows_the_primary_it_is_drawn_with() {
         half_way(live.primary)
     );
 }
+
+/// The roles a wallpaper other than the default gives, which every recipe reading them follows.
+const ANOTHER_WALLPAPER: [(&str, [u8; 3]); 3] = [
+    ("primary", [0x2b, 0xc4, 0xd9]),
+    ("tertiary", [0xe0, 0x6c, 0x9f]),
+    ("secondary_container", [0x1d, 0x4a, 0x52]),
+];
+
+/// Every recipe drawn here from the fallback palette of `mode` with `changed` roles, against the
+/// role `kubaos-tokens` derives from the same.
+fn every_recipe_matches_the_tokens(mode: Mode, changed: &[(&str, [u8; 3])]) {
+    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../design/tokens.toml"))
+        .expect("read the tokens");
+    let parsed = kubaos_tokens::parse(&text).expect("parse the tokens");
+    let (mut values, there_mode) = match mode {
+        Mode::Dark => (parsed.color.dark.clone(), kubaos_tokens::contrast::Mode::Dark),
+        Mode::Light => (parsed.color.light.clone(), kubaos_tokens::contrast::Mode::Light),
+    };
+    let mut palette = tokens::palette(mode);
+    for &(name, [r, g, b]) in changed {
+        values.insert(name.to_owned(), kubaos_tokens::model::Rgb { r, g, b });
+        let rgb = tokens::Rgb { r, g, b };
+        match name {
+            "primary" => palette.primary = rgb,
+            "tertiary" => palette.tertiary = rgb,
+            _ => palette.secondary_container = rgb,
+        }
+    }
+    // `cold` is matugen's tertiary under its own name.
+    palette.cold = palette.tertiary;
+    if let Some(&tertiary) = values.get("tertiary") {
+        values.insert("cold".to_owned(), tertiary);
+    }
+    let wanted = parsed.color.with_derived(&values, there_mode);
+    let colors = palette.map(super::rgb);
+
+    for (name, role) in tokens::RECIPES {
+        let drawn = super::recipe(&colors, mode, role);
+        let there = wanted[*name];
+
+        assert_eq!(drawn, Color::from_rgb8(there.r, there.g, there.b), "{name} in {mode:?}");
+    }
+}
+
+#[test]
+fn every_recipe_is_the_tokens_own_on_the_fallback_palettes() {
+    for mode in [Mode::Dark, Mode::Light] {
+        every_recipe_matches_the_tokens(mode, &[]);
+    }
+}
+
+#[test]
+fn every_recipe_follows_another_wallpaper_as_the_tokens_do() {
+    for mode in [Mode::Dark, Mode::Light] {
+        every_recipe_matches_the_tokens(mode, &ANOTHER_WALLPAPER);
+    }
+}

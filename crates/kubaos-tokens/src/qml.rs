@@ -20,6 +20,8 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
+use crate::contrast::Mode;
+use crate::model::Derived;
 use crate::model::Family;
 use crate::model::Rgb;
 use crate::model::Tokens;
@@ -602,9 +604,6 @@ fn colors(out: &mut Writer, tokens: &Tokens) {
                 }
                 out.line(format!("        readonly property color {role}: tokens.role({role:?})"));
             }
-            out.line("        // The state model's derived roles (OKLCH lightness and chroma, gamut and contrast");
-            out.line("        // fitting, a recipe for each mode) aren't built here yet: only the mockups' CSS");
-            out.line("        // computes them.");
             for (role, derived) in &colors.derived {
                 let Some((toward, t)) = derived.toward() else { continue };
                 let function = match toward {
@@ -622,6 +621,20 @@ fn colors(out: &mut Writer, tokens: &Tokens) {
                     derived.tone(),
                     number(t)
                 ));
+            }
+            for (role, derived) in &colors.derived {
+                if !colors.is_live_recipe(role) {
+                    continue;
+                }
+                let [dark, light] = [Mode::Dark, Mode::Light].map(|mode| step(role, derived.in_mode(mode)));
+                out.line(format!("        // `{role}` by its recipe in each mode, from the live roles."));
+                if dark == light {
+                    out.line(format!("        readonly property color {role}: {dark}"));
+                } else {
+                    out.line(format!(
+                        "        readonly property color {role}: tokens.mode === \"light\" ? {light} : {dark}"
+                    ));
+                }
             }
         },
     );
@@ -657,11 +670,88 @@ fn colors(out: &mut Writer, tokens: &Tokens) {
     out.line("        return Qt.rgba(mixed(c.r), mixed(c.g), mixed(c.b), 1);");
     out.line("    }");
     out.blank();
+    lift(out);
     out.line("    // `c` taken `t` of the way to black, each 8-bit channel rounded half up, as the tokens compute it.");
     out.line("    function towardBlack(c: color, t: real): color {");
     out.line("        const mixed = v => Math.floor(Math.round(v * 255) * (1 - t) + 0.5) / 255;");
     out.line("        return Qt.rgba(mixed(c.r), mixed(c.g), mixed(c.b), 1);");
     out.line("    }");
+}
+
+/// `Tokens.lift`: a colour moved in OKLCH, as the tokens compute a recipe.
+fn lift(out: &mut Writer) {
+    out.line("    // `c` moved in OKLCH, as the tokens compute a recipe: its lightness set to `at` (unless it is");
+    out.line("    // negative), multiplied by `lightness` and raised by `lighter`, and its chroma multiplied by");
+    out.line("    // `chroma`, then fitted into sRGB by lowering the chroma alone, so its hue and lightness hold,");
+    out.line("    // each 8-bit channel rounded half up. `kubaos-tokens`' `oklch` module, in JavaScript.");
+    out.line("    function lift(c: color, at: real, lightness: real, lighter: real, chroma: real): color {");
+    out.line("        const linear = v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);");
+    out.line("        const encoded = v => v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;");
+    out.line("        const [r, g, b] = [c.r, c.g, c.b].map(v => linear(Math.round(v * 255) / 255));");
+    out.line("        const long = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);");
+    out.line("        const medium = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);");
+    out.line("        const short = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);");
+    out.line("        let l = 0.2104542553 * long + 0.793617785 * medium - 0.0040720468 * short;");
+    out.line("        const a = 1.9779984951 * long - 2.428592205 * medium + 0.4505937099 * short;");
+    out.line("        const bb = 0.0259040371 * long + 0.7827717662 * medium - 0.808675766 * short;");
+    out.line("        let chromaNow = Math.hypot(a, bb);");
+    out.line("        const hue = chromaNow < 1e-6 ? 0 : Math.atan2(bb, a);");
+    out.line("        if (at >= 0)");
+    out.line("            l = at;");
+    out.line("        l = Math.min(1, Math.max(0, l * lightness + lighter));");
+    out.line("        chromaNow = Math.max(0, chromaNow * chroma);");
+    out.line("        const channels = c2 => {");
+    out.line("            const [x, y] = [c2 * Math.cos(hue), c2 * Math.sin(hue)];");
+    out.line("            const lo = Math.pow(l + 0.3963377774 * x + 0.2158037573 * y, 3);");
+    out.line("            const me = Math.pow(l - 0.1055613458 * x - 0.0638541728 * y, 3);");
+    out.line("            const sh = Math.pow(l - 0.0894841775 * x - 1.291485548 * y, 3);");
+    out.line("            return [4.0767416621 * lo - 3.3077115913 * me + 0.2309699292 * sh,");
+    out.line("                -1.2684380046 * lo + 2.6097574011 * me - 0.3413193965 * sh,");
+    out.line("                -0.0041960863 * lo - 0.7034186147 * me + 1.707614701 * sh];");
+    out.line("        };");
+    out.line("        const inside = c2 => channels(c2).every(v => v >= -1e-9 && v <= 1 + 1e-9);");
+    out.line("        if (!inside(chromaNow)) {");
+    out.line("            let [fits, fails] = [0, chromaNow];");
+    out.line("            for (let i = 0; i < 40; i++) {");
+    out.line("                const middle = (fits + fails) / 2;");
+    out.line("                if (inside(middle))");
+    out.line("                    fits = middle;");
+    out.line("                else");
+    out.line("                    fails = middle;");
+    out.line("            }");
+    out.line("            chromaNow = fits;");
+    out.line("        }");
+    out.line("        const byte = v => Math.min(255, Math.max(0, Math.floor(encoded(Math.min(1, Math.max(0, v))) * 255 + 0.5))) / 255;");
+    out.line("        const [red, green, blue] = channels(chromaNow).map(byte);");
+    out.line("        return Qt.rgba(red, green, blue, 1);");
+    out.line("    }");
+    out.blank();
+}
+
+/// A live recipe's colour in one mode, as a QML expression over the live roles.
+fn step(role: &str, recipe: &Derived) -> String {
+    let (name, way) = match (&recipe.mix, recipe.way()) {
+        (Some(mix), Some(way)) => (mix.as_str(), Some(way)),
+        _ => (recipe.from.as_deref().unwrap_or(role), None),
+    };
+    let mut colour = format!("tokens.color.{name}");
+    if let Some((toward, t)) = way {
+        let function = match toward {
+            Toward::White => "towardWhite",
+            Toward::Black => "towardBlack",
+        };
+        colour = format!("tokens.{function}({colour}, {})", number(t));
+    }
+    if recipe.moves_oklch() {
+        let at = recipe.at_lightness.map_or_else(|| "-1".to_owned(), number);
+        colour = format!(
+            "tokens.lift({colour}, {at}, {}, {}, {})",
+            number(recipe.lightness.unwrap_or(1.0)),
+            number(recipe.lighter.unwrap_or(0.0) - recipe.darker.unwrap_or(0.0)),
+            number(recipe.chroma.unwrap_or(1.0)),
+        );
+    }
+    colour
 }
 
 fn palette(out: &mut Writer, name: &str, roles: &BTreeMap<String, Rgb>, comma: &str) {
