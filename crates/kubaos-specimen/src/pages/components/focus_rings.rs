@@ -52,6 +52,8 @@ fn words(kind: Kind) -> &'static str {
         Kind::Tonal => "Save log",
         Kind::Text => "Back",
         Kind::Danger => "Erase disk",
+        Kind::Success => "Finish",
+        Kind::Warning => "Restart now",
     }
 }
 
@@ -79,6 +81,8 @@ fn quiet_words(kind: Kind) -> &'static str {
         Kind::Tonal => "Cancel",
         Kind::Text => "Learn more",
         Kind::Danger => "Erase disk",
+        Kind::Success => "Finish",
+        Kind::Warning => "Restart now",
     }
 }
 

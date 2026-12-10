@@ -30,19 +30,127 @@ use crate::specimen::Message;
 /// The states a button is shown in, left to right.
 pub(super) const STATES: [&str; 5] = ["Resting", "Hovered", "Pressed", "Focused", "Disabled"];
 
-/// A label button of `kind` and `size` in the `state`th of [`STATES`].
-pub(super) fn button_in<'a>(look: &Look, kind: Kind, size: ButtonSize, state: usize) -> Element<'a, Message> {
-    let (label, glyph) = match kind {
-        Kind::Filled => ("Continue", Icon::ArrowForward),
-        Kind::Tonal => ("Save log", Icon::Save),
-        Kind::Text => ("Back", Icon::ArrowBack),
-        Kind::Danger => ("Erase disk", Icon::Warning),
+/// What each kind shows on the Button page (`SAMPLES` in
+/// `design/mockups/src/pages/atoms/button.ts`): its words, short and long, its symbol, and whether
+/// the symbol trails the words.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Words {
+    pub short: &'static str,
+    pub long: &'static str,
+    pub icon: Icon,
+    pub trailing: bool,
+}
+
+/// What a button of `kind` shows on the Button page.
+pub(super) fn words(kind: Kind) -> Words {
+    let (short, long, icon) = match kind {
+        Kind::Filled => ("Continue", "Continue to the disks", Icon::ArrowForward),
+        Kind::Tonal => ("Save log", "Save the installation log", Icon::Save),
+        Kind::Text => ("Back", "Back to the keyboard layout", Icon::ArrowBack),
+        Kind::Danger => ("Erase disk", "Erase the disk and install", Icon::Warning),
+        Kind::Success => ("Finish", "Finish and restart the computer", Icon::Check),
+        Kind::Warning => ("Restart now", "Restart now and lose the open windows", Icon::Warning),
     };
-    let b = button::<Message>(label).kind(kind).size(size);
-    let b = if kind == Kind::Filled {
-        b.trailing_icon(glyph)
+    Words {
+        short,
+        long,
+        icon,
+        trailing: kind == Kind::Filled,
+    }
+}
+
+/// How much longer than English a translation runs, as the mockups' stand-in shows it.
+const TRANSLATION: f64 = 1.4;
+
+/// Every long sample's words the specimen shows translated, with its stand-in translation, made
+/// once so a button can borrow it.
+static TRANSLATIONS: LazyLock<Vec<(&'static str, String)>> = LazyLock::new(|| {
+    Kind::ALL
+        .iter()
+        .map(|&kind| words(kind).long)
+        .chain([
+            "Share the whole left screen",
+            "Draw a region to share",
+            "Delete the downloaded files",
+        ])
+        .map(|long| (long, translate(long)))
+        .collect()
+});
+
+/// `english` as the mockups' stand-in translation (`translated` in
+/// `design/mockups/src/lib/content.ts`): its letters accented, and its words run on until it is 40%
+/// longer.
+fn translate(english: &str) -> String {
+    let accent = |words: &str| -> String {
+        words
+            .chars()
+            .map(|ch| match ch {
+                'a' => 'á',
+                'e' => 'é',
+                'i' => 'í',
+                'o' => 'ö',
+                'u' => 'ü',
+                'c' => 'ç',
+                'n' => 'ñ',
+                's' => 'š',
+                'y' => 'ý',
+                'z' => 'ž',
+                'A' => 'Á',
+                'E' => 'É',
+                'I' => 'Í',
+                'O' => 'Ö',
+                'U' => 'Ü',
+                'C' => 'Ç',
+                'N' => 'Ñ',
+                'S' => 'Š',
+                'Y' => 'Ý',
+                'Z' => 'Ž',
+                other => other,
+            })
+            .collect()
+    };
+    let words: Vec<&str> = english.split(' ').collect();
+    let mut out = accent(english);
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "A sample's length, far under where an f64 counts it wrong."
+    )]
+    let wanted = english.encode_utf16().count() as f64 * TRANSLATION;
+    for word in words.iter().cycle() {
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "A sample's length, far under where an f64 counts it wrong."
+        )]
+        if out.chars().count() as f64 >= wanted {
+            break;
+        }
+        out.push(' ');
+        out.push_str(&accent(word));
+    }
+    out
+}
+
+/// `long`'s stand-in translation, as the Button page shows it.
+///
+/// # Panics
+///
+/// When `long` is none of the samples' long words: a specimen built wrong, at once on its page.
+pub(super) fn translated(long: &str) -> &'static str {
+    TRANSLATIONS
+        .iter()
+        .find(|(english, _)| *english == long)
+        .map(|(_, translated)| translated.as_str())
+        .expect("a sample's long words")
+}
+
+/// A label button of `kind` and `size` in the `state`th of [`STATES`], with its short words.
+pub(super) fn button_in<'a>(look: &Look, kind: Kind, size: ButtonSize, state: usize) -> Element<'a, Message> {
+    let shown = words(kind);
+    let b = button::<Message>(shown.short).kind(kind).size(size);
+    let b = if shown.trailing {
+        b.trailing_icon(shown.icon)
     } else {
-        b.icon(glyph)
+        b.icon(shown.icon)
     };
     match state {
         0 => b.on_press(Message::Sample),

@@ -330,9 +330,9 @@ pub struct Options {
 /// How long the reason a screen can't continue takes to fade back from the error colour.
 pub const NUDGE: Duration = Duration::from_millis(tokens::Duration::Slow.ms() as u64);
 
-/// How long the Summary's button (or Enter) must be held.
-// design-allow(duration): how long a press must last before it erases a disk, a safety, not motion.
-pub const HOLD: Duration = Duration::from_millis(1100);
+/// How long the Summary's button (or Enter) must be held: `duration.hold`, at the speed Kōbō runs
+/// at, since it runs before a user layer holds a speed setting.
+pub const HOLD: Duration = Duration::from_millis(tokens::Duration::Hold.ms() as u64);
 
 /// How long a stopping install gets to unwind before the machine goes down anyway. A command that
 /// doesn't stream (a `mkfs`, `grub-install`) runs to its end before the engine sees the stop, and

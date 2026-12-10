@@ -3,12 +3,67 @@
 // What the components page's sections share, as the iced page's modules share it
 // (`crates/kubaos-specimen/src/pages/components/buttons.rs` and `media.rs`).
 
-// The states a button is shown in, left to right.
+// The states an icon button is shown in, left to right.
 var stateNames = ["Resting", "Hovered", "Pressed", "Focused", "Disabled"];
-var kinds = ["Filled", "Tonal", "Text", "Danger"];
+// The states a label button is shown in, left to right: as an icon button's, and focused with the
+// signs off too.
+var buttonStates = ["Resting", "Hovered", "Pressed", "Focused", "Signs off", "Disabled"];
+var kinds = ["Filled", "Tonal", "Text", "Danger", "Success", "Warning"];
+// The kinds of icon button.
+var iconKinds = ["Filled", "Tonal", "Text", "Danger"];
 var sizes = ["Sm", "Md", "Lg"];
-// The columns of the button tables: the kinds' names, then one per state.
+// The columns of the icon button tables: the kinds' names, then one per state.
 var columns = [1, 2, 2, 2, 2, 2];
+// The states each half of a label button table shows: a table of all six squeezes a large button,
+// so each table is two, resting to pressed, then focused to disabled.
+var halves = [[0, 1, 2], [3, 4, 5]];
+// The columns of a half table: the rows' names, then one per state.
+var buttonColumns = [1, 1, 1, 1];
+// How much longer than English a translation runs, as the mockups' stand-in shows it.
+var translation = 1.4;
+
+// What a button of `kind` shows on the Button page (`SAMPLES` in
+// `design/mockups/src/pages/atoms/button.ts`): its words, short and long, its symbol, and whether
+// the symbol trails the words.
+function words(kind) {
+    switch (kind) {
+    case "Tonal":
+        return { short: "Save log", long: "Save the installation log", icon: "save", trailing: false };
+    case "Text":
+        return { short: "Back", long: "Back to the keyboard layout", icon: "arrow_back", trailing: false };
+    case "Danger":
+        return { short: "Erase disk", long: "Erase the disk and install", icon: "warning", trailing: false };
+    case "Success":
+        return { short: "Finish", long: "Finish and restart the computer", icon: "check", trailing: false };
+    case "Warning":
+        return { short: "Restart now", long: "Restart now and lose the open windows", icon: "warning", trailing: false };
+    default:
+        return { short: "Continue", long: "Continue to the disks", icon: "arrow_forward", trailing: true };
+    }
+}
+
+// The rows in a colour other than the accent: Tonal and Text sharing, sm, and Text in the error's,
+// sm and md, with the words and symbol each shows.
+var coloured = [
+    { kind: "Tonal", size: "Sm", colour: "Sharing", short: "Share this screen", long: "Share the whole left screen", icon: "desktop_windows" },
+    { kind: "Text", size: "Sm", colour: "Sharing", short: "Region", long: "Draw a region to share", icon: "screenshot_region" },
+    { kind: "Text", size: "Sm", colour: "Error", short: "Delete", long: "Delete the downloaded files", icon: "delete" },
+    { kind: "Text", size: "Md", colour: "Error", short: "Delete", long: "Delete the downloaded files", icon: "delete" }
+];
+
+// `english` as the mockups' stand-in translation (`translated` in
+// `design/mockups/src/lib/content.ts`): its letters accented, and its words run on until it is 40%
+// longer.
+function translated(english) {
+    const accents = { a: "á", e: "é", i: "í", o: "ö", u: "ü", c: "ç", n: "ñ", s: "š", y: "ý", z: "ž", A: "Á", E: "É", I: "Í", O: "Ö", U: "Ü", C: "Ç", N: "Ñ", S: "Š", Y: "Ý", Z: "Ž" };
+    const accent = words => Array.from(words, ch => accents[ch] || ch).join("");
+    const said = english.split(" ");
+    const wanted = english.length * translation;
+    let out = accent(english);
+    for (let i = 0; out.length < wanted; i++)
+        out += ` ${accent(said[i % said.length])}`;
+    return out;
+}
 
 // A button size's name over its table, lowercase as sizes are written, then its height from
 // `metrics`, `K.ButtonMetrics`, which a library can't import.

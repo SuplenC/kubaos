@@ -36,13 +36,16 @@ pub const SECTION: Section = Section {
     view,
 };
 
+/// The kinds an icon button comes in.
+const KINDS: [Kind; 4] = [Kind::Filled, Kind::Tonal, Kind::Text, Kind::Danger];
+
 /// An icon button of `kind` and `size` in the `state`th of [`STATES`].
 fn icon_button_in<'a>(look: &Look, kind: Kind, size: ButtonSize, state: usize) -> Element<'a, Message> {
     let (glyph, label) = match kind {
         Kind::Filled => (Icon::ArrowForward, "Continue"),
         Kind::Tonal => (Icon::Settings, "Settings"),
         Kind::Text => (Icon::Close, "Close"),
-        Kind::Danger => (Icon::PowerSettingsNew, "Shut down"),
+        Kind::Danger | Kind::Success | Kind::Warning => (Icon::PowerSettingsNew, "Shut down"),
     };
     let b = icon_button::<Message>(glyph, label).kind(kind).size(size);
     match state {
@@ -66,7 +69,7 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
                 .center()
                 .extend(state_heads(look)),
         );
-        for kind in Kind::ALL {
+        for kind in KINDS {
             let mut line = split(look, &[1, 2, 2, 2, 2, 2], Space::S16).center().push(text(
                 format!("{kind:?}"),
                 Type::Label,

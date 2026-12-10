@@ -2,47 +2,83 @@ import QtQuick
 import KubaOS.Components as K
 import "samples.js" as Samples
 
-// Every kind of label button of `size`, in every state.
-K.Split {
+// Label buttons in every state under `title`, a row each, in two half tables: `rows` are
+// `{ name, kind, size, colour, text, icon, trailing }`.
+K.Stack {
     id: table
 
-    property string size
+    property string title
+    property var rows: []
 
-    weights: Samples.columns
-    gap: K.Tokens.space.s16
-    centred: true
+    gap: K.Tokens.space.s12
 
-    StateHeads {
+    K.Text {
+        text: table.title
+        style: K.Tokens.type.subheading
     }
 
     Repeater {
-        model: Samples.kinds.length * (Samples.stateNames.length + 1)
+        model: Samples.halves
 
-        Loader {
-            required property int index
+        K.Split {
+            id: half
 
-            readonly property string kind: Samples.kinds[Math.floor(index / (Samples.stateNames.length + 1))]
-            readonly property int shownState: index % (Samples.stateNames.length + 1) - 1
+            required property var modelData
 
-            sourceComponent: shownState < 0 ? kindName : sample
+            weights: Samples.buttonColumns
+            gap: K.Tokens.space.s16
+            centred: true
 
-            Component {
-                id: kindName
+            Repeater {
+                model: [""].concat(half.modelData.map(state => Samples.buttonStates[state]))
 
                 K.Text {
-                    text: kind
+                    required property string modelData
+
+                    text: modelData
                     style: K.Tokens.type.label
                     color: K.Tokens.color.on_surface_variant
                 }
             }
 
-            Component {
-                id: sample
+            Repeater {
+                model: table.rows.length * (half.modelData.length + 1)
 
-                SampleButton {
-                    kind: parent.kind
-                    size: table.size
-                    shownState: parent.shownState
+                Loader {
+                    required property int index
+
+                    readonly property var row: table.rows[Math.floor(index / (half.modelData.length + 1))]
+                    readonly property int column: index % (half.modelData.length + 1) - 1
+                    readonly property int shownState: column < 0 ? -1 : half.modelData[column]
+
+                    sourceComponent: column < 0 ? rowName : sample
+
+                    Component {
+                        id: rowName
+
+                        K.Text {
+                            text: row.name
+                            style: K.Tokens.type.label
+                            color: K.Tokens.color.on_surface_variant
+                        }
+                    }
+
+                    Component {
+                        id: sample
+
+                        K.Button {
+                            text: row.text
+                            kind: row.kind
+                            size: row.size
+                            colour: row.colour
+                            icon: row.icon
+                            trailing: row.trailing
+                            preview: shownState === 1 ? "hovered" : shownState === 2 ? "pressed" : ""
+                            focused: shownState === 3 || shownState === 4
+                            signs: shownState === 4 ? 0 : K.Look.signs
+                            enabled: shownState !== 5
+                        }
+                    }
                 }
             }
         }

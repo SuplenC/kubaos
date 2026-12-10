@@ -240,6 +240,14 @@ fn summary_system<'a>(app: &'a App, probe: &Probe, cfg: &InstallConfig, look: &L
     )
 }
 
+/// What the hold's button says while it is held.
+const KEEP_HOLDING: &str = "Keep holding…";
+
+/// The words the hold's button changes between, erasing the disk and going into free space: it
+/// keeps the widest one's width, so it stays put as it changes.
+const ERASE_WORDS: [&str; 2] = ["Hold to erase and install", KEEP_HOLDING];
+const INSTALL_WORDS: [&str; 2] = ["Hold to install", KEEP_HOLDING];
+
 /// What the install does to the disk, as a banner holding Back and the button to hold, the hold's
 /// bar along its foot. Erasing is a danger banner, really red, naming the disk, with no jokes in
 /// that sentence (docs/BRAND.md, voice rule 4); going into free space is an info banner.
@@ -277,7 +285,7 @@ fn confirm<'a>(app: &'a App, disk: Option<&'a DiskInfo>, whole: bool, look: &Loo
                     if n == 1 { "" } else { "s" }
                 )
             },
-            "Hold to erase and install",
+            ERASE_WORDS[0],
             color::alpha(c.on_error_container, Opacity::SubduedText.value()),
         )
     } else {
@@ -290,11 +298,11 @@ fn confirm<'a>(app: &'a App, disk: Option<&'a DiskInfo>, whole: bool, look: &Loo
                 "{} stays where it is.",
                 disk.and_then(|d| d.other_os()).unwrap_or("Everything else")
             ),
-            "Hold to install",
+            INSTALL_WORDS[0],
             c.on_surface_variant,
         )
     };
-    let label = if app.hold.is_some() { "Keep holding…" } else { cta };
+    let label = if app.hold.is_some() { KEEP_HOLDING } else { cta };
     let on_banner = kubaos_ui::component::banner::inside(look, tone);
     let back = button("Back")
         .kind(Kind::Text)
@@ -308,7 +316,8 @@ fn confirm<'a>(app: &'a App, disk: Option<&'a DiskInfo>, whole: bool, look: &Loo
                 .kind(kind)
                 .size(ButtonSize::Lg)
                 .icon(Icon::Download)
-                .on_hold(Message::HoldStart, Message::HoldEnd)
+                .alternatives(if whole { &ERASE_WORDS } else { &INSTALL_WORDS })
+                .on_press_down(Message::HoldStart, Message::HoldEnd)
                 .focused(app.is_focused(F::Hold))
                 .view(look),
         )
