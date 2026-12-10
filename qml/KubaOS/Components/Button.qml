@@ -16,7 +16,7 @@ K.Pressable {
     property string kind: "Filled"
     // The colours it wears: `Accent`, or `Sharing` on a Tonal or Text button, `Error` on a Text
     // one; any other kind keeps the accent's.
-    property string colour: "Accent"
+    property string wears: "Accent"
     // `Sm`, `Md` or `Lg`.
     property string size: "Md"
     // A symbol beside the label, or none.
@@ -43,7 +43,7 @@ K.Pressable {
     readonly property var metrics: K.ButtonMetrics.of(root.size)
     readonly property bool boxed: root.kind !== "Text"
     readonly property real padding: root.boxed ? root.metrics.padding : root.metrics.textPadding
-    readonly property var colours: K.ButtonMetrics.colours(root.kind, root.colour)
+    readonly property var colours: K.ButtonMetrics.colours(root.kind, root.wears)
     readonly property bool lit: root.focused && root.enabled
     readonly property string glow: K.ButtonMetrics.glow(root.kind)
     // Held by the pointer only while the pointer stays on it: leaving it lets go.

@@ -3,7 +3,7 @@ import KubaOS.Components as K
 import "samples.js" as Samples
 
 // Label buttons in every state under `title`, a row each, in two half tables: `rows` are
-// `{ name, kind, size, colour, text, icon, trailing }`.
+// `{ name, kind, size, wears, text, icon, trailing }`.
 K.Stack {
     id: table
 
@@ -70,7 +70,7 @@ K.Stack {
                             text: row.text
                             kind: row.kind
                             size: row.size
-                            colour: row.colour
+                            wears: row.wears
                             icon: row.icon
                             trailing: row.trailing
                             preview: shownState === 1 ? "hovered" : shownState === 2 ? "pressed" : ""
