@@ -393,7 +393,7 @@ Each component reports its shared name, its variant (the words below that apply,
 | `Collapsible` | `open` | none, holds content | control, its header |
 | `Spinner` | size `16`, `20`, `24`, `32`, `48` | both | none |
 | `Switch` | none | both | full |
-| `Slider` | size `regular`, `compact`; `stepped` | height | full |
+| `Slider` | size `regular`, `compact`; `stepped`, `knob` | height | full |
 | `Checkbox` | none | height | small |
 | `Radio` | none | height | full |
 | `ProgressBar` | `danger` | height | full |
