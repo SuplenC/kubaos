@@ -263,13 +263,12 @@ K.Section {
         property real signs: K.Look.signs
 
         readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
-        readonly property string role: tile.tone === "accent" ? "primary" : tile.tone
         readonly property color ink: !tile.on ? K.Tokens.color.on_surface_variant : tile.tone === "accent" ? K.Tokens.color.on_primary : tile.tone === "cold" ? K.Tokens.color.on_cold : tile.tone === "error" ? K.Tokens.color.on_error : K.Tokens.color.surface
 
         implicitWidth: K.Tokens.size.control_lg
         implicitHeight: K.Tokens.size.control_lg
         radius: K.Tokens.radius.control
-        color: tile.on ? K.Tokens.color[tile.role] : K.Tokens.color.surface_container_highest
+        color: tile.on ? ring.tube : K.Tokens.color.surface_container_highest
         border.width: tile.on ? 0 : K.Look.hairline(tile.dpr)
         border.color: K.Look.alpha(K.Tokens.color.outline_variant, K.Tokens.opacity.outline_soft)
 
@@ -284,6 +283,8 @@ K.Section {
         }
 
         K.FocusRing {
+            id: ring
+
             shown: true
             tone: tile.tone
             filled: tile.on
