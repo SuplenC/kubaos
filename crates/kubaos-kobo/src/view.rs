@@ -278,7 +278,6 @@ fn input<'a>(app: &'a App, f: F, placeholder: &'a str, glyph: Option<Icon>, look
 fn input_state<'a>(app: &'a App, f: F, placeholder: &'a str, glyph: Option<Icon>, state: State, look: &Look) -> El<'a> {
     let mut input = field(app.field_value(f), placeholder)
         .state(state)
-        .blink_from(app.focus_at)
         .on_pointer(move |pointer| Message::FieldPointer(f, pointer));
     if let Some(glyph) = glyph {
         input = input.icon(glyph);

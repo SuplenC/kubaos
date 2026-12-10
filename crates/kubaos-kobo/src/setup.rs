@@ -249,7 +249,6 @@ pub struct Setup {
     status_rx: Option<mpsc::Receiver<Status>>,
     pub sel: CardId,
     pub focus: Option<SF>,
-    pub focus_at: Instant,
     /// Caret and selection in the focused field.
     pub caret: Caret,
     /// Typing hides the pointer and its hover until the mouse moves.
@@ -313,7 +312,6 @@ impl Setup {
             status_rx: None,
             sel: CardId::Tuxedo,
             focus: Some(SF::Cards),
-            focus_at: now,
             caret: Caret::default(),
             pointer_idle: false,
             form: Form::default(),
@@ -810,7 +808,6 @@ impl Setup {
                     Pointer::Triple => Caret::all(value),
                 }
                 .clamp(value);
-                self.focus_at = Instant::now();
                 Task::none()
             }
             Message::Pasted(Some(s)) => {
@@ -1261,7 +1258,6 @@ impl Setup {
     /// Moves focus; a field reached this way selects its whole value.
     fn set_focus(&mut self, f: Option<SF>) {
         self.focus = f;
-        self.focus_at = Instant::now();
         if let Some(f) = f.filter(|f| f.is_field()) {
             self.caret = Caret::all(self.field_value(f));
         }
@@ -1278,7 +1274,6 @@ impl Setup {
         };
         edit::apply(s, &mut c, e);
         self.caret = c;
-        self.focus_at = Instant::now();
         true
     }
 

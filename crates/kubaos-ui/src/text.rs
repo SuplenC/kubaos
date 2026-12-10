@@ -285,39 +285,41 @@ impl LineState {
 
 impl Line {
     fn shaped<'b>(&self, content: &'b str) -> text::Text<&'b str, Font> {
-        text::Text {
-            content,
-            bounds: Size::INFINITE,
-            size: Pixels(f32::from(self.style.size())),
-            line_height: line_height(self.style),
-            font: font(self.style),
-            align_x: text::Alignment::Default,
-            align_y: alignment::Vertical::Top,
-            shaping: text::Shaping::Auto,
-            wrapping: text::Wrapping::None,
+        one_line(content, self.style)
+    }
+}
+
+/// `content` in `style`, shaped on one line however long.
+pub(crate) fn one_line(content: &str, style: Type) -> text::Text<&str, Font> {
+    text::Text {
+        content,
+        bounds: Size::INFINITE,
+        size: Pixels(f32::from(style.size())),
+        line_height: line_height(style),
+        font: font(style),
+        align_x: text::Alignment::Default,
+        align_y: alignment::Vertical::Top,
+        shaping: text::Shaping::Auto,
+        wrapping: text::Wrapping::None,
+    }
+}
+
+/// The longest start of `content` that fits in `room` with an ellipsis after it, for content that
+/// doesn't fit whole.
+pub(crate) fn fit(content: &str, style: Type, room: f32) -> String {
+    let chars: Vec<char> = content.chars().collect();
+    let cut = |n: usize| chars[..n].iter().collect::<String>().trim_end().to_owned() + ELLIPSIS;
+    let width = |content: &str| Paragraph::with_text(one_line(content, style)).min_width();
+    let (mut fits, mut over) = (0, chars.len());
+    while over - fits > 1 {
+        let mid = usize::midpoint(fits, over);
+        if width(&cut(mid)) <= room {
+            fits = mid;
+        } else {
+            over = mid;
         }
     }
-
-    fn width_of(&self, content: &str) -> f32 {
-        Paragraph::with_text(self.shaped(content)).min_width()
-    }
-
-    /// The longest start of the content that fits in `room` with an ellipsis after it, for content
-    /// that doesn't fit whole.
-    fn fit(&self, room: f32) -> String {
-        let chars: Vec<char> = self.content.chars().collect();
-        let cut = |n: usize| chars[..n].iter().collect::<String>().trim_end().to_owned() + ELLIPSIS;
-        let (mut fits, mut over) = (0, chars.len());
-        while over - fits > 1 {
-            let mid = usize::midpoint(fits, over);
-            if self.width_of(&cut(mid)) <= room {
-                fits = mid;
-            } else {
-                over = mid;
-            }
-        }
-        cut(fits)
-    }
+    cut(fits)
 }
 
 impl<M> Widget<M, Theme, Renderer> for Line {
@@ -341,7 +343,7 @@ impl<M> Widget<M, Theme, Renderer> for Line {
             state.shown.update(self.shaped(&self.content));
             state.cut = state.shown.min_width() > room;
             if state.cut {
-                let cut = self.fit(room);
+                let cut = fit(&self.content, self.style, room);
                 state.shown.update(self.shaped(&cut));
             }
             state.content.clone_from(&self.content);

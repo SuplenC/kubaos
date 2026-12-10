@@ -153,17 +153,17 @@ fn input_state<'a>(
     look: &Look,
 ) -> El<'a> {
     let state = if s.running() { FieldState::Locked } else { state };
-    let mut input = field(s.field_value(f), placeholder)
-        .state(state)
-        .blink_from(s.focus_at)
-        .on_pointer(move |pointer| Message::Setup(super::Msg::Pointer(f, pointer)));
+    let mut input = field(s.field_value(f), placeholder).state(state);
+    if !s.running() {
+        input = input.on_pointer(move |pointer| Message::Setup(super::Msg::Pointer(f, pointer)));
+    }
     if let Some(glyph) = glyph {
         input = input.icon(glyph);
     }
     if f.is_secret() && !s.show_secrets {
         input = input.secret();
     }
-    if s.is_focused(f) {
+    if s.is_focused(f) && !s.running() {
         input = input.caret(s.caret);
     }
     input.view(look)
