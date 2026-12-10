@@ -45,8 +45,10 @@ in_search = true
 # floats (dot.float, config/hypr/rules.lua): a quick run shouldn't push the
 # tiled windows around.
 terminal = ["ghostty", "--class=dot.float", "--wait-after-command=true", "-e"]
-# A project opens in its tmux session, the one `tms` opens for it.
-open = ["ghostty", "-e", "tmux", "new-session", "-A", "-s", "{session}", "-c", "{path}"]
+# A project opens in its tmux session, the one `tms` opens for it. Its window
+# closes without asking: the session lives on in tmux, and opening the
+# project again brings it straight back.
+open = ["ghostty", "--confirm-close-surface=false", "-e", "tmux", "new-session", "-A", "-s", "{session}", "-c", "{path}"]
 shell = ["ghostty", "--working-directory={path}"]
 lazygit = ["ghostty", "-e", "lazygit", "--path", "{path}"]
 
