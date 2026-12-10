@@ -366,11 +366,15 @@ PanelWindow {
     // it is open.
     WlrLayershell.keyboardFocus: visible && !closing.running && Hypr.focusedScreen === screen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    // However the window opened, the Daemon is told, so the Empty query it shows is ranked for
-    // this time of day.
+    // However the window opened or closed, the Daemon is told: it ranks the Empty query for this
+    // time of day as it shows, and from the two it knows whether a `toggle` opens the menu, and
+    // which text was highlighted in the menu itself. A menu that never said it hid counts as
+    // showing, and is offered no Selected text again.
     onVisibleChanged: {
         if (visible)
             search.shown();
+        else
+            search.hidden();
         if (!visible && closeAsked) {
             closeAsked = false;
             Qt.callLater(search.closed);
