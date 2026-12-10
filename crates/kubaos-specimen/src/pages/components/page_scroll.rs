@@ -36,9 +36,7 @@ pub const SECTION: Section = Section {
 fn view<'a>(look: &Look) -> Element<'a, Message> {
     let mut content = stack(look, Space::S8);
     for (i, kind) in Kind::ALL.into_iter().chain(Kind::ALL).enumerate() {
-        // The first is focused, STATES' fourth; the rest are resting.
-        let state = if i == 0 { 3 } else { 0 };
-        content = content.push(button_in(look, kind, ButtonSize::Md, state));
+        content = content.push(button_in(look, kind, ButtonSize::Md, i == 0));
     }
     grid(look, 3, Space::S24)
         .push(

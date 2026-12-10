@@ -14,21 +14,19 @@
 
 use std::time::Duration as Elapsed;
 
-use iced::Background;
-use iced::Border;
 use iced::Color;
 use iced::Element;
 use iced::Length;
-use iced::Shadow;
-use iced::Theme;
 use iced::widget;
 
 use crate::color;
 use crate::component::Pin;
-use crate::component::hint::hint;
-use crate::component::layered;
+use crate::component::hint::Held;
+use crate::component::hint::Opens;
+use crate::component::hint::placed_hint;
 use crate::control::Fill;
 use crate::control::HoldFill;
+use crate::control::HoldRing;
 use crate::control::Ink;
 use crate::control::control;
 use crate::focus::ContentGlow;
@@ -37,13 +35,13 @@ use crate::focus::Tone;
 use crate::focus::focus_ring;
 use crate::focus::lit_content;
 use crate::icon::Icon;
-use crate::icon::icon;
+use crate::icon::Morph;
 use crate::icon::inked;
+use crate::icon::morphing;
 use crate::icon::turning;
 use crate::layout::Inset;
 use crate::layout::row;
 use crate::look::Look;
-use crate::look::radius;
 use crate::probe;
 use crate::probe::Fixed;
 use crate::snap::centre;
@@ -51,7 +49,7 @@ use crate::text;
 use crate::tokens;
 use crate::tokens::Duration;
 use crate::tokens::IconSize;
-use crate::tokens::Opacity;
+use crate::tokens::Mode;
 use crate::tokens::Radius;
 use crate::tokens::Size;
 use crate::tokens::Space;
@@ -413,48 +411,6 @@ impl Preview {
     }
 }
 
-/// An icon button's fill and content colours at rest, dimmed when disabled.
-fn icon_colours(look: &Look, kind: Kind, enabled: bool) -> (Option<Color>, Color, Color) {
-    let c = look.colors;
-    let (fill, content) = match kind {
-        Kind::Filled => (Some(c.primary), c.on_primary),
-        Kind::Tonal => (Some(c.secondary_container), c.on_secondary_container),
-        Kind::Text => (None, c.primary),
-        Kind::Danger => (Some(c.error), c.on_error),
-        Kind::Success => (
-            Some(c.burn_success),
-            color::recipe(&c, look.mode, &tokens::ON_BURN_SUCCESS),
-        ),
-        Kind::Warning => (
-            Some(c.burn_warning),
-            color::recipe(&c, look.mode, &tokens::ON_BURN_WARNING),
-        ),
-    };
-    if enabled {
-        (fill, content, content)
-    } else {
-        let dim = color::alpha(c.on_surface, Opacity::DisabledContent.value());
-        let fill = fill.map(|_| color::alpha(c.on_surface, Opacity::DisabledContainer.value()));
-        (fill, content, dim)
-    }
-}
-
-/// An icon button's style with `corner`: its fill, whatever the pointer does. The state layer goes
-/// over it ([`layered`]).
-fn face(
-    corner: Radius,
-    fill: Option<Color>,
-    shown: Color,
-) -> impl Fn(&Theme, widget::button::Status) -> widget::button::Style {
-    move |_theme, _status| widget::button::Style {
-        background: fill.map(Background::Color),
-        text_color: shown,
-        border: Border::default().rounded(radius(corner)),
-        shadow: Shadow::default(),
-        snap: true,
-    }
-}
-
 /// How a button's content glows while it is lit: whether it is, in which tone and which glow.
 #[derive(Debug, Clone, Copy)]
 struct Glow {
@@ -783,28 +739,46 @@ impl<'a, M: Clone + 'a> Button<'a, M> {
 /// An icon-only button, built up then drawn with [`IconButton::view`].
 #[derive(Debug)]
 pub struct IconButton<'a, M> {
-    glyph: Icon,
+    symbol: Symbol,
     label: &'a str,
     kind: Kind,
     size: ButtonSize,
     on_press: Option<M>,
+    hold: Option<M>,
+    held: Option<f32>,
     focused: bool,
+    key_pressed: bool,
     preview: Option<Preview>,
     explained: bool,
+    held_hint: Held,
+    opens: Opens,
+}
+
+/// What an icon button shows: a symbol, or one that morphs between two states.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Symbol {
+    Still(Icon),
+    /// In its second state when `on`.
+    Morphing(Morph, bool),
 }
 
 /// A circular [`Kind::Filled`], [`ButtonSize::Md`] button showing `glyph`. `label` is its name,
 /// shown in a hint while it is hovered or focused, since the icon says nothing out loud.
 pub fn icon_button<M>(glyph: Icon, label: &str) -> IconButton<'_, M> {
     IconButton {
-        glyph,
+        symbol: Symbol::Still(glyph),
         label,
         kind: Kind::Filled,
         size: ButtonSize::Md,
         on_press: None,
+        hold: None,
+        held: None,
         focused: false,
+        key_pressed: false,
         preview: None,
         explained: false,
+        held_hint: Held::Centred,
+        opens: Opens::Below,
     }
 }
 
@@ -829,6 +803,16 @@ impl<'a, M: Clone + 'a> IconButton<'a, M> {
         IconButton { size, ..self }
     }
 
+    /// Its symbol morphs between `pair`'s two states in place of its glyph, in the second when
+    /// `on`: play and pause. The owner names it for what a press does.
+    #[must_use]
+    pub fn morph(self, pair: Morph, on: bool) -> Self {
+        IconButton {
+            symbol: Symbol::Morphing(pair, on),
+            ..self
+        }
+    }
+
     #[must_use]
     pub fn on_press(self, message: M) -> Self {
         IconButton {
@@ -846,10 +830,42 @@ impl<'a, M: Clone + 'a> IconButton<'a, M> {
         }
     }
 
+    /// Held, not pressed: `message` once it has been held for `duration.hold` ([`hold_time`]),
+    /// with the pointer or with Enter or Space kept down ([`IconButton::pressed`]), never on a
+    /// press. While it is held the Spinner's ring is drawn round its circle in place of its lit
+    /// line, its arc running clockwise from the top as the hold fills; let go early, the ring is
+    /// gone at once.
+    #[must_use]
+    pub fn on_hold(self, message: M) -> Self {
+        IconButton {
+            hold: Some(message),
+            ..self
+        }
+    }
+
+    /// Drawn `held` of the way through its hold, 0 to 1: a sample's.
+    #[must_use]
+    pub fn held(self, held: f32) -> Self {
+        IconButton {
+            held: Some(held),
+            ..self
+        }
+    }
+
     /// Whether the keyboard is on it; its hint shows while it is.
     #[must_use]
     pub fn focused(self, focused: bool) -> Self {
         IconButton { focused, ..self }
+    }
+
+    /// Whether Enter or Space holds it down while it is focused: its fill presses, its glow swells
+    /// and a Text one's tube runs to its core; a held one fills its ring.
+    #[must_use]
+    pub fn pressed(self, pressed: bool) -> Self {
+        IconButton {
+            key_pressed: pressed,
+            ..self
+        }
     }
 
     /// Shown hovered or pressed whatever the pointer does.
@@ -861,34 +877,101 @@ impl<'a, M: Clone + 'a> IconButton<'a, M> {
         }
     }
 
+    /// Its hint above it whatever the room: a button in a toolbar at a container's foot.
+    #[must_use]
+    pub fn hint_above(self) -> Self {
+        IconButton {
+            opens: Opens::Above,
+            ..self
+        }
+    }
+
+    /// Its hint held to its start: a button at the start of something wider than itself.
+    #[must_use]
+    pub fn hint_at_start(self) -> Self {
+        IconButton {
+            held_hint: Held::Start,
+            ..self
+        }
+    }
+
+    /// Its hint held inside the window at its end: a button at the end of a page's title.
+    #[must_use]
+    pub fn hint_at_end(self) -> Self {
+        IconButton {
+            held_hint: Held::End,
+            ..self
+        }
+    }
+
     pub fn view(self, look: &Look) -> Element<'a, M> {
         let variant = [self.kind.name(), self.size.name(), ""];
         let m = metrics(self.size);
-        let enabled = self.on_press.is_some();
-        let (fill, content, shown) = icon_colours(look, self.kind, enabled);
+        let enabled = self.on_press.is_some() || self.hold.is_some() || self.held.is_some();
+        let colours = colours(look, self.kind, ButtonColour::Accent);
+        let glow = Glow {
+            lit: self.focused && enabled,
+            tone: colours.tone,
+            which: self.kind.glow(),
+        };
+        let symbol = match self.symbol {
+            Symbol::Still(glyph) => glow.around(look, inked(look, glyph, m.icon), Drawn::Symbol(glyph, m.icon)),
+            Symbol::Morphing(pair, on) => glow.around(look, morphing(look, pair, m.icon, on), Drawn::Morph(pair, m.icon)),
+        };
         let side = f32::from(m.height.px());
-        let pressable = widget::button(centre(look.scale, icon(look, self.glyph, m.icon, shown)))
-            .width(side)
-            .height(side)
-            .padding(0)
+        let content = widget::container(centre(look.scale, symbol)).width(side).height(side);
+        let pressed = self.key_pressed && self.focused && enabled;
+        let mut pressable = control(look, content, Radius::Full, colours.ink)
+            .focused(self.focused)
+            .key_pressed(pressed)
             .on_press_maybe(self.on_press)
-            .style(face(Radius::Full, fill, shown));
-        let pressable = layered(
-            pressable,
-            Radius::Full,
-            content,
-            enabled,
-            self.preview.map(Preview::pin),
-        );
-        let ringed: Element<'a, M> = focus_ring(look, pressable, Radius::Full, self.focused, self.kind.tone())
+            .pin(self.preview.map(Preview::pin));
+        if let Some(fill) = colours.fill {
+            pressable = pressable.fill(fill);
+        }
+        if self.hold.is_some() || self.held.is_some() {
+            pressable = pressable.hold_ring(hold_ring(look, self.kind, &colours));
+        }
+        if let Some(message) = self.hold {
+            pressable = pressable.on_hold(message, colours.hold);
+        }
+        if let Some(held) = self.held {
+            pressable = pressable.held(held, colours.hold);
+        }
+        let mut ringed = focus_ring(look, pressable, Radius::Full, self.focused && enabled, colours.tone)
             .filled(self.kind.filled())
-            .into();
+            .pressed(pressed);
+        if let Some((lit, glass)) = colours.line {
+            ringed = ringed.line(lit, glass);
+        }
+        if self.kind == Kind::Text {
+            ringed = ringed.hot();
+        }
+        let ringed: Element<'a, M> = ringed.into();
         let view: Element<'a, M> = if self.explained {
             ringed
         } else {
-            hint(look, ringed, self.label, self.focused)
+            placed_hint(look, ringed, self.label, self.focused && enabled, self.held_hint, self.opens)
         };
         probe::component("IconButton", variant, Fixed::BOTH, view)
+    }
+}
+
+/// A held icon button's ring: on a Text or Tonal one the accent, as the tube it stands in for, its
+/// core at night; on a filled kind its label's colour, which keeps its contrast on the fill. It
+/// glows as lit content does at night.
+fn hold_ring(look: &Look, kind: Kind, colours: &Colours) -> HoldRing {
+    let night = look.mode == Mode::Dark;
+    let ink = if kind.filled() {
+        colours.ink.rest
+    } else if night {
+        Tone::Accent.core(look)
+    } else {
+        look.colors.primary
+    };
+    HoldRing {
+        ink,
+        glow: f32::from(u8::from(night)),
     }
 }
 

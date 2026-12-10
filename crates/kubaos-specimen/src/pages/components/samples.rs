@@ -18,17 +18,11 @@ use kubaos_ui::Look;
 use kubaos_ui::Mode;
 use kubaos_ui::component::button::ButtonSize;
 use kubaos_ui::component::button::Kind;
-use kubaos_ui::component::button::Preview;
 use kubaos_ui::component::button::button;
 use kubaos_ui::icon::Icon;
-use kubaos_ui::text::text;
 use kubaos_ui::tokens::Size;
-use kubaos_ui::tokens::Type;
 
 use crate::specimen::Message;
-
-/// The states a button is shown in, left to right.
-pub(super) const STATES: [&str; 5] = ["Resting", "Hovered", "Pressed", "Focused", "Disabled"];
 
 /// What each kind shows on the Button page (`SAMPLES` in
 /// `design/mockups/src/pages/atoms/button.ts`): its words, short and long, its symbol, and whether
@@ -73,6 +67,8 @@ static TRANSLATIONS: LazyLock<Vec<(&'static str, String)>> = LazyLock::new(|| {
             "Draw a region to share",
             "Delete the downloaded files",
         ])
+        .chain(Kind::ALL.iter().map(|&kind| super::icon_buttons::sample_words(kind).2))
+        .chain([super::hints::NAME.1])
         .map(|long| (long, translate(long)))
         .collect()
 });
@@ -143,8 +139,8 @@ pub(super) fn translated(long: &str) -> &'static str {
         .expect("a sample's long words")
 }
 
-/// A label button of `kind` and `size` in the `state`th of [`STATES`], with its short words.
-pub(super) fn button_in<'a>(look: &Look, kind: Kind, size: ButtonSize, state: usize) -> Element<'a, Message> {
+/// A label button of `kind` and `size` with its short words, focused or resting.
+pub(super) fn button_in<'a>(look: &Look, kind: Kind, size: ButtonSize, focused: bool) -> Element<'a, Message> {
     let shown = words(kind);
     let b = button::<Message>(shown.short).kind(kind).size(size);
     let b = if shown.trailing {
@@ -152,14 +148,7 @@ pub(super) fn button_in<'a>(look: &Look, kind: Kind, size: ButtonSize, state: us
     } else {
         b.icon(shown.icon)
     };
-    match state {
-        0 => b.on_press(Message::Sample),
-        1 => b.on_press(Message::Sample).preview(Preview::Hovered),
-        2 => b.on_press(Message::Sample).preview(Preview::Pressed),
-        3 => b.on_press(Message::Sample).focused(true),
-        _ => b,
-    }
-    .view(look)
+    b.on_press(Message::Sample).focused(focused).view(look)
 }
 
 /// A button size's name over its table, lowercase as sizes are written, then its height.
@@ -170,14 +159,6 @@ pub(super) fn size_name(size: ButtonSize) -> String {
         ButtonSize::Lg => Size::ControlLg,
     };
     format!("{} · {}", size.name().to_lowercase(), height.px())
-}
-
-/// The states' names over a table's columns, after the kinds' column.
-pub(super) fn state_heads<'a>(look: &Look) -> Vec<Element<'a, Message>> {
-    let c = look.colors;
-    std::iter::once(text("", Type::Label, c.on_surface_variant))
-        .chain(STATES.map(|state| text(state, Type::Label, c.on_surface_variant)))
-        .collect()
 }
 
 /// The picture the media samples load, in each mode: the accent fading into the cold accent, made
