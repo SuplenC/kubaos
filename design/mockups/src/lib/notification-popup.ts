@@ -46,6 +46,8 @@ export interface PopupElement extends HTMLElement {
   isOpen: () => boolean;
   /** Shows `note` instead: another from the same app joined it. */
   update: (note: PopupNote) => void;
+  /** Runs its time left down from full to none over `duration` ms, as a live popup's timer. */
+  runDown: (duration: number) => Animation;
 }
 
 /** The two lines: the tile, the title over one line of the body, and the app and time or the dismiss. */
@@ -167,6 +169,9 @@ export function notificationPopup(note: PopupNote, options: PopupOptions = {}): 
     setOpen,
     isOpen: () => open,
     update: (next: PopupNote) => fill(next),
+    // On the line alone: `--remaining` inherits, and animated on the popup it restyles every box
+    // in it each frame, which on a page of popups is most of the renderer's time.
+    runDown: (duration: number) => left.animate([{ "--remaining": "1" }, { "--remaining": "0" }], { duration, fill: "forwards" }),
   });
   return probe(element, { role: "component", name: "NotificationPopup", variant: (note.count ?? 1) > 1 ? "count" : "", fixed: { width: false, height: false, holds: true } }) as PopupElement;
 }
