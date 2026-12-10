@@ -20,4 +20,4 @@ Its label is `body`, `on_surface`, 12 from the box, and the box and the label ar
 
 **Motion.** Picked or cleared, the fill and the mark fade in as the outline fades out over `short` on `standard`. Lighting up and going back to rest are fades over `short`, a press over `micro`; the flicker is for power changes only.
 
-*Not built yet: the libraries fill a picked box with `primary` and an `on_primary` mark, dim a disabled one as a whole, have no hover or press look, show no fade on picking and strike focus; the mockups' Checkbox page (`design/mockups/src/pages/atoms/checkbox.ts`) draws the rule.*
+*Not built yet: the libraries fill a picked box with `primary` and an `on_primary` mark, dim a disabled one as a whole, have no hover or press look and show no fade on picking; the mockups' Checkbox page (`design/mockups/src/pages/atoms/checkbox.ts`) draws the rule.*
