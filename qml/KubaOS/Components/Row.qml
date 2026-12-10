@@ -16,6 +16,9 @@ K.Layout {
     property string align: "start"
     // A height of its own, a size token, or 0 for its children's.
     property real fixedHeight: 0
+    // The least height it takes, a size token, its children centred in it when they are shorter:
+    // a row of words that may wrap, a compact row tall at least.
+    property real leastHeight: 0
 
     probe: ({
             role: "layout",
@@ -51,6 +54,8 @@ K.Layout {
         }
         if (root.fixedHeight > 0)
             cross = root.fixedHeight - root.topPadding - root.bottomPadding;
+        else
+            cross = Math.max(cross, root.leastHeight - root.topPadding - root.bottomPadding);
         let x = root.leftPadding;
         for (const kid of kids) {
             const spare = cross - kid.height;
