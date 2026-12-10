@@ -57,6 +57,10 @@ Window {
         let children = [];
         for (const child of item.children)
             window.node(child, children);
+        // A layout drawn the other way round (a stacked `ButtonBar`'s line) lists its children in
+        // the order they are drawn, as the toolkits' columns hold them.
+        if (item.drawnReversed === true)
+            children.reverse();
         const same = other => ["x", "y", "width", "height"].every(edge => other.bounds[edge] === bounds[edge]);
         while (children.length === 1 && children[0].role === "box" && same(children[0]))
             children = children[0].children;
