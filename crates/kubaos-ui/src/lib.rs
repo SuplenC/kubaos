@@ -25,6 +25,7 @@
 
 pub mod color;
 pub mod component;
+pub mod elevation;
 pub mod focus;
 pub mod grid;
 pub mod icon;

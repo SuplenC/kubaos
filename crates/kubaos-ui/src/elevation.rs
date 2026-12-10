@@ -1,0 +1,713 @@
+//! The recipes every raised or sunken part is drawn with (`docs/DESIGN.md`, "Space and shape"):
+//! the ladder a part rises on inside its window or card, the one hairline a sunken part keeps, and
+//! the glass the windows, the dialogs, the small popups and the shell's surfaces are made of.
+//!
+//! A raised part ([`raised`]) stands at a [`Step`] over its plane's surface: its fill is its day
+//! container role, one role lighter at night; it casts two layers of `shadow`, a contact layer the
+//! same at every step and an ambient one that falls further and softer with each step; and a rim, a
+//! hairline inside its edge in the colour its words are in, at `elevation.rim`.
+//!
+//! The glass ([`glass`]) is `surface` at the glass setting over a blurred, more colourful picture
+//! of what is behind it, with a highlight inside its top edge and a ring inside its whole edge by
+//! night (by day the ring is the soft hairline and there is no highlight), and the glass's two
+//! shadows. What is behind it is blurred by whoever can see it: the compositor, for a surface that
+//! is a window or a layer of its own, which the glass leaves translucent for it; or the glass
+//! itself, over a picture the app hands it as a [`Backdrop`]. Over the app's own widgets nothing
+//! can blur, since iced draws no picture of them to blur.
+//!
+//! # Owns
+//!
+//! - [`Step`], [`Raised`] and [`raised`]: a step's fill, its two shadows and its rim.
+//! - [`Sunken`]: the hairline inside a sunken part's edge.
+//! - [`Glass`], [`glass`] and [`Backdrop`]: the glass and the picture it is seen over.
+//!
+//! # Not here
+//!
+//! - Which part stands at which step, and which is glass: each component.
+//! - The compositor's blur: Hyprland's `decoration:blur` and its layer rules, `config/hypr/`.
+
+use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::PI;
+use std::f32::consts::TAU;
+use std::fmt;
+use std::slice;
+
+use iced::Background;
+use iced::Border;
+use iced::Color;
+use iced::Element;
+use iced::Event;
+use iced::Length;
+use iced::Point;
+use iced::Radians;
+use iced::Rectangle;
+use iced::Renderer;
+use iced::Shadow;
+use iced::Size;
+use iced::Theme;
+use iced::Vector;
+use iced::advanced::Clipboard;
+use iced::advanced::Layout;
+use iced::advanced::Renderer as _;
+use iced::advanced::Shell;
+use iced::advanced::Widget;
+use iced::advanced::graphics::geometry::Renderer as _;
+use iced::advanced::image;
+use iced::advanced::image::Renderer as _;
+use iced::advanced::layout;
+use iced::advanced::mouse;
+use iced::advanced::overlay;
+use iced::advanced::renderer;
+use iced::advanced::widget::Operation;
+use iced::advanced::widget::Tree;
+use iced::widget::canvas;
+use iced::widget::canvas::Path;
+use iced::widget::canvas::path::Arc;
+
+use crate::color;
+use crate::look::Corner;
+use crate::look::Look;
+use crate::look::radius;
+use crate::tokens;
+use crate::tokens::ELEVATION_LIGHT_RIM;
+use crate::tokens::ELEVATION_LIGHTER_AT_NIGHT;
+use crate::tokens::ELEVATION_RIM;
+use crate::tokens::ElevationLayer;
+use crate::tokens::Mode;
+use crate::tokens::Opacity;
+use crate::tokens::Role;
+use crate::tokens::Shadow as ShadowToken;
+
+/// A step of the ladder over the plane's surface, a window's or a card's own: 1 a tucked
+/// notification or a card being dragged, 2 a menu, a popover, an open select, a toast or a lifted
+/// notification, 3 a dialog inside an app or a card, 4 a tooltip.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Step {
+    One,
+    Two,
+    Three,
+    Four,
+}
+
+impl Step {
+    /// Every step, lowest first.
+    pub const ALL: [Step; tokens::ELEVATION_STEPS as usize] = [Step::One, Step::Two, Step::Three, Step::Four];
+
+    /// The step's number, 1 to 4.
+    #[must_use]
+    pub const fn number(self) -> u16 {
+        match self {
+            Step::One => 1,
+            Step::Two => 2,
+            Step::Three => 3,
+            Step::Four => 4,
+        }
+    }
+
+    /// The step's contact and ambient layers in `look`'s mode, measured from the plane's surface
+    /// whatever the part lies on.
+    #[must_use]
+    pub fn shadows(self, look: &Look) -> [Shadow; 2] {
+        [ElevationLayer::Contact, ElevationLayer::Ambient].map(|layer| {
+            let opacity = match look.mode {
+                Mode::Dark => layer.opacity(),
+                Mode::Light => layer.light_opacity(),
+            };
+            Shadow {
+                color: color::alpha(look.colors.shadow, opacity),
+                offset: Vector::new(0.0, f32::from(layer.y(self.number()))),
+                blur_radius: f32::from(layer.blur(self.number())),
+            }
+        })
+    }
+}
+
+/// The container roles from the darkest up, which a raised part climbs at night.
+const CONTAINERS: [Role; 5] = [
+    Role::SurfaceContainerLowest,
+    Role::SurfaceContainerLow,
+    Role::SurfaceContainer,
+    Role::SurfaceContainerHigh,
+    Role::SurfaceContainerHighest,
+];
+
+/// What a raised part is filled with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Fill {
+    /// A role by day, the container role `ELEVATION_LIGHTER_AT_NIGHT` above it at night; a role
+    /// that isn't a container keeps itself.
+    Role(Role),
+    /// The inverse fill, `on_surface` by day and night: a toast's.
+    Inverse,
+}
+
+/// A part raised on the ladder: its step and its fill.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Raised {
+    step: Step,
+    fill: Fill,
+}
+
+impl Raised {
+    /// A part at `step` on `day`, its fill by day; at night it takes the container role above it.
+    #[must_use]
+    pub const fn new(step: Step, day: Role) -> Raised {
+        Raised {
+            step,
+            fill: Fill::Role(day),
+        }
+    }
+
+    /// A part at `step` on the inverse fill, `on_surface` by day and night, with its words and rim
+    /// in `surface`: a toast.
+    #[must_use]
+    pub const fn inverse(step: Step) -> Raised {
+        Raised {
+            step,
+            fill: Fill::Inverse,
+        }
+    }
+
+    /// The step it stands at.
+    #[must_use]
+    pub const fn step(self) -> Step {
+        self.step
+    }
+
+    /// Its fill in `look`'s mode.
+    #[must_use]
+    pub fn fill(self, look: &Look) -> Color {
+        match self.fill {
+            Fill::Inverse => look.colors.on_surface,
+            Fill::Role(day) => lifted(day, look.mode).of(&look.colors),
+        }
+    }
+
+    /// The colour its words are in: `surface` on the inverse fill, `on_surface` on any other.
+    #[must_use]
+    pub fn ink(self, look: &Look) -> Color {
+        match self.fill {
+            Fill::Inverse => look.colors.surface,
+            Fill::Role(_) => look.colors.on_surface,
+        }
+    }
+
+    /// Its rim: the colour of its words at `elevation.rim`, `light_rim` by day.
+    #[must_use]
+    pub fn rim(self, look: &Look) -> Color {
+        let strength = match look.mode {
+            Mode::Dark => ELEVATION_RIM,
+            Mode::Light => ELEVATION_LIGHT_RIM,
+        };
+        color::alpha(self.ink(look), strength)
+    }
+
+    /// Its two layers of shadow: [`Step::shadows`].
+    #[must_use]
+    pub fn shadows(self, look: &Look) -> [Shadow; 2] {
+        self.step.shadows(look)
+    }
+}
+
+/// `day`, or at night the container role [`ELEVATION_LIGHTER_AT_NIGHT`] above it, the highest at
+/// most.
+fn lifted(day: Role, mode: Mode) -> Role {
+    let Some(at) = CONTAINERS.iter().position(|role| *role == day) else {
+        return day;
+    };
+    let lift = match mode {
+        Mode::Dark => usize::from(ELEVATION_LIGHTER_AT_NIGHT),
+        Mode::Light => 0,
+    };
+    CONTAINERS[(at + lift).min(CONTAINERS.len() - 1)]
+}
+
+/// `content` raised as `part` says, its corners `corner`: its fill, its rim and its two shadows.
+/// The content keeps its own padding.
+pub fn raised<'a, M: 'a>(
+    look: &Look,
+    part: Raised,
+    corner: impl Into<Corner>,
+    content: impl Into<Element<'a, M>>,
+) -> Element<'a, M> {
+    Element::new(Surface {
+        content: content.into(),
+        paint: Paint {
+            corner: radius(corner),
+            fill: part.fill(look),
+            edge: Some(Edge {
+                colour: part.rim(look),
+                width: look.hairline(),
+            }),
+            highlight: None,
+            shadows: part.shadows(look),
+            backdrop: None,
+        },
+    })
+}
+
+/// The one hairline inside a sunken part's edge: a part set into its surface or lying flat on it,
+/// a tone at a strength.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Sunken {
+    tone: Role,
+    strength: f32,
+}
+
+impl Sunken {
+    /// The soft outline, `outline_variant` at `opacity.outline_soft`: a list well's, a scroll
+    /// panel's, a card's. Decoration, with no contrast minimum.
+    pub const SOFT: Sunken = Sunken {
+        tone: Role::OutlineVariant,
+        strength: Opacity::OutlineSoft.value(),
+    };
+
+    /// `outline` at full: what takes input (a field, a shut select), which keeps 3:1 against what
+    /// is round it.
+    pub const INPUT: Sunken = Sunken {
+        tone: Role::Outline,
+        strength: 1.0,
+    };
+
+    /// A read-only field's: the input line at `opacity.locked`.
+    pub const LOCKED: Sunken = Sunken {
+        tone: Role::Outline,
+        strength: Opacity::Locked.value(),
+    };
+
+    /// The hairline's colour.
+    #[must_use]
+    pub fn line(self, look: &Look) -> Color {
+        color::alpha(self.tone.of(&look.colors), self.strength)
+    }
+
+    /// A border drawing the hairline inside the edge of a part with corners `corner`.
+    #[must_use]
+    pub fn border(self, look: &Look, corner: impl Into<Corner>) -> Border {
+        Border {
+            color: self.line(look),
+            width: look.hairline(),
+            radius: radius(corner).into(),
+        }
+    }
+}
+
+/// The glass setting in `mode` with nothing set: `opacity.glass` by night, `glass_day` by day.
+fn default_setting(mode: Mode) -> f32 {
+    match mode {
+        Mode::Dark => Opacity::Glass.value(),
+        Mode::Light => Opacity::GlassDay.value(),
+    }
+}
+
+/// The least the glass setting may be in `mode`: `opacity.glass_floor` by night, `glass_floor_day`
+/// by day, where the text on it keeps its contrast over any wallpaper.
+fn floor(mode: Mode) -> f32 {
+    match mode {
+        Mode::Dark => Opacity::GlassFloor.value(),
+        Mode::Light => Opacity::GlassFloorDay.value(),
+    }
+}
+
+/// A surface of the glass, built up and then turned into an element.
+pub struct Glass<'a, M> {
+    look: Look,
+    corner: f32,
+    content: Element<'a, M>,
+    setting: Option<f32>,
+    flush: bool,
+    backdrop: Option<(image::Handle, Rectangle)>,
+}
+
+/// `content` on the glass, its corners `corner`, translucent for the compositor's blur: a surface
+/// that is a window or a layer of its own. [`Glass::over`] blurs a picture under it instead. The
+/// content keeps its own padding.
+pub fn glass<'a, M: 'a>(look: &Look, corner: impl Into<Corner>, content: impl Into<Element<'a, M>>) -> Glass<'a, M> {
+    Glass {
+        look: *look,
+        corner: radius(corner),
+        content: content.into(),
+        setting: None,
+        flush: false,
+        backdrop: None,
+    }
+}
+
+impl<M> fmt::Debug for Glass<'_, M> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Glass")
+            .field("corner", &self.corner)
+            .field("setting", &self.setting)
+            .field("flush", &self.flush)
+            .field("over_a_picture", &self.backdrop.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
+impl<'a, M: 'a> Glass<'a, M> {
+    /// The glass setting, a share up to 1 that a screen sets for every glass on it, held to its
+    /// floor; unset it is `opacity.glass` by night and `opacity.glass_day` by day.
+    #[must_use]
+    pub fn setting(self, setting: f32) -> Self {
+        Glass {
+            setting: Some(setting),
+            ..self
+        }
+    }
+
+    /// Flush with the screen's edges, as the bar's band lies: an edge of its own would draw a line
+    /// along the screen's, so it keeps only its shadows.
+    #[must_use]
+    pub fn flush(self) -> Self {
+        Glass { flush: true, ..self }
+    }
+
+    /// Lying on the glass's own edge, the default.
+    #[must_use]
+    pub fn no_flush(self) -> Self {
+        Glass { flush: false, ..self }
+    }
+
+    /// Over `backdrop`, a picture under the glass, which it draws blurred under its tint.
+    #[must_use]
+    pub fn over(self, backdrop: &Backdrop) -> Self {
+        Glass {
+            backdrop: Some((backdrop.handle.clone(), backdrop.through)),
+            ..self
+        }
+    }
+
+    /// The share of `surface` the glass is drawn at.
+    fn alpha(&self) -> f32 {
+        let mode = self.look.mode;
+        self.setting
+            .unwrap_or_else(|| default_setting(mode))
+            .clamp(floor(mode), 1.0)
+    }
+}
+
+impl<'a, M: 'a> From<Glass<'a, M>> for Element<'a, M> {
+    fn from(glass: Glass<'a, M>) -> Self {
+        let look = glass.look;
+        let c = look.colors;
+        let alpha = glass.alpha();
+        let night = look.mode == Mode::Dark;
+        let edge = (!glass.flush).then(|| Edge {
+            colour: if night {
+                color::alpha(c.on_surface, Opacity::GlassRing.value())
+            } else {
+                look.outline_soft()
+            },
+            width: look.hairline(),
+        });
+        let highlight = (night && !glass.flush).then(|| color::alpha(c.on_surface, Opacity::GlassHighlight.value()));
+        let shadows = [ShadowToken::Glass, ShadowToken::GlassContact].map(|token| {
+            let opacity = match look.mode {
+                Mode::Dark => token.opacity(),
+                Mode::Light => token.light_opacity(),
+            };
+            Shadow {
+                color: color::alpha(c.shadow, opacity),
+                offset: Vector::new(0.0, f32::from(token.y())),
+                blur_radius: f32::from(token.blur()),
+            }
+        });
+        Element::new(Surface {
+            content: glass.content,
+            paint: Paint {
+                corner: glass.corner,
+                fill: color::alpha(c.surface, alpha),
+                edge,
+                highlight,
+                shadows,
+                backdrop: glass.backdrop,
+            },
+        })
+    }
+}
+
+/// A picture as the glass sees it: the stretch of it under the glass, blurred `size.glass_blur`
+/// and made `scale.glass_saturate` times as colourful, as the mockups' backdrop filter draws it,
+/// edges mirrored. Made once for a picture and a place, and handed to every frame.
+#[derive(Debug, Clone)]
+pub struct Backdrop {
+    handle: image::Handle,
+    /// Where the glass is, in the logical pixels the picture's place is given in.
+    through: Rectangle,
+}
+
+/// A picture as its pixels: `width` by `height`, four bytes a pixel, red, green, blue and alpha.
+#[derive(Debug, Clone, Copy)]
+pub struct Pixels<'p> {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: &'p [u8],
+}
+
+impl Backdrop {
+    /// The glass at `through` over `picture`, which covers `covers` as a wallpaper does: as large
+    /// as it takes to fill it, centred, its overflow cut. Both are in the same logical pixels as
+    /// the glass's own layout, and `through` is where the glass is laid out.
+    #[must_use]
+    pub fn cover(picture: Pixels<'_>, covers: Rectangle, through: Rectangle) -> Backdrop {
+        let blurred = blur::through(picture, covers, through);
+        Backdrop {
+            handle: image::Handle::from_rgba(blurred.width, blurred.height, blurred.rgba),
+            through,
+        }
+    }
+}
+
+/// A line inside a surface's edge.
+#[derive(Debug, Clone, Copy)]
+struct Edge {
+    colour: Color,
+    width: f32,
+}
+
+/// What a surface draws under its content: shadows, a picture under the fill, the fill with a line
+/// inside its edge, and a highlight along its top edge.
+#[derive(Debug, Clone)]
+struct Paint {
+    corner: f32,
+    fill: Color,
+    edge: Option<Edge>,
+    highlight: Option<Color>,
+    shadows: [Shadow; 2],
+    backdrop: Option<(image::Handle, Rectangle)>,
+}
+
+impl Paint {
+    /// The corner at `bounds`' size: a pill's is half its shorter side.
+    fn corner(&self, bounds: Rectangle) -> f32 {
+        self.corner.min(bounds.width / 2.0).min(bounds.height / 2.0)
+    }
+
+    /// The shadows, each cast by a shape of nothing: the renderer leaves out what lies under the
+    /// shape, so a fill short of opaque never shows a shadow through it.
+    fn shadows(&self, renderer: &mut Renderer, bounds: Rectangle) {
+        for shadow in self.shadows {
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds,
+                    border: Border::default().rounded(self.corner(bounds)),
+                    shadow,
+                    snap: true,
+                },
+                Background::Color(Color::TRANSPARENT),
+            );
+        }
+    }
+
+    /// The picture under the fill, cut to the shape.
+    fn picture(&self, renderer: &mut Renderer, bounds: Rectangle) {
+        let Some((handle, through)) = &self.backdrop else {
+            return;
+        };
+        renderer.draw_image(
+            image::Image {
+                handle: handle.clone(),
+                filter_method: image::FilterMethod::Linear,
+                rotation: Radians(0.0),
+                border_radius: self.corner(bounds).into(),
+                opacity: 1.0,
+                snap: false,
+            },
+            *through,
+            bounds,
+        );
+    }
+
+    /// The fill, its edge and the highlight.
+    fn fill(&self, renderer: &mut Renderer, bounds: Rectangle) {
+        let corner = self.corner(bounds);
+        renderer.fill_quad(
+            renderer::Quad {
+                bounds,
+                border: self.edge.map_or_else(
+                    || Border::default().rounded(corner),
+                    |edge| Border {
+                        color: edge.colour,
+                        width: edge.width,
+                        radius: corner.into(),
+                    },
+                ),
+                shadow: Shadow::default(),
+                snap: true,
+            },
+            Background::Color(self.fill),
+        );
+        if let (Some(colour), Some(edge)) = (self.highlight, self.edge) {
+            let mut frame = canvas::Frame::new(renderer, bounds.size());
+            frame.fill(&crescent(bounds.size(), corner, edge.width), colour);
+            renderer.with_translation(Vector::new(bounds.x, bounds.y), |renderer| {
+                renderer.draw_geometry(frame.into_geometry());
+            });
+        }
+    }
+}
+
+/// The highlight inside the top edge of a shape `size` large with corners `corner`: the shape less
+/// itself moved `thickness` down, so it is `thickness` tall along the top and thins to nothing down
+/// the corners' curves.
+fn crescent(size: Size, corner: f32, thickness: f32) -> Path {
+    let (w, r, t) = (size.width, corner, thickness);
+    let arc = |center: Point, start: f32, end: f32| Arc {
+        center,
+        radius: r,
+        start_angle: Radians(start),
+        end_angle: Radians(end),
+    };
+    Path::new(|b| {
+        b.move_to(Point::new(0.0, r));
+        b.arc(arc(Point::new(r, r), PI, PI + FRAC_PI_2));
+        b.line_to(Point::new(w - r, 0.0));
+        b.arc(arc(Point::new(w - r, r), PI + FRAC_PI_2, TAU));
+        b.line_to(Point::new(w, r + t));
+        b.arc(arc(Point::new(w - r, r + t), TAU, PI + FRAC_PI_2));
+        b.line_to(Point::new(r, t));
+        b.arc(arc(Point::new(r, r + t), PI + FRAC_PI_2, PI));
+        b.close();
+    })
+}
+
+/// `content` drawn over `paint`: what [`raised`] and [`glass`] are.
+struct Surface<'a, M> {
+    content: Element<'a, M>,
+    paint: Paint,
+}
+
+impl<M> Widget<M, Theme, Renderer> for Surface<'_, M> {
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.content)]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(slice::from_ref(&self.content));
+    }
+
+    fn size(&self) -> Size<Length> {
+        self.content.as_widget().size()
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.content.as_widget().size_hint()
+    }
+
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
+        let node = self
+            .content
+            .as_widget_mut()
+            .layout(&mut tree.children[0], renderer, limits);
+        layout::Node::with_children(node.size(), vec![node])
+    }
+
+    fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
+        if let Some(content) = layout.children().next() {
+            self.content
+                .as_widget_mut()
+                .operate(&mut tree.children[0], content, renderer, operation);
+        }
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, M>,
+        viewport: &Rectangle,
+    ) {
+        if let Some(content) = layout.children().next() {
+            self.content.as_widget_mut().update(
+                &mut tree.children[0],
+                event,
+                content,
+                cursor,
+                renderer,
+                clipboard,
+                shell,
+                viewport,
+            );
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        tree: &Tree,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+        renderer: &Renderer,
+    ) -> mouse::Interaction {
+        layout
+            .children()
+            .next()
+            .map_or_else(mouse::Interaction::default, |content| {
+                self.content
+                    .as_widget()
+                    .mouse_interaction(&tree.children[0], content, cursor, viewport, renderer)
+            })
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        let bounds = layout.bounds();
+        let Some(content) = layout.children().next() else {
+            return;
+        };
+        let draw_content = |renderer: &mut Renderer| {
+            self.content
+                .as_widget()
+                .draw(&tree.children[0], renderer, theme, style, content, cursor, viewport);
+        };
+        let paint = &self.paint;
+        if paint.backdrop.is_none() && paint.highlight.is_none() {
+            paint.shadows(renderer, bounds);
+            paint.fill(renderer, bounds);
+            draw_content(renderer);
+            return;
+        }
+        // A layer draws its quads, then its shapes, then its pictures, whatever order they came
+        // in, and a later layer over an earlier one. So the shadows and the picture take a layer,
+        // the fill and its highlight the next, over the picture, and the content the one after,
+        // which nothing of the surface's covers. A layer's clip replaces its parent's rather than
+        // narrowing it, so each is clipped to the viewport, which already is the parent's.
+        renderer.with_layer(*viewport, |renderer| {
+            paint.shadows(renderer, bounds);
+            paint.picture(renderer, bounds);
+        });
+        renderer.with_layer(*viewport, |renderer| paint.fill(renderer, bounds));
+        renderer.with_layer(*viewport, draw_content);
+    }
+
+    fn overlay<'b>(
+        &'b mut self,
+        tree: &'b mut Tree,
+        layout: Layout<'b>,
+        renderer: &Renderer,
+        viewport: &Rectangle,
+        translation: Vector,
+    ) -> Option<overlay::Element<'b, M, Theme, Renderer>> {
+        let content = layout.children().next()?;
+        self.content
+            .as_widget_mut()
+            .overlay(&mut tree.children[0], content, renderer, viewport, translation)
+    }
+}
+
+mod blur;
+
+#[cfg(test)]
+mod tests;
