@@ -1410,6 +1410,7 @@
 .k-field-room {
   position: absolute;
   inset: 0;
+  line-height: var(--field-line);
   --shift: min(0px, calc(100% - var(--caret-at) * var(--px) - var(--caret-reach)));
 }
 

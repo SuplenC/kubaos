@@ -256,14 +256,27 @@ export function field(options: FieldOptions = {}): HTMLElement {
   const caretShown = caretMark();
   element.append(caretShown);
 
+  // What the field says is reported as its room, not as the words' own box: they vary, and longer
+  // than the room they scroll within it or end in an ellipsis, so they are never clipped.
+  const say = (words: string) => {
+    if (words === "") {
+      delete room.dataset.probe;
+      return;
+    }
+    room.style.setProperty("--natural", String(advance(style, words)));
+    probe(room, { role: "text" }, { variable: true });
+  };
+
   const draw = () => {
     const shown = shownText();
     const [from, to] = [Math.min(caret.pos, caret.anchor), Math.max(caret.pos, caret.anchor)];
     element.toggleAttribute("data-selecting", from !== to);
     element.style.setProperty("--caret-at", String(upTo(shown, caret.pos, style)));
+    say(shown || (options.placeholder ?? ""));
     if (shown === "") {
       // One line across the room, ending in an ellipsis where the field is narrower than it.
       const placeholder = clamped(options.placeholder ?? "", style);
+      delete placeholder.dataset.probe;
       placeholder.style.color = "var(--placeholder)";
       placeholder.classList.add("k-field-placeholder");
       room.replaceChildren(...(options.placeholder ? [placeholder] : []));
@@ -276,8 +289,7 @@ export function field(options: FieldOptions = {}): HTMLElement {
     selection.style.setProperty("--from", String(upTo(shown, from, style)));
     selection.style.setProperty("--to", String(upTo(shown, to, style)));
     // What is typed is the field's own paint: a value longer than the field scrolls within it, its
-    // start out of view between device pixels, so the geometry check doesn't read it as a part, as
-    // the libraries' fields report none.
+    // start out of view between device pixels, so the geometry check reads the room in its place.
     const words = text(shown, style);
     delete words.dataset.probe;
     words.style.color = "var(--value)";
