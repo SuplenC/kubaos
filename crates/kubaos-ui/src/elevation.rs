@@ -237,6 +237,7 @@ pub fn raised<'a, M: 'a>(
             }),
             highlight: None,
             shadows: part.shadows(look),
+            scale: look.scale.factor(),
             backdrop: None,
         },
     })
@@ -416,6 +417,7 @@ impl<'a, M: 'a> From<Glass<'a, M>> for Element<'a, M> {
                 edge,
                 highlight,
                 shadows,
+                scale: look.scale.factor(),
                 backdrop: glass.backdrop,
             },
         })
@@ -470,6 +472,8 @@ struct Paint {
     edge: Option<Edge>,
     highlight: Option<Color>,
     shadows: [Shadow; 2],
+    /// Device pixels a logical one, which the shadows' pictures are made at.
+    scale: f32,
     backdrop: Option<(image::Handle, Rectangle)>,
 }
 
@@ -479,20 +483,10 @@ impl Paint {
         self.corner.min(bounds.width / 2.0).min(bounds.height / 2.0)
     }
 
-    /// The shadows, each cast by a shape of nothing: the renderer leaves out what lies under the
-    /// shape, so a fill short of opaque never shows a shadow through it.
+    /// The shadows, left out under the shape, so a fill short of opaque never shows a shadow
+    /// through it.
     fn shadows(&self, renderer: &mut Renderer, bounds: Rectangle) {
-        for shadow in self.shadows {
-            renderer.fill_quad(
-                renderer::Quad {
-                    bounds,
-                    border: Border::default().rounded(self.corner(bounds)),
-                    shadow,
-                    snap: true,
-                },
-                Background::Color(Color::TRANSPARENT),
-            );
-        }
+        cast::draw(renderer, bounds, self.corner(bounds), &self.shadows, self.scale);
     }
 
     /// The picture under the fill, cut to the shape.
@@ -700,6 +694,7 @@ impl<M> Widget<M, Theme, Renderer> for Surface<'_, M> {
 }
 
 mod blur;
+mod cast;
 
 #[cfg(test)]
 mod tests;
