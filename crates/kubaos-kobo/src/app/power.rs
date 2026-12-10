@@ -28,8 +28,13 @@ impl App {
         });
         self.power_left = None;
         self.power_behind = None;
-        // The safe answer first: Enter twice in a row never takes the machine down.
-        self.set_focus(Some(F::PowerCancel));
+        // A running install makes the menu a Danger dialog, which starts on Cancel; any other
+        // starts on its lead protagonist.
+        self.set_focus(Some(if self.install_running() {
+            F::PowerCancel
+        } else {
+            F::PowerOff
+        }));
         elevation::snapshot().map(Message::PowerBehind)
     }
 
