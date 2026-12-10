@@ -26,6 +26,7 @@ Item {
     K.Tabs {
         id: tabs
 
+        width: parent.width
         labels: ["Timer", "Stopwatch", "Alarm"]
         currentIndex: root.tab
         onPicked: index => root.show(index)

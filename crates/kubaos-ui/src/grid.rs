@@ -60,6 +60,15 @@ pub fn columns(width: f32, count: u16, gap: Space, scale: Scale) -> Vec<Span> {
 /// share of `weights`. Every edge is on a whole device pixel; each width is within one device pixel
 /// of its exact share.
 pub fn weighted(width: f32, weights: &[u16], gap: Space, scale: Scale) -> Vec<Span> {
+    spread(width, weights, f32::from(gap.px()), scale)
+}
+
+/// [`columns`] side by side with nothing between them: the choices of a row of tabs.
+pub(crate) fn shares(width: f32, count: usize, scale: Scale) -> Vec<Span> {
+    spread(width, &vec![1; count], 0.0, scale)
+}
+
+fn spread(width: f32, weights: &[u16], gap: f32, scale: Scale) -> Vec<Span> {
     let weights: Vec<u32> = if weights.is_empty() {
         vec![1]
     } else {
@@ -69,7 +78,7 @@ pub fn weighted(width: f32, weights: &[u16], gap: Space, scale: Scale) -> Vec<Sp
     let factor = scale.factor();
     // Whole device pixels: a width a hair under a pixel from float error still counts as it.
     let total = (width * factor + 1e-3).floor().max(0.0) as u32;
-    let gap = (f32::from(gap.px()) * factor).round() as u32;
+    let gap = (gap * factor).round() as u32;
     let room = total.saturating_sub(gap * (count - 1));
     let shares: u32 = weights.iter().sum();
     let mut widths: Vec<u32> = weights.iter().map(|w| room * w / shares).collect();

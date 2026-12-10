@@ -199,6 +199,7 @@ FocusScope {
             K.Tabs {
                 readonly property list<string> options: ["always", "ac", "never"]
 
+                hugs: true
                 labels: ["Always", "On AC", "Never"]
                 currentIndex: options.indexOf(Motion.mode)
                 activeFocusOnTab: false
