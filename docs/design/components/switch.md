@@ -19,5 +19,3 @@ Off, the track is `surface_container_highest` with an `outline` hairline inside 
 - **Disabled** (no `on_toggle`, `enabled: false`): grey, with no tone, no line and no glow: the track `on_surface` at `opacity.disabled_container` with no outline, the knob at `opacity.disabled_content`.
 
 **Motion.** Toggled, the knob moves and grows and the colours fade over `short` on `standard`. Lighting up and going back to rest are fades over `short`, a press over `micro`; the flicker is for power changes only, where a lit switch flickers to its signs-off look and back and one at rest just recolours.
-
-*Not built yet: the libraries draw the track in `primary` with an `on_primary` knob, dim a disabled switch as a whole and mix `on_surface` over the track on hover; the mockups' Switch page (`design/mockups/src/pages/atoms/switch.ts`) draws the rule.*
