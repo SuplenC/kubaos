@@ -1936,6 +1936,7 @@ app_window = { tabler = "app-window" }
 arrow_back = { tabler = "arrow-left" }
 arrow_downward = { tabler = "arrow-down" }
 arrow_forward = { tabler = "arrow-right" }
+arrow_range = { tabler = "arrows-horizontal" }
 arrow_upward = { tabler = "arrow-up" }
 aspect_ratio = { tabler = "aspect-ratio" }
 badge = { tabler = "id-badge-2" }
@@ -1956,6 +1957,7 @@ brightness_high = { tabler = "brightness-up" }
 brightness_low = { tabler = "brightness-down" }
 brightness_medium = { tabler = "brightness" }
 calculate = { tabler = "calculator" }
+call = { tabler = "phone" }
 check = { tabler = "check" }
 check_circle = { tabler = "circle-check" }
 chevron_left = { tabler = "chevron-left" }
@@ -2009,13 +2011,14 @@ mic = { tabler = "microphone" }
 mic_external_on = { tabler = "microphone-2" }
 mic_off = { tabler = "microphone-off" }
 mode_fan = { tabler = "propeller" }
-mouse = { tabler = "mouse" }
 mood = { tabler = "mood-smile" }
 more_time = { tabler = "clock-plus" }
 motion_photos_auto = { tabler = "circle-dashed-letter-a" }
 motion_photos_off = { tabler = "circle-dashed-x" }
 motion_photos_on = { tabler = "circle-dashed" }
 motion_photos_paused = { tabler = "player-pause" }
+mouse = { tabler = "mouse" }
+music_note = { tabler = "music" }
 network_wifi_1_bar = { tabler = "wifi-0" }
 network_wifi_2_bar = { tabler = "wifi-1" }
 network_wifi_3_bar = { tabler = "wifi-2" }

@@ -308,6 +308,7 @@ fn lights(out: &mut Writer, tokens: &Tokens) {
             out.line(format!("        readonly property real arc: {}", number(spinner.arc)));
         },
     );
+    lines_of_light(out, tokens);
     out.group("    ", None, "neon", |out| {
         out.line("        // A neon tube striking: its brightness, 0 to 1, through even steps over `medium`.");
         let steps: Vec<String> = tokens.neon.strike.iter().map(|&v| number(v)).collect();
@@ -315,6 +316,30 @@ fn lights(out: &mut Writer, tokens: &Tokens) {
             "        readonly property list<real> strike: [{}]",
             steps.join(", ")
         ));
+    });
+}
+
+/// The field's caret and the tabs' rail, each a line of neon.
+fn lines_of_light(out: &mut Writer, tokens: &Tokens) {
+    let caret = &tokens.caret;
+    out.group("    ", Some("A field's caret."), "caret", |out| {
+        out.line("        // Its height in logical pixels, centred down the field.");
+        out.line(format!("        readonly property int height: {}", caret.height));
+        out.comment(
+            "        ",
+            "The glow round it while you type: its reach in logical pixels and its opacity at the caret's edge.",
+        );
+        out.line(format!("        readonly property int near: {}", caret.near));
+        out.line(format!("        readonly property real glow: {}", number(caret.glow)));
+    });
+    let tabs = &tokens.tabs;
+    out.group("    ", Some("The rail of neon along the tabs' well."), "tabs", |out| {
+        out.comment(
+            "        ",
+            "Its thickness at night and by day, in logical pixels, drawn rounded half up to whole device pixels.",
+        );
+        out.line(format!("        readonly property int rail: {}", tabs.rail));
+        out.line(format!("        readonly property int rail_day: {}", tabs.rail_day));
     });
 }
 
