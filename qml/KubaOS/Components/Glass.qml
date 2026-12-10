@@ -25,6 +25,9 @@ Item {
     // What lies behind it in its own window, which it blurs itself; null where the compositor blurs
     // what is behind the window. It must not hold the glass, which would blur itself.
     property Item behind: null
+    // What lies over all of `behind` but under the glass, which the glass sees `behind` through: a
+    // dialog's scrim. Transparent for none.
+    property color dim: "transparent"
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     readonly property bool day: K.Tokens.mode === "light"
@@ -91,6 +94,16 @@ Item {
         autoPaddingEnabled: false
         maskEnabled: true
         maskSource: shape
+    }
+
+    // What lies over `behind` between it and the glass, a dialog's scrim, which the glass sees
+    // through. One colour laid evenly over a picture and then blurred is the blurred picture under
+    // it, so it goes over the blur.
+    Rectangle {
+        anchors.fill: parent
+        visible: root.behind !== null && root.dim.a > 0
+        radius: root.corner
+        color: root.dim
     }
 
     // The surface, and its ring laid over it.
