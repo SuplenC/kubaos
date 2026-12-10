@@ -257,7 +257,7 @@ export default page({
     rows: nonEmpty(ROWS.map(({ name, options, icon }) => ({ name, cell: (state: MatrixState) => (icon ? iconCell(options, state) : cell(options, state)) }))),
     looks: {
       rest: "`primary` fill or knob; toggled, `secondary`; compact hides its number",
-      lit: "fill or knob + `opacity.press`, tube, glow; icon rows: the button",
+      lit: "tube and glow; icon rows: the button",
       pressed: "fill or knob + `opacity.held`; no glow",
       disabled: "every part at `opacity.disabled_content`; no pointer, keys or Tab",
     },
@@ -268,8 +268,8 @@ export default page({
       { name: "The icon's button", tone: "accent", filled: false, content: false },
     ],
     looks: {
-      lit: "the tube inside the pill's edge, glow outside; the fill brightens",
-      signsOff: "the tube as `primary_glass`, no glow; the fill keeps its brightness",
+      lit: "the tube inside the pill's edge, glow outside",
+      signsOff: "the tube as `primary_glass`, no glow",
     },
     signsOff: (index: number) => {
       const row = ROWS[index]!;

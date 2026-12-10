@@ -187,6 +187,8 @@ export function slider(options: SliderOptions): HTMLElement {
   let direction: -1 | 1 = -1;
   let dragging = false;
   let shown = stepping ? index / last : value;
+  /** Whether it has been drawn laid out: a mark the value rests on from the start never pops in. */
+  let drawn = false;
 
   const root = document.createElement("div");
   root.className = "k-slider k-control";
@@ -215,6 +217,8 @@ export function slider(options: SliderOptions): HTMLElement {
   const overFill = text("", "label", "on_primary");
   overFill.classList.add("k-slider-label");
   overFill.style.color = "var(--on-fill)";
+  // The same words in the same place: the label over the track speaks for both.
+  delete overFill.dataset.probe;
   // The icon's slot is the circle at the fill's start, the icon centred in it.
   const glyph = probe(document.createElement("span"), { role: "box" });
   glyph.className = "k-slider-icon";
@@ -392,7 +396,8 @@ export function slider(options: SliderOptions): HTMLElement {
     if (showsAnchor) anchor.style.setProperty("--at", String(rest));
     const was = anchor.hasAttribute("data-shown");
     anchor.toggleAttribute("data-shown", showsAnchor);
-    if (showsAnchor && !was && root.isConnected && !root.hasAttribute("data-still")) pop();
+    if (showsAnchor && !was && drawn && !root.hasAttribute("data-still")) pop();
+    drawn ||= width > 0;
   }
 
   function pop(): void {
