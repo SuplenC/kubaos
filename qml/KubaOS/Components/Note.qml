@@ -11,6 +11,9 @@ K.Stack {
     // Lines centred on one another, under a centred field (the lock screen's); left otherwise.
     property bool centred: false
 
+    // As wide as the field over it.
+    fill: !root.centred
+
     probe: ({
             role: "component",
             name: "Note",

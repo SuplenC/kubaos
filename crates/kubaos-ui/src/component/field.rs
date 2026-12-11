@@ -51,13 +51,13 @@ use crate::icon::icon;
 use crate::layout::Gap;
 use crate::layout::fill;
 use crate::layout::row;
-use crate::layout::stack;
 use crate::look::Look;
 use crate::look::radius;
 use crate::probe;
 use crate::probe::Fixed;
 use crate::scale::Scale;
 use crate::snap::centre;
+use crate::snap::snap;
 use crate::text as type_style;
 use crate::tokens::Opacity;
 use crate::tokens::Radius;
@@ -647,7 +647,9 @@ pub fn labelled<'a, M: 'a>(
     if let Some(action) = action {
         head = head.push(action);
     }
-    let mut column = stack(look, Space::S4).push(head).push(control);
+    // A container of its own, which the geometry check sees through: the label's row, the control
+    // and the note are the Labelled's own.
+    let mut column = iced::widget::column![head, control.into()].spacing(f32::from(Space::S4.px()));
     if let Some(note) = note {
         column = column.push(note);
     }
@@ -658,11 +660,12 @@ pub fn labelled<'a, M: 'a>(
 /// A note under a field: `message` in the error colour when `invalid`, otherwise muted.
 pub fn note<'a, M: 'a>(look: &Look, message: impl Into<String>, invalid: bool) -> Element<'a, M> {
     let c = look.colors;
-    let view: Element<'a, M> = type_style::text(
+    let words = type_style::text(
         message.into(),
         Type::Small,
         if invalid { c.error } else { c.on_surface_variant },
     );
+    let view = iced::widget::container(snap(look.scale, words)).width(Length::Fill);
     probe::component("Note", ["", "", ""], Fixed::NONE, view)
 }
 
