@@ -214,13 +214,18 @@ export function select(options: SelectOptions): HTMLElement {
 
   let highlight = -1;
 
-  /** Highlights the option at `index`, scrolled into view with the list's padding round it. */
-  function light(index: number): void {
+  /**
+   * Highlights the option at `index`, scrolled into view with the list's padding round it;
+   * `pointer` when the pointer put the highlight there, where it is quiet.
+   */
+  function light(index: number, pointer = false): void {
     items[highlight]?.removeAttribute("data-current");
+    items[highlight]?.removeAttribute("data-pointer");
     highlight = index;
     const item = items[index];
     if (!item) return;
     item.setAttribute("data-current", "");
+    item.toggleAttribute("data-pointer", pointer);
     surface.setAttribute("aria-activedescendant", item.id);
     const pad = items[0]!.offsetTop;
     const top = item.offsetTop - pad;
@@ -394,7 +399,7 @@ export function select(options: SelectOptions): HTMLElement {
       // Only a pointer that moves takes the highlight: a list opening under a resting pointer keeps
       // it on the pick.
       item.addEventListener("pointermove", () => {
-        if (open && highlight !== index) light(index);
+        if (open && (highlight !== index || !item.hasAttribute("data-pointer"))) light(index, true);
       });
       item.addEventListener("click", () => take(index));
     });
