@@ -212,7 +212,7 @@ export default page({
   slug: "live-list",
   title: "LiveList and LiveRow",
   lede: "A list a scan updates while it shows, which never jumps: rows arrive, leave and glide, and the row looked at stays still.",
-  code: { qml: "LiveList, LiveRow", unbuilt: "Rust: not built yet" },
+  code: { rust: "list::live::live_list", qml: "LiveList, LiveRow" },
   stage: {
     live: scanning,
     hint: "press a button; rest on a row and it stays",
