@@ -56,8 +56,8 @@ fn the_probes_report_the_components_pages_buttons_texts_and_icons() {
 }
 
 /// DESIGN.md's table of variants: each component name, the words its variant may use, and which
-/// measures it fixes.
-fn documented_variants() -> BTreeMap<String, (BTreeSet<String>, Fixed)> {
+/// measures it fixes, or each set of them it may.
+fn documented_variants() -> BTreeMap<String, (BTreeSet<String>, Vec<Fixed>)> {
     let design = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/DESIGN.md"))
         .expect("read docs/DESIGN.md");
     let table = design
@@ -70,24 +70,25 @@ fn documented_variants() -> BTreeMap<String, (BTreeSet<String>, Fixed)> {
     for row in table.lines().filter(|l| l.starts_with("| `")) {
         let cells: Vec<&str> = row.split('|').map(str::trim).collect();
         let fixed = match cells[3] {
-            "both" => Fixed::BOTH,
-            "height" => Fixed::HEIGHT,
-            "width" => Fixed {
+            "both" => vec![Fixed::BOTH],
+            "height" => vec![Fixed::HEIGHT],
+            "height or none" => vec![Fixed::HEIGHT, Fixed::NONE],
+            "width" => vec![Fixed {
                 width: true,
                 height: false,
                 holds: false,
-            },
-            "none" => Fixed::NONE,
-            "none, holds content" => Fixed::HOLDS,
-            "both, holds content" => Fixed {
+            }],
+            "none" => vec![Fixed::NONE],
+            "none, holds content" => vec![Fixed::HOLDS],
+            "both, holds content" => vec![Fixed {
                 holds: true,
                 ..Fixed::BOTH
-            },
+            }],
             other => panic!("{other:?} isn't a fixed measure"),
         };
         let words: BTreeSet<String> = backticked(cells[2]).into_iter().collect();
         for name in backticked(cells[1]) {
-            documented.insert(name, (words.clone(), fixed));
+            documented.insert(name, (words.clone(), fixed.clone()));
         }
     }
     documented
@@ -98,14 +99,14 @@ fn every_component_reports_the_variant_words_and_fixed_measures_design_md_docume
     shot::load_fonts();
     let frames = frames().expect("lay every page out");
     let documented = documented_variants();
-    let mut reported: BTreeMap<String, (BTreeSet<String>, Fixed)> = BTreeMap::new();
+    let mut reported: BTreeMap<String, (BTreeSet<String>, Vec<Fixed>)> = BTreeMap::new();
     let mut pending: Vec<&kubaos_geometry::Node> = frames.iter().map(|f| &f.root).collect();
     while let Some(node) = pending.pop() {
         if let Role::Component { name, variant, fixed } = &node.role {
-            let entry = reported
-                .entry(name.clone())
-                .or_insert_with(|| (BTreeSet::new(), *fixed));
-            assert_eq!(entry.1, *fixed, "{name} reports two sets of fixed measures");
+            let entry = reported.entry(name.clone()).or_default();
+            if !entry.1.contains(fixed) {
+                entry.1.push(*fixed);
+            }
             entry.0.extend(variant.split_whitespace().map(str::to_owned));
         }
         pending.extend(&node.children);
@@ -115,7 +116,10 @@ fn every_component_reports_the_variant_words_and_fixed_measures_design_md_docume
         let (allowed, documented_fixed) = documented
             .get(name)
             .unwrap_or_else(|| panic!("{name} isn't in DESIGN.md's variants table"));
-        assert_eq!(fixed, documented_fixed, "{name}'s fixed measures");
+        assert!(
+            fixed.iter().all(|fixed| documented_fixed.contains(fixed)),
+            "{name} fixes {fixed:?}, and DESIGN.md says {documented_fixed:?}"
+        );
         let undocumented: Vec<&String> = words.difference(allowed).collect();
         assert!(
             undocumented.is_empty(),

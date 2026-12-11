@@ -81,6 +81,7 @@ static TRANSLATIONS: LazyLock<Vec<(&'static str, String)>> = LazyLock::new(|| {
         .chain(super::notes::LONG)
         .chain([CHECKBOX_WORDS.1, RADIO_WORDS.1])
         .chain(super::menus::LONG)
+        .chain([super::selects::LONG])
         .chain(super::tooltips::LONG)
         .chain(super::prompts::LONG)
         .chain([super::page_scroll::LONG])
