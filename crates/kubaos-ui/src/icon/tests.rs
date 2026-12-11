@@ -55,7 +55,7 @@ fn a_drawing_takes_the_stroke_it_is_given() {
 }
 
 #[test]
-fn our_drawings_are_the_five_tabler_lacks() {
+fn our_drawings_are_the_six_tabler_lacks() {
     let ours: Vec<&str> = Icon::ALL
         .into_iter()
         .filter(|glyph| glyph.tabler().is_none())
@@ -68,6 +68,7 @@ fn our_drawings_are_the_five_tabler_lacks() {
             "bluetooth_searching",
             "hard_drive",
             "star_filled",
+            "stopwatch",
             "wifi_find",
             "wifi_lock"
         ]
