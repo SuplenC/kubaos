@@ -23,6 +23,7 @@ const OURS: Record<string, { readonly drawn: string; readonly relatives: readonl
   wifi_find: { drawn: "Tabler's Wi-Fi fan, stopped 2 units clear of its search", relatives: ["wifi", "search"] },
   bluetooth_searching: { drawn: "Tabler's bluetooth-x, a magnifier for its x", relatives: ["bluetooth", "search"] },
   star_filled: { drawn: "Tabler's star filled, its outline kept", relatives: ["star"] },
+  stopwatch: { drawn: "Tabler's alarm a unit lower, a crown and buttons for bells", relatives: ["alarm", "timer"] },
   more: { drawn: "New, the mockups' alone so far: three dots on the grid, the bar's ⋯", relatives: ["expand_more"] },
 };
 
@@ -85,7 +86,7 @@ function sizeTable(): HTMLElement {
   ));
 }
 
-/** The five drawn by us, each beside its Tabler relatives, at 16, 20, 24 and 48, all one colour. */
+/** The six drawn by us, each beside its Tabler relatives, at 16, 20, 24 and 48, all one colour. */
 function ours(): HTMLElement {
   const at = (name: string) => row("s16", "end", ...["icon-s16", "icon-s20", "icon-s24", "icon-s48"].map((size) => icon(name, `var(--${size})`, "var(--color-on_surface)")));
   return across(table(
@@ -211,12 +212,12 @@ export default foundation({
   level: "foundations",
   slug: "icons",
   title: "Icons",
-  lede: "One set: Tabler's outline icons and five of our own, drawn at the size of the text beside them, strokes on whole device pixels.",
+  lede: "One set: Tabler's outline icons and six of our own, drawn at the size of the text beside them, strokes on whole device pixels.",
   stage: { live: atWork, hint: "pick a Scale: strokes thicken in whole pixels", daylight: true },
   tokens: [
     { name: "The whole symbol set", note: "Every symbol at 16, 20 and 24; ours outlined in the accent; the set is closed.", sample: symbolSet },
     { name: "The sizes", note: "Each size in its box, its ink 2 units clear, and the styles it sits beside.", sample: sizeTable },
-    { name: "Drawn by us", note: "Our five beside the Tabler symbols they borrow from, their ink as dense.", sample: ours },
+    { name: "Drawn by us", note: "Our six beside the Tabler symbols they borrow from, their ink as dense.", sample: ours },
   ],
   rules: [
     { name: "Icons by type", note: "Centred down the line and never taller, so a row with an icon is as tall as one without.", sample: byType },

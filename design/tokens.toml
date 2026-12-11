@@ -2058,6 +2058,7 @@ sports_esports = { tabler = "device-gamepad-2" }
 star = { tabler = "star" }
 star_filled = { drawn = "Tabler's star, filled, its outline kept so it is the outline star's size" }
 stop = { tabler = "player-stop" }
+stopwatch = { drawn = "Tabler's alarm, its face 1 unit lower, a crown on top and a button each side in place of its bells" }
 storage = { tabler = "database" }
 swap_vert = { tabler = "arrows-sort" }
 system_update_alt = { tabler = "download" }
