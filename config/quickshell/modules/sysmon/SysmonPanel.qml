@@ -131,6 +131,7 @@ K.Sheet {
         height: Math.max(0, root.height - y - root.padding)
         roomAbove: root.padding
         roomBelow: root.padding
+        headFade: true
 
         K.Container {
             width: scroll.width
@@ -173,12 +174,6 @@ K.Sheet {
                 }
             }
         }
-    }
-
-    K.HeaderFade {
-        y: head.height
-        width: root.contentWidth
-        scrolled: scroll.contentY > 0
     }
 
     // The panel's own box, which its tooltips keep inside.
