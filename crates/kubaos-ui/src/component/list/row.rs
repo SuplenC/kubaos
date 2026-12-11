@@ -3,7 +3,8 @@
 //! A row is a one-line row tall, or a two-line one, 16 inside: a leading symbol or tile, its title
 //! over its subtitle, then at its end the facts and controls it carries, 12 apart. Lit, the
 //! keyboard on it, it fades onto `secondary_container`, its content with it; a danger row onto
-//! `error`. Under the pointer it takes the state layer alone.
+//! `error`. Under the pointer it takes the state layer alone. A row with a tip keeps its line as it
+//! is and grows downward to hold the tip under it.
 //!
 //! # Owns
 //!
@@ -27,6 +28,8 @@ use super::ROW_RADIUS;
 use super::room::Room;
 use super::room::Standing;
 use crate::color;
+use crate::component::banner;
+use crate::component::banner::BannerTone;
 use crate::component::button::ButtonSize;
 use crate::component::button::Kind;
 use crate::component::button::Preview;
@@ -113,6 +116,14 @@ struct Fact {
     symbol: Option<Icon>,
 }
 
+/// How to do what a row is about faster, on a line of its own under the row's.
+#[derive(Debug, Clone)]
+struct Tip {
+    said: String,
+    /// Whether it leads with a tip's symbol.
+    symbol: bool,
+}
+
 /// How a row's words stand in a two-line row.
 #[derive(Debug, Clone, Copy, Default)]
 struct Shape {
@@ -167,6 +178,7 @@ pub struct ListRow<'a, M> {
     on_press: Option<M>,
     on_point: Option<M>,
     preview: Option<Preview>,
+    tip: Option<Tip>,
 }
 
 /// A row reading `title`. Its lines stay one line each, ending in an ellipsis where they don't fit,
@@ -195,6 +207,7 @@ pub fn list_row<'a, M>(title: impl Into<String>) -> ListRow<'a, M> {
         on_press: None,
         on_point: None,
         preview: None,
+        tip: None,
     }
 }
 
@@ -480,18 +493,43 @@ impl<'a, M: Clone + 'a> ListRow<'a, M> {
         }
     }
 
+    /// A tip under its line, how to do what it is about faster: one whole sentence naming its keys
+    /// as `[Key]`. A press on it leaves the row as it is.
+    #[must_use]
+    pub fn tip(self, said: impl Into<String>) -> Self {
+        let tip = Tip {
+            said: said.into(),
+            symbol: true,
+        };
+        ListRow { tip: Some(tip), ..self }
+    }
+
+    /// [`ListRow::tip`] without a tip's symbol: its rail alone.
+    #[must_use]
+    pub fn plain_tip(self, said: impl Into<String>) -> Self {
+        let tip = Tip {
+            said: said.into(),
+            symbol: false,
+        };
+        ListRow { tip: Some(tip), ..self }
+    }
+
     pub fn view(mut self, look: &Look) -> Element<'a, M> {
         let c = look.colors;
         let takes = self.on_press.is_some() && !self.disabled;
         let lit = self.selected && !self.disabled;
         let pin = self.preview.map(Preview::pin);
         let pressed = (self.pressed || self.preview == Some(Preview::Pressed)) && takes;
-        let rest = self.held(look, self.rest(look));
-        let shining = (!self.disabled).then(|| self.held(look, self.lit(look)));
+        let rest = self.grown(look, self.rest(look));
+        let shining = (!self.disabled).then(|| self.grown(look, self.lit(look)));
         let on_press = if takes { self.on_press.take() } else { None };
         let pressable = widget::button(rest)
             .width(Length::Fill)
-            .height(f32::from(self.height().px()))
+            .height(if self.tip.is_some() {
+                Length::Shrink
+            } else {
+                Length::Fixed(f32::from(self.height().px()))
+            })
             .padding(Inset::x(INSET).padding())
             .on_press_maybe(on_press)
             .style(move |_theme: &Theme, _status| widget::button::Style {
@@ -534,7 +572,8 @@ impl<'a, M: Clone + 'a> ListRow<'a, M> {
                 scale: look.scale,
             });
         }
-        probe::component("ListRow", self.variant(), Fixed::HEIGHT, view)
+        let fixed = if self.tip.is_some() { Fixed::NONE } else { Fixed::HEIGHT };
+        probe::component("ListRow", self.variant(), fixed, view)
     }
 
     fn two_lines(&self) -> bool {
@@ -553,7 +592,9 @@ impl<'a, M: Clone + 'a> ListRow<'a, M> {
             Some(Lead::Symbol(_)) => "icon",
             Some(Lead::Tile(_) | Lead::Initial(_)) => "tile",
         };
-        let last = if self.danger {
+        let last = if self.tip.is_some() {
+            "tip"
+        } else if self.danger {
             "danger"
         } else if self.subtitle_icon.is_some() {
             "subtitle-icon"
@@ -636,6 +677,25 @@ impl<'a, M: Clone + 'a> ListRow<'a, M> {
             pressed,
             corner: ROW_RADIUS,
         }
+    }
+
+    /// Its line, with its tip under it: under the tip it keeps what its line keeps under its words.
+    fn grown(&self, look: &Look, inks: Inks) -> Element<'a, M> {
+        let held = self.held(look, inks);
+        let Some(tip) = &self.tip else {
+            return held;
+        };
+        let held = widget::container(held).height(f32::from(self.height().px()));
+        let said = if tip.symbol {
+            banner::tip_line(tip.said.clone())
+        } else {
+            banner::line(BannerTone::Tip, tip.said.clone())
+        };
+        let foot = if self.two_lines() { Space::S8 } else { Space::S12 };
+        widget::column![held, widget::opaque(said.view(look))]
+            .width(Length::Fill)
+            .padding(Inset::NONE.bottom(foot).padding())
+            .into()
     }
 
     /// What it holds, across it, in `inks`.
@@ -747,7 +807,7 @@ impl<'a, M: Clone + 'a> ListRow<'a, M> {
             parts = parts.push(
                 row(look, Space::S4)
                     .center()
-                    .extend(self.keys.iter().map(|key| toned_keycap(look, key, inks.keys))),
+                    .extend(self.keys.iter().map(|key| toned_keycap(look, *key, inks.keys))),
             );
         }
         if let Some(on) = self.toggle {
