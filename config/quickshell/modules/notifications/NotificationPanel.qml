@@ -359,6 +359,7 @@ K.Sheet {
         x: list.x
         y: head.height
         width: list.width
+        view: list
         scrolled: !list.atYBeginning
     }
 
