@@ -31,7 +31,6 @@ use kubaos_ui::text::text;
 use kubaos_ui::tokens;
 use kubaos_ui::tokens::Easing;
 use kubaos_ui::tokens::IconSize;
-use kubaos_ui::tokens::Size;
 use kubaos_ui::tokens::Space;
 use kubaos_ui::tokens::Type;
 
@@ -206,7 +205,7 @@ fn log_view<'a>(s: &'a Setup, run: &'a super::Run, look: &Look) -> El<'a> {
                 (level, line.as_str())
             })
             .collect();
-        col = col.push(log(look, &shown, Extent::Fixed(Size::Log)));
+        col = col.push(log(look, &shown));
     }
     col.into()
 }
