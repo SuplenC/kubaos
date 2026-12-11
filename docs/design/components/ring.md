@@ -4,7 +4,9 @@ Part of the closed set of components: [DESIGN.md, "Components"](../../DESIGN.md#
 
 ## `Ring`
 
-Its mockup page is the source of truth: Atoms, Ring, in `design/mockups/` (`src/lib/ring.ts`). How much of a timer is left: the time-keeping pill's and its sheet's (Shell, Time-keeping). *Not built yet: no library has it.*
+Rust `ring::ring(size, left)`, then `.of(total)`, `.paused()` or `.ended()`, and `.tone(tone)`; QML `Ring` (`size`, `share`, `phase`, `total`, `tone`). Its mockup page is the source of truth: Atoms, Ring, in `design/mockups/`.
+
+How much of a timer is left: the time-keeping pill's and its sheet's (Shell, Time-keeping). A ring told no length (`total`) holds still at the share it is given.
 
 A circle drawn as the [Spinner](spinner.md)'s is: a full track of its tone at `opacity.spinner_track`, and over it an arc of the time left, the thin stroke (`stroke.thin`, rounded to whole device pixels and never under one) with round ends. The arc starts at the top and empties clockwise, as a clock's hand sweeps, so it reaches the top as the timer rings. At night the arc burns its tone's core with the content glow (`focus.content_near`, `focus.content_glow`); by day it is the tone, with no glow. Its tone is `primary` unless the caller names another role with a core.
 

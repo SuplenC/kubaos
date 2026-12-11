@@ -39,6 +39,8 @@ Item {
     property real lasting: 0
     property real faded: 1
     property real risen: 1
+    // How far below their line the new words still are.
+    readonly property real drop: K.Look.snap(Tokens.space.s8 - Tokens.space.s8 * root.risen, root.dpr)
     readonly property var probe: ({
             role: "component",
             name: "Marquee",
@@ -144,7 +146,7 @@ Item {
             property: "along"
             from: 0
             to: root.travel
-            duration: Math.max(1, root.travel / root.step * Tokens.duration.marquee_pace)
+            duration: root.travel / root.step * Tokens.duration.marquee_pace
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Tokens.easing.linear
         }
@@ -234,7 +236,7 @@ Item {
             runs: root.line.runs
             across: root.across
             scrolled: root.scrolled
-            y: K.Look.snap(Tokens.space.s8 * (1 - root.risen), root.dpr)
+            y: root.drop
             opacity: root.faded
         }
 
@@ -246,7 +248,7 @@ Item {
                 across: root.across
                 scrolled: root.scrolled
                 start: root.travel
-                y: K.Look.snap(Tokens.space.s8 * (1 - root.risen), root.dpr)
+                y: root.drop
                 opacity: root.faded
             }
         }

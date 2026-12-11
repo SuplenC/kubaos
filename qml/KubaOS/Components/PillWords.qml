@@ -17,6 +17,7 @@ Item {
     property string was: ""
     // How far the change has gone, 0 to 1.
     property real open: 1
+    readonly property real shut: 1 - root.open
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
 
     function take(): void {
@@ -64,10 +65,10 @@ Item {
         // but for the row's first.
         x: root.x > 0 ? -(root.parent?.gap ?? 0) * root.open : 0
         visible: root.was !== ""
-        width: visible ? K.Look.snapUp(old.implicitWidth * (1 - root.open), root.dpr) : 0
+        width: visible ? K.Look.snapUp(old.implicitWidth * root.shut, root.dpr) : 0
         height: root.height
         clip: true
-        opacity: 1 - root.open
+        opacity: root.shut
 
         K.Text {
             id: old
