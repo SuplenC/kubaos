@@ -51,7 +51,8 @@ Item {
     readonly property real naturalHeight: root.lines.length * root.style.line
     readonly property var probe: ({
             role: "text",
-            content: root.text,
+            // What shows of it: words cut after a whole one are the ones before the cut.
+            content: root.fitted === root.laid ? root.text : root.fitted.map(line => line.text).join(" "),
             natural: {
                 width: root.naturalWidth,
                 height: root.naturalHeight

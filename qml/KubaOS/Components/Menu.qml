@@ -2,8 +2,8 @@ import QtQuick
 import KubaOS.Components as K
 
 // A few actions or choices, one under the other: `kubaos-ui`'s `menu::menu`, on a `Popover`.
-// `entries` are `{ text, icon, picture, initial, value, shortcut, checkable, checked, submenu, danger,
-// held, enabled }`, every key but `text` optional, `{ separator: true }` between groups and
+// `entries` are `{ text, description, icon, trailing, picture, initial, value, shortcut, checkable,
+// checked, submenu, danger, held, enabled }`, every key but `text` optional, `{ separator: true }` between groups and
 // `{ heading }`, a group's name over its items; a sample may pin one `preview`: "hovered" or
 // "pressed". The keyboard moves with ↑ ↓ (and j k, Ctrl+J/K/N/P), Home and End
 // over the items that can be taken, the pointer moving onto one puts it there quietly, Enter takes one (`activated`, once per press) or, kept down,
@@ -20,6 +20,15 @@ Item {
     property bool keyHeld: false
     // The pointer put the keyboard where it is, so its item shows quiet.
     property bool pointed: false
+    // A select's options: the one picked, and the one just taken, shown pressed; or -1.
+    property int picked: -1
+    property int taken: -1
+    // How far in its items are from its top, foot and sides, scrolling with them.
+    property real inset: 0
+    // How many items are in view before the rest scroll; 0 for all of them.
+    property int most: 0
+    // Whether its items are its owner's own parts, and not a menu's, to the geometry check.
+    property bool bare: false
 
     signal activated(int index)
     signal dismissed
@@ -97,7 +106,13 @@ Item {
     // The tallest it grows; past it, its items scroll, the one the keyboard is on kept in view.
     property real maxHeight: Infinity
 
-    implicitHeight: Math.min(column.implicitHeight, root.maxHeight)
+    // The height `most` keeps it to, as its items are laid out.
+    readonly property real limit: {
+        const last = root.most > 0 && items.count > root.most ? items.itemAt(root.most - 1) : null;
+        return Math.min(root.maxHeight, last ? last.y + last.height + root.inset : Infinity);
+    }
+
+    implicitHeight: Math.min(column.implicitHeight, root.limit)
 
     function relayout(): void {
         column.relayout();
@@ -109,10 +124,22 @@ Item {
         const item = items.itemAt(root.currentIndex);
         if (!item || !root.visible || scroller.height <= 0 || column.implicitHeight <= 0)
             return;
-        if (item.y < scroller.contentY)
-            scroller.contentY = item.y;
-        else if (item.y + item.height > scroller.contentY + scroller.height)
-            scroller.contentY = item.y + item.height - scroller.height;
+        const top = item.y - root.inset;
+        const foot = item.y + item.height + root.inset;
+        if (top < scroller.contentY)
+            scroller.contentY = top;
+        else if (foot > scroller.contentY + scroller.height)
+            scroller.contentY = foot - scroller.height;
+    }
+
+    // Scrolls until item `index` has `above` items over it, as far as the list goes, so a list
+    // opening on it shows it among its neighbours.
+    function open(index: int, above: int): void {
+        const item = items.itemAt(index);
+        if (!item)
+            return;
+        const top = item.y - root.inset - above * item.height;
+        scroller.contentY = Math.max(0, Math.min(top, column.implicitHeight - scroller.height));
     }
 
     onCurrentIndexChanged: {
@@ -169,14 +196,14 @@ Item {
                 role: "scroll"
             }) : null
 
-        interactive: column.implicitHeight > root.maxHeight
+        interactive: column.implicitHeight > root.limit
         clip: interactive
         boundsBehavior: Flickable.StopAtBounds
 
         K.Stack {
             id: column
 
-            probe: ({
+            probe: root.bare ? null : ({
                     role: "component",
                     name: "Menu",
                     variant: "",
@@ -185,6 +212,11 @@ Item {
                         height: false
                     }
                 })
+
+            leftPadding: root.inset
+            rightPadding: root.inset
+            topPadding: root.inset
+            bottomPadding: root.inset
 
             width: root.width
             fill: true
@@ -200,6 +232,9 @@ Item {
                     required property int index
 
                     text: modelData.text ?? ""
+                    description: modelData.description ?? ""
+                    trailing: modelData.trailing ?? ""
+                    picked: index === root.picked
                     heading: modelData.heading ?? ""
                     picture: modelData.picture ?? ""
                     initial: modelData.initial ?? false
@@ -213,7 +248,7 @@ Item {
                     danger: modelData.danger ?? false
                     held: modelData.held ?? false
                     hold: modelData.reach ?? 0
-                    preview: modelData.preview ?? ""
+                    preview: index === root.taken ? "pressed" : modelData.preview ?? ""
                     keyHolding: root.keyHeld && index === root.currentIndex
                     separator: modelData.separator ?? false
                     enabled: !(modelData.separator ?? false) && !modelData.heading && modelData.enabled !== false
