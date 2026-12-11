@@ -1,46 +1,35 @@
-//! Scrolling: content taller than its room, with a thin thumb that only says where you are.
+//! Scrolling: content taller than its room, with a thin thumb that says where you are.
 //!
 //! A scroll clips what it scrolls, a focused control's glow included, only at an edge you can see.
 //! A page's scroll has no edge of its own, so it reaches past its box into the room around it, as
-//! far as a glow reaches ([`tokens::FOCUS_FAR`]) or up to the part of the page beside it, with its
-//! content that far in: the content lines up with what is around the scroll, a resting control at
-//! its edge keeps its whole glow, and the panel's or window's own edge cuts what passes it.
+//! far as a glow reaches ([`tokens::FOCUS_FAR`]) and, above and below, up to the part of the page
+//! there, with its content that far in: the content lines up with what is around the scroll, a
+//! resting control at its edge keeps its whole glow, and the panel's or window's own edge cuts
+//! what passes it.
+//!
+//! Under a header it can fade at its top ([`Scroll::head_fade`]) and over a footer band at its foot
+//! ([`Scroll::foot_fade`]): a mask, so whatever lies behind it shows through, and the thumb, over
+//! the content, stays whole.
 //!
 //! # Owns
 //!
-//! - [`scroll`], the thumb's look, and the room a page's scroll reaches into.
+//! - [`scroll`], its thumb, its fades, and the room a page's scroll reaches into.
+//! - [`Clear`], how far in from its edges a control scrolled into view is whole.
 //!
 //! # Not here
 //!
 //! - A list's scroll, inside its well, whose outline is its edge:
 //!   [`crate::component::list::scrolling_list`].
+//! - The mask itself: [`crate::fade::mask`].
 
 use std::fmt;
-use std::slice;
 
 use iced::Background;
 use iced::Border;
 use iced::Element;
-use iced::Event;
 use iced::Length;
 use iced::Padding;
-use iced::Point;
-use iced::Rectangle;
-use iced::Renderer;
 use iced::Shadow;
-use iced::Size;
-use iced::Theme;
-use iced::Vector;
-use iced::advanced::Clipboard;
-use iced::advanced::Layout;
-use iced::advanced::Shell;
-use iced::advanced::Widget;
-use iced::advanced::layout;
-use iced::advanced::mouse;
-use iced::advanced::overlay;
-use iced::advanced::renderer;
-use iced::advanced::widget::Operation;
-use iced::advanced::widget::Tree;
 use iced::widget;
 use iced::widget::container;
 use iced::widget::scrollable;
@@ -48,42 +37,50 @@ use iced::widget::scrollable;
 use crate::layout::Extent;
 use crate::look::Look;
 use crate::look::radius;
+use crate::probe::Fixed;
 use crate::probe::Reach;
 use crate::probe::Tag;
+use crate::probe::component;
 use crate::probe::probe;
 use crate::tokens;
 use crate::tokens::Radius;
 use crate::tokens::Size as SizeToken;
 use crate::tokens::Space;
 
-/// The room content that runs to a page's scroll's right edge leaves there for the thumb.
-const GUTTER: Space = Space::S16;
+/// How far a fade runs, past what it hides, to where the content shows whole.
+const FADE: Space = Space::S16;
+
+/// Which fades a scroll has.
+#[derive(Debug, Clone, Copy, Default)]
+struct Fades {
+    head: bool,
+    foot: bool,
+}
+
+/// How far in from a scroll's edges, top and bottom, its fades reach: a control scrolled into view
+/// stops that far in. A page's scroll reports it through [`Operation::custom`].
+///
+/// [`Operation::custom`]: iced::advanced::widget::Operation::custom
+#[derive(Debug, Clone, PartialEq)]
+pub struct Clear {
+    /// The scroll's id.
+    pub id: Option<widget::Id>,
+    pub above: f32,
+    pub below: f32,
+}
 
 /// `content` scrolled when it is taller than its room: a page's scroll. Its thumb is
-/// [`SizeToken::Scrollbar`] wide, on its box's right edge, floating over the content so it never
-/// takes width; content that runs to the edge leaves [`GUTTER`] on its right for it.
+/// [`SizeToken::Scrollbar`] wide, on its box's right edge and along that box alone, floating over
+/// the content so it never takes width; content that runs to the edge leaves [`Space::S16`] on its
+/// right for it.
 ///
-/// It reaches past its box as far as a glow does on every side, the gutter less on the right,
-/// where the content's own gutter makes up the rest: the thumb sits [`Space::S4`] in from the edge
-/// it reaches, and a rail any wider would take the pointer from the content.
-///
-/// [`Scroll::room_above`] and [`Scroll::room_below`] set how far it reaches toward what the page
-/// draws above and below it.
+/// It reaches past its box as far as a glow does on every side. [`Scroll::room_above`] and
+/// [`Scroll::room_below`] set how far it reaches toward what the page draws above and below it,
+/// when that is farther.
 pub fn scroll<'a, M: 'a>(look: &Look, content: impl Into<Element<'a, M>>) -> Scroll<'a, M> {
-    let glow = f32::from(tokens::FOCUS_FAR);
     Scroll {
-        look: *look,
-        content: content.into(),
-        reach: Some(Padding {
-            top: glow,
-            right: (glow - f32::from(GUTTER.px())).max(0.0),
-            bottom: glow,
-            left: glow,
-        }),
-        id: None,
-        height: None,
-        anchor_bottom: false,
-        moved: None,
+        reach: Some(Padding::new(f32::from(tokens::FOCUS_FAR))),
+        ..flush(look, content)
     }
 }
 
@@ -94,6 +91,9 @@ pub(crate) fn flush<'a, M: 'a>(look: &Look, content: impl Into<Element<'a, M>>) 
         look: *look,
         content: content.into(),
         reach: None,
+        gap: f32::from(tokens::FOCUS_FAR),
+        fades: Fades::default(),
+        thumb: true,
         id: None,
         height: None,
         anchor_bottom: false,
@@ -152,6 +152,10 @@ pub struct Scroll<'a, M> {
     content: Element<'a, M>,
     /// How far past its own box it reaches on each side; `None` for a scroll held to its box.
     reach: Option<Padding>,
+    /// The room above it, a header fade's.
+    gap: f32,
+    fades: Fades,
+    thumb: bool,
     id: Option<widget::Id>,
     height: Option<Extent>,
     anchor_bottom: bool,
@@ -204,17 +208,47 @@ impl<'a, M: 'a> Scroll<'a, M> {
         }
     }
 
-    /// The room between it and what the page draws above it, all of which it reaches into:
-    /// content scrolled up shows in that room and stops at that part, never over it.
+    /// The room between it and what the page draws above it, all of which it reaches into, and
+    /// never less than a glow's reach: content scrolled up shows in that room and stops at that
+    /// part, never over it.
     #[must_use]
-    pub fn room_above(self, room: Space) -> Self {
-        self.reaching(|reach| reach.top = f32::from(room.px()))
+    pub fn room_above(mut self, room: Space) -> Self {
+        self.gap = f32::from(room.px());
+        self.reaching(|reach| reach.top = reached(room))
     }
 
-    /// The room between it and what the page draws below it, all of which it reaches into.
+    /// The room between it and what the page draws below it, as [`Scroll::room_above`].
     #[must_use]
     pub fn room_below(self, room: Space) -> Self {
-        self.reaching(|reach| reach.bottom = f32::from(room.px()))
+        self.reaching(|reach| reach.bottom = reached(room))
+    }
+
+    /// Under a header: while it is scrolled from its top, its content is hidden over the room
+    /// above its box and fades back in over the next [`FADE`], coming and going over `micro`.
+    #[must_use]
+    pub fn head_fade(self) -> Self {
+        let fades = Fades {
+            head: true,
+            ..self.fades
+        };
+        Scroll { fades, ..self }
+    }
+
+    /// Over a footer band, the head fade's mirror: while more is below, its content fades out over
+    /// the last [`FADE`] of its box and is hidden over the room under it.
+    #[must_use]
+    pub fn foot_fade(self) -> Self {
+        let fades = Fades {
+            foot: true,
+            ..self.fades
+        };
+        Scroll { fades, ..self }
+    }
+
+    /// With no thumb: a dialog's middle, whose fades alone say there is more.
+    #[must_use]
+    pub fn no_thumb(self) -> Self {
+        Scroll { thumb: false, ..self }
     }
 
     fn reaching(mut self, set: impl FnOnce(&mut Padding)) -> Self {
@@ -225,14 +259,23 @@ impl<'a, M: 'a> Scroll<'a, M> {
     }
 }
 
+/// How far a scroll reaches into `room`: all of it, and a glow's reach at the least, so a lit
+/// control at its edge keeps its glow.
+fn reached(room: Space) -> f32 {
+    f32::from(room.px().max(tokens::FOCUS_FAR))
+}
+
 impl<'a, M: 'a> From<Scroll<'a, M>> for Element<'a, M> {
     fn from(scroll: Scroll<'a, M>) -> Self {
-        let content = match scroll.reach {
-            Some(reach) => widget::container(scroll.content).padding(reach).into(),
-            None => scroll.content,
+        let look = scroll.look;
+        let mut inner = match scroll.reach {
+            // Its thumb is drawn over it, along its box, so iced's own is hidden.
+            Some(reach) => widget::scrollable(widget::container(scroll.content).padding(reach))
+                .direction(scrollable::Direction::Vertical(scrollable::Scrollbar::hidden()))
+                .width(Length::Fill),
+            None => styled(&look, scroll.content),
         };
-        let mut inner = styled(&scroll.look, content);
-        if let Some(id) = scroll.id {
+        if let Some(id) = scroll.id.clone() {
             inner = inner.id(id);
         }
         // A set height is the box's, so the room it reaches into is added to it.
@@ -248,153 +291,29 @@ impl<'a, M: 'a> From<Scroll<'a, M>> for Element<'a, M> {
         if let Some(moved) = scroll.moved {
             inner = inner.on_scroll(moved);
         }
-        match scroll.reach {
-            Some(reach) => {
-                let tag = Tag::Scroll(Reach {
-                    above: reach.top,
-                    below: reach.bottom,
-                    left: reach.left,
-                });
-                probe(
-                    tag,
-                    Element::new(Bleed {
-                        content: inner.into(),
-                        by: reach,
-                    }),
-                )
-            }
-            None => inner.into(),
-        }
-    }
-}
-
-/// `content` laid out `by` larger than this box on each side, and placed that far outside it: the
-/// box is what lines up with its neighbours, and the content may draw in the room around it.
-struct Bleed<'a, M> {
-    content: Element<'a, M>,
-    by: Padding,
-}
-
-impl<M> Widget<M, Theme, Renderer> for Bleed<'_, M> {
-    fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(slice::from_ref(&self.content));
-    }
-
-    // The box's size: a set length of the content's is the box's plus the reach.
-    fn size(&self) -> Size<Length> {
-        let size = self.content.as_widget().size();
-        let less = |length: Length, by: f32| match length {
-            Length::Fixed(px) => Length::Fixed((px - by).max(0.0)),
-            other => other,
+        let Some(reach) = scroll.reach else {
+            return inner.into();
         };
-        Size::new(less(size.width, self.by.x()), less(size.height, self.by.y()))
-    }
-
-    fn size_hint(&self) -> Size<Length> {
-        self.content.as_widget().size_hint()
-    }
-
-    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
-        let both = Size::new(self.by.x(), self.by.y());
-        let wider = layout::Limits::with_compression(limits.min() + both, limits.max() + both, limits.compression());
-        let node = self
-            .content
-            .as_widget_mut()
-            .layout(&mut tree.children[0], renderer, &wider)
-            .move_to(Point::new(-self.by.left, -self.by.top));
-        let size = node.size();
-        layout::Node::with_children(
-            Size::new((size.width - both.width).max(0.0), (size.height - both.height).max(0.0)),
-            vec![node],
-        )
-    }
-
-    fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
-        if let Some(content) = layout.children().next() {
-            self.content
-                .as_widget_mut()
-                .operate(&mut tree.children[0], content, renderer, operation);
-        }
-    }
-
-    fn update(
-        &mut self,
-        tree: &mut Tree,
-        event: &Event,
-        layout: Layout<'_>,
-        cursor: mouse::Cursor,
-        renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
-        shell: &mut Shell<'_, M>,
-        viewport: &Rectangle,
-    ) {
-        if let Some(content) = layout.children().next() {
-            self.content.as_widget_mut().update(
-                &mut tree.children[0],
-                event,
-                content,
-                cursor,
-                renderer,
-                clipboard,
-                shell,
-                viewport,
-            );
-        }
-    }
-
-    fn mouse_interaction(
-        &self,
-        tree: &Tree,
-        layout: Layout<'_>,
-        cursor: mouse::Cursor,
-        viewport: &Rectangle,
-        renderer: &Renderer,
-    ) -> mouse::Interaction {
-        layout
-            .children()
-            .next()
-            .map_or_else(mouse::Interaction::default, |content| {
-                self.content
-                    .as_widget()
-                    .mouse_interaction(&tree.children[0], content, cursor, viewport, renderer)
-            })
-    }
-
-    fn draw(
-        &self,
-        tree: &Tree,
-        renderer: &mut Renderer,
-        theme: &Theme,
-        style: &renderer::Style,
-        layout: Layout<'_>,
-        cursor: mouse::Cursor,
-        viewport: &Rectangle,
-    ) {
-        if let Some(content) = layout.children().next() {
-            self.content
-                .as_widget()
-                .draw(&tree.children[0], renderer, theme, style, content, cursor, viewport);
-        }
-    }
-
-    fn overlay<'b>(
-        &'b mut self,
-        tree: &'b mut Tree,
-        layout: Layout<'b>,
-        renderer: &Renderer,
-        viewport: &Rectangle,
-        translation: Vector,
-    ) -> Option<overlay::Element<'b, M, Theme, Renderer>> {
-        let content = layout.children().next()?;
-        self.content
-            .as_widget_mut()
-            .overlay(&mut tree.children[0], content, renderer, viewport, translation)
+        let tag = Tag::Scroll(Reach {
+            above: reach.top,
+            below: reach.bottom,
+            left: reach.left,
+        });
+        let view = Element::new(view::View {
+            content: inner.into(),
+            id: scroll.id,
+            reach,
+            gap: scroll.gap,
+            fades: scroll.fades,
+            thumb: scroll.thumb.then(|| thumb::Thumb::new(&look)),
+            anchor_bottom: scroll.anchor_bottom,
+        });
+        component("Scroll", ["", "", ""], Fixed::NONE, probe(tag, view))
     }
 }
+
+mod thumb;
+mod view;
 
 #[cfg(test)]
 mod tests;
