@@ -242,6 +242,16 @@ fn lifted(day: Role, mode: Mode) -> Role {
     CONTAINERS[(at + lift).min(CONTAINERS.len() - 1)]
 }
 
+/// The container role a part lying flat on `on` takes: one above it, the highest at most. A part on
+/// a surface that is no container takes `surface_container`.
+#[must_use]
+pub fn above(on: Role) -> Role {
+    match CONTAINERS.iter().position(|role| *role == on) {
+        Some(at) => CONTAINERS[(at + 1).min(CONTAINERS.len() - 1)],
+        None => Role::SurfaceContainer,
+    }
+}
+
 /// `content` raised as `part` says, its corners `corner`: its fill, its rim and its two shadows.
 /// The content keeps its own padding.
 pub fn raised<'a, M: 'a>(
