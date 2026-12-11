@@ -92,7 +92,7 @@ export default page({
   slug: "pill",
   title: "Pill",
   lede: "A group in the bar: symbols and short words side by side in a pill, the shell's alone.",
-  code: { qml: "Pill", unbuilt: "QML only; neon not built yet" },
+  code: { rust: "pill::pill", qml: "Pill" },
   stage: { live, hint: "point at one; press PL to see it change", daylight: true },
   variants: nonEmpty([
     ...TONES.map(({ name, tone, for: what, content }) => ({ name, for: what, sample: () => pill({ content: content(), lone: false, tone }) })),

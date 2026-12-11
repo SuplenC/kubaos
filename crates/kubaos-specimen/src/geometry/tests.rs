@@ -79,6 +79,10 @@ fn documented_variants() -> BTreeMap<String, (BTreeSet<String>, Fixed)> {
             },
             "none" => Fixed::NONE,
             "none, holds content" => Fixed::HOLDS,
+            "both, holds content" => Fixed {
+                holds: true,
+                ..Fixed::BOTH
+            },
             other => panic!("{other:?} isn't a fixed measure"),
         };
         let words: BTreeSet<String> = backticked(cells[2]).into_iter().collect();

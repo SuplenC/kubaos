@@ -32,7 +32,7 @@ use crate::specimen::Message;
 pub const SECTION: Section = Section {
     title: "Pills",
     lede: Some(
-        "The bar's items, flat on its glass: the bar's groups, each resting and pressed; hovered, each with its name in a hint; a lone symbol and one thing in its capsule; every tone in a capsule; then words long and translated, a count, and words caught as they change.",
+        "The bar's items, flat on its glass: the bar's groups, each resting and pressed; hovered, each with its name in a hint; a lone symbol and one thing in its capsule; every tone in a capsule; then words long and translated, a count, words caught as they change, and a hint under its pill.",
     ),
     view,
 };
@@ -110,6 +110,12 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
     let count = plain(vec![Item::badged(Icon::SystemUpdateAlt, Mark::Error(Some(3)))])
         .lone()
         .view(look);
+    let under = pill([Item::badged(Icon::Notifications, Mark::Accent(None))])
+        .lone()
+        .on_press(Message::Sample)
+        .tooltip("Notifications")
+        .preview(Preview::Hovered)
+        .view(look);
     let changing = plain(vec![Item::words(LONG)])
         .changing_from([Item::words("PL")])
         .view(look);
@@ -125,5 +131,6 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
         .push(named(look, "Words", [words(LONG), words(translated(LONG))]))
         .push(named(look, "A count", [count]))
         .push(named(look, "Changing", [changing]))
+        .push(named(look, "Its hint under it", [under]))
         .into()
 }

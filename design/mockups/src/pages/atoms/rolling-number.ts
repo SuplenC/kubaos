@@ -1,4 +1,4 @@
-// The RollingNumber page: new, in neither library yet. A count that rolls as it changes, as an
+// The RollingNumber page: `docs/design/components/rolling-number.md`. A count that rolls as it changes, as an
 // odometer does, only the figures that change, in a box as wide as its widest value. Counters'
 // values are its first use.
 
@@ -91,7 +91,7 @@ export default page<"rest">({
   slug: "rolling-number",
   title: "RollingNumber",
   lede: "A count that rolls as it changes, only its changing figures, in a box as wide as its widest value.",
-  code: { unbuilt: "New: in neither library yet" },
+  code: { rust: "rolling::rolling_number", qml: "RollingNumber" },
   stage: {
     live: () => stack("s16", "end", counting(9), counting(99), counting(100)),
     hint: "press + and −: 9 → 10, 99 → 100, and back",
