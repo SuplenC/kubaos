@@ -111,7 +111,9 @@ Item {
     // reads has changed since it last did. Its width counts only when it fills: otherwise its
     // children are measured in `room` alone.
     function relayout(): void {
-        if (!root.visible)
+        // A pass put off to the next frame can reach a delegate its view has let go of, whose
+        // functions are gone.
+        if (!root.visible || typeof root.managed !== "function")
             return;
         const sameWidth = !root.fillWidth || root.width === root.laid.width;
         if (!root.laid.dirty && sameWidth && root.room === root.laid.room && root.dpr === root.laid.dpr)
