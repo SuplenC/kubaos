@@ -26,15 +26,6 @@ K.Page {
             S.DayStrips {
             }
 
-            S.ScrollingLists {
-            }
-
-            S.LiveLists {
-            }
-
-            S.LoadingRows {
-            }
-
             S.NotificationCards {
             }
 

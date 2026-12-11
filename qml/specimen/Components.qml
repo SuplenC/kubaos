@@ -134,6 +134,9 @@ K.Stack {
                 S.Lists {
                 }
 
+                S.ScrollingLists {
+                }
+
                 S.PageScroll {
                 }
 
