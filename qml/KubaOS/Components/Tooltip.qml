@@ -45,8 +45,8 @@ Item {
     property Item behind: null
 
     // The control is disabled and the pointer is over it. A disabled control hears no pointer, so
-    // the window's does.
-    readonly property bool explaining: pointer.hovered && !root.enabled && root.visible && root.host !== null && root.contains(root.mapFromItem(root.host, pointer.point.position))
+    // the window's does. It is gone before the tooltip as a window closes.
+    readonly property bool explaining: pointer !== null && pointer.hovered && !root.enabled && root.visible && root.host !== null && root.contains(root.mapFromItem(root.host, pointer.point.position))
     readonly property bool open: root.shown || root.explaining
 
     readonly property bool keyed: root.combination !== ""
