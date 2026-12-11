@@ -151,7 +151,8 @@ function walk(element: Element, at: Walk, into: FrameNode[]): void {
     return;
   }
   if (role.role === "text") {
-    role.content = element.textContent ?? "";
+    // Cut after several lines, it holds only the words it shows: what it says is all of them.
+    role.content = element.dataset.words ?? element.textContent ?? "";
     role.natural = naturalOf(element, style, drawn, bounds, at.perCss);
     // The libraries' words that wrap are as wide as their longest line, which CSS can't make a box
     // that wraps: it keeps all its room. The check reads the words' own width, unless they are set

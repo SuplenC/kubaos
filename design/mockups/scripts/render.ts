@@ -116,6 +116,7 @@ async function draw(
   await Promise.race([page.evaluate(() => window.kubaos.ready), failed]);
   await Promise.race([page.waitForFunction((want) => document.getElementById("page")?.dataset.page === want, slug), failed]);
   await Promise.race([pictures(page), failed]);
+  await Promise.race([page.evaluate(() => window.kubaos.settled()), failed]);
   failOnErrors(errors);
   const name = `${slug}-${mode}-${scale}x`;
   if (asked.shots) {
