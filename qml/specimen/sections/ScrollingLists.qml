@@ -237,8 +237,10 @@ K.Section {
                     anchors.fill: parent
                     topMargin: well.inset
                     bottomMargin: well.inset
-                    // Every row is drawn, for the frame the two libraries are held to.
-                    cacheBuffer: root.tall(sample.rows.length)
+                    // Every row is drawn, for the frame the two libraries are held to: at once, as a
+                    // view's rows in its cache are made a slice a frame.
+                    displayMarginBeginning: root.tall(sample.rows.length)
+                    displayMarginEnd: root.tall(sample.rows.length)
                     model: sample.rows
                     currentIndex: sample.current
                     highlightFollowsCurrentItem: false
@@ -259,7 +261,10 @@ K.Section {
 
                 K.LiveList {
                     anchors.fill: parent
-                    cacheBuffer: root.tall(sample.rows.length)
+                    // Every row is drawn, for the frame the two libraries are held to: at once, as a
+                    // view's rows in its cache are made a slice a frame.
+                    displayMarginBeginning: root.tall(sample.rows.length)
+                    displayMarginEnd: root.tall(sample.rows.length)
                     rows: sample.rows
                     currentIndex: sample.current
                     Component.onCompleted: currentIndex = sample.current
