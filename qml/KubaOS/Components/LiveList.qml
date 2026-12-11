@@ -93,6 +93,7 @@ K.ListRows {
     interactive: !root.grows
     implicitHeight: root.grows ? root.contentHeight - K.Tokens.space.s4 : 0
     topMargin: root.grows ? 0 : K.Tokens.space.s12
+    clearBelow: K.Tokens.space.s8
     bottomMargin: root.grows ? -K.Tokens.space.s4 : K.Tokens.space.s4 + root.slack
     selectable: index => index >= 0 && index < rowModel.count && ["row", "disclosure"].includes(rowModel.get(index).kind) && !root.folded(index)
     model: ListModel {
