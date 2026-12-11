@@ -376,7 +376,7 @@ Each component reports its shared name, its variant (the words below that apply,
 | `IconTile` | size `Sm`, `Md`, `Lg`; `initials` | both | control |
 | `Badge` | `count` or `dot`; `accent`, or a dot's meaning `success`, `warning`, `sharing`, `microphone`, `recording` | height | full |
 | `BadgedIcon` | `count` or `dot`; size `16`, `20`, `24` | height | none |
-| `Figure` | its text's style, as `hero_number`, `headline` or `body_strong` | height | none |
+| `Figure` | its text's style, as `hero_number`, `headline`, `body_strong`, `label_number` or `mono` | height | none |
 | `Skeleton` | `line`, `circle` or `block` | none | small, full, or the caller's |
 | `ListRow` | `one-line` or `two-line`; `icon` or `tile` | height | row, nested 8 in a content box |
 | `Field` | size `Md`, `Sm`; `icon` | height | control |
