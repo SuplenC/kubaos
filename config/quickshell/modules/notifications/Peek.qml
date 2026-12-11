@@ -4,7 +4,7 @@ import qs.services
 import "feed.js" as Feed
 
 // The bell's peek, in the popups' place: the most recent unread notifications as the popups'
-// cards, one app's in a group (`CardGroup.qml`), then "+N more" (which opens the panel) and two
+// cards, one app's in a group (`NotificationGroup`), then "+N more" (which opens the panel) and two
 // one-click actions on what it shows, Mark all read and Clear. Looking marks nothing read; a click on
 // a group opens it, a click on a card unfolds its text, its buttons run its actions, and its ×
 // dismisses it. A group's preview floats past the peek's end (`overhang`), which the popups make
@@ -27,7 +27,7 @@ Item {
     // The groups opened, by app, until the peek goes.
     property var opened: ({})
     // The group whose preview shows, which may reach past the peek's end.
-    property CardGroup lifted: null
+    property K.NotificationGroup lifted: null
     readonly property real overhang: root.lifted ? Math.max(0, root.lifted.y + root.lifted.extent - root.implicitHeight) : 0
     // How many groups are moving between two states, which the popups' size follows frame by frame.
     property int settling: 0
@@ -68,7 +68,7 @@ Item {
             // No cards while the peek is away, so a new notification makes none unseen.
             model: root.visible ? root.peek.stacks : []
 
-            delegate: CardGroup {
+            delegate: K.NotificationGroup {
                 id: group
 
                 required property var modelData

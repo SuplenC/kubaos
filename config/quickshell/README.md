@@ -118,7 +118,7 @@ modules/
   controlcenter/        ControlCenter, QuickToggles (K.Tile), CaptureRow, Sliders, Wi-Fi/Bluetooth lists in a K.ScrollingList, Audio lists in a Well,
                         KeyboardList + KeyboardAddView (its search, a KotodamaSearch in the layouts app),
                         ScanPulse (when a radio's tab scans for what is in range)
-  notifications/        NotificationPanel, Popups (corner, and the bell's Peek), PopupsBelow (critical, under a panel), ToastList, PopupHold (what a stack of popups keeps while the pointer is on it), CardGroup (one app's notifications: a stack at rest, a preview fanned over the list on hover, opened in place on a click), NotificationCard (a notification on its CardFace, which draws it and folds its text), feed.js (groups, New and Earlier, the peek, a card's buttons), Countdown (a popup's time left, stopped while the pointer is on it), ToastProbe (tests)
+  notifications/        NotificationPanel, Popups (corner, and the bell's Peek), PopupsBelow (critical, under a panel), ToastList, PopupHold (what a stack of popups keeps while the pointer is on it), NotificationCard (a notification on the library's `NotificationCard`, its actions run and its time out hiding it; one app's several are the library's `NotificationGroup`), feed.js (groups, New and Earlier, the peek, a card's buttons), ToastProbe (tests)
   counters/             CountersSheet (the counters' pill's sheet, from the bar's corner): CounterRow,
                         CounterMenu (a row's menu, Auto reset in its place), HistoryPage,
                         counters.js (checks, the menu's entries, the history's rows)
