@@ -711,7 +711,8 @@ pub fn title<'a, M: Clone + 'a>(
 /// The line under a month that tells the week, starting where the days' discs do.
 fn week_words<'a, M: 'a>(look: &Look, number: Option<u32>) -> Element<'a, M> {
     let words = number.map_or_else(String::new, |number| format!("Week {number}"));
-    widget::container(text::text(words, Type::Small, look.colors.on_surface_variant))
+    let words = text::text(words, Type::Small, look.colors.on_surface_variant);
+    widget::container(whole(look.scale, words))
         .padding(Inset::x(DISC_INSET).padding())
         .into()
 }
