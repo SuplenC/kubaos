@@ -100,6 +100,19 @@ function prompt(wrong = false, waiting = false): DialogOptions {
   };
 }
 
+/** Kōbō's power menu once Power off is picked: a spinner and its words where the buttons were. */
+const BUSY: DialogOptions = {
+  caller: KOBO,
+  title: "Power off or restart?",
+  body: "Nothing has been written to any disk yet.",
+  antagonists: [{ label: "Cancel" }],
+  protagonists: [
+    { label: "Power off", icon: "power_settings_new" },
+    { label: "Restart", kind: "Tonal", icon: "restart_alt" },
+  ],
+  busy: "Powering off…",
+};
+
 /** `options`' dialog over its scrim in a window's room, drawn still, the keyboard on where it lands. */
 function still(options: DialogOptions): HTMLElement {
   const room = document.createElement("span");
@@ -295,6 +308,7 @@ export default page({
     { name: "A prompt", for: "what only you can type", sample: () => still(prompt()) },
     { name: "A prompt, answered wrong", for: "the field Invalid; the dialog and keyboard stay", sample: () => still(prompt(true)) },
     { name: "Waiting", for: "the action disabled until it can be taken", sample: () => still(prompt(false, true)) },
+    { name: "Busy", for: "answered, at work: no key, no press", sample: () => still(BUSY) },
     { name: "Info", for: "news or a question: no tube", sample: () => still(NEWS) },
     { name: "Warning", for: "the tube lit `warning`; tone stays Normal", sample: () => still(WARNING) },
     { name: "Error", for: "the tube lit `error`; not Danger, OK stays Filled", sample: () => still(ERROR) },
@@ -316,7 +330,7 @@ export default page({
       pressed: "a press on it or the scrim does nothing",
       disabled: "open or not there",
       selected: "holds no choice",
-      loading: "a slow step shows behind, once it has closed",
+      loading: "busy, a variant: a spinner for its buttons",
       empty: "always asks something",
       error: "a wrong answer is its field's Invalid state",
     },
@@ -358,6 +372,7 @@ export default page({
       { keys: ["Enter"], does: "presses the button; in the field, its action" },
       { keys: ["Space"], does: "presses the button; in the field, a space" },
       { keys: ["Esc"], does: "does what Cancel does" },
+      { keys: ["Any key"], does: "while busy, nothing" },
     ],
     order: "What it asks, the antagonists, then the protagonists, round; disabled ones and what is behind skipped.",
     lands: "Opening: what it asks, else Cancel on Danger or when Cancel is the default, else the lead protagonist. Closing: back on what opened it.",
