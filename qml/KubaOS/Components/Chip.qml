@@ -33,6 +33,9 @@ Item {
     // fading between them over `short`.
     property bool toggles: false
     property bool checked: true
+    // How far what holds it has risen a container role at night (0 -> 1), a Neutral chip's fill with
+    // it: a notification a group's preview lifts.
+    property real lift: 0
     // Whether Tab stops on a pressable chip. Off where the field or the row beside the chips is
     // the stop and a click picks one (the clock's timer presets and settings).
     property bool tabStop: true
@@ -128,7 +131,7 @@ Item {
             };
         default:
             return {
-                fill: steady(c.surface_container_high, c.surface_container_highest),
+                fill: steady(K.Look.mix(c.surface_container_high, c[K.Look.lifted("surface_container_high")], root.lift), c.surface_container_highest),
                 ink: plain(c.on_surface),
                 line: null
             };
