@@ -403,7 +403,7 @@ K.Pressable {
                     radius: Tokens.radius.control
                     color: "transparent"
                     border.width: K.Look.hairline(root.dpr)
-                    border.color: K.Look.alpha(face.line, face.line.a * (1 - root.shown))
+                    border.color: K.Look.alpha(face.line, 1 - root.shown)
                 }
 
                 // Presses on the surface stay on it; one on the value row shuts it.
