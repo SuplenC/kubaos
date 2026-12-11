@@ -26,6 +26,7 @@ use crate::component::keycap::key_hints_in;
 use crate::elevation::Raised;
 use crate::elevation::Step;
 use crate::elevation::raised;
+use crate::fade;
 use crate::icon::Icon;
 use crate::icon::icon;
 use crate::layout::Inset;
@@ -105,11 +106,12 @@ impl Toast {
         probe::component("Toast", ["", "", ""], Fixed::HOLDS, shown)
     }
 
-    /// The toast faded to `presence` and as far under its place, in a box [`Space::S32`] taller
-    /// than itself: it rises a whole device pixel at a time, so its edges stay sharp.
+    /// The toast at `opacity`, its shadow with it, and `rise` under its place, in a box
+    /// [`Space::S32`] taller than itself: it rises a whole device pixel at a time, so its edges
+    /// stay sharp.
     fn placed<'a, M: 'a>(&self, look: &Look, (opacity, rise): (f32, f32)) -> Element<'a, M> {
         let rise = look.scale.snap(rise);
-        widget::container(self.view(&look.faded(opacity)))
+        widget::container(fade::at(opacity, self.view(look)))
             .padding(iced::Padding::ZERO.top(rise).bottom(RISE - rise))
             .into()
     }

@@ -6,8 +6,9 @@
 //!
 //! # Owns
 //!
-//! - [`group`] and [`mask`], which a widget draws its content through, and [`fading`], a widget
-//!   that fades what it holds in and out.
+//! - [`group`] and [`mask`], which a widget draws its content through, [`fading`], a widget that
+//!   fades what it holds in and out, and [`at`], one that draws what it holds at an opacity its
+//!   owner keeps.
 //! - [`Fade`], how far something has come or gone, which a widget keeps in its state.
 //!
 //! # Not here
@@ -15,10 +16,14 @@
 //! - Drawing it: both renderers' own, `vendor/iced_wgpu` and `vendor/iced_tiny_skia`.
 //! - A colour fading on its own (a thumb, a fill): [`crate::color::mix`], which costs nothing.
 
+mod at;
+
 use std::fmt;
 use std::slice;
 use std::time::Instant;
 
+pub use at::At;
+pub use at::at;
 use iced::Element;
 use iced::Event;
 use iced::Length;
