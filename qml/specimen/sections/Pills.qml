@@ -14,7 +14,7 @@ K.Section {
     readonly property string layout: "Polish (programmer's)"
 
     title: "Pills"
-    description: "The bar's items, flat on its glass: the bar's groups, each resting and pressed; hovered, each with its name in a hint; a lone symbol and one thing in its capsule; every tone in a capsule; then words long and translated, a count, and words caught as they change."
+    description: "The bar's items, flat on its glass: the bar's groups, each resting and pressed; hovered, each with its name in a hint; a lone symbol and one thing in its capsule; every tone in a capsule; then words long and translated, a count, words caught as they change, and a hint under its pill."
 
     component Label: K.Text {
         style: K.Tokens.type.label
@@ -330,6 +330,25 @@ K.Section {
                         text: root.layout
                         from: "PL"
                     }
+                }
+            }
+        }
+
+        K.Stack {
+            gap: K.Tokens.space.s8
+
+            Label {
+                text: "Its hint under it"
+            }
+
+            K.Row {
+                gap: K.Tokens.space.s24
+                align: "centre"
+
+                Bell {
+                    interactive: true
+                    tooltip: "Notifications"
+                    preview: "hovered"
                 }
             }
         }

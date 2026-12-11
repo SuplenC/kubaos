@@ -4,11 +4,11 @@ Part of the closed set of components: [DESIGN.md, "Components"](../../DESIGN.md#
 
 ## `Marquee`
 
-New: in neither library yet; its mockup page, Marquee, is the source of truth.
+Rust `marquee::marquee(room, parts)`, then `.held(held)`; QML `Marquee` (`size`, `parts`, `held`). Its mockup page is the source of truth: Atoms, Marquee, in `design/mockups/`.
 
 Words in a room of fixed width that scroll when they run past it, so nothing beside them moves when they change: now playing's song and artist in the bar. The room is a `size` token its owner names (`now_playing`, 192), whatever the words; the words are one run in parts, each in its own type style and colour (a song in `body` and `on_surface`, a middle dot and the artist in `on_surface_variant`), one line tall.
 
-Words that fit sit still at the room's start, nothing faded. Words that run past it are cut at the room's edges, with a soft fade `space.s16` wide only where words are cut: at the end while they run past, at the start as far as they have moved, up to `space.s16`. It never ends in an ellipsis while motion is allowed.
+Words that fit sit still at the room's start, nothing faded. Words that run past it are cut at the room's edges, with a soft fade `space.s16` wide only where words are cut: at the end while they run past, at the start as far as they have moved, up to `space.s16`. It never ends in an ellipsis while motion is allowed. *Not built yet: iced cuts the words at the room's edges with no fade.*
 
 It isn't a control: it takes no pointer and no focus, and has no lit, pressed, disabled, selected, loading or error state. Its accessible name is the words whole.
 

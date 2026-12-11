@@ -1,5 +1,5 @@
-// A group in the bar: `KubaOS.Components`' `Pill` (`docs/design/components/pill.md`), the shell's
-// alone. An item lying flat on the bar's glass, `size.bar_row` tall, its content a row `space.s8`
+// A group in the bar: `Pill` in both libraries (`docs/design/components/pill.md`), the shell's
+// alone to use. An item lying flat on the bar's glass, `size.bar_row` tall, its content a row `space.s8`
 // apart centred on device pixels, with no ends of its own (`space.s4` round a lone symbol). The
 // symbols and words carry its colour. Only what must be seen across the room (a recording, the
 // screen shared, the camera in use) sits in a small filled capsule inside the glass,

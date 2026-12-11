@@ -1,4 +1,4 @@
-// Words in a fixed room that scroll when they run past it: `Marquee`, new, in neither library yet.
+// Words in a fixed room that scroll when they run past it: `Marquee` in both libraries.
 // Its room is a size token wide whatever the words, so nothing beside it moves when they change.
 // Words that fit sit still at its start. Words that run past it hold at their start for
 // `marquee_hold`, then scroll left at `space.s32` per `marquee_pace`, a copy `space.s32` behind

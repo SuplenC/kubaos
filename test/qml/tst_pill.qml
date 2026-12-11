@@ -7,8 +7,8 @@ import KubaOS.Components as K
 Item {
     id: root
 
-    width: 400
-    height: 100
+    width: K.Tokens.size.menu
+    height: K.Tokens.size.bar
 
     K.Pill {
         id: pill
@@ -23,16 +23,16 @@ Item {
         onScrolled: steps => pill.steps += steps
 
         Item {
-            implicitWidth: 16
-            implicitHeight: 16
+            implicitWidth: K.Tokens.icon.s16
+            implicitHeight: K.Tokens.icon.s16
         }
 
         K.PillRoom {
             id: room
 
             Item {
-                implicitWidth: 24
-                implicitHeight: 16
+                implicitWidth: K.Tokens.icon.s24
+                implicitHeight: K.Tokens.icon.s16
             }
         }
 
@@ -66,7 +66,7 @@ Item {
 
             room.shown = false;
 
-            tryCompare(pill, "implicitWidth", whole - 24 - K.Tokens.space.s8);
+            tryCompare(pill, "implicitWidth", whole - K.Tokens.icon.s24 - K.Tokens.space.s8);
         }
 
         function test_a_room_closes_through_widths_between(): void {
@@ -74,7 +74,7 @@ Item {
 
             room.shown = false;
 
-            tryVerify(() => pill.implicitWidth < whole && pill.implicitWidth > whole - 32);
+            tryVerify(() => pill.implicitWidth < whole && pill.implicitWidth > whole - K.Tokens.icon.s24 - K.Tokens.space.s8);
         }
 
         function test_changed_words_leave_as_the_new_ones_arrive(): void {
