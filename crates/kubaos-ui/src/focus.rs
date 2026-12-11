@@ -41,7 +41,6 @@ use iced::Element;
 use iced::Event;
 use iced::Length;
 use iced::Pixels;
-use iced::Point;
 use iced::Rectangle;
 use iced::Renderer;
 use iced::Size;
@@ -74,6 +73,8 @@ use crate::motion::Motion;
 use crate::motion::Tween;
 use crate::scale::Scale;
 use crate::snap::snapped;
+use crate::text::advance;
+use crate::text::fit;
 use crate::text::font;
 use crate::text::line_height;
 use crate::tokens;
@@ -870,11 +871,23 @@ impl LineRing {
 pub enum Drawn {
     /// Words in a type style, laid out on one line as [`crate::text::text`] lays them.
     Words(String, Type),
+    /// Words on one line cut where they don't fit, as [`crate::text::line`] cuts them.
+    Line(String, Type),
     /// A symbol at a size, as [`crate::icon::icon`] draws it.
     Symbol(Icon, IconSize),
     /// A morphing symbol at a size, as [`crate::icon::morphing`] draws it: its glow follows its
     /// shapes where they stand.
     Morph(Morph, IconSize),
+}
+
+impl Drawn {
+    /// What shows in `room`: a line cut where it doesn't fit, anything else as it is.
+    fn cut(&self, room: f32) -> Drawn {
+        match self {
+            Drawn::Line(words, style) if advance(words, *style) > room => Drawn::Line(fit(words, *style, room), *style),
+            drawn => drawn.clone(),
+        }
+    }
 }
 
 /// `content` (a control's label or symbol, `drawn` as it is) glowing in `tone` when `focused`,
@@ -946,22 +959,22 @@ struct Glowing<'a, M> {
 }
 
 impl<M> Glowing<'_, M> {
-    /// The content once, moved by `by`, in `color`, where it is laid out at `bounds`; a morphing
-    /// symbol `morphed` of the way to its second state.
+    /// The content once, `drawn` as it shows, at `bounds` in `color`; a morphing symbol `morphed`
+    /// of the way to its second state.
     fn copy(
         &self,
+        drawn: &Drawn,
         renderer: &mut Renderer,
         bounds: Rectangle,
-        by: Vector,
         color: Color,
         clip: Rectangle,
         morphed: f32,
     ) {
         use iced::advanced::svg::Renderer as _;
         use iced::advanced::text::Renderer as _;
-        let at = bounds.position() + by;
-        match &self.drawn {
-            Drawn::Words(words, style) => renderer.fill_text(
+        let at = bounds.position();
+        match drawn {
+            Drawn::Words(words, style) | Drawn::Line(words, style) => renderer.fill_text(
                 text::Text {
                     content: words.clone(),
                     bounds: Size::new(f32::INFINITY, bounds.height),
@@ -981,7 +994,7 @@ impl<M> Glowing<'_, M> {
                 svg::Svg::new(symbol(*glyph, *size, self.scale))
                     .color(Color { a: 1.0, ..color })
                     .opacity(color.a),
-                Rectangle::new(Point::new(at.x, at.y), bounds.size()),
+                bounds,
                 clip,
             ),
             Drawn::Morph(pair, size) => pair.fill(renderer, at, f32::from(size.px()), morphed, color),
@@ -1102,15 +1115,16 @@ impl<M> Widget<M, Theme, Renderer> for Glowing<'_, M> {
         let lit = tree.state.downcast_ref::<Light>().value(self.motion, Instant::now()) * self.signs;
         if lit > 0.0 {
             let bounds = content.bounds();
+            let drawn = self.drawn.cut(bounds.width);
             let morphed = crate::icon::morphed(&tree.children[0], self.motion);
             // The copies go under the content, so its own colour is untouched where it is drawn.
             for &(out, opacity) in self.rings.iter().rev() {
                 let color = color::alpha(self.color, opacity * lit);
                 for (across, down) in DIRECTIONS {
                     self.copy(
+                        &drawn,
                         renderer,
-                        bounds,
-                        Vector::new(across * out, down * out),
+                        bounds + Vector::new(across * out, down * out),
                         color,
                         *viewport,
                         morphed,

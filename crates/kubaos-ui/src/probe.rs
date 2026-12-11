@@ -51,6 +51,7 @@ use kubaos_geometry::Rect;
 pub use kubaos_geometry::Role;
 
 use crate::text::LineState;
+use crate::text::LinesState;
 use crate::text::MarkupState;
 use crate::text::WidestState;
 
@@ -269,6 +270,8 @@ type Paragraph = <Renderer as iced::advanced::text::Renderer>::Paragraph;
 fn natural(tree: &Tree, bounds: Rectangle) -> kubaos_geometry::Size {
     let needed = if tree.tag == tree::Tag::of::<LineState>() {
         tree.state.downcast_ref::<LineState>().min_bounds()
+    } else if tree.tag == tree::Tag::of::<LinesState>() {
+        tree.state.downcast_ref::<LinesState>().min_bounds()
     } else if tree.tag == tree::Tag::of::<WidestState>() {
         tree.state.downcast_ref::<WidestState>().min_bounds()
     } else if tree.tag == tree::Tag::of::<MarkupState>() {
