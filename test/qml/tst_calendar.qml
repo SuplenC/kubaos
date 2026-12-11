@@ -8,7 +8,9 @@ import KubaOS.Components as K
 Item {
     id: host
 
+    // design-allow(size): a test's fixture, not a design value.
     width: 800
+    // design-allow(size): a test's fixture, not a design value.
     height: 800
 
     // October 2026 from Monday, its days with their dates.
@@ -49,7 +51,9 @@ Item {
     K.DayStrip {
         id: strip
 
+        // design-allow(size): a test's fixture, not a design value.
         y: 400
+        // design-allow(size): a test's fixture, not a design value.
         width: 560
         height: implicitHeight
         days: ["Today", "Wed", "Thu"].map(name => ({

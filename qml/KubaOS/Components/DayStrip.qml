@@ -44,9 +44,10 @@ Item {
         const room = Math.max(0, Math.floor(root.width * root.dpr + 1e-3) - gap * (count - 1));
         const each = Math.floor(room / Math.max(count, 1));
         const spare = room - each * count;
+        const share = i => i < spare ? each + 1 : each;
         return root.days.map((_, i) => ({
                     x: ((each + gap) * i + Math.min(i, spare)) / root.dpr,
-                    width: (i < spare ? each + 1 : each) / root.dpr
+                    width: share(i) / root.dpr
                 }));
     }
 
