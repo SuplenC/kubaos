@@ -17,7 +17,7 @@ Item {
     // How the lines sit across the box: `Text.AlignLeft`, or `Text.AlignHCenter`.
     property int horizontalAlignment: Text.AlignLeft
     // The most lines it takes, 0 for as many as the words need: a window's title, a notification's
-    // body. Past them it ends in an ellipsis: one line where it reaches `room`, as iced's
+    // body. Past them it ends in an ellipsis: one line after the last character that fits, as iced's
     // `text::line`; several after the last whole word that fits with it.
     property int maximumLines: 0
     // The same words as Qt's `StyledText` with runs of them in other colours, as Kotodama lights
@@ -46,6 +46,11 @@ Item {
     // HAZARD: wrap and elide only then. Qt wraps a line laid out exactly as wide as its own
     // advance onto a second line now and then, and a kept line count of one drops what moved.
     readonly property bool cut: root.maximumLines > 0 && (root.fitted.length > root.maximumLines || root.fitted.some(line => line.width > Math.min(root.room, root.width + 1e-3)))
+    // One line's words, wider than `room`, cut after the last character that fits, or empty: Qt's own
+    // elide, left to words only a narrower box cuts, cuts up to a character sooner and keeps the
+    // space before the ellipsis.
+    readonly property bool crowded: root.maximumLines === 1 && !root.lit && (root.fitted.length > 1 ? root.lines[0].width >= root.room : root.fitted[0].width > root.room)
+    readonly property string short: root.crowded ? root.fit(root.lines[0].text, root.width > 0 ? Math.min(root.room, root.width) : root.room) : ""
     readonly property bool lit: root.markup !== "" && root.lines.length === 1
     readonly property real naturalWidth: root.alternatives.reduce((widest, words) => Math.max(widest, K.Advances.of(root.style, /[^\x00-\x7f]/.test(words), words)), root.lines.reduce((widest, line) => Math.max(widest, line.width), 0))
     readonly property real naturalHeight: root.lines.length * root.style.line
@@ -64,6 +69,22 @@ Item {
 
     function advance(words: string): real {
         return K.Advances.of(root.style, root.shaped, words);
+    }
+
+    // The longest start of `words`, which don't fit `room` whole, that fits with an ellipsis after it.
+    function fit(words: string, room: real): string {
+        const characters = Array.from(words);
+        const cut = kept => `${characters.slice(0, kept).join("").replace(/ +$/, "")}…`;
+        let fits = 0;
+        let over = characters.length;
+        while (over - fits > 1) {
+            const middle = Math.floor((fits + over) / 2);
+            if (K.Advances.of(root.style, true, cut(middle)) <= room + 1e-3)
+                fits = middle;
+            else
+                over = middle;
+        }
+        return cut(fits);
     }
 
     // `lines`, or where there are more of them than the several `maximumLines` keeps, as many of
@@ -154,24 +175,28 @@ Item {
     }
 
     Text {
+        readonly property bool elided: root.cut && root.short === ""
+        // An ellipsis is shaped, and the words before it with it.
+        readonly property bool shaped: root.shaped || root.short !== ""
+
         y: K.Advances.drop(root.style, root.dpr)
         width: root.width
         height: root.height
-        text: root.lit ? root.markup : root.lines.map(line => line.text).join("\n")
+        text: root.lit ? root.markup : root.short !== "" ? root.short : root.lines.map(line => line.text).join("\n")
         textFormat: root.lit ? Text.StyledText : Text.PlainText
         color: root.color
         horizontalAlignment: root.horizontalAlignment
         // The lines laid out above already fit the room, but for the last kept of words cut at a
-        // character, which Qt wraps and cuts at the ellipsis.
-        wrapMode: root.cut ? Text.Wrap : Text.NoWrap
-        maximumLineCount: root.cut ? root.maximumLines : Number.MAX_SAFE_INTEGER
-        elide: root.cut ? Text.ElideRight : Text.ElideNone
+        // character, which Qt wraps and cuts at the ellipsis where `short` isn't in their place.
+        wrapMode: elided ? Text.Wrap : Text.NoWrap
+        maximumLineCount: elided ? root.maximumLines : Number.MAX_SAFE_INTEGER
+        elide: elided ? Text.ElideRight : Text.ElideNone
         font.family: root.style.family
         font.weight: root.style.weight
         font.pixelSize: root.style.size
-        font.kerning: root.shaped
+        font.kerning: shaped
         // Qt applies font features only to shaped text.
-        font.preferShaping: root.shaped || root.style.tabular
+        font.preferShaping: shaped || root.style.tabular
         font.features: root.features
         font.hintingPreference: Font.PreferNoHinting
         // Drawn by the font engine, not as distance fields, which a text that changes every
