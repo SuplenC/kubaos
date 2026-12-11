@@ -76,7 +76,14 @@ impl LinesState {
 
 impl Lines {
     fn shaped<'b>(&self, content: &'b str, room: f32) -> text::Text<&'b str, iced::Font> {
+        // An ellipsis after plain words leaves them set as they were, unkerned.
+        let shaping = if self.content.is_ascii() {
+            text::Shaping::Basic
+        } else {
+            text::Shaping::default()
+        };
         text::Text {
+            shaping,
             bounds: Size::new(room, f32::INFINITY),
             wrapping: text::Wrapping::WordOrGlyph,
             ..one_line(content, self.style)
