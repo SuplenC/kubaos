@@ -206,6 +206,7 @@ K.Section {
         id: sample
 
         property var rows: []
+        // design-allow(size): how many rows show, not a design value.
         property int showing: 5
         property real down: 0
         property int current: -1
