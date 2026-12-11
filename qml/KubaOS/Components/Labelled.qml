@@ -25,7 +25,7 @@ K.Stack {
             }
         })
 
-    K.Stack {
+    K.Slot {
         gap: Tokens.space.s4
 
         K.Row {
