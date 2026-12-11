@@ -315,6 +315,13 @@ fn letters_of_two_widths_centred_on_one_tile_are_identical() {
 }
 
 #[test]
+fn counts_of_two_widths_centred_on_one_tile_are_identical() {
+    let broken = two_labelled("IconTile", "Sm count", [("3", 11.0, 10.0), ("99+", 2.0, 28.0)]);
+
+    assert_eq!(broken, [] as [Rule; 0]);
+}
+
+#[test]
 fn a_letter_off_the_centre_of_one_tile_is_not_identical() {
     let broken = two_labelled("IconTile", "Sm initials", [("B", 11.0, 10.0), ("L", 13.0, 9.0)]);
 
