@@ -53,7 +53,7 @@ export default page({
   slug: "scrolling-list",
   title: "ScrollingList",
   lede: "A list whose rows scroll inside its well, cut by its own rounded shape.",
-  code: { rust: "list::scrolling_list", qml: "ScrollingList", unbuilt: "thumb rail: not built yet" },
+  code: { rust: "list::scrolling_list", qml: "ScrollingList" },
   stage: { live: () => within("var(--size-column)", scrollingList(NETWORKS, { height: FIVE })), hint: "scroll, drag the thumb, or Tab and ↑ ↓", daylight: true },
   variants: [
     { name: "At its top", for: "the first row the well's padding under its edge", sample: () => scrolling() },

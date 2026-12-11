@@ -6,9 +6,7 @@ Part of the closed set of components: [DESIGN.md, "Components"](../../DESIGN.md#
 
 Rust `list::list`; QML `List`. Its mockup page is the source of truth, with `ListRow` and `ListRows`: Molecules, List, ListRow and ListRows, in `design/mockups/`.
 
-Rows in a well: the content radius (16), padding 8, rows 4 apart, so the rows take 16 − 8 = 8, the row radius (concentric). A plain `List` keeps the 8 for those corners. A list may **flow** (`flow`): its rows fill as many columns, each two thirds of a text column wide at least, as its width holds, each line of them a `Grid` of whole-pixel columns 16 apart, the lines 4 apart, a label or a note standing between them; ↑ ↓ move to the row above or below, ← → to the one before or after, and Space takes a row as Enter does (first boot's apps, ticked). An index beside a list can put the list's keys on a row (`put`). only a list whose rows scroll (`ScrollingList`, `LiveList`) pads them 12, as its section says. The focus tube lights the well's edge; the row shows where the keyboard is.
-
-*Not built yet: both libraries draw the well at the surface radius (24), 12 inside, and its rows at 24 − 12 = 12 with 12 inside their sides; the mockup draws the rule.*
+Rows in a well: the content radius (16), padding 8, rows 4 apart, so the rows take 16 − 8 = 8, the row radius (concentric). A plain `List` keeps the 8 for those corners. A list may **flow** (`flow`): its rows fill as many columns, each two thirds of a text column wide at least, as its width holds, each line of them a `Grid` of whole-pixel columns 16 apart, the lines 4 apart, a label or a note standing between them; ↑ ↓ move to the row above or below, ← → to the one before or after, and Space takes a row as Enter does (first boot's apps, ticked). An index beside a list can put the list's keys on a row (`put`). Only a list whose rows scroll (`ScrollingList`, `LiveList`) pads them 12, as its section says. The focus tube lights the well's edge; the row shows where the keyboard is.
 
 **States:** resting, and focused: the tube on the well's edge while the list has the keyboard.
 
@@ -20,11 +18,13 @@ A `List` whose rows scroll inside its well, as tall as its place makes it. Unlik
 
 **States:** resting, and focused: the tube on the well's edge while the list has the keyboard.
 
-*Not built yet: QML's well shows no thumb, and iced's runs its thumb the well's whole height, where the corners cut it; neither keeps the row the keys reach the well's padding clear of its edge, and a wheel's notch scrolls each toolkit's own distance. The mockup floats the thumb `space.s4` in, along the rows' room `space.s8` clear of the top and bottom, and scrolls a row and its gap a notch. QML's `LiveList` keeps 8 under its last row, not 12.*
+Its thumb floats `space.s4` in from the well's edge, along the rows' room `space.s8` clear of the top and bottom, so no corner cuts it. The row the keys reach stops the well's padding clear of the edge, and a wheel's notch scrolls a row and its gap.
+
+*Not built yet: in QML the row the keys reach stops at the well's edge, and a notch scrolls Qt's own distance. QML's `LiveList` and `kubaos-ui`'s keep 8 under their last row, as the mockup's does, not 12.*
 
 ## Between the rows: `ListLabel`, `ListNote`, `ListDisclosure` and `ListDropLine`
 
-QML: none yet, each a delegate of its own in the control center (`RadioTab.qml`, `KeyboardList.qml`). Their mockup is the List page (Molecules, List, ListRow and ListRows, in `design/mockups/`).
+Rust `list::list_label`, `list::list_note`, `list::list_disclosure` and `list::dropping`; QML `ListLabel`, `ListNote`, `ListDisclosure` and `ListDropLine`. Their mockup is the List page (Molecules, List, ListRow and ListRows, in `design/mockups/`).
 
 A well may hold more than rows; the keys pass over all of these but the disclosure line.
 
@@ -33,15 +33,13 @@ A well may hold more than rows; the keys pass over all of these but the disclosu
 - **A disclosure line** (`ListDisclosure`): a note's words over a drawer of rows (3 unnamed devices), with a Text sm `Button` at the line's end saying Show or Hide, holding the wider label's width and ending in a chevron that turns with the drawer (`alternatives`, `disclosure`). The keys reach it as a row's, lighting its button, and Enter opens or closes the drawer, as a press does.
 - **A drop line** (`ListDropLine`): where a dragged row lands, a pill `stroke.thin` thick in `primary`, inset 12 as the rows' words are, centred in the gap it lands in and taking no room.
 
-*Not built yet: neither library has them as parts; QML's control center draws each in its own delegate.*
-
 ## `ListRows`
 
-QML `ListRows`; in iced the app owns the keys and moves its list's `selected` row. The QML specimen's "Shell only" page shows it in a `ScrollingList`, at rest and with the keyboard on it.
+QML `ListRows`; in iced the app owns the keys and moves its list's `selected` row. The specimens show it in a `ScrollingList`, at rest and with the keyboard on it.
 
 A list's rows that scroll, 4 apart, moved through with the keys (`DESIGN.md`, "The keyboard"): ↑ ↓, Ctrl+N, Ctrl+P, Ctrl+J, Ctrl+K, j and k, Home and End, Page Up and Page Down, and Enter once per press, which presses the current row; in a list laid out across, ← → and h and l. A step past either end wraps round; Home, End and a page stop at the ends, and a page is as many rows as show whole. Rows that can't be selected (a section's label, a note) are passed over (`selectable`). `vimKeys: false` leaves the plain letters to the list's owner, and `fieldKeys: true` leaves Home and End to a text field that forwards its keys to the list; Alt and a key are the owner's too (a list that reorders moves its row with Alt+↑ ↓). The current row shows itself selected while `highlightShown`, as a rule while the list has the keyboard. A list with `highlightFollowsCurrentItem: false` scrolls only for the keys, which bring the row they select into view.
 
-**Flush** (Rust `list::flush_list`; QML `List { flush: true }`): the rows 4 apart straight on the surface under them, with no fill, edge or padding of the well's, for a surface that holds the list alone (a sheet of counters), where a well would be a box round the whole surface. The rows keep their 12 corners, and the focus tube still lights the list's edge, at the rows' 12: the list's edge is its rows', so the tube and a lit or hovered row at it are one shape.
+**Flush** (Rust `list::flush_list`; QML `List { flush: true }`): the rows 4 apart straight on the surface under them, with no fill, edge or padding of the well's, for a surface that holds the list alone (a sheet of counters), where a well would be a box round the whole surface. The rows keep their 8 corners, and the focus tube still lights the list's edge, at the rows' 8: the list's edge is its rows', so the tube and a lit or hovered row at it are one shape.
 
 ## `ListRow`
 
@@ -59,21 +57,21 @@ Rust `list::list_row(title)`; QML `ListRow`.
 
 **A lifted row** (`lifted`) is the one a drag carries, drawn at `opacity.subdued` (see the reordering above).
 
-*Not built yet: QML's keyboard list sets the default on a filled star in the accent, and keeps the row the toolbar acts on selected (`currentIndex`) when the pointer and the keys have left it; the mockup marks the default by its place and lights only the row under the pointer or the keys. Neither library's `ListRow` has `forget`, `adds` or `lifted`; QML's control center builds the ×, the + and the lifted row in its own delegates.*
+*Not built yet: the control center's keyboard list keeps the row its toolbar acts on lit (`currentIndex`) when the pointer and the keys have left it; the mockup lights only the row under the pointer or the keys.*
 
-A row still being found (`loading`) keeps the place of the tiled two-line row that will take it: its tile and its two lines as `Skeleton`s, the lines as much of the words' room as `share` says, so rows one under another don't read as one block, and it takes no press. A Wi-Fi or Bluetooth scan with nothing found yet shows them. *QML only: iced's `list_row` has no loading state yet. It is on the QML specimen's "Shell only" page, which the parity check leaves out.*
+A row still being found (`loading`) keeps the place of the tiled two-line row that will take it: its tile and its two lines as `Skeleton`s, the lines as much of the words' room as `share` says, so rows one under another don't read as one block, and it takes no press. A Wi-Fi or Bluetooth scan with nothing found yet shows them. Rust `list::loading_row`; QML `loading`.
 
-**States:** resting, hovered (the pointer on it: the state layer, `on_surface` at `opacity.hover`, a faint shape at the row radius), pressed (`opacity.press`), selected (the keys on it: the secondary container, or the error colour when `danger`), checked, and loading (QML only, as above).
-
-*Not built yet: both libraries light a row with a state layer under the pointer and fill only the selected row, draw a danger row's content in `on_surface` at rest, tick a checked row in its content colour with a plain title, keep a dimmed row selectable, and have no keycaps, switch or chevron at a row's end; the mockup lights the row the keys put the keyboard on on the secondary container as a menu item, and one the pointer put it on takes the state layer, a faint shape, picks in `primary_lit`, and passes over a disabled row.*
+**States:** resting, hovered (the pointer on it: the state layer, `on_surface` at `opacity.hover`, a faint shape at the row radius), pressed (`opacity.press`), selected (the keys on it: the secondary container, or the error colour when `danger`), checked, and loading.
 
 ## `LiveList` and `LiveRow`
 
-QML `LiveList`, its delegates `LiveRow`s (its mockup page is the source of truth: Molecules, LiveList and LiveRow, in `design/mockups/`); *iced has no live list yet, and the rule applies to it as it gets one. It is on the QML specimen's "Shell only" page, which the parity check leaves out.*
+Rust `list::live::live_list` and `live_scrolling_list`, over the `Live` the app keeps; QML `LiveList`, its delegates `LiveRow`s. Its mockup page is the source of truth: Molecules, LiveList and LiveRow, in `design/mockups/`.
 
-A list a scan updates while it shows, which never jumps (`DESIGN.md`, "Motion"), in a `ScrollingList`'s well, or with no height of its own in a `List`'s, as tall as its rows, the page round it doing the scrolling: a `ListRows` whose rows (`rows`, each with a `key`) are kept in step by key (`Keyed`, the fewest removes, inserts and moves), so only what changed changes. A section's label (`ListLabel`, with a `key` of its own) is kept and moves as a row is, standing as a label after rows does, `space.s12` clear of the row before it, and on the well's padding alone when it is first. A row that arrives opens its room over `medium` (`standard_decel`) and fades in over `slow`; one that leaves fades and gives its room back over `medium` (`standard_accel`), taking no press while it goes; one that changes place glides there over `medium` (`standard_decel`). Only while the list shows: an update nobody sees draws nothing. It scrolls only when the person scrolls it or moves with the keys, so a re-sort never carries the rows they were looking at out of sight. The `folded` rows at its end are a drawer under a disclosure line (`ListDisclosure`), open while `unfolded`: its edge slides over `medium` and its rows fade in together a `micro` after, or at once with reduced motion. The keys pass over rows that are neither a `row` nor a `disclosure`, and a closed drawer.
+A list a scan updates while it shows, which never jumps (`DESIGN.md`, "Motion"), in a `ScrollingList`'s well, or with no height of its own in a `List`'s, as tall as its rows, the page round it doing the scrolling: a list whose rows (in QML `rows`, each with a `key`) are kept in step by key (`Keyed`, the fewest removes, inserts and moves), so only what changed changes. A section's label (`ListLabel`, with a `key` of its own) is kept and moves as a row is, standing as a label after rows does, `space.s12` clear of the row before it, and on the well's padding alone when it is first. A row that arrives opens its room over `medium` (`standard_decel`) and fades in over `slow`; one that leaves fades and gives its room back over `medium` (`standard_accel`), taking no press while it goes; one that changes place glides there over `medium` (`standard_decel`). Only while the list shows: an update nobody sees draws nothing. It scrolls only when the person scrolls it or moves with the keys, so a re-sort never carries the rows they were looking at out of sight. The `folded` rows at its end are a drawer under a disclosure line (`ListDisclosure`), open while `unfolded`: its edge slides over `medium` and its rows fade in together a `micro` after, or at once with reduced motion. The keys pass over rows that are neither a `row` nor a `disclosure`, and a closed drawer.
 
-*Not built yet: QML's `LiveList` has no section labels and always scrolls in its own well. A row arriving or leaving above the row under the pointer or the keyboard moves it; the mockup holds that row still, the list scrolling with the rooms above it, or the update waiting until the pointer and the keyboard let go. The mockup has no drawer yet.*
+The row under the pointer, or the keyboard's, is held still: the list scrolls with the rooms above it, or the update waits until the pointer and the keyboard let go.
+
+*Not built yet: QML's `LiveList` holds no row still, so one arriving or leaving above it moves it. The mockup and `kubaos-ui` have no drawer.*
 
 ## `EmptyList`
 

@@ -227,7 +227,7 @@ Every radius means something: what the shape is. There are five, plus full, on o
 - **A control placed inside content keeps its role.** A button in a card or a field in a dialog isn't filling its parent, so it keeps the control radius; nesting is for a shape that fills one less an inset. The marks (a checkbox, a keycap) keep the small radius wherever they are.
 - **Why roles:** radii with no reason to pick one over another meant every surface picked its own, and nothing told a 16 card from a 16 button. A role says what the shape is, so the same thing has the same corner everywhere, and a corner that differs says it is a different thing.
 - The lint fails on a radius written as a number, a shell radius that isn't a role (`Theme.rounding.lg`), and a radius derived by hand (`outer - inset`); see "Checks".
-- *Not built yet: `kubaos-ui` and `KubaOS.Components` still draw a list well at the surface radius (24), a well 12 inside with its rows at 12, and a step at 12 in a well; the mockups draw the ladder.*
+- *Not built yet: `kubaos-ui` and `KubaOS.Components` still draw a step at 12 in a well; the mockups draw the ladder.*
 
 ## Motion
 
@@ -557,7 +557,7 @@ A search over a list in the shell is a `KotodamaSearch` over a Kotodama app's It
 
 **A list in a well, a group in a card, the panel's own controls bare.** One rule for what a section's content sits in, so a panel doesn't put one list in a box and the next on the panel:
 
-- **A list of like items** (networks, devices, outputs, layouts, notifications) sits in a well, `List`: 12 inside, rows 4 apart, each row's corners the well's nested 12 in. It is a list because you move through it with ↑ ↓.
+- **A list of like items** (networks, devices, outputs, layouts, notifications) sits in a well, `List`: 8 inside (12 where its rows scroll), rows 4 apart, each row's corners the well's nested 8 in. It is a list because you move through it with ↑ ↓.
 - **A group of controls that belong together but aren't a list** (Capture's buttons beside what they do, a proxy's details) sits in a `Card`: 16 inside.
 - **The panel's own controls** (its header, the quick toggles, the sliders) sit on the panel, with nothing around them: wrapping them would put a box round the whole panel.
 - A card or a well is never inside another; the container padding is the only padding around them.
