@@ -47,6 +47,7 @@ mod inked;
 mod morph;
 
 pub use self::inked::inked;
+pub(crate) use self::inked::pointing;
 pub use self::inked::turning;
 pub use self::morph::Morph;
 pub(crate) use self::morph::morphed;

@@ -21,6 +21,8 @@ Item {
 
     // The pointer itself over it, whatever the preview.
     readonly property bool pointerOver: pointer.containsMouse
+    // How far down it the pointer is.
+    readonly property real pointerY: pointer.mouseY
     // The pointer pressed on it, wherever it has gone since.
     readonly property bool pointerDown: pointer.pressed
     readonly property bool hovered: root.enabled && (root.preview === "hovered" || root.pointerOver)
