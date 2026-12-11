@@ -12,6 +12,7 @@ use iced_test::simulator::Simulator;
 use super::Clear;
 use super::scroll;
 use super::thumb::Place;
+use super::thumb::Rail;
 use crate::Look;
 use crate::Mode;
 use crate::Scale;
@@ -136,7 +137,7 @@ const TRACK: Rectangle = Rectangle {
 #[test]
 #[expect(clippy::float_cmp, reason = "The thumb lands on whole pixels.")]
 fn the_thumb_runs_along_the_box_from_its_top_to_its_foot() {
-    let [first, last] = [0.0, 100.0].map(|top| place(top).thumb(TRACK).expect("a thumb"));
+    let [first, last] = [0.0, 100.0].map(|top| place(top).thumb(TRACK, Rail::PAGE).expect("a thumb"));
 
     assert_eq!((first.y, first.height), (50.0, 195.0));
     assert_eq!(last.y + last.height, 310.0);
@@ -150,7 +151,7 @@ fn content_that_fits_shows_no_thumb() {
         ..place(0.0)
     };
 
-    assert_eq!(fits.thumb(TRACK), None);
+    assert_eq!(fits.thumb(TRACK, Rail::PAGE), None);
 }
 
 #[test]
@@ -158,9 +159,9 @@ fn content_that_fits_shows_no_thumb() {
 fn dragging_the_thumb_the_whole_way_scrolls_the_whole_content() {
     let at = place(0.0);
 
-    assert_eq!(at.dragged(TRACK, 0.0, 65.0), 100.0);
-    assert_eq!(at.dragged(TRACK, 0.0, 500.0), 100.0);
-    assert_eq!(at.dragged(TRACK, 50.0, -500.0), 0.0);
+    assert_eq!(at.dragged(TRACK, Rail::PAGE, 0.0, 65.0), 100.0);
+    assert_eq!(at.dragged(TRACK, Rail::PAGE, 0.0, 500.0), 100.0);
+    assert_eq!(at.dragged(TRACK, Rail::PAGE, 50.0, -500.0), 0.0);
 }
 
 #[test]

@@ -50,6 +50,14 @@ use crate::tokens::Space;
 /// How far a fade runs, past what it hides, to where the content shows whole.
 const FADE: Space = Space::S16;
 
+/// How far in from its well's edges a list's row scrolled into view stops: the well's padding.
+const LIST_CLEAR: Space = Space::S12;
+
+/// How far a wheel's notch scrolls a list: a one-line row and its gap.
+fn notch() -> f32 {
+    f32::from(SizeToken::Row.px() + Space::S4.px())
+}
+
 /// Which fades a scroll has.
 #[derive(Debug, Clone, Copy, Default)]
 struct Fades {
@@ -269,12 +277,12 @@ impl<'a, M: 'a> From<Scroll<'a, M>> for Element<'a, M> {
     fn from(scroll: Scroll<'a, M>) -> Self {
         let look = scroll.look;
         let mut inner = match scroll.reach {
-            // Its thumb is drawn over it, along its box, so iced's own is hidden.
-            Some(reach) => widget::scrollable(widget::container(scroll.content).padding(reach))
-                .direction(scrollable::Direction::Vertical(scrollable::Scrollbar::hidden()))
-                .width(Length::Fill),
-            None => styled(&look, scroll.content),
-        };
+            Some(reach) => widget::scrollable(widget::container(scroll.content).padding(reach)),
+            None => widget::scrollable(scroll.content),
+        }
+        // Its thumb is drawn over it, so iced's own is hidden.
+        .direction(scrollable::Direction::Vertical(scrollable::Scrollbar::hidden()))
+        .width(Length::Fill);
         if let Some(id) = scroll.id.clone() {
             inner = inner.id(id);
         }
@@ -291,23 +299,35 @@ impl<'a, M: 'a> From<Scroll<'a, M>> for Element<'a, M> {
         if let Some(moved) = scroll.moved {
             inner = inner.on_scroll(moved);
         }
+        let view = |reach: Padding, rail, clear: Space, notch, inner: Element<'a, M>| {
+            Element::new(view::View {
+                content: inner,
+                id: scroll.id,
+                reach,
+                gap: scroll.gap,
+                fades: scroll.fades,
+                thumb: scroll.thumb.then(|| thumb::Thumb::new(&look)),
+                rail,
+                clear: f32::from(clear.px()),
+                notch,
+                anchor_bottom: scroll.anchor_bottom,
+            })
+        };
         let Some(reach) = scroll.reach else {
-            return inner.into();
+            return view(
+                Padding::ZERO,
+                thumb::Rail::well(),
+                LIST_CLEAR,
+                Some(notch()),
+                inner.into(),
+            );
         };
         let tag = Tag::Scroll(Reach {
             above: reach.top,
             below: reach.bottom,
             left: reach.left,
         });
-        let view = Element::new(view::View {
-            content: inner.into(),
-            id: scroll.id,
-            reach,
-            gap: scroll.gap,
-            fades: scroll.fades,
-            thumb: scroll.thumb.then(|| thumb::Thumb::new(&look)),
-            anchor_bottom: scroll.anchor_bottom,
-        });
+        let view = view(reach, thumb::Rail::PAGE, FADE, None, inner.into());
         component("Scroll", ["", "", ""], Fixed::NONE, probe(tag, view))
     }
 }
