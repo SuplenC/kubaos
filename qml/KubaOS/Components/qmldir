@@ -106,6 +106,7 @@ CalendarDay 1.0 CalendarDay.qml
 CalendarMonth 1.0 CalendarMonth.qml
 CalendarText 1.0 CalendarText.qml
 CalendarTitle 1.0 CalendarTitle.qml
+DayStrip 1.0 DayStrip.qml
 Keyed 1.0 keyed.js
 Keys 1.0 keys.js
 ListRows 1.0 ListRows.qml
