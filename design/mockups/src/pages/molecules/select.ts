@@ -196,7 +196,7 @@ export default page({
     signsOff: (index: number) => cell((extra) => ROWS[index]!.options({ ...extra, pinned: "signs-off" }), "rest"),
   },
   content: {
-    text: [{ name: "The picked option", words: OPTION, sample: (words: string) => boxed({ options: [words], picked: 0, icon: "schedule" }) }],
+    text: [{ name: "The picked option", words: OPTION, sample: (words: string) => boxed({ options: [words], picked: 0, icon: "schedule", variable: true }) }],
     missingPicture: [{ name: "No symbol", for: "words start `space.s12` in", sample: () => boxed(often()) }],
     counts: [
       { name: "Nothing picked", for: "the placeholder", sample: () => boxed(holidays({ picked: -1 })) },
@@ -260,7 +260,7 @@ export default page({
     ],
     reflow: {
       note: "It fills the room it is given; the pick ends in an ellipsis where it doesn't fit.",
-      sample: () => within("100%", stack("s8", "start", select({ options: [shown(OPTION)], picked: 0, icon: "schedule" }), text("A select as wide as the window.", "small", "on_surface_variant"))),
+      sample: () => within("100%", stack("s8", "start", select({ options: [shown(OPTION)], picked: 0, icon: "schedule", variable: true }), text("A select as wide as the window.", "small", "on_surface_variant"))),
     },
   },
 });
