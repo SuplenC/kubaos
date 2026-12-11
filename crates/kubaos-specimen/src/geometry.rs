@@ -171,36 +171,22 @@ pub struct Mockup {
 
 /// The mockup site's frames in `dir` (`PAGE-MODE-SCALEx.json`, from `scripts/render.ts`), each
 /// held to the geometry rules, and each of its components to its twin on the specimen's pages at
-/// the same mode and scale, wherever each page puts it.
+/// the same mode and scale, wherever each page puts it. With `shell_only`, the parts only
+/// `KubaOS.Components` has are twins too: the QML specimen's frames of them in that directory.
 ///
 /// # Errors
 ///
-/// When `dir` or a frame in it can't be read, or a page of the specimen can't be laid out.
-pub fn mockup(dir: &Path) -> Result<Mockup, ParityError> {
-    let read = |path: &Path| {
-        fs::read_to_string(path).map_err(|source| ParityError::Read {
-            path: path.to_path_buf(),
-            source,
-        })
-    };
-    let entries = fs::read_dir(dir).map_err(|source| ParityError::Read {
-        path: dir.to_path_buf(),
-        source,
-    })?;
-    let mut paths: Vec<_> = entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
-        .collect();
-    paths.sort();
-    let specimen = frames().map_err(ParityError::Shot)?;
+/// When a directory or a frame in it can't be read, or a page of the specimen can't be laid out.
+pub fn mockup(dir: &Path, shell_only: Option<&Path>) -> Result<Mockup, ParityError> {
+    let mut specimen = frames().map_err(ParityError::Shot)?;
+    if let Some(shell_only) = shell_only {
+        specimen.extend(read_frames(shell_only)?);
+    }
     let mut report = Mockup::default();
-    let mut mockups = Vec::new();
+    let mockups = read_frames(dir)?;
     let mut twinless = Twinless::default();
-    for path in paths {
-        let text = read(&path)?;
-        let frame: Frame = serde_json::from_str(&text).map_err(|source| ParityError::Frame { path, source })?;
-        let found = parity::components(&specimen, &frame, ("iced", "mockup"));
+    for frame in &mockups {
+        let found = parity::components(&specimen, frame, ("specimen", "mockup"));
         report.frames += 1;
         report.compared += found.compared;
         report.differences += found.differences.len();
@@ -221,7 +207,6 @@ pub fn mockup(dir: &Path) -> Result<Mockup, ParityError> {
                 .iter()
                 .map(|a| format!("{}: {} difference(s), {}", a.component, a.differences, a.reason)),
         );
-        mockups.push(frame);
     }
     let findings = kubaos_geometry::check(&mockups, &rules());
     report.findings = findings.len();
@@ -230,6 +215,30 @@ pub fn mockup(dir: &Path) -> Result<Mockup, ParityError> {
     report.ahead.sort();
     report.ahead.dedup();
     Ok(report)
+}
+
+/// Every frame in `dir`, its `.json` files in the order of their names.
+fn read_frames(dir: &Path) -> Result<Vec<Frame>, ParityError> {
+    let entries = fs::read_dir(dir).map_err(|source| ParityError::Read {
+        path: dir.to_path_buf(),
+        source,
+    })?;
+    let mut paths: Vec<_> = entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
+        .collect();
+    paths.sort();
+    paths
+        .into_iter()
+        .map(|path| {
+            let text = fs::read_to_string(&path).map_err(|source| ParityError::Read {
+                path: path.clone(),
+                source,
+            })?;
+            serde_json::from_str(&text).map_err(|source| ParityError::Frame { path, source })
+        })
+        .collect()
 }
 
 /// The components with no twin, counted per page. Every frame of a page draws the same samples,

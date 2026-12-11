@@ -4,6 +4,8 @@
 # same on every machine and in the build sandbox.
 #
 #   qml-specimen frames DIR   each frame as DIR/components-MODE-SCALEx.json
+#   qml-specimen shell-frames DIR
+#                             the "Shell only" page's frames, as DIR/shell-only-MODE-SCALEx.json
 #   qml-specimen shots DIR    each page as DIR/components-MODE-SCALEx.png
 #   qml-specimen self-test    checks a shot's render can't reach the desktop session
 #
@@ -15,7 +17,7 @@
 # llvmpipe, which draws the shadows, the glass's blur and its highlight as the shell does.
 #
 # `kubaos-specimen parity DIR` holds the frames to the iced page's boxes
-# (crates/checks.nix, design-parity).
+# (crates/checks.nix, design-parity), and `kubaos-specimen mockup` the mockups to both.
 {
   lib,
   qt6,
@@ -38,6 +40,8 @@ let
       ./shell
       # The icons the Dialogs section's callers show.
       ../../crates/kubaos-kobo/assets/logo/kubaos-mark.svg
+      # The picture the notifications' samples carry.
+      ../../crates/kubaos-kobo/assets/wallpaper.jpg
       ../../design/mockups/src/assets/apps/steam.svg
     ];
   };
@@ -67,11 +71,11 @@ writeShellApplication {
   runtimeInputs = [ coreutils ];
   text = ''
     usage() {
-      echo "usage: qml-specimen frames DIR | qml-specimen shots DIR | qml-specimen self-test" >&2
+      echo "usage: qml-specimen frames DIR | qml-specimen shell-frames DIR | qml-specimen shots DIR | qml-specimen self-test" >&2
       exit 2
     }
     what=''${1:-}
-    [[ $what == self-test && $# -eq 1 ]] || [[ ($what == frames || $what == shots) && $# -eq 2 ]] || usage
+    [[ $what == self-test && $# -eq 1 ]] || [[ ($what == frames || $what == shell-frames || $what == shots) && $# -eq 2 ]] || usage
 
     # A page is grabbed in bands this many logical pixels tall, their margins with them: llvmpipe's
     # textures are at most 16384 device pixels a side, and the page at 2x is taller. The margin is
@@ -179,13 +183,19 @@ writeShellApplication {
     work=$(mktemp -d "$dir/.qml-specimen.XXXXXX")
     trap 'kill $(jobs -p) 2>/dev/null || true; wait; rm -rf "$work"' EXIT
     renders=()
+    page=components
+    alone=()
+    if [[ $what == shell-frames ]]; then
+      page=shell-only
+      alone=(shell-only)
+    fi
     for scale in 1 1.25 1.5 2; do
       for mode in dark light; do
-        name="components-$mode-''${scale}x"
+        name="$page-$mode-''${scale}x"
         renders+=("$name")
-        if [[ $what == frames ]]; then
+        if [[ $what != shots ]]; then
           offscreen "$scale" ${qt6.qtdeclarative}/bin/qml ${specimen}/qml/specimen/main.qml -- 1280 "$mode" \
-            >"$work/$name.log" 2>&1 || true
+            "''${alone[@]}" >"$work/$name.log" 2>&1 || true
         else
           isolated "$scale" timeout 300 ${qt6.qtdeclarative}/bin/qml ${specimen}/qml/specimen/main.qml -- 1280 "$mode" \
             "$work/$name" "$band" "$margin" >"$work/$name.log" 2>&1 &
@@ -211,7 +221,7 @@ writeShellApplication {
         echo "qml-specimen: $name took ''${passes:-no} arrangements in one pass over ''${layouts:-its} layouts" >&2
         exit 1
       fi
-      if [[ $what == frames ]]; then
+      if [[ $what != shots ]]; then
         echo "$frame" >"$dir/$name.json"
         echo "$dir/$name.json"
         continue

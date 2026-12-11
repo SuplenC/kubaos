@@ -8,7 +8,9 @@
 //! kubaos-specimen pages            the pages' names, one a line
 //! kubaos-specimen check [DIR]      the same pages held to the geometry rules; DIR gets their frames
 //! kubaos-specimen parity DIR       the QML specimen's frames in DIR held to the components page's
-//! kubaos-specimen mockup DIR       the mockup site's frames in DIR held to the specimen's components
+//! kubaos-specimen mockup DIR [SHELL]
+//!                                  the mockup site's frames in DIR held to the specimen's components
+//!                                  and to the shell's own, the QML specimen's frames in SHELL
 //! ```
 //!
 //! # Owns
@@ -44,7 +46,7 @@ usage: kubaos-specimen
        kubaos-specimen pages
        kubaos-specimen check [DIR]
        kubaos-specimen parity DIR
-       kubaos-specimen mockup DIR
+       kubaos-specimen mockup DIR [SHELL]
 
 With no arguments, the live specimen opens in a window: Tab or the arrows move between pages,
 M switches light and dark, Esc closes it.
@@ -62,7 +64,8 @@ parity the components page as `KubaOS.Components` draws it (qml/specimen/), read
 mockup the mockup site's frames in DIR (PAGE-MODE-SCALEx.json, from design/mockups'
        scripts/render.ts), each held to the geometry rules, and each of its components to its twin
        on the specimen's pages, of the same name, variant and words at the same mode and scale,
-       wherever each page puts it; a component its probe says is ahead of its twin is listed, not
+       wherever each page puts it; with SHELL, the parts only `KubaOS.Components` has to theirs,
+       from the frames `qml-specimen shell-frames SHELL` wrote; a component its probe says is ahead of its twin is listed, not
        counted. Exit 1 on any difference or finding, when DIR holds no frame, or when the pages
        hold components and not one has a twin";
 
@@ -100,7 +103,8 @@ fn main() -> ExitCode {
         ["check"] => check(None),
         ["check", dir] => check(Some(Path::new(dir))),
         ["parity", dir] => parity(Path::new(dir)),
-        ["mockup", dir] => mockup(Path::new(dir)),
+        ["mockup", dir] => mockup(Path::new(dir), None),
+        ["mockup", dir, shell_only] => mockup(Path::new(dir), Some(Path::new(shell_only))),
         _ => {
             eprintln!("{USAGE}");
             ExitCode::from(2)
@@ -237,9 +241,9 @@ fn parity(dir: &Path) -> ExitCode {
     clippy::print_stderr,
     reason = "The differences and the verdict are the check's output, for the developer or the CI log."
 )]
-fn mockup(dir: &Path) -> ExitCode {
+fn mockup(dir: &Path, shell_only: Option<&Path>) -> ExitCode {
     shot::load_fonts();
-    match geometry::mockup(dir) {
+    match geometry::mockup(dir, shell_only) {
         Ok(report) => {
             for line in &report.lines {
                 println!("{line}");
