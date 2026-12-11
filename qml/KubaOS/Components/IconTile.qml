@@ -7,7 +7,8 @@ import KubaOS.Components as K
 // drew, and a row with no picture keeps the room a picture takes: the symbol, or the initial of
 // an app that names none, shows until the picture has loaded, and stays when there is none. An
 // app's icon (`source`) sits inset at the icon size, keeping its own margins; a photo (`photo`, a
-// notification's image) covers the tile.
+// notification's image) covers the tile. A `count` takes the symbol's place: several notifications
+// from one app in one popup.
 Item {
     id: root
 
@@ -20,6 +21,9 @@ Item {
     property url source: ""
     // A photo, covering the tile.
     property url photo: ""
+    // How many the tile stands for, in place of its symbol and its pictures, 99+ past 99; none under
+    // two.
+    property int count: 0
     // `Sm` (32, beside one line), `Md` (40, beside a title over a subtitle) or `Lg` (48, over a
     // `headline` name: the one thing a view is about).
     property string size: "Md"
@@ -33,6 +37,9 @@ Item {
     // too close to read, so the tile is `outline_variant` with its symbol or initial in
     // `on_surface`.
     property bool onDialog: false
+    // How far what holds it has risen a container role at night (0 -> 1), its own fill with it: a
+    // notification a group's preview lifts.
+    property real lift: 0
 
     // The window's device pixel ratio; a test sets another to place the tile at that scale.
     property real dpr: Window.window ? Window.window.devicePixelRatio : 1
@@ -42,12 +49,13 @@ Item {
     readonly property color ink: root.danger ? Tokens.color.on_error : root.onDialog && root.day ? Tokens.color.on_surface : root.accent ? Tokens.color.primary : Tokens.color.on_surface_variant
     // The letter in the style whose icon is the tile's symbol box, so its line is that box.
     readonly property QtObject letterStyle: root.size === "Sm" ? Tokens.type.body_strong : root.size === "Lg" ? Tokens.type.headline : Tokens.type.subheading
-    readonly property string letter: root.icon === "" ? root.initial(root.name) : ""
+    readonly property bool counts: root.count > 1
+    readonly property string letter: root.icon === "" && !root.counts ? root.initial(root.name) : ""
     readonly property bool pictured: app.status === Image.Ready || (photoPath.item?.ready ?? false)
     readonly property var probe: ({
             role: "component",
             name: "IconTile",
-            variant: root.icon === "" ? `${root.size} initials` : root.size,
+            variant: root.counts ? `${root.size} count` : root.icon === "" ? `${root.size} initials` : root.size,
             fixed: {
                 width: true,
                 height: true
@@ -153,15 +161,25 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Tokens.radius.control
-        color: root.danger ? Tokens.color.error : root.onDialog ? (root.day ? Tokens.color.outline_variant : Tokens.color.surface_container) : Tokens.color.surface_container_highest
+        color: root.danger ? Tokens.color.error : root.onDialog ? (root.day ? Tokens.color.outline_variant : Tokens.color.surface_container) : K.Look.mix(Tokens.color.surface_container_highest, Tokens.color.surface_bright, root.day ? 0 : root.lift * Tokens.elevation.lighter_at_night)
     }
 
     K.Icon {
         x: K.Look.snap((root.side - width) / 2, root.dpr)
         y: K.Look.snap((root.side - height) / 2, root.dpr)
-        visible: !root.pictured && root.icon !== ""
+        visible: !root.pictured && !root.counts && root.icon !== ""
         name: root.icon
         size: root.glyph
+        color: root.ink
+    }
+
+    K.Text {
+        objectName: "count"
+        x: K.Look.snap((root.side - width) / 2, root.dpr)
+        y: K.Look.snap((root.side - height) / 2, root.dpr)
+        visible: root.counts && !root.pictured
+        text: root.count > 99 ? "99+" : String(root.count)
+        style: Tokens.type.body_strong
         color: root.ink
     }
 
@@ -230,7 +248,7 @@ Item {
         width: root.glyph
         height: root.glyph
         visible: status === Image.Ready && root.photo.toString() === ""
-        source: root.photo.toString() === "" ? root.source : ""
+        source: root.photo.toString() === "" && !root.counts ? root.source : ""
         asynchronous: true
         fillMode: Image.PreserveAspectFit
         sourceSize: Qt.size(Math.ceil(width * root.dpr), Math.ceil(height * root.dpr))
@@ -244,7 +262,7 @@ Item {
         id: photoPath
 
         anchors.fill: parent
-        active: root.photo.toString() !== ""
+        active: root.photo.toString() !== "" && !root.counts
 
         sourceComponent: Item {
             readonly property bool ready: cover.status === Image.Ready
