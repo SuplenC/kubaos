@@ -37,11 +37,18 @@ QtObject {
         const known = advances.widths.get(key);
         if (known !== undefined)
             return known;
-        const width = advances.metricsFor(font, style, shaped, slanted).advanceWidth(words) / advances.precision;
+        const metrics = advances.metricsFor(font, style, shaped, slanted);
+        const width = advances.runs(words, shaped).reduce((sum, run) => sum + metrics.advanceWidth(run), 0) / advances.precision;
         if (advances.widths.size >= advances.kept)
             advances.widths.clear();
         advances.widths.set(key, width);
         return width;
+    }
+
+    // `words` in the runs iced shapes one at a time, kerning inside each alone: shaped, a run ends
+    // after a slash before a letter, where iced lets a line end.
+    function runs(words: string, shaped: bool): var {
+        return shaped ? words.replace(/\/(?=[A-Za-z\u00c0-\u024f])/g, "/\0").split("\0") : [words];
     }
 
     // How far down from where Qt draws a line of `style` its glyphs go to sit as iced's do, in whole
