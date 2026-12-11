@@ -2,8 +2,8 @@
 //!
 //! The box lies flat in the page: a fill, the sunken soft hairline and the content radius. Its tone
 //! is a rail of neon down its start side, from the top padding to the bottom one with round ends:
-//! the tone's core with a lit control's glow round it at night while the signs are on, its glass
-//! while they are off, and the tone with no glow by day.
+//! the tone's core with a lit control's near and far glow round it at night while the signs are on,
+//! its glass while they are off, and the tone with no glow by day.
 //!
 //! # Owns
 //!
@@ -39,8 +39,9 @@ use iced::border;
 
 use crate::color;
 use crate::elevation::Sunken;
+use crate::focus::CONTROL_BLURS;
 use crate::focus::Tone;
-use crate::focus::rings;
+use crate::focus::line_glow;
 use crate::look::Look;
 use crate::tokens;
 use crate::tokens::Mode;
@@ -143,24 +144,21 @@ impl<M> Status<'_, M> {
             width,
             height: (bounds.height - 2.0 * inset).max(0.0),
         };
-        let mut quad = |bounds: Rectangle, colour: Color| {
-            renderer.fill_quad(
-                renderer::Quad {
-                    bounds,
-                    border: border::rounded(bounds.width / 2.0),
-                    snap: true,
-                    ..renderer::Quad::default()
-                },
-                Background::Color(colour),
-            );
-        };
         let signs = look.signs();
         if signs > 0.0 {
-            for (out, opacity) in rings(look.scale) {
-                quad(rail.expand(out), color::alpha(self.tone.tube(look), opacity * signs));
+            for ring in line_glow(look.scale, width, CONTROL_BLURS) {
+                ring.draw(renderer, rail, color::alpha(self.tone.tube(look), signs));
             }
         }
-        quad(rail, color::mix(self.tone.glass(look), self.tone.core(look), signs));
+        renderer.fill_quad(
+            renderer::Quad {
+                bounds: rail,
+                border: border::rounded(rail.width / 2.0),
+                snap: true,
+                ..renderer::Quad::default()
+            },
+            Background::Color(color::mix(self.tone.glass(look), self.tone.core(look), signs)),
+        );
     }
 }
 

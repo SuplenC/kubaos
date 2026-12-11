@@ -4,7 +4,7 @@ import KubaOS.Components as K
 // A status message's box and its rail, which `Banner` is drawn in: `kubaos-ui`'s
 // `component::status`. The box lies flat in the page: a fill, the sunken soft hairline and the
 // content radius. Its tone is a rail of neon down its start side, from the top padding to the
-// bottom one with round ends: the tone's core with a lit control's glow round it at night while
+// bottom one with round ends: the tone's core with a lit control's near and far glow round it at night while
 // the signs are on, its glass while they are off, and the tone with no glow by day.
 Item {
     id: root
@@ -74,16 +74,21 @@ Item {
         height: root.height - 2 * root.measures.inset
 
         Repeater {
-            model: root.signs > 0 ? K.Look.glowBands(root.dpr) : 0
+            model: root.signs > 0 ? K.Look.lineRings(K.Look.controlBlurs, root.dpr) : 0
 
             Rectangle {
                 required property int index
                 readonly property real out: (index + 1) / root.dpr
 
-                anchors.fill: parent
-                anchors.margins: -out
+                // Shorter past the ends than past the sides: the glow is half as bright there.
+                anchors.centerIn: parent
+                width: rail.width + 2 * out
+                height: rail.height + 2 * (out - Tokens.focus.near)
+                visible: height > 0
                 radius: width / 2
-                color: K.Look.alpha(Tokens.color[root.tone], K.Look.glowBand(index, root.dpr, 1) * root.signs)
+                color: "transparent"
+                border.width: K.Look.hairline(root.dpr)
+                border.color: K.Look.alpha(Tokens.color[root.tone], K.Look.lineRing(index, rail.width, K.Look.controlBlurs, root.dpr) * root.signs)
             }
         }
 

@@ -1,10 +1,12 @@
 use std::time::Duration;
 use std::time::Instant;
 
+use super::CONTROL_BLURS;
 use super::ContentGlow;
 use super::Light;
 use super::content_rings;
 use super::glow;
+use super::line_glow;
 use super::rings;
 use super::rings_at;
 use crate::motion::Motion;
@@ -206,4 +208,14 @@ fn lit_content_s_copies_give_its_glow_beside_a_straight_stroke() {
             assert!((1.0 - clear - wanted).abs() < 1e-4, "at {scale:?}, pixel {pixel}");
         }
     }
+}
+
+#[test]
+fn a_thicker_line_glows_brighter() {
+    let scale = Scale::SUPPORTED[0];
+    let brightest = |width: f32| line_glow(scale, width, CONTROL_BLURS)[0].opacity;
+
+    assert!(brightest(2.0) > 0.0);
+    assert!(brightest(4.0) > brightest(2.0));
+    assert!(brightest(4.0) < glow(0.0));
 }

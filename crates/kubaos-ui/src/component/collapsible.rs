@@ -53,10 +53,10 @@ use crate::control::Ink;
 use crate::control::Moment;
 use crate::control::control;
 use crate::control::state_layer;
-use crate::focus::ContentGlow;
+use crate::focus::CONTENT_BLURS;
 use crate::focus::Tone;
 use crate::focus::focus_ring;
-use crate::focus::stroke_glow;
+use crate::focus::line_glow;
 use crate::icon::Icon;
 use crate::icon::pointing;
 use crate::layout::Extent;
@@ -372,13 +372,8 @@ impl Face for Rail {
             ..bounds
         };
         if moment.on() > 0.0 {
-            for (out, opacity) in stroke_glow(look.scale, ContentGlow::Content) {
-                quad(
-                    renderer,
-                    line.expand(out),
-                    out,
-                    color::alpha(c.primary, opacity * moment.on()),
-                );
+            for ring in line_glow(look.scale, width, CONTENT_BLURS) {
+                ring.draw(renderer, line, color::alpha(c.primary, moment.on()));
             }
         }
         let unlit = color::alpha(c.primary, Opacity::SpinnerTrack.value());
@@ -386,7 +381,7 @@ impl Face for Rail {
             let lit = color::mix(Tone::Accent.glass(look), Tone::Accent.core(look), moment.signs);
             color::mix(unlit, lit, moment.lit)
         } else {
-            color::alpha(unlit, unlit.a * Opacity::DisabledContent.value())
+            color::alpha(unlit, Opacity::DisabledContent.value())
         };
         quad(renderer, line, 0.0, colour);
     }
