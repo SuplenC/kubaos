@@ -14,6 +14,7 @@ use super::Timing;
 use super::group;
 use super::mask;
 use super::mask_sides;
+use super::rounded;
 use super::stops;
 use crate::motion::Motion;
 use crate::tokens::Duration;
@@ -155,6 +156,23 @@ fn a_side_mask_fades_the_start_and_the_end_and_leaves_the_rows_alike() {
         assert!(near(pixel(31, 50), [106, 0, 94]), "{:?}", pixel(31, 50));
         assert!(near(pixel(39, 50), [6, 0, 194]), "{:?}", pixel(39, 50));
         assert_eq!(pixel(31, 0), pixel(31, 99));
+    }
+}
+
+#[test]
+fn a_rounded_cut_leaves_out_the_corners_and_keeps_the_rest_whole() {
+    let pictures = drawn(|renderer| {
+        rounded(renderer, VIEW, 12.0, |renderer| fill(renderer, VIEW, Color::WHITE));
+    });
+
+    for rgba in pictures {
+        let pixel = |x: usize, y: usize| rgba[(y * 40 + x) * 4];
+        for (x, y) in [(1, 1), (38, 1), (1, 98), (38, 98), (4, 99)] {
+            assert_eq!(pixel(x, y), 0, "{x}, {y}");
+        }
+        for (x, y) in [(20, 0), (0, 50), (4, 96), (20, 50), (39, 50)] {
+            assert_eq!(pixel(x, y), 255, "{x}, {y}");
+        }
     }
 }
 
