@@ -53,6 +53,7 @@ use crate::control::Ink;
 use crate::control::Moment;
 use crate::control::control;
 use crate::control::state_layer;
+use crate::fade;
 use crate::focus::CONTENT_BLURS;
 use crate::focus::Tone;
 use crate::focus::focus_ring;
@@ -76,7 +77,6 @@ use crate::tokens::Easing;
 use crate::tokens::Mode;
 use crate::tokens::Opacity;
 use crate::tokens::Radius;
-use crate::tokens::Role;
 use crate::tokens::Size as SizeToken;
 use crate::tokens::Space;
 use crate::tokens::Type;
@@ -106,7 +106,6 @@ pub struct Collapsible<'a, M> {
     open: bool,
     content: Element<'a, M>,
     id: Option<Id>,
-    on: Role,
     hangs: bool,
     on_toggle: Option<M>,
     on_rail: Option<M>,
@@ -143,7 +142,6 @@ pub fn collapsible<'a, M>(
         open,
         content: content.into(),
         id: None,
-        on: Role::Surface,
         hangs: false,
         on_toggle: None,
         on_rail: None,
@@ -190,13 +188,6 @@ impl<'a, M: Clone + 'a> Collapsible<'a, M> {
             id: Some(id.into()),
             ..self
         }
-    }
-
-    /// The surface it sits on, a window's [`Role::Surface`] unless it says otherwise: with reduce
-    /// motion, what it holds fades in out of it.
-    #[must_use]
-    pub fn on(self, on: Role) -> Self {
-        Collapsible { on, ..self }
     }
 
     /// Its header reaches past the edges of its room by the header's inset, so its chevron stands
@@ -331,7 +322,6 @@ impl<'a, M: Clone + 'a> From<Collapsible<'a, M>> for Element<'a, M> {
                 parts: [header, content.into(), rail],
                 open: part.open,
                 id: part.id,
-                on: part.on.of(&look.colors),
                 hang,
             }),
         )
@@ -511,14 +501,14 @@ impl Reveal {
         !motion.is_reduced() && self.running(motion, now)
     }
 
-    /// How much of the surface round it still covers what it holds, with reduce motion: it fades
-    /// in over [`Duration::Short`].
-    fn veil(&self, motion: Motion, now: Instant) -> f32 {
+    /// How much of what it holds shows at `now`: with reduce motion it fades in over
+    /// [`Duration::Short`], and otherwise its room is what moves.
+    fn opacity(&self, motion: Motion, now: Instant) -> f32 {
         if !motion.is_reduced() || self.to <= self.from {
-            return 0.0;
+            return 1.0;
         }
         let elapsed = now.saturating_duration_since(self.at);
-        1.0 - motion.progress(Duration::Short, Easing::Standard, elapsed)
+        motion.progress(Duration::Short, Easing::Standard, elapsed)
     }
 
     /// Whether anything about it changes at `now`.
@@ -535,8 +525,6 @@ struct Room<'a, M> {
     parts: [Element<'a, M>; 3],
     open: bool,
     id: Option<Id>,
-    /// The colour of the surface it sits on.
-    on: Color,
     hang: f32,
 }
 
@@ -741,23 +729,12 @@ impl<M> Widget<M, Theme, Renderer> for Room<'_, M> {
         let under = Self::under(layout);
         if !state.reveal.moving(motion, now) && self.open {
             // Open and still, it cuts nothing: a lit control's glow runs past the room.
-            for ((part, tree), layout) in parts {
-                part.as_widget()
-                    .draw(tree, renderer, theme, style, layout, cursor, viewport);
-            }
-            let veil = state.reveal.veil(motion, now);
-            if veil > 0.0 {
-                renderer.with_layer(*viewport, |renderer| {
-                    renderer.fill_quad(
-                        renderer::Quad {
-                            bounds: under,
-                            snap: true,
-                            ..renderer::Quad::default()
-                        },
-                        Background::Color(color::alpha(self.on, veil)),
-                    );
-                });
-            }
+            fade::group(renderer, *viewport, state.reveal.opacity(motion, now), |renderer| {
+                for ((part, tree), layout) in parts {
+                    part.as_widget()
+                        .draw(tree, renderer, theme, style, layout, cursor, viewport);
+                }
+            });
             return;
         }
         if let Some(cut) = under.intersection(viewport) {
