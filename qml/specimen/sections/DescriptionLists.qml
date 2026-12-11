@@ -39,9 +39,9 @@ K.Section {
                     action: litKubaos
                 }), section.session]);
         lists.push([section.kernel, section.desktop, section.fact("Serial number", "Hidden")]);
-        // Every action shown, as a pointer on each line in turn would show it.
-        lists.push(section.system.map(fact => Object.assign({}, fact, {
-                    shown: true
+        const lit = [litKernel, litDesktop, litKubaos, litSession];
+        lists.push(section.system.map((fact, at) => Object.assign({}, fact, {
+                    action: lit[at]
                 })));
         for (const value of ["On", section.longValue, Samples.translated(section.longValue)])
             lists.push([section.fact("Encryption", value), section.account]);
@@ -106,6 +106,15 @@ K.Section {
     }
 
     Component {
+        id: litDesktop
+
+        Copy {
+            label: "Copy desktop"
+            focused: true
+        }
+    }
+
+    Component {
         id: copyDesktop
 
         Copy {
@@ -126,6 +135,15 @@ K.Section {
 
         Copy {
             label: "Copy kubaos"
+            focused: true
+        }
+    }
+
+    Component {
+        id: litSession
+
+        Copy {
+            label: "Copy session"
             focused: true
         }
     }

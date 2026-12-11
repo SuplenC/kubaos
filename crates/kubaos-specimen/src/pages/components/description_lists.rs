@@ -69,9 +69,9 @@ fn install() -> Vec<Line> {
     ]
 }
 
-/// The system's facts, each with a button that copies it; the one named `lit` as with the
+/// The system's facts, each with a button that copies it; the ones named `lit` as with the
 /// keyboard.
-fn system(look: &Look, lit: &str) -> Vec<Line> {
+fn system(look: &Look, lit: &[&str]) -> Vec<Line> {
     [
         ("Kernel", "6.17.0-5-generic", "Copy kernel"),
         ("Desktop", "Hyprland 0.52.1", "Copy desktop"),
@@ -85,7 +85,7 @@ fn system(look: &Look, lit: &str) -> Vec<Line> {
             "KubaOS" => fact.detail("on Ubuntu 26.04 · 42c4611"),
             _ => fact,
         };
-        copied(look, fact, copy, name == lit)
+        copied(look, fact, copy, lit.contains(&name))
     })
     .collect()
 }
@@ -114,7 +114,7 @@ fn lengths(look: &Look) -> Vec<Vec<Line>> {
     }
     for words in ["Lenovo ThinkPad", model, translated(model)] {
         let maker = copied(look, Fact::new("Maker and model", words), "Copy maker and model", true);
-        drawn.push(vec![maker, system(look, "").remove(0)]);
+        drawn.push(vec![maker, system(look, &[]).remove(0)]);
     }
     drawn
 }
@@ -122,20 +122,18 @@ fn lengths(look: &Look) -> Vec<Vec<Line>> {
 fn view<'a>(look: &Look) -> Element<'a, Message> {
     let mut kept = install();
     let version = kept.remove(3);
-    let mut few = system(look, "");
+    let mut few = system(look, &[]);
     few.truncate(2);
     few.push(Fact::new("Serial number", "Hidden"));
-    // Every action shown, as a pointer on each line in turn would show it.
-    let shown = system(look, "").into_iter().map(|fact| fact.focused(true)).collect();
     let mut drawn = vec![
         install(),
         vec![encryption()],
         vec![kept.remove(0), version],
-        system(look, ""),
-        system(look, "Kernel"),
-        system(look, "KubaOS"),
+        system(look, &[]),
+        system(look, &["Kernel"]),
+        system(look, &["KubaOS"]),
         few,
-        shown,
+        system(look, &["Kernel", "Desktop", "KubaOS", "Session"]),
     ];
     drawn.extend(lengths(look));
     let drawn = drawn

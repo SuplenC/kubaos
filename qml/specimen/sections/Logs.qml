@@ -9,6 +9,9 @@ K.Section {
     id: section
 
     readonly property string longLine: "==> Copying the system closure into /mnt/nix/store: 4,812 paths, 6.3 GiB, from the install medium's own store"
+    readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
+    // The inside of the mockups' window, down to a whole device pixel.
+    readonly property real roomy: Math.floor(1070.4 * section.dpr) / section.dpr
     // How tall a log of four lines is.
     readonly property real four: 4 * K.Tokens.type.mono.line + 2 * K.Tokens.space.s12
     // An install going on.
@@ -103,19 +106,20 @@ K.Section {
                 thumbLit: true
             }, first("==> Partitioning"), first(section.longLine), first(Samples.translated(section.longLine)),
             {
-                lines: [step("==> Partitioning"), ...install],
-                tall: true
-            },
-            {
                 lines: []
             },
             {
                 lines: install.slice(0, 1)
-            }, ...["error", "warn", "step", "info", "debug"].map(level)];
+            }, ...["error", "warn", "step", "info", "debug"].map(level),
+            {
+                lines: [step("==> Partitioning"), ...install],
+                tall: true,
+                across: section.roomy
+            }];
     }
 
     title: "Logs"
-    description: "The log behind an error or a progress bar: wrapping, one line each, at its newest line and scrolled up; four lines tall at rest, lit, lit with the signs off and with its thumb under the pointer; words long and translated; none, one, and one of each level."
+    description: "The log behind an error or a progress bar: wrapping, one line each, at its newest line and scrolled up; four lines tall at rest, lit, lit with the signs off and with its thumb under the pointer; words long and translated; none, one, and one of each level; and across a page."
 
     K.Flow {
         gap: K.Tokens.space.s24
@@ -128,7 +132,7 @@ K.Section {
 
                 required property var modelData
 
-                across: K.Tokens.size.column
+                across: modelData.across ?? K.Tokens.size.column
 
                 K.Log {
                     lines: room.modelData.lines
