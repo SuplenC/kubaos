@@ -230,11 +230,13 @@ function cutting(element: Element, style: CSSStyleDeclaration, clips: readonly C
 
 /**
  * The clips what `element` holds is under: those around it, marked moved where it was moved or
- * placed out of the flow, then its own when it cuts off what it holds.
+ * placed out of the flow, then its own when it cuts off what it holds. What a scroll holds is
+ * scrolled past the boxes around it, never parked there: a scroll that is parked isn't drawn at all.
  */
 function holding(element: Element, style: CSSStyleDeclaration, drawn: DOMRectReadOnly, clips: readonly Clip[], moved: boolean, part: boolean): readonly Clip[] {
   const cuts = cutting(element, style, clips);
-  const under = moved ? clips.map((clip) => (cuts.includes(clip) ? { ...clip, moved: true } : clip)) : clips;
+  const marked = moved ? clips.map((clip) => (cuts.includes(clip) ? { ...clip, moved: true } : clip)) : clips;
+  const under = /auto|scroll/.test(style.overflowY) ? marked.map((clip) => ({ ...clip, moved: false })) : marked;
   const cutsOff =
     style.overflowX !== "visible" || style.overflowY !== "visible" || style.clipPath !== "none" || /paint|strict|content/.test(style.contain);
   if (!cutsOff) return under;
