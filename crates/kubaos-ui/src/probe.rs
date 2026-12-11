@@ -89,7 +89,12 @@ pub struct Floating(pub Role);
 /// symbol's corner: it and what it holds are held to the boxes from it inward, as the mockups mark
 /// it (`overhangs`).
 #[derive(Debug, Clone, PartialEq)]
-struct Overhanging(Role);
+struct Overhanging {
+    role: Role,
+    /// It stands between its siblings taking no room of theirs, as a list's drop line in the gap
+    /// between two rows (`over`).
+    over: bool,
+}
 
 /// A scroll that moves sideways, words past its room and all, which a part reports through
 /// [`Operation::custom`], as the mockups mark it (`across`).
@@ -101,7 +106,7 @@ pub fn probe<'a, M: 'a>(tag: Tag, content: impl Into<Element<'a, M>>) -> Element
     Element::new(Probe {
         content: content.into(),
         tag,
-        overhangs: false,
+        overhangs: None,
     })
 }
 
@@ -126,15 +131,36 @@ pub fn overhanging<'a, M: 'a>(
     Element::new(Probe {
         content: content.into(),
         tag: Tag::Component { name, variant, fixed },
-        overhangs: true,
+        overhangs: Some(Hang::PastItsPart),
     })
+}
+
+/// [`component`], for one that stands between its siblings taking no room of theirs.
+pub fn between<'a, M: 'a>(
+    name: &'static str,
+    variant: [&'static str; 3],
+    fixed: Fixed,
+    content: impl Into<Element<'a, M>>,
+) -> Element<'a, M> {
+    Element::new(Probe {
+        content: content.into(),
+        tag: Tag::Component { name, variant, fixed },
+        overhangs: Some(Hang::BetweenSiblings),
+    })
+}
+
+/// Where a component out of its layout's flow stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Hang {
+    PastItsPart,
+    BetweenSiblings,
 }
 
 struct Probe<'a, M> {
     content: Element<'a, M>,
     tag: Tag,
-    /// Whether it hangs past the part it is placed over, by design.
-    overhangs: bool,
+    /// Where it stands, for one out of its layout's flow by design.
+    overhangs: Option<Hang>,
 }
 
 impl Tag {
@@ -194,8 +220,9 @@ impl<M> Widget<M, Theme, Renderer> for Probe<'_, M> {
 
     fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
         let role = self.tag.role(tree, layout.bounds());
-        if self.overhangs {
-            operation.custom(None, layout.bounds(), &mut Overhanging(role));
+        if let Some(hang) = self.overhangs {
+            let over = hang == Hang::BetweenSiblings;
+            operation.custom(None, layout.bounds(), &mut Overhanging { role, over });
         } else {
             let mut role = role;
             operation.custom(None, layout.bounds(), &mut role);
@@ -509,10 +536,11 @@ impl Operation for Collect {
             self.report(role.clone(), bounds, true);
             let index = self.nodes.len() - 1;
             self.nodes[index].marks.floats = true;
-        } else if let Some(Overhanging(role)) = state.downcast_ref::<Overhanging>() {
+        } else if let Some(Overhanging { role, over }) = state.downcast_ref::<Overhanging>() {
             self.report(role.clone(), bounds, true);
             let index = self.nodes.len() - 1;
             self.nodes[index].marks.overhangs = true;
+            self.nodes[index].marks.over = *over;
         } else if state.is::<Sideways>() {
             self.report(Role::Scroll { reach: None }, bounds, true);
             let index = self.nodes.len() - 1;

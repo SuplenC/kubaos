@@ -347,6 +347,10 @@ impl<M> Widget<M, Theme, Renderer> for Fading<'_, M> {
     }
 
     fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
+        // What has gone says nothing: it takes no focus, and the geometry check finds nothing drawn.
+        if !self.shown {
+            return;
+        }
         self.content
             .as_widget_mut()
             .operate(&mut tree.children[0], layout, renderer, operation);

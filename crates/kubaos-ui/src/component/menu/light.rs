@@ -47,7 +47,7 @@ use crate::tokens::Easing;
 
 /// What a lit item lies on.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Fill {
+pub(in crate::component) struct Fill {
     pub rest: Color,
     /// Pressed, over `micro`.
     pub pressed: Color,
@@ -57,7 +57,7 @@ pub(super) struct Fill {
 /// `item`, an item at rest, with `copy` (its content in its lit ink, on `fill`) over it while
 /// `lit`. Only `item` takes input and reports its boxes; its lit face is paint. `pressed` shows it
 /// pressed whatever the pointer does.
-pub(super) fn lighting<'a, M: 'a>(
+pub(in crate::component) fn lighting<'a, M: 'a>(
     look: &Look,
     item: Element<'a, M>,
     copy: Element<'a, M>,

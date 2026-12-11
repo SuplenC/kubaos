@@ -15,6 +15,8 @@
 //!
 //! - The styles' values: [`crate::tokens`]. Icons: [`crate::icon`].
 
+use std::ops::Range;
+
 use iced::Color;
 use iced::Element;
 use iced::Font;
@@ -273,6 +275,8 @@ pub fn line<'a, M: 'a>(content: impl Into<String>, style: Type, color: Color) ->
             style,
             color: Some(color),
             leave: 0.0,
+            marked: Vec::new(),
+            mark: color,
         }),
     )
 }
@@ -291,6 +295,30 @@ pub(crate) fn inked_line_leaving<'a, M: 'a>(content: impl Into<String>, style: T
             style,
             color: None,
             leave,
+            marked: Vec::new(),
+            mark: Color::TRANSPARENT,
+        }),
+    )
+}
+
+/// [`line`] with the characters at `marked`, by their place in `content`, in `mark`: what a query
+/// matched.
+pub fn marked<'a, M: 'a>(
+    content: impl Into<String>,
+    style: Type,
+    color: Color,
+    marked: Vec<Range<usize>>,
+    mark: Color,
+) -> Element<'a, M> {
+    probe(
+        Tag::Text,
+        Element::new(Line {
+            content: content.into(),
+            style,
+            color: Some(color),
+            leave: 0.0,
+            marked,
+            mark,
         }),
     )
 }
@@ -301,6 +329,8 @@ struct Line {
     /// None takes the colour its control draws its content with.
     color: Option<Color>,
     leave: f32,
+    marked: Vec<Range<usize>>,
+    mark: Color,
 }
 
 /// A [`line`]'s shaped text, and what it was fitted to: layout runs on every frame while anything
@@ -422,16 +452,49 @@ impl<M> Widget<M, Theme, Renderer> for Line {
         _cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
+        use iced::advanced::Renderer as _;
         use iced::advanced::text::Renderer as _;
         let state = tree.state.downcast_ref::<LineState>();
         let bounds = layout.bounds();
-        renderer.fill_paragraph(
-            state.shown.raw(),
-            Point::new(bounds.x, bounds.y),
-            self.color.unwrap_or(style.text_color),
-            *viewport,
-        );
+        let ink = self.color.unwrap_or(style.text_color);
+        let at = Point::new(bounds.x, bounds.y);
+        if self.marked.is_empty() {
+            renderer.fill_paragraph(state.shown.raw(), at, ink, *viewport);
+            return;
+        }
+        // One layout of the line, drawn a stretch at a time, so its letters stay where they are
+        // whichever are marked.
+        for (stretch, marked) in stretches(state.shown.raw(), &self.marked, bounds.width) {
+            let seen = Rectangle {
+                x: at.x + stretch.start,
+                width: stretch.end - stretch.start,
+                ..bounds
+            };
+            if let Some(clip) = seen.intersection(viewport) {
+                let color = if marked { self.mark } else { ink };
+                renderer.with_layer(clip, |renderer| {
+                    renderer.fill_paragraph(state.shown.raw(), at, color, clip);
+                });
+            }
+        }
     }
+}
+
+/// Where the characters `marked` and those between them are along `shown`, `width` across, and
+/// whether each stretch is marked.
+fn stretches(shown: &Paragraph, marked: &[Range<usize>], width: f32) -> Vec<(Range<f32>, bool)> {
+    let across = |place: usize| shown.grapheme_position(0, place).map_or(width, |at| at.x);
+    let mut found = Vec::new();
+    let mut from = 0.0;
+    for place in marked {
+        let (start, end) = (across(place.start), across(place.end));
+        found.push((from..start, false));
+        found.push((start..end, true));
+        from = end;
+    }
+    found.push((from..width, false));
+    found.retain(|(stretch, _)| stretch.end > stretch.start);
+    found
 }
 
 #[cfg(test)]

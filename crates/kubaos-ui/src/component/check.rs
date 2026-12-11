@@ -233,6 +233,30 @@ impl<'a, M: Clone + 'a> Check<'a, M> {
     }
 }
 
+/// A checkbox's box on its own, `ticked` or not, for a part that is the control: a list's row.
+pub(crate) fn box_alone<'a, M: Clone + 'a>(look: &Look, ticked: bool, enabled: bool) -> Element<'a, M> {
+    let recipe = |r: &tokens::Recipe| color::recipe(&look.colors, look.mode, r);
+    let side = f32::from(Size::Check.px());
+    let tick: Element<'a, M> = if ticked {
+        centre(look.scale, inked(look, Icon::Check, IconSize::S16))
+    } else {
+        widget::Space::new().into()
+    };
+    let mark = Mark::Tick(if ticked { Tick::Full } else { Tick::Empty });
+    let content = widget::container(tick).width(side).height(side);
+    control(
+        look,
+        content,
+        mark.corner(),
+        Ink::steady(recipe(&tokens::ON_PRIMARY_FILL)),
+    )
+    .face(Shape::new(look, mark))
+    .checked(ticked)
+    .off_ink(Ink::steady(Color::TRANSPARENT))
+    .enabled(enabled)
+    .into()
+}
+
 /// The box or the disc at the control's start, with a checkbox's dash or a radio's dot.
 struct Shape {
     look: Look,
