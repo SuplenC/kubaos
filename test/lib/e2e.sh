@@ -1829,6 +1829,7 @@ shell_back() {
 # was locked; `qs kill` stops it for good.
 c_shell_supervisor() {
   local pid now rc bad=0
+  as_user bash "$REPO/test/dot-session-test" "$REPO" || { echo "FAIL test/dot-session-test"; bad=1; }
   session_start sway 1280x720 1
   : >"$QS_LOG"
   chown "$USER_NAME:" "$QS_LOG"

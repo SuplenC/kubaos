@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# test/dot-session-test: `scripts/dot-session shell` with `qs` and
+# `systemd-cat` stubbed and a runtime dir of the test's own, so nothing
+# reaches the live session.
+#
+#   test/dot-session-test REPO
+#
+# Prints an ok or FAIL line per test and exits 1 when any fails.
+set -euo pipefail
+
+REPO="${1:?usage: test/dot-session-test REPO}"
+SCRATCH="$(mktemp -d)"
+trap 'rm -rf "$SCRATCH"' EXIT
+
+mkdir -p "$SCRATCH/stubs" "$SCRATCH/run"
+
+# Dies the first time, as a restart kills it, and exits as `qs kill` does the second.
+cat >"$SCRATCH/stubs/qs" <<STUB
+#!/usr/bin/env bash
+echo run >>"$SCRATCH/runs"
+sleep 0.3
+[[ \$(wc -l <"$SCRATCH/runs") == 1 ]] && exit 143
+exit 0
+STUB
+
+# With a command it runs it, as systemd-cat does. Reading a pipe, it dies at once.
+cat >"$SCRATCH/stubs/systemd-cat" <<'STUB'
+#!/usr/bin/env bash
+shift 2
+(($#)) || exit 1
+exec "$@"
+STUB
+chmod +x "$SCRATCH"/stubs/*
+
+# The session's socket, and the journal's.
+python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$SCRATCH/run/wayland-test"
+
+PATH="$SCRATCH/stubs:$PATH" XDG_RUNTIME_DIR="$SCRATCH/run" WAYLAND_DISPLAY=wayland-test \
+  DOT_SESSION_JOURNAL="$SCRATCH/run/wayland-test" \
+  timeout 20 bash "$REPO/scripts/dot-session" shell >/dev/null 2>&1 || true
+
+runs=$(wc -l <"$SCRATCH/runs")
+if ((runs != 2)); then
+  echo "FAIL a shell that dies comes back though the log stream broke: it ran $runs time(s), not 2"
+  exit 1
+fi
+echo "ok   a shell that dies comes back though the log stream broke"
