@@ -104,7 +104,7 @@ export function select(options: SelectOptions): HTMLElement {
 
   const inline = options.look === "inline";
   const iconOf = (index: number): string | undefined => options.icons?.[index] ?? options.icon;
-  const hasIcon = Boolean(options.icons ?? options.icon);
+  const hasIcon = Boolean(options.icons?.length || options.icon);
 
   const surface = inline ? document.createElement("span") : glassRising(document.createElement("span"));
   surface.classList.add(...(inline ? ["k-select-inline"] : ["k-select", "k-sunken"]), "k-control");
