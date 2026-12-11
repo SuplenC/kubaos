@@ -41,7 +41,7 @@ mod media;
 pub mod menus;
 mod meters;
 mod notes;
-mod page_scroll;
+pub mod page_scroll;
 mod progress;
 mod prompts;
 mod rolling_numbers;
