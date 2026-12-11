@@ -25,7 +25,6 @@ use super::keycap;
 use crate::look::Look;
 use crate::probe;
 use crate::probe::Fixed;
-use crate::scale::Scale;
 use crate::snap::whole;
 use crate::text::text;
 use crate::tokens;
@@ -60,15 +59,7 @@ pub(crate) fn keyed<'a, M: 'a>(look: &Look, words: &str, style: Type, color: Col
             },
         })
         .collect();
-    probe::component(
-        "Sentence",
-        ["", "", ""],
-        Fixed::HOLDS,
-        Element::new(Runs {
-            runs,
-            scale: look.scale,
-        }),
-    )
+    probe::component("Sentence", ["", "", ""], Fixed::HOLDS, Element::new(Runs { runs }))
 }
 
 /// How tall a line of runs is.
@@ -127,7 +118,6 @@ struct Run<'a, M> {
 /// Runs one after another, on as many lines as they need, across all the room there is.
 struct Runs<'a, M> {
     runs: Vec<Run<'a, M>>,
-    scale: Scale,
 }
 
 impl<M> Widget<M, Theme, Renderer> for Runs<'_, M> {
