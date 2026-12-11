@@ -156,22 +156,12 @@ Item {
             tile: true
             title: model.title ?? ""
             subtitle: row.spelling
-            // The check's room, kept for the + so a long name ends before it.
-            checkable: true
+            // What Enter or a click does to the focused match.
+            adds: true
             selected: ListView.isCurrentItem
             onActivated: {
                 ListView.view.currentIndex = row.index;
                 view.add(row.spelling);
-            }
-
-            // What Enter or a click does to the focused match, where a row's check would be.
-            K.Icon {
-                x: row.width - K.Tokens.space.s12 - width
-                y: K.Look.snap((row.height - height) / 2, dpr)
-                visible: row.selected
-                name: "add"
-                size: K.Tokens.type.body_strong.icon
-                color: row.main
             }
         }
     }

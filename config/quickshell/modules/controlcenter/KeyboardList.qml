@@ -4,8 +4,7 @@ import Quickshell.Io
 import KubaOS.Components as K
 import qs.services
 
-// The keyboard layouts in one well: the rows, the default first and wearing a filled star, and a
-// toolbar at the well's foot with the Mac accents chip, ↑ ↓ to move the focused row, + to add a
+// The keyboard layouts in one well: the rows, the default first, and a toolbar at the well's foot with the Mac accents chip, ↑ ↓ to move the focused row, + to add a
 // layout and × to remove one. + swaps the rows for the add view (KeyboardAddView.qml) in the same
 // well. Every change runs `kubaos keyboard`, the one writer of the layouts, which reloads
 // Hyprland; services/Keyboard.qml sees the reload and this list reads them again.
@@ -358,16 +357,16 @@ Item {
 
                     width: ListView.view.width
                     z: row.dragged ? 1 : 0
-                    icon: row.index === 0 ? "star_filled" : "keyboard"
+                    icon: "keyboard"
                     tile: true
-                    accent: row.index === 0
+                    accent: row.checked
                     title: root.nameOf(row.modelData)
                     subtitle: row.modelData
                     checkable: true
                     checked: root.typing !== "" ? root.typing === row.modelData : Keyboard.active === row.index
                     selected: row.dragged || (ListView.isCurrentItem && ListView.view.highlightShown)
-                    // Lifted: the row it passes over shows through, as the place it leaves.
-                    opacity: row.dragged ? K.Tokens.opacity.subdued : 1
+                    // The row it passes over shows through, as the place it leaves.
+                    lifted: row.dragged
                     Accessible.name: row.index === 0 ? `${row.title}, the default` : row.title
                     onActivated: {
                         ListView.view.currentIndex = row.index;
@@ -383,6 +382,7 @@ Item {
                     // Over the row, so its handler sees a press before the row's own click does,
                     // and takes it over once the pointer passes the drag threshold.
                     Item {
+                        parent: row
                         anchors.fill: parent
 
                         DragHandler {
@@ -430,23 +430,13 @@ Item {
                     }
                 }
 
-                // Where the dragged row lands: a thin line in the gap above the row it goes
-                // before, or below the one it goes after, inset as the rows' words are.
-                Rectangle {
-                    readonly property real pitch: K.Tokens.size.row_two_line + list.spacing
-                    readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
-
+                // Where the dragged row lands: above the row it goes before, or below the one it
+                // goes after.
+                K.ListDropLine {
                     parent: list.contentItem
                     visible: root.dragFrom >= 0 && root.dropAt !== root.dragFrom
-                    x: K.Tokens.space.s12
-                    width: list.width - K.Tokens.space.s12 * 2
-                    height: K.Look.thin(dpr)
-                    radius: K.Tokens.radius.full
-                    color: K.Tokens.color.primary
-                    y: {
-                        const gap = root.dropAt < root.dragFrom ? root.dropAt * pitch - list.spacing : root.dropAt * pitch + K.Tokens.size.row_two_line;
-                        return K.Look.snap(gap + (list.spacing - height) / 2, dpr);
-                    }
+                    row: list.itemAtIndex(root.dropAt)
+                    below: root.dropAt > root.dragFrom
                 }
             }
 

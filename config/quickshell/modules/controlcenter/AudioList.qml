@@ -69,9 +69,6 @@ K.ScrollingList {
                     return entry.output ? qsTr("Default output") : qsTr("Default input");
                 return entry.output ? qsTr("%1 · Default output").arg(entry.connection) : qsTr("%1 · Default input").arg(entry.connection);
             }
-            // A label after rows stands 12 clear of them, with the 4 the list puts between rows.
-            readonly property int labelRoom: entry.index > 0 ? K.Tokens.space.s12 : 0
-
             width: ListView.view.width
             sourceComponent: entry.modelData.label === undefined ? deviceRow : sectionLabel
 
@@ -92,16 +89,9 @@ K.ScrollingList {
             Component {
                 id: sectionLabel
 
-                Item {
-                    implicitHeight: entry.labelRoom + K.Tokens.type.label.line
-
-                    K.Text {
-                        x: K.Tokens.space.s12
-                        y: entry.labelRoom
-                        text: entry.modelData.label
-                        style: K.Tokens.type.label
-                        color: K.Tokens.color.on_surface_variant
-                    }
+                K.ListLabel {
+                    text: entry.modelData.label
+                    afterRows: entry.index > 0
                 }
             }
         }
