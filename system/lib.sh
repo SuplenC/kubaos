@@ -994,6 +994,23 @@ install_connectivity_check() {
   fi
 }
 
+# install_network_logging: NetworkManager's detailed log
+# (system/files/NetworkManager/conf.d/50-kubaos-logging.conf), so a switch
+# between links can be explained from the journal afterwards. NetworkManager
+# reads [logging] only when it starts, so a running one gets the same level and
+# domains from the file at once, without restarting it and dropping a link.
+# 20-base.sh runs it, and a migration on machines installed before it.
+install_network_logging() {
+  local src="$FILES_DIR/NetworkManager/conf.d/50-kubaos-logging.conf"
+  local dest=/etc/NetworkManager/conf.d/50-kubaos-logging.conf level domains
+  install_root_file "$src" "$dest" 0644
+  ((!IMAGE_BUILD)) && has_systemd && ! in_container &&
+    systemctl is-active -q NetworkManager.service || return 0
+  level="$(sed -n 's/^level=//p' "$src")"
+  domains="$(sed -n 's/^domains=//p' "$src")"
+  sudo_run nmcli general logging level "$level" domains "$domains"
+}
+
 # file_locked FILE: whether a process holds a lock on FILE, from the kernel's lock table. It is
 # read-only and sees flock and fcntl locks alike; unattended-upgrade takes an fcntl one, which
 # `flock -n` on the file would not notice.
