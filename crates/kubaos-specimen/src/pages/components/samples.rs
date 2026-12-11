@@ -15,12 +15,14 @@ use std::sync::LazyLock;
 use iced::Element;
 use iced::widget;
 use iced::widget::image;
+use kubaos_ui::Look;
 use kubaos_ui::Mode;
 use kubaos_ui::component::button::ButtonSize;
 use kubaos_ui::component::button::Kind;
 use kubaos_ui::component::chip::ChipKind;
 use kubaos_ui::icon::Icon;
 use kubaos_ui::tokens::Size;
+use kubaos_ui::tokens::Space;
 
 use super::chips::chip_words;
 use super::toggles::CHECKBOX_WORDS;
@@ -56,6 +58,26 @@ pub(super) fn words(kind: Kind) -> Words {
     }
 }
 
+/// A column's width, and a panel's body: its width less its padding.
+pub(super) const COLUMN: f32 = Size::Column.px() as f32;
+pub(super) const PANEL: f32 = inset(Size::Panel.px() as f32);
+
+/// All the room the mockups' stage has across.
+pub(super) const WIDE: f32 = 2.0 * COLUMN + Space::S32.px() as f32;
+// design-allow(size): the inside of the mockups' window, a width of their page's own.
+const ROOMY: f32 = 1070.4;
+
+/// The room in the mockups' window, down to a whole device pixel.
+pub(super) fn roomy(look: &Look) -> f32 {
+    let factor = look.scale.factor();
+    (ROOMY * factor).floor() / factor
+}
+
+/// `width` less a card's padding at either side.
+pub(super) const fn inset(width: f32) -> f32 {
+    width - 2.0 * Space::S16.px() as f32
+}
+
 /// How much longer than English a translation runs, as the mockups' stand-in shows it.
 const TRANSLATION: f64 = 1.4;
 
@@ -85,6 +107,13 @@ static TRANSLATIONS: LazyLock<Vec<(&'static str, String)>> = LazyLock::new(|| {
         .chain(super::tooltips::LONG)
         .chain(super::prompts::LONG)
         .chain([super::page_scroll::LONG])
+        .chain([super::tables::LONG, super::logs::LONG])
+        .chain(super::description_lists::LONG)
+        .chain(super::meters::LONG)
+        .chain(super::progress::LONG)
+        .chain(super::progress_panels::LONG)
+        .chain(super::empty_states::LONG)
+        .chain(super::errors::LONG)
         .map(|long| (long, translate(long)))
         .collect()
 });
