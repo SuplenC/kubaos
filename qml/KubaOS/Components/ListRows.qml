@@ -10,6 +10,7 @@ import KubaOS.Components as K
 // `selected: ListView.isCurrentItem && ListView.view.highlightShown`.
 // A list that sets `highlightFollowsCurrentItem: false` scrolls only for the keys: they bring the
 // row they select into view, and a current row the model moves takes the view nowhere.
+// The row the keys reach stops clear of the view's edges by its margins, the well's padding.
 ListView {
     id: root
 
@@ -22,12 +23,19 @@ ListView {
     // Whether the row at an index can be selected; a list with section labels skips them.
     property var selectable: index => true
 
+    // How far clear of the view's foot the row the keys reach stops: a row that carries the gap
+    // after it is that much clearer already.
+    property real clearBelow: bottomMargin
+
     signal activated(int index)
 
     clip: true
     activeFocusOnTab: true
     boundsBehavior: Flickable.StopAtBounds
     spacing: K.Tokens.space.s4
+    preferredHighlightBegin: topMargin
+    preferredHighlightEnd: height - clearBelow
+    highlightRangeMode: highlightFollowsCurrentItem && topMargin > 0 && orientation === ListView.Vertical ? ListView.ApplyRange : ListView.NoHighlightRange
 
     // HAZARD: no `add` transition on opacity; a new row shows at once. A model change that reaches
     // a row mid-fade cancels the view's transition and leaves the opacity where the fade was. While
@@ -115,10 +123,18 @@ ListView {
         return true;
     }
 
-    // The selected row into view, where the view doesn't follow it by itself.
+    // The selected row into view, clear of its edges, where the view doesn't follow it by itself.
     function reveal(): void {
-        if (!highlightFollowsCurrentItem && currentIndex >= 0)
-            positionViewAtIndex(currentIndex, ListView.Contain);
+        if (highlightFollowsCurrentItem || currentIndex < 0)
+            return;
+        // The view makes a row that is out of sight only once it is scrolled to.
+        positionViewAtIndex(currentIndex, ListView.Contain);
+        if (!currentItem || orientation !== ListView.Vertical)
+            return;
+        const first = currentItem.y - topMargin;
+        const last = currentItem.y + currentItem.height + clearBelow - height;
+        const end = originY + contentHeight + bottomMargin - height;
+        contentY = Math.max(originY - topMargin, Math.min(end, first, Math.max(contentY, last)));
     }
 
     Keys.onPressed: event => event.accepted = handleKey(event)
