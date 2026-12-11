@@ -31,6 +31,7 @@ use iced::Border;
 use iced::ContentFit;
 use iced::Element;
 use iced::Length;
+use iced::Padding;
 use iced::Shadow;
 use iced::Theme;
 use iced::widget;
@@ -65,6 +66,7 @@ use crate::look::nested;
 use crate::look::radius;
 use crate::probe;
 use crate::probe::Fixed;
+use crate::scale::Scale;
 use crate::snap::middle;
 use crate::snap::snap;
 use crate::text::line;
@@ -91,6 +93,13 @@ const ITEM_RADIUS: Corner = nested(SURFACE.corner(), MENU_INSET);
 pub(crate) const ITEM_INSET: Space = Space::S8;
 /// The most lines an item's description wraps to.
 const DESCRIPTION_LINES: u16 = 2;
+/// The room over and under a described item's lines, together, so one line of description makes a
+/// two-line row, and two a three-line one.
+const ROUND_LINES: u16 = Size::RowTwoLine.px() - Type::Body.line() - Type::Small.line();
+const _: () = assert!(
+    Size::RowThreeLine.px() == Type::Body.line() + DESCRIPTION_LINES * Type::Small.line() + ROUND_LINES,
+    "a wrapped description's lines fill a three-line row"
+);
 
 /// Words or controls of its own on a popover `width` wide: the shell's glass at the control
 /// radius, 12 inside. Round a menu, [`menu_popover`].
@@ -266,13 +275,42 @@ struct Lit {
     inks: Inks,
 }
 
-/// `content` across an item `tall` high, where a pressable would hold it.
-fn row_of<'a, M: 'a>(content: Element<'a, M>, tall: f32) -> Element<'a, M> {
+/// `content` across an item, where a pressable would hold it.
+fn row_of<'a, M: 'a>(content: Element<'a, M>, frame: Frame) -> Element<'a, M> {
     widget::container(content)
         .width(Length::Fill)
-        .height(tall)
-        .padding(Inset::x(ITEM_INSET).padding())
+        .height(frame.height)
+        .padding(frame.padding)
         .into()
+}
+
+/// An item's height and the room round its content.
+#[derive(Debug, Clone, Copy)]
+struct Frame {
+    height: Length,
+    padding: Padding,
+}
+
+impl Frame {
+    fn of(scale: Scale, described: bool) -> Frame {
+        let padding = Inset::x(ITEM_INSET).padding();
+        if described {
+            let spare = f32::from(ROUND_LINES);
+            // An odd device pixel goes under the lines, as a row centres its children.
+            let over = scale.centre(spare);
+            // As tall as its lines: a two-line row, and a three-line one where the description
+            // wraps.
+            Frame {
+                height: Length::Shrink,
+                padding: padding.top(over).bottom(spare - over),
+            }
+        } else {
+            Frame {
+                height: Length::Fixed(f32::from(Size::ControlSm.px())),
+                padding,
+            }
+        }
+    }
 }
 
 /// One item of a menu reading `label`, built up then drawn with [`MenuItem::view`].
@@ -330,7 +368,7 @@ impl<'a, M: Clone + 'a> MenuItem<'a, M> {
     }
 
     /// A short line under its words, wrapped to at most two and cut after a whole word: the item is
-    /// a two-line row tall.
+    /// a two-line row tall, or a three-line one where it wraps.
     #[must_use]
     pub fn description(self, description: impl Into<String>) -> Self {
         MenuItem {
@@ -461,11 +499,7 @@ impl<'a, M: Clone + 'a> MenuItem<'a, M> {
         let rest = self.inks(look, enabled);
         let shining = self.lit(look);
         let ink = if lit { shining.inks.ink } else { rest.ink };
-        let tall = f32::from(if self.description.is_some() {
-            Size::RowTwoLine.px()
-        } else {
-            Size::ControlSm.px()
-        });
+        let frame = Frame::of(look.scale, self.description.is_some());
         let fixed = if self.description.is_some() {
             Fixed::NONE
         } else {
@@ -485,13 +519,13 @@ impl<'a, M: Clone + 'a> MenuItem<'a, M> {
         let keys = if enabled { KeycapTone::Rest } else { KeycapTone::Dimmed };
         let lit_keys = if self.danger { KeycapTone::Rest } else { KeycapTone::Lit };
         let parts = self.content(look, rest, keys);
-        let copy = enabled.then(|| row_of(self.content(look, shining.inks, lit_keys), tall));
+        let copy = enabled.then(|| row_of(self.content(look, shining.inks, lit_keys), frame));
         let swept = self
             .hold
             .is_some()
-            .then(|| row_of(self.content(look, Inks::all(c.on_error), keys), tall));
+            .then(|| row_of(self.content(look, Inks::all(c.on_error), keys), frame));
         let (item, sweep): (Element<'a, M>, _) = if let Some((reach, start, end)) = self.hold {
-            let item = widget::mouse_area(row_of(parts, tall))
+            let item = widget::mouse_area(row_of(parts, frame))
                 .on_press(start)
                 .on_release(end.clone())
                 .on_exit(end)
@@ -500,8 +534,8 @@ impl<'a, M: Clone + 'a> MenuItem<'a, M> {
         } else {
             let item = widget::button(parts)
                 .width(Length::Fill)
-                .height(tall)
-                .padding(Inset::x(ITEM_INSET).padding())
+                .height(frame.height)
+                .padding(frame.padding)
                 .on_press_maybe(self.on_press)
                 .style(move |_theme: &Theme, _status| widget::button::Style {
                     background: None,
@@ -636,6 +670,9 @@ impl<'a, M: Clone + 'a> MenuItem<'a, M> {
         }
         if self.submenu {
             parts = parts.push(icon(look, Icon::ChevronRight, SYMBOL, ink));
+        }
+        if self.description.is_some() {
+            return parts.into();
         }
         middle(look.scale, parts)
     }

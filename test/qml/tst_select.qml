@@ -68,6 +68,7 @@ TestCase {
         words.dismiss();
         select.y = 0;
         select.options = ["None", "Germany", "Italy", "Poland"];
+        select.descriptions = [];
         select.currentIndex = 3;
         select.enabled = true;
         select.forceActiveFocus();
@@ -230,5 +231,15 @@ TestCase {
         tryVerify(() => start() === words.x);
         mouseClick(row, row.width / 2, row.height / 2);
         compare(inlinePicks.count, 1);
+    }
+
+    function test_a_row_whose_description_wraps_is_a_three_line_row_tall() {
+        select.options = ["LDAC", "AAC"];
+        select.descriptions = ["The best sound; drops out sooner far from the PC", "Very good sound, steady"];
+        select.show();
+        tryCompare(select, "way", 1);
+
+        tryCompare(select.menu.entryItem(0), "height", K.Tokens.size.row_three_line);
+        tryCompare(select.menu.entryItem(1), "height", K.Tokens.size.row_two_line);
     }
 }

@@ -222,3 +222,21 @@ fn an_open_select_takes_no_more_room_than_a_shut_one_and_a_sample_takes_its_list
     // The value row, eight rows of 32 and 4 at either end.
     assert_eq!(height(made().drawn_open(11).view(&look)), 304.0);
 }
+
+#[test]
+#[expect(
+    clippy::float_cmp,
+    reason = "Layout puts boxes on whole device pixels, so the sizes are exact: any difference is the bug."
+)]
+fn a_row_whose_description_wraps_is_a_three_line_row_tall() {
+    let look = Look::new(Mode::Dark, Scale::X1);
+    let codecs = [
+        choice("LDAC").description("The best sound; drops out sooner far from the PC"),
+        choice("AAC").description("Very good sound, steady"),
+    ];
+
+    let sample = select::<Act>(codecs, Some(0)).on_act(|act| act).drawn_open(0);
+
+    // The value row, rows of 72 and 56 and 4 at either end.
+    assert_eq!(height(sample.view(&look)), 176.0);
+}
