@@ -141,29 +141,11 @@ FocusScope {
         }
     }
 
-    Rectangle {
-        // The hairline inside its edge, laid over its fill.
-        readonly property color line: {
-            const c = Tokens.color;
-            if (root.disabled)
-                return K.Look.alpha(c.on_surface, Tokens.opacity.disabled_container);
-            return K.Look.mix(K.Look.sunken(root.locked ? "locked" : "input"), c.error, root.invalid);
-        }
-
+    FieldFace {
         anchors.fill: parent
-        radius: Tokens.radius.control
-        border.width: K.Look.hairline(root.dpr)
-        border.color: K.Look.over(line, color)
-        color: {
-            const c = Tokens.color;
-            if (root.disabled)
-                return K.Look.alpha(c.on_surface, Tokens.opacity.disabled_container);
-            const rest = c.surface_container_high;
-            // A field that is wrong keeps its own fill: the error's line is what shows.
-            const lifted = K.Look.mix(c.surface_container_highest, rest, root.invalid);
-            const rise = root.hovering * Tokens.opacity.hover / Tokens.opacity.press;
-            return K.Look.alpha(K.Look.mix(rest, lifted, Math.max(root.light, rise)), root.locked ? Tokens.opacity.locked : 1);
-        }
+        status: root.status
+        up: Math.max(root.light, root.hovering * Tokens.opacity.hover / Tokens.opacity.press)
+        invalid: root.invalid
     }
 
     Mark {

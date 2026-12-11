@@ -118,4 +118,5 @@ Raised 1.0 Raised.qml
 Glass 1.0 Glass.qml
 internal BoxShadow BoxShadow.qml
 internal CapsuleFace CapsuleFace.qml
+internal FieldFace FieldFace.qml
 internal SmallInitial SmallInitial.qml
