@@ -6,11 +6,14 @@
 backdrop
 badge
 badged-icon
+banner
 bar-audio
 button
 button-bar
+card
 checkbox
 chip
+collapsible
 dialog
 divider
 elevation
@@ -44,6 +47,8 @@ stepper
 switch
 tabs
 text
+tile
+toast
 tooltip
 tray
 workspaces
