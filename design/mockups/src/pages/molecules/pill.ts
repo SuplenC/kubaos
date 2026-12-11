@@ -114,9 +114,9 @@ export default page({
     },
     rows: nonEmpty(ROWS.map(({ name }, index) => ({ name, cell: (state: MatrixState) => cell(index, state) }))),
     looks: {
-      rest: "flat, its content in its ink; a capsule's fill its tone's",
-      hovered: "flat, on the bar's dim rail; a capsule takes the state layer, `opacity.hover`",
-      pressed: "its content dips to `scale.press_dip`; a capsule's state layer at `opacity.press`",
+      rest: "flat, in its ink; a capsule in its tone",
+      hovered: "flat; a capsule takes the state layer, `opacity.hover`",
+      pressed: "dips to `scale.press_dip`; its capsule at `opacity.press`",
     },
   },
   focus: doesntApply("the bar takes no keyboard focus, so a pill never lights its tube."),
