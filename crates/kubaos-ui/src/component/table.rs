@@ -43,12 +43,14 @@ use crate::control::Ink;
 use crate::control::control;
 use crate::focus::Tone;
 use crate::focus::focus_ring;
+use crate::grid::weighted;
 use crate::layout::Inset;
-use crate::layout::split;
 use crate::look::Look;
 use crate::probe;
 use crate::probe::Fixed;
+use crate::scale::Scale;
 use crate::snap::snap;
+use crate::snap::snapped;
 use crate::text::line;
 use crate::text::text;
 use crate::tokens;
@@ -93,13 +95,13 @@ pub fn table<'a, M: 'a>(
     let c = look.colors;
     let weights: Vec<u16> = columns.iter().map(|column| column.weight).collect();
     let titles = columns.iter().map(|column| {
-        cell(
-            look,
-            text(column.title.to_owned(), Type::Label, c.on_surface_variant),
-            column.numeric,
-        )
+        let title = text(column.title.to_owned(), Type::Label, c.on_surface_variant);
+        Cell {
+            content: title,
+            numeric: column.numeric,
+        }
     });
-    let header = widget::container(columns_of(look, &weights, titles))
+    let header = widget::container(columns_of(look, weights, titles))
         .width(Length::Fill)
         .padding(Inset::xy(Space::S12, Space::S4).padding());
     let rows = std::iter::once(header.into()).chain(rows);
@@ -182,15 +184,19 @@ impl<M: Clone> TableRow<M> {
         };
         let weights: Vec<u16> = columns.iter().map(|column| column.weight).collect();
         let cells = self.cells.into_iter().zip(columns).map(|(words, column)| {
-            if column.numeric {
-                cell(look, text(words, Type::MonoLarge, muted), true)
+            let content = if column.numeric {
+                text(words, Type::MonoLarge, muted)
             } else {
                 line(words, Type::Body, main)
+            };
+            Cell {
+                content,
+                numeric: column.numeric,
             }
         });
         let lit = self.focused && self.on_press.is_some();
         let pressed = self.pressed && lit;
-        let content = widget::container(columns_of(look, &weights, cells))
+        let content = widget::container(columns_of(look, weights, cells))
             .width(Length::Fill)
             .height(f32::from(Size::RowCompact.px()))
             .padding(Inset::xy(Space::S12, Space::S4).padding());
@@ -209,39 +215,42 @@ impl<M: Clone> TableRow<M> {
     }
 }
 
-/// `cells` side by side, 12 apart, each its share of `weights` wide. They are part of their row, so
-/// the geometry check is told of no grid.
-fn columns_of<'a, M: 'a>(
-    look: &Look,
-    weights: &[u16],
-    cells: impl IntoIterator<Item = Element<'a, M>>,
-) -> Element<'a, M> {
-    Element::new(split(look, weights, Space::S12).extend(cells))
+/// One cell: what it shows, and whether it is a number, at its column's right edge.
+struct Cell<'a, M> {
+    content: Element<'a, M>,
+    numeric: bool,
 }
 
-/// `content` in its cell: at the right edge when it is a number, its box rounded up to whole device
-/// pixels so its left edge lands on one, else where it starts.
-fn cell<'a, M: 'a>(look: &Look, content: Element<'a, M>, numeric: bool) -> Element<'a, M> {
-    if !numeric {
-        return content;
-    }
-    // As wide as the number whatever its column is: past it, it runs out over its start.
-    Element::new(AtEnd {
-        content: snap(look.scale, content),
+/// `cells` side by side, 12 apart, each its share of `weights` wide. They are part of their row, so
+/// the geometry check is told of their words alone.
+fn columns_of<'a, M: 'a>(
+    look: &Look,
+    weights: Vec<u16>,
+    cells: impl IntoIterator<Item = Cell<'a, M>>,
+) -> Element<'a, M> {
+    let (cells, numeric) = cells.into_iter().map(|cell| (cell.content, cell.numeric)).unzip();
+    Element::new(Split {
+        cells,
+        numeric,
+        weights,
+        scale: look.scale,
     })
 }
 
-struct AtEnd<'a, M> {
-    content: Element<'a, M>,
+struct Split<'a, M> {
+    cells: Vec<Element<'a, M>>,
+    numeric: Vec<bool>,
+    weights: Vec<u16>,
+    scale: Scale,
 }
 
-impl<M> Widget<M, Theme, Renderer> for AtEnd<'_, M> {
+impl<M> Widget<M, Theme, Renderer> for Split<'_, M> {
     fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
+        self.cells.iter().map(Tree::new).collect()
     }
 
     fn diff(&self, tree: &mut Tree) {
-        tree.diff_children(std::slice::from_ref(&self.content));
+        tree.diff_children(&self.cells);
     }
 
     fn size(&self) -> IcedSize<Length> {
@@ -250,21 +259,28 @@ impl<M> Widget<M, Theme, Renderer> for AtEnd<'_, M> {
 
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
         let width = limits.width(Length::Fill).max().width;
-        let content = self.content.as_widget_mut().layout(
-            &mut tree.children[0],
-            renderer,
-            &layout::Limits::new(IcedSize::ZERO, IcedSize::INFINITE),
-        );
-        let size = content.size();
-        let content = content.move_to(Point::new(width - size.width, 0.0));
-        layout::Node::with_children(IcedSize::new(width, size.height), vec![content])
+        let columns = weighted(width, &self.weights, Space::S12, self.scale);
+        let cells = self.cells.iter_mut().zip(&mut tree.children);
+        let nodes: Vec<layout::Node> = cells
+            .zip(&self.numeric)
+            .zip(columns)
+            .map(|(((cell, state), &numeric), column)| {
+                // As wide as the number whatever its column is: past it, it runs out over its start.
+                let room = if numeric { f32::INFINITY } else { column.width };
+                let limits = layout::Limits::new(IcedSize::ZERO, IcedSize::new(room, f32::INFINITY));
+                let node = snapped(self.scale, &cell.as_widget_mut().layout(state, renderer, &limits));
+                let spare = if numeric { column.width - node.size().width } else { 0.0 };
+                node.move_to(Point::new(column.x + spare, 0.0))
+            })
+            .collect();
+        let height = nodes.iter().map(|node| node.size().height).fold(0.0, f32::max);
+        layout::Node::with_children(IcedSize::new(width, height), nodes)
     }
 
     fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
-        if let Some(content) = layout.children().next() {
-            self.content
-                .as_widget_mut()
-                .operate(&mut tree.children[0], content, renderer, operation);
+        let cells = self.cells.iter_mut().zip(&mut tree.children);
+        for ((cell, state), node) in cells.zip(layout.children()) {
+            cell.as_widget_mut().operate(state, node, renderer, operation);
         }
     }
 
@@ -278,10 +294,10 @@ impl<M> Widget<M, Theme, Renderer> for AtEnd<'_, M> {
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        if let Some(content) = layout.children().next() {
-            self.content
-                .as_widget()
-                .draw(&tree.children[0], renderer, theme, style, content, cursor, viewport);
+        let cells = self.cells.iter().zip(&tree.children);
+        for ((cell, state), node) in cells.zip(layout.children()) {
+            cell.as_widget()
+                .draw(state, renderer, theme, style, node, cursor, viewport);
         }
     }
 }
