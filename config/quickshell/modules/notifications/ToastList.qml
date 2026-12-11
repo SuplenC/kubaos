@@ -4,7 +4,7 @@ import KubaOS.Components as K
 import "feed.js" as Feed
 
 // The cards of a toast stack (`Popups.qml`, `PopupsBelow.qml`), one app's in a group
-// (`CardGroup.qml`). New groups slide in from the right as a panel arrives, gone ones slide out as
+// (`NotificationGroup`). New groups slide in from the right as a panel arrives, gone ones slide out as
 // one leaves, and the rest close up as a list reorders. A group's preview floats past the list's
 // end (`overhang`), which the stack makes room for.
 ListView {
@@ -28,7 +28,7 @@ ListView {
     // The groups opened, by app.
     property var opened: ({})
     // The group whose preview shows, which may reach past the list's end.
-    property CardGroup lifted: null
+    property K.NotificationGroup lifted: null
     readonly property real overhang: list.lifted ? Math.max(0, list.lifted.parent.y + list.lifted.extent - list.contentHeight) : 0
     // How many groups are moving between two states, which the stack's size follows frame by frame.
     property int settling: 0
@@ -142,7 +142,7 @@ ListView {
         height: group.implicitHeight
         z: group.raised ? 1 : 0
 
-        CardGroup {
+        K.NotificationGroup {
             id: group
 
             width: slot.width

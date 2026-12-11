@@ -1,7 +1,6 @@
 import QtQuick
 import QtTest
 import KubaOS.Components as K
-import "../../config/quickshell/modules/notifications"
 
 // A notification card's face: cut-off text unfolds on a click, Enter or Space and folds again on
 // another or Esc, the chevron shows only when there is more to see, and a click never runs an
@@ -19,7 +18,7 @@ TestCase {
 
     readonly property string long: "The nightly backup of the home folder finished, but three folders were skipped because they changed while they were being read; run it again tonight or open the log to see which ones and why."
 
-    CardFace {
+    K.NotificationCard {
         id: card
 
         // design-allow(size): a test's fixture, not a design value.

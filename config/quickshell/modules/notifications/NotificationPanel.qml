@@ -8,7 +8,7 @@ import "feed.js" as Feed
 // control center is, and never beside it (`Panels` opens one panel at a time). A header with the
 // title, a line saying how many are new or why they are silenced, and two quiet buttons: Do not
 // disturb (filled with the accent while on, its hint saying why) and Clear all. Under it the
-// notifications, New then Earlier, several from one app in a group (`CardGroup.qml`), which a
+// notifications, New then Earlier, several from one app in a group (`NotificationGroup`), which a
 // click, Enter or → opens and ← or Esc closes, one card at a time unfolded to its whole text; the
 // keys button floats in the bottom right corner, its tooltip listing the keys, and the list keeps
 // room at its end to scroll clear of it.
@@ -42,7 +42,7 @@ K.Sheet {
     }
 
     // The group of the row the keyboard is on, null on none.
-    function currentGroup(): CardGroup {
+    function currentGroup(): K.NotificationGroup {
         return list.itemAtIndex(list.currentIndex)?.group ?? null;
     }
 
@@ -215,7 +215,7 @@ K.Sheet {
 
         readonly property int reach: K.Tokens.focus.far
         // The group whose preview shows, and its row.
-        property CardGroup lifted: null
+        property K.NotificationGroup lifted: null
         property Item liftedRow: null
 
         x: root.padding - list.reach
@@ -286,7 +286,7 @@ K.Sheet {
             required property var modelData
             required property int index
             readonly property bool label: row.modelData.kind === "label"
-            readonly property CardGroup group: row.label ? null : loader.item
+            readonly property K.NotificationGroup group: row.label ? null : loader.item
 
             // The list places its rows down its whole width; the row's content sits the glow's reach
             // in from either side, at the container padding.
@@ -313,7 +313,7 @@ K.Sheet {
                 width: row.width - list.reach * 2
                 active: !row.label
 
-                sourceComponent: CardGroup {
+                sourceComponent: K.NotificationGroup {
                     id: group
 
                     items: row.modelData.items

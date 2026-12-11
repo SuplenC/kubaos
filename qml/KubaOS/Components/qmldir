@@ -116,7 +116,11 @@ Figure 1.0 Figure.qml
 ProgressPanel 1.0 ProgressPanel.qml
 Raised 1.0 Raised.qml
 Glass 1.0 Glass.qml
+NotificationCard 1.0 NotificationCard.qml
+NotificationGroup 1.0 NotificationGroup.qml
+NotificationPopup 1.0 NotificationPopup.qml
 internal BoxShadow BoxShadow.qml
 internal CapsuleFace CapsuleFace.qml
 internal FieldFace FieldFace.qml
 internal SmallInitial SmallInitial.qml
+internal TimeLeft TimeLeft.qml

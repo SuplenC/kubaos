@@ -59,27 +59,19 @@ TestCase {
 
                 model: hold.shown
 
-                delegate: CardFace {
+                delegate: K.NotificationCard {
                     id: card
 
                     required property var modelData
-                    readonly property alias countdown: countdown
 
                     width: column.width
                     summary: modelData.summary
                     popup: true
-                    remaining: countdown.remaining
-
-                    Countdown {
-                        id: countdown
-
-                        running: true
-                        held: card.pointed || hold.holding
-                        // design-allow(duration): a test's fixture, not a design value.
-                        duration: 400
-                        // The repeater hands its delegates a copy of each entry, so it goes by its summary.
-                        onFinished: hold.notifications = hold.notifications.filter(n => n.summary !== card.modelData.summary)
-                    }
+                    counting: true
+                    held: hold.holding
+                    timeout: 400
+                    // The repeater hands its delegates a copy of each entry, so it goes by its summary.
+                    onTimedOut: hold.notifications = hold.notifications.filter(n => n.summary !== card.modelData.summary)
                 }
             }
         }
@@ -104,7 +96,7 @@ TestCase {
     function times() {
         const out = [];
         for (let i = 0; i < cards.count; i++)
-            out.push(card(i).countdown.remaining);
+            out.push(card(i).remaining);
         return out;
     }
 

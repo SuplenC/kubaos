@@ -6,20 +6,21 @@ import KubaOS.Components as K
 // bell's peek and the popups alike. It has three states:
 //
 // - At rest, a stack: the newest card, the others tucked under it. One narrower edge peeks out
-//   below it for a pair, two for more, each card's shadow cast onto the edge under it. The edges'
-//   room is part of the group's height, so nothing overlaps.
+//   below it for a pair, two for more, each on the ladder's step 1, the lowest casting the stack's
+//   one shadow. A lit card's glow runs round the stack, under its edges. The edges' room is part
+//   of the group's height, so nothing overlaps.
 // - With the pointer resting on it a beat, a preview: up to three cards spread down into whole
-//   cards the list's gap apart, lifted over the list behind, which its owner fades toward the
-//   surface by `recede`; nothing in the list moves. "+N more · click to open" sits under them when there are more. Leaving tucks
+//   cards the list's gap apart, lifted to the ladder's step 2 over the list behind, which its
+//   owner fades toward the surface by `recede`; nothing in the list moves. "+N more · click to open" sits under them when there are more. Leaving tucks
 //   them back. The keyboard never previews.
 // - Opened (`open`, which its owner keeps): every card takes its place under a heading with the
 //   app, the count and Show less, and the group grows, so only what is below it moves. Each card
 //   is then on its own.
 //
 // The cards are the owner's `delegate`, made as they are needed: the newest always, the preview's
-// when it shows, every one while open. A delegate is a `CardFace` with a `required property int
-// index`, showing `items[index]` and standing for `standing[index]`; the group places it and sets
-// its `opens` and `selected`. A single notification is the card alone.
+// when it shows, every one while open. A delegate is a `NotificationCard` with a `required property
+// int index`, showing `items[index]` and standing for `standing[index]`; the group places it and sets
+// its `opens`, `selected` and `lift`. A single notification is the card alone.
 Item {
     id: root
 
@@ -48,6 +49,16 @@ Item {
     readonly property int headingHeight: K.Tokens.size.control_sm
     readonly property real radius: K.Look.nested(K.Tokens.radius.surface, K.Tokens.space.s8)
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
+    readonly property var probe: ({
+            role: "component",
+            name: "NotificationGroup",
+            variant: root.stacked ? "stack" : "single",
+            fixed: {
+                width: false,
+                height: false,
+                holds: true
+            }
+        })
 
     // The pointer on the stack, its newest card or what its preview covers.
     readonly property bool pointed: (root.head?.pointed ?? false) || catcherHover.hovered || guardHover.hovered || headingHover.hovered
@@ -61,6 +72,11 @@ Item {
     // How far the preview has spread (0 -> 1), and how far the group has opened.
     property real fan: root.fanning ? 1 : 0
     property real opening: root.isOpen ? 1 : 0
+    // How much of the stack's depth shows: its edges' rims and shadows, gone as the cards spread or
+    // the group opens, where the cards' own take over.
+    readonly property real tucked: (1 - root.fan) * (1 - root.opening)
+    // With reduce motion each state comes at once and the cards fade in.
+    property real faded: 1
     // The preview is drawn over the list: the owner raises the group above the rows after it.
     readonly property bool raised: root.fan > 0
     // How far the rest of the list sits back behind the preview (0 -> 1): the owner fades every
@@ -155,7 +171,6 @@ Item {
 
     signal openRequested(bool open)
 
-
     // Where card `k` sits once the group has opened, for an owner keeping it in view.
     function cardRect(k: int): rect {
         return Qt.rect(0, root.underHeading + (root.offsets[k] ?? 0), root.width, root.heights[k] ?? 0);
@@ -185,12 +200,17 @@ Item {
         card.width = Qt.binding(() => root.width);
         card.y = Qt.binding(() => root.boxes[index]?.y ?? 0);
         card.z = Qt.binding(() => (root.heights.length - index) * 3 + 1);
-        card.opacity = Qt.binding(() => index === 0 ? 1 : root.reveals[index] ?? 0);
-        card.visible = Qt.binding(() => card.opacity > 0);
+        card.opacity = Qt.binding(() => (index === 0 ? 1 : root.reveals[index] ?? 0) * root.faded);
+        // HAZARD: not by `faded`. The newest hidden for a frame of that fade loses the pointer the
+        // preview is held by.
+        card.visible = Qt.binding(() => index === 0 || (root.reveals[index] ?? 0) > 0);
         card.opens = Qt.binding(() => index === 0 && !root.isOpen);
         card.selected = Qt.binding(() => root.selected && (root.isOpen ? root.current === index : index === 0));
-        if (index === 0)
+        card.lift = Qt.binding(() => root.stacked && index < root.fanCount ? root.fan * (1 - root.opening) : 0);
+        if (index === 0) {
+            card.glow = glow;
             card.expandRequested.connect(() => root.openRequested(true));
+        }
     }
 
     // As many cards as `made`, adding or taking only the ones past what there is.
@@ -199,6 +219,11 @@ Item {
             slots.append({});
         while (slots.count > root.made)
             slots.remove(slots.count - 1);
+    }
+
+    function fadeIn(): void {
+        if (K.Motion.reduced)
+            fade.restart();
     }
 
     // The pointer has left: the preview tucks in, and the next rest previews again.
@@ -224,7 +249,9 @@ Item {
     // the catcher growing under the pointer move the hover between them on the way, and letting go
     // there would tuck the preview the moment it spreads.
     onPointedChanged: settle.restart()
+    onFanningChanged: root.fadeIn()
     onIsOpenChanged: {
+        root.fadeIn();
         if (!root.isOpen && root.pointed)
             root.shut = true;
     }
@@ -269,11 +296,40 @@ Item {
         onTriggered: root.armed = true
     }
 
-    // Each previewed card's own shadow, straight under it on the list, under every card.
+    NumberAnimation {
+        id: fade
+
+        target: root
+        property: "faded"
+        from: 0
+        to: 1
+        duration: K.Tokens.duration.short
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: K.Tokens.easing.standard
+    }
+
+    // The stack's one shadow on what holds it, under every card: step 1's, from its lowest edge, so
+    // no tucked card sinks another under its own.
+    Item {
+        x: root.edges * root.narrower
+        y: root.edges * root.peek
+        z: 0
+        width: root.width - x * 2
+        height: root.headHeight
+        visible: root.edges > 0 && root.tucked > 0
+        opacity: root.tucked * root.faded
+
+        StepShadow {
+            step: 1
+        }
+    }
+
+    // Each previewed card's own shadow, straight under it on the list, under every card: step 1's
+    // rising to step 2's as it spreads, and gone as the group opens.
     Repeater {
         model: root.fan > 0 ? root.fanCount : 0
 
-        delegate: RectangularShadow {
+        delegate: Item {
             required property int index
             readonly property var box: root.boxes[index] ?? root.nowhere
 
@@ -282,18 +338,35 @@ Item {
             z: 1
             width: box.w
             height: box.h
-            radius: root.radius
-            offset.y: K.Tokens.shadow.tucked.y + (K.Tokens.shadow.lifted.y - K.Tokens.shadow.tucked.y) * root.fan
-            blur: K.Tokens.shadow.tucked.blur + (K.Tokens.shadow.lifted.blur - K.Tokens.shadow.tucked.blur) * root.fan
-            color: K.Look.alpha(K.Tokens.color.shadow, K.Tokens.shadow.lifted.opacity * root.fan * (1 - root.opening))
+            opacity: root.fan * (1 - root.opening) * root.faded
+
+            StepShadow {
+                step: 1 + root.fan
+            }
         }
     }
 
-    // The tucked cards' edges. Each card's face fades in over its edge once it has spread.
+    // What the newest card's focus ring is drawn in: at rest under the edges, which its glow would
+    // otherwise wash over; spread or opened, over the other cards.
+    Item {
+        id: glow
+
+        readonly property var box: root.boxes[0] ?? root.nowhere
+
+        y: box.y
+        z: root.raised || root.opening > 0 ? root.heights.length * 3 + 1 : 2
+        width: root.width
+        height: box.h
+    }
+
+    // The tucked cards' edges, a raised part's fill and rim on step 1, each under the card above it
+    // and over the one below. Each card's face fades in over its edge once it has spread.
     Repeater {
         model: Math.max(0, root.heights.length - 1)
 
         delegate: Rectangle {
+            id: edge
+
             required property int index
             readonly property int k: index + 1
             readonly property var box: root.boxes[k] ?? root.nowhere
@@ -304,44 +377,61 @@ Item {
             width: box.w
             height: box.h
             radius: root.radius
-            color: K.Tokens.color.surface_container
+            color: K.Tokens.color[K.Look.lifted("surface_container")]
+            border.width: root.tucked > 0 ? K.Look.hairline(root.dpr) : 0
+            border.color: K.Look.over(K.Look.alpha(K.Look.rim(K.Tokens.color.on_surface), root.tucked), color)
+            opacity: root.faded
             visible: (root.reveals[k] ?? 0) < 1
-        }
-    }
 
-    // Each card's shadow cast onto the edges tucked under it, cut to them. As the cards spread it
-    // eases toward the shadow each casts on the list, and fades as that one takes over.
-    Repeater {
-        model: root.edges
+            // By day, the contact layer of the card above, cast onto what of the edge it leaves
+            // showing and cut to the edge's corners: the two fills are one role by day, and the cast
+            // is what parts them. At night the edge's lifted fill does, and a cast would sink it.
+            Loader {
+                id: cast
 
-        delegate: Item {
-            id: cast
+                y: edge.height - height
+                width: edge.width
+                height: root.radius + root.peek
+                active: K.Tokens.mode === "light" && edge.k <= root.edges && root.tucked > 0
 
-            required property int index
-            readonly property var box: root.boxes[index] ?? root.nowhere
-            readonly property var below: root.boxes.length > index + 1 ? root.boxes.slice(index + 1, root.edges + 1) : [root.nowhere]
-            readonly property real fromX: Math.min(...cast.below.map(b => b.x))
-            readonly property real toX: Math.max(...cast.below.map(b => b.x + b.w))
-            readonly property real fromY: Math.min(...cast.below.map(b => b.y))
-            readonly property real toY: Math.max(...cast.below.map(b => b.y + b.h))
+                sourceComponent: Item {
+                    Item {
+                        id: cut
 
-            x: cast.fromX
-            y: cast.fromY
-            z: (root.heights.length - cast.index) * 3 - 1
-            width: cast.toX - cast.fromX
-            height: cast.toY - cast.fromY
-            clip: true
-            visible: root.fan < 1 && root.opening < 1
+                        anchors.fill: parent
+                        opacity: root.tucked
+                        layer.enabled: true
+                        layer.effect: MultiEffect {
+                            maskEnabled: true
+                            maskSource: shape
+                            maskThresholdMin: 0.5
+                            maskSpreadAtMin: 1
+                        }
 
-            RectangularShadow {
-                x: cast.box.x - cast.x
-                y: cast.box.y - cast.y
-                width: cast.box.w
-                height: cast.box.h
-                radius: root.radius
-                offset.y: K.Tokens.shadow.tucked.y + (K.Tokens.shadow.lifted.y - K.Tokens.shadow.tucked.y) * root.fan
-                blur: K.Tokens.shadow.tucked.blur + (K.Tokens.shadow.lifted.blur - K.Tokens.shadow.tucked.blur) * root.fan
-                color: K.Look.alpha(K.Tokens.color.shadow, K.Tokens.shadow.tucked.opacity * (1 - root.fan) * (1 - root.opening))
+                        // The card above, `peek` higher and `narrower` wider each side.
+                        Item {
+                            x: -root.narrower
+                            y: -root.peek - cast.y
+                            width: edge.width + root.narrower * 2
+                            height: edge.height
+
+                            StepShadow {
+                                step: 1
+                                farOpacity: 0
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        id: shape
+
+                        anchors.fill: parent
+                        bottomLeftRadius: root.radius
+                        bottomRightRadius: root.radius
+                        visible: false
+                        layer.enabled: true
+                    }
+                }
             }
         }
     }
@@ -367,7 +457,7 @@ Item {
         y: root.fanBottom + root.gap
         z: (root.heights.length + 1) * 3
         visible: root.more > 0 && opacity > 0
-        opacity: (root.reveals[root.fanCount - 1] ?? 0) * (1 - root.opening)
+        opacity: (root.reveals[root.fanCount - 1] ?? 0) * (1 - root.opening) * root.faded
         text: `+${root.more} more · click to open`
         style: K.Tokens.type.small
         color: K.Tokens.color.primary
@@ -448,5 +538,19 @@ Item {
             activeFocusOnTab: false
             onActivated: root.openRequested(false)
         }
+    }
+
+    // A step of the ladder's two layers of shadow, cast by the box it is in.
+    component StepShadow: BoxShadow {
+        property real step: 1
+
+        corner: root.radius
+        opaque: true
+        nearY: K.Tokens.elevation.contact.y + step * K.Tokens.elevation.contact.y_step
+        nearBlur: K.Tokens.elevation.contact.blur + step * K.Tokens.elevation.contact.blur_step
+        nearOpacity: K.Tokens.elevation.contact.opacity
+        farY: K.Tokens.elevation.ambient.y + step * K.Tokens.elevation.ambient.y_step
+        farBlur: K.Tokens.elevation.ambient.blur + step * K.Tokens.elevation.ambient.blur_step
+        farOpacity: K.Tokens.elevation.ambient.opacity
     }
 }

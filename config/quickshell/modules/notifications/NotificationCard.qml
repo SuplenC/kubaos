@@ -1,28 +1,22 @@
 import QtQuick
 import Quickshell
 import Quickshell.Services.Notifications
+import KubaOS.Components as K
 import qs.settings
 import qs.services
 import "feed.js" as Feed
 
 // One notification, or the newest of a group standing for the whole of it, the same card in the
-// popups, the bell's peek and the notifications panel: `CardFace` fed from the notification, its
-// buttons wired to it. As a popup it hides itself, and what it stands for, after the timeout
-// (stopped while the pointer is on it; a thin line along the bottom shows the time left), from
-// the whole time again when a newer notification takes it.
-//
-// The card is one step above what holds it, its corners the panel's surface radius 8 in.
-CardFace {
+// popups, the bell's peek and the notifications panel: the library's card fed from the
+// notification, its buttons wired to it. As a popup it hides itself, and what it stands for, after
+// the timeout, from the whole time again when a newer notification takes it.
+K.NotificationCard {
     id: root
 
     // The newest of `items`, which the card shows.
     required property Notification notification
     // The notifications the card stands for, newest first: one, or a group.
     property var items: [root.notification]
-    // Whether something keeps it, as its open menu does: a popup waits while it is held.
-    property bool held: false
-    // expireTimeout is the raw D-Bus value in milliseconds (Quickshell's docs say seconds).
-    readonly property int timeout: notification?.expireTimeout > 0 ? notification.expireTimeout : Settings.notificationTimeout
     readonly property var buttons: Feed.actions(root.notification?.actions ?? [])
     readonly property var arrived: root.notification ? Notifs.arrived(root.notification) : null
 
@@ -40,14 +34,13 @@ CardFace {
         Notifs.run(root.notification, action);
     }
 
-    onNotificationChanged: countdown.restart()
+    onNotificationChanged: root.restart()
 
     function dismiss(): void {
         Notifs.dismissAll(root.items);
     }
 
     appName: root.notification?.appName ?? ""
-    icon: root.critical ? "warning" : "notifications"
     appIcon: {
         const icon = notification?.appIcon ?? "";
         if (icon === "")
@@ -73,7 +66,9 @@ CardFace {
     count: root.items.length
     unread: root.items.some(n => Notifs.isUnread(n))
     critical: root.notification?.urgency === NotificationUrgency.Critical
-    remaining: countdown.remaining
+    counting: root.popup && !root.critical
+    // expireTimeout is the raw D-Bus value in milliseconds (Quickshell's docs say seconds).
+    timeout: root.notification?.expireTimeout > 0 ? root.notification.expireTimeout : Settings.notificationTimeout
     summary: root.notification?.summary ?? ""
     body: root.plain(root.notification?.body ?? "")
     mainAction: root.buttons.label
@@ -86,13 +81,5 @@ CardFace {
         if (root.popup)
             Notifs.hidePopup(root.notification);
     }
-
-    Countdown {
-        id: countdown
-
-        running: root.popup && !root.critical
-        held: root.pointed || root.held
-        duration: root.timeout
-        onFinished: Notifs.hidePopups(root.items)
-    }
+    onTimedOut: Notifs.hidePopups(root.items)
 }
