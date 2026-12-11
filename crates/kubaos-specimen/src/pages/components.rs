@@ -51,6 +51,7 @@ mod prompts;
 mod rings;
 mod rolling_numbers;
 mod samples;
+pub mod scrolling_lists;
 mod selects;
 mod sheets;
 mod shortcuts;
@@ -98,6 +99,7 @@ const SECTIONS: &[Section] = &[
     badges::SECTION,
     skeletons::SECTION,
     lists::SECTION,
+    scrolling_lists::SECTION,
     page_scroll::SECTION,
     layouts::SECTION,
     chips::SECTION,

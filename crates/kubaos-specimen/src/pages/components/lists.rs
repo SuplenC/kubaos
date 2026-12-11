@@ -1,4 +1,4 @@
-//! The components page's "Lists" section.
+//! The components page's "Lists" section: the samples of the mockups' List page.
 //!
 //! # Owns
 //!
@@ -6,142 +6,396 @@
 //!
 //! # Not here
 //!
-//! - Where the section goes on the page: [`super::SECTIONS`]. The components: `kubaos-ui`.
+//! - Where the section goes on the page: [`super::SECTIONS`]. The components: `kubaos-ui`. The
+//!   wells that scroll, live ones and empty ones: [`super::scrolling_lists`].
 
 use iced::Element;
+use iced::widget;
 use kubaos_ui::Look;
+use kubaos_ui::component::button::Preview;
 use kubaos_ui::component::chip::ChipKind;
-use kubaos_ui::component::list::empty_list;
+use kubaos_ui::component::list::ListRow;
+use kubaos_ui::component::list::dropping;
+use kubaos_ui::component::list::flow_columns;
+use kubaos_ui::component::list::flowing_list;
 use kubaos_ui::component::list::flush_list;
 use kubaos_ui::component::list::list;
+use kubaos_ui::component::list::list_disclosure;
+use kubaos_ui::component::list::list_label;
+use kubaos_ui::component::list::list_note;
 use kubaos_ui::component::list::list_row;
+use kubaos_ui::component::list::loading_row;
 use kubaos_ui::icon::Icon;
+use kubaos_ui::layout::Extent;
 use kubaos_ui::layout::grid;
+use kubaos_ui::layout::stack;
+use kubaos_ui::tokens::Size;
 use kubaos_ui::tokens::Space;
 
 use super::Section;
+use super::samples::translated;
 use crate::specimen::Message;
 
 pub const SECTION: Section = Section {
     title: "Lists",
     lede: Some(
-        "Rows in a well: a surface, 24, with 12 inside, so the rows take 24 − 12 = 12, the control radius. The focus tube lights the well's edge; the row shows where the keyboard is. A flush list lays its rows straight on the surface, its tube at their corner.",
+        "Rows in a well at the content radius, 8 inside, so the rows' corners are concentric in it. The focus tube lights the well's edge; the row the keyboard is on is lit, and a row the pointer put there is quiet. Two-line rows of every kind, one-line ones, the Command menu's, rows still being found, and the parts between them: labels, notes, a drawer's line and where a dragged row lands; then each kind of row lit, pressed, picked and disabled.",
     ),
     view,
 };
 
-fn view<'a>(look: &Look) -> Element<'a, Message> {
-    let rows = |look: &Look| -> Vec<Element<'a, Message>> {
-        vec![
-            list_row("English (US)")
-                .chip(ChipKind::Accent, "Default")
-                .detail("us")
-                .checked(true)
-                .on_press(Message::Sample)
-                .view(look),
-            list_row("Italian")
-                .detail("it")
-                .checked(false)
-                .selected(true)
-                .on_press(Message::Sample)
-                .view(look),
-            list_row("German")
-                .detail("de")
-                .checked(false)
-                .on_press(Message::Sample)
-                .view(look),
-        ]
-    };
-    let two_line = vec![
-        list_row("Home-5G")
-            .subtitle("Secured · strong")
-            .icon(Icon::Wifi)
-            .selected(true)
-            .on_press(Message::Sample)
-            .view(look),
-        list_row("FRITZ!Box 7590 XL Gästenetz OG")
-            .subtitle("Secured · fair")
-            .icon(Icon::Wifi)
-            .on_press(Message::Sample)
-            .view(look),
-        list_row("Samsung SSD 990 PRO")
-            .subtitle("nvme0n1 · 2 TB · Linux")
-            .icon(Icon::HardDrive)
-            .detail("2 TB")
-            .on_press(Message::Sample)
-            .view(look),
-    ];
-    let power = vec![
-        list_row("Reboot")
-            .icon(Icon::RestartAlt)
-            .on_press(Message::Sample)
-            .view(look),
-        list_row("Shut down")
-            .icon(Icon::PowerSettingsNew)
-            .danger()
-            .selected(true)
-            .on_press(Message::Sample)
-            .view(look),
-    ];
-    let tiled = vec![
-        list_row("English (US)")
-            .subtitle("us")
-            .icon(Icon::StarFilled)
-            .tile()
-            .accent()
-            .checked(false)
-            .on_press(Message::Sample)
-            .view(look),
-        list_row("Italian")
-            .subtitle("it")
-            .icon(Icon::Keyboard)
-            .tile()
-            .checked(true)
-            .selected(true)
-            .on_press(Message::Sample)
-            .view(look),
-    ];
-    let radios = vec![
-        list_row("Shinjuku-5G")
-            .subtitle("Connected · 5 GHz")
-            .subtitle_icon(Icon::Lock)
-            .icon(Icon::SignalWifi4Bar)
-            .tile()
-            .accent()
-            .checked(true)
-            .on_press(Message::Sample)
-            .view(look),
-        list_row("Omoide Yokocho")
-            .subtitle("Secured")
-            .subtitle_icon(Icon::Lock)
-            .icon(Icon::NetworkWifi2Bar)
-            .tile()
-            .checked(false)
-            .on_press(Message::Sample)
-            .view(look),
-    ];
-    grid(look, 3, Space::S24)
-        .push(list(look, rows(look), false))
-        .push(list(look, two_line, true))
-        .push(empty_list(look, "Nothing matches. Typo?"))
-        .push(list(look, power, false))
-        .push(list(look, tiled, false))
-        .push(list(look, radios, false))
-        .push(flush_list(look, flush(look), true))
-        .into()
+/// How wide a panel's body is, where a list's well lives.
+pub(super) fn body_width() -> f32 {
+    f32::from(Size::Panel.px()) - 2.0 * f32::from(Space::S16.px())
 }
 
-/// A flush list's rows: counters straight on their sheet.
-fn flush<'a>(look: &Look) -> Vec<Element<'a, Message>> {
+/// The samples' long words, shown translated too.
+pub(super) const LONG: [&str; 2] = [
+    "English (United States, international with dead keys)",
+    "Secured · WPA2 Enterprise · connected automatically",
+];
+
+type Row = ListRow<'static, Message>;
+
+fn act(title: &str) -> Row {
+    list_row(title).on_press(Message::Sample)
+}
+
+/// A keyboard layout: its symbol on a tile.
+fn layout(title: &str, subtitle: &str) -> Row {
+    act(title).subtitle(subtitle).tile(Icon::Keyboard)
+}
+
+fn english() -> Row {
+    layout("English (US)", "us").accent().checked(true)
+}
+
+fn polish() -> Row {
+    layout("Polish", "Programmer").checked(false)
+}
+
+fn japanese() -> Row {
+    layout("Japanese", "Kana").checked(false)
+}
+
+fn hoshi() -> Row {
+    act("Hoshi 5G")
+        .subtitle("Connected · WPA2")
+        .subtitle_icon(Icon::Lock)
+        .icon(Icon::Wifi)
+        .checked(true)
+}
+
+fn kissa() -> Row {
+    act("Kissa")
+        .subtitle("Secured · WPA3")
+        .subtitle_icon(Icon::Lock)
+        .icon(Icon::NetworkWifi3Bar)
+}
+
+fn station() -> Row {
+    act("Station Free Wi-Fi")
+        .subtitle("Open")
+        .icon(Icon::NetworkWifi1Bar)
+        .checked(false)
+}
+
+fn networks() -> [Row; 3] {
+    [hoshi(), kissa().checked(false), station()]
+}
+
+fn samsung() -> Row {
+    disk("Samsung 990 Pro")
+}
+
+fn disk(title: &str) -> Row {
+    act(title)
+        .subtitle("2 TB · NVMe")
+        .icon(Icon::HardDrive)
+        .chip(ChipKind::Accent, "Default")
+        .detail("nvme0n1")
+}
+
+fn bluetooth() -> Row {
+    act("Bluetooth").subtitle("2 connected").icon(Icon::Bluetooth)
+}
+
+fn plain(title: &str) -> Row {
+    act(title).icon(Icon::Keyboard).checked(false)
+}
+
+/// The Command menu's Result: tall, tiled and tight, its key at its end.
+fn result(title: &str, glyph: Icon) -> Row {
+    act(title).tile(glyph).tall().clear().tight()
+}
+
+fn firefox() -> Row {
+    result("Firefox", Icon::Public)
+        .subtitle("Web browser")
+        .matched(std::iter::once(0..3))
+        .keys("Enter")
+}
+
+fn files() -> Row {
+    result("Files", Icon::Folder)
+        .subtitle("Browse the disk")
+        .matched([0..1, 2..3])
+        .keys("Enter")
+}
+
+fn stutter() -> Row {
+    result("Focus stutter: off", Icon::Bolt)
+        .matched(std::iter::once(0..1))
+        .keys("Enter")
+}
+
+fn shut_down() -> Row {
+    act("Shut down").icon(Icon::PowerSettingsNew).danger()
+}
+
+/// A device that sends no name.
+fn unnamed(title: &str) -> Row {
+    act(title).subtitle("Not paired").tile(Icon::Bluetooth).checked(false)
+}
+
+/// `held` as wide as a panel's body.
+pub(super) fn body<'a>(held: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
+    widget::container(held).width(body_width()).into()
+}
+
+fn views(look: &Look, rows: impl IntoIterator<Item = Row>) -> Vec<Element<'static, Message>> {
+    rows.into_iter().map(|row| row.view(look)).collect()
+}
+
+/// `rows` in a well as wide as a panel's body.
+fn well(look: &Look, rows: impl IntoIterator<Item = Row>) -> Element<'static, Message> {
+    holding(look, views(look, rows), false)
+}
+
+fn holding<'a>(look: &Look, held: Vec<Element<'a, Message>>, focused: bool) -> Element<'a, Message> {
+    body(list(look, held, focused))
+}
+
+/// Known and Nearby under their labels, the saved network forgettable, Nearby empty.
+fn sections(look: &Look, saved: Row) -> Vec<Element<'static, Message>> {
     vec![
-        list_row("Coffee")
-            .detail("3")
-            .selected(true)
-            .on_press(Message::Sample)
-            .view(look),
-        list_row("Glasses of water")
-            .detail("128")
-            .on_press(Message::Sample)
-            .view(look),
+        list_label(look, "Known", false),
+        hoshi().view(look),
+        saved.view(look),
+        list_label(look, "Nearby", true),
+        list_note(look, "No other networks in range", false),
     ]
+}
+
+fn drawer_line(look: &Look, open: bool) -> Element<'static, Message> {
+    list_disclosure("2 unnamed devices", open)
+        .on_toggle(Message::Sample)
+        .view(look)
+}
+
+/// The kinds of well, as the List page's variants show them.
+fn kinds(look: &Look) -> Vec<Element<'static, Message>> {
+    let pages = [
+        act("Wi-Fi").subtitle("Hoshi 5G").icon(Icon::Wifi).opens(),
+        bluetooth().opens(),
+        act("Displays").subtitle("2 screens").icon(Icon::DesktopWindows).opens(),
+    ];
+    let power = [
+        act("Lock").icon(Icon::Lock).keys("Super+L"),
+        act("Sleep").icon(Icon::Bedtime),
+        act("Restart").icon(Icon::RestartAlt),
+        shut_down(),
+    ];
+    vec![
+        holding(
+            look,
+            views(
+                look,
+                [
+                    english().selected(true),
+                    polish(),
+                    japanese(),
+                    layout("German", "No dead keys").checked(false).disabled(true),
+                ],
+            ),
+            true,
+        ),
+        well(look, networks()),
+        well(look, pages),
+        well(look, power),
+        well(
+            look,
+            [
+                bluetooth().toggle(true),
+                act("Do not disturb").icon(Icon::NotificationsOff).toggle(false),
+            ],
+        ),
+        well(
+            look,
+            [
+                samsung(),
+                act("WD Blue")
+                    .subtitle("500 GB · SATA")
+                    .icon(Icon::HardDrive)
+                    .chip(ChipKind::Neutral, "Too small")
+                    .detail("sda"),
+            ],
+        ),
+        well(look, [firefox().selected(true), files(), stutter()]),
+        holding(
+            look,
+            [0.6, 0.45, 0.75]
+                .map(|share| loading_row(look, share))
+                .into_iter()
+                .collect(),
+            false,
+        ),
+    ]
+}
+
+/// The wells with parts between their rows.
+fn parted(look: &Look) -> Vec<Element<'static, Message>> {
+    let mut drawn = sections(look, kissa().forget(Message::Sample));
+    drawn.push(drawer_line(look, false));
+    vec![
+        holding(look, sections(look, kissa().forget(Message::Sample)), false),
+        holding(
+            look,
+            vec![
+                list_label(look, "Nearby", false),
+                list_note(look, "Discovery failed: the adapter is busy", true),
+            ],
+            false,
+        ),
+        holding(look, vec![station().view(look), drawer_line(look, false)], false),
+        holding(
+            look,
+            vec![
+                drawer_line(look, true),
+                unnamed("4C:2F:9A:01:BE:77").view(look),
+                unnamed("D8:3A:DD:5E:10:C2").view(look),
+            ],
+            false,
+        ),
+        holding(
+            look,
+            sections(look, kissa().forget(Message::Sample).selected(true)),
+            true,
+        ),
+        holding(
+            look,
+            vec![
+                dropping(look, english().view(look)),
+                polish().lifted(true).view(look),
+                japanese().view(look),
+            ],
+            false,
+        ),
+        holding(
+            look,
+            views(
+                look,
+                [
+                    layout("Polish", "pl").adds().selected(true),
+                    layout("Polish (legacy)", "pl(legacy)").adds(),
+                ],
+            ),
+            true,
+        ),
+        holding(look, drawn, false),
+    ]
+}
+
+/// Wells of one row or two, and their words, long and translated.
+fn few(look: &Look) -> Vec<Element<'static, Message>> {
+    let [title, subtitle] = LONG;
+    let mut wells = vec![
+        well(look, [kissa().checked(false)]),
+        well(look, [stutter()]),
+        well(look, [kissa().checked(false), station()]),
+        well(look, [firefox(), files()]),
+        well(look, [hoshi()]),
+        well(look, [samsung().checked(false)]),
+        well(
+            look,
+            [result("Obscure tool", Icon::DeployedCode).subtitle("No icon of its own")],
+        ),
+        well(look, [act("English (US)").checked(true), act("Polish").checked(false)]),
+        holding(look, vec![loading_row(look, 0.6)], false),
+    ];
+    wells.extend(["Polish", title, translated(title)].map(|words| well(look, [plain(words), plain("Polish")])));
+    wells.extend(["WPA2", subtitle, translated(subtitle)].map(|words| {
+        let network = act("Hoshi 5G")
+            .subtitle(words)
+            .subtitle_icon(Icon::Lock)
+            .icon(Icon::Wifi);
+        well(look, [network])
+    }));
+    wells.extend(["Polish", title, translated(title)].map(|words| well(look, [disk(words)])));
+    wells
+}
+
+/// Each kind of row at rest, lit, lit with the signs off, pressed, picked and disabled.
+fn states(look: &Look) -> Vec<Element<'static, Message>> {
+    let rows: [fn() -> Row; 6] = [
+        || plain("Polish"),
+        || bluetooth().opens(),
+        firefox,
+        || samsung().checked(false),
+        || bluetooth().toggle(true),
+        shut_down,
+    ];
+    let mut wells = Vec::new();
+    for (index, row) in rows.into_iter().enumerate() {
+        let lit = || row().selected(true);
+        wells.push(well(look, [row()]));
+        wells.push(holding(look, views(look, [lit()]), true));
+        let off = look.with_signs_off(true);
+        wells.push(holding(&off, views(&off, [lit()]), true));
+        wells.push(holding(look, views(look, [lit().preview(Preview::Pressed)]), true));
+        // Only the kinds that tick are picked.
+        wells.push(match index {
+            0 | 3 => well(look, [row().checked(true)]),
+            _ => well(look, [row()]),
+        });
+        wells.push(well(look, [row().disabled(true)]));
+    }
+    wells
+}
+
+fn view<'a>(look: &Look) -> Element<'a, Message> {
+    let column = f32::from(Size::Column.px());
+    let apps = ["Firefox", "Signal", "Spotify", "Steam", "Krita", "Zed"];
+    let apps = apps.iter().enumerate().map(|(index, name)| {
+        act(name)
+            .subtitle("One line about it")
+            .tile(Icon::CheckCircle)
+            .checked(index % 2 == 0)
+            .view(look)
+    });
+    let flowing = flowing_list(look, flow_columns(column), apps, false);
+    let alone = views(look, networks());
+    let counters = [
+        act("Coffee").detail("3").selected(true),
+        act("Glasses of water").detail("128"),
+    ];
+    stack(look, Space::S24)
+        .width(Extent::Fill)
+        .push(grid(look, 3, Space::S24).extend(kinds(look)).extend(parted(look)))
+        .push(
+            grid(look, 2, Space::S24)
+                .push(widget::container(flowing).width(column))
+                .push(
+                    stack(look, Space::S24)
+                        .push(body(flush_list(look, views(look, counters), true)))
+                        .extend(alone.into_iter().map(|row| {
+                            widget::container(row)
+                                .width(body_width() - 2.0 * f32::from(Space::S8.px()))
+                                .into()
+                        })),
+                ),
+        )
+        .push(grid(look, 3, Space::S24).extend(few(look)))
+        .push(grid(look, 3, Space::S24).extend(states(look)))
+        .into()
 }
