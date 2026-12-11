@@ -1,6 +1,6 @@
 // The LiveList page, with LiveRow: `docs/design/components/list.md`. A list a scan updates while it
 // shows, which never jumps: rows kept by their key arrive, leave and glide to their places, and the
-// row under the pointer or the keyboard stays where it is on screen.
+// row under the pointer stays where it is on screen.
 
 import { button } from "../../lib/button.ts";
 import type { Words } from "../../lib/content.ts";
@@ -51,7 +51,7 @@ function scanning(): HTMLElement {
   const say = (words: string) => {
     status.textContent = words;
   };
-  live.onWaiting = (waiting) => say(waiting ? "An update waits until you let go." : "");
+  live.onWaiting = (waiting) => say(waiting ? "An update waits until the pointer leaves." : "");
   const set = (next: LiveRowSpec[]) => {
     rows = next;
     live.update(rows);
@@ -167,7 +167,9 @@ function heldSample(): HTMLElement {
   const pane = box.querySelector<HTMLElement>(".k-list-pane")!;
   const column = box.querySelector<HTMLElement>(".k-live-rows")!;
   column.dataset.held = "";
-  box.querySelector(".k-live-row:nth-child(4) > .k-list-row")?.setAttribute("data-current", "");
+  const held = box.querySelector(".k-live-row:nth-child(4) > .k-list-row");
+  held?.setAttribute("data-current", "");
+  held?.setAttribute("data-pointer", "");
   requestAnimationFrame(() => {
     pane.scrollTop = Math.round(column.querySelector<HTMLElement>(".k-live-row:nth-child(3)")!.offsetTop);
   });
@@ -176,7 +178,7 @@ function heldSample(): HTMLElement {
 
 const HOLDS: Move = {
   name: "The held row stays",
-  what: "A row arrives above the held one: the list scrolls by as much, or the update waits for you to let go.",
+  what: "A row arrives above the held one: the list scrolls by as much, or the update waits until the pointer leaves.",
   tracks: [
     { part: "the arriving room", on: "a scrolled list", target: ROOM, property: "--grow", from: 0, to: 1, duration: "medium", curve: "standard_decel" },
     { part: "the arriving row", on: "a scrolled list", target: ROOM, property: "opacity", from: 0, to: 1, duration: "slow", curve: "standard_decel" },
@@ -211,7 +213,7 @@ export default page({
   level: "molecules",
   slug: "live-list",
   title: "LiveList and LiveRow",
-  lede: "A list a scan updates while it shows, which never jumps: rows arrive, leave and glide, and the row looked at stays still.",
+  lede: "A list a scan updates while it shows, which never jumps: rows arrive, leave and glide, and the row under the pointer stays still.",
   code: { rust: "list::live::live_list", qml: "LiveList, LiveRow" },
   stage: {
     live: scanning,
@@ -220,7 +222,7 @@ export default page({
   },
   variants: [
     { name: "A scan's networks", for: "the network you're on first, then by signal", sample: () => still(FOUND, FIVE) },
-    { name: "The keyboard in it", for: "that row held still as the scan goes on", sample: () => cell(FOUND, "lit") },
+    { name: "The keyboard in it", for: "on its row still, wherever the scan takes it", sample: () => cell(FOUND, "lit") },
     { name: "In sections", for: "labels kept by key, as rows are", sample: () => within(WELL_ROOM, liveList(SECTIONS, { height: FIVE }).element) },
   ],
   sizes: [
@@ -240,7 +242,7 @@ export default page({
     rows: nonEmpty(MATRIX.map(({ name, rows }) => ({ name, cell: (state: MatrixState) => cell(rows, state) }))),
     looks: {
       rest: "rows settled, the well unlit",
-      lit: "the well's tube lit, the keyboard's row lit and held",
+      lit: "the well's tube lit, the keyboard's row lit",
     },
   },
   focus: {
@@ -272,7 +274,7 @@ export default page({
   },
   keyboard: {
     keys: [
-      { keys: ["↓", "↑", "j", "k"], does: "next or before; it stays on that network" },
+      { keys: ["↓", "↑", "j", "k"], does: "next or before; it stays on that network as it moves" },
       { keys: ["Page Down", "Page Up", "Home", "End"], does: "as a `List`" },
       { keys: ["Enter"], does: "takes the row; a leaving row takes none" },
     ],

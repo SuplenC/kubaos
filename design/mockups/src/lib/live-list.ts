@@ -6,11 +6,11 @@
 // over `medium` on `standard_decel`. With reduced motion a row arrives in its room and fades in over
 // `short`, leaves by fading over `short` and giving its room back at once, and changes place at once.
 //
-// The row under the pointer, or the one the keyboard is on while the list has it, is held still:
-// an update that would move it plays with the list scrolling by the same amount as the rows above
-// it open or close, so it stays where it is on screen; where the list can't scroll that far (it
-// fits its well, or is at its top), or the row itself would change place, the update waits until
-// the pointer leaves and the keyboard does, then plays.
+// The row under the pointer is held still: an update that would move it plays with the list
+// scrolling by the same amount as the rows above it open or close, so it stays where it is on
+// screen; where the list can't scroll that far (it fits its well, or is at its top), or the row
+// itself would change place, the update waits until the pointer leaves it, then plays. The
+// keyboard holds nothing: it stays on its row, wherever an update takes that.
 
 import { type ListOptions, type ListRowSpec, listLabel, listRow, listRows, scaleOf, scrolled, twoLines, well } from "./list.ts";
 import { length } from "./tokens.ts";
@@ -95,10 +95,9 @@ export function liveList(initial: readonly LiveItem[], options: LiveOptions): Li
 
   const live: LiveList = { element: box, update, onWaiting: () => undefined };
 
-  /** The row held still, if any: under the pointer, else the keyboard's while the list has it. */
+  /** The room held still, if any: the one under the pointer, a row's. */
   function held(): HTMLElement | null {
-    if (!keys.pointed() && !box.matches(":focus")) return null;
-    return keys.current()?.parentElement ?? null;
+    return column.querySelector<HTMLElement>(".k-live-row:not([data-label], [data-leaving]):hover");
   }
 
   function reduced(): boolean {
@@ -122,28 +121,27 @@ export function liveList(initial: readonly LiveItem[], options: LiveOptions): Li
       const height = pane.scrollHeight + total(next) - total(specs);
       const room = pane.scrollTop + shift;
       if (moved || after < 0 || (shift !== 0 && (room < 0 || room > height - pane.clientHeight))) {
-        hold(next);
+        wait(next);
         return;
       }
+      wait(null);
       play(next);
       if (shift !== 0) follow(anchor, pane);
       return;
     }
+    wait(null);
     play(next);
   }
 
-  function hold(next: readonly LiveItem[]): void {
+  /** Keeps `next` waiting for the held row to be let go, or nothing. */
+  function wait(next: readonly LiveItem[] | null): void {
     waiting = next;
-    live.onWaiting(true);
+    live.onWaiting(next !== null);
   }
 
-  /** Plays what waited, once nothing is held. */
+  /** Plays what waited, unless a row the pointer is on now holds it too. */
   function release(): void {
-    if (!waiting || held()) return;
-    const next = waiting;
-    waiting = null;
-    live.onWaiting(false);
-    play(next);
+    if (waiting) update(waiting);
   }
 
   /** Scrolls the list with `anchor` while the rows above it open and close, so it stays still. */
@@ -255,7 +253,7 @@ export function liveList(initial: readonly LiveItem[], options: LiveOptions): Li
     room.addEventListener("transitionend", end);
   }
 
-  box.addEventListener("pointerleave", () => requestAnimationFrame(release));
-  box.addEventListener("blur", () => requestAnimationFrame(release));
+  // The row the pointer moves onto next is under it by the next frame.
+  box.addEventListener("pointerout", () => requestAnimationFrame(release));
   return live;
 }
