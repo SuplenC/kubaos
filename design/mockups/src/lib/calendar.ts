@@ -23,7 +23,7 @@ import { type Pinned, pin, sideways } from "./control.ts";
 import { focusRing } from "./focus.ts";
 import { makeHints, withHint } from "./hint.ts";
 import { iconButton } from "./icon-button.ts";
-import { filling, row } from "./layout.ts";
+import { equalShares, filling, row } from "./layout.ts";
 import { probe, variant } from "./probe.ts";
 import { durationMs, raw } from "./tokens.ts";
 import { text } from "./text.ts";
@@ -227,13 +227,20 @@ export function calendar(options: CalendarOptions): HTMLElement {
   const shortMonth = new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" });
   const dayName = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
 
+  /** Probes `element`, unless the month is caught sliding in, where no library's at rest is. */
+  function settled(element: HTMLElement, role: Parameters<typeof probe>[1]): void {
+    if (!options.from) probe(element, role);
+  }
+
   const head = document.createElement("span");
   head.className = "k-cal-head";
   const prev = iconButton({ icon: "chevron_left", label: "Last month", kind: "Text", size: "Sm" });
   const next = iconButton({ icon: "chevron_right", label: "Next month", kind: "Text", size: "Sm" });
   let title = titlePill("", false);
-  const spacer = filling(document.createElement("span"));
-  const arrows = row(0, "centre", prev, spacer, next);
+  const middle = filling(document.createElement("span"));
+  middle.className = "k-cal-middle";
+  middle.append(title);
+  const arrows = row(0, "centre", prev, middle, next);
   head.append(arrows);
 
   const body = document.createElement("span");
@@ -243,8 +250,11 @@ export function calendar(options: CalendarOptions): HTMLElement {
   grid.setAttribute("role", "grid");
   const names = document.createElement("span");
   names.className = "k-cal-names";
+  settled(grid, { role: "layout", axis: "y", gap: 0, align: "start" });
+  settled(names, { role: "layout", axis: "x", gap: 0, align: "start" });
   const rows = document.createElement("span");
   rows.className = "k-cal-weeks";
+  settled(rows, { role: "layout", axis: "y", gap: 0, align: "start" });
   if (options.from) {
     rows.style.setProperty("--from", String(options.from));
     body.dataset.sliding = "";
@@ -252,6 +262,8 @@ export function calendar(options: CalendarOptions): HTMLElement {
   grid.append(names, rows);
   const year = document.createElement("span");
   year.className = "k-cal-year";
+  settled(year, { role: "grid", columns: 3, gap: 8, align: "start" });
+  equalShares(year, 3, "s8");
   year.setAttribute("role", "grid");
   body.append(grid, year);
   root.append(head, body);
@@ -307,6 +319,7 @@ export function calendar(options: CalendarOptions): HTMLElement {
       });
       const week = document.createElement("span");
       week.className = "k-cal-week";
+      settled(week, { role: "layout", axis: "x", gap: 0, align: "start" });
       week.setAttribute("role", "row");
       week.append(...(numbered ? [box(centred(String(number), "caption", "on_surface_variant"), "k-cal-week-number")] : []), ...cells);
       week.toggleAttribute("data-this-week", options.weekLine === true && days.some((day) => same(day, options.today)));
@@ -342,15 +355,14 @@ export function calendar(options: CalendarOptions): HTMLElement {
     made.addEventListener("click", () => (yearView ? leaveYear(current.month) : openYear()));
     title.replaceWith(made);
     title = made;
-    if (!title.isConnected) arrows.insertBefore(title, spacer);
     prev.setAttribute("aria-label", yearView ? "Last year" : "Last month");
     next.setAttribute("aria-label", yearView ? "Next year" : "Next month");
     requestAnimationFrame(placeTitle);
   }
 
-  /** The title in the middle of the header on a whole device pixel, the odd one after it. */
+  /** The title in the middle between the arrows on a whole device pixel, the odd one after it. */
   function placeTitle(): void {
-    title.style.left = `${Math.floor((head.clientWidth - title.offsetWidth) / 2)}px`;
+    title.style.left = `${Math.floor((middle.clientWidth - title.offsetWidth) / 2)}px`;
   }
 
   function show(): void {
@@ -360,7 +372,7 @@ export function calendar(options: CalendarOptions): HTMLElement {
     grid.inert = yearView;
     year.inert = !yearView;
     drawTitle();
-    probe(root, { role: "component", name: "Calendar", variant: variant(yearView && "year", !numbered && "unnumbered", options.weekLine === true && "week line"), fixed: { width: true, height: true } });
+    settled(root, { role: "component", name: "Calendar", variant: variant(yearView && "year", !numbered && "unnumbered", options.weekLine === true && "week line"), fixed: { width: true, height: true, holds: true } });
   }
 
   /** Slides the new month in from the side it lies on, `by` months from the last. */
