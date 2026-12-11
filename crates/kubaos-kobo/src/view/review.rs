@@ -256,7 +256,7 @@ const INSTALL_WORDS: [&str; 2] = ["Hold to install", KEEP_HOLDING];
 /// (docs/BRAND.md, voice rule 4); going into free space is an info banner.
 fn confirm<'a>(app: &'a App, disk: Option<&'a DiskInfo>, whole: bool, look: &Look) -> El<'a> {
     let c = look.colors;
-    let held = app
+    let progress = app
         .hold
         .map_or(0.0, |s| ((app.now - s).as_secs_f32() / HOLD.as_secs_f32()).min(1.0));
     let disk_name = disk
@@ -332,9 +332,9 @@ fn confirm<'a>(app: &'a App, disk: Option<&'a DiskInfo>, whole: bool, look: &Loo
     banner(tone, glyph, message, sub)
         .actions_row(actions)
         .foot(if tone == BannerTone::Danger {
-            danger_timed_bar(look, held)
+            danger_timed_bar(look, progress)
         } else {
-            timed_bar(look, held)
+            timed_bar(look, progress)
         })
         .view(look)
 }

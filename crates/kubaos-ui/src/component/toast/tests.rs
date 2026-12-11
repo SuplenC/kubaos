@@ -40,7 +40,7 @@ fn the_pointer_holds_a_toast_and_its_stay_starts_again_once_it_leaves() {
     toasts.hold(true, start + FRAME);
     toasts.tick(motion, let_go);
     toasts.hold(false, let_go);
-    toasts.tick(motion, let_go + DEFAULT_STAY - FRAME);
+    toasts.tick(motion, let_go + DEFAULT_STAY.saturating_sub(FRAME));
     assert!(toasts.current.as_ref().is_some_and(|shown| shown.left.is_none()));
 
     toasts.tick(motion, let_go + DEFAULT_STAY);

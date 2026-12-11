@@ -95,6 +95,10 @@ pub enum RailPreview {
 }
 
 /// A collapsible, built up by [`collapsible`]; it becomes an [`Element`].
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Facts a part states apart: its owner's, and the keyboard and a key's press each frame."
+)]
 pub struct Collapsible<'a, M> {
     look: Look,
     title: String,
@@ -416,7 +420,7 @@ impl<M> Widget<M, Theme, Renderer> for UpToHalf<'_, M> {
     }
 
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
-        let half = (limits.max().width + self.beside) / 2.0;
+        let half = f32::midpoint(limits.max().width, self.beside);
         self.content
             .as_widget_mut()
             .layout(tree, renderer, &limits.max_width(half))
