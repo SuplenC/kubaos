@@ -110,9 +110,15 @@ Item {
                 }));
     }
 
-    // `text` in lines no wider than `room`, broken at spaces: each line takes words while they
-    // fit, and a word wider than the room has a line of its own. A paragraph that fits is one
-    // line, measured once: no part of a line is wider than the whole.
+    // `paragraph` cut where a line may end, as iced and the browser break one: after a space, and
+    // after a hyphen between a word and a letter. Qt's regular expressions have no lookbehind.
+    function pieces(paragraph: string): var {
+        return paragraph.replace(/ /g, " \0").replace(/([^\s-]-)(?=[A-Za-z\u00c0-\u024f])/g, "$1\0").split("\0");
+    }
+
+    // `text` in lines no wider than `room`: each line takes words while they fit, and a word wider
+    // than the room has a line of its own. A paragraph that
+    // fits is one line, measured once: no part of a line is wider than the whole.
     function layOut(text: string, room: real, style: QtObject, shaped: bool): var {
         const lines = [];
         for (const paragraph of text.split("\n")) {
@@ -125,12 +131,13 @@ Item {
                 continue;
             }
             let line = "";
-            for (const word of paragraph.split(" ")) {
-                const longer = line === "" ? word : `${line} ${word}`;
-                if (line !== "" && K.Advances.of(style, shaped, longer) > room) {
+            for (const word of root.pieces(paragraph)) {
+                const longer = line + word;
+                if (line !== "" && K.Advances.of(style, shaped, longer.replace(/ $/, "")) > room) {
+                    const full = line.replace(/ $/, "");
                     lines.push({
-                        text: line,
-                        width: K.Advances.of(style, shaped, line)
+                        text: full,
+                        width: K.Advances.of(style, shaped, full)
                     });
                     line = word;
                 } else {
