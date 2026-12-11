@@ -1,7 +1,7 @@
 import QtQuick
 import KubaOS.Components as K
 
-// One of a few cards to pick from, at the surface radius: `kubaos-ui`'s `card::choice_card`. The
+// One of a few cards to pick from, at the content radius: `kubaos-ui`'s `card::choice_card`. The
 // picked one takes the secondary container and an accent hairline; its focus tube is the cold
 // one, since the accent already means picked here. Disabled (`enabled: false`), what it holds is at
 // the disabled opacity and the card is the disabled container, with no hover, press or focus.
@@ -36,7 +36,7 @@ K.Pressable {
 
     Rectangle {
         anchors.fill: parent
-        radius: Tokens.radius.surface
+        radius: Tokens.radius.content
         color: {
             const c = Tokens.color;
             if (!root.enabled)
@@ -73,7 +73,7 @@ K.Pressable {
 
     K.FocusRing {
         shown: root.focused && root.enabled
-        controlRadius: Tokens.radius.surface
+        controlRadius: Tokens.radius.content
         tone: "cold"
     }
 }

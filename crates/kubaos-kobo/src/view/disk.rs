@@ -409,5 +409,5 @@ fn disk_encryption<'a>(app: &'a App, look: &Look) -> El<'a> {
             );
         }
     }
-    card(look, encryption)
+    card(look, encryption).into()
 }

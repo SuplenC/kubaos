@@ -14,6 +14,8 @@ K.Layout {
     property int gap: 0
     // Each row's cells centred down it, on whole device pixels.
     property bool centred: false
+    // Every cell as tall as its row, so cards side by side end together.
+    property bool level: false
 
     readonly property list<int> shares: root.weights.length > 0 ? root.weights : Array(Math.max(root.columns, 1)).fill(1)
 
@@ -67,6 +69,10 @@ K.Layout {
                 height = Math.max(height, kid.height);
             });
             height = snapUp(height);
+            if (root.level) {
+                for (const kid of cells)
+                    kid.height = height;
+            }
             for (const kid of cells)
                 kid.y = y + (root.centred ? K.Look.snap((height - kid.height) / 2, dpr) : 0);
             y += height;
