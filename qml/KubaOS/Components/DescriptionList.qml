@@ -12,8 +12,7 @@ import KubaOS.Components as K
 Item {
     id: root
 
-    // `[{ label, value, sub, action, shown }]`: `sub` optional, `action` a Component or none, and
-    // `shown` its action shown whatever the pointer does, a sample's.
+    // `[{ label, value, sub, action }]`: `sub` optional, `action` a Component or none.
     property var facts: []
     // The widest it may grow, offered by its parent.
     property real room: Infinity
@@ -69,7 +68,7 @@ Item {
                 id: fact
 
                 required property var modelData
-                readonly property bool acts: over.hovered || fact.modelData.shown === true || (action.item?.focused ?? false)
+                readonly property bool acts: over.hovered || (action.item?.focused ?? false)
 
                 width: lines.width
                 implicitHeight: {

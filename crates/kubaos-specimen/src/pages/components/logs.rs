@@ -22,6 +22,7 @@ use kubaos_ui::tokens::Type;
 
 use super::Section;
 use super::samples::COLUMN;
+use super::samples::roomy;
 use super::samples::translated;
 use super::samples::within;
 use crate::specimen::Message;
@@ -29,7 +30,7 @@ use crate::specimen::Message;
 pub const SECTION: Section = Section {
     title: "Logs",
     lede: Some(
-        "The log behind an error or a progress bar: wrapping, one line each, at its newest line and scrolled up; four lines tall at rest, lit, lit with the signs off and with its thumb under the pointer; words long and translated; none, one, and one of each level.",
+        "The log behind an error or a progress bar: wrapping, one line each, at its newest line and scrolled up; four lines tall at rest, lit, lit with the signs off and with its thumb under the pointer; words long and translated; none, one, and one of each level; and across a page.",
     ),
     view,
 };
@@ -104,10 +105,10 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
         first("==> Partitioning"),
         first(LONG),
         first(translated(LONG)),
-        log(look, &headed).into(),
         short(log(look, &[])),
         short(log(look, &INSTALL[..1])),
     ];
+    let wide = within(roomy(look), log(look, &headed));
     let drawn = drawn.into_iter().chain(levels).map(|each| within(COLUMN, each));
-    flow(look, Space::S24, drawn)
+    flow(look, Space::S24, drawn.chain([wide]))
 }
