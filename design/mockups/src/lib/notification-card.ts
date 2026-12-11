@@ -81,12 +81,14 @@ function words(note: Note): HTMLElement {
   if (note.summary !== "") {
     const summary = declare(clamped(note.summary, "body_strong", "on_surface", 2), { variable: true });
     summary.classList.add("k-notif-summary");
+    summary.style.color = "var(--fg)";
     summary.dataset.wrapped = "";
     parts.push(summary);
   }
   if (note.body !== "") {
     const body = declare(clamped(note.body, "body", "on_surface_variant", 2), { variable: true });
     body.classList.add("k-notif-body");
+    body.style.color = "var(--fg-muted)";
     body.dataset.wrapped = "";
     parts.push(body);
   }
@@ -130,6 +132,7 @@ export function card(note: Note, options: CardOptions = {}): HTMLElement {
   if (note.unread && (options.dot ?? !options.popup)) tile.append(badge({ accent: true }));
   const app = declare(clamped(note.app || "Notification", "label"), { variable: true });
   app.classList.add("k-notif-app");
+  app.style.color = "var(--fg)";
   const who = document.createElement("span");
   who.className = "k-notif-who";
   who.append(tile, app);
@@ -137,6 +140,7 @@ export function card(note: Note, options: CardOptions = {}): HTMLElement {
   if (note.when !== "") {
     const when = text(note.when, "small");
     when.classList.add("k-notif-when");
+    when.style.color = "var(--fg-muted)";
     who.append(when);
   }
   const chevron = document.createElement("span");
