@@ -170,7 +170,6 @@ TestCase {
     function test_a_press_elsewhere_closes_it() {
         select.show();
 
-        // design-allow(size): a test's fixture, not a design value.
         mouseClick(suite, 380, 300);
 
         verify(!select.open);
@@ -191,7 +190,6 @@ TestCase {
     }
 
     function test_it_grows_up_where_there_is_no_room_under_it() {
-        // design-allow(size): a test's fixture, not a design value.
         select.y = 440;
 
         select.show();
