@@ -112,7 +112,9 @@ fn card_detail<'a>(s: &'a Setup, c: &'a CardStatus, look: &Look) -> El<'a> {
                 .id("setup-detail")
                 .height(Extent::Fill)
                 .room_above(apart)
-                .room_below(apart),
+                .room_below(apart)
+                .head_fade()
+                .foot_fade(),
         )
         .push(actions(s, c, look))
         .into()

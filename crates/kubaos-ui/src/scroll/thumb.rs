@@ -1,0 +1,112 @@
+//! A page's scroll's thumb: where it is and how it is drawn.
+//!
+//! # Owns
+//!
+//! - [`Thumb`], its colours, and [`Place`], where the content is and so where the thumb is.
+//!
+//! # Not here
+//!
+//! - The pointer on it: [`super::view`].
+
+use iced::Border;
+use iced::Color;
+use iced::Rectangle;
+use iced::Renderer;
+use iced::advanced::Renderer as _;
+use iced::advanced::renderer;
+
+use crate::color;
+use crate::look::Look;
+use crate::look::radius;
+use crate::tokens::Radius;
+use crate::tokens::Size;
+
+/// Where a scroll's content is.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(super) struct Place {
+    /// How far down it is scrolled.
+    pub top: f32,
+    /// How much of it shows.
+    pub shown: f32,
+    /// How tall it is.
+    pub height: f32,
+}
+
+impl Place {
+    /// How far down it can be scrolled.
+    pub(super) fn overflow(self) -> f32 {
+        self.height - self.shown
+    }
+
+    /// Whether any of it is above what shows.
+    pub(super) fn scrolled(self) -> bool {
+        self.top >= 1.0
+    }
+
+    /// Whether any of it is below what shows.
+    pub(super) fn more(self) -> bool {
+        self.overflow() - self.top >= 1.0
+    }
+
+    /// The thumb along `track`, the scroll's box, which it never leaves; none where all of the
+    /// content shows.
+    pub(super) fn thumb(self, track: Rectangle) -> Option<Rectangle> {
+        let overflow = self.overflow();
+        if overflow <= 1.0 {
+            return None;
+        }
+        let width = f32::from(Size::Scrollbar.px());
+        let height = (track.height * self.shown / self.height).round();
+        let top = ((track.height - height) * self.top / overflow).round();
+        Some(Rectangle {
+            x: track.x + track.width - width,
+            y: track.y + top,
+            width,
+            height,
+        })
+    }
+
+    /// How far down the content is once the thumb is dragged `by` from where it stood with the
+    /// content at `from`.
+    pub(super) fn dragged(self, track: Rectangle, from: f32, by: f32) -> f32 {
+        let room = self
+            .thumb(track)
+            .map_or(1.0, |thumb| (track.height - thumb.height).max(1.0));
+        (from + by / room * self.overflow()).clamp(0.0, self.overflow().max(0.0))
+    }
+}
+
+/// A thumb's colours.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Thumb {
+    rest: Color,
+    lit: Color,
+}
+
+impl Thumb {
+    pub(super) fn new(look: &Look) -> Thumb {
+        Thumb {
+            rest: look.colors.outline_variant,
+            lit: look.colors.outline,
+        }
+    }
+
+    /// Draws it at `bounds`, `lit` of the way to its colour under the pointer, over everything the
+    /// scroll drew, cut at `viewport`.
+    pub(super) fn draw(self, renderer: &mut Renderer, bounds: Rectangle, viewport: &Rectangle, lit: f32) {
+        let Some(clip) = bounds.expand(1.0).intersection(viewport) else {
+            return;
+        };
+        renderer.with_layer(clip, |renderer| {
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds,
+                    border: Border::default().rounded(radius(Radius::Full)),
+                    snap: true,
+                    ..renderer::Quad::default()
+                },
+                color::mix(self.rest, self.lit, lit),
+            );
+        });
+    }
+}

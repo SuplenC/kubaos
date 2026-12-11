@@ -226,6 +226,10 @@ impl iced::advanced::widget::Operation for Unit {
         iced::advanced::widget::Operation::<crate::reveal::Found>::container(&mut self.0, id, bounds);
     }
 
+    fn custom(&mut self, id: Option<&iced::widget::Id>, bounds: iced::Rectangle, state: &mut dyn std::any::Any) {
+        iced::advanced::widget::Operation::<crate::reveal::Found>::custom(&mut self.0, id, bounds, state);
+    }
+
     fn scrollable(
         &mut self,
         id: Option<&iced::widget::Id>,

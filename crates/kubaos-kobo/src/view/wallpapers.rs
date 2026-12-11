@@ -100,7 +100,9 @@ pub(super) fn wallpapers<'a>(app: &'a App, look: &Look) -> El<'a> {
                 .id(ids::WALLPAPER_SCROLL)
                 .height(Extent::Fill)
                 .room_above(apart)
-                .room_below(FOOTER_GAP),
+                .room_below(FOOTER_GAP)
+                .head_fade()
+                .foot_fade(),
         )
         .into()
 }

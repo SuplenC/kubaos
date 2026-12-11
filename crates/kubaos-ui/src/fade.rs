@@ -74,14 +74,25 @@ pub struct Edge {
     pub strength: f32,
 }
 
-/// Draws what `draw` draws within `bounds`, a view, its top and its bottom fading to nothing as
-/// `top` and `bottom` say. With neither on, it is drawn straight onto what is there.
-pub fn mask(renderer: &mut Renderer, bounds: Rectangle, top: Edge, bottom: Edge, draw: impl FnOnce(&mut Renderer)) {
+/// Draws what `draw` draws within `bounds`, a view cut at `viewport`, its top and its bottom
+/// fading to nothing as `top` and `bottom` say. With neither on, it is drawn straight onto what is
+/// there.
+pub fn mask(
+    renderer: &mut Renderer,
+    bounds: Rectangle,
+    viewport: &Rectangle,
+    top: Edge,
+    bottom: Edge,
+    draw: impl FnOnce(&mut Renderer),
+) {
     if top.strength <= 0.0 && bottom.strength <= 0.0 {
         draw(renderer);
         return;
     }
-    faded(renderer, bounds, stops(bounds, top, bottom), draw);
+    let Some(shown) = bounds.intersection(viewport) else {
+        return;
+    };
+    faded(renderer, shown, stops(bounds, top, bottom), draw);
 }
 
 /// Where each stop of a mask is down `bounds` and its strength, in the order they come: a view too
