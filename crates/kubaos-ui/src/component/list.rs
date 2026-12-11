@@ -1,12 +1,25 @@
-//! List rows, and the well a list sits in.
+//! Rows in a well.
 //!
-//! The well is a surface (24) with 12 inside, so the rows inside take 24 - 12 = 12, the control
-//! radius: concentric with the well, and the radius of everything clicked. A list taller than its
-//! room scrolls inside the well, its thumb in the well's padding at the right.
+//! The well is a content box: the content radius, `surface_container_low` at `opacity.well`, 8
+//! inside, its rows 4 apart, so a row's corners are concentric inside it at the row radius. Its
+//! hairline and its focus tube lie over what it holds, so a row at its edge never covers them. A
+//! list taller than its room scrolls inside the well, 12 round its rows, its thumb in the well's
+//! padding at the right.
 //!
 //! A flush list ([`flush_list`]) has no well: its rows lie straight on the surface under it, with
 //! no fill, edge or padding of its own, where the surface holds the list alone (a sheet of
 //! counters). The focus tube still lights its edge.
+//!
+//! # Owns
+//!
+//! - The wells: [`list`], [`flush_list`], [`flowing_list`], [`scrolling_list`] and [`empty_list`].
+//! - What they hold: rows ([`list_row`], [`loading_row`]), and the parts between them
+//!   ([`list_label`], [`list_note`], [`list_disclosure`], [`dropping`]).
+//! - A list that a scan updates as it shows, which never jumps: [`live`].
+//!
+//! # Not here
+//!
+//! - Which row the keyboard is on, its keys, and what is scrolled into view: the app's.
 
 use std::fmt;
 
@@ -14,24 +27,16 @@ use iced::Background;
 use iced::Border;
 use iced::Element;
 use iced::Length;
-use iced::Shadow;
-use iced::Theme;
 use iced::widget;
 use iced::widget::container;
 
 use crate::color;
-use crate::component::chip::ChipKind;
-use crate::component::chip::chip;
-use crate::component::icon_tile::TileSize;
-use crate::component::icon_tile::icon_tile;
-use crate::component::layered;
 use crate::focus::Tone;
 use crate::focus::focus_ring;
-use crate::icon::Icon;
-use crate::icon::icon;
+use crate::grid::Grid;
 use crate::layout::Extent;
 use crate::layout::Inset;
-use crate::layout::row;
+use crate::layout::grid;
 use crate::layout::stack;
 use crate::look::Corner;
 use crate::look::Look;
@@ -41,296 +46,47 @@ use crate::probe;
 use crate::probe::Fixed;
 use crate::snap::centre_x;
 use crate::text::line;
-use crate::text::text;
-use crate::tokens;
 use crate::tokens::Opacity;
 use crate::tokens::Radius;
 use crate::tokens::Size;
 use crate::tokens::Space;
 use crate::tokens::Type;
 
+pub mod live;
+mod parts;
+mod room;
+mod row;
+
+pub use self::parts::Disclosure;
+pub use self::parts::dropping;
+pub use self::parts::list_disclosure;
+pub use self::parts::list_label;
+pub use self::parts::list_note;
+pub use self::row::ListRow;
+pub use self::row::list_row;
+pub use self::row::loading_row;
+
 /// The well's corners: it holds content.
-const WELL_RADIUS: Radius = Radius::Surface;
+const WELL_RADIUS: Radius = Radius::Content;
 /// The well's padding.
-const WELL_INSET: Space = Space::S12;
+const WELL_INSET: Space = Space::S8;
+/// The room round the rows of a well that scrolls.
+const SCROLL_INSET: Space = Space::S12;
 /// The gap between rows.
 const ROW_GAP: Space = Space::S4;
+/// The gap between the columns of a flowing list.
+const COLUMN_GAP: Space = Space::S16;
 /// The rows' corners, concentric inside the well; a well and inset that can't be stop the build.
 const ROW_RADIUS: Corner = nested(WELL_RADIUS.corner(), WELL_INSET);
-
-/// How a row's icon is drawn.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Face {
-    /// The symbol alone.
-    Bare,
-    /// On an icon tile.
-    Tile,
-    /// On an icon tile, in the accent.
-    AccentTile,
-}
-
-/// One row of a list, built up then drawn with [`ListRow::view`].
-#[derive(Debug)]
-pub struct ListRow<'a, M> {
-    title: String,
-    subtitle: Option<String>,
-    /// A symbol before the subtitle: a fact about it at a glance (secured, the battery).
-    subtitle_icon: Option<Icon>,
-    detail: Option<String>,
-    icon: Option<Icon>,
-    face: Face,
-    chips: Vec<(ChipKind, String)>,
-    selected: bool,
-    danger: bool,
-    checked: Option<bool>,
-    on_press: Option<M>,
-    _text: std::marker::PhantomData<&'a str>,
-}
-
-/// A row reading `title`. Its lines stay one line each, ending in an ellipsis where they don't fit,
-/// so every row of a kind is as tall as the others.
-pub fn list_row<'a, M>(title: impl Into<String>) -> ListRow<'a, M> {
-    ListRow {
-        title: title.into(),
-        subtitle: None,
-        subtitle_icon: None,
-        detail: None,
-        icon: None,
-        face: Face::Bare,
-        chips: Vec::new(),
-        selected: false,
-        danger: false,
-        checked: None,
-        on_press: None,
-        _text: std::marker::PhantomData,
-    }
-}
-
-impl<'a, M: Clone + 'a> ListRow<'a, M> {
-    /// A second line under the title: the row is two lines tall.
-    #[must_use]
-    pub fn subtitle(self, subtitle: impl Into<String>) -> Self {
-        ListRow {
-            subtitle: Some(subtitle.into()),
-            ..self
-        }
-    }
-
-    /// A symbol before the subtitle, the subtitle's 16, 4 from its words: a fact about it at a
-    /// glance (a lock on a secured network, a device's battery).
-    #[must_use]
-    pub fn subtitle_icon(self, glyph: Icon) -> Self {
-        ListRow {
-            subtitle_icon: Some(glyph),
-            ..self
-        }
-    }
-
-    /// A short fact at the row's end, in mono: a device path, a size, a code.
-    #[must_use]
-    pub fn detail(self, detail: impl Into<String>) -> Self {
-        ListRow {
-            detail: Some(detail.into()),
-            ..self
-        }
-    }
-
-    #[must_use]
-    pub fn icon(self, icon: Icon) -> Self {
-        ListRow {
-            icon: Some(icon),
-            ..self
-        }
-    }
-
-    /// The icon on an icon tile, `Sm` beside one line and `Md` beside two, as the Command menu's
-    /// rows show theirs: a list of things of one kind, where the row's symbol is what tells one
-    /// from the others at a glance (the default keyboard layout's star).
-    #[must_use]
-    pub fn tile(self) -> Self {
-        let face = match self.face {
-            Face::Bare => Face::Tile,
-            kept => kept,
-        };
-        ListRow { face, ..self }
-    }
-
-    /// The icon on a tile, its symbol in the accent: the one row of the list that comes first (the
-    /// default).
-    #[must_use]
-    pub fn accent(self) -> Self {
-        ListRow {
-            face: Face::AccentTile,
-            ..self
-        }
-    }
-
-    /// A chip near the row's end, after the chips before it: a fact about the row that matters at
-    /// a glance (Default, Too small, Done).
-    #[must_use]
-    pub fn chip(mut self, kind: ChipKind, label: impl Into<String>) -> Self {
-        self.chips.push((kind, label.into()));
-        self
-    }
-
-    /// The row the keyboard is on, or the one picked in a list of one.
-    #[must_use]
-    pub fn selected(self, selected: bool) -> Self {
-        ListRow { selected, ..self }
-    }
-
-    /// A row whose action can't be taken back (Shut down): selected, it takes the error colour
-    /// instead of the secondary container.
-    #[must_use]
-    pub fn danger(self) -> Self {
-        ListRow { danger: true, ..self }
-    }
-
-    /// A check mark at the end when picked; the room for it is kept when not, so the rows' ends
-    /// line up.
-    #[must_use]
-    pub fn checked(self, checked: bool) -> Self {
-        ListRow {
-            checked: Some(checked),
-            ..self
-        }
-    }
-
-    #[must_use]
-    pub fn on_press(self, message: M) -> Self {
-        ListRow {
-            on_press: Some(message),
-            ..self
-        }
-    }
-
-    /// `message` when there is one; a row without one takes no press.
-    #[must_use]
-    pub fn on_press_maybe(self, message: Option<M>) -> Self {
-        ListRow {
-            on_press: message,
-            ..self
-        }
-    }
-
-    pub fn view(self, look: &Look) -> Element<'a, M> {
-        let lines = if self.subtitle.is_some() {
-            "two-line"
-        } else {
-            "one-line"
-        };
-        let symbol = match (self.icon, self.face) {
-            (None, _) => "",
-            (Some(_), Face::Bare) => "icon",
-            (Some(_), Face::Tile | Face::AccentTile) => "tile",
-        };
-        let variant = [lines, symbol, ""];
-        let c = look.colors;
-        let (fill_colour, main, muted) = if self.selected && self.danger {
-            (
-                Some(c.error),
-                c.on_error,
-                color::alpha(c.on_error, Opacity::SubduedText.value()),
-            )
-        } else if self.selected {
-            (
-                Some(c.secondary_container),
-                c.on_secondary_container,
-                color::alpha(c.on_secondary_container, Opacity::SubduedText.value()),
-            )
-        } else {
-            (None, c.on_surface, c.on_surface_variant)
-        };
-        let two_line = self.subtitle.is_some();
-        let height = if two_line { Size::RowTwoLine } else { Size::Row };
-        let mut words = stack(look, Space::S4)
-            .width(Extent::Fill)
-            .push(line(self.title, Type::BodyStrong, main));
-        match (self.subtitle, self.subtitle_icon) {
-            (Some(subtitle), Some(glyph)) => {
-                let lead = icon(look, glyph, Type::Small.icon(), muted);
-                let words_after = line(subtitle, Type::Small, muted);
-                words = words.push(
-                    row(look, Space::S4)
-                        .center()
-                        .width(Extent::Fill)
-                        .push(lead)
-                        .push(words_after),
-                );
-            }
-            (Some(subtitle), None) => words = words.push(line(subtitle, Type::Small, muted)),
-            (None, _) => {}
-        }
-        // Each part centred on the row's whole height, on a whole device pixel, so a chip that
-        // makes one row's parts taller moves none of the others: the title sits where every row's
-        // does.
-        let mut content = row(look, Space::S12).center().width(Extent::Fill).height(Extent::Fill);
-        if let Some(glyph) = self.icon
-            && self.face != Face::Bare
-        {
-            let size = if two_line { TileSize::Md } else { TileSize::Sm };
-            let tile = icon_tile(glyph, size);
-            let tile = if self.face == Face::AccentTile {
-                tile.accent()
-            } else {
-                tile
-            };
-            content = content.push(tile.view(look));
-        } else if let Some(glyph) = self.icon {
-            // Beside a title over a subtitle, the icon spans both lines.
-            let size = if two_line {
-                tokens::TWO_LINE_ICON
-            } else {
-                Type::BodyStrong.icon()
-            };
-            content = content.push(icon(look, glyph, size, main));
-        }
-        content = content.push(words);
-        for (kind, label) in self.chips {
-            content = content.push(chip(kind, label).view(look));
-        }
-        if let Some(detail) = self.detail {
-            content = content.push(text(detail, Type::Mono, muted));
-        }
-        if let Some(checked) = self.checked {
-            content = content.push(if checked {
-                Element::from(icon(look, Icon::Check, Type::BodyStrong.icon(), main))
-            } else {
-                widget::Space::new()
-                    .width(f32::from(Type::BodyStrong.icon().px()))
-                    .height(f32::from(Type::BodyStrong.icon().px()))
-                    .into()
-            });
-        }
-        let enabled = self.on_press.is_some();
-        let pressable = widget::button(content)
-            .width(Length::Fill)
-            .height(f32::from(height.px()))
-            .padding(Inset::x(Space::S12).padding())
-            .on_press_maybe(self.on_press)
-            .style(move |_theme: &Theme, _status| widget::button::Style {
-                background: fill_colour.map(Background::Color),
-                text_color: main,
-                border: Border::default().rounded(radius(ROW_RADIUS)),
-                shadow: Shadow::default(),
-                snap: true,
-            });
-        let view = layered(pressable, ROW_RADIUS, c.on_surface, enabled, None);
-        probe::component("ListRow", variant, Fixed::HEIGHT, view)
-    }
-}
 
 /// `rows` in a well, its edge lit as the focus tube while the list has the keyboard. The rows show
 /// which one the keyboard is on themselves.
 pub fn list<'a, M: 'a>(look: &Look, rows: impl IntoIterator<Item = Element<'a, M>>, focused: bool) -> Element<'a, M> {
-    well(
-        look,
-        stack(look, ROW_GAP).extend(rows),
-        Inset::all(WELL_INSET),
-        Extent::Shrink,
-        focused,
-        Well::Drawn,
-    )
+    let well = Well {
+        inset: Inset::all(WELL_INSET),
+        ..Well::new("List", focused)
+    };
+    well.view(look, stack(look, ROW_GAP).extend(rows))
 }
 
 /// `rows` 4 apart straight on the surface, with no well: no fill, edge or padding. The focus tube
@@ -341,30 +97,54 @@ pub fn flush_list<'a, M: 'a>(
     rows: impl IntoIterator<Item = Element<'a, M>>,
     focused: bool,
 ) -> Element<'a, M> {
-    well(
-        look,
-        stack(look, ROW_GAP).extend(rows),
-        Inset::NONE,
-        Extent::Shrink,
-        focused,
-        Well::Flush,
-    )
+    let well = Well {
+        flush: true,
+        ..Well::new("List", focused)
+    };
+    well.view(look, stack(look, ROW_GAP).extend(rows))
 }
 
-/// How a list's well is drawn.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Well {
-    /// Its fill and edge, its rows inside them.
-    Drawn,
-    /// Its fill, its edge over rows that scroll under it.
-    Scrolled,
-    /// Neither: the rows on the surface under it.
-    Flush,
+/// How many columns [`flowing_list`]'s rows flow into in a well `width` wide: as many as it holds,
+/// each two thirds of a text column at least.
+pub fn flow_columns(width: f32) -> u16 {
+    let least = f32::from(Size::Column.px()) * 2.0 / 3.0;
+    let gap = f32::from(COLUMN_GAP.px());
+    let room = width - 2.0 * f32::from(WELL_INSET.px());
+    let mut columns = 1;
+    while f32::from(columns + 1) * (least + gap) <= room + gap {
+        columns += 1;
+    }
+    columns
+}
+
+/// `rows` in a well, `columns` to a line ([`flow_columns`]): a list of things to tick, as first
+/// boot's apps.
+pub fn flowing_list<'a, M: 'a>(
+    look: &Look,
+    columns: u16,
+    rows: impl IntoIterator<Item = Element<'a, M>>,
+    focused: bool,
+) -> Element<'a, M> {
+    if columns <= 1 {
+        return list(look, rows, focused);
+    }
+    let mut rows = rows.into_iter().peekable();
+    let mut lines = Vec::new();
+    while rows.peek().is_some() {
+        let line = rows
+            .by_ref()
+            .take(usize::from(columns))
+            .fold(grid(look, columns, COLUMN_GAP), Grid::push);
+        lines.push(line.into());
+    }
+    list(look, lines, focused)
 }
 
 /// A list whose rows scroll inside its well, built up then drawn with [`ScrollingList::view`].
 pub struct ScrollingList<'a, M> {
     rows: Vec<Element<'a, M>>,
+    /// Whether each row is a live list's room, which holds its own gap.
+    live: bool,
     focused: bool,
     height: Extent,
     id: Option<widget::Id>,
@@ -375,19 +155,22 @@ impl<M> fmt::Debug for ScrollingList<'_, M> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ScrollingList")
             .field("rows", &self.rows.len())
+            .field("live", &self.live)
             .field("focused", &self.focused)
             .field("height", &self.height)
             .finish_non_exhaustive()
     }
 }
 
-/// `rows` in a well as [`list`] has them, scrolled inside it when they are taller than its room.
+/// `rows` in a well as [`list`] has them, scrolled inside it when they are taller than its room:
+/// they run up to the well's edge, 12 clear of it at the first and the last.
 pub fn scrolling_list<'a, M: 'a>(
     rows: impl IntoIterator<Item = Element<'a, M>>,
     focused: bool,
 ) -> ScrollingList<'a, M> {
     ScrollingList {
         rows: rows.into_iter().collect(),
+        live: false,
         focused,
         height: Extent::Fill,
         id: None,
@@ -421,7 +204,14 @@ impl<'a, M: 'a> ScrollingList<'a, M> {
     }
 
     pub fn view(self, look: &Look) -> Element<'a, M> {
-        let rows = stack(look, ROW_GAP).extend(self.rows).padding(Inset::all(WELL_INSET));
+        let rows: Element<'a, M> = if self.live {
+            rooms(self.rows, Inset::all(SCROLL_INSET).bottom(ROW_GAP))
+        } else {
+            stack(look, ROW_GAP)
+                .extend(self.rows)
+                .padding(Inset::all(SCROLL_INSET))
+                .into()
+        };
         let mut scrolled = crate::scroll::flush(look, rows).height(Extent::Fill);
         if let Some(id) = self.id {
             scrolled = scrolled.id(id);
@@ -429,51 +219,99 @@ impl<'a, M: 'a> ScrollingList<'a, M> {
         if let Some(on_scroll) = self.on_scroll {
             scrolled = scrolled.on_scroll(on_scroll);
         }
-        well(look, scrolled, Inset::NONE, self.height, self.focused, Well::Scrolled)
+        let well = Well {
+            height: self.height,
+            scrolls: true,
+            ..Well::new("ScrollingList", self.focused)
+        };
+        well.view(look, scrolled)
     }
 }
 
-/// `content` in the list's well, `inset` inside it and `height` tall, drawn as `drawn` says, its
-/// edge lit as the focus tube while `focused`.
-fn well<'a, M: 'a>(
-    look: &Look,
-    content: impl Into<Element<'a, M>>,
+/// A live list's `rooms`, one under the other, `inset` inside.
+fn rooms<'a, M: 'a>(rooms: Vec<Element<'a, M>>, inset: Inset) -> Element<'a, M> {
+    widget::column(rooms)
+        .width(Length::Fill)
+        .padding(inset.padding())
+        .into()
+}
+
+/// The well with nothing in it: `message`, centred on one line.
+pub fn empty_list<'a, M: 'a>(look: &Look, message: impl Into<String>) -> Element<'a, M> {
+    let words = centre_x(look.scale, line(message, Type::Body, look.colors.on_surface_variant));
+    let well = Well {
+        inset: Inset::all(WELL_INSET),
+        ..Well::new("EmptyList", false)
+    };
+    well.view(look, widget::container(words).padding(Inset::y(Space::S16).padding()))
+}
+
+/// A list's well, round what it holds.
+#[derive(Debug, Clone, Copy)]
+struct Well {
+    /// The component it is.
+    name: &'static str,
     inset: Inset,
     height: Extent,
     focused: bool,
-    drawn: Well,
-) -> Element<'a, M> {
-    let scrolls = drawn == Well::Scrolled;
-    let c = look.colors;
-    let surface = color::alpha(c.surface_container_low, Opacity::Well.value());
-    let edge = look.outline_soft();
-    let hairline = look.hairline();
-    let border = Border {
-        color: edge,
-        width: hairline,
-        radius: radius(WELL_RADIUS).into(),
-    };
-    let rows = widget::container(content)
-        .padding(inset.padding())
-        .width(Length::Fill)
-        .height(height.length())
-        .style(move |_theme| match drawn {
-            Well::Drawn => container::Style {
-                background: Some(Background::Color(surface)),
-                border,
+    /// Its content scrolls under its edge.
+    scrolls: bool,
+    /// No fill or edge: its rows on the surface under it.
+    flush: bool,
+}
+
+impl Well {
+    fn new(name: &'static str, focused: bool) -> Well {
+        Well {
+            name,
+            inset: Inset::NONE,
+            height: Extent::Shrink,
+            focused,
+            scrolls: false,
+            flush: false,
+        }
+    }
+
+    fn view<'a, M: 'a>(self, look: &Look, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
+        let fill = color::alpha(look.colors.surface_container_low, Opacity::Well.value());
+        let border = Border {
+            color: look.outline_soft(),
+            width: look.hairline(),
+            radius: radius(WELL_RADIUS).into(),
+        };
+        let held = widget::container(content)
+            .padding(self.inset.padding())
+            .width(Length::Fill)
+            .height(self.height.length());
+        // A flush list's edge is its rows' edge: the tube takes their corner.
+        let (well, corner): (Element<'a, M>, Corner) = if self.flush {
+            (held.into(), ROW_RADIUS)
+        } else {
+            let held = held.style(move |_theme| container::Style {
+                background: Some(Background::Color(fill)),
+                border: if self.scrolls {
+                    Border::default().rounded(border.radius)
+                } else {
+                    border
+                },
                 ..container::Style::default()
-            },
-            Well::Scrolled => container::Style {
-                background: Some(Background::Color(surface)),
-                border: Border::default().rounded(radius(WELL_RADIUS)),
-                ..container::Style::default()
-            },
-            Well::Flush => container::Style::default(),
-        });
-    let well: Element<'a, M> = if scrolls {
-        // The edge is the well's, over the rows that scroll under it: drawn as the container's
-        // border it would sit under them, since the scroll draws its rows in a layer of its own,
-        // after the container's. A stack draws its upper child in a layer after the lower one's.
+            });
+            let well = if self.scrolls {
+                self.rimmed(held, border)
+            } else {
+                held.into()
+            };
+            (well, WELL_RADIUS.corner())
+        };
+        let view = focus_ring(look, well, corner, self.focused, Tone::Accent);
+        let variant = if self.flush { "Flush" } else { "" };
+        probe::component(self.name, [variant, "", ""], Fixed::NONE, view)
+    }
+
+    /// `held` with its edge over the rows that scroll under it: drawn as the container's border it
+    /// would sit under them, since the scroll draws its rows in a layer of its own, after the
+    /// container's. A stack draws its upper child in a layer after the lower one's.
+    fn rimmed<'a, M: 'a>(self, held: widget::Container<'a, M>, border: Border) -> Element<'a, M> {
         let rim = widget::container(widget::Space::new())
             .width(Length::Fill)
             .height(Length::Fill)
@@ -481,37 +319,11 @@ fn well<'a, M: 'a>(
                 border,
                 ..container::Style::default()
             });
-        widget::Stack::with_children([rows.into(), rim.into()])
+        widget::Stack::with_children([held.into(), rim.into()])
             .width(Length::Fill)
-            .height(height.length())
+            .height(self.height.length())
             .into()
-    } else {
-        rows.into()
-    };
-    // A flush list's edge is its rows' edge: the tube takes their corner.
-    let corner = if drawn == Well::Flush {
-        ROW_RADIUS
-    } else {
-        WELL_RADIUS.corner()
-    };
-    let view: Element<'a, M> = focus_ring(look, well, corner, focused, Tone::Accent).into();
-    let variant = if drawn == Well::Flush { "Flush" } else { "" };
-    probe::component("List", [variant, "", ""], Fixed::NONE, view)
-}
-
-/// The well with nothing in it: `message`, centred.
-pub fn empty_list<'a, M: 'a>(look: &Look, message: &'a str) -> Element<'a, M> {
-    let c = look.colors;
-    let view: Element<'a, M> = list(
-        look,
-        [
-            widget::container(centre_x(look.scale, text(message, Type::Body, c.on_surface_variant)))
-                .padding(Inset::y(Space::S12).padding())
-                .into(),
-        ],
-        false,
-    );
-    probe::component("EmptyList", ["", "", ""], Fixed::NONE, view)
+    }
 }
 
 #[cfg(test)]

@@ -80,7 +80,7 @@ use crate::tokens::Size;
 use crate::tokens::Space;
 use crate::tokens::Type;
 
-mod light;
+pub(super) mod light;
 mod sweep;
 
 /// The popover's corners.
