@@ -180,7 +180,7 @@ export default page({
     },
     rows: nonEmpty(ROWS.map(({ name, options }) => ({ name, cell: (state: MatrixState) => cell(options, state) }))),
     looks: {
-      rest: "`surface_container_high`, an `outline_variant` hairline",
+      rest: "`surface_container_high`, an `outline` hairline",
       lit: "fill to `…_highest`, the `primary` tube, glow at night",
       pressed: "the fill at the highest container; no line, no glow",
       open: "raised to step 2, no hairline or tube, chevron up",
