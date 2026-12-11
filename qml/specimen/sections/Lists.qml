@@ -361,7 +361,7 @@ K.Section {
                     required property var modelData
 
                     rows: modelData[0]
-                    focused: modelData[1] ?? false
+                    focused: modelData.across ?? false
                 }
             }
         }
@@ -425,14 +425,31 @@ K.Section {
             gap: K.Tokens.space.s24
 
             Repeater {
-                model: [true, true, false, false]
+                // Each width with the symbol and without it.
+                model: [
+                    {
+                        symbol: true,
+                        across: K.Tokens.size.column
+                    },
+                    {
+                        symbol: true,
+                        across: K.Tokens.size.find
+                    },
+                    {
+                        symbol: false,
+                        across: K.Tokens.size.column
+                    },
+                    {
+                        symbol: false,
+                        across: K.Tokens.size.find
+                    }
+                ]
 
                 ListWell {
-                    required property bool modelData
-                    required property int index
+                    required property var modelData
 
-                    implicitWidth: index % 2 === 0 ? K.Tokens.size.column : K.Tokens.size.find
-                    rows: root.tipped(modelData)
+                    implicitWidth: modelData.across
+                    rows: root.tipped(modelData.symbol)
                 }
             }
         }
@@ -463,7 +480,7 @@ K.Section {
                     required property var modelData
 
                     rows: [modelData[0]]
-                    focused: modelData[1]
+                    focused: modelData.across
                     signs: modelData[2] ?? K.Look.signs
                 }
             }
