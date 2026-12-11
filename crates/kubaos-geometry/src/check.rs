@@ -20,6 +20,11 @@ use crate::Rules;
 /// The largest difference, in device pixels, that still counts as none.
 const EPSILON: f32 = 1e-2;
 
+/// How many of a place's own float steps off a whole device pixel it may be, where they come to
+/// more than [`EPSILON`]: tens of thousands of pixels down a page, where each sum that led there
+/// rounds by that much.
+const STEPS: f32 = 4.0;
+
 /// How far off centre an icon may sit, in device pixels: centring an odd number of spare device
 /// pixels leaves half of one on a side.
 const HALF_PIXEL: f32 = 0.5;
@@ -216,7 +221,7 @@ impl Walk<'_> {
 
     fn whole(&self, logical: f32) -> bool {
         let device = self.device(logical);
-        (device - device.round()).abs() < EPSILON
+        (device - device.round()).abs() < EPSILON.max(device.abs() * f32::EPSILON * STEPS)
     }
 
     fn same(&self, a: f32, b: f32) -> bool {
