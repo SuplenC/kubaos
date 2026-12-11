@@ -24,26 +24,20 @@
 
 use std::fmt;
 
-use iced::Background;
-use iced::Border;
 use iced::Element;
 use iced::Length;
 use iced::Padding;
-use iced::Shadow;
 use iced::widget;
-use iced::widget::container;
 use iced::widget::scrollable;
 
 use crate::layout::Extent;
 use crate::look::Look;
-use crate::look::radius;
 use crate::probe::Fixed;
 use crate::probe::Reach;
 use crate::probe::Tag;
 use crate::probe::component;
 use crate::probe::probe;
 use crate::tokens;
-use crate::tokens::Radius;
 use crate::tokens::Size as SizeToken;
 use crate::tokens::Space;
 
@@ -122,51 +116,6 @@ pub(crate) fn between<'a, M: 'a>(look: &Look, content: impl Into<Element<'a, M>>
     .head_fade()
     .foot_fade()
     .no_thumb()
-}
-
-/// iced's scrollable with the thumb's look.
-pub(crate) fn styled<'a, M: 'a>(look: &Look, content: impl Into<Element<'a, M>>) -> scrollable::Scrollable<'a, M> {
-    let c = look.colors;
-    let thumb = f32::from(SizeToken::Scrollbar.px());
-    let bar = scrollable::Scrollbar::new()
-        .width(thumb)
-        .scroller_width(thumb)
-        .margin(f32::from(Space::S4.px()));
-    widget::scrollable(content)
-        .direction(scrollable::Direction::Vertical(bar))
-        .width(Length::Fill)
-        .style(move |_theme, status| {
-            let hot = matches!(
-                status,
-                scrollable::Status::Hovered {
-                    is_vertical_scrollbar_hovered: true,
-                    ..
-                } | scrollable::Status::Dragged {
-                    is_vertical_scrollbar_dragged: true,
-                    ..
-                }
-            );
-            let rail = scrollable::Rail {
-                background: None,
-                border: Border::default(),
-                scroller: scrollable::Scroller {
-                    background: Background::Color(if hot { c.outline } else { c.outline_variant }),
-                    border: Border::default().rounded(radius(Radius::Full)),
-                },
-            };
-            scrollable::Style {
-                container: container::Style::default(),
-                vertical_rail: rail,
-                horizontal_rail: rail,
-                gap: None,
-                auto_scroll: scrollable::AutoScroll {
-                    background: Background::Color(c.surface_container_high),
-                    border: Border::default().rounded(radius(Radius::Full)),
-                    shadow: Shadow::default(),
-                    icon: c.on_surface,
-                },
-            }
-        })
 }
 
 /// See [`scroll`].
