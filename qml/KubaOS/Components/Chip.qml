@@ -48,6 +48,9 @@ Item {
     // The close button's keyboard and its state shown whatever the pointer does.
     property alias closeFocused: close.focused
     property alias closePreview: close.preview
+    // Whether it is grey, as a disabled chip is; not one that what it lies in fades in its own
+    // colours.
+    property bool grey: !root.enabled
     // How brightly the signs burn, 0 to 1: the scene's, unless a sample shows another.
     property real signs: K.Look.signs
 
@@ -65,7 +68,7 @@ Item {
     readonly property string tone: root.kind === "Cold" ? "cold" : root.kind === "Warning" ? "warning" : "accent"
     readonly property bool filled: root.kind === "Filled"
     // The colour its label and symbols show now.
-    readonly property color shown: root.pressable ? face.shownInk : root.enabled ? root.ink.rest : K.Look.alpha(Tokens.color.on_surface, Tokens.opacity.disabled_content)
+    readonly property color shown: root.pressable ? face.shownInk : !root.grey ? root.ink.rest : K.Look.alpha(Tokens.color.on_surface, Tokens.opacity.disabled_content)
     readonly property real leftPadding: root.shownIconOnly ? 0 : root.icon === "" ? Tokens.space.s12 : Tokens.space.s8
     readonly property real rightPadding: root.shownIconOnly || root.removable ? 0 : Tokens.space.s12
     readonly property var probe: ({
@@ -162,7 +165,7 @@ Item {
         anchors.fill: parent
         visible: !root.pressable
         radius: Tokens.radius.control
-        color: root.enabled ? root.fill.rest : K.Look.alpha(Tokens.color.on_surface, Tokens.opacity.disabled_container)
+        color: !root.grey ? root.fill.rest : K.Look.alpha(Tokens.color.on_surface, Tokens.opacity.disabled_container)
     }
 
     K.Pressable {

@@ -761,7 +761,7 @@ impl<'a, M: Clone + 'a> ListRow<'a, M> {
             )
         };
         let title: Element<'a, M> = if inks.glows {
-            let drawn = Drawn::Words(self.title.clone(), Type::BodyStrong);
+            let drawn = Drawn::Line(self.title.clone(), Type::BodyStrong);
             lit_content(look, title, drawn, true, Tone::Accent, ContentGlow::Label).into()
         } else {
             title

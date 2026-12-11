@@ -304,6 +304,8 @@ K.Pressable {
                     text: modelData.text
                     icon: modelData.icon ?? ""
                     iconOnly: icon !== ""
+                    grey: false
+                    opacity: root.enabled ? 1 : Tokens.opacity.disabled_content
                 }
             }
 
