@@ -3,7 +3,8 @@ import KubaOS.Components as K
 
 // The last minute of a reading as a line, filled under it: `kubaos-ui`'s `meter::sparkline`. The
 // system monitor's graphs and the bar pill's sparklines. Points are [t, value] pairs, oldest
-// first; the newest sits at the right edge. It paints when a sample comes, its colour or size
+// first, each as far across as its time is into the span; the newest sits at the right edge. An
+// `inline` one is a line of small text tall and a small control wide, for the bar. It paints when a sample comes, its colour or size
 // changes, or it shows again; never per frame.
 Canvas {
     id: root
@@ -20,23 +21,26 @@ Canvas {
     property color color: Tokens.color.primary
     property color secondColor: Tokens.color.tertiary
     property bool filled: true
+    property bool inline: false
     // Whether it takes the room a `K.Row` or `K.Stack` gives it.
-    property bool fillWidth: true
+    property bool fillWidth: !root.inline
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     // The line: the thin stroke, whole device pixels at every scale.
     readonly property real lineWidth: K.Look.thin(root.dpr)
     readonly property var probe: ({
             role: "component",
             name: "Sparkline",
-            variant: "",
+            variant: root.inline ? "inline" : "",
             fixed: {
                 width: false,
                 height: true
             }
         })
 
-    implicitHeight: Tokens.size.sparkline
+    implicitWidth: root.inline ? Tokens.size.control_sm : 0
+    implicitHeight: root.inline ? Tokens.type.small.line : Tokens.size.sparkline
 
+    onPointsChanged: requestPaint()
     onRevisionChanged: requestPaint()
     onColorChanged: requestPaint()
     onSecondColorChanged: requestPaint()
@@ -55,26 +59,26 @@ Canvas {
             return;
         const x = t => width - (end - t) / span * width;
         const y = v => height - lineWidth / 2 - Math.min(1, Math.max(0, v / top)) * (height - lineWidth);
-        ctx.beginPath();
-        for (let i = 0; i < series.length; i++) {
-            if (i === 0)
-                ctx.moveTo(x(series[i][0]), y(series[i][1]));
-            else
-                ctx.lineTo(x(series[i][0]), y(series[i][1]));
-        }
-        ctx.globalAlpha = 1;
+        const trace = () => {
+            ctx.beginPath();
+            for (const [t, v] of series)
+                ctx.lineTo(x(t), y(v));
+        };
         ctx.strokeStyle = String(stroke);
+        ctx.fillStyle = String(stroke);
+        if (fill) {
+            trace();
+            ctx.lineTo(x(series[series.length - 1][0]), height);
+            ctx.lineTo(x(series[0][0]), height);
+            ctx.closePath();
+            ctx.globalAlpha = Tokens.opacity.tint;
+            ctx.fill();
+        }
+        trace();
+        ctx.globalAlpha = 1;
         ctx.lineWidth = lineWidth;
         ctx.lineJoin = "round";
         ctx.stroke();
-        if (!fill)
-            return;
-        ctx.lineTo(x(series[series.length - 1][0]), height);
-        ctx.lineTo(x(series[0][0]), height);
-        ctx.closePath();
-        ctx.globalAlpha = Tokens.opacity.tint;
-        ctx.fillStyle = String(stroke);
-        ctx.fill();
     }
 
     onPaint: {
