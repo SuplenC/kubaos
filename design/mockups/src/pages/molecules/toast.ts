@@ -97,7 +97,7 @@ export default page({
   slug: "toast",
   title: "Toast",
   lede: "One line saying what just happened, at the bottom of the surface it happened in: it rises in and goes by itself.",
-  code: { rust: "toast::toast, toast::toast_at", qml: "Toast", unbuilt: "rise, held stay: not built yet" },
+  code: { rust: "toast::toast, toast::toast_at", qml: "Toast" },
   stage: { live, hint: "press an action; Ctrl+Z after Forget", daylight: true },
   variants: [
     { name: "Words", for: "what just happened, alone", sample: () => over(PLAIN) },
