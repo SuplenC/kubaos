@@ -21,7 +21,7 @@
 //! - [`Step`], [`Raised`] and [`raised`]: a step's fill, its two shadows and its rim.
 //! - [`Sunken`]: the hairline inside a sunken part's edge.
 //! - [`Glass`], [`glass`], [`Backdrop`], [`Snapshot`] and [`snapshot`]: the glass and the picture
-//!   it is seen over.
+//!   it is seen over; [`Turning`], a control's surface turning to it as the control opens.
 //!
 //! # Not here
 //!
@@ -469,11 +469,22 @@ impl<'a, M: 'a> Glass<'a, M> {
 
 impl<'a, M: 'a> From<Glass<'a, M>> for Element<'a, M> {
     fn from(glass: Glass<'a, M>) -> Self {
-        let look = glass.look;
+        let paint = glass.paint();
+        Element::new(Surface {
+            content: glass.content,
+            paint,
+        })
+    }
+}
+
+impl<M> Glass<'_, M> {
+    /// What it draws under its content.
+    fn paint(&self) -> Paint {
+        let look = &self.look;
         let c = look.colors;
-        let alpha = glass.alpha();
+        let alpha = self.alpha();
         let night = look.mode == Mode::Dark;
-        let edge = (!glass.flush).then(|| Edge {
+        let edge = (!self.flush).then(|| Edge {
             colour: if night {
                 color::alpha(c.on_surface, Opacity::GlassRing.value())
             } else {
@@ -481,7 +492,7 @@ impl<'a, M: 'a> From<Glass<'a, M>> for Element<'a, M> {
             },
             width: look.hairline(),
         });
-        let highlight = (night && !glass.flush).then(|| color::alpha(c.on_surface, Opacity::GlassHighlight.value()));
+        let highlight = (night && !self.flush).then(|| color::alpha(c.on_surface, Opacity::GlassHighlight.value()));
         let shadows = [ShadowToken::Glass, ShadowToken::GlassContact].map(|token| {
             let opacity = match look.mode {
                 Mode::Dark => token.opacity(),
@@ -493,20 +504,84 @@ impl<'a, M: 'a> From<Glass<'a, M>> for Element<'a, M> {
                 blur_radius: f32::from(token.blur()),
             }
         });
-        Element::new(Surface {
-            content: glass.content,
-            paint: Paint {
-                corner: glass.corner,
-                fill: color::alpha(c.surface, alpha),
-                edge,
-                highlight,
-                shadows,
-                scale: look.scale.factor(),
-                behind: glass.behind,
-                shown: glass.shown,
-                rise: glass.rise,
-            },
-        })
+        Paint {
+            corner: self.corner,
+            fill: color::alpha(c.surface, alpha),
+            edge,
+            highlight,
+            shadows,
+            scale: look.scale.factor(),
+            behind: self.behind.clone(),
+            shown: self.shown,
+            rise: self.rise,
+        }
+    }
+}
+
+/// A control's surface that turns to the glass as the control opens, a select's growing into its
+/// list: [`Glass`]'s paint coming up out of the control's own fill. The control draws it.
+#[derive(Debug)]
+pub(crate) struct Turning {
+    paint: Paint,
+}
+
+impl Turning {
+    /// What turns to `glass`; what the glass holds is left out.
+    pub(crate) fn to<M>(glass: &Glass<'_, M>) -> Turning {
+        Turning { paint: glass.paint() }
+    }
+
+    /// Whether the glass waits for the snapshot of the window it is over.
+    pub(crate) fn waits(&self) -> bool {
+        self.paint.waits()
+    }
+
+    /// Draws it on `bounds`, `open` of the way from `fill`, the control's own, to the glass, which
+    /// blurs the stretch `whole`, as large as it grows, once.
+    pub(crate) fn draw(
+        &self,
+        renderer: &mut Renderer,
+        kept: &Kept,
+        [bounds, whole]: [Rectangle; 2],
+        viewport: &Rectangle,
+        (fill, open): (Color, f32),
+    ) {
+        let glass = &self.paint;
+        let picture = glass.seen(kept, whole);
+        let solid = if glass.unseen(picture.as_ref()) {
+            Color { a: 1.0, ..glass.fill }
+        } else {
+            glass.fill
+        };
+        let fill = blended(fill, solid, open);
+        let paint = Paint {
+            fill,
+            // The ring is laid over the fill: a border takes the fill's place, and one fading in
+            // would cut a gap round it.
+            edge: glass.edge.map(|edge| Edge {
+                colour: color::over(color::alpha(edge.colour, open), fill),
+                ..edge
+            }),
+            highlight: glass.highlight.map(|colour| color::alpha(colour, open)),
+            shadows: glass.shadows.map(|shadow| Shadow {
+                color: color::alpha(shadow.color, open),
+                ..shadow
+            }),
+            ..glass.clone()
+        };
+        paint.draw(renderer, bounds, viewport, picture.as_ref(), false);
+    }
+}
+
+/// `t` of the way from `a` to `b`, each counting as much as it covers.
+fn blended(a: Color, b: Color, t: f32) -> Color {
+    let alpha = a.a + (b.a - a.a) * t;
+    if alpha <= 0.0 {
+        return Color { a: 0.0, ..b };
+    }
+    Color {
+        a: alpha,
+        ..color::mix(a, b, b.a * t / alpha)
     }
 }
 
@@ -685,9 +760,16 @@ enum Behind {
 /// What a surface over the window's own content keeps between frames: the stretch of the snapshot
 /// it blurred, and the window's size, once it has been resized.
 #[derive(Debug, Default)]
-struct Kept {
+pub(crate) struct Kept {
     blurred: RefCell<Option<Blurred>>,
     resized: Option<Size>,
+}
+
+impl Kept {
+    /// The window was resized.
+    pub(crate) fn resized(&mut self, size: Size) {
+        self.resized = Some(size);
+    }
 }
 
 /// A stretch of a snapshot, blurred: which snapshot, seen under which dim, and where.
@@ -733,6 +815,79 @@ struct Paint {
 }
 
 impl Paint {
+    /// Whether it waits for the snapshot of the window it is over, drawn nowhere meanwhile.
+    fn waits(&self) -> bool {
+        matches!(self.behind, Behind::Window(None))
+    }
+
+    /// Whether it is over the window's own content with no `picture` of it: what was under the
+    /// glass has moved, so it is drawn opaque rather than over that content unblurred.
+    fn unseen(&self, picture: Option<&(image::Handle, Rectangle)>) -> bool {
+        matches!(self.behind, Behind::Unseen | Behind::Window(Some(_))) && picture.is_none()
+    }
+
+    /// The picture under the fill and the stretch it is laid over, if any; for the window's own
+    /// content, its snapshot's stretch under `bounds`, blurred the first time, and none where the
+    /// snapshot doesn't hold it or once the window is no longer the snapshot's size.
+    fn seen(&self, kept: &Kept, bounds: Rectangle) -> Option<(image::Handle, Rectangle)> {
+        match &self.behind {
+            Behind::Compositor | Behind::Unseen | Behind::Window(None) => None,
+            Behind::Picture(handle, through) => Some((handle.clone(), *through)),
+            Behind::Window(Some(snapshot)) => {
+                if kept.resized.is_some_and(|size| size != snapshot.logical()) || !snapshot.holds(bounds) {
+                    return None;
+                }
+                let mut blurred = kept.blurred.borrow_mut();
+                if let Some(kept) = blurred.as_ref()
+                    && kept.id == snapshot.id
+                    && kept.dim == snapshot.dim
+                    && holds(kept.through, bounds)
+                {
+                    return Some((kept.handle.clone(), kept.through));
+                }
+                let through = snapshot.reach(bounds, self.rise);
+                let handle = snapshot.under(through);
+                *blurred = Some(Blurred {
+                    id: snapshot.id,
+                    dim: snapshot.dim,
+                    through,
+                    handle: handle.clone(),
+                });
+                Some((handle, through))
+            }
+        }
+    }
+
+    /// Draws it on `bounds` over `picture`, the fill opaque when `opaque`, and says whether it took
+    /// layers of its own, which what lies on it then needs one over.
+    fn draw(
+        &self,
+        renderer: &mut Renderer,
+        bounds: Rectangle,
+        viewport: &Rectangle,
+        picture: Option<&(image::Handle, Rectangle)>,
+        opaque: bool,
+    ) -> bool {
+        if picture.is_none() && self.highlight.is_none() {
+            // The shadows are pictures, which a layer draws after its quads whatever the order,
+            // but they lie outside the box, over nothing of the surface's own.
+            self.shadows(renderer, bounds);
+            self.fill(renderer, bounds, opaque);
+            return false;
+        }
+        // A layer draws its quads, then its shapes, then its pictures, whatever order they came
+        // in, and a later layer over an earlier one. So the shadows and the picture take a layer,
+        // the fill and its highlight the next, over the picture, and the content the one after,
+        // which nothing of the surface's covers. A layer's clip replaces its parent's rather than
+        // narrowing it, so each is clipped to the viewport, which already is the parent's.
+        renderer.with_layer(*viewport, |renderer| {
+            self.shadows(renderer, bounds);
+            self.picture(renderer, bounds, picture);
+        });
+        renderer.with_layer(*viewport, |renderer| self.fill(renderer, bounds, opaque));
+        true
+    }
+
     /// The corner at `bounds`' size: a pill's is half its shorter side.
     fn corner(&self, bounds: Rectangle) -> f32 {
         self.corner.min(bounds.width / 2.0).min(bounds.height / 2.0)
@@ -825,45 +980,6 @@ struct Surface<'a, M> {
     paint: Paint,
 }
 
-impl<M> Surface<'_, M> {
-    /// Whether it waits for the snapshot of the window it is over, drawn nowhere meanwhile.
-    fn waits(&self) -> bool {
-        matches!(self.paint.behind, Behind::Window(None))
-    }
-
-    /// The picture under the fill and the stretch it is laid over, if any; for the window's own
-    /// content, its snapshot's stretch under `bounds`, blurred the first time, and none where the
-    /// snapshot doesn't hold it or once the window is no longer the snapshot's size.
-    fn picture(&self, kept: &Kept, bounds: Rectangle) -> Option<(image::Handle, Rectangle)> {
-        match &self.paint.behind {
-            Behind::Compositor | Behind::Unseen | Behind::Window(None) => None,
-            Behind::Picture(handle, through) => Some((handle.clone(), *through)),
-            Behind::Window(Some(snapshot)) => {
-                if kept.resized.is_some_and(|size| size != snapshot.logical()) || !snapshot.holds(bounds) {
-                    return None;
-                }
-                let mut blurred = kept.blurred.borrow_mut();
-                if let Some(kept) = blurred.as_ref()
-                    && kept.id == snapshot.id
-                    && kept.dim == snapshot.dim
-                    && holds(kept.through, bounds)
-                {
-                    return Some((kept.handle.clone(), kept.through));
-                }
-                let through = snapshot.reach(bounds, self.paint.rise);
-                let handle = snapshot.under(through);
-                *blurred = Some(Blurred {
-                    id: snapshot.id,
-                    dim: snapshot.dim,
-                    through,
-                    handle: handle.clone(),
-                });
-                Some((handle, through))
-            }
-        }
-    }
-}
-
 impl<M> Widget<M, Theme, Renderer> for Surface<'_, M> {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<Kept>()
@@ -917,9 +1033,9 @@ impl<M> Widget<M, Theme, Renderer> for Surface<'_, M> {
         viewport: &Rectangle,
     ) {
         if let Event::Window(window::Event::Resized(size)) = event {
-            tree.state.downcast_mut::<Kept>().resized = Some(*size);
+            tree.state.downcast_mut::<Kept>().resized(*size);
         }
-        if self.waits() {
+        if self.paint.waits() {
             return;
         }
         if let Some(content) = layout.children().next() {
@@ -944,7 +1060,7 @@ impl<M> Widget<M, Theme, Renderer> for Surface<'_, M> {
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
-        if self.waits() {
+        if self.paint.waits() {
             return mouse::Interaction::default();
         }
         layout
@@ -971,7 +1087,7 @@ impl<M> Widget<M, Theme, Renderer> for Surface<'_, M> {
         let Some(content) = layout.children().next() else {
             return;
         };
-        if self.waits() {
+        if self.paint.waits() {
             return;
         }
         let draw_content = |renderer: &mut Renderer| {
@@ -979,30 +1095,13 @@ impl<M> Widget<M, Theme, Renderer> for Surface<'_, M> {
                 .as_widget()
                 .draw(&tree.children[0], renderer, theme, style, content, cursor, viewport);
         };
-        let paint = &self.paint;
-        let picture = self.picture(tree.state.downcast_ref::<Kept>(), bounds);
-        // Over the window's own content with no picture of it, what was under the glass has
-        // moved: it is drawn opaque rather than over that content unblurred.
-        let opaque = matches!(paint.behind, Behind::Unseen | Behind::Window(Some(_))) && picture.is_none();
-        if picture.is_none() && paint.highlight.is_none() {
-            // The shadows are pictures, which a layer draws after its quads whatever the order,
-            // but they lie outside the box, over nothing of the surface's own.
-            paint.shadows(renderer, bounds);
-            paint.fill(renderer, bounds, opaque);
+        let picture = self.paint.seen(tree.state.downcast_ref::<Kept>(), bounds);
+        let opaque = self.paint.unseen(picture.as_ref());
+        if self.paint.draw(renderer, bounds, viewport, picture.as_ref(), opaque) {
+            renderer.with_layer(*viewport, draw_content);
+        } else {
             draw_content(renderer);
-            return;
         }
-        // A layer draws its quads, then its shapes, then its pictures, whatever order they came
-        // in, and a later layer over an earlier one. So the shadows and the picture take a layer,
-        // the fill and its highlight the next, over the picture, and the content the one after,
-        // which nothing of the surface's covers. A layer's clip replaces its parent's rather than
-        // narrowing it, so each is clipped to the viewport, which already is the parent's.
-        renderer.with_layer(*viewport, |renderer| {
-            paint.shadows(renderer, bounds);
-            paint.picture(renderer, bounds, picture.as_ref());
-        });
-        renderer.with_layer(*viewport, |renderer| paint.fill(renderer, bounds, opaque));
-        renderer.with_layer(*viewport, draw_content);
     }
 
     fn overlay<'b>(
@@ -1013,7 +1112,7 @@ impl<M> Widget<M, Theme, Renderer> for Surface<'_, M> {
         viewport: &Rectangle,
         translation: Vector,
     ) -> Option<overlay::Element<'b, M, Theme, Renderer>> {
-        if self.waits() {
+        if self.paint.waits() {
             return None;
         }
         let content = layout.children().next()?;

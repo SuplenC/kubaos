@@ -216,10 +216,10 @@ fn a_glass_rising_into_place_blurs_the_window_under_it_once() {
     let kept = super::Kept::default();
     let at = |y: f32| Rectangle::new(Point::new(130.0, y), iced::Size::new(40.0, 60.0));
 
-    let (first, through) = surface.picture(&kept, at(36.0)).expect("a blurred stretch");
+    let (first, through) = surface.paint.seen(&kept, at(36.0)).expect("a blurred stretch");
     assert_eq!((through.y, through.height), (20.0, 76.0));
     for y in (20_u8..36).rev() {
-        let (handle, laid) = surface.picture(&kept, at(f32::from(y))).expect("a blurred stretch");
+        let (handle, laid) = surface.paint.seen(&kept, at(f32::from(y))).expect("a blurred stretch");
         assert_eq!(handle.id(), first.id(), "blurred again at {y}");
         assert_eq!(laid, through, "the picture stays on the window as the glass rises");
     }
