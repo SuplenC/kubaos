@@ -45,7 +45,8 @@ use kubaos_ui::Scale;
 use kubaos_ui::component::dialog;
 use kubaos_ui::component::field::Caret;
 use kubaos_ui::component::field::Pointer;
-use kubaos_ui::component::toast;
+use kubaos_ui::component::toast::Toasts;
+use kubaos_ui::component::toast::toast;
 use kubaos_ui::elevation::Snapshot;
 use kubaos_ui::motion::Motion;
 use kubaos_ui::tokens;
@@ -302,6 +303,8 @@ pub enum Message {
 
     /// The window as it was when the power menu opened.
     PowerBehind(Snapshot),
+    /// The pointer came onto the toast showing, or left it.
+    ToastHeld(bool),
     HoldStart,
     HoldEnd,
     /// `systemctl poweroff` or `reboot` answered.
@@ -434,7 +437,7 @@ pub struct App {
     pub install: Option<Install>,
     run_rx: Option<mpsc::Receiver<RunMsg>>,
     pub log_open: (bool, Instant),
-    pub toast: Option<(String, Instant)>,
+    pub toasts: Toasts,
     pub tour: Option<Tour>,
     last_tick: Instant,
     /// `--fullscreen`, applied after the first frame (see `tick`).
@@ -509,7 +512,7 @@ impl App {
             install: None,
             run_rx: None,
             log_open: (false, now),
-            toast: None,
+            toasts: Toasts::default(),
             tour: None,
             last_tick: now,
             want_fullscreen: false,
@@ -727,7 +730,7 @@ impl App {
                 .wallpaper
                 .as_ref()
                 .is_some_and(|(_, at)| t - *at < motion.duration(tokens::Duration::Slow))
-            || self.toast.is_some()
+            || self.toasts.showing()
             || self.probe_rx.is_some()
             || self.run_rx.is_some()
             || self
@@ -1034,6 +1037,10 @@ impl App {
                 self.pick_mode(m);
                 Task::none()
             }
+            Message::ToastHeld(held) => {
+                self.toasts.hold(held, Instant::now());
+                Task::none()
+            }
             Message::HoldStart => {
                 if self.screen == Screen::Summary && self.hold.is_none() {
                     self.set_focus(Some(F::Hold));
@@ -1065,7 +1072,7 @@ impl App {
                     }
                     PowerAction::Restart => format!("Restart refused: {e}. Pull the plug, then."),
                 };
-                self.toast = Some((msg, self.now));
+                self.toasts.say(toast(msg), self.motion, self.now);
                 Task::none()
             }
             Message::HoldEnd => {
@@ -1140,13 +1147,7 @@ impl App {
             self.hold = None;
             return self.start_install();
         }
-        if self
-            .toast
-            .as_ref()
-            .is_some_and(|(_, at)| now - *at > toast::life(toast::DEFAULT_STAY))
-        {
-            self.toast = None;
-        }
+        self.toasts.tick(self.motion, now);
         if let Some(g) = self.glide {
             let (y, done) = g.at(now);
             if done {
@@ -1256,13 +1257,11 @@ impl App {
             F::SaveLog => {
                 let text = self.install.as_ref().map(Install::log_text).unwrap_or_default();
                 self.now = Instant::now();
-                self.toast = Some((
-                    match save_log(&text) {
-                        Ok(p) => format!("Log saved to {}.", p.display()),
-                        Err(e) => format!("Couldn't save the log: {e}. It's also in /var/log/kubaos-install.log."),
-                    },
-                    self.now,
-                ));
+                let said = match save_log(&text) {
+                    Ok(p) => format!("Log saved to {}.", p.display()),
+                    Err(e) => format!("Couldn't save the log: {e}. It's also in /var/log/kubaos-install.log."),
+                };
+                self.toasts.say(toast(said), self.motion, self.now);
                 Task::none()
             }
             F::Retry => self.start_install(),
@@ -1663,7 +1662,7 @@ impl App {
     fn refused(&mut self, r: Result<(), &'static str>) {
         if let Err(why) = r {
             self.now = Instant::now();
-            self.toast = Some((why.to_string(), self.now));
+            self.toasts.say(toast(why), self.motion, self.now);
         }
     }
 

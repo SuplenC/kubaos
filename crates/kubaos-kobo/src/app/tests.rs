@@ -525,7 +525,7 @@ fn a_refused_power_off_closes_the_menu_and_says_so() {
     assert!(app.power.is_none());
     assert!(app.shutting_down.is_none());
     assert_eq!(app.focus, Some(F::Power));
-    let (toast, _) = app.toast.as_ref().expect("a toast");
+    let toast = app.toasts.said().expect("a toast");
     assert!(toast.starts_with("Power off refused: no."), "{toast}");
 }
 
@@ -1012,7 +1012,7 @@ fn the_last_layout_stays_and_a_toast_says_why() {
     press(&mut app, &[Key::Space]);
 
     assert_eq!(app.form.keymaps, ["us"]);
-    let toast = app.toast.as_ref().map(|(msg, _)| msg.as_str());
+    let toast = app.toasts.said();
     assert_eq!(toast, Some("Keep one layout at least."));
 }
 

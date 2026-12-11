@@ -23,6 +23,7 @@ use kubaos_ui::component::keycap::keycap;
 use kubaos_ui::component::progress::timed_bar;
 use kubaos_ui::component::switch::switch;
 use kubaos_ui::component::toast::DEFAULT_STAY;
+use kubaos_ui::component::toast::toast;
 use kubaos_ui::component::toast::toast_at;
 use kubaos_ui::icon::Icon;
 use kubaos_ui::layout::grid;
@@ -234,7 +235,7 @@ fn frames<'a>(look: &Look) -> Element<'a, Message> {
     let toasts = grid(look, 9, Space::S16).extend(times.map(|t| {
         centre_x(
             look.scale,
-            toast_at(look, "Copied.", None, arriving.mul_f32(t), DEFAULT_STAY),
+            toast_at(look, &toast("Copied."), arriving.mul_f32(t), DEFAULT_STAY),
         )
     }));
     stack(look, Space::S24).push(switches).push(toasts).into()
