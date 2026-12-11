@@ -21,6 +21,7 @@ use iced::Point;
 use iced::Rectangle;
 use iced::Renderer;
 use iced::Size;
+use iced::advanced::Renderer as _;
 use iced::advanced::graphics::text::Raw;
 use iced::advanced::graphics::text::Renderer as _;
 use iced::advanced::graphics::text::cosmic_text;
@@ -92,11 +93,14 @@ impl Glyph {
     }
 
     pub(super) fn draw(&self, renderer: &mut Renderer, at: Point, color: Color, clip: Rectangle) {
-        renderer.fill_raw(Raw {
-            buffer: Arc::downgrade(&self.buffer),
-            position: at,
-            color,
-            clip_bounds: clip,
+        // The CPU renderer cuts raw text to its layer alone, so the cut is a layer.
+        renderer.with_layer(clip, |renderer| {
+            renderer.fill_raw(Raw {
+                buffer: Arc::downgrade(&self.buffer),
+                position: at,
+                color,
+                clip_bounds: clip,
+            });
         });
     }
 }
