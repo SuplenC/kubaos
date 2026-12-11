@@ -145,7 +145,7 @@ unwrap_used = "warn"
 # `vendor/iced_tiny_skia/src/engine.rs`, `raster.rs` and `vector.rs`.
 #
 # Both renderers draw a run of layers apart and lay it down faded: a group of widgets at one opacity,
-# or a view whose edges fade to nothing, which iced has no way to ask for (`start_fade` and
+# or a view whose edges fade to nothing, which iced has no way to ask for (`start_fade`, `start_side_fade` and
 # `end_fade`, which `crates/kubaos-ui/src/fade.rs` calls). The changes are marked `KubaOS:` in
 # `vendor/iced_tiny_skia/src/lib.rs`, `layer.rs` and `fade.rs`, and in `vendor/iced_wgpu/src/lib.rs`,
 # `layer.rs`, `engine.rs`, `fade.rs` and `shader/fade.wgsl`. Drop each when iced can do its part.

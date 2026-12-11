@@ -1,15 +1,24 @@
 //! KubaOS: fades. A run of layers drawn apart into a texture the frame's size, then laid over what
-//! is under it at the strength a vertical gradient gives each row: a group of widgets at one
+//! is under it at the strength a gradient gives each row or each column: a group of widgets at one
 //! opacity, or a view whose edges fade to nothing.
 use crate::Buffer;
 use crate::core::{Rectangle, Size, Transformation};
 
 use std::sync::{Arc, OnceLock};
 
+/// Which way a fade's stops lie.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Axis {
+    Down,
+    Across,
+}
+
 /// What a layer that opens a fade carries.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Fade {
-    /// Where each stop is down the frame, and its strength, in the order they come.
+    /// Which way the stops lie.
+    pub axis: Axis,
+    /// Where each stop is along the frame, and its strength, in the order they come.
     pub stops: [(f32, f32); 4],
     /// The first layer past the fade.
     pub end: usize,
@@ -17,23 +26,30 @@ pub struct Fade {
 
 impl Fade {
     pub fn new(
+        axis: Axis,
         stops: [(f32, f32); 4],
         transformation: Transformation,
         end: usize,
     ) -> Self {
-        let offset = transformation.translation().y;
+        let translation = transformation.translation();
+        let offset = match axis {
+            Axis::Down => translation.y,
+            Axis::Across => translation.x,
+        };
         let scale = transformation.scale_factor();
 
         Self {
-            stops: stops.map(|(y, alpha)| (y * scale + offset, alpha)),
+            axis,
+            stops: stops.map(|(at, alpha)| (at * scale + offset, alpha)),
             end,
         }
     }
 
     fn instance(&self, scale_factor: f32) -> Instance {
         Instance {
-            at: self.stops.map(|(y, _)| y * scale_factor),
+            at: self.stops.map(|(at, _)| at * scale_factor),
             alpha: self.stops.map(|(_, alpha)| alpha),
+            across: u32::from(self.axis == Axis::Across),
         }
     }
 }
@@ -43,6 +59,7 @@ impl Fade {
 struct Instance {
     at: [f32; 4],
     alpha: [f32; 4],
+    across: u32,
 }
 
 /// The pipeline, made the first time something fades, so an app that never does starts without it.
@@ -110,6 +127,7 @@ impl Raw {
                         attributes: &wgpu::vertex_attr_array!(
                             0 => Float32x4,
                             1 => Float32x4,
+                            2 => Uint32,
                         ),
                     }],
                     compilation_options:
