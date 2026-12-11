@@ -1,5 +1,5 @@
-//! The components page's "Selects and menus" section: the selects, then the samples of the
-//! mockups' Menu and Popover pages.
+//! The components page's "Menus" section: the samples of the mockups' Menu and Popover
+//! pages.
 //!
 //! # Owns
 //!
@@ -21,7 +21,6 @@ use kubaos_ui::component::menu::menu_popover;
 use kubaos_ui::component::menu::menu_separator;
 use kubaos_ui::component::menu::popover;
 use kubaos_ui::component::menu::scrolled_menu;
-use kubaos_ui::component::select::select;
 use kubaos_ui::icon::Icon;
 use kubaos_ui::layout::Extent;
 use kubaos_ui::layout::grid;
@@ -37,9 +36,9 @@ use super::samples::translated;
 use crate::specimen::Message;
 
 pub const SECTION: Section = Section {
-    title: "Selects and menus",
+    title: "Menus",
     lede: Some(
-        "A select, shut; a popover, the shell's glass at the control radius, holding words 12 inside or a menu 4 inside; menus of actions, choices and headed groups; and an item alone, resting, under the keyboard, pressed and disabled.",
+        "A popover, the shell's glass at the control radius, holding words 12 inside or a menu 4 inside; menus of actions, choices and headed groups; and an item alone, resting, under the keyboard, pressed and disabled.",
     ),
     view,
 };
@@ -224,16 +223,6 @@ fn states<'a>(look: &Look, item: fn() -> Item) -> [Element<'a, Message>; 2] {
 }
 
 fn view<'a>(look: &Look) -> Element<'a, Message> {
-    let closed = stack(look, Space::S16)
-        .width(Extent::Fill)
-        .push(select("Every 5 minutes").on_press(Message::Sample).view(look))
-        .push(
-            select("Every 5 minutes")
-                .on_press(Message::Sample)
-                .focused(true)
-                .view(look),
-        )
-        .push(select::<Message>("Unavailable").view(look));
     let moves = card(
         look,
         [
@@ -269,7 +258,6 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
         ],
     );
     grid(look, 3, Space::S24)
-        .push(closed)
         .push(tray(look))
         .push(note(look, "Saved."))
         .push(note(look, NOTE))
