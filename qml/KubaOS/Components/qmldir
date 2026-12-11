@@ -87,6 +87,8 @@ DescriptionList 1.0 DescriptionList.qml
 ProgressBar 1.0 ProgressBar.qml
 CaptionedBar 1.0 CaptionedBar.qml
 Spinner 1.0 Spinner.qml
+Ring 1.0 Ring.qml
+Marquee 1.0 Marquee.qml
 EmptyState 1.0 EmptyState.qml
 ErrorBlock 1.0 ErrorBlock.qml
 Log 1.0 Log.qml

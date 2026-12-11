@@ -90,6 +90,11 @@ pub struct Floating(pub Role);
 #[derive(Debug, Clone, PartialEq)]
 struct Overhanging(Role);
 
+/// A scroll that moves sideways, words past its room and all, which a part reports through
+/// [`Operation::custom`], as the mockups mark it (`across`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Sideways;
+
 /// `content`, reported to the geometry check as `tag` says.
 pub fn probe<'a, M: 'a>(tag: Tag, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
     Element::new(Probe {
@@ -505,6 +510,10 @@ impl Operation for Collect {
             self.report(role.clone(), bounds, true);
             let index = self.nodes.len() - 1;
             self.nodes[index].marks.overhangs = true;
+        } else if state.is::<Sideways>() {
+            self.report(Role::Scroll { reach: None }, bounds, true);
+            let index = self.nodes.len() - 1;
+            self.nodes[index].marks.across = true;
         }
     }
 }

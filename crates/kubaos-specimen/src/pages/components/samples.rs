@@ -73,7 +73,7 @@ static TRANSLATIONS: LazyLock<Vec<(&'static str, String)>> = LazyLock::new(|| {
             "Open it in a new window beside this one",
         ])
         .chain(Kind::ALL.iter().map(|&kind| super::icon_buttons::sample_words(kind).2))
-        .chain([super::hints::NAME.1])
+        .chain([super::hints::NAME.1, super::marquees::LONG])
         .chain(ChipKind::ALL.map(|kind| chip_words(kind).1))
         .chain([super::tabs::WORDS.1])
         .chain(super::sliders::LONG)

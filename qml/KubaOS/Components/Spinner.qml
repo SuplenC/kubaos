@@ -27,29 +27,7 @@ Item {
     readonly property real ring: root.size / 2 - root.stroke
     // How far round the arc has run, in degrees.
     readonly property real turned: root.seconds * 1000 / Tokens.spinner.turn * 360
-    // The content glow at night as bands out from the arc's stroke, a device pixel further each,
-    // as `kubaos-ui`'s `focus::stroke_glow`: each band adds what takes the glow from the next pixel
-    // out's to its own, so laid over one another they give the glow at every device pixel.
-    readonly property var glow: {
-        if (!root.night)
-            return [];
-        const reach = Tokens.focus.content_near;
-        const count = Math.ceil(reach * root.dpr - 1e-3);
-        const hairline = 1 / root.dpr;
-        const at = i => {
-            if (i >= count)
-                return 0;
-            const d = hairline * (i + 0.5);
-            return d >= reach ? 0 : Tokens.focus.content_glow * Math.pow(1 - d / reach, 2);
-        };
-        const bands = [];
-        for (let i = 0; i < count; i++)
-            bands.push({
-                reach: hairline * (i + 1),
-                opacity: 1 - (1 - at(i)) / Math.max(1 - at(i + 1), Number.EPSILON)
-            });
-        return bands;
-    }
+    readonly property var glow: root.night ? K.Look.strokeGlow(root.dpr) : []
     readonly property var probe: ({
             role: "component",
             name: "Spinner",
