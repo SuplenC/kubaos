@@ -434,10 +434,9 @@ impl<'a, M: Clone + 'a> Select<'a, M> {
         let open = self.open();
         let mark: IconSize = Type::Small.icon();
         let apart = Space::S4;
-        let after = f32::from(apart.px() + mark.px());
         let words = row(look, apart)
             .center()
-            .push(inked_line_leaving(self.value(), Type::Small, after))
+            .push(inked_line_leaving(self.value(), Type::Small, f32::from(mark.px())))
             .push(chevron(
                 look,
                 mark,
