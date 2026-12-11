@@ -3,7 +3,7 @@ import KubaOS.Components as K
 
 // One item of a menu, or the hairline between two groups: `kubaos-ui`'s `menu::menu_item` and
 // `menu::menu_separator`. An item is a small control tall, 8 inside: an optional symbol, app's icon (`picture`) or initial (`initial`), its
-// words on one line, an optional value of its own at their end (When it reaches 10), the keys that
+// words on one line, an optional `description` under them on two at most, an optional value of its own at their end (When it reaches 10), the keys that
 // do the same as keycaps, a check whose room is kept when unchecked, and a chevron on one that opens a
 // `submenu`. Its corners are concentric inside the popover. The item the keyboard is on takes
 // the secondary container. One that destroys something (Kill) is in the error colour, and lights
@@ -42,6 +42,13 @@ K.Pressable {
     property bool checked: false
     property bool danger: false
     property bool highlighted: false
+    // A short line under its words, at most two lines of it.
+    property string description: ""
+    // A quiet symbol at its end: a device's crossed-out mic.
+    property string trailing: ""
+    // The choice a select has picked: its words and symbol in the accent, its words glowing while
+    // the signs are on, until it is lit.
+    property bool picked: false
     // A hairline between two groups, in place of an item.
     property bool separator: false
     // Taken only once held for `duration.hold`; a held item is a danger item.
@@ -68,7 +75,13 @@ K.Pressable {
             return K.Look.alpha(Tokens.color.on_surface, Tokens.opacity.disabled_content);
         if (root.held)
             return Tokens.color.error;
-        return root.danger ? K.Look.mix(Tokens.color.error, Tokens.color.on_error, root.lit) : K.Look.mix(Tokens.color.on_surface, Tokens.color.on_secondary_container, root.lit);
+        return root.danger ? K.Look.mix(Tokens.color.error, Tokens.color.on_error, root.lit) : K.Look.mix(root.picked ? Tokens.color.primary_lit : Tokens.color.on_surface, Tokens.color.on_secondary_container, root.lit);
+    }
+    // Its description's and its end symbol's colour.
+    readonly property color muted: {
+        if (!root.enabled || root.dangerous)
+            return root.ink;
+        return K.Look.mix(Tokens.color.on_surface_variant, K.Look.alpha(Tokens.color.on_secondary_container, Tokens.opacity.subdued_text), root.lit);
     }
     readonly property color litFill: {
         if (root.held)
@@ -89,10 +102,10 @@ K.Pressable {
     } : {
         role: "component",
         name: "MenuItem",
-        variant: [root.marked ? "icon" : "", root.checkable ? "check" : "", root.dangerous ? "danger" : "", root.submenu ? "submenu" : ""].filter(word => word !== "").join(" "),
+        variant: [root.marked ? "icon" : "", root.checkable ? "check" : "", root.dangerous ? "danger" : "", root.submenu ? "submenu" : "", root.description === "" ? "" : "two-line"].filter(word => word !== "").join(" "),
         fixed: {
             width: false,
-            height: true
+            height: root.description === ""
         }
     }
 
@@ -105,7 +118,7 @@ K.Pressable {
             line.relayout();
     }
 
-    implicitHeight: root.separator ? rule.implicitHeight : root.heading !== "" ? named.implicitHeight : Tokens.size.control_sm
+    implicitHeight: root.separator ? rule.implicitHeight : root.heading !== "" ? named.implicitHeight : root.description === "" ? Tokens.size.control_sm : Tokens.size.row_two_line
     activeFocusOnTab: false
     instant: !root.held
 
@@ -212,7 +225,11 @@ K.Pressable {
         width: root.width - Tokens.space.s8 * 2
         y: K.Look.centre(root.height - implicitHeight, root.dpr)
         ink: root.ink
+        muted: root.muted
+        glows: root.picked && root.enabled && !root.highlighted
         text: root.text
+        description: root.description
+        trailing: root.trailing
         icon: root.icon
         picture: root.picture
         initial: root.initial
@@ -248,7 +265,10 @@ K.Pressable {
                 width: root.width - Tokens.space.s8 * 2
                 y: K.Look.centre(root.height - implicitHeight, root.dpr)
                 ink: Tokens.color.on_error
+                muted: Tokens.color.on_error
                 text: root.text
+                description: root.description
+                trailing: root.trailing
                 icon: root.icon
                 picture: root.picture
                 initial: root.initial
@@ -268,7 +288,12 @@ K.Pressable {
         id: content
 
         property color ink
+        property color muted
+        // Whether its words glow.
+        property bool glows
         property string text
+        property string description
+        property string trailing
         property string icon
         property url picture
         property bool initial
@@ -317,13 +342,29 @@ K.Pressable {
         }
 
         K.Slot {
+            visible: content.description === ""
             fill: true
 
+            Label {
+                of: content
+            }
+        }
+
+        K.Stack {
+            visible: content.description !== ""
+            fill: true
+
+            Label {
+                of: content
+            }
+
             K.Text {
-                text: content.text
-                style: Tokens.type.body
-                color: content.ink
-                maximumLines: 1
+                readonly property bool fillWidth: true
+
+                text: content.description
+                style: Tokens.type.small
+                color: content.muted
+                maximumLines: 2
             }
         }
 
@@ -339,6 +380,13 @@ K.Pressable {
                 style: Tokens.type.mono_large
                 color: content.ink
             }
+        }
+
+        K.Icon {
+            visible: content.trailing !== ""
+            name: content.trailing
+            size: Tokens.icon.s16
+            color: content.muted
         }
 
         K.Row {
@@ -377,6 +425,30 @@ K.Pressable {
             name: "chevron_right"
             size: Tokens.icon.s16
             color: content.ink
+        }
+    }
+
+    // An item's words, on one line.
+    component Label: K.Text {
+        id: label
+
+        required property Content of
+
+        text: label.of.text
+        style: Tokens.type.body
+        color: label.of.ink
+        maximumLines: 1
+
+        K.LitContent {
+            which: "label"
+            shown: label.of.glows
+            copy: K.Text {
+                width: label.width
+                room: label.room
+                text: label.text
+                style: label.style
+                maximumLines: 1
+            }
         }
     }
 }

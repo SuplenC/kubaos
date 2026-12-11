@@ -29,14 +29,26 @@ Item {
     // dialog's scrim. Transparent for none.
     property color dim: "transparent"
 
+    // How far it has come up out of `from`, the fill of the control that turns to it as it opens (a
+    // select grown into its list), 0 to 1.
+    property real risen: 1
+    property color from: "transparent"
+
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     readonly property bool day: K.Tokens.mode === "light"
     readonly property real alpha: K.Look.glassAlpha(root.setting)
     // The corner as drawn: a pill's is half its shorter side.
     readonly property real corner: Math.min(root.radius, root.width / 2, root.height / 2)
 
+    // `t` of the way from `a` to `b`, each counting as much as it covers.
+    function blended(a: color, b: color, t: real): color {
+        const alpha = a.a + (b.a - a.a) * t;
+        return alpha <= 0 ? "transparent" : K.Look.alpha(K.Look.mix(Qt.rgba(a.r, a.g, a.b, 1), Qt.rgba(b.r, b.g, b.b, 1), b.a * t / alpha), alpha);
+    }
+
     // The shadows, the glass's own shape left out of them.
     BoxShadow {
+        opacity: root.risen
         corner: root.corner
         nearY: K.Tokens.shadow.glass_contact.y
         nearBlur: K.Tokens.shadow.glass_contact.blur
@@ -108,11 +120,13 @@ Item {
 
     // The surface, and its ring laid over it.
     Rectangle {
+        readonly property color ring: root.day ? K.Look.sunken("soft") : K.Look.alpha(K.Tokens.color.on_surface, K.Tokens.opacity.glass_ring)
+
         anchors.fill: parent
         radius: root.corner
-        color: K.Look.alpha(K.Tokens.color.surface, root.alpha)
+        color: root.blended(root.from, K.Look.alpha(K.Tokens.color.surface, root.alpha), root.risen)
         border.width: root.flush ? 0 : K.Look.hairline(root.dpr)
-        border.color: K.Look.over(root.day ? K.Look.sunken("soft") : K.Look.alpha(K.Tokens.color.on_surface, K.Tokens.opacity.glass_ring), color)
+        border.color: K.Look.over(K.Look.alpha(ring, ring.a * root.risen), color)
     }
 
     // The highlight: the glass's shape less itself moved a device pixel down, so it is a device
@@ -125,6 +139,7 @@ Item {
 
         anchors.fill: parent
         visible: !root.day && !root.flush
+        opacity: root.risen
 
         ShapePath {
             fillColor: K.Look.alpha(K.Tokens.color.on_surface, K.Tokens.opacity.glass_highlight)
