@@ -70,6 +70,10 @@ Radio 1.0 Radio.qml
 ListRow 1.0 ListRow.qml
 List 1.0 List.qml
 EmptyList 1.0 EmptyList.qml
+ListLabel 1.0 ListLabel.qml
+ListNote 1.0 ListNote.qml
+ListDisclosure 1.0 ListDisclosure.qml
+ListDropLine 1.0 ListDropLine.qml
 Chip 1.0 Chip.qml
 IconTile 1.0 IconTile.qml
 Badge 1.0 Badge.qml
@@ -129,5 +133,6 @@ NotificationPopup 1.0 NotificationPopup.qml
 internal BoxShadow BoxShadow.qml
 internal CapsuleFace CapsuleFace.qml
 internal FieldFace FieldFace.qml
+internal Thumb Thumb.qml
 internal SmallInitial SmallInitial.qml
 internal TimeLeft TimeLeft.qml

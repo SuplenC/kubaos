@@ -80,7 +80,7 @@ TestCase {
         const boneAt = bone.mapToItem(row, 0, 0);
         const tileAt = tile.mapToItem(found, 0, 0);
         compare(boneAt.x, tileAt.x);
-        compare(boneAt.y, tileAt.y);
+        tryVerify(() => bone.mapToItem(row, 0, 0).y === tileAt.y, 1000, "laid out, the bone is where the tile is");
         compare(bone.width, tile.width);
         compare(line.mapToItem(row, 0, 0).x, title.mapToItem(found, 0, 0).x);
     }
