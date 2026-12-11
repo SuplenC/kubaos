@@ -43,7 +43,7 @@ Item {
     // `t` of the way from `a` to `b`, each counting as much as it covers.
     function blended(a: color, b: color, t: real): color {
         const alpha = a.a + (b.a - a.a) * t;
-        return alpha <= 0 ? "transparent" : K.Look.alpha(K.Look.mix(Qt.rgba(a.r, a.g, a.b, 1), Qt.rgba(b.r, b.g, b.b, 1), b.a * t / alpha), alpha);
+        return alpha <= 0 ? "transparent" : K.Look.alpha(K.Look.mix(K.Look.alpha(a, 1), K.Look.alpha(b, 1), b.a * t / alpha), alpha);
     }
 
     // The shadows, the glass's own shape left out of them.
