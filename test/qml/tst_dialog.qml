@@ -150,6 +150,25 @@ TestCase {
         compare(timedOut.count, 0);
     }
 
+    function test_a_busy_one_keeps_its_size_and_takes_no_key_or_press() {
+        const before = dialog.height;
+        dialog.busy = "Asking…";
+        tryCompare(scrim, "shown", 1);
+        compare(dialog.height, before);
+        verify(dialog.activeFocus);
+        for (const key of [Qt.Key_Return, Qt.Key_Escape, Qt.Key_Tab, Qt.Key_A])
+            keyClick(key);
+        mouseClick(cancel);
+        mouseClick(authenticate);
+        compare(accepted.count, 0);
+        compare(backed.count, 0);
+        compare(field.text, "");
+        compare(dialog.height, before);
+        dialog.busy = "";
+        keyClick(Qt.Key_Escape);
+        compare(backed.count, 1);
+    }
+
     function test_it_grows_with_what_it_asks_for() {
         const before = dialog.height;
         labelled.note = "That didn't work.";
