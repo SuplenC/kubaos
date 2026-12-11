@@ -17,8 +17,8 @@
 //!
 //! - [`popover`] and [`menu_popover`], and [`glass_popover`], the same at a width and an inset of
 //!   its owner's.
-//! - [`menu`] and [`scrolled_menu`], [`menu_item`] (built up with [`MenuItem`]), [`menu_separator`]
-//!   and [`menu_heading`].
+//! - [`menu`] and [`scrolled_menu`], [`menu_item`] (built up with [`MenuItem`]: a select's options
+//!   are items too), [`menu_separator`] and [`menu_heading`].
 //!
 //! # Not here
 //!
@@ -47,6 +47,10 @@ use crate::component::keycap::toned_keycap;
 use crate::component::layered;
 use crate::elevation::Snapshot;
 use crate::elevation::glass;
+use crate::focus::ContentGlow;
+use crate::focus::Drawn;
+use crate::focus::Tone;
+use crate::focus::lit_content;
 use crate::icon::Icon;
 use crate::icon::icon;
 use crate::layout::Extent;
@@ -64,6 +68,7 @@ use crate::probe::Fixed;
 use crate::snap::middle;
 use crate::snap::snap;
 use crate::text::line;
+use crate::text::lines;
 use crate::text::text;
 use crate::tokens;
 use crate::tokens::IconSize;
@@ -79,11 +84,13 @@ mod sweep;
 /// The popover's corners.
 const SURFACE: Radius = Radius::Control;
 /// The popover's padding round a menu.
-const MENU_INSET: Space = Space::S4;
+pub(crate) const MENU_INSET: Space = Space::S4;
 /// An item's corners, concentric inside the popover; a pair that can't be stops the build.
 const ITEM_RADIUS: Corner = nested(SURFACE.corner(), MENU_INSET);
 /// How far an item's content, a heading's words and a separator are from the menu's sides.
-const ITEM_INSET: Space = Space::S8;
+pub(crate) const ITEM_INSET: Space = Space::S8;
+/// The most lines an item's description wraps to.
+const DESCRIPTION_LINES: u16 = 2;
 
 /// Words or controls of its own on a popover `width` wide: the shell's glass at the control
 /// radius, 12 inside. Round a menu, [`menu_popover`].
@@ -98,7 +105,7 @@ pub fn menu_popover<'a, M: 'a>(menu: impl Into<Element<'a, M>>) -> GlassPopover<
 }
 
 /// An item's symbol, check and chevron.
-const SYMBOL: IconSize = IconSize::S16;
+pub(crate) const SYMBOL: IconSize = IconSize::S16;
 
 /// `content` on a popover on the shell's glass at the control radius, `inset` inside it and
 /// `width` wide (its content's width with `None`), seen over what the compositor blurs; over the
@@ -182,7 +189,7 @@ pub fn menu<'a, M: 'a>(entries: impl IntoIterator<Item = Element<'a, M>>) -> Ele
 
 /// `entries` down the menu: a container of its own, which the geometry check sees through, so the
 /// items are the menu's own, as the mockup draws them.
-fn column<'a, M: 'a>(entries: impl IntoIterator<Item = Element<'a, M>>) -> widget::Column<'a, M> {
+pub(crate) fn column<'a, M: 'a>(entries: impl IntoIterator<Item = Element<'a, M>>) -> widget::Column<'a, M> {
     widget::column(entries).width(Length::Fill)
 }
 
@@ -231,27 +238,55 @@ enum Mark {
     Initial,
 }
 
-/// A lit item's fill, and the ink of what is on it.
+/// What is on an item is drawn in: its words and marks, and, quieter, its description and the
+/// symbol at its end.
+#[derive(Debug, Clone, Copy)]
+struct Inks {
+    ink: iced::Color,
+    muted: iced::Color,
+    /// Glowing as a lit label does: a pick's words.
+    glows: bool,
+}
+
+impl Inks {
+    /// All of it in `ink`.
+    fn all(ink: iced::Color) -> Inks {
+        Inks {
+            ink,
+            muted: ink,
+            glows: false,
+        }
+    }
+}
+
+/// A lit item's fill, and the inks of what is on it.
 #[derive(Debug, Clone, Copy)]
 struct Lit {
     fill: light::Fill,
-    ink: iced::Color,
+    inks: Inks,
 }
 
-/// `content` across an item, where a pressable would hold it.
-fn row_of<'a, M: 'a>(content: Element<'a, M>) -> Element<'a, M> {
+/// `content` across an item `tall` high, where a pressable would hold it.
+fn row_of<'a, M: 'a>(content: Element<'a, M>, tall: f32) -> Element<'a, M> {
     widget::container(content)
         .width(Length::Fill)
-        .height(f32::from(Size::ControlSm.px()))
+        .height(tall)
         .padding(Inset::x(ITEM_INSET).padding())
         .into()
 }
 
 /// One item of a menu reading `label`, built up then drawn with [`MenuItem::view`].
 #[derive(Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Each is a thing an item is or isn't, whatever the others are."
+)]
 pub struct MenuItem<'a, M> {
     label: String,
+    description: Option<String>,
     mark: Option<Mark>,
+    trailing: Option<Icon>,
+    picked: bool,
     value: Option<String>,
     shortcut: &'a [&'a str],
     checked: Option<bool>,
@@ -268,7 +303,10 @@ pub struct MenuItem<'a, M> {
 pub fn menu_item<'a, M>(label: impl Into<String>) -> MenuItem<'a, M> {
     MenuItem {
         label: label.into(),
+        description: None,
         mark: None,
+        trailing: None,
+        picked: false,
         submenu: false,
         value: None,
         shortcut: &[],
@@ -289,6 +327,32 @@ impl<'a, M: Clone + 'a> MenuItem<'a, M> {
             mark: Some(Mark::Symbol(icon)),
             ..self
         }
+    }
+
+    /// A short line under its words, wrapped to at most two and cut after a whole word: the item is
+    /// a two-line row tall.
+    #[must_use]
+    pub fn description(self, description: impl Into<String>) -> Self {
+        MenuItem {
+            description: Some(description.into()),
+            ..self
+        }
+    }
+
+    /// A quiet symbol at its end: what the choice lacks, as a device's crossed-out mic.
+    #[must_use]
+    pub fn trailing(self, icon: Icon) -> Self {
+        MenuItem {
+            trailing: Some(icon),
+            ..self
+        }
+    }
+
+    /// The choice a select has picked: its words and symbol in the accent, its words glowing while
+    /// the signs are on.
+    #[must_use]
+    pub(crate) fn picked(self, picked: bool) -> Self {
+        MenuItem { picked, ..self }
     }
 
     /// An app's own icon in the symbol's place, kept whole.
@@ -394,15 +458,26 @@ impl<'a, M: Clone + 'a> MenuItem<'a, M> {
         // state layer.
         let lit = enabled && self.highlighted;
         let pin = self.preview.map(Preview::pin);
-        let rest = self.ink(look, enabled);
+        let rest = self.inks(look, enabled);
         let shining = self.lit(look);
-        let ink = if enabled && self.highlighted { shining.ink } else { rest };
+        let ink = if lit { shining.inks.ink } else { rest.ink };
+        let tall = f32::from(if self.description.is_some() {
+            Size::RowTwoLine.px()
+        } else {
+            Size::ControlSm.px()
+        });
+        let fixed = if self.description.is_some() {
+            Fixed::NONE
+        } else {
+            Fixed::HEIGHT
+        };
         let mut variant = [""; 3];
         let words = [
             self.mark.is_some().then_some("icon"),
             self.checked.is_some().then_some("check"),
             self.danger.then_some("danger"),
             self.submenu.then_some("submenu"),
+            self.description.is_some().then_some("two-line"),
         ];
         for (slot, word) in variant.iter_mut().zip(words.into_iter().flatten()) {
             *slot = word;
@@ -410,13 +485,13 @@ impl<'a, M: Clone + 'a> MenuItem<'a, M> {
         let keys = if enabled { KeycapTone::Rest } else { KeycapTone::Dimmed };
         let lit_keys = if self.danger { KeycapTone::Rest } else { KeycapTone::Lit };
         let parts = self.content(look, rest, keys);
-        let copy = enabled.then(|| row_of(self.content(look, shining.ink, lit_keys)));
+        let copy = enabled.then(|| row_of(self.content(look, shining.inks, lit_keys), tall));
         let swept = self
             .hold
             .is_some()
-            .then(|| row_of(self.content(look, c.on_error, keys)));
+            .then(|| row_of(self.content(look, Inks::all(c.on_error), keys), tall));
         let (item, sweep): (Element<'a, M>, _) = if let Some((reach, start, end)) = self.hold {
-            let item = widget::mouse_area(row_of(parts))
+            let item = widget::mouse_area(row_of(parts, tall))
                 .on_press(start)
                 .on_release(end.clone())
                 .on_exit(end)
@@ -425,12 +500,12 @@ impl<'a, M: Clone + 'a> MenuItem<'a, M> {
         } else {
             let item = widget::button(parts)
                 .width(Length::Fill)
-                .height(f32::from(Size::ControlSm.px()))
+                .height(tall)
                 .padding(Inset::x(ITEM_INSET).padding())
                 .on_press_maybe(self.on_press)
                 .style(move |_theme: &Theme, _status| widget::button::Style {
                     background: None,
-                    text_color: rest,
+                    text_color: rest.ink,
                     border: Border::default().rounded(radius(ITEM_RADIUS)),
                     shadow: Shadow::default(),
                     snap: true,
@@ -451,33 +526,45 @@ impl<'a, M: Clone + 'a> MenuItem<'a, M> {
             (Some(reach), Some(copy)) => sweep::swept(item, copy, reach, c.error, ITEM_RADIUS, look.scale),
             _ => item,
         };
-        probe::component("MenuItem", variant, Fixed::HEIGHT, view)
+        probe::component("MenuItem", variant, fixed, view)
     }
 
-    /// The ink of what is on it at rest.
-    fn ink(&self, look: &Look, enabled: bool) -> iced::Color {
+    /// The inks of what is on it at rest.
+    fn inks(&self, look: &Look, enabled: bool) -> Inks {
         let c = look.colors;
         if !enabled {
-            color::alpha(c.on_surface, Opacity::DisabledContent.value())
+            Inks::all(color::alpha(c.on_surface, Opacity::DisabledContent.value()))
         } else if self.danger {
-            c.error
+            Inks::all(c.error)
         } else {
-            c.on_surface
+            Inks {
+                ink: if self.picked {
+                    color::recipe(&c, look.mode, &tokens::PRIMARY_LIT)
+                } else {
+                    c.on_surface
+                },
+                muted: c.on_surface_variant,
+                glows: self.picked,
+            }
         }
     }
 
     /// What it is lit: what it lies on and the ink of what is on it.
     fn lit(&self, look: &Look) -> Lit {
         let c = look.colors;
-        let (rest, pressed, ink) = if self.hold.is_some() {
+        let (rest, pressed, inks) = if self.hold.is_some() {
             // A held item lies on the error at `tint`, so the sweep has room to show.
             let tint = color::alpha(c.error, Opacity::Tint.value());
-            (tint, tint, c.error)
+            (tint, tint, Inks::all(c.error))
         } else if self.danger {
-            (c.error, c.error_pressed, c.on_error)
+            (c.error, c.error_pressed, Inks::all(c.on_error))
         } else {
             let pressed = color::recipe(&c, look.mode, &tokens::SECONDARY_CONTAINER_PRESSED);
-            (c.secondary_container, pressed, c.on_secondary_container)
+            let inks = Inks {
+                muted: color::alpha(c.on_secondary_container, Opacity::SubduedText.value()),
+                ..Inks::all(c.on_secondary_container)
+            };
+            (c.secondary_container, pressed, inks)
         };
         Lit {
             fill: light::Fill {
@@ -485,12 +572,31 @@ impl<'a, M: Clone + 'a> MenuItem<'a, M> {
                 pressed,
                 corner: ITEM_RADIUS,
             },
-            ink,
+            inks,
         }
     }
 
-    /// The item's mark, words, value, keys, check and chevron in `ink`, across its width.
-    fn content(&self, look: &Look, ink: iced::Color, keys: KeycapTone) -> Element<'a, M> {
+    /// The item's words, its description under them.
+    fn words(&self, look: &Look, inks: Inks) -> Element<'a, M> {
+        let mut words: Element<'a, M> = line(self.label.clone(), Type::Body, inks.ink);
+        if inks.glows {
+            let drawn = Drawn::Line(self.label.clone(), Type::Body);
+            words = lit_content(look, words, drawn, true, Tone::Accent, ContentGlow::Label).into();
+        }
+        match &self.description {
+            Some(description) => stack(look, Gap::NONE)
+                .width(Extent::Fill)
+                .push(words)
+                .push(lines(description.clone(), Type::Small, inks.muted, DESCRIPTION_LINES))
+                .into(),
+            None => widget::container(snap(look.scale, words)).width(Length::Fill).into(),
+        }
+    }
+
+    /// The item's mark, words, value, trailing symbol, keys, check and chevron in `inks`, across
+    /// its width.
+    fn content(&self, look: &Look, inks: Inks, keys: KeycapTone) -> Element<'a, M> {
+        let ink = inks.ink;
         let side = f32::from(SYMBOL.px());
         let mut parts = row(look, Space::S8).center().width(Extent::Fill);
         match &self.mark {
@@ -505,12 +611,14 @@ impl<'a, M: Clone + 'a> MenuItem<'a, M> {
             Some(Mark::Initial) => parts = parts.push(small_initial(look, &self.label, ink)),
             None => {}
         }
-        let words = snap(look.scale, line(self.label.clone(), Type::Body, ink));
-        parts = parts.push(widget::container(words).width(Length::Fill));
+        parts = parts.push(self.words(look, inks));
         if let Some(value) = &self.value {
             // With the row's own gap, the value is 12 after its words.
             let value = widget::container(snap(look.scale, text(value.clone(), Type::MonoLarge, ink)));
             parts = parts.push(value.padding(Inset::NONE.left(Space::S4).padding()));
+        }
+        if let Some(glyph) = self.trailing {
+            parts = parts.push(icon(look, glyph, SYMBOL, inks.muted));
         }
         if !self.shortcut.is_empty() {
             parts = parts.push(
