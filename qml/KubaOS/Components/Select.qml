@@ -60,6 +60,8 @@ K.Pressable {
     readonly property Item over: root.Window.window ? root.Window.window.contentItem : null
     readonly property K.Menu menu: grown.item?.menu ?? hung.item?.options ?? null
 
+    // It folds over a pick.
+    readonly property bool taking: root.menu !== null && root.menu.taken >= 0
     readonly property bool hasPick: root.currentIndex >= 0 && root.currentIndex < root.options.length
     readonly property string value: root.hasPick ? root.options[root.currentIndex] : root.placeholder
     readonly property string mark: root.icons[root.currentIndex] || root.icon
@@ -292,7 +294,7 @@ K.Pressable {
         id: folding
 
         PauseAnimation {
-            duration: K.Motion.reduced || (root.menu?.taken ?? -1) < 0 ? Tokens.duration.instant : Tokens.duration.micro
+            duration: K.Motion.reduced || !root.taking ? Tokens.duration.instant : Tokens.duration.micro
         }
 
         NumberAnimation {
