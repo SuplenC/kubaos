@@ -62,6 +62,8 @@ pub(super) struct View<'a, M> {
     pub reach: Padding,
     /// The room to the header above, which a head fade hides.
     pub gap: f32,
+    /// The room at its foot, inside it, which a foot fade hides.
+    pub band: f32,
     pub fades: Fades,
     /// Its thumb, unless it shows none.
     pub thumb: Option<Thumb>,
@@ -223,7 +225,7 @@ impl<M> View<'_, M> {
         };
         [
             edge(self.fades.head, self.reach.top, &state.head),
-            edge(self.fades.foot, self.reach.bottom, &state.foot),
+            edge(self.fades.foot, self.reach.bottom + self.band, &state.foot),
         ]
     }
 
@@ -232,7 +234,7 @@ impl<M> View<'_, M> {
         Clear {
             id: self.id.clone(),
             above: self.reach.top + self.clear,
-            below: self.reach.bottom + self.clear,
+            below: self.reach.bottom + self.band + self.clear,
         }
     }
 
@@ -323,7 +325,8 @@ impl<M> Widget<M, Theme, Renderer> for View<'_, M> {
             .operate(&mut tree.children[0], content, renderer, operation);
         // The operation may have scrolled it.
         self.follow(tree, layout, renderer, None);
-        if self.fades.head {
+        // A scroll held to its box fades under what its own part draws.
+        if self.fades.head && self.gap > 0.0 {
             let mut role = Role::Component {
                 name: "HeaderFade".to_owned(),
                 variant: String::new(),
