@@ -6,9 +6,9 @@
 //!
 //! # Owns
 //!
-//! - [`group`] and [`mask`], which a widget draws its content through, [`fading`], a widget that
-//!   fades what it holds in and out, and [`at`], one that draws what it holds at an opacity its
-//!   owner keeps.
+//! - [`group`], [`mask`] and [`mask_sides`], which a widget draws its content through, [`fading`],
+//!   a widget that fades what it holds in and out, and [`at`], one that draws what it holds at an
+//!   opacity its owner keeps.
 //! - [`Fade`], how far something has come or gone, which a widget keeps in its state.
 //!
 //! # Not here
@@ -65,7 +65,7 @@ pub fn group(renderer: &mut Renderer, bounds: Rectangle, opacity: f32, draw: imp
         draw(renderer);
         return;
     }
-    faded(renderer, bounds, [(bounds.y, opacity); 4], draw);
+    faded(renderer, bounds, Way::Down, [(bounds.y, opacity); 4], draw);
 }
 
 /// How one edge of a view fades to nothing.
@@ -97,29 +97,75 @@ pub fn mask(
     let Some(shown) = bounds.intersection(viewport) else {
         return;
     };
-    faded(renderer, shown, stops(bounds, top, bottom), draw);
+    faded(
+        renderer,
+        shown,
+        Way::Down,
+        stops(bounds.y, bounds.height, top, bottom),
+        draw,
+    );
 }
 
-/// Where each stop of a mask is down `bounds` and its strength, in the order they come: a view too
-/// short for both fades starts the bottom one where the top one ends.
-fn stops(bounds: Rectangle, top: Edge, bottom: Edge) -> [(f32, f32); 4] {
-    let foot = bounds.y + bounds.height;
-    let head = bounds.y + top.clear;
-    let whole = head + top.over;
-    let goes = (foot - bottom.clear - bottom.over).max(whole);
-    let gone = (foot - bottom.clear).max(goes);
+/// [`mask`], the view's start and its end fading, left and right.
+pub fn mask_sides(
+    renderer: &mut Renderer,
+    bounds: Rectangle,
+    viewport: &Rectangle,
+    start: Edge,
+    end: Edge,
+    draw: impl FnOnce(&mut Renderer),
+) {
+    if start.strength <= 0.0 && end.strength <= 0.0 {
+        draw(renderer);
+        return;
+    }
+    let Some(shown) = bounds.intersection(viewport) else {
+        return;
+    };
+    faded(
+        renderer,
+        shown,
+        Way::Across,
+        stops(bounds.x, bounds.width, start, end),
+        draw,
+    );
+}
+
+/// Where each stop of a mask is along a view `length` long from `from`, and its strength, in the
+/// order they come: a view too short for both fades starts the last one where the first one ends.
+fn stops(from: f32, length: f32, first: Edge, last: Edge) -> [(f32, f32); 4] {
+    let end = from + length;
+    let comes = from + first.clear;
+    let whole = comes + first.over;
+    let goes = (end - last.clear - last.over).max(whole);
+    let gone = (end - last.clear).max(goes);
     [
-        (head, 1.0 - top.strength),
+        (comes, 1.0 - first.strength),
         (whole, 1.0),
         (goes, 1.0),
-        (gone, 1.0 - bottom.strength),
+        (gone, 1.0 - last.strength),
     ]
 }
 
-fn faded(renderer: &mut Renderer, bounds: Rectangle, stops: [(f32, f32); 4], draw: impl FnOnce(&mut Renderer)) {
-    match renderer {
-        Renderer::Primary(wgpu) => wgpu.start_fade(bounds, stops),
-        Renderer::Secondary(software) => software.start_fade(bounds, stops),
+/// Which way a fade's stops lie.
+#[derive(Clone, Copy)]
+enum Way {
+    Down,
+    Across,
+}
+
+fn faded(
+    renderer: &mut Renderer,
+    bounds: Rectangle,
+    way: Way,
+    stops: [(f32, f32); 4],
+    draw: impl FnOnce(&mut Renderer),
+) {
+    match (&mut *renderer, way) {
+        (Renderer::Primary(wgpu), Way::Down) => wgpu.start_fade(bounds, stops),
+        (Renderer::Primary(wgpu), Way::Across) => wgpu.start_side_fade(bounds, stops),
+        (Renderer::Secondary(software), Way::Down) => software.start_fade(bounds, stops),
+        (Renderer::Secondary(software), Way::Across) => software.start_side_fade(bounds, stops),
     }
     draw(renderer);
     match renderer {

@@ -1,7 +1,8 @@
 //! Words in a room of fixed width that scroll when they run past it, so nothing beside them moves
 //! when they change.
 //!
-//! Words that fit sit still at the room's start. Words that run past it hold at their start for
+//! Words that fit sit still at the room's start. Words that run past it fade to nothing at the edge
+//! that cuts them, `space.s16` in. Words that run past it hold at their start for
 //! `marquee_hold`, then scroll left at `space.s32` per `marquee_pace`, a copy `space.s32` behind
 //! them, until the copy stands where they began: the first frame again, so the loop never jumps,
 //! and it holds again. Held, they glide to the nearer start over `medium` and stay there. New
@@ -47,6 +48,8 @@ use kubaos_geometry::Role;
 
 use self::pass::Pass;
 use crate::color;
+use crate::fade::Edge;
+use crate::fade::mask_sides;
 use crate::look::Look;
 use crate::motion::Motion;
 use crate::probe;
@@ -187,6 +190,18 @@ fn shaped(part: &Part) -> Plain<Paragraph> {
         shaping: text::Shaping::Auto,
         wrapping: text::Wrapping::None,
     })
+}
+
+/// The room's fades, at its start and its end, with the words `offset` along a pass `travel` long:
+/// the start's grows as far as the words have moved and shrinks as their copy lands.
+fn edges(offset: f32, travel: f32) -> (Edge, Edge) {
+    let over = f32::from(Space::S16.px());
+    let fade = |over: f32| Edge {
+        clear: 0.0,
+        over,
+        strength: if over > 0.0 { 1.0 } else { 0.0 },
+    };
+    (fade(over.min(offset).min(travel - offset).max(0.0)), fade(over))
 }
 
 struct Scrolling {
@@ -439,7 +454,7 @@ impl<M> Widget<M, Theme, Renderer> for Scrolling {
         let offset = self.offset(state, now);
         let (faded, risen) = self.arrived(state, now);
         let rise = self.scale.snap(f32::from(Space::S8.px()) * (1.0 - risen));
-        renderer.with_layer(clip, |renderer| {
+        let words_in_room = |renderer: &mut Renderer| {
             let start = Point::new(bounds.x - offset, bounds.y + rise);
             words.draw(renderer, start, faded, clip);
             if let Some(travel) = self.travel(words) {
@@ -453,7 +468,14 @@ impl<M> Widget<M, Theme, Renderer> for Scrolling {
                     old.draw(renderer, Point::new(start.x + travel, start.y), shown, clip);
                 }
             }
-        });
+        };
+        match self.travel(words) {
+            Some(travel) => {
+                let (start, end) = edges(offset, travel);
+                mask_sides(renderer, bounds, viewport, start, end, words_in_room);
+            }
+            None => renderer.with_layer(clip, words_in_room),
+        }
     }
 }
 
