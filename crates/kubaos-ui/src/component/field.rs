@@ -54,7 +54,6 @@ use crate::color;
 use crate::component::button::Button;
 use crate::control::Fade;
 use crate::control::rise;
-use crate::elevation::Sunken;
 use crate::focus::Light;
 use crate::focus::Neon;
 use crate::focus::Tone;
@@ -83,8 +82,10 @@ use crate::tokens::Size;
 use crate::tokens::Space;
 use crate::tokens::Type;
 
+mod face;
 mod glow;
 
+pub(crate) use face::Face;
 use glow::Struck;
 use glow::Typing;
 
@@ -112,7 +113,7 @@ pub enum ControlSize {
 }
 
 impl ControlSize {
-    fn height(self) -> f32 {
+    pub(crate) fn height(self) -> f32 {
         f32::from(match self {
             ControlSize::Md => Size::ControlMd.px(),
             ControlSize::Sm => Size::ControlSm.px(),
@@ -120,7 +121,7 @@ impl ControlSize {
     }
 
     /// The type the value and the placeholder are set in.
-    fn style(self) -> Type {
+    pub(crate) fn style(self) -> Type {
         match self {
             ControlSize::Md => Type::BodyLarge,
             ControlSize::Sm => Type::Body,
@@ -356,8 +357,7 @@ fn caret_x(value: &Plain<Paragraph>, pos: usize) -> f32 {
 
 /// What a frame of the field draws with.
 struct Paint {
-    fill: Color,
-    line: Color,
+    face: Face,
     /// How far lit, 0 to 1.
     lit: f32,
     /// How far its tone has gone from the accent's to the error's.
@@ -525,11 +525,9 @@ impl<M> Input<'_, M> {
         let c = &look.colors;
         let trailing = self.field.trailing.map_or(c.on_surface_variant, |(_, color)| color);
         if self.disabled() {
-            let container = color::alpha(c.on_surface, Opacity::DisabledContainer.value());
             let content = color::alpha(c.on_surface, Opacity::DisabledContent.value());
             return Paint {
-                fill: container,
-                line: container,
+                face: Face::disabled(look),
                 lit: 0.0,
                 invalid: 0.0,
                 value: content,
@@ -542,15 +540,13 @@ impl<M> Input<'_, M> {
         let lit = state.light.value(motion, now);
         let invalid = state.invalid.value(motion, now);
         let locked = self.state() == State::Locked;
-        let dim = if locked { Opacity::Locked.value() } else { 1.0 };
-        let sunken = if locked { Sunken::LOCKED } else { Sunken::INPUT };
-        let rest = c.surface_container_high;
-        // A field that is wrong keeps its own fill: the error's line is what shows.
-        let lifted = color::mix(c.surface_container_highest, rest, invalid);
         let up = lit.max(rise(state.hover.value(motion, now), 0.0));
         Paint {
-            fill: color::alpha(color::mix(rest, lifted, up), dim),
-            line: color::mix(sunken.line(look), c.error, invalid),
+            face: if locked {
+                Face::locked(look, up)
+            } else {
+                Face::usable(look, up, invalid)
+            },
             lit,
             invalid,
             value: if locked { c.on_surface_variant } else { c.on_surface },
@@ -561,19 +557,7 @@ impl<M> Input<'_, M> {
     }
 
     fn draw_box(&self, renderer: &mut Renderer, bounds: Rectangle, paint: &Paint, viewport: &Rectangle) {
-        renderer.fill_quad(
-            renderer::Quad {
-                bounds,
-                border: Border {
-                    color: color::over(paint.line, paint.fill),
-                    width: self.look.scale.hairline(),
-                    radius: radius(Radius::Control).into(),
-                },
-                snap: true,
-                ..renderer::Quad::default()
-            },
-            Background::Color(paint.fill),
-        );
+        paint.face.draw(renderer, &self.look, bounds);
         for (glyph, trailing) in self.marks() {
             let ink = if trailing { paint.trailing } else { paint.icon };
             let (_, at) = self.mark(bounds, trailing);
