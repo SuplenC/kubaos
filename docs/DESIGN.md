@@ -408,7 +408,7 @@ Each component reports its shared name, its variant (the words below that apply,
 | `Pill` | none | height | full |
 | `Tabs` | none | height | control |
 | `Tile` | `detail`; `alone` | height | control |
-| `Calendar` | `year` | both | full, its days; control, its title and months |
+| `Calendar` | `year`; `unnumbered`; `week` `line`, its week told by a line | both, holds content | full, its days; control, its title and months |
 | `Meter` | none | height | full |
 | `Sparkline` | `inline` | height | none |
 | `Sheet` | none | none, holds content | surface |
