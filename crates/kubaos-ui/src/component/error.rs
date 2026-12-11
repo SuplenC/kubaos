@@ -9,8 +9,6 @@
 //! - The box an error is said in and its rail: [`crate::component::status`].
 
 use iced::Element;
-use iced::Length;
-use iced::alignment::Horizontal;
 use iced::widget::text::IntoFragment;
 
 pub use self::log::Level;
@@ -28,8 +26,8 @@ use crate::layout::stack;
 use crate::look::Look;
 use crate::probe;
 use crate::probe::Fixed;
-use crate::text::aligned;
 use crate::text::text;
+use crate::text::wrapped::filling;
 use crate::tokens::Opacity;
 use crate::tokens::Space;
 use crate::tokens::Type;
@@ -57,7 +55,7 @@ pub fn error_block<'a, M: 'a>(
         .push(
             stack(look, Space::S4)
                 .width(Extent::Fill)
-                .push(aligned(message, style, c.on_surface, Horizontal::Left, Length::Fill))
+                .push(filling(look, message, style, c.on_surface))
                 .push(text(hint, Type::Body, c.on_surface_variant)),
         );
     let fill = color::alpha(c.error_container, Opacity::ErrorFill.value());

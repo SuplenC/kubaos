@@ -48,11 +48,11 @@ use crate::tokens::Family;
 use crate::tokens::Type;
 use crate::tokens::Weight;
 
-pub(crate) mod centred;
 pub(crate) mod ink;
 mod lines;
 mod markup;
 pub(crate) mod tabular;
+pub(crate) mod wrapped;
 
 pub(crate) use lines::LinesState;
 pub use lines::lines;
