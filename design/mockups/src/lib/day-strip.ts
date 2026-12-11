@@ -1,4 +1,4 @@
-// A row of days to pick one of, each its forecast at a glance: the DayStrip, a DRAFT part
+// A row of days to pick one of, each its forecast at a glance: the DayStrip, the shell's part
 // (`docs/design/components/day-strip.md`). The weather view's week. Every day is a control in the
 // state model (`.k-control` in `lib.css`) at the control radius, sharing the row's width equally:
 // its name (`label`, `on_surface_variant`) over its symbol (`body`'s icon size, `on_surface`) over
