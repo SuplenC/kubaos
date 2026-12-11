@@ -61,7 +61,6 @@ use iced::advanced::widget::Tree;
 use iced::gradient;
 use iced::widget;
 use iced::widget::image;
-use iced::widget::scrollable;
 use iced::widget::svg;
 
 use crate::color;
@@ -572,10 +571,7 @@ impl<'a, M: Clone + 'a> Dialog<'a, M> {
         }
         let foot = if answered { Gap::from(Space::S24) } else { Gap::NONE };
         let middle = middle.padding(Inset::x(Space::S32).bottom(foot));
-        let mut scroll = widget::scrollable(middle)
-            .direction(scrollable::Direction::Vertical(scrollable::Scrollbar::hidden()))
-            .width(Length::Fill)
-            .height(Length::Shrink);
+        let mut scroll = crate::scroll::between(&look, middle, if answered { f32::from(Space::S24.px()) } else { 0.0 });
         if let Some(id) = self.middle {
             scroll = scroll.id(id);
         }

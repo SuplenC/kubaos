@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import KubaOS.Components as K
 
 // A question over a dimmed screen, headed by who asks, on the glass at the ladder's step 3:
@@ -619,90 +618,17 @@ FocusScope {
                         }
                     }
                 }
+            }
 
-                // The fades at an edge with more beyond it: the content fades in over `space.s16` under
-                // the top while more is above, and out over the `space.s16` above the `space.s24` it
-                // keeps clear of the buttons while more is below, each lifting over `micro` as that
-                // end is reached. Only a middle that scrolls is drawn through the mask, which reads the
-                // opacity of its colours alone.
-                layer.enabled: flick.contentHeight > flick.height + 0.5
-                layer.effect: MultiEffect {
-                    maskEnabled: true
-                    maskSource: fades
-                    maskThresholdMin: 0.5
-                    maskSpreadAtMin: 1
-                }
-
-                Item {
-                    id: fades
-
-                    property real above: flick.contentY > 0.5 ? 1 : 0
-                    property real below: flick.contentY < flick.contentHeight - flick.height - 0.5 ? 1 : 0
-
-                    width: scroller.width
-                    height: scroller.height
-                    visible: false
-                    layer.enabled: true
-
-                    Behavior on above {
-                        NumberAnimation {
-                            duration: Tokens.duration.micro
-                        }
-                    }
-
-                    Behavior on below {
-                        NumberAnimation {
-                            duration: Tokens.duration.micro
-                        }
-                    }
-
-                    Rectangle {
-                        width: parent.width
-                        height: Tokens.space.s16
-                        gradient: Gradient {
-                            GradientStop {
-                                position: 0
-                                color: K.Look.alpha(Tokens.color.scrim, 1 - fades.above)
-                            }
-
-                            GradientStop {
-                                position: 1
-                                color: Tokens.color.scrim
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        y: Tokens.space.s16
-                        width: parent.width
-                        height: Math.max(0, parent.height - 2 * Tokens.space.s16 - middle.footRoom)
-                        color: Tokens.color.scrim
-                    }
-
-                    Rectangle {
-                        y: parent.height - Tokens.space.s16 - middle.footRoom
-                        width: parent.width
-                        height: Tokens.space.s16
-                        gradient: Gradient {
-                            GradientStop {
-                                position: 0
-                                color: Tokens.color.scrim
-                            }
-
-                            GradientStop {
-                                position: 1
-                                color: K.Look.alpha(Tokens.color.scrim, 1 - fades.below)
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        y: parent.height - middle.footRoom
-                        width: parent.width
-                        height: middle.footRoom
-                        color: K.Look.alpha(Tokens.color.scrim, 1 - fades.below)
-                    }
-                }
+            // Its fades at an edge with more beyond it, the foot's over the room it keeps clear of
+            // the buttons. Out of sight, as they are no part of their own: they draw `scroller`.
+            K.HeaderFade {
+                visible: false
+                view: scroller
+                gap: 0
+                clearBelow: middle.footRoom
+                scrolled: flick.contentY >= 1
+                more: flick.contentHeight - flick.height - flick.contentY >= 1
             }
         }
 

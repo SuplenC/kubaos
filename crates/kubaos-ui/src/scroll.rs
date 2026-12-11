@@ -88,6 +88,7 @@ pub struct Clear {
 pub fn scroll<'a, M: 'a>(look: &Look, content: impl Into<Element<'a, M>>) -> Scroll<'a, M> {
     Scroll {
         reach: Some(Padding::new(f32::from(tokens::FOCUS_FAR))),
+        gap: f32::from(tokens::FOCUS_FAR),
         ..flush(look, content)
     }
 }
@@ -99,7 +100,8 @@ pub(crate) fn flush<'a, M: 'a>(look: &Look, content: impl Into<Element<'a, M>>) 
         look: *look,
         content: content.into(),
         reach: None,
-        gap: f32::from(tokens::FOCUS_FAR),
+        gap: 0.0,
+        band: None,
         fades: Fades::default(),
         thumb: true,
         id: None,
@@ -107,6 +109,19 @@ pub(crate) fn flush<'a, M: 'a>(look: &Look, content: impl Into<Element<'a, M>>) 
         anchor_bottom: false,
         moved: None,
     }
+}
+
+/// `content` scrolled between a fixed head and a fixed foot, held to its box: a dialog's middle.
+/// It fades at either edge while there is more past it, and `band` is the room its content keeps
+/// clear over the foot, all of it hidden with that fade.
+pub(crate) fn between<'a, M: 'a>(look: &Look, content: impl Into<Element<'a, M>>, band: f32) -> Scroll<'a, M> {
+    Scroll {
+        band: Some(band),
+        ..flush(look, content)
+    }
+    .head_fade()
+    .foot_fade()
+    .no_thumb()
 }
 
 /// iced's scrollable with the thumb's look.
@@ -162,6 +177,9 @@ pub struct Scroll<'a, M> {
     reach: Option<Padding>,
     /// The room above it, a header fade's.
     gap: f32,
+    /// Between a head and a foot, the room at the content's end that its foot's fade hides; `None`
+    /// for a list's rows.
+    band: Option<f32>,
     fades: Fades,
     thumb: bool,
     id: Option<widget::Id>,
@@ -305,6 +323,7 @@ impl<'a, M: 'a> From<Scroll<'a, M>> for Element<'a, M> {
                 id: scroll.id,
                 reach,
                 gap: scroll.gap,
+                band: scroll.band.unwrap_or_default(),
                 fades: scroll.fades,
                 thumb: scroll.thumb.then(|| thumb::Thumb::new(&look)),
                 rail,
@@ -314,13 +333,11 @@ impl<'a, M: 'a> From<Scroll<'a, M>> for Element<'a, M> {
             })
         };
         let Some(reach) = scroll.reach else {
-            return view(
-                Padding::ZERO,
-                thumb::Rail::well(),
-                LIST_CLEAR,
-                Some(notch()),
-                inner.into(),
-            );
+            let (clear, notch) = match scroll.band {
+                Some(_) => (FADE, None),
+                None => (LIST_CLEAR, Some(notch())),
+            };
+            return view(Padding::ZERO, thumb::Rail::well(), clear, notch, inner.into());
         };
         let tag = Tag::Scroll(Reach {
             above: reach.top,
