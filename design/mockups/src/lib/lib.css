@@ -3930,8 +3930,27 @@
 
 /* Under its button bar, the dialog's padding is the distance the bar's box keeps from its sides,
    `space.s32` less a regular button's padding. */
-.k-dialog:has(> .k-dialog-column > .k-button-bar) {
+.k-dialog:has(> .k-dialog-column > :is(.k-button-bar, .k-dialog-busy)) {
   padding-bottom: calc(var(--space-s32) - var(--action-padding));
+}
+
+/* A busy dialog's foot: its buttons' room, unseen, and what it is doing over it, at the start and
+   centred down it. */
+.k-dialog-busy {
+  display: grid;
+  align-items: center;
+}
+
+.k-dialog-busy > * {
+  grid-area: 1 / 1;
+}
+
+.k-dialog-busy > .k-button-bar {
+  visibility: hidden;
+}
+
+.k-dialog-busy > .k-row {
+  justify-self: start;
 }
 
 /* The room the dialog's least height leaves over, above the buttons and under the middle's own

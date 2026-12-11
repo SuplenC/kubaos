@@ -34,6 +34,9 @@
 // it, scrolls, with no bar of its own, between the title and the buttons, which stay. While more
 // of it is above or below, it fades at that edge, as a Scroll's fades do (`lib/scroll.ts`).
 //
+// Answered with something that takes a while, it is busy: a spinner and what it is doing stand where
+// its buttons were, the dialog as tall as it was, and it takes no key and no press.
+//
 // The scrim dims everything behind it and takes every press, which does nothing; the dialog sits
 // in its middle on whole device pixels. Opening, the keyboard goes into the dialog, onto what it
 // asks for, else the lead antagonist (Cancel) on a Danger dialog or one that makes Cancel the
@@ -48,6 +51,7 @@ import { iconTile } from "./icon-tile.ts";
 import { filling, gap, row, stack } from "./layout.ts";
 import { probe, variant } from "./probe.ts";
 import { captionedBar, progressBar } from "./progress.ts";
+import { spinner } from "./spinner.ts";
 import { markup, text, wrapped } from "./text.ts";
 import { settings } from "../site/settings.ts";
 import { strikeSteps } from "../site/recipe.ts";
@@ -116,6 +120,8 @@ export interface DialogOptions {
   /** The buttons that go forward, at the end, the lead first: the one Enter presses. None, with no
    *  antagonist, for a dialog with nothing to answer (a progress). */
   readonly protagonists: readonly Protagonist[];
+  /** Answered and on its way: what it is doing, after a spinner, in its buttons' place. */
+  readonly busy?: string;
   /** Drawn with the keyboard on the control it lands on, as a picture of it open. */
   readonly landed?: boolean;
 }
@@ -194,7 +200,7 @@ export function dialog(options: DialogOptions): Dialog {
     const spare = probe(document.createElement("span"), { role: "spacer", fill: true });
     spare.className = "k-dialog-spare";
     bar.element.classList.add("k-dialog-buttons");
-    column.append(spare, bar.element);
+    column.append(spare, options.busy === undefined ? bar.element : busyFoot(bar.element, options.busy, danger));
   } else column.dataset.bare = "";
   surface.append(column);
   showEdges(scroller);
@@ -213,7 +219,7 @@ export function dialog(options: DialogOptions): Dialog {
     landing()?.focus({ focusVisible: true, preventScroll: true } as FocusOptions);
   }
 
-  if (options.landed) {
+  if (options.landed && options.busy === undefined) {
     const at = landing();
     if (at) at.dataset.pinned = "lit";
     if (at?.classList.contains("k-field")) at.dataset.keyboard = "";
@@ -223,7 +229,9 @@ export function dialog(options: DialogOptions): Dialog {
   protagonists.forEach((each, index) => each.addEventListener("click", () => result.onAnswer(options.protagonists[index]!.label)));
 
   surface.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
+    if (options.busy !== undefined) {
+      // On its way, it takes no key.
+    } else if (event.key === "Escape") {
       result.onAnswer("Esc");
     } else if (event.key === "Tab") {
       const round = stops(surface);
@@ -316,6 +324,18 @@ function callerHead(options: DialogOptions, surface: HTMLElement): HTMLElement {
   const head = row("s12", "start", slot, filling(lines));
   head.classList.add("k-dialog-head");
   return head;
+}
+
+/**
+ * What a busy dialog shows where its buttons were: a spinner and what it is doing, on the content's
+ * edge, centred down the room the buttons still take, unseen, so the dialog keeps its size.
+ */
+function busyFoot(bar: HTMLElement, doing: string, danger: boolean): HTMLElement {
+  const foot = document.createElement("span");
+  foot.className = "k-dialog-busy";
+  bar.inert = true;
+  foot.append(bar, row("s12", "centre", spinner("s20", danger ? "error" : "primary"), text(doing, "body", "on_surface_variant")));
+  return foot;
 }
 
 /** The lit kind's tube along `TUBE_EDGE`, with the light it casts inward, cut by the dialog's edge. */
