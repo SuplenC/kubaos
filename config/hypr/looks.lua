@@ -1,7 +1,7 @@
 -- Look and feel: gaps, borders, rounding, blur, shadows, animations, layout.
 -- Colors come from colors.lua (matugen output with fallbacks). The active
 -- window's border and shadow are the neon focus tube and its glow, which
--- focus.lua owns.
+-- focus.lua works out.
 --
 -- Sizes and motion follow the design tokens (design/tokens.toml): the shell
 -- draws an 8 px frame with 24 px inner corners, the surface radius, and
@@ -56,8 +56,8 @@ hl.config({
       special = false,
     },
 
-    -- One falloff for every window's shadow: the one the active window's glow
-    -- is fitted to (focus.lua).
+    -- One falloff for every window's shadow: the active window's glow's
+    -- (focus.lua).
     shadow = {
       enabled = true,
       range = focus.shadow.range,
@@ -133,10 +133,9 @@ hl.animation({ leaf = "layersOut", enabled = true, speed = 2, bezier = "emphasiz
 hl.animation({ leaf = "fadeLayers", enabled = true, speed = 3, bezier = "effects" })
 hl.animation({ leaf = "fade", enabled = true, speed = 3, bezier = "effects" })
 hl.animation({ leaf = "fadeDim", enabled = true, speed = 3, bezier = "effects" })
--- The border's and the shadow's fades: focus.lua turns them off while the
--- active window's tube strikes and back on after.
-focus.fade({ leaf = "border", enabled = true, speed = tokens.duration.medium / 100, bezier = "standard" })
-focus.fade({ leaf = "fadeShadow", enabled = true, speed = tokens.duration.medium / 100, bezier = "effects" })
+-- The active window lighting up, and the one focus left going back to rest.
+hl.animation({ leaf = "border", enabled = true, speed = tokens.duration.short / 100, bezier = "standard" })
+hl.animation({ leaf = "fadeShadow", enabled = true, speed = tokens.duration.short / 100, bezier = "standard" })
 hl.animation({ leaf = "workspaces", enabled = true, speed = 4, bezier = "emphasizedDecel", style = "slide" })
 hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 4, bezier = "emphasizedDecel", style = "slidefadevert 15%" })
 
@@ -145,16 +144,19 @@ hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 4, bezier = "e
 -- after regenerating ~/.local/state/theme/hypr.lua (a plain `hyprctl reload`
 -- works too, it just re-runs the whole config).
 local function apply_colors(c)
+  local active = focus.active(c)
   local inactive = focus.inactive(c)
 
   hl.config({
     general = {
       col = {
+        active_border = active.border,
         inactive_border = inactive.border,
       },
     },
     group = {
       col = {
+        border_active = active.border,
         border_inactive = inactive.border,
         border_locked_active = colors.rgba(c.error, "ee"),
         border_locked_inactive = inactive.border,
@@ -169,6 +171,7 @@ local function apply_colors(c)
     },
     decoration = {
       shadow = {
+        color = active.shadow,
         color_inactive = inactive.shadow,
       },
     },
@@ -176,10 +179,11 @@ local function apply_colors(c)
       background_color = colors.rgba(c.surface),
     },
   })
-  focus.use(c)
 end
 
 apply_colors(colors.load())
+
+dot = dot or {}
 
 function dot.reload_colors()
   apply_colors(colors.load())

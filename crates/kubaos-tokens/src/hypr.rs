@@ -1,6 +1,5 @@
 //! The tokens Hyprland draws with, `config/hypr/tokens.lua`: the durations and curves its
-//! animations take, the focus glow its active window's shadow is fitted to, the opacities, and how
-//! a tube strikes, which the active window's border plays as focus arrives.
+//! animations take, the near focus glow its active window's shadow draws, and the opacities.
 //!
 //! # Owns
 //!
@@ -56,14 +55,12 @@ impl Target for HyprTokens {
         }
         out.push_str(
             "  },\n\
-             \x20 -- The focus glow: a near one and a far, faint one, each fading from its opacity at the\n\
-             \x20 -- tube to nothing at its reach outside it, in logical pixels.\n\
+             \x20 -- The near focus glow, fading from its opacity at the tube to nothing at its reach\n\
+             \x20 -- outside it, in logical pixels.\n\
              \x20 focus = {\n",
         );
         let _ = writeln!(out, "    near = {},", focus.near);
         let _ = writeln!(out, "    near_opacity = {:?},", focus.near_opacity);
-        let _ = writeln!(out, "    far = {},", focus.far);
-        let _ = writeln!(out, "    far_opacity = {:?},", focus.far_opacity);
         out.push_str(
             "  },\n\
              \x20 -- Opacities laid over a colour role.\n\
@@ -72,12 +69,6 @@ impl Target for HyprTokens {
         for (name, opacity) in &tokens.opacity {
             let _ = writeln!(out, "    {name} = {opacity:?},");
         }
-        out.push_str(
-            "  },\n\
-             \x20 neon = {\n\
-             \x20   -- A tube striking: its brightness, 0 to 1, through even steps over `duration.medium`.\n",
-        );
-        let _ = writeln!(out, "    strike = {{ {} }},", floats(&tokens.neon.strike));
         out.push_str("  },\n}\n");
         Ok(out)
     }
