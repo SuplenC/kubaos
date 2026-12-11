@@ -132,9 +132,19 @@ pub fn view(app: &App) -> El<'_> {
         layers = layers.push(menu);
     }
     if let Some(toast) = ui::toast(&look, &app.toasts, app.now) {
-        layers = layers.push(toast);
+        layers = layers.push(over_panel(app, &look, toast));
     }
     crate::pointer::idle(layers, app.pointer_idle).into()
+}
+
+/// `content` laid over the panel rather than over the window's margin round it. A screen with no
+/// panel has the whole window.
+fn over_panel<'a>(app: &App, look: &Look, content: El<'a>) -> El<'a> {
+    if !app.screen.in_panel() {
+        return content;
+    }
+    let margin = panel_rect(app.size, look.scale).y;
+    widget::container(content).padding(margin).into()
 }
 
 fn background<'a>(app: &'a App, look: &Look) -> El<'a> {
