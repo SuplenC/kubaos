@@ -193,6 +193,7 @@ pub fn control<'a, M: 'a>(
         inherits: false,
         press_picks: false,
         dims_ink: false,
+        part: false,
         face: None,
         checked: None,
         focused: false,
@@ -224,6 +225,7 @@ pub struct Control<'a, M> {
     inherits: bool,
     press_picks: bool,
     dims_ink: bool,
+    part: bool,
     face: Option<Box<dyn Face + 'a>>,
     checked: Option<bool>,
     focused: bool,
@@ -334,6 +336,14 @@ impl<'a, M: Clone + 'a> Control<'a, M> {
         Control { dims_ink: true, ..self }
     }
 
+    /// It is part of a control round it and only lends its content an ink of its own, which lights
+    /// and turns on as that control does (a tile's quieter status line): the pointer is the
+    /// control's round it.
+    #[must_use]
+    pub fn part(self) -> Self {
+        Control { part: true, ..self }
+    }
+
     /// Whether the keyboard is on it.
     #[must_use]
     pub fn focused(self, focused: bool) -> Self {
@@ -427,6 +437,7 @@ impl<'a, M: Clone + 'a> From<Control<'a, M>> for Element<'a, M> {
             inherits: control.inherits,
             press_picks: control.press_picks,
             dims_ink: control.dims_ink,
+            part: control.part,
             face: control.face,
             checked: control.checked,
             enabled,
@@ -548,6 +559,7 @@ struct Pressable<'a, M> {
     inherits: bool,
     press_picks: bool,
     dims_ink: bool,
+    part: bool,
     face: Option<Box<dyn Face + 'a>>,
     checked: Option<bool>,
     enabled: bool,
@@ -807,7 +819,7 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Pressable<'_, M> {
                 .mouse_interaction(&tree.children[0], content, cursor, viewport, renderer)
                 != mouse::Interaction::default()
         });
-        let over = cursor.is_over(layout.bounds()) && !inner;
+        let over = cursor.is_over(layout.bounds()) && !inner && !self.part;
         let captured = shell.is_event_captured();
         let state = tree.state.downcast_mut::<State>();
         let was = self.targets(state);
@@ -876,7 +888,7 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Pressable<'_, M> {
                     .as_widget()
                     .mouse_interaction(&tree.children[0], content, cursor, viewport, renderer)
             });
-        if inner == mouse::Interaction::default() && self.enabled && cursor.is_over(layout.bounds()) {
+        if inner == mouse::Interaction::default() && self.enabled && !self.part && cursor.is_over(layout.bounds()) {
             mouse::Interaction::Pointer
         } else {
             inner

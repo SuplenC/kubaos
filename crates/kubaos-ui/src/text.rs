@@ -249,7 +249,19 @@ pub fn line<'a, M: 'a>(content: impl Into<String>, style: Type, color: Color) ->
         Element::new(Line {
             content: content.into(),
             style,
-            color,
+            color: Some(color),
+        }),
+    )
+}
+
+/// [`line`] in its control's label colour, as [`inked`] is.
+pub fn inked_line<'a, M: 'a>(content: impl Into<String>, style: Type) -> Element<'a, M> {
+    probe(
+        Tag::Text,
+        Element::new(Line {
+            content: content.into(),
+            style,
+            color: None,
         }),
     )
 }
@@ -257,7 +269,8 @@ pub fn line<'a, M: 'a>(content: impl Into<String>, style: Type, color: Color) ->
 struct Line {
     content: String,
     style: Type,
-    color: Color,
+    /// None takes the colour its control draws its content with.
+    color: Option<Color>,
 }
 
 /// A [`line`]'s shaped text, and what it was fitted to: layout runs on every frame while anything
@@ -369,7 +382,7 @@ impl<M> Widget<M, Theme, Renderer> for Line {
         tree: &Tree,
         renderer: &mut Renderer,
         _theme: &Theme,
-        _style: &renderer::Style,
+        style: &renderer::Style,
         layout: Layout<'_>,
         _cursor: mouse::Cursor,
         viewport: &Rectangle,
@@ -377,7 +390,12 @@ impl<M> Widget<M, Theme, Renderer> for Line {
         use iced::advanced::text::Renderer as _;
         let state = tree.state.downcast_ref::<LineState>();
         let bounds = layout.bounds();
-        renderer.fill_paragraph(state.shown.raw(), Point::new(bounds.x, bounds.y), self.color, *viewport);
+        renderer.fill_paragraph(
+            state.shown.raw(),
+            Point::new(bounds.x, bounds.y),
+            self.color.unwrap_or(style.text_color),
+            *viewport,
+        );
     }
 }
 

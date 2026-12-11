@@ -12,6 +12,8 @@
 
 use std::sync::LazyLock;
 
+use iced::Element;
+use iced::widget;
 use iced::widget::image;
 use kubaos_ui::Mode;
 use kubaos_ui::component::button::ButtonSize;
@@ -23,6 +25,7 @@ use kubaos_ui::tokens::Size;
 use super::chips::chip_words;
 use super::toggles::CHECKBOX_WORDS;
 use super::toggles::RADIO_WORDS;
+use crate::specimen::Message;
 
 /// What each kind shows on the Button page (`SAMPLES` in
 /// `design/mockups/src/pages/atoms/button.ts`): its words, short and long, its symbol, and whether
@@ -88,7 +91,7 @@ static TRANSLATIONS: LazyLock<Vec<(&'static str, String)>> = LazyLock::new(|| {
 /// `english` as the mockups' stand-in translation (`translated` in
 /// `design/mockups/src/lib/content.ts`): its letters accented, and its words run on until it is 40%
 /// longer.
-fn translate(english: &str) -> String {
+pub(super) fn translate(english: &str) -> String {
     let accent = |words: &str| -> String {
         words
             .chars()
@@ -149,6 +152,11 @@ pub(super) fn translated(long: &str) -> &'static str {
         .find(|(english, _)| *english == long)
         .map(|(_, translated)| translated.as_str())
         .expect("a sample's long words")
+}
+
+/// `content` in a room `width` wide, as a mockup page draws a sample.
+pub(super) fn within<'a>(width: f32, content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
+    widget::container(content).width(width).into()
 }
 
 /// A button size's name over its table, lowercase as sizes are written, then its height.

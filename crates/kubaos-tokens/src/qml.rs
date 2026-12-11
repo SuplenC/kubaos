@@ -242,29 +242,6 @@ fn rules(out: &mut Writer, tokens: &Tokens) {
         );
         out.line(format!("        readonly property int symbol: {}", stroke.symbol));
     });
-    let rails = [
-        (
-            "tabs",
-            "The tabs' and a collapsible's rail of neon",
-            tokens.tabs.rail,
-            tokens.tabs.rail_day,
-        ),
-        (
-            "banner",
-            "A banner's and an error block's rail of neon",
-            tokens.banner.rail,
-            tokens.banner.rail_day,
-        ),
-    ];
-    for (name, what, night, day) in rails {
-        let comment = format!(
-            "{what}: its thickness at night and by day in logical pixels, drawn rounded half up to whole device pixels."
-        );
-        out.group("    ", Some(&comment), name, |out| {
-            out.line(format!("        readonly property int rail: {night}"));
-            out.line(format!("        readonly property int rail_day: {day}"));
-        });
-    }
     let focus = &tokens.focus;
     out.group(
         "    ",
@@ -342,7 +319,7 @@ fn lights(out: &mut Writer, tokens: &Tokens) {
     });
 }
 
-/// The field's caret and the tabs' rail, each a line of neon.
+/// The field's caret and the rails, each a line of neon.
 fn lines_of_light(out: &mut Writer, tokens: &Tokens) {
     let caret = &tokens.caret;
     out.group("    ", Some("A field's caret."), "caret", |out| {
@@ -363,6 +340,11 @@ fn lines_of_light(out: &mut Writer, tokens: &Tokens) {
         );
         out.line(format!("        readonly property int rail: {}", tabs.rail));
         out.line(format!("        readonly property int rail_day: {}", tabs.rail_day));
+    });
+    let banner = &tokens.banner;
+    out.group("    ", Some("A banner's rail of neon, as the tabs' is given."), "banner", |out| {
+        out.line(format!("        readonly property int rail: {}", banner.rail));
+        out.line(format!("        readonly property int rail_day: {}", banner.rail_day));
     });
 }
 

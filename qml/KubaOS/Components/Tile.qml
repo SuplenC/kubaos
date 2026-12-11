@@ -2,11 +2,12 @@ import QtQuick
 import KubaOS.Components as K
 
 // A quick toggle: `kubaos-ui`'s `tile::tile`. A symbol, a title and a status line, as tall as a
-// two-line row and with a control's corners, since it is clicked. On, it fills with the accent.
-// Enter, Space or a click toggles it (`activated`). With `expandable`, a detail arrow at its end
-// opens what is behind it (`expanded`), and Right does too, from the keyboard. The arrow is a
-// small control that stays quiet: no fill, in the tile's own content colour, its state layer
-// showing under the pointer.
+// two-line row and with a control's corners, since it is clicked; without a status line the title
+// is centred alone. It is a control in the state model (`ControlFace`): off on its container, on
+// filled with the accent, fading between the two over `short`. Enter, Space or a click toggles it
+// (`activated`). With `expandable`, a detail arrow at its end opens what is behind it (`expanded`),
+// and Right does too, from the keyboard. The arrow is a small control that stays quiet: no fill, in
+// the colour of the tile's symbol, its state layer showing under the pointer.
 K.Pressable {
     id: root
 
@@ -15,20 +16,31 @@ K.Pressable {
     property string subtitle
     property bool checked: false
     property bool expandable: false
+    // Whether the keyboard is on the detail arrow, and a state it shows whatever the pointer does,
+    // `hovered` or `pressed`: the specimen's view of them.
+    property alias detailFocused: arrow.focused
+    property alias detailPreview: arrow.preview
+    // How brightly the signs burn, 0 to 1: the scene's, unless a sample shows another.
+    property real signs: K.Look.signs
 
     signal expanded
 
     readonly property bool fillWidth: true
-    readonly property color content: !root.enabled ? K.Look.alpha(Tokens.color.on_surface, Tokens.opacity.disabled_content) : root.checked ? Tokens.color.on_primary : Tokens.color.on_surface
-    readonly property color muted: !root.enabled ? root.content : root.checked ? K.Look.alpha(Tokens.color.on_primary, Tokens.opacity.subdued_text) : Tokens.color.on_surface_variant
-    // The symbol and the arrow: the content colour while on, quieter while off.
-    readonly property color glyph: root.checked || !root.enabled ? root.content : Tokens.color.on_surface_variant
+    readonly property bool lit: root.focused && root.enabled
+    readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
+    // How far on it is, 0 to 1, over `short`.
+    property real on: root.checked ? 1 : 0
+    // What it holds, off and on: the title, and the quieter symbol, status line and arrow.
+    readonly property color onInk: K.Look.mix(Tokens.color.on_primary_fill, Tokens.color.on_primary_fill_lit, face.light * root.signs)
+    readonly property color dim: K.Look.alpha(Tokens.color.on_surface, Tokens.opacity.disabled_content)
+    readonly property color content: root.enabled ? K.Look.mix(Tokens.color.on_surface, root.onInk, root.on) : root.dim
+    readonly property color muted: root.enabled ? K.Look.mix(Tokens.color.on_surface_variant, root.onInk, root.on) : root.dim
     // Where the words end: before the arrow and its inset, or at the tile's own inset.
     readonly property real end: root.expandable ? Tokens.space.s12 * 2 + Tokens.size.control_sm : Tokens.space.s12
     readonly property var probe: ({
             role: "component",
             name: "Tile",
-            variant: root.expandable ? "detail" : "",
+            variant: [root.expandable ? "detail" : "", root.subtitle === "" ? "alone" : ""].filter(word => word !== "").join(" "),
             fixed: {
                 width: false,
                 height: true
@@ -45,40 +57,48 @@ K.Pressable {
             root.expanded();
     }
 
-    Rectangle {
-        anchors.fill: parent
+    Behavior on on {
+        NumberAnimation {
+            duration: Tokens.duration.short
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Tokens.easing.standard
+        }
+    }
+
+    K.ControlFace {
+        id: face
+
+        readonly property color off: Tokens.color.surface_container_high
+        readonly property color offLit: Tokens.color.surface_container_highest
+
+        control: root
         radius: Tokens.radius.control
-        color: !root.enabled ? K.Look.alpha(Tokens.color.on_surface, Tokens.opacity.disabled_container) : root.checked ? Tokens.color.primary : Tokens.color.surface_container_high
-
-        Behavior on color {
-            ColorAnimation {
-                duration: Tokens.duration.short
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Tokens.easing.standard
-            }
-        }
-
-        K.StateLayer {
-            radius: parent.radius
-            content: root.content
-            hovered: root.hovered && !arrow.hovered
-            pressed: root.down && !arrow.down
-        }
+        fill: ({
+                rest: K.Look.mix(face.off, Tokens.color.primary_fill, root.on),
+                lit: K.Look.mix(face.offLit, Tokens.color.primary_fill, root.on),
+                litOff: K.Look.mix(face.offLit, Tokens.color.primary_fill, root.on),
+                pressed: K.Look.mix(face.offLit, Tokens.color.primary_fill_pressed, root.on)
+            })
+        lit: root.lit
+        signs: root.signs
+        // The detail arrow takes the pointer from the tile: under it, the tile rests.
+        hover: root.hovered && !arrow.hovered ? 1 : 0
+        press: root.down && !arrow.down ? 1 : 0
     }
 
     K.Row {
         id: line
 
         x: Tokens.space.s12
+        y: K.Look.centre(root.height - line.implicitHeight, root.dpr)
         width: root.width - Tokens.space.s12 - root.end
-        fixedHeight: root.height
         gap: Tokens.space.s12
         align: "centre"
 
         K.Icon {
             name: root.icon
             size: Tokens.type.body_strong.icon
-            color: root.glyph
+            color: root.muted
         }
 
         K.Stack {
@@ -93,6 +113,7 @@ K.Pressable {
             }
 
             K.Text {
+                visible: root.subtitle !== ""
                 text: root.subtitle
                 style: Tokens.type.small
                 color: root.muted
@@ -104,8 +125,19 @@ K.Pressable {
     K.Pressable {
         id: arrow
 
+        readonly property bool lit: arrow.focused && arrow.enabled
+        readonly property var probe: ({
+                role: "component",
+                name: "IconButton",
+                variant: "Text Sm",
+                fixed: {
+                    width: true,
+                    height: true
+                }
+            })
+
         x: root.width - Tokens.space.s12 - width
-        y: K.Look.snap((root.height - height) / 2, line.dpr)
+        y: K.Look.centre(root.height - height, root.dpr)
         width: Tokens.size.control_sm
         height: Tokens.size.control_sm
         visible: root.expandable
@@ -113,25 +145,36 @@ K.Pressable {
         Accessible.name: `${root.title} settings`
         onActivated: root.expanded()
 
-        K.StateLayer {
+        K.ControlFace {
+            control: arrow
             radius: Tokens.radius.full
-            content: root.glyph
-            hovered: arrow.hovered
-            pressed: arrow.down
+            lit: arrow.lit
+            signs: root.signs
         }
 
         K.Icon {
-            x: K.Look.snap((arrow.width - width) / 2, line.dpr)
-            y: K.Look.snap((arrow.height - height) / 2, line.dpr)
+            x: K.Look.centre(arrow.width - width, root.dpr)
+            y: K.Look.centre(arrow.height - height, root.dpr)
             name: "chevron_right"
             size: Tokens.type.button_small.icon
-            color: root.glyph
+            color: root.muted
+        }
+
+        K.FocusRing {
+            shown: arrow.lit
+            hot: true
+            pressed: arrow.keyDown
+            signs: root.signs
+            controlRadius: Tokens.radius.full
         }
     }
 
     K.FocusRing {
-        shown: root.focused && root.enabled
+        shown: root.lit
         filled: root.checked
+        line: [Tokens.color.primary_fill_line, Tokens.color.primary_fill_glass]
+        pressed: root.keyDown
+        signs: root.signs
         controlRadius: Tokens.radius.control
     }
 }
