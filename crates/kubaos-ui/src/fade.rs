@@ -1,4 +1,5 @@
-//! Fades: several widgets at one opacity, and a view whose edges fade to nothing.
+//! Fades: several widgets at one opacity, a view whose edges fade to nothing, and one cut to its
+//! surface's rounded corners.
 //!
 //! What fades is drawn apart and laid down as one picture, so nothing in it shows through anything
 //! else in it, and whatever lies behind it (glass, a picture, a lit card's glow) is left as it is:
@@ -6,9 +7,9 @@
 //!
 //! # Owns
 //!
-//! - [`group`], [`mask`] and [`mask_sides`], which a widget draws its content through, [`fading`],
-//!   a widget that fades what it holds in and out, and [`at`], one that draws what it holds at an
-//!   opacity its owner keeps.
+//! - [`group`], [`mask`], [`mask_sides`] and [`rounded`], which a widget draws its content through,
+//!   [`fading`], a widget that fades what it holds in and out, and [`at`], one that draws what it
+//!   holds at an opacity its owner keeps.
 //! - [`Fade`], how far something has come or gone, which a widget keeps in its state.
 //!
 //! # Not here
@@ -131,6 +132,17 @@ pub fn mask_sides(
     );
 }
 
+/// Draws what `draw` draws, cut to `bounds` with its corners at `corner`.
+///
+/// Like [`group`], it is drawn apart, so it is for what would show past the corners, as a list
+/// scrolled in a rounded surface does.
+pub fn rounded(renderer: &mut Renderer, bounds: Rectangle, corner: f32, draw: impl FnOnce(&mut Renderer)) {
+    apart(renderer, draw, |renderer| match renderer {
+        Renderer::Primary(wgpu) => wgpu.start_rounded(bounds, corner),
+        Renderer::Secondary(software) => software.start_rounded(bounds, corner),
+    });
+}
+
 /// Where each stop of a mask is along a view `length` long from `from`, and its strength, in the
 /// order they come: a view too short for both fades starts the last one where the first one ends.
 fn stops(from: f32, length: f32, first: Edge, last: Edge) -> [(f32, f32); 4] {
@@ -161,12 +173,17 @@ fn faded(
     stops: [(f32, f32); 4],
     draw: impl FnOnce(&mut Renderer),
 ) {
-    match (&mut *renderer, way) {
+    apart(renderer, draw, |renderer| match (renderer, way) {
         (Renderer::Primary(wgpu), Way::Down) => wgpu.start_fade(bounds, stops),
         (Renderer::Primary(wgpu), Way::Across) => wgpu.start_side_fade(bounds, stops),
         (Renderer::Secondary(software), Way::Down) => software.start_fade(bounds, stops),
         (Renderer::Secondary(software), Way::Across) => software.start_side_fade(bounds, stops),
-    }
+    });
+}
+
+/// Draws what `draw` draws apart, once `start` has begun the fade it is laid down by.
+fn apart(renderer: &mut Renderer, draw: impl FnOnce(&mut Renderer), start: impl FnOnce(&mut Renderer)) {
+    start(renderer);
     draw(renderer);
     match renderer {
         Renderer::Primary(wgpu) => wgpu.end_fade(),

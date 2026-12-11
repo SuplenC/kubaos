@@ -1,6 +1,7 @@
 //! KubaOS: fades. A run of layers drawn apart into a texture the frame's size, then laid over what
-//! is under it at the strength a gradient gives each row or each column: a group of widgets at one
-//! opacity, or a view whose edges fade to nothing.
+//! is under it at the strength a gradient gives each row or each column, or within a shape with rounded
+//! corners: a group of widgets at one opacity, a view whose edges fade to nothing, or one cut to
+//! its surface's corners.
 use crate::Buffer;
 use crate::core::{Rectangle, Size, Transformation};
 
@@ -13,53 +14,92 @@ pub enum Axis {
     Across,
 }
 
+/// How strong a fade is at each place on the frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Strength {
+    /// Along an axis: where each stop is, and its strength, in the order they come.
+    Stops(Axis, [(f32, f32); 4]),
+    /// Whole within a rectangle whose corners have this radius, and nothing past it.
+    Rounded(Rectangle, f32),
+}
+
+impl Strength {
+    fn moved(self, transformation: Transformation) -> Self {
+        let translation = transformation.translation();
+        let scale = transformation.scale_factor();
+
+        match self {
+            Self::Stops(axis, stops) => {
+                let offset = match axis {
+                    Axis::Down => translation.y,
+                    Axis::Across => translation.x,
+                };
+
+                Self::Stops(
+                    axis,
+                    stops.map(|(at, alpha)| (at * scale + offset, alpha)),
+                )
+            }
+            Self::Rounded(bounds, radius) => {
+                Self::Rounded(bounds * transformation, radius * scale)
+            }
+        }
+    }
+}
+
 /// What a layer that opens a fade carries.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Fade {
-    /// Which way the stops lie.
-    pub axis: Axis,
-    /// Where each stop is along the frame, and its strength, in the order they come.
-    pub stops: [(f32, f32); 4],
+    pub strength: Strength,
     /// The first layer past the fade.
     pub end: usize,
 }
 
 impl Fade {
     pub fn new(
-        axis: Axis,
-        stops: [(f32, f32); 4],
+        strength: Strength,
         transformation: Transformation,
         end: usize,
     ) -> Self {
-        let translation = transformation.translation();
-        let offset = match axis {
-            Axis::Down => translation.y,
-            Axis::Across => translation.x,
-        };
-        let scale = transformation.scale_factor();
-
         Self {
-            axis,
-            stops: stops.map(|(at, alpha)| (at * scale + offset, alpha)),
+            strength: strength.moved(transformation),
             end,
         }
     }
 
     fn instance(&self, scale_factor: f32) -> Instance {
-        Instance {
-            at: self.stops.map(|(at, _)| at * scale_factor),
-            alpha: self.stops.map(|(_, alpha)| alpha),
-            across: u32::from(self.axis == Axis::Across),
+        match self.strength {
+            Strength::Stops(axis, stops) => Instance {
+                at: stops.map(|(at, _)| at * scale_factor),
+                alpha: stops.map(|(_, alpha)| alpha),
+                kind: match axis {
+                    Axis::Down => DOWN,
+                    Axis::Across => ACROSS,
+                },
+            },
+            Strength::Rounded(bounds, radius) => Instance {
+                at: [bounds.x, bounds.y, bounds.width, bounds.height]
+                    .map(|edge| edge * scale_factor),
+                alpha: [radius * scale_factor, 0.0, 0.0, 0.0],
+                kind: ROUNDED,
+            },
         }
     }
 }
 
+// The kinds of strength, as `shader/fade.wgsl` tells them apart.
+const DOWN: u32 = 0;
+const ACROSS: u32 = 1;
+const ROUNDED: u32 = 2;
+
+/// A fade as its shader reads it: four stops, or a rectangle in `at` and its corners' radius first
+/// in `alpha`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, bytemuck::Zeroable, bytemuck::Pod)]
 struct Instance {
     at: [f32; 4],
     alpha: [f32; 4],
-    across: u32,
+    kind: u32,
 }
 
 /// The pipeline, made the first time something fades, so an app that never does starts without it.
