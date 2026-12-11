@@ -46,6 +46,7 @@ use crate::elevation::Sunken;
 use crate::elevation::Turning;
 use crate::fade::Fade;
 use crate::fade::Timing;
+use crate::fade::rounded;
 use crate::focus::Light;
 use crate::focus::Neon;
 use crate::focus::Tone;
@@ -224,11 +225,18 @@ impl<M> Picker<'_, M> {
         self.glass
             .draw(renderer, &state.kept, [bounds, whole], viewport, (face.fill, way));
         if let Some(clip) = bounds.intersection(viewport) {
-            renderer.with_layer(clip, |renderer| {
+            let list = |renderer: &mut Renderer| {
                 self.rows
                     .as_widget()
                     .draw(&tree.children[ROWS], renderer, theme, style, rows, cursor, &clip);
-            });
+            };
+            // A row cut by the surface's edge would show past its corner.
+            if way < 1.0 || scrolls(rows) {
+                let corner = radius(Radius::Control);
+                rounded(renderer, bounds, corner, |renderer| renderer.with_layer(clip, list));
+            } else {
+                renderer.with_layer(clip, list);
+            }
             // Over the list, which scrolls away under it.
             renderer.with_layer(clip, |renderer| self.draw_rule(renderer, rows.bounds(), up));
         }
@@ -327,6 +335,12 @@ impl<M> Picker<'_, M> {
             _ => {}
         }
     }
+}
+
+/// Whether `rows`, the list, shows less than all its options.
+fn scrolls(rows: Layout<'_>) -> bool {
+    let options = rows.children().next().and_then(|view| view.children().next());
+    options.is_some_and(|options| options.bounds().height > rows.bounds().height)
 }
 
 fn fill(renderer: &mut Renderer, bounds: Rectangle, border: Border, colour: Color) {
