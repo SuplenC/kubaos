@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import KubaOS.Components as K
 
 // One of a list too long for radio rows or tabs: `kubaos-ui`'s `select::select`. Shut, it is a
@@ -418,28 +419,64 @@ K.Pressable {
                     }
                 }
 
+                // The list, cut at the surface's edge and its rounded corners.
                 Item {
                     anchors.fill: parent
                     clip: true
 
-                    // It stays where it will be while the surface grows over it.
-                    Options {
-                        id: list
+                    // HAZARD: as tall as the surface grown. A layer whose size moves is made anew
+                    // on every frame of the opening.
+                    Item {
+                        id: whole
 
-                        y: root.up ? surface.height - root.tall - implicitHeight : root.tall
+                        y: root.up ? surface.height - height : 0
                         width: parent.width
-                        inset: Tokens.space.s4
-                        enabled: root.open || root.sample
+                        height: root.tall + surface.drop
+                        // A row cut by the surface's edge would show past its corner.
+                        layer.enabled: root.shown < 1 || list.scrolls
+                        layer.effect: MultiEffect {
+                            maskEnabled: true
+                            maskSource: shape
+                            maskThresholdMin: 0.5
+                            maskSpreadAtMin: 1
+                        }
+
+                        // It stays where it will be while the surface grows over it.
+                        Options {
+                            id: list
+
+                            y: root.up ? 0 : root.tall
+                            width: parent.width
+                            inset: Tokens.space.s4
+                            enabled: root.open || root.sample
+                        }
+
+                        K.Divider {
+                            // Over the list, which scrolls away under it, at its edge.
+                            readonly property bool overlay: true
+
+                            x: Tokens.space.s12
+                            y: root.up ? list.height - height : list.y
+                            width: parent.width - Tokens.space.s12 * 2
+                            height: implicitHeight
+                        }
                     }
 
-                    K.Divider {
-                        // Over the list, which scrolls away under it, at its edge.
-                        readonly property bool overlay: true
+                    Item {
+                        id: shape
 
-                        x: Tokens.space.s12
-                        y: root.up ? list.y + list.height - height : list.y
-                        width: parent.width - Tokens.space.s12 * 2
-                        height: implicitHeight
+                        y: whole.y
+                        width: whole.width
+                        height: whole.height
+                        visible: false
+                        layer.enabled: whole.layer.enabled
+
+                        Rectangle {
+                            y: -whole.y
+                            width: surface.width
+                            height: surface.height
+                            radius: Tokens.radius.control
+                        }
                     }
                 }
             }
