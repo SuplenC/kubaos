@@ -100,6 +100,13 @@ const NAME: Words = { short: "Kissa", long: "Orange_Swiatlowod_4F2A_5GHz_Extende
 
 const ROOM = ".k-live-row:nth-child(2)";
 
+/** Rows drawn still, the second one's room cut as `LiveList` cuts one that is opening or closing. */
+function moving(): HTMLElement {
+  const box = still();
+  box.querySelector<HTMLElement>(ROOM)?.setAttribute("data-opening", "");
+  return box;
+}
+
 const ARRIVES: Move = {
   name: "A row arrives",
   what: "Its room opens over `medium` on `standard_decel`, the rows below moving down, as it fades in over `slow`.",
@@ -112,7 +119,7 @@ const ARRIVES: Move = {
     { part: "its row", on: "the second row", target: ROOM, property: "opacity", from: 0, to: 1, duration: "short", curve: "standard" },
   ],
   back: "cuts",
-  sample: () => still(),
+  sample: moving,
 };
 
 const LEAVES: Move = {
@@ -127,7 +134,7 @@ const LEAVES: Move = {
     { part: "its room", on: "the second row", target: ROOM, property: "--grow", from: 1, to: 0, duration: "instant", cue: "short", curve: "linear" },
   ],
   back: "cuts",
-  sample: () => still(),
+  sample: moving,
 };
 
 /** Two rows that have changed places, each drawn from where it was. */
@@ -245,7 +252,7 @@ export default page({
     signsOff: (index: number) => cell(MATRIX[index]!.rows, "signs-off"),
   },
   content: {
-    text: [{ name: "A network's name", words: NAME, sample: (words: string) => still([FOUND[0]!, { ...FOUND[1]!, title: words }, FOUND[2]!]) }],
+    text: [{ name: "A network's name", words: NAME, sample: (words: string) => still([FOUND[0]!, { ...FOUND[1]!, title: words, named: true }, FOUND[2]!]) }],
     missingPicture: doesntApply("its rows' symbols are the `List` page's."),
     counts: [
       { name: "One", for: "only the network you're on", sample: () => still(FOUND.slice(0, 1)) },

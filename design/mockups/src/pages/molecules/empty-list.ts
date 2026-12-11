@@ -17,8 +17,8 @@ const SEARCHING: readonly ListRowSpec[] = [
   { title: "", loading: true, share: 0.75 },
 ];
 
-function empty(words: string): HTMLElement {
-  return within(WELL_ROOM, emptyList(words));
+function empty(words: string, varies = false): HTMLElement {
+  return within(WELL_ROOM, emptyList(words, varies));
 }
 
 function loading(count = 3): HTMLElement {
@@ -67,8 +67,8 @@ export default page<MatrixState>({
   focus: doesntApply("it takes no keyboard: Tab passes it."),
   content: {
     text: [
-      { name: "Bluetooth", words: LINE, sample: (words: string) => empty(words) },
-      { name: "Wi-Fi", words: NETWORKS, sample: (words: string) => empty(words) },
+      { name: "Bluetooth", words: LINE, sample: (words: string) => empty(words, true) },
+      { name: "Wi-Fi", words: NETWORKS, sample: (words: string) => empty(words, true) },
     ],
     missingPicture: doesntApply("it draws no symbol: its line says it all."),
     counts: [
