@@ -259,6 +259,36 @@ K.Section {
         Room {
             K.Dialog {
                 takesFocus: false
+                caller: "Kōbō"
+                picture: root.mark
+                title: "Power off or restart?"
+                body: "Nothing has been written to any disk yet."
+                busy: "Powering off…"
+                turning: false
+                turned: 0.7
+                bar: K.ButtonBar {
+                    antagonists: [
+                        K.Button {
+                            text: "Cancel"
+                        }
+                    ]
+                    protagonists: [
+                        K.Button {
+                            text: "Power off"
+                            icon: "power_settings_new"
+                        },
+                        K.Button {
+                            text: "Restart"
+                            icon: "restart_alt"
+                        }
+                    ]
+                }
+            }
+        }
+
+        Room {
+            K.Dialog {
+                takesFocus: false
                 caller: "backup.sh"
                 title: "Backup"
                 body: "Backup finished: 12,480 files, 38.2 GB, in 4 min 12 s."

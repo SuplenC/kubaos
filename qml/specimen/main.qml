@@ -40,7 +40,8 @@ Window {
     // hint's bubble moved into the box that cuts its control), taken back off: it is read where it
     // is held, as iced reports it.
     function node(item: Item, into: var, moved: real): void {
-        if (!item.visible)
+        // Clear, it is drawn nowhere: a busy dialog's buttons, which iced doesn't report.
+        if (!item.visible || item.opacity === 0)
             return;
         // A floating part (a hint's bubble) is read where it floats, as part of its control, as
         // iced reports its overlay.

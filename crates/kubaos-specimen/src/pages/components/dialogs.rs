@@ -56,6 +56,8 @@ pub const SECTION: Section = Section {
 const BODY: &str = "Everything open closes. I'll be back in a few seconds.";
 const BODY_LONG: &str = "Everything open closes, and anything you haven't saved is lost. The updates install while the \
                          screen is dark, and I'll be back in about a minute.";
+/// How far into its turn a still spinner is, as the page's Progress section draws them.
+const SPUN: f32 = 0.7;
 const TITLE_LONG: &str = "Restart now to finish installing the updates you downloaded?";
 
 /// The icons the page's callers show, the files the mockup page shows them from: KubaOS's mark,
@@ -105,6 +107,7 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
         .push(still(look, password(look, false, false)))
         .push(still(look, password(look, true, false)))
         .push(still(look, password(look, false, true)))
+        .push(still(look, busy()))
         .push(still(
             look,
             news(
@@ -207,6 +210,21 @@ fn danger<'a>() -> Dialog<'a, Message> {
     )
     .tone(Tone::Danger)
     .buttons(button_bar(sample("Erase and install").icon(Icon::Warning)).antagonist(sample("Cancel").focused(true)))
+}
+
+/// Kōbō's power menu once Power off is picked: at work.
+fn busy<'a>() -> Dialog<'a, Message> {
+    dialog(
+        marked("Kōbō"),
+        "Power off or restart?",
+        "Nothing has been written to any disk yet.",
+    )
+    .buttons(
+        button_bar(sample("Power off").icon(Icon::PowerSettingsNew))
+            .protagonist(sample("Restart").icon(Icon::RestartAlt))
+            .antagonist(sample("Cancel")),
+    )
+    .busy("Powering off…", SPUN)
 }
 
 /// Forty files to delete: more than an app's least window shows, so its middle scrolls.
