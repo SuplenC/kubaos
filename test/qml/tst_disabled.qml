@@ -148,6 +148,17 @@ TestCase {
         compare(toggled.count, 0);
         compare(cardPicked.count, 0);
         compare(picturePicked.count, 0);
-        verify(!field.focused, "the field took no focus");
+    }
+
+    // Its value still selects and copies, so a click does put the keyboard in it.
+    function test_a_disabled_field_clicked_neither_lights_nor_takes_typing() {
+        page.relayout();
+        const value = field.text;
+
+        mouseClick(field);
+        keyClick(Qt.Key_A);
+
+        verify(!field.lit, "the field is unlit");
+        compare(field.text, value);
     }
 }
