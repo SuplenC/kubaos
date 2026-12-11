@@ -90,7 +90,8 @@ jobs:
           fetch-depth: 0
 
       # The mockups' inputs: the site and the tokens (design/), the shell
-      # whose surfaces it mocks, the crates its check builds and compares
+      # whose surfaces it mocks and the QML library whose parts it holds the
+      # mockups to, the crates its check builds and compares
       # with, the pictures it reads (branding/, Kōbō's assets, the boot
       # splash and GRUB theme), the workspace's manifests and toolchain, the
       # recipes, the flake that pins Node and Chromium, the setup action and
@@ -109,7 +110,7 @@ jobs:
           printf '%s\n' "$changed"
           any() { grep -qE "$1" <<<"$changed" && echo true || echo false; }
           {
-            echo "mockups=$(any '^(design/|config/quickshell/|crates/kubaos-(ui|tokens|specimen|geometry)/|crates/kubaos-kobo/assets/|branding/|system/files/(plymouth|grub)/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|justfile$|flake\.(nix|lock)$|\.github/actions/|\.github/workflows/check\.yml$)')"
+            echo "mockups=$(any '^(design/|qml/|config/quickshell/|crates/kubaos-(ui|tokens|specimen|geometry)/|crates/kubaos-kobo/assets/|branding/|system/files/(plymouth|grub)/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|justfile$|flake\.(nix|lock)$|\.github/actions/|\.github/workflows/check\.yml$)')"
             echo "apps=$(any '^(apps/|system/packages\.toml$|system/files/apt/sources\.list\.d/)')"
             echo "apps-all=$(any '^crates/kubaos-apps-verify/')"
           } >>"$GITHUB_OUTPUT"
