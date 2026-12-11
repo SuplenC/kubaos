@@ -16,7 +16,11 @@ import KubaOS.Components as K
 // reduced motion it opens and closes at once. The rows stay in the model either way, so the
 // drawer is no stream of arrivals and leaves, and nothing above its edge moves.
 //
-// It scrolls only when the person scrolls it, or moves the selection with the keys: a scan moves
+// The row under the pointer is held still: the list scrolls with the rooms that open and close
+// above it, or, where it can't scroll that far or the row itself would move or leave, the update
+// waits until the pointer leaves the row. The keyboard holds nothing.
+//
+// Besides that it scrolls only when the person scrolls it, or moves the selection with the keys: a scan moves
 // the current row as it re-sorts, and a view that followed it would carry the Known rows out of
 // sight.
 //
@@ -27,6 +31,10 @@ K.ListRows {
     id: root
 
     property var rows: []
+    // The rows the list shows: `rows`, or the ones before an update that waits.
+    property var kept: []
+    // Whether an update waits for the pointer to leave the row it is on.
+    property bool waiting: false
     // Whether changes animate: only while the list shows, so an update nobody sees draws nothing.
     readonly property bool animated: root.visible
     // Whether the drawer is open.
@@ -39,8 +47,8 @@ K.ListRows {
     // How much the drawer's rows show, which runs a little behind the edge as it opens.
     property real drawerShown: 1
     // The drawer's first row and how many it holds, which place its edge on its rows.
-    readonly property int drawerStart: root.rows.findIndex(row => row.folded === true)
-    readonly property int drawerCount: root.rows.reduce((count, row) => count + (row.folded === true ? 1 : 0), 0)
+    readonly property int drawerStart: root.kept.findIndex(row => row.folded === true)
+    readonly property int drawerCount: root.kept.reduce((count, row) => count + (row.folded === true ? 1 : 0), 0)
     // Room after the list's end, where the person had scrolled into a drawer that then closed: the
     // view would otherwise be pulled down as the drawer shrinks, its line with it. It goes as they
     // scroll back up.
@@ -88,6 +96,69 @@ K.ListRows {
         return rowModel.get(index).folded === true && !root.unfolded;
     }
 
+    // The row held still, if any: the one under the pointer. A list as tall as its rows has
+    // nothing of its own to scroll, so it holds none.
+    function held(): Item {
+        if (root.grows || !root.visible)
+            return null;
+        return root.contentItem.children.find(item => item.pointed === true && root.selectable(item.index)) ?? null;
+    }
+
+    // How tall the rooms of `rows` are, each taken to be as tall as another of its kind, or as
+    // `row` where the view has made none.
+    function roomOf(rows: var, row: Item): real {
+        const heights = new Map();
+        for (const item of root.contentItem.children) {
+            if (item.rowHeight !== undefined && !item.leaving && item.index >= 0 && item.index < root.kept.length)
+                heights.set(root.kept[item.index].kind, item.rowHeight);
+        }
+        return rows.reduce((sum, each) => sum + (each.folded === true && !root.unfolded ? 0 : (heights.get(each.kind) ?? row.rowHeight) + K.Tokens.space.s4), 0);
+    }
+
+    // Whether bringing the list to `rows` would move `row` on screen, however the list scrolled.
+    function wouldMove(row: Item): bool {
+        const before = root.kept.map(each => each.key);
+        const after = root.rows.map(each => each.key);
+        const from = row.index;
+        const to = after.indexOf(before[from]);
+        if (to < 0)
+            return true;
+        const place = (keys, others) => keys.filter(key => others.includes(key)).indexOf(before[from]);
+        if (place(before, after) !== place(after, before))
+            return true;
+        const shift = root.roomOf(root.rows.slice(0, to), row) - root.roomOf(root.kept.slice(0, from), row);
+        if (shift === 0)
+            return false;
+        const grown = root.roomOf(root.rows, row) - root.roomOf(root.kept, row);
+        const top = root.contentY - root.originY + root.topMargin + shift;
+        return top < 0 || top > root.contentHeight + grown + root.topMargin + root.bottomMargin - root.height;
+    }
+
+    // Brings the list to `rows`, now or once the pointer leaves the row it holds.
+    function update(): void {
+        const row = root.held();
+        root.waiting = row !== null && root.wouldMove(row);
+        if (root.waiting)
+            return;
+        following.stop();
+        following.row = row;
+        following.at = row ? row.y - root.contentY : 0;
+        root.kept = root.rows;
+        K.Keyed.apply(rowModel, root.kept);
+        // Started once the rows' own moves are, so each frame it runs after them.
+        root.forceLayout();
+        if (row)
+            following.start();
+        if (!root.selectable(root.currentIndex))
+            root.jump(root.currentIndex);
+    }
+
+    // Plays the update that waited, unless a row the pointer is on now holds it too.
+    function release(): void {
+        if (root.waiting)
+            root.update();
+    }
+
     spacing: 0
     highlightFollowsCurrentItem: false
     interactive: !root.grows
@@ -125,6 +196,25 @@ K.ListRows {
             property: "shown"
             to: 1
             duration: K.Tokens.duration.medium
+        }
+    }
+
+    // Scrolls the list with the held row while the rooms above it open and close.
+    FrameAnimation {
+        id: following
+
+        property Item row: null
+        // Where the row shows in the view.
+        property real at: 0
+
+        onTriggered: {
+            // The rooms have moved on this frame; the rows take their places only as it is laid out.
+            root.forceLayout();
+            if (following.row)
+                root.contentY = following.row.y - following.at;
+            // A room opens within `medium`; with reduced motion one closes only after it.
+            if (following.elapsedTime > 2 * K.Tokens.duration.medium / 1000)
+                following.stop();
         }
     }
 
@@ -192,14 +282,13 @@ K.ListRows {
     }
     onContentYChanged: root.slack = Math.max(0, Math.min(root.slack, root.overshoot()))
 
-    onRowsChanged: {
-        K.Keyed.apply(rowModel, root.rows);
-        if (!root.selectable(root.currentIndex))
-            root.jump(root.currentIndex);
-    }
+    onMovementStarted: following.stop()
+    onVisibleChanged: root.release()
+    onRowsChanged: root.update()
     Component.onCompleted: {
         root.drawerEdge = root.unfolded ? 1 : 0;
         root.drawerShown = root.drawerEdge;
-        K.Keyed.apply(rowModel, root.rows);
+        root.kept = root.rows;
+        K.Keyed.apply(rowModel, root.kept);
     }
 }
