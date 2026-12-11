@@ -7,7 +7,7 @@
 
 import { icon } from "./icon.ts";
 import { filling, row, stack } from "./layout.ts";
-import { probe } from "./probe.ts";
+import { declare, probe } from "./probe.ts";
 import { statusBox } from "./status.ts";
 import { wrapped } from "./text.ts";
 
@@ -27,7 +27,9 @@ export function long(message: string): boolean {
 }
 
 export function errorBlock(options: ErrorBlockOptions): HTMLElement {
-  const words = stack("s4", "start", wrapped(options.message, long(options.message) ? "body_strong" : "subheading"), wrapped(options.hint, "body", "on_surface_variant"));
+  // A message may be whole a command line, so its words vary.
+  const message = declare(filling(wrapped(options.message, long(options.message) ? "body_strong" : "subheading")), { variable: true });
+  const words = stack("s4", "start", message, wrapped(options.hint, "body", "on_surface_variant"));
   const said = row("s16", "centre", icon("error", "var(--type-subheading-icon)", "var(--color-error)"), filling(words));
   const box = statusBox("error", "rgb(from var(--color-error_container) r g b / var(--opacity-error_fill))", "regular", filling(said));
   box.classList.add("k-error-block");

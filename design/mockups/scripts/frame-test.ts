@@ -296,6 +296,15 @@ const CASES: Case[] = [
     },
   },
   {
+    name: "wrapped words that are centred need their widest line alone, not the room before it",
+    html: `<span ${TEXT} data-wrapped style="display: block; width: 120px; font: 16px/20px monospace; text-align: center">one two</span>
+    <span ${TEXT} data-wrapped style="display: block; width: 60px; font: 16px/20px monospace; text-align: center">one two</span>`,
+    check: (root) => {
+      const [line, lines] = all(root, "text").map((node) => (node.natural as { width: number }).width);
+      return line! < 80 && lines! < 40 ? null : `the words need ${line} and ${lines} across`;
+    },
+  },
+  {
     name: "wrapped words cut short by their box, or with a word wider than it, still need more room",
     html: `<span ${TEXT} data-wrapped style="display: block; overflow: hidden; width: 120px; height: 20px; font: 16px/20px sans-serif">one two three four five six</span>
     <span ${TEXT} data-wrapped style="display: block; width: 60px; font: 16px/20px sans-serif">unbreakablewordhere</span>`,

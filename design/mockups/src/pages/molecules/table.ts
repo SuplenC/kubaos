@@ -63,7 +63,7 @@ export default page({
   slug: "table",
   title: "Table and TableRow",
   lede: "Readings in columns: a header, then a compact row per entry, numbers lined up at their column's end.",
-  code: { rust: "table::table, table::table_row", qml: "Table, TableRow", unbuilt: "tube and keys: not built yet" },
+  code: { rust: "table::table, table::table_row", qml: "Table, TableRow" },
   stage: { live: () => picking("var(--size-column)"), hint: "press a row, or Tab, ↑ ↓ and Enter", daylight: true },
   variants: [
     { name: "Processes", for: "many to a panel: name, CPU and memory", sample: () => within(WELL_ROOM, table(COLUMNS, PROCESSES)) },

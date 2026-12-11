@@ -6,6 +6,7 @@ import { figure, tick } from "../../lib/figure.ts";
 import { icon } from "../../lib/icon.ts";
 import { filling, row, stack, within } from "../../lib/layout.ts";
 import { type Level, minute, type Sample, SECOND, sparkline, tint } from "../../lib/meter.ts";
+import { declare } from "../../lib/probe.ts";
 import { clamped, text } from "../../lib/text.ts";
 import { CHROME } from "../../site/settings.ts";
 import { powerMoves } from "../../site/moves.ts";
@@ -30,7 +31,7 @@ const hot = (second: number) => 82 + 4 * Math.sin(second / 5) + 2 * Math.sin(sec
 
 /** A system monitor card's graph: its reading's line above it, `space.s8` apart. */
 function graph(name: string, reading: string, step: Level, samples: readonly Sample[], options: { second?: readonly Sample[]; max?: number } = {}): HTMLElement {
-  const line = filling(row("s12", "centre", filling(clamped(name, "label")), text(reading, "mono", tint(step, "on_surface"))));
+  const line = filling(row("s12", "centre", filling(declare(clamped(name, "label"), { variable: true })), text(reading, "mono", tint(step, "on_surface"))));
   const drawn = sparkline({ samples, color: tint(step, "primary"), ...(options.second ? { second: options.second } : {}), ...(options.max !== undefined ? { max: options.max } : {}) });
   return within(CARD_ROOM, stack("s8", "start", line, drawn.box));
 }
@@ -74,7 +75,7 @@ export default page<"rest" | "error" | "empty">({
   slug: "sparkline",
   title: "Sparkline",
   lede: "The last minute of a reading as a line, filled under it, newest at the right edge.",
-  code: { rust: "meter::sparkline", qml: "Sparkline", unbuilt: "Rust time spacing: not built yet" },
+  code: { rust: "meter::sparkline", qml: "Sparkline" },
   stage: { live, hint: "a sample comes each second", daylight: true },
   variants: [
     { name: "One reading", for: "a percent on a scale to 100", sample: () => graph("CPU", "31%", 0, minute(END, busy)) },
@@ -135,7 +136,7 @@ export default page<"rest" | "error" | "empty">({
     ],
     reflow: {
       note: "Fills a card at every size, the same minute spread over it; in the pill it keeps a small control's width.",
-      sample: () => within("100%", stack("s8", "start", filling(row("s12", "centre", filling(clamped(shown(NAME), "label")), text("31%", "mono"))), sparkline({ samples: minute(END, busy) }).box)),
+      sample: () => within("100%", stack("s8", "start", filling(row("s12", "centre", filling(declare(clamped(shown(NAME), "label"), { variable: true })), text("31%", "mono"))), sparkline({ samples: minute(END, busy) }).box)),
     },
   },
 });

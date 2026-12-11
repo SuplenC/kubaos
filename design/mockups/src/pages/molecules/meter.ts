@@ -11,6 +11,7 @@ import { filling, row, stack, within } from "../../lib/layout.ts";
 import { type Level, level, liveMeter, meter, type MeterPart, setMeter, tint } from "../../lib/meter.ts";
 import { slider } from "../../lib/slider.ts";
 import { CHROME } from "../../site/settings.ts";
+import { declare } from "../../lib/probe.ts";
 import { clamped, text, wrapped } from "../../lib/text.ts";
 import { powerMoves } from "../../site/moves.ts";
 import { doesntApply, type Move, nonEmpty, page } from "../../site/page.ts";
@@ -31,7 +32,7 @@ const DISK: Words = { short: "Data", long: "Samsung 990 Pro 2 TB, mounted at /ru
 
 /** A reading's line, as a system monitor card shows it: its name, then the reading in its step. */
 function named(name: string, reading: string, step: Level): HTMLElement {
-  return filling(row("s12", "centre", filling(clamped(name, "label")), text(reading, "mono", tint(step, "on_surface"))));
+  return filling(row("s12", "centre", filling(declare(clamped(name, "label"), { variable: true })), text(reading, "mono", tint(step, "on_surface"))));
 }
 
 /** Memory at `used` percent with `cache` percent more, as a card's line, its meter and its words. */
@@ -205,7 +206,7 @@ export default page<"rest" | "error" | "empty">({
   slug: "meter",
   title: "Meter",
   lede: "A reading in parts on a progress bar's track, stepping to `warning` and `error` near and past its limit.",
-  code: { rust: "meter::meter", qml: "Meter", unbuilt: "Rust easing, live: not built yet" },
+  code: { rust: "meter::meter", qml: "Meter" },
   stage: { live: () => stack("s32", "start", live(), mic()), hint: "press Open another tab; mute the mic", daylight: true },
   variants: [
     { name: "In parts", for: "a reading that splits: used, then cache in `tertiary`", sample: () => memory(42, 18) },
