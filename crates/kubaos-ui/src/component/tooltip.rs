@@ -137,7 +137,7 @@ const SIDES: Space = Space::S12;
 
 /// `content` with `tip` (a [`tooltip`]) floating 8 above it, or 8 below where there is no room
 /// above, starting where it starts and kept inside the window, while hovered or while `shown` (the
-/// keyboard is on it).
+/// keyboard is on it). It fades in and out over `short` on `standard` and never flickers.
 pub fn with_tooltip<'a, M: 'a>(
     look: &Look,
     content: impl Into<Element<'a, M>>,

@@ -12,6 +12,8 @@
 //!   before the surface takes it): the app's, which hands [`ShortcutsButton::open`] each frame.
 //! - The keycaps: [`crate::component::keycap`]. The glass: [`crate::elevation`].
 
+use std::time::Instant;
+
 use iced::Element;
 use iced::Event;
 use iced::Length;
@@ -33,6 +35,7 @@ use iced::advanced::widget::Operation;
 use iced::advanced::widget::Tree;
 use iced::advanced::widget::tree;
 use iced::widget;
+use iced::window;
 
 use crate::component::anchored::Card;
 use crate::component::anchored::Stand;
@@ -45,12 +48,16 @@ use crate::component::menu::Under;
 use crate::component::menu::glass_popover;
 use crate::component::tooltip::key_tooltip;
 use crate::elevation::Snapshot;
+use crate::fade::Fade;
+use crate::fade::Timing;
+use crate::focus::Light;
 use crate::icon::Icon;
 use crate::layout::Extent;
 use crate::layout::Inset;
 use crate::layout::row;
 use crate::layout::stack;
 use crate::look::Look;
+use crate::motion::Motion;
 use crate::probe;
 use crate::probe::Fixed;
 use crate::probe::Tag;
@@ -242,7 +249,8 @@ impl<M> Widget<M, Theme, Renderer> for AtLeast<'_, M> {
 /// The `info` button that opens `groups`' shortcuts: a Text icon button, md, named by a tooltip
 /// with its key (Shortcuts, `?`), which stays away while the popover is open. Open, the popover
 /// floats 8 above the button from its start (below where there is no room above), held inside the
-/// window; a press on the button again or anywhere outside the popover asks to close it.
+/// window; a press on the button again or anywhere outside the popover asks to close it. Both fade,
+/// the popover as [`crate::component::anchored::anchored`]'s does.
 pub fn shortcuts_button<'a, M>(groups: &'a [ShortcutGroup<'a>], on_toggle: M) -> ShortcutsButton<'a, M> {
     ShortcutsButton {
         shortcuts: shortcuts(groups),
@@ -301,6 +309,7 @@ impl<'a, M: Clone + 'a> ShortcutsButton<'a, M> {
             focused: self.focused,
             on_close: self.on_toggle,
             scale: look.scale,
+            motion: look.motion,
         })
     }
 }
@@ -314,19 +323,41 @@ struct Anchor<'a, M> {
     focused: bool,
     on_close: M,
     scale: Scale,
+    motion: Motion,
 }
 
-/// Whether the pointer is over the button.
-#[derive(Default)]
-struct Hovered(bool);
+/// Whether the pointer is over the button, and how far its tooltip and its popover show.
+struct Floats {
+    hovered: bool,
+    tip: Light,
+    popover: Fade,
+}
+
+impl<M> Anchor<'_, M> {
+    fn tipped(&self, hovered: bool) -> bool {
+        !self.open && (self.focused || hovered)
+    }
+
+    /// Both on their way to what now shows.
+    fn fade(&self, floats: &mut Floats) {
+        let now = Instant::now();
+        let tipped = self.tipped(floats.hovered);
+        floats.tip.to(tipped, self.motion, now);
+        floats.popover.to(self.open, self.motion, now);
+    }
+}
 
 impl<M: Clone> Widget<M, Theme, Renderer> for Anchor<'_, M> {
     fn tag(&self) -> tree::Tag {
-        tree::Tag::of::<Hovered>()
+        tree::Tag::of::<Floats>()
     }
 
     fn state(&self) -> tree::State {
-        tree::State::new(Hovered::default())
+        tree::State::new(Floats {
+            hovered: false,
+            tip: Light::new(self.tipped(false), Instant::now()),
+            popover: Fade::new(Timing::POPOVER, self.open),
+        })
     }
 
     fn children(&self) -> Vec<Tree> {
@@ -334,6 +365,7 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Anchor<'_, M> {
     }
 
     fn diff(&self, tree: &mut Tree) {
+        self.fade(tree.state.downcast_mut::<Floats>());
         tree.diff_children(&[&self.button, &self.tip, &self.popover].map(Element::as_widget));
     }
 
@@ -365,10 +397,16 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Anchor<'_, M> {
         viewport: &Rectangle,
     ) {
         let over = cursor.is_over(layout.bounds());
-        let hovered = tree.state.downcast_mut::<Hovered>();
-        if hovered.0 != over {
-            hovered.0 = over;
+        let floats = tree.state.downcast_mut::<Floats>();
+        if floats.hovered != over {
+            floats.hovered = over;
+            self.fade(floats);
             shell.invalidate_layout();
+            shell.request_redraw();
+        }
+        if let Event::Window(window::Event::RedrawRequested(at)) = event
+            && (floats.tip.moving(self.motion, *at) || floats.popover.moving(self.motion, *at))
+        {
             shell.request_redraw();
         }
         self.button.as_widget_mut().update(
@@ -419,7 +457,11 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Anchor<'_, M> {
         viewport: &Rectangle,
         translation: Vector,
     ) -> Option<overlay::Element<'b, M, Theme, Renderer>> {
-        let tipped = !self.open && (self.focused || tree.state.downcast_ref::<Hovered>().0);
+        let now = Instant::now();
+        let floats = tree.state.downcast_ref::<Floats>();
+        let tip = floats.tip.value(self.motion, now);
+        let popover = floats.popover.value(self.motion, now);
+        let open = self.open;
         let anchor = layout.bounds() + translation;
         let [button_tree, tip_tree, popover_tree] = &mut tree.children[..] else {
             return None;
@@ -428,20 +470,27 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Anchor<'_, M> {
             .button
             .as_widget_mut()
             .overlay(button_tree, layout, renderer, viewport, translation);
-        let floating = if self.open {
-            Some((&mut self.popover, popover_tree, Some(self.on_close.clone())))
-        } else if tipped {
-            Some((&mut self.tip, tip_tree, None))
-        } else {
-            None
-        };
-        let floating = floating.map(|(content, tree, on_outside)| {
+        let floating = [
+            (&mut self.tip, tip_tree, tip, false, None),
+            (
+                &mut self.popover,
+                popover_tree,
+                popover,
+                open,
+                open.then(|| self.on_close.clone()),
+            ),
+        ]
+        .into_iter()
+        .filter(|(_, _, opacity, open, _)| *open || *opacity > 0.0)
+        .map(|(content, tree, opacity, takes_input, on_outside)| {
             overlay::Element::new(Box::new(Card {
                 content,
                 tree,
                 anchor,
                 stand: Stand::START,
                 scale: self.scale,
+                opacity,
+                inert: !takes_input,
                 on_outside,
             }))
         });

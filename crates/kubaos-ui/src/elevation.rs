@@ -126,6 +126,22 @@ impl Step {
     }
 }
 
+/// How far past a part's box the furthest shadow any part casts still shows: the room a fade draws
+/// a part in.
+pub const SHADOW_REACH: f32 = {
+    let glass = reach(ShadowToken::Glass.y(), ShadowToken::Glass.blur());
+    let highest = reach(
+        ElevationLayer::Ambient.y(tokens::ELEVATION_STEPS),
+        ElevationLayer::Ambient.blur(tokens::ELEVATION_STEPS),
+    );
+    if glass > highest { glass } else { highest }
+};
+
+/// How far past its part's box a shadow `y` down, blurred `blur`, still shows.
+const fn reach(y: u16, blur: u16) -> f32 {
+    y as f32 + cast::REACH * blur as f32 / 2.0
+}
+
 /// The container roles from the darkest up, which a raised part climbs at night.
 const CONTAINERS: [Role; 5] = [
     Role::SurfaceContainerLowest,

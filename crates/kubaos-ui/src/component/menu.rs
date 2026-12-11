@@ -27,7 +27,6 @@
 //! - Floating the popover off the control that opens it: [`crate::component::anchored`].
 //! - The control a select's menu drops from: [`crate::component::select`].
 
-use iced::Background;
 use iced::Border;
 use iced::ContentFit;
 use iced::Element;
@@ -74,6 +73,7 @@ use crate::tokens::Size;
 use crate::tokens::Space;
 use crate::tokens::Type;
 
+mod light;
 mod sweep;
 
 /// The popover's corners.
@@ -231,6 +231,22 @@ enum Mark {
     Initial,
 }
 
+/// A lit item's fill, and the ink of what is on it.
+#[derive(Debug, Clone, Copy)]
+struct Lit {
+    fill: light::Fill,
+    ink: iced::Color,
+}
+
+/// `content` across an item, where a pressable would hold it.
+fn row_of<'a, M: 'a>(content: Element<'a, M>) -> Element<'a, M> {
+    widget::container(content)
+        .width(Length::Fill)
+        .height(f32::from(Size::ControlSm.px()))
+        .padding(Inset::x(ITEM_INSET).padding())
+        .into()
+}
+
 /// One item of a menu reading `label`, built up then drawn with [`MenuItem::view`].
 #[derive(Debug)]
 pub struct MenuItem<'a, M> {
@@ -374,17 +390,13 @@ impl<'a, M: Clone + 'a> MenuItem<'a, M> {
     pub fn view(self, look: &Look) -> Element<'a, M> {
         let c = look.colors;
         let enabled = self.on_press.is_some() || self.hold.is_some();
-        let held = self.hold.is_some();
         // An item lit by the keyboard lies on a fill, and its press is a fill of its own, not the
         // state layer.
-        let lit = enabled && !held && self.highlighted;
-        let lit_pressed = if self.danger {
-            c.error_pressed
-        } else {
-            color::recipe(&c, look.mode, &tokens::SECONDARY_CONTAINER_PRESSED)
-        };
+        let lit = enabled && self.highlighted;
         let pin = self.preview.map(Preview::pin);
-        let (fill, ink) = self.paint(look, enabled);
+        let rest = self.ink(look, enabled);
+        let shining = self.lit(look);
+        let ink = if enabled && self.highlighted { shining.ink } else { rest };
         let mut variant = [""; 3];
         let words = [
             self.mark.is_some().then_some("icon"),
@@ -395,93 +407,85 @@ impl<'a, M: Clone + 'a> MenuItem<'a, M> {
         for (slot, word) in variant.iter_mut().zip(words.into_iter().flatten()) {
             *slot = word;
         }
-        let keys = if !enabled {
-            KeycapTone::Dimmed
-        } else if lit && !self.danger {
-            KeycapTone::Lit
-        } else {
-            KeycapTone::Rest
-        };
-        let parts = self.content(look, ink, keys);
-        let swept = self.hold.is_some().then(|| self.content(look, c.on_error, keys));
-        let face = move |_theme: &Theme| widget::container::Style {
-            background: fill.map(Background::Color),
-            text_color: Some(ink),
-            border: Border::default().rounded(radius(ITEM_RADIUS)),
-            ..widget::container::Style::default()
-        };
-        let height = f32::from(Size::ControlSm.px());
-        let view = if let (Some((reach, start, end)), Some(swept)) = (self.hold, swept) {
-            let item = widget::container(parts)
-                .width(Length::Fill)
-                .height(height)
-                .padding(Inset::x(ITEM_INSET).padding())
-                .style(face);
-            let item = widget::mouse_area(item)
+        let keys = if enabled { KeycapTone::Rest } else { KeycapTone::Dimmed };
+        let lit_keys = if self.danger { KeycapTone::Rest } else { KeycapTone::Lit };
+        let parts = self.content(look, rest, keys);
+        let copy = enabled.then(|| row_of(self.content(look, shining.ink, lit_keys)));
+        let swept = self
+            .hold
+            .is_some()
+            .then(|| row_of(self.content(look, c.on_error, keys)));
+        let (item, sweep): (Element<'a, M>, _) = if let Some((reach, start, end)) = self.hold {
+            let item = widget::mouse_area(row_of(parts))
                 .on_press(start)
                 .on_release(end.clone())
                 .on_exit(end)
                 .interaction(iced::mouse::Interaction::Pointer);
-            let copy = widget::container(swept)
-                .width(Length::Fill)
-                .height(height)
-                .padding(Inset::x(ITEM_INSET).padding());
-            sweep::swept(
-                layered(item, ITEM_RADIUS, ink, enabled, pin),
-                copy.into(),
-                reach,
-                c.error,
-                ITEM_RADIUS,
-                look.scale,
-            )
+            (item.into(), Some(reach))
         } else {
-            let pressable = widget::button(parts)
+            let item = widget::button(parts)
                 .width(Length::Fill)
-                .height(height)
+                .height(f32::from(Size::ControlSm.px()))
                 .padding(Inset::x(ITEM_INSET).padding())
                 .on_press_maybe(self.on_press)
-                .style(move |theme: &Theme, status| {
-                    let face = face(theme);
-                    let pressed = pin == Some(Pin::Pressed) || status == widget::button::Status::Pressed;
-                    let background = if lit && pressed {
-                        Some(Background::Color(lit_pressed))
-                    } else {
-                        face.background
-                    };
-                    widget::button::Style {
-                        background,
-                        text_color: ink,
-                        border: face.border,
-                        shadow: Shadow::default(),
-                        snap: true,
-                    }
+                .style(move |_theme: &Theme, _status| widget::button::Style {
+                    background: None,
+                    text_color: rest,
+                    border: Border::default().rounded(radius(ITEM_RADIUS)),
+                    shadow: Shadow::default(),
+                    snap: true,
                 });
-            if lit {
-                hover_layered(pressable, ITEM_RADIUS, ink, enabled, pin)
-            } else {
-                layered(pressable, ITEM_RADIUS, ink, enabled, pin)
-            }
+            (item.into(), None)
+        };
+        let pressed = pin == Some(Pin::Pressed);
+        let item = match copy {
+            Some(copy) => light::lighting(look, item, copy, shining.fill, lit, pressed),
+            None => item,
+        };
+        let item = if lit && sweep.is_none() {
+            hover_layered(item, ITEM_RADIUS, ink, enabled, pin)
+        } else {
+            layered(item, ITEM_RADIUS, ink, enabled, pin)
+        };
+        let view = match (sweep, swept) {
+            (Some(reach), Some(copy)) => sweep::swept(item, copy, reach, c.error, ITEM_RADIUS, look.scale),
+            _ => item,
         };
         probe::component("MenuItem", variant, Fixed::HEIGHT, view)
     }
 
-    /// Its fill, if it lies on one, and the ink of what is on it.
-    fn paint(&self, look: &Look, enabled: bool) -> (Option<iced::Color>, iced::Color) {
+    /// The ink of what is on it at rest.
+    fn ink(&self, look: &Look, enabled: bool) -> iced::Color {
         let c = look.colors;
         if !enabled {
-            (None, color::alpha(c.on_surface, Opacity::DisabledContent.value()))
-        } else if self.hold.is_some() {
-            // Lit, a held item lies on the error at `tint`, so the sweep has room to show.
-            let tint = self.highlighted.then(|| color::alpha(c.error, Opacity::Tint.value()));
-            (tint, c.error)
-        } else if self.highlighted && self.danger {
-            (Some(c.error), c.on_error)
-        } else if self.highlighted {
-            (Some(c.secondary_container), c.on_secondary_container)
+            color::alpha(c.on_surface, Opacity::DisabledContent.value())
         } else if self.danger {
-            (None, c.error)
+            c.error
         } else {
-            (None, c.on_surface)
+            c.on_surface
+        }
+    }
+
+    /// What it is lit: what it lies on and the ink of what is on it.
+    fn lit(&self, look: &Look) -> Lit {
+        let c = look.colors;
+        let (rest, pressed, ink) = if self.hold.is_some() {
+            // A held item lies on the error at `tint`, so the sweep has room to show.
+            let tint = color::alpha(c.error, Opacity::Tint.value());
+            (tint, tint, c.error)
+        } else if self.danger {
+            (c.error, c.error_pressed, c.on_error)
+        } else {
+            let pressed = color::recipe(&c, look.mode, &tokens::SECONDARY_CONTAINER_PRESSED);
+            (c.secondary_container, pressed, c.on_secondary_container)
+        };
+        Lit {
+            fill: light::Fill {
+                rest,
+                pressed,
+                corner: ITEM_RADIUS,
+            },
+            ink,
         }
     }
 

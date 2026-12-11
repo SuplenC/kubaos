@@ -32,7 +32,7 @@ use iced::advanced::image::Renderer as _;
 
 /// How many standard deviations out a shadow is followed: past it a layer is under a hundredth of
 /// a level of a byte at the strongest opacity the tokens give.
-const REACH: f32 = 3.5;
+pub(super) const REACH: f32 = 3.5;
 
 /// The most shapes kept at once; past it the least lately drawn goes.
 const KEPT: usize = 64;
