@@ -4206,6 +4206,7 @@
 
 .k-cal-head > .k-row {
   width: 100%;
+  height: 100%;
 }
 
 /* Words centred in their box on whole device pixels, the odd one after them. */
@@ -4238,7 +4239,12 @@
   background: linear-gradient(var(--tint), var(--tint)), transparent;
 }
 
-.k-cal-head .k-cal-title {
+.k-cal-middle {
+  position: relative;
+  height: 100%;
+}
+
+.k-cal-middle > .k-cal-title {
   position: absolute;
   top: 0;
 }
@@ -4404,14 +4410,12 @@
    its columns differing by a device pixel at most. */
 .k-cal-year {
   position: absolute;
-  inset: 0;
+  inset-inline: 0;
+  top: round(nearest, calc((100% - 4 * var(--size-control_md) - 3 * var(--space-s8)) / 2), 1px);
   display: grid;
-  --across: calc(100% - 2 * var(--space-s8));
-  --first: round(down, calc(var(--across) / 3), 1px);
-  grid-template-columns: var(--first) round(down, calc((var(--across) - var(--first)) / 2), 1px) 1fr;
+  grid-template-columns: var(--shares, repeat(3, minmax(0, 1fr)));
   grid-auto-rows: var(--size-control_md);
   gap: var(--space-s8);
-  align-content: center;
   outline: none;
   opacity: var(--year);
 }
