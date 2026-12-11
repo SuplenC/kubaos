@@ -949,7 +949,7 @@ PanelWindow {
                 active: menu.kind === "form"
                 sourceComponent: FormView {
                     // Up to the field above and the footer's divider below: fields scrolled past
-                    // the body fade out under the field.
+                    // the body fade out under the field and are cut at the divider.
                     roomAbove: menu.gap
                     roomBelow: menu.gap
                     search: menu.engine
