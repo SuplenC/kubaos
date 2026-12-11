@@ -64,6 +64,7 @@ use crate::motion::Tween;
 use crate::probe;
 use crate::probe::Fixed;
 use crate::probe::Role;
+use crate::probe::Sideways;
 use crate::text::aligned;
 use crate::text::text;
 use crate::tokens;
@@ -372,7 +373,8 @@ impl<M> View<'_, M> {
             let Some(paragraph) = Self::paragraph(tree, line) else {
                 break;
             };
-            let inside = Point::new(point.x - bounds.x, (point.y - bounds.y).clamp(0.0, bounds.height - 1.0));
+            let within = (point.y - bounds.y).clamp(0.0, bounds.height - 1.0);
+            let inside = Point::new(point.x - bounds.x, within);
             if line == 0 || point.y >= bounds.y {
                 let byte = if point.y < content.bounds().y {
                     0
@@ -626,7 +628,11 @@ impl<M> Widget<M, Theme, Renderer> for View<'_, M> {
         let lines = &mut self.content;
         let tree = &mut tree.children[0];
         // A scroll of its own in the log's box, which would else stand for the two of them.
-        operation.custom(None, layout.bounds(), &mut Role::Scroll { reach: None });
+        if self.unwrapped {
+            operation.custom(None, layout.bounds(), &mut Sideways);
+        } else {
+            operation.custom(None, layout.bounds(), &mut Role::Scroll { reach: None });
+        }
         operation.traverse(&mut |operation| {
             operation.scrollable(None, layout.bounds(), content.bounds(), offset, state);
             operation.traverse(&mut |operation| {
