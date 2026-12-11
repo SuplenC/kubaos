@@ -4,7 +4,7 @@ Part of the closed set of components: [DESIGN.md, "Components"](../../DESIGN.md#
 
 ## `Collapsible`
 
-Rust `collapsible::collapsible`; QML `Collapsible`. Its mockup page is the source of truth: Molecules, Collapsible, in `design/mockups/`.
+Rust `collapsible::collapsible`; QML `Collapsible`. Each plays its own opening: the owner says whether it is `open`. Its mockup page is the source of truth: Molecules, Collapsible, in `design/mockups/`.
 
 A titled part that opens to show more: a header as tall as a row (44, `size.row`) at the control radius, `space.s12` inside: a chevron (`expand_more`, 20) at its start in `on_surface_variant`, then, `space.s12` on, its title in `body_strong` (`on_surface`, one line, an ellipsis where it doesn't fit), and at its end an optional summary, `space.s12` from the title, in `label`, `on_surface_variant`, one line up to half the header's width with an ellipsis ("12 · 4.1 GB", "3 devices"). The summary stays while the part is open; with none, the end is empty. Open, the content sits `space.s8` under the header and `space.s12` in at the end, and at the start in line with the title, past the chevron, so the content brings no inset of its own. The header has no fill and never sticks. The system monitor's process details.
 
@@ -17,5 +17,3 @@ A titled part that opens to show more: a header as tall as a row (44, `size.row`
 **States.** The header follows the neon as a Text button does: hovered and pressed, the state layer (`on_surface` at `opacity.hover`, then `opacity.press`), with no line and no glow; lit (the keyboard on it), the tube inside its edge, `primary`, with the glow outside at night, and a key's press runs it white-hot; signs off, the tube is `primary_glass` with no glow. Disabled (no `on_toggle`, `enabled: false`): its title, chevron and summary at `opacity.disabled_content`, no press, and no stop for Tab. What it holds is the owner's to dim with it, and in iced to disable; in QML it takes no input with its header, since Qt's `enabled` passes down.
 
 **Keys.** Enter or Space on the header toggles it, once per press; Tab reaches the content's controls only while it is open. The keyboard stays on the header; the rail is the pointer's alone.
-
-*Not built yet: both libraries put the chevron at the header's end and swap its glyph instead of turning it, light the header with a state layer, have no summary and no rail, and leave the reveal to the shell (`kubaos-ui` draws it open or shut); the mockup draws the rule.*
