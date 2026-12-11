@@ -10,7 +10,7 @@ K.Pill {
 
     visible: Proxy.on || Proxy.problem !== ""
     interactive: true
-    padding: K.Tokens.space.s8
+    lone: true
     tooltip: {
         if (Proxy.problem !== "")
             return `Proxy: ${Proxy.problem}. Click for the control center`;

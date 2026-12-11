@@ -39,7 +39,7 @@ Window {
     // `moved` is how far the item's floating ancestor has moved aside from where it is held (a
     // hint's bubble moved into the box that cuts its control), taken back off: it is read where it
     // is held, as iced reports it.
-    function node(item: Item, into: var, moved: real): void {
+    function node(item: Item, into: var, moved: real, dip: var): void {
         // Clear, it is drawn nowhere: a busy dialog's buttons, which iced doesn't report.
         if (!item.visible || item.opacity === 0)
             return;
@@ -47,28 +47,36 @@ Window {
         // iced reports its overlay.
         if (item.overlay === true) {
             if (item.floated)
-                window.node(item.floated, into, item.floated.moved ?? 0);
+                window.node(item.floated, into, item.floated.moved ?? 0, null);
             return;
         }
+        // A part drawn smaller than it is laid out (a pressed pill's content) is read as it is laid
+        // out, as iced reports it.
+        const centre = item.mapToItem(page, item.width / 2, item.height / 2);
+        const inside = item.drawnScale > 0 && item.drawnScale !== 1 ? {
+            x: centre.x,
+            y: centre.y,
+            scale: item.drawnScale
+        } : dip;
         const laidOut = item.parent && typeof item.parent.managed === "function" && typeof item.itemAt !== "function";
         const role = item.probe ? item.probe : laidOut ? {
             role: "box"
         } : null;
         if (!role) {
             for (const child of item.children)
-                window.node(child, into, moved);
+                window.node(child, into, moved, inside);
             return;
         }
         const at = item.mapToItem(page, 0, 0);
         const bounds = {
-            x: at.x - (moved ?? 0),
-            y: at.y,
+            x: (dip ? dip.x + (at.x - dip.x) / dip.scale : at.x) - (moved ?? 0),
+            y: dip ? dip.y + (at.y - dip.y) / dip.scale : at.y,
             width: item.width,
             height: item.height
         };
         let children = [];
         for (const child of item.children)
-            window.node(child, children, moved);
+            window.node(child, children, moved, inside);
         // A layout drawn the other way round (a stacked `ButtonBar`'s line) lists its children in
         // the order they are drawn, as the toolkits' columns hold them.
         if (item.drawnReversed === true)
@@ -90,7 +98,7 @@ Window {
     // check needs.
     function frame(): var {
         const roots = [];
-        window.node(specimen, roots, 0);
+        window.node(specimen, roots, 0, null);
         if (roots.length !== 1) {
             console.error(`the page has ${roots.length} roots, not one`);
             return null;

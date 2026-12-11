@@ -13,7 +13,7 @@ K.Pill {
 
     visible: Updates.available
     interactive: true
-    padding: K.Tokens.space.s8
+    lone: true
     tooltip: onlyUpgrade ? `KubaOS ${Updates.upgradeCodename || Updates.upgrade} is out. Click and I'll run kubaos upgrade` : securityWaiting ? `${Updates.aptSecurity} security ${Updates.aptSecurity === 1 ? "update is" : "updates are"} waiting. Click and I'll run kubaos update. Or don't, I'm not your mum` : `KubaOS ${Updates.update} is ready. Click and I'll run kubaos update. Or don't, I'm not your mum`
     onClicked: Updates.run(onlyUpgrade ? "upgrade" : "update")
 

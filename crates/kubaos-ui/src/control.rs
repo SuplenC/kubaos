@@ -139,13 +139,14 @@ pub fn state_layer(look: &Look, rise: f32) -> Color {
 }
 
 /// Where a control stands at one moment, each 0 to 1: how far lit, how brightly the signs burn, how
-/// far its fill has gone toward its pressed fill ([`rise`]) and how far picked, with the label
-/// colour it shows ([`Ink`], dimmed when disabled).
+/// far its fill has gone toward its pressed fill ([`rise`]), how far down a press is and how far
+/// picked, with the label colour it shows ([`Ink`], dimmed when disabled).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Moment {
     pub lit: f32,
     pub signs: f32,
     pub rise: f32,
+    pub press: f32,
     pub checked: f32,
     pub enabled: bool,
     pub ink: Color,
@@ -938,6 +939,7 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Pressable<'_, M> {
                 lit,
                 signs,
                 rise,
+                press,
                 checked,
                 enabled: self.enabled,
                 ink,

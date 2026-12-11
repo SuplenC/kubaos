@@ -1,133 +1,143 @@
 import QtQuick
 import KubaOS.Components as K
 
-// A group in the bar: a pill as tall as a small control, on the surface container, its children
-// side by side and centred on device pixels. With `interactive` it lays the state layer over
-// itself under the pointer and sends clicked(), rightClicked() and scrolled(steps); it is never a
-// stop for Tab, so a panel's keyboard focus never wanders into the bar. `tooltip` shows in a hint
-// under it, kept inside the window.
+// An item in the bar, lying flat on its glass: `kubaos-ui`'s `pill::pill`. A row `size.bar_row`
+// tall, its content `space.s8` apart, centred on device pixels, with no fill and no ends of its own
+// (`space.s4` round a lone symbol). Only what must be seen across the room (a recording, the screen
+// shared, the camera in use) sits in a filled capsule inside it, `size.bar_capsule` tall, the
+// content taking its `ink`; one thing in a flat pill can sit in a `PillCapsule` of its own. What
+// comes and goes as the content changes is a `PillRoom`, and words that change a `PillWords`.
+//
+// With `interactive` it takes the pointer and sends clicked(), rightClicked() and scrolled(steps):
+// a control in the state model, though never a stop for Tab, so a panel's keyboard focus never
+// wanders into the bar. Its capsules take the state layer, and its content dips as it is pressed;
+// a flat one's hover is the bar's edge light. `tooltip` shows in a hint under it.
 Item {
     id: root
 
     default property alias content: row.data
-    // Room at each end, between the pill's curve and its content.
-    property int padding: K.Tokens.space.s12
+    // `neutral` (the bar's own) and `preview` (a preview build) lie flat; `recording`, `sharing`
+    // (the screen shared) and `camera` sit in a capsule.
+    property string tone: "neutral"
+    // Holds a lone symbol, with room round it.
+    property bool lone: false
+    // Room at each end, where a pill sets its own.
+    property int padding: root.capsule ? K.Tokens.space.s8 : root.lone ? K.Tokens.space.s4 : 0
     property alias spacing: row.gap
     property bool interactive: false
-    property color color: K.Tokens.color.surface_container
-    // The content's colour, which the state layer lays over the fill.
-    property color ink: K.Tokens.color.on_surface
     property string tooltip
-    readonly property bool hovered: pointer.containsMouse
+    // Its hint above it whatever the room.
+    property bool hintAbove: false
+    // A state shown whatever the pointer does, `hovered` or `pressed`: the specimen's view of them.
+    property alias preview: pointer.preview
+    // What takes its pointer, whose state a `PillCapsule` in it shows.
+    readonly property alias pointer: pointer
+    readonly property alias hovered: pointer.hovered
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
-    // How far the hint moves sideways from under the pill to stay in the window, worked out as it
-    // shows, since a place in the window isn't a binding.
-    property real hintShift: 0
+    // The colour of its words and symbols.
+    readonly property color ink: root.tone === "preview" ? K.Tokens.color.cold : root.tone === "sharing" ? K.Tokens.color.on_sharing_container : root.capsule ? K.Tokens.color.on_error_container : K.Tokens.color.on_surface
+    readonly property bool capsule: ["recording", "sharing", "camera"].includes(root.tone)
     // The words the hint shows: `tooltip` while the pointer is over the pill, kept as it fades
     // out. Bound to `tooltip` itself, a hint that changes every sample (the system monitor's)
     // would lay its words out every sample unseen.
     property string hintText
+    readonly property var probe: ({
+            role: "component",
+            name: "Pill",
+            variant: "",
+            fixed: {
+                width: false,
+                height: true
+            }
+        })
 
     signal clicked
     signal rightClicked
     signal scrolled(int steps)
 
-    // Places the hint under the pill, or as near as keeps it whole inside the window, `space.s8`
-    // from its edge.
-    function placeHint(): void {
-        root.hintText = root.tooltip;
-        const window = root.Window.window;
-        if (!window) {
-            root.hintShift = 0;
-            return;
-        }
-        const half = K.Look.snapUp(hintWidth.implicitWidth + K.Tokens.space.s8 * 2, root.dpr) / 2;
-        const centre = root.mapToItem(null, root.width / 2, 0).x;
-        const lowest = K.Tokens.space.s8 + half;
-        const highest = window.width - K.Tokens.space.s8 - half;
-        root.hintShift = K.Look.snap(Math.max(lowest, Math.min(highest, centre)) - centre, root.dpr);
-    }
-
     implicitWidth: K.Look.snapUp(row.implicitWidth + root.padding * 2, root.dpr)
-    implicitHeight: K.Tokens.size.control_sm
+    implicitHeight: K.Tokens.size.bar_row
     onHoveredChanged: {
         if (root.hovered)
-            root.placeHint();
+            root.hintText = root.tooltip;
     }
-    // A hint that changes while it shows (the status pill's) stays inside the window.
     onTooltipChanged: {
         if (root.hovered)
-            root.placeHint();
+            root.hintText = root.tooltip;
     }
 
-    // New content settles into the pill's new width, as a list reordering does.
-    Behavior on implicitWidth {
-        NumberAnimation {
-            duration: K.Tokens.duration.medium
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: K.Tokens.easing.standard_decel
-        }
-    }
-
-    Rectangle {
-        anchors.fill: parent
-        radius: K.Tokens.radius.full
-        color: root.color
-
-        K.StateLayer {
-            radius: parent.radius
-            content: root.ink
-            active: root.interactive
-            hovered: root.hovered
-            pressed: pointer.pressed
-        }
-    }
-
-    // While the pill's width moves to fit new content, the content is cut at the pill's edge
-    // rather than drawn over its neighbours.
-    Item {
-        anchors.fill: parent
-        clip: true
-
-        K.Row {
-            id: row
-
-            x: K.Look.snap((root.width - row.implicitWidth) / 2, root.dpr)
-            y: K.Look.snap((root.height - row.implicitHeight) / 2, root.dpr)
-            gap: K.Tokens.space.s8
-            align: "centre"
-        }
-    }
-
-    MouseArea {
+    // Under the content, so a press target inside a pill takes its own pointer.
+    K.Pressable {
         id: pointer
 
         anchors.fill: parent
         enabled: root.interactive
-        hoverEnabled: true
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
-        cursorShape: Qt.PointingHandCursor
-        onClicked: mouse => mouse.button === Qt.RightButton ? root.rightClicked() : root.clicked()
-        onWheel: wheel => root.scrolled(wheel.angleDelta.y > 0 ? 1 : -1)
-    }
+        activeFocusOnTab: false
+        onActivated: root.clicked()
 
-    // The hint's words, measured and never drawn, so the hint can be kept inside the window.
-    K.Text {
-        id: hintWidth
-
-        visible: false
-        text: root.hintText
-        style: K.Tokens.type.label
+        // Right clicks and the wheel, which a `Pressable` leaves alone.
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.RightButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.rightClicked()
+            onWheel: wheel => root.scrolled(wheel.angleDelta.y > 0 ? 1 : -1)
+        }
     }
 
     Item {
-        x: root.hintShift
+        id: dipped
+
+        // How far its content is dipped: what a geometry dump lays it out without.
+        readonly property real drawnScale: dipped.scale
+
         width: root.width
         height: root.height
+        scale: pointer.down ? K.Tokens.scale.press_dip : 1
 
-        K.Hint {
-            text: root.hintText
-            shown: root.tooltip !== "" && root.hovered
+        Behavior on scale {
+            NumberAnimation {
+                duration: K.Tokens.duration.micro
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: K.Tokens.easing.standard
+            }
+        }
+
+        CapsuleFace {
+            y: K.Look.centre(root.height - height, root.dpr)
+            width: root.width
+            visible: root.capsule
+            control: pointer
+            fill: root.tone === "sharing" ? K.Tokens.color.sharing_container : K.Tokens.color.error_container
+        }
+
+        K.Row {
+            id: row
+
+            // Whether something in it is coming or going, when no gap is whole.
+            readonly property bool changing: Array.from(row.children).some(kid => kid.open < 1)
+
+            x: root.padding
+            y: K.Look.centre(root.height - row.implicitHeight, root.dpr)
+            gap: K.Tokens.space.s8
+            align: "centre"
+            probe: ({
+                    role: row.changing ? "box" : "layout",
+                    axis: "x",
+                    gap: row.gap,
+                    align: row.align
+                })
+        }
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: root.interactive && root.tooltip !== ""
+
+        sourceComponent: K.Hint {
+            text: root.hintText || root.tooltip
+            shown: root.hovered || root.preview !== ""
+            above: root.hintAbove
         }
     }
 }

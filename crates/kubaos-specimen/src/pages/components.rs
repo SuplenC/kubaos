@@ -43,6 +43,7 @@ pub mod menus;
 mod meters;
 mod notes;
 pub mod page_scroll;
+mod pills;
 mod progress;
 mod prompts;
 mod rings;
@@ -102,6 +103,7 @@ const SECTIONS: &[Section] = &[
     figures::SECTION,
     rings::SECTION,
     marquees::SECTION,
+    pills::SECTION,
     tooltips::SECTION,
     shortcuts::SECTION,
     cards::SECTION,

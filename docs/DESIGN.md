@@ -300,9 +300,9 @@ Beautiful and fast. Every animation takes a duration and a curve **by what it is
 
 ## Iconography
 
-![KubaOS Symbols, the five we drew beside their Tabler relatives, the stroke table, and the comparison that picked Tabler, dark](https://raw.githubusercontent.com/SuplenC/kubaos/refs/heads/chore/shots-specimen/icons-dark-1x.png)
+![KubaOS Symbols, the six we drew beside their Tabler relatives, the stroke table, and the comparison that picked Tabler, dark](https://raw.githubusercontent.com/SuplenC/kubaos/refs/heads/chore/shots-specimen/icons-dark-1x.png)
 
-*Every symbol at 16, 20 and 24; "Drawn by us" with each of our five above the Tabler symbols it borrows from, all one colour, at 16, 20, 24 and 48; the stroke at each size and scale; then the comparison sheet, kept as the record of the choice. Light: [icons-light-1x.png](https://raw.githubusercontent.com/SuplenC/kubaos/refs/heads/chore/shots-specimen/icons-light-1x.png).*
+*Every symbol at 16, 20 and 24; "Drawn by us" with each of our six above the Tabler symbols it borrows from, all one colour, at 16, 20, 24 and 48; the stroke at each size and scale; then the comparison sheet, kept as the record of the choice. Light: [icons-light-1x.png](https://raw.githubusercontent.com/SuplenC/kubaos/refs/heads/chore/shots-specimen/icons-light-1x.png).*
 
 - **One set: KubaOS Symbols.** They are Tabler's outline icons (`@tabler/icons` 3.49.0, MIT), picked by Kuba from a sheet of the same 40 glyphs in Material Symbols Rounded, Phosphor, Lucide and Tabler. `[symbols]` lists each, named for the Material Symbol it replaced; `crates/kubaos-ui/assets/make-symbols.sh` fetches them, hash-pinned.
 - **SVGs, not a font.** A font's stroke scales with its size: Tabler's 2 unit stroke on its 24 unit grid is 1.33 px at 16 and 1.67 px at 20, between device pixels, so every line blurs. Each symbol is drawn from its SVG at runtime, with the stroke set for its size and scale: 2 units scaled to the size, rounded half up to whole device pixels, never under one (`stroke.symbol`, `kubaos_ui::icon::device_stroke`):
@@ -316,7 +316,7 @@ Beautiful and fast. Every animation takes a duration and a curve **by what it is
   | 48 | 4 | 5 | 6 | 8 |
 
   16 at 1× stays 1 px: 1.33 rounds to 1, and 2 px would make the small symbols heavier than the text beside them.
-- **Five are ours**, where Tabler has none: `hard_drive`, `wifi_lock`, `wifi_find`, `bluetooth_searching` and `star_filled`. They are drawn on Tabler's 24 grid with its 2 unit stroke, round caps and joins, and built the way Tabler builds its own badged icons: Tabler's Wi-Fi fan at full size, its arcs stopped 2 units clear of folder-lock's lock badge or the search badge; bluetooth-x with a magnifier where its x is; server-2's proportions, light and slot for the drive; Tabler's star filled, its outline kept so it is the outline star's size, for the one item of a list that comes first (the default keyboard layout). Their ink density matches their Tabler relatives'. A new symbol Tabler lacks is drawn the same way and shown beside its relatives on the icons page before it ships.
+- **Six are ours**, where Tabler has none: `hard_drive`, `wifi_lock`, `wifi_find`, `bluetooth_searching`, `star_filled` and `stopwatch`. They are drawn on Tabler's 24 grid with its 2 unit stroke, round caps and joins, and built the way Tabler builds its own badged icons: Tabler's Wi-Fi fan at full size, its arcs stopped 2 units clear of folder-lock's lock badge or the search badge; bluetooth-x with a magnifier where its x is; server-2's proportions, light and slot for the drive; Tabler's star filled, its outline kept so it is the outline star's size, for the one item of a list that comes first (the default keyboard layout); alarm's face a unit lower with a crown and two buttons for the stopwatch. Their ink density matches their Tabler relatives'. A new symbol Tabler lacks is drawn the same way and shown beside its relatives on the icons page before it ships.
 - **Sizes** are `[icon]`: 16, 20, 24, 32, 48. A symbol sits in a square box of its size, its ink 2 units clear inside, Tabler's margin. Beside text, the size is the text's style's (see "Icons by type"): 16 beside small text and in chips, 20 in rows, fields and regular buttons, 24 in large buttons and errors, 32 beside a dialog's headline; above text, 32 in empty states and 48 for a page's one big symbol.
 - **Colour** is a role. An icon's alpha becomes the SVG's opacity, so a disabled icon dims like its label.
 - **An app's tray icon is the app's drawing**, not ours, at the bar's 16. Where it is drawn dark on the dark bar (a monochrome symbolic icon from a light theme), the bar draws it in the content colour instead, so no tray icon is dark on dark; a coloured one keeps its colours.
@@ -352,7 +352,7 @@ Everything a person sees is built from a few levels, each made only from the one
 | **Templates** | A screen's layout, empty: its regions, how it reflows as its window resizes, and how it moves between its pages | a sidebar beside a page, a step rail beside a page (Kōbō), a panel | The library |
 | **Apps and surfaces** | A template filled with organisms and real data | Kōbō, Screens; the control center | An app's own crate; a surface's shell module |
 
-"The library" is both libraries below, with the same names. A part only the shell has (the bar's `Pill`) may be in `KubaOS.Components` alone: its page says so, and it stays out of the variants table and the components page until `kubaos-ui` has it, since parity holds the two components pages to each other box for box. It shows in its states on the QML specimen's "Shell only" page instead (`qml/specimen/ShellOnly.qml`, a section per part in `qml/specimen/shell/`), which `qml-specimen` lays out under the components page and leaves out of the frame the parity check reads; when `kubaos-ui` gets the part, its section moves onto the components page, on both sides. A molecule may stay in its app only when it means something only there and is unlikely to be needed elsewhere; when a second surface needs it, it moves into the library. An app never builds a part of a lower level itself: `docs/agents/building-ui.md` is how a new UI gets the parts it needs, and in what order.
+"The library" is both libraries below, with the same names. A part only the shell has (its fade under a fixed header, `HeaderFade`) may be in `KubaOS.Components` alone: its page says so, and it stays out of the variants table and the components page until `kubaos-ui` has it, since parity holds the two components pages to each other box for box. It shows in its states on the QML specimen's "Shell only" page instead (`qml/specimen/ShellOnly.qml`, a section per part in `qml/specimen/shell/`), which `qml-specimen` lays out under the components page and leaves out of the frame the parity check reads; when `kubaos-ui` gets the part, its section moves onto the components page, on both sides. A molecule may stay in its app only when it means something only there and is unlikely to be needed elsewhere; when a second surface needs it, it moves into the library. An app never builds a part of a lower level itself: `docs/agents/building-ui.md` is how a new UI gets the parts it needs, and in what order.
 
 *Not enforced yet:* the library has no templates; the first ones come with the next app (no issue yet).
 
@@ -402,7 +402,10 @@ Each component reports its shared name, its variant (the words below that apply,
 | `Keycap` | none | height | small |
 | `Sentence` | none | none, holds content | none |
 | `KeyPrompt` | none | height | control |
-| `RollingNumber` | none | height | none |
+| `RollingNumber` | its figures' style, as `mono_large` or `body_strong` | height | none |
+| `Ring` | `pill` or `lead`; `running`, `paused` or `ended` | both | full |
+| `Marquee` | its room, as `now_playing` | both, holds content | none |
+| `Pill` | none | height | full |
 | `Tabs` | none | height | control |
 | `Tile` | `detail`; `alone` | height | control |
 | `Calendar` | `year` | both | full, its days; control, its title and months |
@@ -806,7 +809,7 @@ That run is iced centring a row's children by half a device pixel at 1.25, befor
 
 **Kōbō's screens** are held to the same rules: `every_screen_keeps_to_the_grid` (`crates/kubaos-kobo/src/shots.rs`, a cargo test) walks the install and setup tours and the states they never reach, and lays every stop out at 1, 1.25, 1.5 and 2, light and dark.
 
-**Optically centred** is two things. A symbol's box is centred in its slot to the device pixel, which the check measures. Its drawing is optically centred in that box by Tabler's grid, which the five we drew follow and the icons page shows beside their relatives.
+**Optically centred** is two things. A symbol's box is centred in its slot to the device pixel, which the check measures. Its drawing is optically centred in that box by Tabler's grid, which the six we drew follow and the icons page shows beside their relatives.
 
 **Other toolkits.** The checker reads boxes, not widgets, so any toolkit feeds it the same way: each `KubaOS.Components` item says what it is (its `probe`), the QML specimen prints the page's item tree as a frame, and `kubaos-design geometry FRAME.json…` checks any frames together. A frame is JSON:
 

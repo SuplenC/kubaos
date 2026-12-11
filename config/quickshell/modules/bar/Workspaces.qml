@@ -33,7 +33,7 @@ import qs.services
 // reports what it shows), the indicator fades out, and it fades in on its
 // cell once that is known, as the cell's number changes colour.
 //
-// It draws its own pill, as tall as the bar's other pills, rather than being
+// It draws its own pill, as tall as a small control, rather than being
 // a `K.Pill`: the cells glide their widths every frame, and a positioner
 // follows them without running script.
 Item {
