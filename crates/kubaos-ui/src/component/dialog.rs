@@ -734,8 +734,8 @@ fn body<'a, M: 'a>(words: &str, style: Type, colour: Color) -> Element<'a, M> {
 fn at_work<'a, M: 'a>(look: &Look, doing: String, seconds: f32, tone: Tone) -> Element<'a, M> {
     let c = look.colors;
     let lit = match tone {
-        Tone::Normal => c.primary,
-        Tone::Danger => c.error,
+        Tone::Normal => focus::Tone::Accent,
+        Tone::Danger => focus::Tone::Error,
     };
     row(look, Space::S12)
         .center()
