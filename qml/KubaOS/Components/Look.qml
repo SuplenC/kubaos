@@ -224,4 +224,26 @@ QtObject {
     function symbolStroke(size: int, dpr: real): real {
         return stroke(Tokens.stroke.symbol * size / symbolGrid, dpr) * symbolGrid / size;
     }
+
+    // The content glow round a lit stroke as bands out from it, a device pixel further each, as
+    // `kubaos-ui`'s `focus::stroke_glow`: each band adds what takes the glow from the next pixel
+    // out's to its own, so laid over one another they give the glow at every device pixel.
+    function strokeGlow(dpr: real): var {
+        const reach = Tokens.focus.content_near;
+        const count = Math.ceil(reach * dpr - 1e-3);
+        const pixel = look.hairline(dpr);
+        const at = i => {
+            if (i >= count)
+                return 0;
+            const d = pixel * (i + 0.5);
+            return d >= reach ? 0 : Tokens.focus.content_glow * Math.pow(1 - d / reach, 2);
+        };
+        const bands = [];
+        for (let i = 0; i < count; i++)
+            bands.push({
+                reach: pixel * (i + 1),
+                opacity: 1 - (1 - at(i)) / Math.max(1 - at(i + 1), Number.EPSILON)
+            });
+        return bands;
+    }
 }

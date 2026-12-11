@@ -152,6 +152,12 @@ K.Stack {
                 S.Figures {
                 }
 
+                S.Rings {
+                }
+
+                S.Marquees {
+                }
+
                 S.Tooltips {
                 }
 

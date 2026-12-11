@@ -37,6 +37,7 @@ mod icon_tiles;
 mod keycaps;
 mod layouts;
 mod lists;
+mod marquees;
 mod media;
 pub mod menus;
 mod meters;
@@ -44,6 +45,7 @@ mod notes;
 pub mod page_scroll;
 mod progress;
 mod prompts;
+mod rings;
 mod rolling_numbers;
 mod samples;
 mod sheets;
@@ -98,6 +100,8 @@ const SECTIONS: &[Section] = &[
     keycaps::SECTION,
     rolling_numbers::SECTION,
     figures::SECTION,
+    rings::SECTION,
+    marquees::SECTION,
     tooltips::SECTION,
     shortcuts::SECTION,
     cards::SECTION,
