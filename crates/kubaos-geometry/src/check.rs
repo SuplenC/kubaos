@@ -600,14 +600,15 @@ fn describe(parts: &[Part]) -> String {
     }
 }
 
-/// Whether a variant's label is centred across whatever its width: an icon tile's initial, the
-/// one such label, named by the variant word `initials`.
+/// Whether a variant's label is centred across whatever its width: an icon tile's initial or its
+/// count, the only such labels, named by the variant words `initials` and `count`.
 fn centred_label(variant: &str) -> bool {
-    variant.split(' ').any(|word| word == "initials")
+    variant.split(' ').any(|word| matches!(word, "initials" | "count"))
 }
 
 /// Whether two texts sit alike: at one x, or, in a component whose label is `centred` across, with
-/// their middles within half a device pixel, as an icon tile's initial is, whatever the letter.
+/// their middles within half a device pixel, as an icon tile's initial is, whatever the
+/// letter.
 fn same_text(a: &Part, b: &Part, centred: bool) -> bool {
     let middles = || centred && a.middle.zip(b.middle).is_some_and(|(m, n)| (m - n).abs() <= 1);
     (a.x == b.x || middles()) && a.y == b.y && lines_alike(a.height, b.height)
