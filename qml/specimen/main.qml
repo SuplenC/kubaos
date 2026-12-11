@@ -164,16 +164,18 @@ Window {
         console.log(`passes ${passes} layouts ${window.layouts(specimen)} ms ${took}`);
     }
 
-    // Grabs the band at INDEX and the ones under it. Everything on the window's content moves up
-    // under the window, the hints that float over the page with it, as iced's overlay does; a
-    // grab draws an item where it is in itself, so the content can't move as one.
+    // Grabs the band at INDEX and the ones under it. The page moves up under the window; the hints
+    // that float over it place themselves over their controls as each frame is drawn, so the grab
+    // waits for them to follow. A grab draws an item where it is in itself, so the content can't
+    // move as one.
     function grabBand(index: int): void {
+        page.y = -index * window.height;
+        following.index = index;
+        following.restart();
+    }
+
+    function grabFollowed(index: int): void {
         const top = index * window.height;
-        shift.y = -top;
-        if (index === 0) {
-            for (const child of window.contentItem.children)
-                child.transform = Array.from(child.transform).concat([shift]);
-        }
         window.contentItem.grabToImage(result => {
             result.saveToFile(`${window.bands}-${index}.png`);
             if (top + window.height < window.pageHeight) {
@@ -222,9 +224,13 @@ Window {
 
     onFrameSwapped: still.lastFrame = Date.now()
 
-    // Last on each child's transforms, after the child's own.
-    Translate {
-        id: shift
+    Timer {
+        id: following
+
+        property int index: 0
+
+        interval: K.Tokens.duration.short
+        onTriggered: window.grabFollowed(following.index)
     }
 
     // Lays out until two reports in a row agree, measures a pass, then lays out until two reports
