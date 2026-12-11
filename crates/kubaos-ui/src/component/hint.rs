@@ -40,7 +40,8 @@ use iced::advanced::widget::tree;
 use iced::widget;
 use iced::widget::text::IntoFragment;
 
-use crate::color;
+use crate::elevation;
+use crate::fade;
 use crate::focus::Light;
 use crate::layout::Inset;
 use crate::look::Look;
@@ -177,7 +178,7 @@ struct Place {
     held: Held,
 }
 
-/// A hint's own look, which its overlay draws faded: its fill and the colour of its words. A
+/// A hint's own look, which its overlay draws: its fill and the colour of its words. A
 /// tooltip's card draws itself.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Bubbled {
@@ -186,7 +187,7 @@ struct Bubbled {
 }
 
 /// `content` with `bubble` floating 8 from it on `side`, kept inside the window, while hovered or
-/// while `shown`.
+/// while `shown`, fading in and out over `short` on `standard`.
 pub(crate) fn floating<'a, M: 'a>(
     look: &Look,
     content: impl Into<Element<'a, M>>,
@@ -229,15 +230,6 @@ struct State {
 impl<M> Hint<'_, M> {
     fn open(&self, state: &State) -> bool {
         self.shown || state.hovered
-    }
-
-    /// How far the bubble shows, 0 to 1: a hint fades; a card shows at once while open.
-    fn shown_by(&self, state: &State, now: Instant) -> f32 {
-        if self.look.is_some() {
-            state.light.value(self.motion, now)
-        } else {
-            f32::from(u8::from(self.open(state)))
-        }
     }
 }
 
@@ -394,7 +386,7 @@ impl<M> Widget<M, Theme, Renderer> for Hint<'_, M> {
         translation: Vector,
     ) -> Option<overlay::Element<'b, M, Theme, Renderer>> {
         let state = tree.state.downcast_ref::<State>();
-        let opacity = self.shown_by(state, Instant::now());
+        let opacity = state.light.value(self.motion, Instant::now());
         let cut = state.cut.get();
         let (content_tree, rest) = tree.children.split_at_mut(1);
         let inner = self
@@ -524,31 +516,38 @@ impl<M> overlay::Overlay<M, Theme, Renderer> for Bubble<'_, '_, M> {
         let Some(bubble) = layout.children().next() else {
             return;
         };
-        let style = match self.look {
-            Some(look) => {
-                renderer.fill_quad(
-                    renderer::Quad {
-                        bounds: layout.bounds(),
-                        border: Border::default().rounded(radius(Radius::Row)),
-                        snap: true,
-                        ..renderer::Quad::default()
-                    },
-                    Background::Color(color::alpha(look.fill, self.opacity)),
-                );
-                renderer::Style {
-                    text_color: color::alpha(look.ink, self.opacity),
-                }
-            }
-            None => *style,
+        // A card's shadow fades with it; a hint casts none.
+        let reach = if self.look.is_some() {
+            0.0
+        } else {
+            elevation::SHADOW_REACH
         };
-        self.content.as_widget().draw(
-            self.tree,
-            renderer,
-            theme,
-            &style,
-            bubble,
-            cursor,
-            &Rectangle::with_size(Size::INFINITE),
-        );
+        let bounds = layout.bounds().expand(reach);
+        fade::group(renderer, bounds, self.opacity, |renderer| {
+            let style = match self.look {
+                Some(look) => {
+                    renderer.fill_quad(
+                        renderer::Quad {
+                            bounds: layout.bounds(),
+                            border: Border::default().rounded(radius(Radius::Row)),
+                            snap: true,
+                            ..renderer::Quad::default()
+                        },
+                        Background::Color(look.fill),
+                    );
+                    renderer::Style { text_color: look.ink }
+                }
+                None => *style,
+            };
+            self.content.as_widget().draw(
+                self.tree,
+                renderer,
+                theme,
+                &style,
+                bubble,
+                cursor,
+                &Rectangle::with_size(Size::INFINITE),
+            );
+        });
     }
 }

@@ -10,6 +10,8 @@
 //! - Whether it is open, Esc, and where the keyboard goes as it closes: the app's.
 //! - The popover's surface and what it holds: [`crate::component::menu`].
 
+use std::time::Instant;
+
 use iced::Element;
 use iced::Event;
 use iced::Length;
@@ -29,14 +31,25 @@ use iced::advanced::overlay;
 use iced::advanced::renderer;
 use iced::advanced::widget::Operation;
 use iced::advanced::widget::Tree;
+use iced::advanced::widget::tree;
+use iced::window;
 
+use crate::elevation;
+use crate::fade;
+use crate::fade::Fade;
+use crate::fade::Timing;
 use crate::look::Look;
+use crate::motion::Motion;
 use crate::scale::Scale;
 use crate::tokens::Space;
 
 /// `control` with `popover` floating off it while `open`: 8 above it, centred across it and held
 /// inside the window; below it where there is no room above. A press outside both asks for
 /// `on_close`.
+///
+/// It fades in as it opens, `open` from the frame its glass has its snapshot, and out as it
+/// closes, so `popover` is given whether it is open or not, its snapshot kept until it next opens.
+/// On its way out it takes no input.
 pub fn anchored<'a, M: Clone + 'a>(
     look: &Look,
     control: impl Into<Element<'a, M>>,
@@ -55,6 +68,7 @@ pub fn anchored<'a, M: Clone + 'a>(
             margin: None,
         },
         scale: look.scale,
+        motion: look.motion,
     }
 }
 
@@ -66,6 +80,7 @@ pub struct Anchored<'a, M> {
     on_close: M,
     stand: Stand,
     scale: Scale,
+    motion: Motion,
 }
 
 impl<M> std::fmt::Debug for Anchored<'_, M> {
@@ -94,11 +109,22 @@ impl<M> Anchored<'_, M> {
 }
 
 impl<M: Clone> Widget<M, Theme, Renderer> for Anchored<'_, M> {
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<Fade>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(Fade::new(Timing::POPOVER, self.open))
+    }
+
     fn children(&self) -> Vec<Tree> {
         vec![Tree::new(&self.control), Tree::new(&self.popover)]
     }
 
     fn diff(&self, tree: &mut Tree) {
+        tree.state
+            .downcast_mut::<Fade>()
+            .to(self.open, self.motion, Instant::now());
         tree.diff_children(&[&self.control, &self.popover].map(Element::as_widget));
     }
 
@@ -129,6 +155,11 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Anchored<'_, M> {
         shell: &mut Shell<'_, M>,
         viewport: &Rectangle,
     ) {
+        if let Event::Window(window::Event::RedrawRequested(at)) = event
+            && tree.state.downcast_ref::<Fade>().moving(self.motion, *at)
+        {
+            shell.request_redraw();
+        }
         self.control.as_widget_mut().update(
             &mut tree.children[0],
             event,
@@ -178,6 +209,7 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Anchored<'_, M> {
         translation: Vector,
     ) -> Option<overlay::Element<'b, M, Theme, Renderer>> {
         let anchor = layout.bounds() + translation;
+        let opacity = tree.state.downcast_ref::<Fade>().value(self.motion, Instant::now());
         let [control_tree, popover_tree] = &mut tree.children[..] else {
             return None;
         };
@@ -185,14 +217,16 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Anchored<'_, M> {
             .control
             .as_widget_mut()
             .overlay(control_tree, layout, renderer, viewport, translation);
-        let popover = self.open.then(|| {
+        let popover = (self.open || opacity > 0.0).then(|| {
             overlay::Element::new(Box::new(Card {
                 content: &mut self.popover,
                 tree: popover_tree,
                 anchor,
                 stand: self.stand,
                 scale: self.scale,
-                on_outside: Some(self.on_close.clone()),
+                opacity,
+                inert: !self.open,
+                on_outside: self.open.then(|| self.on_close.clone()),
             }))
         });
         let all: Vec<_> = inner.into_iter().chain(popover).collect();
@@ -263,6 +297,10 @@ pub(crate) struct Card<'a, 'b, M> {
     pub anchor: Rectangle,
     pub stand: Stand,
     pub scale: Scale,
+    /// How much of it shows.
+    pub opacity: f32,
+    /// Takes no input: a tooltip, or a popover fading out.
+    pub inert: bool,
     /// Asked for on a press outside the card and its anchor: a popover's close.
     pub on_outside: Option<M>,
 }
@@ -295,6 +333,9 @@ impl<M: Clone> overlay::Overlay<M, Theme, Renderer> for Card<'_, '_, M> {
         {
             shell.publish(on_outside.clone());
         }
+        if self.inert {
+            return;
+        }
         if let Some(card) = layout.children().next() {
             self.content.as_widget_mut().update(
                 self.tree,
@@ -310,6 +351,9 @@ impl<M: Clone> overlay::Overlay<M, Theme, Renderer> for Card<'_, '_, M> {
     }
 
     fn mouse_interaction(&self, layout: Layout<'_>, cursor: mouse::Cursor, renderer: &Renderer) -> mouse::Interaction {
+        if self.inert {
+            return mouse::Interaction::default();
+        }
         layout
             .children()
             .next()
@@ -332,7 +376,11 @@ impl<M: Clone> overlay::Overlay<M, Theme, Renderer> for Card<'_, '_, M> {
         layout: Layout<'_>,
         cursor: mouse::Cursor,
     ) {
-        if let Some(card) = layout.children().next() {
+        let Some(card) = layout.children().next() else {
+            return;
+        };
+        let bounds = layout.bounds().expand(elevation::SHADOW_REACH);
+        fade::group(renderer, bounds, self.opacity, |renderer| {
             self.content.as_widget().draw(
                 self.tree,
                 renderer,
@@ -342,7 +390,7 @@ impl<M: Clone> overlay::Overlay<M, Theme, Renderer> for Card<'_, '_, M> {
                 cursor,
                 &Rectangle::with_size(Size::INFINITE),
             );
-        }
+        });
     }
 }
 

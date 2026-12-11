@@ -13,7 +13,7 @@
 //! # Owns
 //!
 //! - The tokens as Rust ([`tokens`], generated), display scales ([`scale`]), colours and contrast
-//!   ([`color`]), motion ([`motion`]), type ([`text`]) and icons ([`icon`]).
+//!   ([`color`]), motion ([`motion`]), fades ([`fade`]), type ([`text`]) and icons ([`icon`]).
 //! - Layout on the grid ([`layout`], [`grid`], [`scroll`]), the focus tube ([`focus`]) and the
 //!   components ([`component`]).
 //! - What each box is, for the geometry check ([`probe`]).
@@ -27,6 +27,7 @@ pub mod color;
 pub mod component;
 pub mod control;
 pub mod elevation;
+pub mod fade;
 pub mod focus;
 pub mod grid;
 pub mod icon;
