@@ -1,7 +1,6 @@
 import QtQuick
 import QtTest
 import KubaOS.Components as K
-import "../../config/quickshell/modules/notifications"
 
 // A notification group: at rest a stack with one edge under it for a pair and two for more, a
 // preview after the pointer rests on it a beat (nothing before, and nothing moving in the list),
@@ -10,7 +9,7 @@ import "../../config/quickshell/modules/notifications"
 TestCase {
     id: suite
 
-    name: "CardGroup"
+    name: "NotificationGroup"
     when: windowShown
     // design-allow(size): a test's fixture, not a design value.
     width: 400
@@ -47,13 +46,13 @@ TestCase {
             width: listBox.width
             spacing: K.Tokens.space.s8
 
-            CardGroup {
+            K.NotificationGroup {
                 id: group
 
                 width: column.width
                 onOpenRequested: open => group.open = open
 
-                delegate: CardFace {
+                delegate: K.NotificationCard {
                     required property int index
                     readonly property var note: group.items[index] ?? ({})
 
@@ -201,7 +200,7 @@ TestCase {
         pointAtHead();
         tryCompare(group, "fan", 1);
 
-        compare(suite.cardsShown(), 3);
+        tryVerify(() => suite.cardsShown() === 3, 1000);
         const more = findChild(group, "more");
         verify(more.visible);
         compare(more.text, "+2 more · click to open");
@@ -211,7 +210,7 @@ TestCase {
         pointAtHead();
         tryCompare(group, "fan", 1);
 
-        compare(suite.cardsShown(), 3);
+        tryVerify(() => suite.cardsShown() === 3, 1000);
         verify(!findChild(group, "more").visible);
     }
 
@@ -229,7 +228,33 @@ TestCase {
         tryVerify(() => group.armed);
 
         compare(group.fan, 1);
-        compare(suite.cardsShown(), 3);
+        tryVerify(() => suite.cardsShown() === 3, 1000, "its cards fade in");
+    }
+
+    function test_the_newest_card_s_glow_lies_under_the_stack_s_edges_until_they_spread() {
+        group.selected = true;
+        const host = group.head.glow;
+        const edges = () => Array.from(group.children).filter(c => c.box !== undefined && c.k !== undefined && c.visible);
+        compare(edges().length, 2);
+        verify(edges().every(edge => edge.z > host.z), "at rest");
+
+        pointAtHead();
+        tryCompare(group, "fan", 1);
+
+        verify(host.z > group.cards[1].z, "spread, over the other cards");
+        group.selected = false;
+    }
+
+    function test_the_previewed_cards_rise_to_step_2_and_lie_flat_again_opened() {
+        compare(group.head.lift, 0);
+        pointAtHead();
+        tryCompare(group, "fan", 1);
+        verify(group.cards.every(card => card.lift === 1));
+
+        group.open = true;
+
+        tryCompare(group, "opening", 1);
+        verify(group.cards.every(card => card.lift === 0));
     }
 
     function test_a_click_opens_it_under_a_heading() {
@@ -239,7 +264,7 @@ TestCase {
 
         compare(opens.count, 1);
         verify(group.isOpen);
-        compare(suite.cardsShown(), 5, "every card takes its place");
+        tryVerify(() => suite.cardsShown() === 5, 1000, "every card takes its place");
         const showLess = findChild(group, "showLess");
         verify(showLess.visible);
         for (let k = 1; k < 5; k++)
