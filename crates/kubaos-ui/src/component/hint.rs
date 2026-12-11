@@ -157,8 +157,36 @@ fn words<'a, M: 'a>(look: &Look, label: impl IntoFragment<'a>, colour: Option<Co
     probe::probe(Tag::Text, whole(look.scale, shaped))
 }
 
+/// [`hint`] beside its control, `space.s8` past its end, at the pointer's height and kept within
+/// the control's: for a strip taller than its bubble, a collapsible's rail. Shown with no pointer
+/// over it, it stands at the strip's middle.
+pub(crate) fn hint_beside<'a, M: 'a>(
+    look: &Look,
+    content: impl Into<Element<'a, M>>,
+    label: impl Into<String>,
+    shown: bool,
+) -> Element<'a, M> {
+    Element::new(Hint {
+        content: content.into(),
+        bubble: widget::container(words(look, label.into(), None))
+            .padding(Inset::xy(Space::S8, Space::S4).padding())
+            .into(),
+        shown,
+        place: Place {
+            side: Side::Beside(None),
+            held: Held::Start,
+        },
+        look: Some(Bubbled {
+            fill: look.colors.on_surface,
+            ink: look.colors.surface,
+        }),
+        scale: look.scale,
+        motion: look.motion,
+    })
+}
+
 /// Which side of its control a floating bubble takes, and how it moves when there is no room.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Side {
     /// Under it, or over it where the box that cuts its control has no room below.
     Below,
@@ -169,10 +197,12 @@ pub(crate) enum Side {
     /// would hang past the panel. With no room above it, under it instead, still starting where
     /// it starts: a control in a header at the window's top.
     Card,
+    /// Past its end, centred this far down it, or at its middle.
+    Beside(Option<f32>),
 }
 
 /// Where a bubble floats: its side and where it is held across.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 struct Place {
     side: Side,
     held: Held,
@@ -223,6 +253,8 @@ struct Hint<'a, M> {
 struct State {
     hovered: bool,
     light: Light,
+    /// How far down the control the pointer is.
+    at: Option<f32>,
     /// The box that cuts the control, from the control's top left, as the last draw saw it.
     cut: Cell<Option<Rectangle>>,
 }
@@ -230,6 +262,15 @@ struct State {
 impl<M> Hint<'_, M> {
     fn open(&self, state: &State) -> bool {
         self.shown || state.hovered
+    }
+
+    /// Where its bubble goes now: one beside its control follows the pointer down it.
+    fn placed(&self, state: &State) -> Place {
+        let side = match self.place.side {
+            Side::Beside(_) => Side::Beside(state.at.filter(|_| state.hovered || !self.shown)),
+            side => side,
+        };
+        Place { side, ..self.place }
     }
 }
 
@@ -244,6 +285,7 @@ impl<M> Widget<M, Theme, Renderer> for Hint<'_, M> {
         tree::State::new(State {
             hovered: false,
             light: Light::new(self.shown, Instant::now()),
+            at: None,
             cut: Cell::new(None),
         })
     }
@@ -281,7 +323,7 @@ impl<M> Widget<M, Theme, Renderer> for Hint<'_, M> {
             return;
         }
         let node = bubble_node(&mut self.bubble, &mut rest[0], renderer, self.scale);
-        let placed = place(self.place, layout.bounds(), node.size(), None, self.scale);
+        let placed = place(self.placed(state), layout.bounds(), node.size(), None, self.scale);
         let node = node.move_to(placed);
         let bounds = Rectangle::new(placed, node.size());
         // A card's own probe names it.
@@ -322,6 +364,13 @@ impl<M> Widget<M, Theme, Renderer> for Hint<'_, M> {
             let open = self.open(state);
             state.light.to(open, self.motion, now);
             shell.invalidate_layout();
+            shell.request_redraw();
+        }
+        if matches!(self.place.side, Side::Beside(_))
+            && let Some(at) = cursor.position_in(layout.bounds()).map(|at| at.y)
+            && state.at != Some(at)
+        {
+            state.at = Some(at);
             shell.request_redraw();
         }
         if let Event::Window(iced::window::Event::RedrawRequested(at)) = event
@@ -388,6 +437,7 @@ impl<M> Widget<M, Theme, Renderer> for Hint<'_, M> {
         let state = tree.state.downcast_ref::<State>();
         let opacity = state.light.value(self.motion, Instant::now());
         let cut = state.cut.get();
+        let placed = self.placed(state);
         let (content_tree, rest) = tree.children.split_at_mut(1);
         let inner = self
             .content
@@ -404,7 +454,7 @@ impl<M> Widget<M, Theme, Renderer> for Hint<'_, M> {
                     y: cut.y + anchor.y,
                     ..cut
                 }),
-                place: self.place,
+                place: placed,
                 look: self.look,
                 opacity,
                 scale: self.scale,
@@ -440,6 +490,13 @@ fn place(place: Place, anchor: Rectangle, size: Size, cut: Option<Rectangle>, sc
     let apart = f32::from(Space::S8.px());
     let below = anchor.y + anchor.height + apart;
     let above = anchor.y - apart - size.height;
+    if let Side::Beside(at) = place.side {
+        // Nearest, a tie up, as the mockups' `round(nearest, …)`; then within the control.
+        let at = at.unwrap_or(anchor.height / 2.0) - size.height / 2.0;
+        let y = (at * scale.factor() + 0.5 + 1e-3).floor() / scale.factor();
+        let y = y.min(anchor.height - size.height).max(0.0);
+        return Point::new(scale.snap(anchor.x + anchor.width + apart), scale.snap(anchor.y + y));
+    }
     let y = match place.side {
         Side::Below => match cut {
             Some(cut) if below + size.height > cut.y + cut.height => above,
@@ -453,6 +510,7 @@ fn place(place: Place, anchor: Rectangle, size: Size, cut: Option<Rectangle>, sc
                 above
             }
         }
+        Side::Beside(_) => anchor.y,
     };
     let x = match place.held {
         Held::Centred => anchor.x + across(anchor.width - size.width, scale),
@@ -498,7 +556,9 @@ impl<M> overlay::Overlay<M, Theme, Renderer> for Bubble<'_, '_, M> {
         // A card keeps inside the window; a hint inside the box that cuts its control.
         let cut = match self.place.side {
             Side::Card => window,
-            Side::Below | Side::Above => self.cut.and_then(|cut| cut.intersection(&window)).unwrap_or(window),
+            Side::Below | Side::Above | Side::Beside(_) => {
+                self.cut.and_then(|cut| cut.intersection(&window)).unwrap_or(window)
+            }
         };
         let at = place(self.place, self.anchor, node.size(), Some(cut), self.scale);
         let y = at.y.max(0.0);
