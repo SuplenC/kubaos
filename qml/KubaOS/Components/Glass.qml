@@ -43,7 +43,11 @@ Item {
     // `t` of the way from `a` to `b`, each counting as much as it covers.
     function blended(a: color, b: color, t: real): color {
         const alpha = a.a + (b.a - a.a) * t;
-        return alpha <= 0 ? "transparent" : K.Look.alpha(K.Look.mix(K.Look.alpha(a, 1), K.Look.alpha(b, 1), b.a * t / alpha), alpha);
+        if (alpha <= 0)
+            return "transparent";
+        const blend = K.Look.mix(a, b, b.a * t / alpha);
+        blend.a = alpha;
+        return blend;
     }
 
     // The shadows, the glass's own shape left out of them.
@@ -126,7 +130,7 @@ Item {
         radius: root.corner
         color: root.blended(root.from, K.Look.alpha(K.Tokens.color.surface, root.alpha), root.risen)
         border.width: root.flush ? 0 : K.Look.hairline(root.dpr)
-        border.color: K.Look.over(K.Look.alpha(ring, ring.a * root.risen), color)
+        border.color: K.Look.over(K.Look.alpha(ring, root.risen), color)
     }
 
     // The highlight: the glass's shape less itself moved a device pixel down, so it is a device
