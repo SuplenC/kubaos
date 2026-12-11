@@ -11,6 +11,7 @@ singleton Ink 1.0 Ink.qml
 singleton Breath 1.0 Breath.qml
 SheetPath 1.0 sheetpath.js
 Text 1.0 Text.qml
+CentredText 1.0 CentredText.qml
 Markup 1.0 Markup.qml
 Icon 1.0 Icon.qml
 Layout 1.0 Layout.qml
@@ -58,6 +59,7 @@ RollingNumber 1.0 RollingNumber.qml
 Table 1.0 Table.qml
 TableRow 1.0 TableRow.qml
 TableCell 1.0 TableCell.qml
+TableCells 1.0 TableCells.qml
 Collapsible 1.0 Collapsible.qml
 Labelled 1.0 Labelled.qml
 Note 1.0 Note.qml
