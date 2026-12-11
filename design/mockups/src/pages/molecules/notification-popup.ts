@@ -136,7 +136,7 @@ export default page<Shown>({
       { keys: ["Delete"], does: "dismisses it" },
       { keys: ["Esc"], does: "folds it" },
     ],
-    order: "Each popup is a stop, newest first; its card's buttons take the pointer.",
+    order: "Each popup is a stop, newest first; its card's buttons and chevron take the pointer.",
     lands: "It never takes the keyboard by itself arriving.",
   },
   measures: {
