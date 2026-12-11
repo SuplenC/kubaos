@@ -89,22 +89,9 @@ Item {
     // How far down a key's press is, 0 to 1.
     property real press: root.pressed && root.shown ? 1 : 0
     // How many device pixels out the glow reaches.
-    readonly property int bands: Math.ceil(Tokens.focus.far * root.dpr - 1e-3)
+    readonly property int bands: K.Look.glowBands(root.dpr)
     // How many times brighter than lit the glow is, as a key's press swells it.
     readonly property real gain: 1 + (Tokens.focus.pressed_glow - 1) * root.press
-
-    // The glow's opacity `d` logical pixels outside the control's edge: `kubaos-ui`'s `focus::glow`.
-    function glow(d: real): real {
-        const fade = (reach, opacity) => d >= reach ? 0 : opacity * Math.pow(1 - d / reach, 2);
-        const near = fade(Tokens.focus.near, Tokens.focus.near_opacity);
-        const far = fade(Tokens.focus.far, Tokens.focus.far_opacity);
-        return 1 - (1 - near) * (1 - far);
-    }
-
-    // The glow at the middle of the `i`th device pixel out, `gain` times as bright, up to opaque.
-    function at(i: int): real {
-        return i >= root.bands ? 0 : Math.min(1, root.glow((i + 0.5) / root.dpr) * root.gain);
-    }
 
     x: 0
     y: 0
@@ -148,7 +135,7 @@ Item {
             radius: K.Look.outset(root.controlRadius, out)
             color: "transparent"
             border.width: out
-            border.color: K.Look.alpha(root.tube, (1 - (1 - root.at(index)) / Math.max(1e-6, 1 - root.at(index + 1))) * root.signs)
+            border.color: K.Look.alpha(root.tube, K.Look.glowBand(index, root.dpr, root.gain) * root.signs)
         }
     }
 

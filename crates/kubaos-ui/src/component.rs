@@ -56,6 +56,7 @@ pub mod sheet;
 pub mod shortcuts;
 pub mod skeleton;
 pub mod slider;
+mod status;
 pub mod step;
 pub mod switch;
 pub mod table;

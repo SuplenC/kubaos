@@ -40,6 +40,7 @@ Hint 1.0 Hint.qml
 HintBubble 1.0 HintBubble.qml
 Keycap 1.0 Keycap.qml
 KeyHints 1.0 KeyHints.qml
+Sentence 1.0 Sentence.qml
 KeyPrompt 1.0 KeyPrompt.qml
 Tooltip 1.0 Tooltip.qml
 Shortcuts 1.0 Shortcuts.qml
@@ -78,6 +79,8 @@ ChoiceCard 1.0 ChoiceCard.qml
 Dialog 1.0 Dialog.qml
 Scrim 1.0 Scrim.qml
 Toast 1.0 Toast.qml
+Toasts 1.0 Toasts.qml
+Status 1.0 Status.qml
 Banner 1.0 Banner.qml
 Step 1.0 Step.qml
 DescriptionList 1.0 DescriptionList.qml

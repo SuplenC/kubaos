@@ -516,7 +516,7 @@ impl<'a, M: Clone + 'a> MenuItem<'a, M> {
             parts = parts.push(
                 row(look, Space::S4)
                     .center()
-                    .extend(self.shortcut.iter().map(|key| toned_keycap(look, key, keys))),
+                    .extend(self.shortcut.iter().map(|key| toned_keycap(look, *key, keys))),
             );
         }
         if let Some(checked) = self.checked {
