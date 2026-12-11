@@ -1,6 +1,6 @@
 // A count that rolls as it changes, as an odometer does: `RollingNumber` in both
-// libraries. Its figures are tabular, each set in the middle of a slot one figure wide and the style's
-// line tall that cuts what leaves it (a figure's advance rounded up to a whole device pixel, so each starts on one),
+// libraries. Its figures are drawn tabular, each set in the middle of a slot as wide as the style's own
+// proportional 0 and the style's line tall that cuts what leaves it (rounded up to a whole device pixel, so each slot starts on one),
 // and the box is as many slots wide as the widest value it is given, its figures held to its end, so nothing beside it moves as the count grows a figure.
 //
 // Only the figures that change roll. Going up, the new one comes in from below as the old one leaves
@@ -15,7 +15,7 @@
 // A number can be written with marks between its figures (`format`): a clock's colons, a minus.
 // A mark sits in a slot as wide as its own advance, rounded up to a whole device pixel, and never
 // rolls; the box is as wide as the widest value's figures and marks, so a clock that grows an hour
-// keeps its place.
+// keeps its place. A mark the number no longer writes takes its slot with it at once.
 //
 // Its figures are the digits unless it is given others (`figures`): a kanji numeral's, one glyph to
 // a slot as wide as the widest of them, rolling as a digit does, 十 for ten.
@@ -27,7 +27,7 @@
 import "./rolling-number.css";
 import { centreOnPixels } from "./centre.ts";
 import { FIXED_HEIGHT, probe } from "./probe.ts";
-import { advance, centreFor, tabularFigure, text, type TypeStyle, widestGlyph } from "./text.ts";
+import { advance, centreFor, figureAdvance, text, type TypeStyle, widestGlyph } from "./text.ts";
 import { durationMs, raw } from "./tokens.ts";
 import { settings } from "../site/settings.ts";
 
@@ -80,7 +80,7 @@ function figure(char: string, style: TypeStyle, color: string, centre?: Centre, 
   return made;
 }
 
-/** A mark in its slot's ink: as it is, on the figures' baseline. */
+/** A mark in its slot's ink, centred for its own mass, as a line of text is. */
 function markText(char: string, style: TypeStyle, color: string): HTMLElement {
   const made = text(char, style, color);
   made.classList.add("k-roll-figure");
@@ -99,9 +99,9 @@ function shape(box: HTMLElement, char: string, style: TypeStyle, figures = FIGUR
   box.style.setProperty("--mark", mark ? String(advance(style, char)) : "");
 }
 
-/** A figure's room in `style`: a tabular digit's, or the widest of `figures` when they are not digits. */
+/** A figure's room in `style`: a digit's, or the widest of `figures` when they are not digits. */
 function figureWidth(style: TypeStyle, figures: string): number {
-  return figures === FIGURES ? tabularFigure(style) : widestGlyph(style, figures);
+  return figures === FIGURES ? figureAdvance(style) : widestGlyph(style, figures);
 }
 
 /** A slot one figure wide, holding `char`, or nothing for a figure the count hasn't got; a mark's as wide as it. */
@@ -203,8 +203,12 @@ export function rollingNumber(options: RollingOptions): Rolling {
       // A mark changes in place, never rolling: a slot that turns from a figure to a mark or back
       // takes its new width at once.
       if (isMark(char, figures) || isMark(was[index]!, figures) || box.hasAttribute("data-mark")) {
+        if (!char) {
+          box.remove();
+          return;
+        }
         shape(box, char, style, figures);
-        box.replaceChildren(...(char ? [isMark(char, figures) ? markText(char, style, color) : figure(char, style, color, centre, figures)] : []));
+        box.replaceChildren(isMark(char, figures) ? markText(char, style, color) : figure(char, style, color, centre, figures));
         return;
       }
       const old = box.querySelector<HTMLElement>(".k-roll-figure");

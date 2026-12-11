@@ -118,14 +118,14 @@ function laidOut(style: TypeStyle, words: string, shape: boolean): number {
 const figures = new Map<TypeStyle, number>();
 
 /**
- * A tabular figure's advance in `style`, in logical pixels: every figure's, with the style's own
- * figures proportional or not, as a number that changes in place sets them (`RollingNumber`).
+ * The advance of `style`'s own proportional 0, in logical pixels: the room a number that changes
+ * in place gives each of its figures (`RollingNumber`).
  */
-export function tabularFigure(style: TypeStyle): number {
+export function figureAdvance(style: TypeStyle): number {
   const known = figures.get(style);
   if (known !== undefined) return known;
   const meter = document.createElement("span");
-  meter.style.cssText = "position:absolute;visibility:hidden;white-space:pre;font-variant-numeric:tabular-nums";
+  meter.style.cssText = "position:absolute;visibility:hidden;white-space:pre";
   meter.style.font = font(style).font;
   meter.textContent = "0";
   document.documentElement.append(meter);

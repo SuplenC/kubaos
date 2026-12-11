@@ -1,5 +1,5 @@
 /* A rolling number (`lib/rolling-number.ts`): its figures at its end in a box as wide as its widest
-   value, each in a slot one figure wide and a line tall that cuts what rolls out of it. */
+   value, each in a slot as wide as a 0 and a line tall that cuts what rolls out of it. */
 
 /* The width a rolling number eases through while a roll changes how many figures it has. */
 @property --roll-width {
@@ -35,7 +35,7 @@
   width: round(nearest, var(--roll-width), 1px);
 }
 
-/* A slot is a figure's advance rounded up to a whole device pixel, so every figure starts on one. */
+/* A slot is the style's own proportional 0's advance rounded up to a whole device pixel, so it starts on one. */
 .k-roll-slot {
   position: relative;
   display: grid;
@@ -58,7 +58,7 @@
   width: round(up, calc(var(--mark) * var(--px) - 0.001px), 1px);
 }
 
-/* Tabular whatever its style, as its slot is: a narrow figure (a 1) sits in a figure's room, never
+/* Tabular whatever its style: a narrow figure (a 1) sits in a figure's room, never
    leaving a hole before what follows the number, a percent sign or a unit. A figure fills its slot
    and is set in its middle, the leaving and the arriving one in the same place, so the number's box
    is its figures' and an owner centres it by layout alone. */

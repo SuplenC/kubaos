@@ -4,7 +4,7 @@ Part of the closed set of components: [DESIGN.md, "Components"](../../DESIGN.md#
 
 ## `Pill`
 
-Rust `pill::pill(items)`; QML `Pill`. Its mockup page is the source of truth: Molecules, Pill, in `design/mockups/`. Only the bar draws it, so only the shell uses it; `kubaos-ui` has it too, so the two are held to each other.
+Rust `pill::pill(items)`; QML `Pill`. Its mockup page is the source of truth: Molecules, Pill, in `design/mockups/`. Both libraries have it, and the bar is what draws it today.
 
 An item in the bar, lying flat on its glass: a row `size.bar_row` (28) tall, its content 8 apart (`spacing`) centred on device pixels, with no fill and no ends of its own (`padding` sets its own; `space.s4` round a `lone` symbol, the room the bar's edge light measures it by). Its symbols and words carry its colour: the preview's in `cold`. Only what must be seen across the room sits in a small filled capsule inside the glass, `size.bar_capsule` (20) tall at the full radius on its meaning's container, `space.s8` at each end, by its `tone`, its words and symbols in the tone's `ink`: the recording's `error_container` with `on_error_container`, the screen shared on `sharing_container` with `on_sharing_container`, and the camera in use on `error_container` with `on_error_container`, as the recording's, so the two read as equals. Past one share or camera, the capsule shows the count `space.s4` after its symbol; its ends stay `space.s8`, counted or not, so as the count comes and goes the symbol stays solid and only the count fades.
 

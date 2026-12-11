@@ -2,8 +2,8 @@ import QtQuick
 import KubaOS.Components as K
 
 // A count that rolls as it changes, as an odometer does: `kubaos-ui`'s `rolling::rolling_number`.
-// Its figures are tabular whatever its style, each in the middle of a slot one figure wide and the
-// style's line tall that cuts what leaves it: a figure's advance rounded up to a whole device
+// Its figures are tabular whatever its style, each in the middle of a slot as wide as the style's own
+// proportional 0 and the style's line tall that cuts what leaves it, rounded up to a whole device
 // pixel, so each slot starts on one. The box is as wide as its figures, never under the widest
 // value it is given (`widest`, its figures all 0), its figures held to its end, so nothing beside
 // it moves as the count grows a figure. A mark between figures (a clock's colon) has a slot as wide
