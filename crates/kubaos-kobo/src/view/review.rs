@@ -7,7 +7,6 @@ use kubaos_core::InstallConfig;
 use kubaos_core::probe::DiskInfo;
 use kubaos_core::probe::Probe;
 use kubaos_ui::Look;
-use kubaos_ui::color;
 use kubaos_ui::component::banner::BannerTone;
 use kubaos_ui::component::banner::banner;
 use kubaos_ui::component::button::ButtonSize;
@@ -23,6 +22,7 @@ use kubaos_ui::icon::Icon;
 use kubaos_ui::icon::icon;
 use kubaos_ui::layout::Extent;
 use kubaos_ui::layout::Inset;
+use kubaos_ui::layout::fill;
 use kubaos_ui::layout::grid;
 use kubaos_ui::layout::header;
 use kubaos_ui::layout::row;
@@ -30,7 +30,6 @@ use kubaos_ui::layout::scroll;
 use kubaos_ui::layout::stack;
 use kubaos_ui::text::text;
 use kubaos_ui::tokens::IconSize;
-use kubaos_ui::tokens::Opacity;
 use kubaos_ui::tokens::Space;
 use kubaos_ui::tokens::Type;
 
@@ -96,7 +95,7 @@ pub(super) fn summary<'a>(app: &'a App, look: &Look) -> El<'a> {
     // cards do, short of their scrollbar's gutter.
     if let Some(note) = low_battery_note(app) {
         top = top.push(
-            widget::container(banner(BannerTone::Warning, Icon::Warning, note, "").view(look))
+            widget::container(banner(BannerTone::Warning, Icon::Battery1Bar, note, "").view(look))
                 .padding(Inset::NONE.right(Space::S16).padding()),
         );
     }
@@ -253,8 +252,8 @@ const ERASE_WORDS: [&str; 2] = ["Hold to erase and install", KEEP_HOLDING];
 const INSTALL_WORDS: [&str; 2] = ["Hold to install", KEEP_HOLDING];
 
 /// What the install does to the disk, as a banner holding Back and the button to hold, the hold's
-/// bar along its foot. Erasing is a danger banner, really red, naming the disk, with no jokes in
-/// that sentence (docs/BRAND.md, voice rule 4); going into free space is an info banner.
+/// bar along its foot. Erasing is a danger banner naming the disk, with no jokes in that sentence
+/// (docs/BRAND.md, voice rule 4); going into free space is an info banner.
 fn confirm<'a>(app: &'a App, disk: Option<&'a DiskInfo>, whole: bool, look: &Look) -> El<'a> {
     let c = look.colors;
     let held = app
@@ -270,7 +269,7 @@ fn confirm<'a>(app: &'a App, disk: Option<&'a DiskInfo>, whole: bool, look: &Loo
             )
         })
         .unwrap_or_default();
-    let (tone, glyph, kind, message, sub, cta, ink) = if whole {
+    let (tone, glyph, kind, message, sub, cta) = if whole {
         let n = disk.map_or(0, |d| d.partitions.len());
         let others = disk
             .and_then(|d| d.other_os())
@@ -290,7 +289,6 @@ fn confirm<'a>(app: &'a App, disk: Option<&'a DiskInfo>, whole: bool, look: &Loo
                 )
             },
             ERASE_WORDS[0],
-            color::alpha(c.on_error_container, Opacity::SubduedText.value()),
         )
     } else {
         (
@@ -303,36 +301,36 @@ fn confirm<'a>(app: &'a App, disk: Option<&'a DiskInfo>, whole: bool, look: &Loo
                 disk.and_then(|d| d.other_os()).unwrap_or("Everything else")
             ),
             INSTALL_WORDS[0],
-            c.on_surface_variant,
         )
     };
     let label = if app.hold.is_some() { KEEP_HOLDING } else { cta };
-    let on_banner = kubaos_ui::component::banner::inside(look, tone);
     let back = button("Back")
         .kind(Kind::Text)
         .icon(Icon::ArrowBack)
         .on_press(Message::Click(F::Back))
         .focused(app.is_focused(F::Back))
-        .view(&on_banner);
-    let hold_button = stack(look, Space::S8)
-        .push(
-            button(label)
-                .kind(kind)
-                .size(ButtonSize::Lg)
-                .icon(Icon::Download)
-                .alternatives(if whole { &ERASE_WORDS } else { &INSTALL_WORDS })
-                .on_press_down(Message::HoldStart, Message::HoldEnd)
-                .focused(app.is_focused(F::Hold))
-                .view(look),
-        )
-        .push(
-            row(look, Space::S4)
-                .center()
-                .push(text("or hold", Type::Caption, ink))
-                .push(keycap(look, "Enter")),
-        );
+        .view(look);
+    let or_hold = row(look, Space::S4)
+        .center()
+        .push(text("or hold", Type::Caption, c.on_surface_variant))
+        .push(keycap(look, "Enter"));
+    let hold = button(label)
+        .kind(kind)
+        .size(ButtonSize::Lg)
+        .icon(Icon::Download)
+        .alternatives(if whole { &ERASE_WORDS } else { &INSTALL_WORDS })
+        .on_press_down(Message::HoldStart, Message::HoldEnd)
+        .focused(app.is_focused(F::Hold))
+        .view(look);
+    let actions = row(look, Space::S16)
+        .center()
+        .width(Extent::Fill)
+        .push(back)
+        .push(fill())
+        .push(or_hold)
+        .push(hold);
     banner(tone, glyph, message, sub)
-        .actions([back, hold_button.into()])
+        .actions_row(actions)
         .foot(if tone == BannerTone::Danger {
             danger_timed_bar(look, held)
         } else {
