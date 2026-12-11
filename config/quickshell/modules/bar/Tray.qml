@@ -10,7 +10,7 @@ import qs.services
 // left on menu-only items) opens the app's menu, drawn as our own `Menu` on a `Popover` under the
 // icon: a modal panel (`traymenu`), so a click elsewhere or Esc closes it and the keyboard moves
 // in it. Each app's icon sits in a circle as tall as a chip, which takes the state layer under
-// the pointer, 4 in from the pill's curve.
+// the pointer.
 K.Pill {
     id: root
 
@@ -104,7 +104,6 @@ K.Pill {
     }
 
     visible: SystemTray.items.values.length > 0
-    padding: K.Tokens.space.s4
     spacing: 0
 
     Connections {
@@ -122,7 +121,7 @@ K.Pill {
         menu: root.submenu ?? root.menuItem?.menu ?? null
     }
 
-    // Over the frame's window, so the pill's clip doesn't cut it.
+    // Over the frame's window, above everything in the bar.
     K.Popover {
         id: popover
 

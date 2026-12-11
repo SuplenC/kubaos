@@ -11,8 +11,8 @@ import qs.services
 // one; opens their sheet), the system monitor (opens its popup), the bell (while there is a notification; opens the notifications panel), status (opens
 // the control center), power menu.
 //
-// Every group is a pill as tall as a small control, 4 inside the bar's 40, so each lands on whole
-// device pixels at every scale.
+// Every group is a pill as tall as the bar's row, flat on it, centred down it on a whole device
+// pixel, which an anchor to its middle would miss at 1.25.
 Item {
     id: root
 
@@ -20,6 +20,12 @@ Item {
     required property QsWindow window
     // The pointer has rested on the bell: the frame shows the peek.
     readonly property bool bellPeeking: bell.peeking
+    readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
+
+    // How far down what is `height` tall starts, centred in the bar.
+    function centred(height: real): real {
+        return K.Look.centre(root.height - height, root.dpr);
+    }
 
     Workspaces {
         id: workspaces
@@ -37,7 +43,7 @@ Item {
 
         anchors.left: workspaces.right
         anchors.leftMargin: K.Tokens.space.s8
-        anchors.verticalCenter: parent.verticalCenter
+        y: root.centred(preview.height)
     }
 
     // Anchored to the pill rather than laid out beside it, so its place follows the pill's width
@@ -53,14 +59,17 @@ Item {
     Clock {
         id: clock
 
-        anchors.centerIn: parent
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.centred(clock.height)
     }
 
-    // A positioner, not `K.Row`: a pill's width glides when its content changes, and a positioner
+    // A positioner, not `K.Row`: a pill's width glides as its content changes, and a positioner
     // follows it each frame without running script.
     Row {
+        id: groups
+
         anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
+        y: root.centred(K.Tokens.size.bar_row)
         anchors.rightMargin: K.Tokens.space.s8
         spacing: K.Tokens.space.s8
 
@@ -88,13 +97,22 @@ Item {
 
         Status {}
 
-        K.IconButton {
-            icon: "power_settings_new"
-            label: "Power"
-            kind: "Tonal"
-            size: "Sm"
-            activeFocusOnTab: false
-            onActivated: Panels.toggle("powermenu")
+        // As tall as the pills, the button, taller, centred in the bar.
+        Item {
+            implicitWidth: power.implicitWidth
+            implicitHeight: K.Tokens.size.bar_row
+
+            K.IconButton {
+                id: power
+
+                y: root.centred(power.height) - groups.y
+                icon: "power_settings_new"
+                label: "Power"
+                kind: "Tonal"
+                size: "Sm"
+                activeFocusOnTab: false
+                onActivated: Panels.toggle("powermenu")
+            }
         }
     }
 }

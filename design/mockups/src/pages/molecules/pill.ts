@@ -31,7 +31,7 @@ const RECORDING = (): Element[] => [paired(glyph("screen_record"), words("0:42")
 /** A timer ringing in its own capsule, the stopwatch and an alarm flat beside it. */
 const RINGING = (): Element[] => [capsule("ringing", glyph("timer"), words("+0:12")), glyph("stopwatch"), glyph("alarm")];
 
-/** The bar's groups, as its right end lays them out. */
+/** The bar's groups, as its right end lays them out */
 function bar(state: Shown = "rest"): HTMLElement {
   return row(
     "s8",
@@ -42,6 +42,13 @@ function bar(state: Shown = "rest"): HTMLElement {
     pill({ content: STATUS(), lone: false, interactive: true, tooltip: "Wi-Fi Home 5G · Volume 60% · Battery 87%", ...stateOptions(state) }),
     pill({ content: [badgedIcon({ name: "notifications", badged: true, accent: true })], lone: true, interactive: true, tooltip: "Notifications", ...stateOptions(state) }),
   );
+}
+
+/** The bar's groups under a moving pointer, with room at their start for the first one's hint. */
+function pointedAt(state: Shown = "rest"): HTMLElement {
+  const groups = bar(state);
+  groups.style.marginInlineStart = "var(--space-s4)";
+  return groups;
 }
 
 /** A pill whose content changes on a press: the old words fade as their room closes, the new as theirs opens. */
@@ -133,9 +140,9 @@ export default page({
         back: "plays",
         sample: () => pillChanging({ lone: false }, [words("PL")], [words("Polish (programmer's)")]),
       },
-      { name: "Hovered", what: "The pointer onto it: its fill a step on over `short` on `standard`.", tracks: hovers(".k-pill", "every pill", 0, 1), reduced: "same", back: "cuts", sample: () => bar() },
-      { name: "Back to rest", what: "The pointer off: back to rest over `short` on `standard`.", tracks: hovers(".k-pill", "every pill", 1, 0), reduced: "same", back: "cuts", sample: () => bar("hovered") },
-      { name: "Pressed", what: "Over `micro` its fill goes a step past hovered, with no line and no glow.", tracks: press(".k-pill", "every pill"), reduced: "same", back: "plays", sample: () => bar("hovered") },
+      { name: "Hovered", what: "The pointer onto it: its fill a step on over `short` on `standard`.", tracks: hovers(".k-pill", "every pill", 0, 1), reduced: "same", back: "cuts", sample: () => pointedAt() },
+      { name: "Back to rest", what: "The pointer off: back to rest over `short` on `standard`.", tracks: hovers(".k-pill", "every pill", 1, 0), reduced: "same", back: "cuts", sample: () => pointedAt("hovered") },
+      { name: "Pressed", what: "Over `micro` its fill goes a step past hovered, with no line and no glow.", tracks: press(".k-pill", "every pill"), reduced: "same", back: "plays", sample: () => pointedAt("hovered") },
     ],
   },
   keyboard: doesntApply("never a stop for Tab: the bar's actions are Items in the Command menu."),
