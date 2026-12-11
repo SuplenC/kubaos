@@ -131,7 +131,7 @@ pub fn view(app: &App) -> El<'_> {
     if let Some(menu) = power_menu(app, &look) {
         layers = layers.push(menu);
     }
-    if let Some(toast) = ui::toast(&look, app.toast.as_ref(), app.now) {
+    if let Some(toast) = ui::toast(&look, &app.toasts, app.now) {
         layers = layers.push(toast);
     }
     crate::pointer::idle(layers, app.pointer_idle).into()
