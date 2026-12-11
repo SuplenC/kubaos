@@ -128,8 +128,8 @@ TestCase {
     }
 
     function test_dismissing_a_select_leaves_the_keyboard_where_it_is() {
-        scroll.forceActiveFocus();
         select.show();
+        scroll.forceActiveFocus();
 
         select.dismiss();
 

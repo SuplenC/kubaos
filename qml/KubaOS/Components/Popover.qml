@@ -7,8 +7,6 @@ import KubaOS.Components as K
 // where its owner puts it, over the window (`floating`), or off the control it opened from
 // (`anchor`), or sits in place where it is laid out (the specimen). Over the window it fades in
 // and out as `shown` says.
-//
-// With `glass` off it is raised on the ladder's step 2 instead: a select's list.
 Item {
     id: root
 
@@ -23,7 +21,6 @@ Item {
     property bool fillWidth: false
     // A width of its own, a size token (a menu's), or 0 for its content's.
     property real fixedWidth: 0
-    property bool glass: true
     // What lies behind the glass in its own window, which it blurs itself (`Glass.behind`).
     property Item behind: null
     // Whether nothing of its own window is under it, so the compositor blurs what is.
@@ -103,16 +100,10 @@ Item {
     }
 
     K.Glass {
-        visible: root.glass
         anchors.fill: parent
         radius: Tokens.radius.control
         behind: root.behind
         setting: root.setting
-    }
-
-    K.Raised {
-        visible: !root.glass
-        anchors.fill: parent
     }
 
     // Clicks on the surface stay on it.
