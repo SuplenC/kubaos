@@ -400,23 +400,24 @@ Each component reports its shared name, its variant (the words below that apply,
 | `Radio` | none | height | full |
 | `ProgressBar` | `danger` | height | full |
 | `Keycap` | none | height | small |
+| `Sentence` | none | none, holds content | none |
 | `KeyPrompt` | none | height | control |
 | `RollingNumber` | none | height | none |
 | `Tabs` | none | height | control |
-| `Tile` | `detail` | height | control |
+| `Tile` | `detail`; `alone` | height | control |
 | `Calendar` | `year` | both | full, its days; control, its title and months |
 | `Meter` | none | height | full |
 | `Sparkline` | none | height | none |
 | `Sheet` | none | none, holds content | surface |
 | `Dialog` | tone `Normal`, `Danger` | width | content |
 | `Scrim` | none | none | none; its window's over an app |
-| `Banner` | tone `Info`, `Warning`, `Danger`, `Tip`; size `Regular`, `Small`, `Line` | none | content; `Line` none |
+| `Banner` | tone `Info`, `Warning`, `Danger`, `Tip`; size `Regular`, `Small`, `Line` | none, holds content | content; `Line` none |
 | `Step` | `todo`, `current`, `done` or `action`; `icon`; `mark` | none | control, nested 12 in a surface |
 | `DescriptionList` | none | none | none |
 | `ErrorBlock` | `long` | none | surface |
 | `List` | `Flush` | none | content; none when flush |
 | `EmptyList` | none | none | content |
-| `Toast` | none | none | control |
+| `Toast` | none | none, holds content | control |
 | `Log` | none | none | surface |
 | `Media` | none | none | the caller's: control in a picker, row in a card |
 | `PictureChoice` | `name-over` or `name-under` | none, holds content | control |
@@ -457,7 +458,7 @@ Each component has a page of its own under `design/components/`: its constructor
 
 **Keys**
 
-- [Keycap, KeyHints and KeyPrompt](design/components/keycap.md)
+- [Keycap, Sentence, KeyHints and KeyPrompt](design/components/keycap.md)
 - [Shortcuts](design/components/shortcuts.md)
 - [RollingNumber](design/components/rolling-number.md)
 - [Marquee](design/components/marquee.md)
