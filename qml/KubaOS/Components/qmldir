@@ -102,6 +102,10 @@ Meter 1.0 Meter.qml
 Sparkline 1.0 Sparkline.qml
 Sheet 1.0 Sheet.qml
 Calendar 1.0 Calendar.qml
+CalendarDay 1.0 CalendarDay.qml
+CalendarMonth 1.0 CalendarMonth.qml
+CalendarText 1.0 CalendarText.qml
+CalendarTitle 1.0 CalendarTitle.qml
 Keyed 1.0 keyed.js
 Keys 1.0 keys.js
 ListRows 1.0 ListRows.qml
