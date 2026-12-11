@@ -231,7 +231,7 @@ writeShellApplication {
       for ((i = 0; i < count; i++)); do
         parts+=("(" "$work/$name-$i.png" -crop "$cut" +repage ")")
       done
-      ${lib.getExe' imagemagick "magick"} -limit height 100KP "''${parts[@]}" -append -crop "$px+0+0" \
+      ${lib.getExe' imagemagick "magick"} -limit height 200KP "''${parts[@]}" -append -crop "$px+0+0" \
         +repage -alpha off -define png:exclude-chunks=date,time "$dir/$name.png"
       echo "$dir/$name.png"
     done
