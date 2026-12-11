@@ -157,7 +157,7 @@ function walk(element: Element, at: Walk, into: FrameNode[]): void {
     // that wraps: it keeps all its room. The check reads the words' own width, unless they are set
     // to fill their layout.
     const natural = Math.ceil((role.natural as Bounds).width * at.perCss - 1e-3) / at.perCss;
-    if (element.matches("[data-wrapped]:not([data-fill])") && style.textAlign === "start" && natural < bounds.width) bounds = { ...bounds, width: natural };
+    if (element.matches("[data-wrapped]:not([data-fill])") && narrows(style, natural, bounds, at.perCss)) bounds = { ...bounds, width: natural };
   }
   // A layout drawn in reverse (a stacked button bar, the dismiss button at the bottom but first for
   // Tab) lists its children in the order they are drawn, as a toolkit's column would hold them.
@@ -342,6 +342,16 @@ function unscaled(bounds: Bounds, m: DOMMatrix, at: Walk): { bounds: Bounds; spa
 }
 
 /**
+ * Whether wrapped words `natural` wide are narrower than their box says. Lines that start at its
+ * edge leave the rest of the room empty; centred, one line alone can end a 64th past a device
+ * pixel, which rounds its box up to one more.
+ */
+function narrows(style: CSSStyleDeclaration, natural: number, bounds: Bounds, perCss: number): boolean {
+  if (natural >= bounds.width) return false;
+  return style.textAlign === "start" || (style.textAlign === "center" && bounds.width - natural < 1.5 / perCss);
+}
+
+/**
  * The room a text needs, in logical pixels. A line of words in its type style needs its words'
  * advance (`--natural`, measured as iced measures it) and its line. Words that break onto lines
  * need their widest line and every line they break onto, as they are laid out in the room they
@@ -357,7 +367,11 @@ function naturalOf(element: HTMLElement | SVGElement, style: CSSStyleDeclaration
   const perViewport = drawn.width > 0 ? bounds.width / drawn.width : 0;
   const rows = linesOf(element);
   // Measured from the box's edge the lines start on, so one that runs out of it counts as too wide.
-  const across = (row: { left: number; right: number }) => (style.textAlign === "end" ? drawn.right - row.left : row.right - drawn.left);
+  // A centred line runs out of both edges alike.
+  const across = (row: { left: number; right: number }) => {
+    if (style.textAlign === "center") return row.right - row.left;
+    return style.textAlign === "end" ? drawn.right - row.left : row.right - drawn.left;
+  };
   const measured = rows.reduce((most, row) => Math.max(most, across(row) * perViewport), 0);
   // One line is as wide as iced measures it: the browser's own measure, in 64ths, can end a device
   // pixel further on. Further apart than that, the line is only the part of the words that shows.

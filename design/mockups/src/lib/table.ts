@@ -15,7 +15,7 @@ import "./lists.css";
 import { focusRing } from "./focus.ts";
 import { scaleOf } from "./list.ts";
 import { split } from "./layout.ts";
-import { FIXED_HEIGHT, probe } from "./probe.ts";
+import { declare, FIXED_HEIGHT, probe } from "./probe.ts";
 import { clamped, text } from "./text.ts";
 import { length } from "./tokens.ts";
 
@@ -38,7 +38,7 @@ export type TablePinned = "lit" | "signs-off" | "hover" | "pressed" | "focus-hov
 /** One cell: words at its column's start, or a number at its end. */
 function cell(words: string, column: Column, header: boolean): HTMLElement {
   const style = header ? "label" : column.numeric ? "mono_large" : "body";
-  const shown = column.numeric ? text(words, style) : clamped(words, style);
+  const shown = column.numeric ? text(words, style) : declare(clamped(words, style), { variable: true });
   shown.style.color = header ? "var(--color-on_surface_variant)" : column.numeric ? "var(--muted)" : "var(--ink)";
   const box = document.createElement("span");
   box.className = "k-table-cell";
