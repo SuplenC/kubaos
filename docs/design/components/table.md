@@ -6,8 +6,8 @@ Part of the closed set of components: [DESIGN.md, "Components"](../../DESIGN.md#
 
 Rust `table::table`, `table::table_row`; QML `Table`, `TableRow`. Its mockup page is the source of truth: Molecules, Table and TableRow, in `design/mockups/`.
 
-Readings in columns: a header in `label`, then a row per entry, each a line of body text with 4 above and below (28, `row_compact`), so many fit. Columns take set shares of the width, 12 apart, 12 in from the row's ends; words sit at their column's start on one line, ending in an ellipsis; numbers at its right edge in `mono_large`, so their digits line up. The whole row is one control at the row radius (8): the pointer over it lays the state layer across every cell, and the picked row takes `secondary_container`. The system monitor's processes.
+Readings in columns: a header in `label`, then a row per entry, each a line of body text with 4 above and below (28, `row_compact`), so many fit. Columns take set shares of the width, 12 apart, 12 in from the row's ends; words sit at their column's start on one line, ending in an ellipsis; numbers at its right edge in `mono_large`, so their digits line up. The whole row is one control at the row radius (8) on the shared state model: the pointer over it lays the state layer across every cell, the picked row takes `secondary_container`, and the row the keyboard is on lights its tube, run to its core while a key holds it down unless it is picked. A number wider than its column runs out over the column's start and is never cut. The system monitor's processes.
 
-**States:** a row resting, hovered, pressed and picked (the secondary container).
+**States:** a row resting, hovered, pressed, lit and picked (the secondary container).
 
-*Not built yet: both libraries round a row at the control radius (12), light it with a state layer, and take no keys; the mockup lights a row with its tube as a Text button, moves it with the keys, and Enter picks it.*
+**Keys:** the table is one stop for Tab. The keyboard lands on the row it was last on, else the picked one, else the first; ↑ ↓ (and j k, Ctrl+J/K/N/P) move it, wrapping round, Home and End go to the ends, and Enter picks, once per press. The pointer moving onto a row puts the keyboard there quietly, with no tube. In iced the app keeps the row and moves it with `table::reached`.
