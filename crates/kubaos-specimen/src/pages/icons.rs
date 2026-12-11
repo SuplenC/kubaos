@@ -127,7 +127,7 @@ pub fn view<'a>(look: &Look) -> Element<'a, Message> {
             "KubaOS Symbols",
             Some(
                 "Decided: Tabler's outline icons are the base. Each symbol is named for the Material \
-                 Symbol it replaces; the six Tabler lacks are drawn on its grid, with its stroke and \
+                 Symbol it replaces; the fourteen that aren't its are drawn on its grid, with its stroke and \
                  caps, and marked ours.",
             ),
             symbols(look),
@@ -135,7 +135,7 @@ pub fn view<'a>(look: &Look) -> Element<'a, Message> {
         .push(section(
             look,
             "Drawn by us",
-            Some("The six Tabler lacks, each above the Tabler symbols it borrows from, in the same colour at every size: the same grid, stroke, caps and badges, and the same ink density."),
+            Some("The fourteen that are ours, each above any Tabler symbols it borrows from, in the same colour at every size: the same grid, stroke, caps and badges, and the same ink density."),
             drawn(look),
         ))
         .push(section(
@@ -183,13 +183,21 @@ fn symbols<'a>(look: &Look) -> Element<'a, Message> {
 /// every size: the screenshots at 1, 1.5 and 2 show them at every scale too.
 fn drawn<'a>(look: &Look) -> Element<'a, Message> {
     let c = look.colors;
-    let families: [(Icon, &[Icon]); 6] = [
+    let families: [(Icon, &[Icon]); 14] = [
         (Icon::HardDrive, &[Icon::Storage, Icon::DeployedCode]),
         (Icon::WifiLock, &[Icon::Wifi, Icon::Lock]),
         (Icon::WifiFind, &[Icon::Wifi, Icon::Search]),
         (Icon::BluetoothSearching, &[Icon::Bluetooth, Icon::Search]),
         (Icon::StarFilled, &[Icon::Star]),
         (Icon::Stopwatch, &[Icon::Alarm, Icon::Timer]),
+        (Icon::FairDay, &[Icon::LightMode]),
+        (Icon::PartlyCloudyDay, &[Icon::LightMode]),
+        (Icon::Thunderstorm, &[Icon::Bolt]),
+        (Icon::Cloud, &[]),
+        (Icon::Foggy, &[]),
+        (Icon::Rainy, &[]),
+        (Icon::WeatherHail, &[]),
+        (Icon::WeatherSnowy, &[]),
     ];
     let sizes = [IconSize::S16, IconSize::S20, IconSize::S24, IconSize::S48];
     let mut table = split(look, &[2, 1, 1, 1, 2], Space::S16)
