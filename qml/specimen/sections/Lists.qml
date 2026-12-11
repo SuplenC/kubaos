@@ -251,6 +251,42 @@ K.Section {
                 })], true], [[...root.sections({}), root.drawer(false)]]];
     }
 
+    // Rows with a tip and one without: a tip that fits its line, one that wraps, a tile's row.
+    function tipped(tipSymbol: bool): var {
+        return [
+            {
+                title: "Workspaces wrap around",
+                subtitle: "Past the last, back to the first.",
+                toggles: true,
+                tipSymbol,
+                tip: "[Super] [Tab] goes to the next workspace."
+            },
+            {
+                title: "Resize by the edges",
+                subtitle: "Drag a window's edge or corner to resize it.",
+                toggles: true,
+                on: true,
+                tipSymbol,
+                tip: "Hold [Super] and drag with the right button to resize a window from anywhere on it; the left button moves it."
+            },
+            {
+                title: "Start on login",
+                subtitle: "Files, Signal and Spotify",
+                icon: "rocket_launch",
+                tile: true,
+                opens: true,
+                tipSymbol,
+                tip: "Press [Ctrl] [K] on an app in the Command menu to find Start on login among its actions."
+            },
+            {
+                title: "Swipe between workspaces",
+                subtitle: "Three fingers sideways step through them.",
+                toggles: true,
+                on: true
+            }
+        ];
+    }
+
     // Wells of one row or two, and their words, long and translated.
     function few(): var {
         const titles = ["Polish", root.longTitle, Samples.translated(root.longTitle)];
@@ -308,7 +344,7 @@ K.Section {
     }
 
     title: "Lists"
-    description: "Rows in a well at the content radius, 8 inside, so the rows' corners are concentric in it. The focus tube lights the well's edge; the row the keyboard is on is lit, and a row the pointer put there is quiet. Two-line rows of every kind, one-line ones, the Command menu's, rows still being found, and the parts between them: labels, notes, a drawer's line and where a dragged row lands; then each kind of row lit, pressed, picked and disabled."
+    description: "Rows in a well at the content radius, 8 inside, so the rows' corners are concentric in it. The focus tube lights the well's edge; the row the keyboard is on is lit, and a row the pointer put there is quiet. Two-line rows of every kind, one-line ones, rows in as many columns as fit, rows with a tip, the Command menu's, rows still being found, and the parts between them: labels, notes, a drawer's line and where a dragged row lands; then each kind of row lit, pressed, picked and disabled."
 
     K.Stack {
         fill: true
@@ -334,15 +370,8 @@ K.Section {
             columns: 2
             gap: K.Tokens.space.s24
 
-            ListWell {
+            Flowing {
                 implicitWidth: K.Tokens.size.column
-                rows: ["Firefox", "Signal", "Spotify", "Steam", "Krita", "Zed"].map((title, index) => ({
-                            title,
-                            subtitle: "One line about it",
-                            icon: "check_circle",
-                            tile: true,
-                            checked: index % 2 === 0
-                        }))
             }
 
             K.Stack {
@@ -386,6 +415,28 @@ K.Section {
             }
         }
 
+        Flowing {
+            implicitWidth: K.Tokens.size.column * 2
+        }
+
+        // With the tip's symbol, then without, each in a well a column wide and a narrow one.
+        K.Grid {
+            columns: 2
+            gap: K.Tokens.space.s24
+
+            Repeater {
+                model: [true, true, false, false]
+
+                ListWell {
+                    required property bool modelData
+                    required property int index
+
+                    implicitWidth: index % 2 === 0 ? K.Tokens.size.column : K.Tokens.size.find
+                    rows: root.tipped(modelData)
+                }
+            }
+        }
+
         K.Grid {
             columns: 3
             gap: K.Tokens.space.s24
@@ -415,6 +466,37 @@ K.Section {
                     focused: modelData[1]
                     signs: modelData[2] ?? K.Look.signs
                 }
+            }
+        }
+    }
+
+    // The apps of a list that flows, ticked one in two.
+    component Flowing: Item {
+        id: sample
+
+        function relayout(): void {
+            flowing.relayout();
+        }
+
+        implicitHeight: flowing.implicitHeight
+
+        K.List {
+            id: flowing
+
+            width: sample.width
+            flow: true
+            model: ["Firefox", "Signal", "Spotify", "Steam", "Krita", "Zed"].map((title, index) => ({
+                        title,
+                        subtitle: "One line about it",
+                        icon: "check_circle",
+                        tile: true,
+                        checked: index % 2 === 0
+                    }))
+
+            delegate: SampleRow {
+                required property var modelData
+
+                sample: modelData
             }
         }
     }

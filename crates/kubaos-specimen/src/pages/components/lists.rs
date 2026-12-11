@@ -39,7 +39,7 @@ use crate::specimen::Message;
 pub const SECTION: Section = Section {
     title: "Lists",
     lede: Some(
-        "Rows in a well at the content radius, 8 inside, so the rows' corners are concentric in it. The focus tube lights the well's edge; the row the keyboard is on is lit, and a row the pointer put there is quiet. Two-line rows of every kind, one-line ones, the Command menu's, rows still being found, and the parts between them: labels, notes, a drawer's line and where a dragged row lands; then each kind of row lit, pressed, picked and disabled.",
+        "Rows in a well at the content radius, 8 inside, so the rows' corners are concentric in it. The focus tube lights the well's edge; the row the keyboard is on is lit, and a row the pointer put there is quiet. Two-line rows of every kind, one-line ones, rows in as many columns as fit, rows with a tip, the Command menu's, rows still being found, and the parts between them: labels, notes, a drawer's line and where a dragged row lands; then each kind of row lit, pressed, picked and disabled.",
     ),
     view,
 };
@@ -161,6 +161,51 @@ fn unnamed(title: &str) -> Row {
 /// `held` as wide as a panel's body.
 pub(super) fn body<'a>(held: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
     widget::container(held).width(body_width()).into()
+}
+
+/// Rows with a tip and one without: a tip that fits its line, one that wraps, a tile's row. `tip`
+/// gives a row its tip.
+fn tipped(tip: fn(Row, &'static str) -> Row) -> [Row; 4] {
+    [
+        tip(
+            act("Workspaces wrap around")
+                .subtitle("Past the last, back to the first.")
+                .toggle(false),
+            "[Super] [Tab] goes to the next workspace.",
+        ),
+        tip(
+            act("Resize by the edges")
+                .subtitle("Drag a window's edge or corner to resize it.")
+                .toggle(true),
+            "Hold [Super] and drag with the right button to resize a window from anywhere on it; the left button moves it.",
+        ),
+        tip(
+            act("Start on login")
+                .subtitle("Files, Signal and Spotify")
+                .tile(Icon::RocketLaunch)
+                .opens(),
+            "Press [Ctrl] [K] on an app in the Command menu to find Start on login among its actions.",
+        ),
+        act("Swipe between workspaces")
+            .subtitle("Three fingers sideways step through them.")
+            .toggle(true),
+    ]
+}
+
+/// The rows with a tip in wells a column wide and a narrow one, with the tip's symbol, then
+/// without.
+fn tips(look: &Look) -> Vec<Element<'static, Message>> {
+    let given: [fn(Row, &'static str) -> Row; 2] = [|row, said| row.tip(said), |row, said| row.plain_tip(said)];
+    let wide = |size: Size| f32::from(size.px());
+    given
+        .into_iter()
+        .flat_map(|tip| {
+            [Size::Column, Size::Find].map(|size| {
+                let held = list(look, views(look, tipped(tip)), false);
+                widget::container(held).width(wide(size)).into()
+            })
+        })
+        .collect()
 }
 
 fn views(look: &Look, rows: impl IntoIterator<Item = Row>) -> Vec<Element<'static, Message>> {
@@ -363,17 +408,23 @@ fn states(look: &Look) -> Vec<Element<'static, Message>> {
     wells
 }
 
-fn view<'a>(look: &Look) -> Element<'a, Message> {
-    let column = f32::from(Size::Column.px());
-    let apps = ["Firefox", "Signal", "Spotify", "Steam", "Krita", "Zed"];
-    let apps = apps.iter().enumerate().map(|(index, name)| {
+/// The apps of a list that flows, ticked one in two.
+fn apps(look: &Look) -> Vec<Element<'static, Message>> {
+    let names = ["Firefox", "Signal", "Spotify", "Steam", "Krita", "Zed"];
+    let rows = names.into_iter().enumerate().map(|(index, name)| {
         act(name)
             .subtitle("One line about it")
             .tile(Icon::CheckCircle)
             .checked(index % 2 == 0)
-            .view(look)
     });
-    let flowing = flowing_list(look, flow_columns(column), apps, false);
+    views(look, rows)
+}
+
+fn view<'a>(look: &Look) -> Element<'a, Message> {
+    let column = f32::from(Size::Column.px());
+    let flowing = flowing_list(look, flow_columns(column), apps(look), false);
+    let wide = 2.0 * column;
+    let flowing_wide = flowing_list(look, flow_columns(wide), apps(look), false);
     let alone = views(look, networks());
     let counters = [
         act("Coffee").detail("3").selected(true),
@@ -395,6 +446,8 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
                         })),
                 ),
         )
+        .push(widget::container(flowing_wide).width(wide))
+        .push(grid(look, 2, Space::S24).extend(tips(look)))
         .push(grid(look, 3, Space::S24).extend(few(look)))
         .push(grid(look, 3, Space::S24).extend(states(look)))
         .into()
