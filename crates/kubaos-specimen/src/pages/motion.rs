@@ -41,6 +41,7 @@ use kubaos_ui::tokens::Opacity;
 use kubaos_ui::tokens::Space;
 use kubaos_ui::tokens::Type;
 
+use crate::pages::components::scrolling_lists;
 use crate::specimen::Message;
 
 const DURATIONS: [Duration; 8] = [
@@ -138,6 +139,12 @@ pub fn view<'a>(look: &Look, seconds: f32, live: bool) -> Element<'a, Message> {
             "Held",
             Some("A button held instead of clicked, Kōbō's Install: the bar beside it fills as the hold goes on, here at its nine frames."),
             held(look),
+        ))
+        .push(section(
+            look,
+            "Live lists",
+            Some("A live list the moment a scan changes it: rows that change place glide from where they were, and one that arrives opens its room and fades in."),
+            scrolling_lists::changes(look),
         ))
         .into()
 }

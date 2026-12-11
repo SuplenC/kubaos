@@ -74,16 +74,21 @@ Window {
             role: "box"
         } : null;
         if (!role) {
-            for (const child of item.children)
+            // A view's rows are read top to bottom; it holds them in the order it made them.
+            const rows = item.parent?.contentItem === item && typeof item.parent.itemAtIndex === "function";
+            const kids = rows ? Array.from(item.children).sort((one, other) => one.y - other.y) : item.children;
+            for (const child of kids)
                 window.node(child, into, moved, inside);
             return;
         }
-        const at = item.mapToItem(page, 0, 0);
+        // A layout whose children a view places (a scrolling list's rows) says where it is itself.
+        const box = item.readBox ?? Qt.rect(0, 0, item.width, item.height);
+        const at = item.mapToItem(page, box.x, box.y);
         const bounds = {
             x: (dip ? dip.x + (at.x - dip.x) / dip.scale : at.x) - (moved ?? 0),
             y: dip ? dip.y + (at.y - dip.y) / dip.scale : at.y,
-            width: item.width,
-            height: item.height
+            width: box.width,
+            height: box.height
         };
         let children = [];
         for (const child of item.children)

@@ -5,6 +5,7 @@
 //!
 //! - Its samples, which `qml/specimen/sections/ScrollingLists.qml` draws with `KubaOS.Components`,
 //!   and how far down each is scrolled ([`SCROLLED`]).
+//! - The live lists caught as they change, for the motion page ([`changes`]).
 //!
 //! # Not here
 //!
@@ -254,9 +255,29 @@ fn scan<'a>(look: &Look) -> Element<'a, Message> {
         .into()
 }
 
+/// A live list as tall as its rows, then ones a scan has just changed: two rows that change
+/// places, each still where it was; a row that arrives with reduced motion, its room open, and
+/// without; and one arriving above the rows in view. The motion page shows them.
+pub fn changes<'a>(look: &Look) -> Element<'a, Message> {
+    let [.., (held, _)] = SCROLLED;
+    grid(look, 3, Space::S24)
+        .push(live(look, &FOUND[..3], None, None))
+        .push(changing(look, None, &[0, 1, 2], &[0, 2, 1], Motion::default()))
+        .push(changing(look, None, &[0, 2], &[0, 1, 2], Motion::default().reduced()))
+        .push(changing(look, None, &[0, 2], &[0, 1, 2], Motion::default()))
+        .push(changing(
+            look,
+            Some(held),
+            &[0, 2, 3, 4, 5, 6],
+            &[0, 1, 2, 3, 4, 5, 6],
+            Motion::default(),
+        ))
+        .into()
+}
+
 fn view<'a>(look: &Look) -> Element<'a, Message> {
     let twelve = || (0..NAMES.len()).map(nth);
-    let [cut, half, end, held] = SCROLLED.map(|(id, _)| Some(id));
+    let [cut, half, end, _] = SCROLLED.map(|(id, _)| Some(id));
     let wide = widget::container(scrolling_list(twelve().map(|row| row.view(look)), false).view(look))
         .width(f32::from(Size::Column.px()))
         .height(tall(FIVE));
@@ -312,20 +333,7 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
         live(look, &FOUND, Some(FIVE), Some(1)),
         in_sections(look),
         live(look, &FOUND, Some(THREE), None),
-        live(look, &FOUND[..3], None, None),
         live(look, &FOUND[..3], Some(THREE), None),
-        // Two rows that change places, each still where it was; a row that arrives with reduced
-        // motion, its room open, and without; and one arriving above the row under the pointer.
-        changing(look, None, &[0, 1, 2], &[0, 2, 1], Motion::default()),
-        changing(look, None, &[0, 2], &[0, 1, 2], Motion::default().reduced()),
-        changing(look, None, &[0, 2], &[0, 1, 2], Motion::default()),
-        changing(
-            look,
-            held,
-            &[0, 2, 3, 4, 5, 6],
-            &[0, 1, 2, 3, 4, 5, 6],
-            Motion::default(),
-        ),
         live(look, &FOUND[..1], Some(THREE), None),
         renamed(name),
         renamed(translated(name)),
