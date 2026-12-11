@@ -378,7 +378,11 @@ Each component reports its shared name, its variant (the words below that apply,
 | `BadgedIcon` | `count` or `dot`; size `16`, `20`, `24` | height | none |
 | `Figure` | its text's style, as `hero_number`, `headline`, `body_strong`, `label_number` or `mono` | height | none |
 | `Skeleton` | `line`, `circle` or `block` | none | small, full, or the caller's |
-| `ListRow` | `one-line` or `two-line`; `icon` or `tile` | height | row, nested 8 in a content box |
+| `ListRow` | `one-line` or `two-line`; `icon` or `tile`; `danger`, `subtitle-icon`, `title-alone` or `tight`; `loading` | height | row, nested 8 in a content box |
+| `ListLabel` | `after-rows` | height | none |
+| `ListNote` | `failed` | height | none |
+| `ListDisclosure` | `open` | height | row, nested 8 in a content box |
+| `ListDropLine` | none | none | full |
 | `Field` | size `Md`, `Sm`; `icon` | height | control |
 | `Select` | `inline`; `icon`, `two-line`, `open`; size `Md`, `Sm` | height or none | control |
 | `Scroll` | none | none | none |
@@ -419,6 +423,7 @@ Each component reports its shared name, its variant (the words below that apply,
 | `DescriptionList` | `actions` | none | none |
 | `ErrorBlock` | `long` | none | content |
 | `List` | `Flush` | none | content; none when flush |
+| `ScrollingList` | none | none | content |
 | `EmptyList` | none | none | content |
 | `Toast` | none | none, holds content | control |
 | `Log` | none | none | content |

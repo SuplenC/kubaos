@@ -229,7 +229,12 @@ fn lay_out<'a>(
     let mut ui = ui.relayout(logical, renderer);
     // A menu's keyboard item is in view, as the app that shows it scrolls it, and the page scrolls
     // are as far down as their samples.
-    for (id, down) in SCROLLED.into_iter().chain([(MONTHS_MENU, MONTHS_SCROLLED)]) {
+    let lists = crate::pages::components::scrolling_lists::SCROLLED;
+    for (id, down) in SCROLLED
+        .into_iter()
+        .chain(lists)
+        .chain([(MONTHS_MENU, MONTHS_SCROLLED)])
+    {
         let down = AbsoluteOffset { x: None, y: Some(down) };
         ui.operate(renderer, &mut scroll_to::<()>(Id::new(id), down));
     }
