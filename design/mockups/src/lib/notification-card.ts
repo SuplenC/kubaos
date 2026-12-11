@@ -54,11 +54,13 @@ export interface CardOptions {
   readonly remaining?: number;
   /** A click asks a stack to open rather than unfolding. */
   readonly opens?: boolean;
+  /** Its chevron alone unfolds and folds it, as in the popup that opened into it, whose the other clicks are. */
+  readonly chevron?: boolean;
   /** Answers the pointer and Enter: unfolds and folds itself. */
   readonly live?: boolean;
   /**
    * The unread dot on its tile, while it is unread: where read and unread sit side by side, as in the
-   * panel and the peek. A popup is new by being one, so the card it opens into has none.
+   * panel and the peek. A popup is new by being one, so it has none, nor has the card it opens into.
    */
   readonly dot?: boolean;
   /** Takes Tab itself, as a card alone on a page does; in a list the list has the keyboard. */
@@ -125,7 +127,7 @@ export function card(note: Note, options: CardOptions = {}): HTMLElement {
   const tile = document.createElement("span");
   tile.className = "k-notif-tile";
   tile.append(iconTile({ glyph: note.critical ? "warning" : "notifications", size: "Sm", danger: note.critical ?? false, ...(note.photo ? { photo: note.photo } : {}) }));
-  if (note.unread && (options.dot ?? true)) tile.append(badge({ accent: true }));
+  if (note.unread && (options.dot ?? !options.popup)) tile.append(badge({ accent: true }));
   const app = declare(clamped(note.app || "Notification", "label"), { variable: true });
   app.classList.add("k-notif-app");
   const who = document.createElement("span");
@@ -236,6 +238,12 @@ export function card(note: Note, options: CardOptions = {}): HTMLElement {
     unfold(false);
     return was;
   };
+  if (options.chevron) {
+    chevron.addEventListener("click", (event) => {
+      event.stopPropagation();
+      unfold(!unfolded);
+    });
+  }
   if (options.live) {
     face.addEventListener("click", (event) => {
       if ((event.target as Element).closest(".k-notif-buttons, .k-notif-dismiss")) return;

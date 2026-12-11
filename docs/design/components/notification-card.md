@@ -29,4 +29,4 @@ A new notification in the `PopupStack`, two lines and quiet: its own part rather
 
 **Motion.** Opening, its height runs from its two lines' to the card's over `medium` on `emphasized_decel`, the two lines giving way in the first quarter and the card showing from there; folding takes `short` on `standard_accel`. The dismiss and the app and the time cross over `short` on `standard`. With reduce motion it takes its height at once and the card fades in over `short`.
 
-**Keys.** Tab reaches it; Enter opens or folds it; Delete dismisses it; Esc folds it. A click opens it, and open, a second click on its words folds it, as a click outside it does; its card's buttons run their actions.
+**Keys.** Tab reaches it; Enter opens or folds it; Delete dismisses it; Esc folds it. A click opens it, and open, a second click on its words folds it, as a click outside it does; its card's chevron unfolds text that is cut off, and folds it again; its card's buttons run their actions.

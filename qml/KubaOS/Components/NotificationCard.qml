@@ -32,8 +32,9 @@ Item {
     property int count
     readonly property bool stacked: root.count > 1
     property bool unread: false
-    // Whether its tile carries the unread dot: where read and unread sit side by side.
-    property bool dot: true
+    // Whether its tile carries the unread dot: where read and unread sit side by side. A popup is new
+    // by being one.
+    property bool dot: !root.popup
     property bool critical: false
     property bool selected: false
     property bool popup: false
@@ -49,7 +50,8 @@ Item {
     property bool unfolded: false
     // How far it is unfolded (0 -> 1), moved by `unfolded`; a sample pins it part way.
     property alias unfolding: words.progress
-    // Whether a click on it is its own; a popup that opened into it takes them instead.
+    // Whether a click on it is its own; in a popup that opened into it, one on its words is the
+    // popup's (`wordsClicked`) and only its chevron unfolds it.
     property bool takesClicks: true
     // Nothing of its own behind its words: the popup it opened in is its surface.
     property bool clear: false
@@ -105,6 +107,8 @@ Item {
     signal menuRequested(point at)
     signal expandRequested
     signal unfoldRequested(bool open)
+    // A click under its band, where it takes none of its own.
+    signal wordsClicked
     signal dismissRequested
     signal mainPicked
     signal otherPicked(int index)
@@ -202,12 +206,14 @@ Item {
         id: pointer
 
         anchors.fill: parent
-        acceptedButtons: root.takesClicks ? Qt.LeftButton | Qt.RightButton : Qt.RightButton
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton)
                 root.menuRequested(mapToItem(null, mouse.x, mouse.y));
-            else
+            else if (root.takesClicks)
                 root.press();
+            else if (mouse.y >= words.y)
+                root.wordsClicked();
         }
     }
 
@@ -226,6 +232,7 @@ Item {
     }
 
     K.Badge {
+        objectName: "dot"
         x: K.Look.snap(tile.x + tile.width - width / 2, root.dpr)
         y: K.Look.snap(tile.y - height / 2, root.dpr)
         visible: root.unread && root.dot
@@ -269,7 +276,7 @@ Item {
 
     // Down while folded, up while unfolded, in a box as big as the dismiss button's beside it,
     // which keeps its room with nothing to unfold, so a name is cut at one place on every card. It
-    // says the card unfolds; the click is the card's.
+    // says the card unfolds; the click is the card's, or its own where the card takes none.
     Item {
         id: chevron
 
@@ -286,6 +293,12 @@ Item {
             name: root.unfolded ? "expand_less" : "expand_more"
             size: K.ButtonMetrics.of("Sm").icon
             color: root.fgMuted
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            enabled: !root.takesClicks
+            onClicked: root.unfoldRequested(!root.unfolded)
         }
     }
 
