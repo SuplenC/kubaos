@@ -44,10 +44,7 @@ pub(super) type Shared = Rc<Cell<Pressed>>;
 
 /// Draws a capsule's `fill` over `bounds`, the state layer over it as far as `rise`.
 pub(super) fn draw_capsule(renderer: &mut Renderer, look: &Look, bounds: Rectangle, fill: Color, rise: f32) {
-    for colour in [
-        fill,
-        color::alpha(state_layer(look, rise), state_layer(look, rise).a * fill.a),
-    ] {
+    for colour in [fill, color::alpha(state_layer(look, rise), fill.a)] {
         if colour.a > 0.0 {
             renderer.fill_quad(
                 renderer::Quad {
