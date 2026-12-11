@@ -31,8 +31,6 @@ Item {
 
     implicitWidth: Math.max(Tokens.size.keycap, padded.width)
     implicitHeight: Tokens.size.keycap
-    // Faded, it fades as one picture: its edge never shows through its face.
-    layer.enabled: root.opacity < 1
 
     // The edge fills the whole key; the face stands on it one hairline short of the bottom, so
     // the edge shows a hairline at the top and sides and two at the bottom.
