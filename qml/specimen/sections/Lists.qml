@@ -361,7 +361,7 @@ K.Section {
                     required property var modelData
 
                     rows: modelData[0]
-                    focused: modelData.across ?? false
+                    focused: modelData[1] ?? false
                 }
             }
         }
@@ -480,7 +480,7 @@ K.Section {
                     required property var modelData
 
                     rows: [modelData[0]]
-                    focused: modelData.across
+                    focused: modelData[1]
                     signs: modelData[2] ?? K.Look.signs
                 }
             }
