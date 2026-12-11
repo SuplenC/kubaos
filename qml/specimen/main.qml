@@ -25,9 +25,9 @@ Window {
     readonly property string bands: window.arguments[2] ?? ""
     // How tall a band is, in logical pixels, as given.
     readonly property string band: window.arguments[3] ?? ""
-    readonly property real margin: Number(window.arguments[4] ?? 0)
+    readonly property real around: Number(window.arguments[4] ?? "")
     // How far down the page one band is from the next.
-    readonly property real step: window.height - 2 * window.margin
+    readonly property real step: window.height - 2 * window.around
     readonly property real pageHeight: specimen.height + shellOnly.height
 
     width: window.pageWidth
@@ -173,7 +173,7 @@ Window {
     // waits for them to follow. A grab draws an item where it is in itself, so the content can't
     // move as one.
     function grabBand(index: int): void {
-        page.y = window.margin - index * window.step;
+        page.y = window.around - index * window.step;
         following.index = index;
         following.restart();
     }
