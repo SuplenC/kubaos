@@ -44,6 +44,7 @@ use kubaos_geometry::Rules;
 use kubaos_ui::Look;
 use kubaos_ui::Mode;
 use kubaos_ui::Scale;
+use kubaos_ui::component::toast;
 use kubaos_ui::elevation::Snapshot;
 use kubaos_ui::motion::Motion;
 use kubaos_ui::probe::Collect;
@@ -669,12 +670,9 @@ fn install_states(out: &mut Out) {
     let _ = app.go(Screen::Failed);
     take_app(out, "failed-long", &mut app);
     // Halfway through its stay: arrived, not yet leaving.
-    let shown = ago(Instant::now(), kubaos_ui::component::toast::DEFAULT_STAY / 2);
-    app.toasts.say(
-        kubaos_ui::component::toast::toast("Log saved to /root/kubaos-install.log."),
-        app.motion,
-        shown,
-    );
+    let shown = ago(Instant::now(), toast::DEFAULT_STAY / 2);
+    let saved = toast::toast("Log saved to /root/kubaos-install.log.");
+    app.toasts.say(saved, app.motion, shown);
     take_app(out, "failed-log-saved", &mut app);
 }
 
