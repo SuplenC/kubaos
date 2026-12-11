@@ -1921,6 +1921,12 @@
   align-self: stretch;
 }
 
+/* Words that take what they need of the room left along their row, and wrap past it. */
+.k-row > [data-yields] {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
 /* A hairline across all the room it is given, in the soft outline: one device pixel at every
    scale. */
 .k-divider {

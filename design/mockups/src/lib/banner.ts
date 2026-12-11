@@ -21,7 +21,7 @@
 
 import { icon } from "./icon.ts";
 import { sentence } from "./keycap.ts";
-import { filling, row, stack } from "./layout.ts";
+import { filling, fillingPart, row, stack } from "./layout.ts";
 import { probe } from "./probe.ts";
 import { type StatusTone, statusBox } from "./status.ts";
 import { text } from "./text.ts";
@@ -62,7 +62,7 @@ export function banner(options: BannerOptions): HTMLElement {
   const box = size === "Line" ? lineBox(tone, options) : statusBox(tone, "var(--card-fill, var(--color-surface_container))", size === "Small" ? "small" : "regular", filling(boxed(tone, size === "Small", options)));
   box.classList.add("k-banner");
   box.dataset.tone = options.tone;
-  return probe(box, { role: "component", name: "Banner", variant: size === "Regular" ? options.tone : `${options.tone} ${size}`, fixed: { width: false, height: false } });
+  return probe(box, { role: "component", name: "Banner", variant: size === "Regular" ? options.tone : `${options.tone} ${size}`, fixed: { width: false, height: false, holds: true } });
 }
 
 /** What a Regular or a Small banner holds: its symbol and title over its lines, then its actions and its foot. */
@@ -71,11 +71,11 @@ function boxed(tone: StatusTone, small: boolean, options: BannerOptions): HTMLEl
   const title = options.title ?? "";
   const more = [...(options.body === "" ? [] : [options.body]), ...(options.paragraphs ?? [])];
   const said = small
-    ? stack("s4", "start", row("s8", "centre", glyph, text(title, "label", tone)), ...more.map((each) => filling(sentence(each, "small", "on_surface_variant"))))
+    ? stack("s4", "start", row("s8", "centre", glyph, text(title, "label", tone)), ...more.map((each) => fillingPart(sentence(each, "small", "on_surface_variant"))))
     : row("s16", "start", glyph, filling(stack("s4", "start", sentence(title, "subheading", "on_surface"), ...more.map((each) => sentence(each, "body", "on_surface_variant")))));
   const beside = !small && options.aside ? row("s16", "centre", filling(said), options.aside) : said;
   const parts = [beside, ...(options.actions ? [options.actions] : []), ...(options.foot ? [options.foot] : [])];
-  return stack(small ? "s12" : "s16", "start", ...parts.map((part) => (part instanceof HTMLElement ? filling(part) : part)));
+  return stack(small ? "s12" : "s16", "start", ...parts.map(fillingPart));
 }
 
 /**

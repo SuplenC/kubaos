@@ -38,7 +38,7 @@ export function toast(options: ToastOptions): HTMLElement {
   const parts: Element[] = [said];
   if (options.undo) parts.push(keyHints([options.undo], { color: "surface" }));
   box.append(row("s16", "centre", ...parts));
-  return probe(box, { role: "component", name: "Toast", variant: "", fixed: { width: false, height: false } });
+  return probe(box, { role: "component", name: "Toast", variant: "", fixed: { width: false, height: false, holds: true } });
 }
 
 /** A duration token in milliseconds under the speed setting. */

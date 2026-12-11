@@ -54,6 +54,20 @@ export function filling<E extends HTMLElement>(element: E): E {
 }
 
 /**
+ * `part` of a surface, filling its room; words keep their own width and wrap in that room, so
+ * their box is the words', as the libraries report it.
+ */
+export function fillingPart(part: Element): Element {
+  return part instanceof HTMLElement && !part.classList.contains("k-text") ? filling(part) : part;
+}
+
+/** `words` along a row, as wide as they need up to the room left, where they wrap. */
+export function yielding<E extends HTMLElement>(words: E): E {
+  words.dataset.yields = "";
+  return words;
+}
+
+/**
  * `element` taking the height its page or stack has left, shared with the others that do: iced's
  * `height(Extent::Fill)`. A column of lists that runs to the page's foot.
  */
