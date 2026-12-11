@@ -1,8 +1,8 @@
-// A notification group: `KubaOS.Components`' `NotificationGroup`, QML's `CardGroup` in the shell
-// today (`docs/design/components/notification-group.md`). One app's notifications as one thing: at
-// rest a stack, its newest card over one or two narrower edges; under a pointer resting `medium`, a
-// preview of up to three cards spread over what is behind, lifted to the ladder's step 2; opened, every
-// card under a heading with the app, the count and Show less. A single notification is the card alone.
+// A notification group: `KubaOS.Components`' `NotificationGroup`
+// (`docs/design/components/notification-group.md`). One app's notifications as one thing: at rest a
+// stack, its newest card over one or two narrower edges; under a pointer resting `medium`, a preview
+// of up to three cards spread over what is behind, lifted to the ladder's step 2; opened, every card
+// under a heading with the app, the count and Show less. A single notification is the card alone.
 
 import "./notification.css";
 import { button } from "./button.ts";
@@ -10,7 +10,7 @@ import { chip } from "./chip.ts";
 import { fill, row } from "./layout.ts";
 import { type CardElement, card, CORNER, type Note } from "./notification-card.ts";
 import { raise } from "./elevation.ts";
-import { durationMs } from "./tokens.ts";
+import { durationMs, length } from "./tokens.ts";
 import { settings } from "../site/settings.ts";
 import { declare, probe } from "./probe.ts";
 import { clamped, text } from "./text.ts";
@@ -93,6 +93,8 @@ export function group(notes: readonly Note[], options: GroupOptions = {}): Group
       onExpand: () => setOpen(true),
       onDismiss: () => options.onDismiss?.(k === 0 && !open ? -1 : k),
     }) as CardElement;
+    // A spread card floats over the list under its group, past the group's own box.
+    if (k > 0 && (options.fan ?? 0) > 0) declare(face, { floats: true });
     if (k > 0) {
       // A tucked card stands on the ladder's step 1, so its peek reads against the panel by day and
       // by night; the card above casts its contact layer onto it, cut to its shape.
@@ -123,7 +125,7 @@ export function group(notes: readonly Note[], options: GroupOptions = {}): Group
   const moreLine = document.createElement("span");
   moreLine.className = "k-notif-more k-notif-slot";
   moreLine.style.zIndex = String((count + 1) * 3);
-  if (more > 0) moreLine.append(text(`+${more} more · click to open`, "small", "primary"));
+  if (more > 0) probe(moreLine, { role: "box" }, { floats: true }).append(text(`+${more} more · click to open`, "small", "primary"));
 
   const less = button({ label: "Show less", kind: "Text", size: "Sm" });
   less.tabIndex = -1;
@@ -157,8 +159,9 @@ export function group(notes: readonly Note[], options: GroupOptions = {}): Group
     const heights = faces.map((face) => face.offsetHeight);
     const h0 = heights[0] ?? 0;
     element.style.setProperty("--h0", `${h0}px`);
-    const gap = Number.parseFloat(getComputedStyle(element).getPropertyValue("--space-s8")) || 8;
-    const under = (Number.parseFloat(getComputedStyle(element).getPropertyValue("--size-control_sm")) || 32) + gap;
+    const { scale } = settings();
+    const gap = length("space-s8") * scale;
+    const under = length("size-control_sm") * scale + gap;
     let y = 0;
     const offsets = heights.map((h) => {
       const at = y;
@@ -178,9 +181,9 @@ export function group(notes: readonly Note[], options: GroupOptions = {}): Group
     moreLine.style.setProperty("--k-ry", `calc(var(--space-s8) * ${Math.min(fanLast, edges)})`);
     moreLine.style.setProperty("--k-spread", "1");
     moreLine.style.setProperty("--k-off", `${(offsets[fanLast] ?? 0) + (heights[fanLast] ?? 0) + gap}px`);
-    moreLine.style.setProperty("--k-h", "0px");
     const spread = (offsets[fanLast] ?? 0) + (heights[fanLast] ?? 0);
     const line = (moreLine.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0;
+    moreLine.style.setProperty("--k-h", `${line}px`);
     catcher.style.setProperty("--k-h", `${more > 0 ? spread + gap + line : spread}px`);
   };
   new ResizeObserver(layout).observe(element);
