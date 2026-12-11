@@ -129,6 +129,28 @@ TestCase {
         verify(drawn.truncated);
     }
 
+    function test_one_line_is_cut_after_the_last_letter_that_fits_at_every_width() {
+        const words = "Every 5 minutes while on AC power, hourly on battery";
+        const style = K.Tokens.type.body_strong;
+        const wide = kept => K.Advances.of(style, true, `${words.slice(0, kept).replace(/ +$/, "")}…`);
+        const made = createTemporaryObject(text, suite, {
+            text: words
+        });
+
+        for (let room = 60; room <= 300; room += 7) {
+            made.room = room;
+            const shown = made.children[0].text;
+
+            verify(shown.endsWith("…"));
+            const kept = shown.length - 1;
+            verify(words.startsWith(shown.slice(0, kept)));
+            verify(wide(kept) <= room + 1e-3, `${room}: ${shown}`);
+            // A space left at the cut goes with it, so the next letter is past any.
+            const next = words.slice(0, kept + 1).endsWith(" ") ? kept + 2 : kept + 1;
+            verify(wide(next) > room, `${room}: ${shown}`);
+        }
+    }
+
     function test_several_lines_are_cut_after_a_whole_word_at_every_width() {
         const words = "The specimen's shots came out clean: all of them, in both modes, at every scale it draws.";
         const made = createTemporaryObject(text, suite, {
