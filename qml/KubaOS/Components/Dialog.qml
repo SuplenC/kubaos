@@ -428,9 +428,6 @@ FocusScope {
                 }
 
                 K.Text {
-                    // All its room once it wraps.
-                    readonly property bool fillWidth: lines.length > 1
-
                     text: root.besides
                     style: Tokens.type.body
                     color: Tokens.color.on_surface_variant

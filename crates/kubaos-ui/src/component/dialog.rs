@@ -58,7 +58,6 @@ use iced::advanced::overlay;
 use iced::advanced::renderer;
 use iced::advanced::widget::Operation;
 use iced::advanced::widget::Tree;
-use iced::advanced::widget::tree;
 use iced::gradient;
 use iced::widget;
 use iced::widget::image;
@@ -709,7 +708,7 @@ fn head<'a, M: 'a>(look: &Look, caller: &Caller, said: Said, icon: Option<Icon>)
     let lines = stack(look, Gap::NONE)
         .width(crate::layout::Extent::Fill)
         .push(crate::text::text(said.who, Type::Heading, c.on_surface))
-        .push(Wrapping(crate::text::text(second, Type::Body, c.on_surface_variant)));
+        .push(crate::text::text(second, Type::Body, c.on_surface_variant));
     row(look, Space::S12).push(slot).push(lines).into()
 }
 
@@ -879,68 +878,6 @@ impl Tube {
             },
             Background::Color(self.core),
         );
-    }
-}
-
-/// Words as wide as they read on one line, or all their room once they wrap, as the browser lays
-/// the mockups' out, where iced makes them as wide as their widest line.
-struct Wrapping<'a, M>(Element<'a, M>);
-
-impl<M> Widget<M, Theme, Renderer> for Wrapping<'_, M> {
-    fn tag(&self) -> tree::Tag {
-        self.0.as_widget().tag()
-    }
-
-    fn state(&self) -> tree::State {
-        self.0.as_widget().state()
-    }
-
-    fn children(&self) -> Vec<Tree> {
-        self.0.as_widget().children()
-    }
-
-    fn diff(&self, tree: &mut Tree) {
-        self.0.as_widget().diff(tree);
-    }
-
-    fn size(&self) -> Size<Length> {
-        self.0.as_widget().size()
-    }
-
-    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
-        let words = self.0.as_widget_mut();
-        let node = words.layout(tree, renderer, limits);
-        if node.size().height <= f32::from(Type::Body.line()) {
-            return node;
-        }
-        let most = limits.max();
-        let full = layout::Limits::new(Size::new(most.width, 0.0), most);
-        words.layout(tree, renderer, &full)
-    }
-
-    fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
-        self.0.as_widget_mut().operate(tree, layout, renderer, operation);
-    }
-
-    fn draw(
-        &self,
-        tree: &Tree,
-        renderer: &mut Renderer,
-        theme: &Theme,
-        style: &renderer::Style,
-        layout: Layout<'_>,
-        cursor: mouse::Cursor,
-        viewport: &Rectangle,
-    ) {
-        self.0
-            .as_widget()
-            .draw(tree, renderer, theme, style, layout, cursor, viewport);
-    }
-}
-
-impl<'a, M: 'a> From<Wrapping<'a, M>> for Element<'a, M> {
-    fn from(words: Wrapping<'a, M>) -> Self {
-        Element::new(words)
     }
 }
 

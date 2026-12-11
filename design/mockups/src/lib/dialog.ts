@@ -155,7 +155,8 @@ export function dialog(options: DialogOptions): Dialog {
   surface.toggleAttribute("data-danger", danger);
   // The padding under its buttons is its side padding less a regular button's own.
   surface.style.setProperty("--action-padding", `var(--space-${METRICS.Md.padding})`);
-  const body = options.markup ? markup(options.body, "body", "on_surface_variant") : wrapped(options.body, "body", "on_surface_variant");
+  // Across the dialog, as both libraries lay it out: its lines break at the dialog's width, not its words'.
+  const body = filling(options.markup ? markup(options.body, "body", "on_surface_variant") : wrapped(options.body, "body", "on_surface_variant"));
   body.classList.add("k-dialog-body");
   body.toggleAttribute("data-no-wrap", options.noWrap ?? false);
   const middle: Element[] = [body];
