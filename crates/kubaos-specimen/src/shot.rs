@@ -52,6 +52,7 @@ use kubaos_ui::tokens::Type;
 
 use crate::pages::components::menus::MONTHS_MENU;
 use crate::pages::components::menus::MONTHS_SCROLLED;
+use crate::pages::components::page_scroll::SCROLLED;
 use crate::pages::icons;
 use crate::specimen;
 use crate::specimen::Message;
@@ -226,13 +227,12 @@ fn lay_out<'a>(
     let physical = Size::new((width * factor).round() as u32, (height * factor).ceil() as u32);
     let logical = Size::new(physical.width as f32 / factor, physical.height as f32 / factor);
     let mut ui = ui.relayout(logical, renderer);
-    // A menu's keyboard item is in view, as the app that shows it scrolls it.
-    let down = AbsoluteOffset {
-        x: None,
-        y: Some(MONTHS_SCROLLED),
-    };
-    let mut reveal = scroll_to::<()>(Id::new(MONTHS_MENU), down);
-    ui.operate(renderer, &mut reveal);
+    // A menu's keyboard item is in view, as the app that shows it scrolls it, and the page scrolls
+    // are as far down as their samples.
+    for (id, down) in SCROLLED.into_iter().chain([(MONTHS_MENU, MONTHS_SCROLLED)]) {
+        let down = AbsoluteOffset { x: None, y: Some(down) };
+        ui.operate(renderer, &mut scroll_to::<()>(Id::new(id), down));
+    }
     // The samples shown scrolled part of the way, as their mockup scrolls them.
     for (id, y) in crate::pages::components::dialogs::SCROLLED {
         let mut snap = scrollable::snap_to(Id::new(id), RelativeOffset { x: None, y: Some(y) });

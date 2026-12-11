@@ -26,9 +26,6 @@ K.Page {
             S.Pills {
             }
 
-            S.HeaderFades {
-            }
-
             S.ScrollingLists {
             }
 
