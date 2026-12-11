@@ -185,6 +185,17 @@ fn rules(out: &mut Writer, tokens: &Tokens) {
     out.line("/// room (a wallpaper thumbnail in its grid cell), in logical pixels. A scroll is not held to it:");
     out.line("/// it reaches past its box as far as the far glow.");
     out.line(format!("pub const FOCUS_OFFSET: u16 = {};", focus.offset));
+    let tabs = &tokens.tabs;
+    out.blank();
+    out.line("/// The tabs' and a collapsible's rail of neon: its thickness at night and by day, in logical pixels,");
+    out.line("/// drawn rounded half up to whole device pixels.");
+    out.line(format!("pub const TABS_RAIL: u16 = {};", tabs.rail));
+    out.line(format!("pub const TABS_RAIL_DAY: u16 = {};", tabs.rail_day));
+    let banner = &tokens.banner;
+    out.blank();
+    out.line("/// A banner's and an error block's rail of neon, as the tabs' is given.");
+    out.line(format!("pub const BANNER_RAIL: u16 = {};", banner.rail));
+    out.line(format!("pub const BANNER_RAIL_DAY: u16 = {};", banner.rail_day));
     let spinner = &tokens.spinner;
     out.blank();
     out.line("/// The spinner: one turn of its lit arc in milliseconds, at a steady pace, and the arc's share of");

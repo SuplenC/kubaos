@@ -242,6 +242,29 @@ fn rules(out: &mut Writer, tokens: &Tokens) {
         );
         out.line(format!("        readonly property int symbol: {}", stroke.symbol));
     });
+    let rails = [
+        (
+            "tabs",
+            "The tabs' and a collapsible's rail of neon",
+            tokens.tabs.rail,
+            tokens.tabs.rail_day,
+        ),
+        (
+            "banner",
+            "A banner's and an error block's rail of neon",
+            tokens.banner.rail,
+            tokens.banner.rail_day,
+        ),
+    ];
+    for (name, what, night, day) in rails {
+        let comment = format!(
+            "{what}: its thickness at night and by day in logical pixels, drawn rounded half up to whole device pixels."
+        );
+        out.group("    ", Some(&comment), name, |out| {
+            out.line(format!("        readonly property int rail: {night}"));
+            out.line(format!("        readonly property int rail_day: {day}"));
+        });
+    }
     let focus = &tokens.focus;
     out.group(
         "    ",
