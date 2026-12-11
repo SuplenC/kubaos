@@ -257,7 +257,8 @@ const SPREAD = "s48";
  * its controls out of it.
  *
  * A whole surface (`[data-whole]`: a screen, a template) is drawn as it is laid out, never spread,
- * and so is a button bar, whose gap is its own and whose buttons stack when they don't fit.
+ * and so are a button bar, whose gap is its own and whose buttons stack when they don't fit, and
+ * what a collapsible holds.
  *
  * HAZARD: only the gap changes; the layout stays the row or stack it is. Drawn as a CSS grid, a
  * child that stretches across a stack (a `within`'s, a slider) shrinks to its content, and a list's
@@ -269,7 +270,7 @@ function spread(sample: Element): void {
       layout instanceof HTMLElement &&
       layout.matches("[data-layout]:has(> * > .k-ring)") &&
       [...layout.children].every((child) => child.querySelector(":scope > .k-ring") !== null) &&
-      !layout.closest("[data-whole], .k-button-bar"),
+      !layout.closest("[data-whole], .k-button-bar, .k-collapsible"),
   );
   for (const layout of layouts) {
     const columns = layout.classList.contains("k-row") ? layout.children.length : 1;
