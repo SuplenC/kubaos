@@ -358,7 +358,11 @@ function naturalOf(element: HTMLElement | SVGElement, style: CSSStyleDeclaration
   const rows = linesOf(element);
   // Measured from the box's edge the lines start on, so one that runs out of it counts as too wide.
   const across = (row: { left: number; right: number }) => (style.textAlign === "end" ? drawn.right - row.left : row.right - drawn.left);
-  const widest = rows.reduce((most, row) => Math.max(most, across(row) * perViewport), 0);
+  const measured = rows.reduce((most, row) => Math.max(most, across(row) * perViewport), 0);
+  // One line is as wide as iced measures it: the browser's own measure, in 64ths, can end a device
+  // pixel further on. Further apart than that, the line is only the part of the words that shows.
+  const whole = rows.length === 1 && Math.abs(advance * grown - measured) < 1 / perCss;
+  const widest = whole ? advance * grown : measured;
   return { width: widest, height: Math.max(1, rows.length) * line };
 }
 
