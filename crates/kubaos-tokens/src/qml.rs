@@ -342,10 +342,15 @@ fn lines_of_light(out: &mut Writer, tokens: &Tokens) {
         out.line(format!("        readonly property int rail_day: {}", tabs.rail_day));
     });
     let banner = &tokens.banner;
-    out.group("    ", Some("A banner's rail of neon, as the tabs' is given."), "banner", |out| {
-        out.line(format!("        readonly property int rail: {}", banner.rail));
-        out.line(format!("        readonly property int rail_day: {}", banner.rail_day));
-    });
+    out.group(
+        "    ",
+        Some("A banner's rail of neon, as the tabs' is given."),
+        "banner",
+        |out| {
+            out.line(format!("        readonly property int rail: {}", banner.rail));
+            out.line(format!("        readonly property int rail_day: {}", banner.rail_day));
+        },
+    );
 }
 
 /// The icon tile's measures for an app icon.

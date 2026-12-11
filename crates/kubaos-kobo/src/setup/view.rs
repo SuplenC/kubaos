@@ -65,7 +65,7 @@ pub fn view(s: &Setup) -> El<'_> {
                 .padding(Inset::all(Space::S16).padding()),
         );
     }
-    if let Some(toast) = ui::toast(&look, s.toast.as_ref(), s.now) {
+    if let Some(toast) = ui::toast(&look, &s.toasts, s.now) {
         layers = layers.push(toast);
     }
     crate::pointer::idle(layers, s.pointer_idle).into()

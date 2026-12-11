@@ -274,6 +274,7 @@ PanelWindow {
         if (search.toast === "" || !search.isUndoKey(event.key, event.modifiers))
             return false;
         search.undo();
+        toasts.dismiss();
         return true;
     }
 
@@ -989,25 +990,22 @@ PanelWindow {
         // What Forget or "Clear history" just did, and the key that undoes it, over the bottom of
         // the list. It never takes the keys or the selection, and goes when the Daemon withdraws
         // it, once the change is undone or too old to be.
-        K.Toast {
-            id: toast
+        K.Toasts {
+            id: toasts
 
-            // The last Toast's words, kept while it fades out.
-            property string said: ""
+            // What the Daemon offers to undo, kept back while the footer says something.
+            readonly property string offered: footer.status === "" ? search.toast : ""
 
-            x: K.Look.snap((panel.width - width) / 2, menu.dpr)
-            y: footerRule.y - menu.gap - height
-            room: panel.width - menu.gap * 2
-            shown: footer.status === "" && search.toast !== ""
-            text: `${toast.said}. ⌃Z undoes it.`
-
-            Connections {
-                target: search
-
-                function onToastChanged(): void {
-                    if (search.toast !== "")
-                        toast.said = search.toast;
-                }
+            width: panel.width
+            height: footerRule.y - menu.gap + K.Tokens.space.s24
+            timed: false
+            onOfferedChanged: {
+                if (toasts.offered !== "")
+                    toasts.say(toasts.offered, "", ["⌃Z", "Undo"]);
+                else if (footer.status !== "")
+                    toasts.dismiss();
+                else
+                    toasts.withdraw();
             }
         }
 

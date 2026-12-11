@@ -1,4 +1,4 @@
-//! The components page's "Toasts and progress" section.
+//! The components page's "Progress" section.
 //!
 //! # Owns
 //!
@@ -12,9 +12,7 @@ use iced::Element;
 use kubaos_ui::Look;
 use kubaos_ui::component::progress::bar;
 use kubaos_ui::component::progress::spinner;
-use kubaos_ui::component::toast::toast;
 use kubaos_ui::focus::Tone;
-use kubaos_ui::icon::Icon;
 use kubaos_ui::layout::Extent;
 use kubaos_ui::layout::Gap;
 use kubaos_ui::layout::fill;
@@ -30,17 +28,13 @@ use super::Section;
 use crate::specimen::Message;
 
 pub const SECTION: Section = Section {
-    title: "Toasts and progress",
+    title: "Progress",
     lede: None,
     view,
 };
 
 fn view<'a>(look: &Look) -> Element<'a, Message> {
     let c = look.colors;
-    let toasts = row(look, Space::S16)
-        .center()
-        .push(toast(look, "Copied. Evidence secured.", None))
-        .push(toast(look, "Replay saved.", Some(Icon::CheckCircle)));
     let bars = stack(look, Space::S16)
         .push(bar(look, 0.0))
         .push(bar(look, 0.42))
@@ -80,7 +74,6 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
                 .push(text("01:42", Type::Mono, c.on_surface_variant)),
         );
     stack(look, Space::S32)
-        .push(toasts)
         .push(
             row(look, Space::S48)
                 .push(stack(look, Space::S16).width(Extent::Fill).push(bars).push(spinners))

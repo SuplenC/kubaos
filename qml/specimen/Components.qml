@@ -182,6 +182,9 @@ K.Stack {
                 S.Dialogs {
                 }
 
+                S.Toasts {
+                }
+
                 S.Progress {
                 }
 

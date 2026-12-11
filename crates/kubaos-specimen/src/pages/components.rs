@@ -54,6 +54,7 @@ mod steps;
 mod tables;
 mod tabs;
 mod tiles;
+mod toasts;
 mod toggles;
 mod tooltips;
 
@@ -107,6 +108,7 @@ const SECTIONS: &[Section] = &[
     steps::SECTION,
     description_lists::SECTION,
     dialogs::SECTION,
+    toasts::SECTION,
     progress::SECTION,
     meters::SECTION,
     empty_states::SECTION,

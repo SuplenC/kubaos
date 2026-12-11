@@ -1,27 +1,13 @@
 import QtQuick
 import KubaOS.Components as K
 
-// The components page's "Toasts and progress" section, drawn with `KubaOS.Components`: the section
+// The components page's "Progress" section, drawn with `KubaOS.Components`: the section
 // `crates/kubaos-specimen/src/pages/components/progress.rs` draws with `kubaos-ui`, box for box.
 K.Section {
-    title: "Toasts and progress"
+    title: "Progress"
 
     K.Stack {
         gap: K.Tokens.space.s32
-
-        K.Row {
-            gap: K.Tokens.space.s16
-            align: "centre"
-
-            K.Toast {
-                text: "Copied. Evidence secured."
-            }
-
-            K.Toast {
-                text: "Replay saved."
-                icon: "check_circle"
-            }
-        }
 
         K.Row {
             gap: K.Tokens.space.s48

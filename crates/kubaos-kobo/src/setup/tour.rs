@@ -618,7 +618,7 @@ mod tests {
 
         let _ = s.update_inner(Message::Setup(crate::setup::Msg::Click(SF::RebootAll)));
 
-        let toast = s.toast.as_ref().map(|(t, _)| t.as_str());
+        let toast = s.toasts.said();
         assert_eq!(toast, Some("Reboot refused: it's a demo, there's nothing to reboot."));
     }
 
