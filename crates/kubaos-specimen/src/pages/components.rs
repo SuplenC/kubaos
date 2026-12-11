@@ -49,6 +49,7 @@ mod prompts;
 mod rings;
 mod rolling_numbers;
 mod samples;
+mod selects;
 mod sheets;
 mod shortcuts;
 mod skeletons;
@@ -118,6 +119,7 @@ const SECTIONS: &[Section] = &[
     progress::SECTION,
     meters::SECTION,
     empty_states::SECTION,
+    selects::SECTION,
     menus::SECTION,
     prompts::SECTION,
     tables::SECTION,

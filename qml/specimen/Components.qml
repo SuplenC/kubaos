@@ -203,6 +203,9 @@ K.Stack {
                 S.EmptyStates {
                 }
 
+                S.Selects {
+                }
+
                 S.Menus {
                 }
 

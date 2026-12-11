@@ -2,7 +2,7 @@ import QtQuick
 import KubaOS.Components as K
 import "samples.js" as Samples
 
-// The components page's "Selects and menus" section, drawn with `KubaOS.Components`: the section
+// The components page's "Menus" section, drawn with `KubaOS.Components`: the section
 // `crates/kubaos-specimen/src/pages/components/menus.rs` draws with `kubaos-ui`, box for box.
 K.Section {
     id: root
@@ -46,34 +46,12 @@ K.Section {
         };
     }
 
-    title: "Selects and menus"
-    description: "A select, shut; a popover, the shell's glass at the control radius, holding words 12 inside or a menu 4 inside; menus of actions, choices and headed groups; and an item alone, resting, under the keyboard, pressed and disabled."
+    title: "Menus"
+    description: "A popover, the shell's glass at the control radius, holding words 12 inside or a menu 4 inside; menus of actions, choices and headed groups; and an item alone, resting, under the keyboard, pressed and disabled."
 
     K.Grid {
         columns: 3
         gap: K.Tokens.space.s24
-
-        K.Stack {
-            fill: true
-            gap: K.Tokens.space.s16
-
-            K.Select {
-                options: ["Every 5 minutes"]
-                currentIndex: 0
-            }
-
-            K.Select {
-                options: ["Every 5 minutes"]
-                currentIndex: 0
-                focused: true
-            }
-
-            K.Select {
-                options: ["Unavailable"]
-                currentIndex: 0
-                enabled: false
-            }
-        }
 
         // The Popover page's: a tray menu, then words.
         MenuCard {
