@@ -21,8 +21,11 @@ Item {
     property string text
     property bool shown: false
     // Where the bubble sits across its control: "centre", "start", its left edge on the control's,
-    // or "end", its right edge on the control's.
+    // or "end", its right edge on the control's. Or "beside" it, 8 past its end, for a strip taller
+    // than its bubble (a collapsible's rail): centred `at` down it, or at its middle while that is
+    // negative, and kept within it.
     property string held: "centre"
+    property real at: -1
     // Above its control whatever the room.
     property bool above: false
     // Whether the control shows whole where it is: one scrolled out of its view, even part way,
@@ -64,13 +67,19 @@ Item {
         const floating = bubbles.item;
         if (!root.host || !root.shown || !floating)
             return;
-        root.inView = K.Look.unclipped(root);
+        // A strip with its bubble beside it is as long as what it closes, so it is cut more often
+        // than not, and its bubble stands by the pointer, which is on the part that shows.
+        root.inView = root.held === "beside" || K.Look.unclipped(root);
         const at = root.mapToItem(root.host, 0, 0);
         floating.x = K.Look.snap(at.x, root.dpr);
         floating.y = K.Look.snap(at.y, root.dpr);
         const box = root.cut();
         const apart = Tokens.space.s8;
         const bubble = floating.bubble;
+        if (root.held === "beside") {
+            floating.shift = 0;
+            return;
+        }
         floating.up = root.above || floating.y + floating.height + apart + bubble.height > box.y + box.height;
         const left = floating.x + bubble.across;
         const start = box.x + apart - left;
@@ -136,10 +145,13 @@ Item {
 
                 // From the control's start: centred on it, a tie rounded up as the mockups' is, or
                 // held to its start or its end.
-                readonly property real across: root.held === "start" ? 0 : root.held === "end" ? floating.width - width : Math.floor((floating.width - width) * root.dpr / 2 + 0.5 + 1e-3) / root.dpr
+                readonly property real across: root.held === "start" ? 0 : root.held === "beside" ? floating.width + Tokens.space.s8 : root.held === "end" ? floating.width - width : Math.floor((floating.width - width) * root.dpr / 2 + 0.5 + 1e-3) / root.dpr
 
                 x: bubble.across + bubble.moved
-                y: floating.up ? -Tokens.space.s8 - height : floating.height + Tokens.space.s8
+                // Beside it, nearest to the pointer's height, a tie rounded up as the mockups' is.
+                readonly property real down: Math.floor(((root.at < 0 ? floating.height / 2 : root.at) - height / 2) * root.dpr + 0.5 + 1e-3) / root.dpr
+
+                y: root.held === "beside" ? Math.max(0, Math.min(floating.height - height, bubble.down)) : floating.up ? -Tokens.space.s8 - height : floating.height + Tokens.space.s8
                 text: root.text
                 floats: true
                 moved: floating.shift
