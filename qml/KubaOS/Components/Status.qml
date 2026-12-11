@@ -1,7 +1,7 @@
 import QtQuick
 import KubaOS.Components as K
 
-// A status message's box and its rail, which `Banner` is drawn in: `kubaos-ui`'s
+// A status message's box and its rail, which `Banner` and `ErrorBlock` are drawn in: `kubaos-ui`'s
 // `component::status`. The box lies flat in the page: a fill, the sunken soft hairline and the
 // content radius. Its tone is a rail of neon down its start side, from the top padding to the
 // bottom one with round ends: the tone's core with a lit control's near and far glow round it at night while
@@ -16,6 +16,8 @@ Item {
     property string size: "Regular"
     // The box's fill, by its role's name.
     property string fill: "surface_container"
+    // Its fill, when it isn't a role's own.
+    property color fillColour: Tokens.color[root.fill]
     default property alias content: slot.data
 
     readonly property bool fillWidth: true
@@ -60,7 +62,7 @@ Item {
         anchors.fill: parent
         visible: root.size !== "Line"
         radius: Tokens.radius.content
-        color: Tokens.color[root.fill]
+        color: root.fillColour
         border.width: K.Look.hairline(root.dpr)
         border.color: K.Look.over(K.Look.sunken("soft"), color)
     }

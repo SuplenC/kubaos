@@ -3,7 +3,7 @@ import QtQuick.Effects
 import KubaOS.Components as K
 
 // Work that knows how far it is: `kubaos-ui`'s `progress::bar`. 8 tall, a pill, the fill glowing
-// in its own colour. The fill follows the work on the `linear` curve over `short`, so it moves
+// in its own colour at night while the signs are on. The fill follows the work on the `linear` curve over `short`, so it moves
 // with the work instead of jumping.
 Item {
     id: root
@@ -52,11 +52,11 @@ Item {
 
         RectangularShadow {
             anchors.fill: fill
-            visible: fill.visible
+            visible: fill.visible && K.Look.signs > 0
             radius: fill.radius
             offset.y: Tokens.shadow.glow.y
             blur: Tokens.shadow.glow.blur
-            color: K.Look.alpha(root.fillColour, Tokens.shadow.glow.opacity)
+            color: K.Look.alpha(root.fillColour, Tokens.shadow.glow.opacity * K.Look.signs)
         }
 
         Rectangle {

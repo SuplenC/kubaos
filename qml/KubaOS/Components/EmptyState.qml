@@ -1,10 +1,11 @@
 import QtQuick
 import KubaOS.Components as K
 
-// A place with nothing in it, centred: a 32 icon, 12 below it a `subheading` title, 4 below that
-// a `body` line saying what to do, and 16 below that an optional action. Never a bare "No items".
-// `kubaos-ui`'s `empty::empty_state`.
-K.Stack {
+// A place with nothing in it, centred in a column `size.column` wide at most: a 32 icon, 12 below
+// it a `subheading` title, 4 below that a `body` line saying what to do, and 16 below that an
+// optional action. Its words wrap, centred. Never a bare "No items". `kubaos-ui`'s
+// `empty::empty_state`.
+Item {
     id: root
 
     property string icon
@@ -12,76 +13,73 @@ K.Stack {
     property string body
     // The action under the words, or none.
     property Component action: null
+    // The widest it may grow, offered by its parent.
+    property real room: Infinity
 
-    fill: true
-    probe: ({
+    readonly property bool fillWidth: true
+    readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
+    readonly property var probe: ({
             role: "component",
             name: "EmptyState",
-            variant: "",
+            variant: root.action ? "action" : "",
             fixed: {
                 width: false,
                 height: false
             }
         })
 
-    K.Stack {
-        fill: true
+    function relayout(): void {
+        column.relayout();
+    }
 
-        K.Stack {
-            probe: null
-            centred: true
+    implicitHeight: column.implicitHeight
+
+    // Each column is as wide as what it holds, until its words break and take all its room.
+    component Parts: K.Stack {
+        centred: true
+        fill: false
+    }
+
+    Parts {
+        id: column
+
+        readonly property real most: Math.min(root.width, Tokens.size.column)
+
+        x: K.Look.centre(root.width - width, root.dpr)
+        width: column.fillWidth ? column.most : column.implicitWidth
+        room: column.most
+        gap: Tokens.space.s16
+
+        Parts {
+            gap: Tokens.space.s12
 
             K.Icon {
                 name: root.icon
                 size: Tokens.icon.s32
                 color: Tokens.color.on_surface_variant
             }
-        }
 
-        K.Gap {
-            space: Tokens.space.s12
-        }
+            Parts {
+                gap: Tokens.space.s4
 
-        K.Stack {
-            probe: null
-            centred: true
+                K.CentredText {
+                    text: root.title
+                    style: Tokens.type.subheading
+                    color: Tokens.color.on_surface
+                }
 
-            K.Text {
-                text: root.title
-                style: Tokens.type.subheading
-                color: Tokens.color.on_surface
+                K.CentredText {
+                    text: root.body
+                    style: Tokens.type.body
+                    color: Tokens.color.on_surface_variant
+                }
             }
         }
 
-        K.Gap {
-            space: Tokens.space.s4
-        }
-
-        K.Stack {
-            probe: null
-            centred: true
-
-            K.Text {
-                text: root.body
-                style: Tokens.type.body
-                color: Tokens.color.on_surface_variant
-            }
-        }
-
-        K.Gap {
+        Loader {
             visible: root.action !== null
-            space: Tokens.space.s16
-        }
-
-        K.Stack {
-            visible: root.action !== null
-            probe: null
-            centred: true
-
-            Loader {
-                active: root.action !== null
-                sourceComponent: root.action
-            }
+            active: root.action !== null
+            sourceComponent: root.action
         }
     }
 }
