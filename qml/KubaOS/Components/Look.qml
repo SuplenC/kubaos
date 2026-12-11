@@ -102,6 +102,25 @@ QtObject {
         return 1 - (1 - at(i)) / Math.max(1e-6, 1 - at(i + 1));
     }
 
+    // A control's glow and lit content's as the blurs a thin line casts, each one's spread and its
+    // opacity, the nearest first: `focus::line_glow`'s.
+    readonly property var controlBlurs: [[Tokens.focus.near, Tokens.focus.near_opacity], [Tokens.focus.far, Tokens.focus.far_opacity]]
+    readonly property var contentBlurs: [[Tokens.focus.content_near, Tokens.focus.content_glow]]
+
+    // How many rings, each a device pixel thick, a line's glow is drawn in: three times its nearest
+    // blur's spread, past which what is left is under one step of a colour. Rings side by side, not
+    // bands over one another: at under two steps each, as many layers would round to another tint.
+    function lineRings(blurs: var, dpr: real): int {
+        return Math.ceil(3 * blurs[0][0] * dpr - 1e-3);
+    }
+
+    // The opacity of ring `i` of the glow round a line `width` thick: each blur is as faint as the
+    // line is thin beside its spread.
+    function lineRing(i: int, width: real, blurs: var, dpr: real): real {
+        const d = (i + 0.5) / dpr + width / 2;
+        return 1 - blurs.reduce((clear, [spread, opacity]) => clear * (1 - opacity * width / (spread * Math.sqrt(2 * Math.PI)) * Math.exp(-d * d / (2 * spread * spread))), 1);
+    }
+
     // Whether `item`'s whole box shows inside every ancestor that clips it. What floats over the
     // window for a control (a hint, a tooltip) asks this, so a control scrolled out of its view,
     // even part way, takes what floats for it along.

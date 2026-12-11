@@ -229,30 +229,28 @@ Item {
                 signs: root.signs
             }
 
-            // The line's glow, as `kubaos-ui`'s `focus::stroke_glow` draws one round a stroke: bands
-            // from the line out, each a device pixel wider.
+            // The line's glow, as `kubaos-ui`'s `focus::line_glow`: rings from the line out, each a
+            // device pixel thick.
             Repeater {
                 id: glow
 
                 readonly property real on: strip.light * root.signs
-                readonly property int bands: Math.ceil(Tokens.focus.content_near * root.dpr - 1e-3)
 
-                // The glow at the middle of the `i`th device pixel out.
-                function at(i: int): real {
-                    const d = (i + 0.5) / root.dpr;
-                    return i >= glow.bands || d >= Tokens.focus.content_near ? 0 : Tokens.focus.content_glow * Math.pow(1 - d / Tokens.focus.content_near, 2);
-                }
-
-                model: glow.on > 0 ? glow.bands : 0
+                model: glow.on > 0 ? K.Look.lineRings(K.Look.contentBlurs, root.dpr) : 0
 
                 Rectangle {
                     required property int index
                     readonly property real out: (index + 1) / root.dpr
 
-                    anchors.fill: railLine
-                    anchors.margins: -out
+                    // Shorter past the ends than past the sides: the glow is half as bright there.
+                    anchors.centerIn: railLine
+                    width: railLine.width + 2 * out
+                    height: railLine.height + 2 * (out - Tokens.focus.content_near)
+                    visible: height > 0
                     radius: out
-                    color: K.Look.alpha(Tokens.color.primary, (1 - (1 - glow.at(index)) / Math.max(1e-6, 1 - glow.at(index + 1))) * glow.on)
+                    color: "transparent"
+                    border.width: K.Look.hairline(root.dpr)
+                    border.color: K.Look.alpha(Tokens.color.primary, K.Look.lineRing(index, railLine.width, K.Look.contentBlurs, root.dpr) * glow.on)
                 }
             }
 
