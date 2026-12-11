@@ -1,14 +1,18 @@
 //! A count that rolls as it changes, as an odometer does.
 //!
-//! Its figures are tabular, each in a slot one figure wide and the style's line tall that cuts what
-//! leaves it: the figure's advance rounded up to a whole device pixel, so each figure starts on
-//! one. The box is as many slots wide as the widest value it is given, its figures held to its end,
-//! so nothing beside it moves as the count grows a figure.
+//! Its figures are tabular whatever its style, each in the middle of a slot one figure wide and the
+//! style's line tall that cuts what leaves it: a figure's advance rounded up to a whole device
+//! pixel, so each slot starts on one. The box is as wide as its figures, never under the widest
+//! value it is given, its figures held to its end, so nothing beside it moves as the count grows a
+//! figure. A mark between figures (a clock's colon) has a slot as wide as its own advance.
 //!
 //! Only the figures that change roll. Going up, the new one comes in from below as the old one
 //! leaves upward; going down, from above as the old one leaves downward, the pair moving together
 //! over `short` on `standard`. A figure the count grows comes in from nothing, and one it sheds
-//! leaves into nothing. With reduce motion the figures change in place.
+//! leaves into nothing, just before the figures that stay, outside the box and uncut by it. The
+//! box's width eases from the old figures' to the new over the same time, so an owner that centres
+//! it moves it smoothly. A mark never rolls. With reduce motion the figures and the width change in
+//! place.
 //!
 //! # Owns
 //!
@@ -16,16 +20,18 @@
 //!
 //! # Not here
 //!
-//! - The count, and the buttons that change it: the app's.
+//! - The count, and the buttons that change it: the app's. Shaping a figure: [`glyph`]. Where its
+//!   ink sits: [`crate::text::ink`].
 
+mod glyph;
+
+use std::collections::HashMap;
 use std::time::Instant;
 
 use iced::Color;
 use iced::Element;
 use iced::Event;
-use iced::Font;
 use iced::Length;
-use iced::Pixels;
 use iced::Point;
 use iced::Rectangle;
 use iced::Renderer;
@@ -38,50 +44,82 @@ use iced::advanced::Widget;
 use iced::advanced::layout;
 use iced::advanced::mouse;
 use iced::advanced::renderer;
-use iced::advanced::text;
-use iced::advanced::text::Paragraph as _;
+use iced::advanced::widget::Operation;
 use iced::advanced::widget::Tree;
 use iced::advanced::widget::tree;
-use iced::alignment;
+use kubaos_geometry::Role;
 
+use self::glyph::Glyph;
 use crate::look::Look;
 use crate::motion::Motion;
 use crate::probe;
 use crate::probe::Fixed;
 use crate::scale::Scale;
 use crate::text::font;
-use crate::text::line_height;
+use crate::text::ink;
 use crate::tokens::Duration;
 use crate::tokens::Easing;
 use crate::tokens::Type;
 
-type Paragraph = <Renderer as text::Renderer>::Paragraph;
+/// Every digit: what a number's figures are unless it is given others, and what each is centred
+/// for, so they share one baseline.
+const DIGITS: &str = "0123456789";
 
 /// A count of `value`, built up then drawn with [`RollingNumber::view`].
 #[derive(Debug, Clone, Copy)]
 pub struct RollingNumber<'a> {
-    value: u64,
+    value: i64,
     widest: &'a str,
+    format: fn(i64) -> String,
+    figures: &'a str,
+    centre: Option<(Type, &'a str)>,
     style: Type,
     color: Option<Color>,
 }
 
 /// `value` in `mono_large`, `on_surface`, in a box one figure wide until it is given a wider one.
-pub fn rolling_number<'a>(value: u64) -> RollingNumber<'a> {
+pub fn rolling_number<'a>(value: i64) -> RollingNumber<'a> {
     RollingNumber {
         value,
         widest: "0",
+        format: count,
+        figures: DIGITS,
+        centre: None,
         style: Type::MonoLarge,
         color: None,
     }
 }
 
 impl<'a> RollingNumber<'a> {
-    /// The widest value it shows, its figures all 0: `"000"` for a count up to 999. A value wider
-    /// than it widens the box.
+    /// The widest value it shows, its figures all 0: `"000"` for a count up to 999, `"0:00:00"` for
+    /// a clock. A value wider than it widens the box.
     #[must_use]
     pub fn widest(self, widest: &'a str) -> Self {
         RollingNumber { widest, ..self }
+    }
+
+    /// How a value is written, figures and the marks between them: a clock's `1:02:10`. A count,
+    /// never grouped or padded, until it is given another.
+    #[must_use]
+    pub fn format(self, format: fn(i64) -> String) -> Self {
+        RollingNumber { format, ..self }
+    }
+
+    /// The glyphs that roll, one to a slot as wide as the widest of them, where they are not the
+    /// digits: a kanji numeral's, 一 to 十. Anything else it writes is a mark.
+    #[must_use]
+    pub fn figures(self, figures: &'a str) -> Self {
+        RollingNumber { figures, ..self }
+    }
+
+    /// Centres its figures for the mass of `words` in `style` rather than every figure's in its
+    /// own, so a number set among others stands on their baseline.
+    #[must_use]
+    pub fn centre(self, style: Type, words: &'a str) -> Self {
+        RollingNumber {
+            centre: Some((style, words)),
+            ..self
+        }
     }
 
     /// The type style its figures are in.
@@ -100,51 +138,32 @@ impl<'a> RollingNumber<'a> {
 
     pub fn view<M: 'a>(self, look: &Look) -> Element<'a, M> {
         let rolling = Element::new(Rolling {
-            figures: figures(self.value),
-            value: self.value,
-            widest: self.widest.chars().count(),
-            style: self.style,
+            shown: (self.format)(self.value).chars().collect(),
             color: self.color.unwrap_or(look.colors.on_surface),
             scale: look.scale,
             motion: look.motion,
+            number: self,
         });
-        probe::component("RollingNumber", ["", "", ""], Fixed::HEIGHT, rolling)
+        probe::component("RollingNumber", [self.style.name(), "", ""], Fixed::HEIGHT, rolling)
     }
 }
 
-/// `count`'s figures. A count is an integer, never grouped or padded, so its figures are the same
-/// in every locale this formats for.
-fn figures(count: u64) -> Vec<char> {
-    count.to_string().chars().collect()
+/// `value` as a count: an integer is the same in every locale this formats for.
+fn count(value: i64) -> String {
+    value.to_string()
 }
 
-/// The slots going from `was` to `now`, each held to the same end: a slot whose figure differs
-/// rolls, the old figure leaving it, unless motion is `reduced`, which changes it in place.
-fn changed(was: &[Option<char>], now: &[Option<char>], reduced: bool) -> Vec<Slot> {
-    was.iter()
-        .zip(now)
-        .map(|(&was, &figure)| {
-            let rolls = was != figure && !reduced;
-            Slot {
-                figure,
-                leaving: if rolls { was } else { None },
-                rolls,
-            }
-        })
-        .collect()
-}
-
-struct Rolling {
-    figures: Vec<char>,
-    value: u64,
-    widest: usize,
-    style: Type,
+struct Rolling<'a> {
+    number: RollingNumber<'a>,
+    /// The value as it is written.
+    shown: Vec<char>,
     color: Color,
     scale: Scale,
     motion: Motion,
 }
 
-/// One slot's figure, the one rolling out of it, and whether the slot rolls on the last change.
+/// One slot's figure or mark, the figure rolling out of it, and whether it rolls on the last
+/// change. A slot with no figure is one the value shed, rolling its last out.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct Slot {
     figure: Option<char>,
@@ -152,57 +171,114 @@ struct Slot {
     rolls: bool,
 }
 
+impl Slot {
+    fn still(figure: char) -> Self {
+        Slot {
+            figure: Some(figure),
+            ..Slot::default()
+        }
+    }
+}
+
+/// The slots going from `was` to `now`, the ends of the two lined up: a slot whose figure differs
+/// rolls, the old figure leaving it. A slot that held a mark or takes one changes in place, as
+/// every slot does where motion is `reduced`.
+fn changed(was: &[char], now: &[char], is_mark: impl Fn(char) -> bool, reduced: bool) -> Vec<Slot> {
+    let count = was.len().max(now.len());
+    let at = |shown: &[char], index: usize| (index + shown.len()).checked_sub(count).map(|i| shown[i]);
+    (0..count)
+        .filter_map(|index| {
+            let (old, figure) = (at(was, index), at(now, index));
+            let in_place = reduced || old.is_some_and(&is_mark) || figure.is_some_and(&is_mark);
+            let rolls = old != figure && !in_place;
+            let slot = Slot {
+                figure,
+                leaving: old.filter(|_| rolls),
+                rolls,
+            };
+            (figure.is_some() || rolls).then_some(slot)
+        })
+        .collect()
+}
+
 /// What a rolling number shows, and how far its last change has rolled.
 struct State {
-    value: u64,
-    /// Every slot, from the box's start.
+    value: i64,
+    /// Every slot, from the first, the shed ones before those that stay.
     slots: Vec<Slot>,
     /// Which way the last change went: 1 up, -1 down.
     way: f32,
     started: Option<Instant>,
-    /// A figure's advance, and the style and scale it was measured at.
-    advance: Option<(Type, f32, f32)>,
+    /// When the box was last laid out, as the width it eases through is.
+    now: Instant,
+    /// The width the box eases from, until a change has rolled.
+    from: Option<f32>,
+    /// The width it was last laid out at.
+    width: f32,
+    glyphs: Glyphs,
 }
 
-impl Rolling {
-    fn slot_count(&self) -> usize {
-        self.widest.max(self.figures.len())
-    }
+/// The glyphs shown, shaped, and what their slots need, for one style.
+#[derive(Default)]
+struct Glyphs {
+    style: Option<(Type, String)>,
+    /// A figure's advance.
+    figure: f32,
+    /// Each mark's own advance.
+    marks: HashMap<char, f32>,
+    shaped: HashMap<char, Glyph>,
+}
 
-    /// The figures held to the end of `count` slots.
-    fn placed(&self, count: usize) -> Vec<Option<char>> {
-        let blank = count.saturating_sub(self.figures.len());
-        (0..count)
-            .map(|at| at.checked_sub(blank).map(|index| self.figures[index]))
-            .collect()
-    }
-
-    fn shaped<'b>(&self, content: &'b str) -> text::Text<&'b str, Font> {
-        text::Text {
-            content,
-            bounds: Size::INFINITE,
-            size: Pixels(f32::from(self.style.size())),
-            line_height: line_height(self.style),
-            font: font(self.style),
-            align_x: text::Alignment::Default,
-            align_y: alignment::Vertical::Top,
-            shaping: text::Shaping::Basic,
-            wrapping: text::Wrapping::None,
+impl Glyphs {
+    /// Shapes every glyph `slots` show in `number`'s style, and measures the slots its figures and
+    /// the marks in `shown` and in its widest value need.
+    fn hold(&mut self, number: &RollingNumber<'_>, shown: &[char], slots: &[Slot]) {
+        let style = number.style;
+        if self
+            .style
+            .as_ref()
+            .is_none_or(|(s, f)| *s != style || f != number.figures)
+        {
+            self.figure = if number.figures == DIGITS {
+                glyph::advance(style, '0')
+            } else {
+                number
+                    .figures
+                    .chars()
+                    .map(|figure| glyph::advance(style, figure))
+                    .fold(0.0, f32::max)
+            };
+            self.shaped.clear();
+            self.marks.clear();
+            self.style = Some((style, number.figures.to_owned()));
+        }
+        for mark in number.widest.chars().chain(shown.iter().copied()) {
+            if !number.figures.contains(mark) {
+                self.marks.entry(mark).or_insert_with(|| glyph::advance(style, mark));
+            }
+        }
+        for shown in slots.iter().flat_map(|slot| [slot.figure, slot.leaving]).flatten() {
+            self.shaped.entry(shown).or_insert_with(|| Glyph::new(style, shown));
         }
     }
+}
 
-    /// A slot's width: a figure's advance rounded up to a whole device pixel.
-    fn slot_width(&self, state: &mut State) -> f32 {
-        let key = (self.style, self.scale.factor());
-        let advance = match state.advance {
-            Some((style, factor, advance)) if (style, factor) == key => advance,
-            _ => {
-                let advance = Paragraph::with_text(self.shaped("0")).min_width();
-                state.advance = Some((self.style, self.scale.factor(), advance));
-                advance
-            }
-        };
-        self.scale.snap_up(advance)
+impl Rolling<'_> {
+    fn is_mark(&self, shown: char) -> bool {
+        !self.number.figures.contains(shown)
+    }
+
+    /// The width of the slot `shown` sits in: a figure's, or a mark's own advance, rounded up to a
+    /// whole device pixel.
+    fn room(&self, glyphs: &Glyphs, shown: char) -> f32 {
+        self.scale
+            .snap_up(glyphs.marks.get(&shown).copied().unwrap_or(glyphs.figure))
+    }
+
+    /// The box's width at rest: its figures', never under its widest value's.
+    fn across(&self, glyphs: &Glyphs) -> f32 {
+        let wide = |shown: &mut dyn Iterator<Item = char>| shown.map(|each| self.room(glyphs, each)).sum::<f32>();
+        wide(&mut self.shown.iter().copied()).max(wide(&mut self.number.widest.chars()))
     }
 
     /// How far the last change has rolled at `now`, 0 to 1.
@@ -212,52 +288,73 @@ impl Rolling {
                 .progress(Duration::Short, Easing::Standard, now.saturating_duration_since(at))
         })
     }
+
+    /// Where a glyph's baseline is under its line's top, in whole device pixels: where the mass of
+    /// every figure, or of the words it is centred for, lands in the middle of the line. A mark is
+    /// centred for its own.
+    fn baseline(&self, shown: char) -> f32 {
+        let number = &self.number;
+        let own = font(number.style);
+        let mass = if self.is_mark(shown) {
+            ink::mass(own, shown.encode_utf8(&mut [0; 4]))
+        } else {
+            match number.centre {
+                Some((style, words)) => ink::mass(font(style), words),
+                None if number.figures == DIGITS => ink::digits(number.style),
+                None => ink::mass(own, number.figures),
+            }
+        };
+        let middle = self.scale.to_device(f32::from(number.style.line()) / 2.0);
+        (middle + mass * self.scale.to_device(f32::from(number.style.size())) + 0.5).floor()
+    }
+
+    /// Each slot of `state` in `bounds`, its figures held to the end.
+    fn placed<'b>(&'b self, state: &'b State, bounds: Rectangle) -> impl Iterator<Item = (Slot, Rectangle)> + 'b {
+        let mut x = bounds.x + bounds.width;
+        state.slots.iter().rev().map(move |slot| {
+            let width = match slot.figure {
+                Some(shown) => self.room(&state.glyphs, shown),
+                None => self.scale.snap_up(state.glyphs.figure),
+            };
+            x -= width;
+            (*slot, Rectangle { x, width, ..bounds })
+        })
+    }
 }
 
-impl<M> Widget<M, Theme, Renderer> for Rolling {
+impl<M> Widget<M, Theme, Renderer> for Rolling<'_> {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<State>()
     }
 
     fn state(&self) -> tree::State {
-        let count = self.slot_count();
         tree::State::new(State {
-            value: self.value,
-            slots: self
-                .placed(count)
-                .into_iter()
-                .map(|figure| Slot {
-                    figure,
-                    leaving: None,
-                    rolls: false,
-                })
-                .collect(),
+            value: self.number.value,
+            slots: self.shown.iter().copied().map(Slot::still).collect(),
             way: 1.0,
             started: None,
-            advance: None,
+            now: Instant::now(),
+            from: None,
+            width: 0.0,
+            glyphs: Glyphs::default(),
         })
     }
 
     fn diff(&self, tree: &mut Tree) {
         let state = tree.state.downcast_mut::<State>();
-        if state.value == self.value {
+        let was: Vec<char> = state.slots.iter().filter_map(|slot| slot.figure).collect();
+        if was == self.shown {
+            state.value = self.number.value;
             return;
         }
         let reduced = self.motion.is_reduced();
-        let shown: Vec<Option<char>> = state.slots.iter().map(|slot| slot.figure).collect();
-        // Both held to the end of the wider of the two, so each figure meets its own place.
-        let width = self.slot_count().max(shown.len());
-        let was: Vec<Option<char>> = std::iter::repeat_n(None, width - shown.len()).chain(shown).collect();
-        state.slots = changed(&was, &self.placed(width), reduced);
-        // A slot the count shed keeps its room until its figure has rolled away; changed in
-        // place, it gives it back at once.
-        if reduced {
-            let shed = state.slots.len() - self.slot_count();
-            state.slots.drain(..shed);
-        }
-        state.way = if self.value > state.value { 1.0 } else { -1.0 };
-        state.value = self.value;
-        state.started = (!reduced).then(Instant::now);
+        let now = Instant::now();
+        state.slots = changed(&was, &self.shown, |shown| self.is_mark(shown), reduced);
+        state.way = if self.number.value > state.value { 1.0 } else { -1.0 };
+        state.value = self.number.value;
+        state.now = now;
+        state.started = (!reduced).then_some(now);
+        state.from = (!reduced).then_some(state.width);
     }
 
     fn size(&self) -> Size<Length> {
@@ -266,15 +363,39 @@ impl<M> Widget<M, Theme, Renderer> for Rolling {
 
     fn layout(&mut self, tree: &mut Tree, _renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
         let state = tree.state.downcast_mut::<State>();
-        let slot = self.slot_width(state);
-        let count = state.slots.len().max(self.slot_count());
-        #[expect(clippy::cast_precision_loss, reason = "A count's figures are a few.")]
-        let width = slot * count as f32;
+        state.glyphs.hold(&self.number, &self.shown, &state.slots);
+        let rest = self.across(&state.glyphs);
+        state.from = state.from.filter(|from| (from - rest).abs() > f32::EPSILON);
+        state.width = match state.from {
+            Some(from) => self.scale.snap(from + (rest - from) * self.rolled(state, state.now)),
+            None => rest,
+        };
         layout::Node::new(limits.resolve(
             Length::Shrink,
             Length::Shrink,
-            Size::new(width, f32::from(self.style.line())),
+            Size::new(state.width, f32::from(self.number.style.line())),
         ))
+    }
+
+    fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, _renderer: &Renderer, operation: &mut dyn Operation) {
+        let state = tree.state.downcast_ref::<State>();
+        let mut shown: Vec<(char, Rectangle)> = self
+            .placed(state, layout.bounds())
+            .filter_map(|(slot, bounds)| Some((slot.figure?, bounds)))
+            .collect();
+        shown.reverse();
+        for (figure, bounds) in shown {
+            let content = figure.to_string();
+            let mut role = Role::Text {
+                content: content.clone(),
+                natural: kubaos_geometry::Size {
+                    width: glyph::natural(self.number.style, figure),
+                    height: bounds.height,
+                },
+            };
+            operation.custom(None, bounds, &mut role);
+            operation.traverse(&mut |operation| operation.text(None, bounds, &content));
+        }
     }
 
     fn update(
@@ -295,22 +416,17 @@ impl<M> Widget<M, Theme, Renderer> for Rolling {
         if state.started.is_none() {
             return;
         }
+        state.now = *at;
+        if state.from.is_some() {
+            shell.invalidate_layout();
+        }
         if self.rolled(state, *at) < 1.0 {
             shell.request_redraw();
             return;
         }
-        // Rolled: the leaving figures are gone, and a shed slot gives its room back.
         state.started = None;
-        let count = self.slot_count();
-        let shed = state.slots.len().saturating_sub(count);
-        state.slots.drain(..shed);
-        for slot in &mut state.slots {
-            slot.leaving = None;
-            slot.rolls = false;
-        }
-        if shed > 0 {
-            shell.invalidate_layout();
-        }
+        state.from = None;
+        state.slots = self.shown.iter().copied().map(Slot::still).collect();
     }
 
     fn draw(
@@ -323,59 +439,30 @@ impl<M> Widget<M, Theme, Renderer> for Rolling {
         _cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        use iced::advanced::text::Renderer as _;
-
         let state = tree.state.downcast_ref::<State>();
         let bounds = layout.bounds();
-        #[expect(clippy::cast_precision_loss, reason = "A count's figures are a few.")]
-        let slot = bounds.width / state.slots.len().max(1) as f32;
         let rolled = self.rolled(state, Instant::now());
-        let line = bounds.height;
-        let mut buffer = [0_u8; 4];
-        let mut figure = |renderer: &mut Renderer, char: char, x: f32, y: f32, clip: Rectangle| {
-            let content = char.encode_utf8(&mut buffer);
-            let shaped = self.shaped(content);
-            renderer.fill_text(
-                text::Text {
-                    content: shaped.content.to_owned(),
-                    bounds: Size::new(slot, line),
-                    size: shaped.size,
-                    line_height: shaped.line_height,
-                    font: shaped.font,
-                    align_x: shaped.align_x,
-                    align_y: shaped.align_y,
-                    shaping: shaped.shaping,
-                    wrapping: shaped.wrapping,
-                },
-                Point::new(x, y),
-                self.color,
-                clip,
-            );
+        let top = self.scale.to_device(bounds.y).round();
+        let line = self.scale.to_device(bounds.height);
+        let mut draw = |shown: char, cell: Rectangle, down: f32, clip: Rectangle| {
+            if let Some(glyph) = state.glyphs.shaped.get(&shown) {
+                let x = cell.x + (cell.width - glyph.advance()) / 2.0;
+                let baseline = top + self.baseline(shown) + (down * line).round();
+                let y = glyph.top_for(baseline, self.scale);
+                glyph.draw(renderer, Point::new(x, y), self.color, clip);
+            }
         };
-        for (index, each) in state.slots.iter().enumerate() {
-            #[expect(clippy::cast_precision_loss, reason = "A count's figures are a few.")]
-            let x = bounds.x + slot * index as f32;
-            let cell = Rectangle {
-                x,
-                y: bounds.y,
-                width: slot,
-                height: line,
-            };
+        for (slot, cell) in self.placed(state, bounds) {
             let Some(clip) = cell.intersection(viewport) else {
                 continue;
             };
-            let rolling = each.rolls && rolled < 1.0;
-            if let Some(leaving) = each.leaving.filter(|_| rolling) {
-                let y = self.scale.snap(-rolled * state.way * line);
-                figure(renderer, leaving, x, bounds.y + y, clip);
+            let rolling = slot.rolls && rolled < 1.0;
+            if let Some(leaving) = slot.leaving.filter(|_| rolling) {
+                draw(leaving, cell, -rolled * state.way, clip);
             }
-            if let Some(shown) = each.figure {
-                let y = if rolling {
-                    self.scale.snap((1.0 - rolled) * state.way * line)
-                } else {
-                    0.0
-                };
-                figure(renderer, shown, x, bounds.y + y, clip);
+            if let Some(shown) = slot.figure {
+                let down = if rolling { (1.0 - rolled) * state.way } else { 0.0 };
+                draw(shown, cell, down, clip);
             }
         }
     }
