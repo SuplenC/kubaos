@@ -142,6 +142,13 @@ unwrap_used = "warn"
 # quad itself, where the wgpu renderer leaves it out, so a translucent glass would show its own shadow
 # through it. And it draws a turned symbol, which 0.14.1 rasterises at a negative size and leaves out
 # (a disclosing button's open chevron). The changes are marked `KubaOS:` in
-# `vendor/iced_tiny_skia/src/engine.rs`, `raster.rs` and `vector.rs`. Drop it when iced fixes them.
+# `vendor/iced_tiny_skia/src/engine.rs`, `raster.rs` and `vector.rs`.
+#
+# Both renderers draw a run of layers apart and lay it down faded: a group of widgets at one opacity,
+# or a view whose edges fade to nothing, which iced has no way to ask for (`start_fade` and
+# `end_fade`, which `crates/kubaos-ui/src/fade.rs` calls). The changes are marked `KubaOS:` in
+# `vendor/iced_tiny_skia/src/lib.rs`, `layer.rs` and `fade.rs`, and in `vendor/iced_wgpu/src/lib.rs`,
+# `layer.rs`, `engine.rs`, `fade.rs` and `shader/fade.wgsl`. Drop each when iced can do its part.
 [patch.crates-io]
 iced_tiny_skia = { path = "vendor/iced_tiny_skia" }
+iced_wgpu = { path = "vendor/iced_wgpu" }
