@@ -35,7 +35,7 @@ TestCase {
 
         anchors.fill: parent
         // Room beside the list for the pointer to leave it.
-        // design-allow(size): a test's fixture, not a design value.
+        // design-allow(space): a test's fixture, not a design value.
         anchors.rightMargin: 20
         rows: suite.rows(["a", "b", "c"])
 
@@ -121,7 +121,6 @@ TestCase {
     }
 
     function test_the_row_under_the_pointer_stays_as_the_list_scrolls_with_the_rooms_above_it() {
-        // design-allow(size): a test's fixture, not a design value.
         list.anchors.bottomMargin = 300;
         wait(50);
         list.contentY = list.originY - list.topMargin + 20;
