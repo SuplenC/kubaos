@@ -744,7 +744,7 @@ FocusScope {
                     size: Tokens.icon.s20
                     running: root.turning
                     seconds: root.turned
-                    color: root.danger ? Tokens.color.error : Tokens.color.primary
+                    tone: root.danger ? "error" : "accent"
                 }
 
                 K.Text {
