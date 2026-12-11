@@ -20,3 +20,13 @@ fn a_tall_rows_variant_says_its_title_stands_alone() {
 
     assert_eq!(variant(&row), "two-line tile title-alone");
 }
+
+#[test]
+fn a_row_with_a_tip_says_so_in_its_variant() {
+    let row = list_row("Start on login")
+        .subtitle("Files")
+        .tile(Icon::RocketLaunch)
+        .tip("Press [Ctrl] [K] on an app.");
+
+    assert_eq!(variant(&row), "two-line tile tip");
+}
