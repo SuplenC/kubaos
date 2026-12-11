@@ -402,7 +402,7 @@ Each component reports its shared name, its variant (the words below that apply,
 | `Keycap` | none | height | small |
 | `Sentence` | none | none, holds content | none |
 | `KeyPrompt` | none | height | control |
-| `RollingNumber` | its figures' style, as `mono_large` or `body_strong` | height | none |
+| `RollingNumber` | its figures' style, as `mono_large`, `label_number`, `body_strong`, `button_small` or `accent` | height | none |
 | `Ring` | `pill` or `lead`; `running`, `paused` or `ended` | both | full |
 | `Marquee` | its room, as `now_playing` | both, holds content | none |
 | `Pill` | none | height | full |
