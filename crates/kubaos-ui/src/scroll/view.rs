@@ -1,4 +1,4 @@
-//! What a page's scroll is on the window: its content laid out past its box, its fades and its
+//! What a scroll is on the window: its content laid out past its box, its fades and its
 //! thumb.
 //!
 //! # Owns
@@ -43,6 +43,7 @@ use super::Clear;
 use super::FADE;
 use super::Fades;
 use super::thumb::Place;
+use super::thumb::Rail;
 use super::thumb::Thumb;
 use crate::fade::Edge;
 use crate::fade::mask;
@@ -64,6 +65,12 @@ pub(super) struct View<'a, M> {
     pub fades: Fades,
     /// Its thumb, unless it shows none.
     pub thumb: Option<Thumb>,
+    /// What its thumb runs along.
+    pub rail: Rail,
+    /// How far in from its edges a control scrolled into view stops, past its fades' reach.
+    pub clear: f32,
+    /// How far a wheel's notch scrolls it, where that is its own.
+    pub notch: Option<f32>,
     /// Whether the content is held to its end, where iced counts its offset from.
     pub anchor_bottom: bool,
 }
@@ -104,7 +111,14 @@ impl State {
 
     /// The pointer on the thumb, `over` it or holding it: whether it has `event` for itself, and
     /// how far down it drags the content.
-    fn drag(&mut self, event: &Event, track: Rectangle, cursor: mouse::Cursor, over: bool) -> (bool, Option<f32>) {
+    fn drag(
+        &mut self,
+        event: &Event,
+        bounds: Rectangle,
+        rail: Rail,
+        cursor: mouse::Cursor,
+        over: bool,
+    ) -> (bool, Option<f32>) {
         match (event, self.grip) {
             (Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)), _) if over => {
                 self.grip = cursor.position().map(|at| Grip {
@@ -114,7 +128,7 @@ impl State {
                 (true, None)
             }
             (Event::Mouse(mouse::Event::CursorMoved { position }), Some(grip)) => {
-                let top = self.place.dragged(track, grip.top, position.y - grip.at);
+                let top = self.place.dragged(bounds, rail, grip.top, position.y - grip.at);
                 (true, Some(top))
             }
             (Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)), Some(_)) => {
@@ -215,17 +229,31 @@ impl<M> View<'_, M> {
 
     /// How far in from its edges a control is clear of its fades.
     fn clear(&self) -> Clear {
-        let fade = f32::from(FADE.px());
         Clear {
             id: self.id.clone(),
-            above: self.reach.top + fade,
-            below: self.reach.bottom + fade,
+            above: self.reach.top + self.clear,
+            below: self.reach.bottom + self.clear,
+        }
+    }
+
+    /// `event` as iced's scrollable takes it: a wheel's notch as far as this scroll's own.
+    fn wheeled(&self, event: &Event) -> Option<Event> {
+        match (event, self.notch) {
+            (
+                Event::Mouse(mouse::Event::WheelScrolled {
+                    delta: mouse::ScrollDelta::Lines { x, y },
+                }),
+                Some(notch),
+            ) => Some(Event::Mouse(mouse::Event::WheelScrolled {
+                delta: mouse::ScrollDelta::Pixels { x: *x, y: y * notch },
+            })),
+            _ => None,
         }
     }
 
     /// The thumb's box, where there is one.
     fn thumb(&self, state: &State, track: Rectangle) -> Option<(Thumb, Rectangle)> {
-        Some((self.thumb?, state.place.thumb(track)?))
+        Some((self.thumb?, state.place.thumb(track, self.rail)?))
     }
 }
 
@@ -324,7 +352,7 @@ impl<M> Widget<M, Theme, Renderer> for View<'_, M> {
         let track = layout.bounds();
         let state = tree.state.downcast_mut::<State>();
         let over = self.thumb(state, track).is_some_and(|(_, thumb)| cursor.is_over(thumb));
-        let (taken, to) = state.drag(event, track, cursor, over);
+        let (taken, to) = state.drag(event, track, self.rail, cursor, over);
         let held = over || state.grip.is_some();
         let lit = f32::from(u8::from(held));
         if (state.lit.target() - lit).abs() > f32::EPSILON {
@@ -347,9 +375,10 @@ impl<M> Widget<M, Theme, Renderer> for View<'_, M> {
             } else {
                 cursor
             };
+            let wheeled = self.wheeled(event);
             self.content.as_widget_mut().update(
                 &mut tree.children[0],
-                event,
+                wheeled.as_ref().unwrap_or(event),
                 content,
                 cursor,
                 renderer,
