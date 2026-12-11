@@ -55,6 +55,7 @@ use crate::app::App;
 use crate::app::F;
 use crate::app::List;
 use crate::app::Message;
+use crate::app::PowerAction;
 use crate::app::Screen;
 use crate::backend::DEMO_BATTERY;
 use crate::backend::Demo;
@@ -632,6 +633,9 @@ fn install_states(out: &mut Out) {
     app.battery = Some(DEMO_BATTERY);
     let _ = app.update_inner(Message::Click(F::Power));
     take_app(out, "power-menu", &mut app);
+    app.shutting_down = Some(PowerAction::PowerOff);
+    take_app(out, "power-menu-busy", &mut app);
+    app.shutting_down = None;
     let _ = app.update_inner(Message::Click(F::PowerCancel));
 
     app.install = Some(install_at(StepId::Unpack, Duration::from_secs(90)));

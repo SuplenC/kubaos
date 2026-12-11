@@ -10,14 +10,7 @@ use kubaos_ui::component::dialog::Tone;
 use kubaos_ui::component::dialog::caller;
 use kubaos_ui::component::dialog::dialog;
 use kubaos_ui::component::dialog::scrim;
-use kubaos_ui::component::progress::spinner;
-use kubaos_ui::focus;
 use kubaos_ui::icon::Icon;
-use kubaos_ui::layout::row;
-use kubaos_ui::text::text;
-use kubaos_ui::tokens::IconSize;
-use kubaos_ui::tokens::Space;
-use kubaos_ui::tokens::Type;
 
 use crate::app::App;
 use crate::app::F;
@@ -105,35 +98,18 @@ pub fn power_shown(app: &App) -> Option<Shown> {
 }
 
 /// The power menu, a dialog over the dimmed screen, while it is open or still leaving. Its scrim
-/// takes every press, so nothing behind it reacts. Once an answer is taken, a spinner row stands
-/// where its buttons were until the machine goes down.
+/// takes every press, so nothing behind it reacts. Once an answer is taken it is busy until the
+/// machine goes down.
 pub(super) fn power_menu<'a>(app: &'a App, look: &Look) -> Option<El<'a>> {
     let shown = power_shown(app).filter(|shown| !shown.gone(look))?;
-    let c = look.colors;
     let copy = power_copy(app);
     let tone = if copy.danger { Tone::Danger } else { Tone::Normal };
     let kobo = caller("Kōbō").drawing(Some(super::mark(look)));
     let menu = dialog(kobo, copy.title, copy.body)
         .tone(tone)
         .shown(shown)
-        .over_window(app.power_behind.as_ref());
-    let menu = match copy.status {
-        Some(status) => menu.busy(
-            row(look, Space::S12)
-                .center()
-                .push(spinner(
-                    look,
-                    IconSize::S20,
-                    (app.now - app.epoch).as_secs_f32(),
-                    if copy.danger {
-                        focus::Tone::Error
-                    } else {
-                        focus::Tone::Accent
-                    },
-                ))
-                .push(text(status, Type::Body, c.on_surface_variant)),
-        ),
-        None => menu.buttons(
+        .over_window(app.power_behind.as_ref())
+        .buttons(
             button_bar(
                 button(copy.off)
                     .icon(Icon::PowerSettingsNew)
@@ -151,7 +127,10 @@ pub(super) fn power_menu<'a>(app: &'a App, look: &Look) -> Option<El<'a>> {
                     .on_press(Message::Click(F::PowerCancel))
                     .focused(app.is_focused(F::PowerCancel)),
             ),
-        ),
+        );
+    let menu = match copy.status {
+        Some(status) => menu.busy(status, (app.now - app.epoch).as_secs_f32()),
+        None => menu,
     };
     Some(scrim(look, menu.view(look)).shown(shown).into())
 }
