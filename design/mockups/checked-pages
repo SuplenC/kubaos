@@ -14,9 +14,12 @@ card
 checkbox
 chip
 collapsible
+description-list
 dialog
 divider
 elevation
+empty-state
+error-block
 field
 figure
 focus
@@ -26,8 +29,10 @@ icon
 icon-button
 icon-tile
 keycap
+log
 marquee
 menu
+meter
 motion
 notification-card
 notification-group
@@ -36,6 +41,8 @@ order-list
 pill
 popover
 popup-stack
+progress-bar
+progress-panel
 prompt
 radio
 ring
@@ -45,10 +52,12 @@ select
 shortcuts
 skeleton
 slider
+sparkline
 spinner
 spinner-in-context
 stepper
 switch
+table
 tabs
 text
 tile
