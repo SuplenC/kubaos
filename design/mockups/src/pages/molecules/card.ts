@@ -25,10 +25,13 @@ const COLUMN = "var(--size-column)";
 /** A card's room in a grid of two on a page: half the column, less half the gap between two. */
 const HALF = "calc((var(--size-column) - var(--space-s16)) / 2)";
 
-const DISK: CardOptions = {
-  header: { glyph: "hard_drive", title: "Samsung 990 Pro", subtitle: "2 TB · NVMe · 3 partitions" },
-  body: [wrapped("Everything on it goes: three partitions, Windows included.", "body", "on_surface")],
-};
+/** The disk's card. Its body is made anew for each: one element is in one place. */
+function disk(): HTMLElement {
+  return card({
+    header: { glyph: "hard_drive", title: "Samsung 990 Pro", subtitle: "2 TB · NVMe · 3 partitions" },
+    body: [wrapped("Everything on it goes: three partitions, Windows included.", "body", "on_surface")],
+  });
+}
 
 /** The disk's card with its button bar, its words at the toolbar's length. */
 function withActions(): CardOptions {
@@ -59,7 +62,7 @@ function live(): HTMLElement {
 
 /** Two cards side by side in a grid, ending together. */
 function pair(): HTMLElement {
-  const grid = row("s16", "start", within(HALF, card(DISK)), within(HALF, log()));
+  const grid = row("s16", "start", within(HALF, disk()), within(HALF, log()));
   grid.style.alignItems = "stretch";
   return within(COLUMN, grid);
 }
@@ -87,7 +90,7 @@ export default page({
     daylight: true,
   },
   variants: [
-    { name: "A header and a body", for: "facts that belong together", sample: () => within(COLUMN, card(DISK)) },
+    { name: "A header and a body", for: "facts that belong together", sample: () => within(COLUMN, disk()) },
     { name: "With a button bar", for: "something to do, at its foot, Tonal", sample: () => within(COLUMN, card(withActions())) },
     { name: "Holding a picture", for: "`space.s16` in, at `radius.row`", sample: () => within(HALF, pictured()) },
     { name: "Pressable", for: "one press target as a whole", sample: () => within(COLUMN, log()) },
@@ -125,7 +128,7 @@ export default page({
     missingPicture: doesntApply("a picture in it is a `Media`; its symbol is always there."),
     counts: [
       { name: "A title alone", for: "the least it holds", sample: () => within(HALF, card({ header: { title: "Install log" } })) },
-      { name: "A header and a body", for: "the usual card", sample: () => within(HALF, card(DISK)) },
+      { name: "A header and a body", for: "the usual card", sample: () => within(HALF, disk()) },
       { name: "Two side by side", for: "one row's height, ending together", sample: pair },
     ],
   },
@@ -136,7 +139,7 @@ export default page({
       { name: "Focus arrives", what: "The tube and glow fade in over `short` on `standard`.", tracks: lights(".k-card", "a pressable card", 0, 1), reduced: "same", back: "cuts", sample: () => cell(ROWS[0].options, "rest") },
       { name: "Focus leaves", what: "Back to rest over `short` on `standard`.", tracks: lights(".k-card", "a pressable card", 1, 0), reduced: "same", back: "cuts", sample: () => cell(ROWS[0].options, "lit") },
       { name: "Pressed", what: "Over `micro` the tube runs white-hot and the glow brightens; by day the tone tints it.", tracks: press(".k-card", "a pressable card"), reduced: "same", back: "plays", sample: () => cell(ROWS[0].options, "lit") },
-      ...powerMoves(() => row("s16", "start", cell(ROWS[0].options, "lit"), within("var(--size-thumbnail_width)", card(DISK)))),
+      ...powerMoves(() => row("s16", "start", cell(ROWS[0].options, "lit"), within("var(--size-thumbnail_width)", disk()))),
     ],
   },
   keyboard: {
