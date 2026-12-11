@@ -22,6 +22,7 @@
 //!   [`Easing::Standard`], never the flicker, which is for power changes.
 //! - Lit content's glow ([`lit_content`]): a control's label and symbol drawn in its tone, or a
 //!   label on its fill, glowing round their letters and strokes.
+//! - A thin lit line's glow ([`line_glow`]): a banner's or a collapsible's rail.
 //!
 //! # Not here
 //!
@@ -776,6 +777,92 @@ pub fn stroke_glow(scale: Scale, which: ContentGlow) -> Vec<(f32, f32)> {
             (hairline * (f32::from(i) + 1.0), opacity)
         })
         .collect()
+}
+
+/// A control's glow as the blurs a thin line casts: each one's spread and its opacity.
+pub const CONTROL_BLURS: &[(u16, f32)] = &[
+    (tokens::FOCUS_NEAR, tokens::FOCUS_NEAR_OPACITY),
+    (tokens::FOCUS_FAR, tokens::FOCUS_FAR_OPACITY),
+];
+
+/// Lit content's glow as the blur a thin line casts.
+pub const CONTENT_BLURS: &[(u16, f32)] = &[(tokens::FOCUS_CONTENT_NEAR, tokens::FOCUS_CONTENT_GLOW)];
+
+/// How many times its nearest blur's spread a line's glow is drawn out to: past it, what is left
+/// is under one step of a colour.
+const BLUR_REACH: u16 = 3;
+
+/// One ring of a thin line's glow, a device pixel thick, its edges in logical pixels past the line.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LineRing {
+    /// Past either side.
+    across: f32,
+    /// Past either end: less, and short of it close in, since a line's glow is only half as bright
+    /// at its ends as along it.
+    along: f32,
+    thick: f32,
+    opacity: f32,
+}
+
+/// The glow round a line `width` thick at `scale`. A line is too thin to cast a control's whole
+/// glow: each of `blurs`, the nearest first, is the line blurred by its spread, so it is as faint
+/// as the line is thin beside it. Rings side by side, not bands over one another as [`rings`]: at
+/// under two steps of a colour each, as many layers would round to another tint.
+pub fn line_glow(scale: Scale, width: f32, blurs: &[(u16, f32)]) -> Vec<LineRing> {
+    let Some(&(near, _)) = blurs.first() else {
+        return Vec::new();
+    };
+    let hairline = scale.hairline();
+    let opacity = |d: f32| {
+        let clear: f32 = blurs
+            .iter()
+            .map(|&(spread, opacity)| {
+                let spread = f32::from(spread);
+                let peak = width / (spread * std::f32::consts::TAU.sqrt());
+                1.0 - opacity * peak * (-d * d / (2.0 * spread * spread)).exp()
+            })
+            .product();
+        1.0 - clear
+    };
+    (0..device_reach(BLUR_REACH * near, scale))
+        .map(|i| {
+            let across = hairline * (f32::from(i) + 1.0);
+            LineRing {
+                across,
+                along: across - f32::from(near),
+                thick: hairline,
+                opacity: opacity(across + (width - hairline) / 2.0),
+            }
+        })
+        .collect()
+}
+
+impl LineRing {
+    /// Draws it in `colour` round `line`, which stands on end.
+    pub fn draw(self, renderer: &mut Renderer, line: Rectangle, colour: Color) {
+        let width = line.width + 2.0 * self.across;
+        let height = line.height + 2.0 * self.along;
+        if height <= 0.0 {
+            return;
+        }
+        renderer.fill_quad(
+            renderer::Quad {
+                bounds: Rectangle {
+                    x: line.x - self.across,
+                    y: line.y - self.along,
+                    width,
+                    height,
+                },
+                border: Border::default()
+                    .rounded(width / 2.0)
+                    .width(self.thick)
+                    .color(color::alpha(colour, self.opacity)),
+                snap: true,
+                ..renderer::Quad::default()
+            },
+            Background::Color(Color::TRANSPARENT),
+        );
+    }
 }
 
 /// What lit content is, for its glow to be drawn round it.
