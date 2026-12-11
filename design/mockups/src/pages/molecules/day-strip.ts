@@ -1,4 +1,4 @@
-// The DayStrip page, a DRAFT: `docs/design/components/day-strip.md`. A row of days to pick one of,
+// The DayStrip page: `docs/design/components/day-strip.md`. A row of days to pick one of,
 // each its forecast at a glance: the clock popup's week in its weather view.
 
 import type { Pinned } from "../../lib/control.ts";
@@ -47,7 +47,7 @@ export default page<Shown>({
   slug: "day-strip",
   title: "DayStrip",
   lede: "A row of days to pick one of, each its name, symbol, high and low: the forecast's week.",
-  code: { unbuilt: "Rust and QML: not built yet" },
+  code: { qml: "DayStrip" },
   stage: { live: () => strip(), hint: "click a day; Tab, then ← →", daylight: true },
   variants: [
     { name: "A week", for: "seven days, today picked", sample: () => strip() },

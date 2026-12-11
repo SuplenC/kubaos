@@ -23,6 +23,9 @@ K.Page {
         K.Stack {
             gap: K.Tokens.space.s48
 
+            S.DayStrips {
+            }
+
             S.ScrollingLists {
             }
 
