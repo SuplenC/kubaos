@@ -209,6 +209,13 @@
   z-index: 2;
 }
 
+/* Its parts' row is as tall as it is, so each part is centred on the row's height, whatever is
+   beside it. */
+.k-list-row:not([data-loading]) > .k-row:first-child,
+.k-list-row[data-clear] > .k-row:first-child > .k-row {
+  align-self: stretch;
+}
+
 .k-list-row[data-lines="two"] {
   height: var(--size-row_two_line);
 }
@@ -321,7 +328,6 @@
 
 /* The tick's room, `body_strong`'s symbol, kept when unticked so the rows' ends line up. */
 .k-list-check {
-  position: relative;
   display: block;
   flex: none;
   width: var(--type-body_strong-icon);
@@ -329,9 +335,7 @@
 }
 
 .k-list-check > .k-icon {
-  position: absolute;
-  left: 0;
-  top: 0;
+  display: block;
 }
 
 /* A loading row's lines: their share of the words' room, on whole device pixels. */
@@ -770,7 +774,17 @@
 
 .k-list-note > :first-child,
 .k-list-disclosure > :first-child {
-  flex: 1;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.k-list-disclosure > .k-control {
+  margin-inline-start: auto;
+}
+
+/* A subtitle after its symbol ends in an ellipsis at the words' end, as one alone does. */
+.k-list-row .k-stack > .k-row > .k-text {
+  flex: 0 1 auto;
   min-width: 0;
 }
 
@@ -788,12 +802,13 @@
   --hover: 1;
 }
 
-/* The forget × (`forget`): centred on the tick's room, quiet until the row or the × is lit. */
+/* The forget × (`forget`): centred on the tick's room on whole device pixels, quiet until the row
+   or the × is lit. */
 .k-list-forget {
+  --spare: calc(var(--type-body_strong-icon) - var(--size-control_sm));
   position: absolute;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
+  right: calc(var(--space-s16) + var(--spare) - round(down, calc(var(--spare) / 2), 1px));
+  top: round(down, calc((100% - var(--size-control_sm)) / 2), 1px);
   opacity: 0;
   transition: opacity var(--motion-micro) var(--easing-standard);
 }
@@ -817,13 +832,23 @@
   opacity: var(--opacity-subdued);
 }
 
+/* Sticky with no offset is where it is in the flow, and the geometry check reads it as placed over
+   its list: it takes none of the gap it stands in. */
 .k-list-drop {
-  margin-block: calc((var(--space-s4) + var(--stroke-thin)) / -2);
+  position: sticky;
   display: block;
   flex: none;
   align-self: stretch;
-  height: var(--stroke-thin);
-  margin-inline: var(--space-s12);
+  height: 0;
+  margin-bottom: calc(-1 * var(--space-s4));
+}
+
+.k-list-drop-line {
+  --thin: max(1px, round(nearest, var(--stroke-thin), 1px));
+  position: absolute;
+  inset-inline: var(--space-s12);
+  top: calc(-1 * round(nearest, calc((var(--space-s4) + var(--thin)) / 2), 1px));
+  height: var(--thin);
   border-radius: var(--radius-full);
   background: var(--color-primary);
 }

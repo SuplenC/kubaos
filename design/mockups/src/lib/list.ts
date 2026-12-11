@@ -113,7 +113,7 @@ export type ListRowSpec = RowTaking & {
   readonly lifted?: boolean;
   /** Taking it adds it: a + in its tick's room while it is the current row. */
   readonly adds?: boolean;
-  /** Its title is a name that varies, a network's or a device's: cut with an ellipsis where it doesn't fit. */
+  /** Its words vary, as a network's name or a device's: cut with an ellipsis where they don't fit. */
   readonly named?: boolean;
   /**
    * A tip: how to do what it is about faster, a whole sentence naming its keys as `[Key]`. A `Tip`
@@ -176,9 +176,10 @@ function words(spec: ListRowSpec): HTMLElement {
   if (spec.subtitle !== undefined) {
     const subtitle = clamped(spec.subtitle, "small");
     subtitle.style.color = "var(--muted)";
+    if (spec.named) declare(subtitle, { variable: true });
     if (spec.subtitleIcon) {
       const glyph = icon(spec.subtitleIcon, "var(--type-small-icon)", "var(--muted)");
-      lines.push(filling(row("s4", "centre", glyph, filling(subtitle))));
+      lines.push(filling(row("s4", "centre", glyph, subtitle)));
     } else lines.push(subtitle);
   }
   return filling(stack(spec.tight ? 0 : "s4", "start", ...lines));
@@ -216,7 +217,7 @@ function ends(spec: ListRowSpec): Element[] {
       const mark = icon("add", "var(--type-body_strong-icon)", "var(--title)");
       mark.classList.add("k-list-add");
       room.append(mark);
-    } else if (spec.forget) room.append(forgetButton(spec.forget));
+    }
     parts.push(room);
   }
   return parts;
@@ -242,7 +243,7 @@ function checkMark(ticked: boolean): HTMLElement {
 }
 
 /**
- * The × that forgets a saved row: a Text sm icon button centred on the tick's room, quiet until the
+ * The × that forgets a saved row: a Text sm icon button over the row, centred on the tick's room, quiet until the
  * row or the × itself is lit, fading over `micro`. Its press is its own, not the row's.
  */
 function forgetButton(forget: () => void): HTMLElement {
@@ -298,6 +299,7 @@ export function listRow(spec: ListRowSpec, current = false, pinned?: RowPinned):
     // so each says the one gap it draws.
     if (first && item.hasAttribute("data-clear")) item.append(filling(row("s16", "centre", first, filling(row("s12", "centre", ...rest)))));
     else item.append(filling(row("s12", "centre", ...(first ? [first] : []), ...rest)));
+    if (spec.forget && !spec.checked && !spec.opens && !spec.box && !spec.adds) item.append(forgetButton(spec.forget));
     if (spec.tip !== undefined) {
       item.dataset.tip = "";
       const said = tipLine(spec.tip, spec.tipSymbol);
@@ -315,7 +317,16 @@ export function listRow(spec: ListRowSpec, current = false, pinned?: RowPinned):
   }
   const shape = spec.loading ? "two-line" : twoLines(spec) ? "two-line" : "one-line";
   const symbol = spec.icon ? (spec.tile ? "tile" : "icon") : undefined;
-  return probe(item, { role: "component", name: "ListRow", variant: variant(shape, symbol, spec.subtitleIcon && "subtitle-icon", spec.danger && "danger", spec.loading && "loading", spec.tip !== undefined && "tip"), fixed: spec.tip !== undefined ? { width: false, height: false } : FIXED_HEIGHT });
+  return probe(item, { role: "component", name: "ListRow", variant: variant(shape, symbol, spec.subtitleIcon && "subtitle-icon", spec.danger && "danger", spec.loading && "loading", standing(spec), spec.tip !== undefined && "tip"), fixed: spec.tip !== undefined ? { width: false, height: false } : FIXED_HEIGHT });
+}
+
+/**
+ * How a tall row's words stand where they aren't a title over a subtitle `space.s4` apart, which
+ * sets where they are down the row: a title alone, or a subtitle right under it.
+ */
+function standing(spec: ListRowSpec): string | undefined {
+  if (spec.tall && spec.subtitle === undefined) return "title-alone";
+  return spec.tight && spec.subtitle !== undefined ? "tight" : undefined;
 }
 
 /** Whether a row can take the keyboard: one that isn't disabled, loading or a note. */
@@ -781,9 +792,10 @@ function drag(thumb: HTMLElement, pane: HTMLElement, box: HTMLElement): void {
   });
 }
 
-/** The well with nothing in it: `message` centred on one line. */
-export function emptyList(message: string): HTMLElement {
+/** The well with nothing in it: `message` centred on one line, which a message that `varies` may run past. */
+export function emptyList(message: string, varies = false): HTMLElement {
   const words = clamped(message, "body", "on_surface_variant");
+  if (varies) declare(words, { variable: true });
   words.classList.add("k-list-empty-words");
   const room = document.createElement("span");
   room.className = "k-list-empty";
@@ -850,7 +862,11 @@ export function listDisclosure(words: string, options: DisclosureOptions): HTMLE
  * goes before, inset `space.s12` as the rows' words are.
  */
 export function dropLine(): HTMLElement {
+  // It stands in no row's way: a place of no height before the row, the line over the gap above it.
+  const place = document.createElement("span");
+  place.className = "k-list-drop";
   const line = document.createElement("span");
-  line.className = "k-list-drop";
-  return probe(line, { role: "component", name: "ListDropLine", variant: "", fixed: { width: false, height: true } });
+  line.className = "k-list-drop-line";
+  place.append(probe(line, { role: "component", name: "ListDropLine", variant: "", fixed: { width: false, height: false } }, { overhangs: true }));
+  return place;
 }
