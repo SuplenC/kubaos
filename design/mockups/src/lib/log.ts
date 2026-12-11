@@ -14,7 +14,7 @@
 
 import "./feedback.css";
 import { scaleOf, scrolled } from "./list.ts";
-import { stack } from "./layout.ts";
+import { filling, stack } from "./layout.ts";
 import { text, wrapped } from "./text.ts";
 import { length } from "./tokens.ts";
 
@@ -58,7 +58,7 @@ export interface Log {
 
 function lineOf(line: LogLine, unwrapped: boolean): HTMLElement {
   const colour = LEVEL_COLOURS[line.level];
-  const element = unwrapped ? text(line.text, "mono", colour) : wrapped(line.text, "mono", colour);
+  const element = unwrapped ? text(line.text, "mono", colour) : filling(wrapped(line.text, "mono", colour));
   element.classList.add("k-log-line");
   element.dataset.level = line.level;
   return element;

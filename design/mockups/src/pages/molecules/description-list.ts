@@ -62,7 +62,7 @@ export default page({
   slug: "description-list",
   title: "DescriptionList",
   lede: "Facts beside their labels, as a summary reads them: a label a quarter of the width, its value the rest.",
-  code: { rust: "description::description_list", qml: "DescriptionList", unbuilt: "a line's action: not built yet" },
+  code: { rust: "description::description_list", qml: "DescriptionList" },
   stage: {
     live: () => facts(INSTALL, "100%"),
     hint: "words, not a control: Tab passes it",

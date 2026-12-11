@@ -92,6 +92,7 @@
 
 /* A caption longer than the line breaks between words before it pushes past the bar's end. */
 .k-progress-caption > .k-row {
+  flex: 0 1 auto;
   min-width: 0;
 }
 
@@ -125,7 +126,6 @@
   align-self: stretch;
   justify-content: center;
   align-items: center;
-  min-height: var(--room-height, auto);
 }
 
 .k-progress-panel-column {
@@ -270,8 +270,10 @@
   transition: --log-open var(--motion-medium) var(--easing-emphasized_decel);
 }
 
+/* Shut, the log isn't drawn at all. */
 .k-log-room > .k-log {
   margin-top: var(--log-gap);
+  opacity: clamp(0, calc(var(--log-open) * 1000000), 1);
 }
 
 [data-sequence] .k-log-room,

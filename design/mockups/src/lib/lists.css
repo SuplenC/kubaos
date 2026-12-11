@@ -537,9 +537,17 @@
   align-self: stretch;
   grid-template-columns: var(--columns, minmax(min-content, 1fr) 3fr);
   gap: var(--space-s8);
-  /* A label in `small` sits on its value's first line, baseline to baseline: tops lined up would
-     leave the smaller label riding high. */
-  align-items: baseline;
+  align-items: start;
+}
+
+/* A label in `small` sits on its value's first line, baseline to baseline: tops lined up would
+   leave the smaller label riding high (`settle`). */
+.k-fact-label {
+  margin-top: var(--label-drop, 0);
+}
+
+.k-fact-label > span {
+  position: relative;
 }
 
 .k-fact-value {
