@@ -50,7 +50,7 @@ use crate::theme::jp;
 use crate::ui::El;
 
 /// A card on Last chance, as tall as the one beside it.
-fn block<'a>(id: &'static str, glyph: Icon, title: &'a str, facts: Vec<Fact<'a>>, look: &Look) -> El<'a> {
+fn block<'a>(id: &'static str, glyph: Icon, title: &'a str, facts: Vec<Fact<'a, Message>>, look: &Look) -> El<'a> {
     let c = look.colors;
     widget::container(
         card(

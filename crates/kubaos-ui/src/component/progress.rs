@@ -1,4 +1,5 @@
-//! Progress: a bar for work that knows how far it is, a spinner for work that doesn't.
+//! Progress: a bar for work that knows how far it is, a spinner for work that doesn't, and a panel
+//! that follows one job to its end.
 
 use std::f32::consts::PI;
 use std::time::Instant;
@@ -52,7 +53,9 @@ use crate::probe::Axis;
 use crate::probe::Fixed;
 use crate::probe::Tag;
 use crate::scale::Scale;
-use crate::text::text;
+use crate::snap::centre_x;
+use crate::text::aligned;
+use crate::text::centred::centred;
 use crate::tokens;
 use crate::tokens::Duration;
 use crate::tokens::Easing;
@@ -65,7 +68,8 @@ use crate::tokens::Size;
 use crate::tokens::Space;
 use crate::tokens::Type;
 
-/// A bar filled to `fraction` (0 to 1), the fill glowing in its own colour. The fill follows the
+/// A bar filled to `fraction` (0 to 1), the fill glowing in its own colour at night while the
+/// signs are on. The fill follows the
 /// work over [`Duration::Short`] on [`Easing::Linear`], so it moves with the work instead of
 /// jumping; a bar that shows up already part full starts there.
 pub fn bar<'a, M: 'a>(look: &Look, fraction: f32) -> Element<'a, M> {
@@ -102,7 +106,7 @@ pub fn captioned<'a, M: 'a>(
         row(look, Space::S8)
             .center()
             .push(icon(look, glyph, Type::Small.icon(), muted))
-            .push(text(words, Type::Small, muted))
+            .push(aligned(words, Type::Small, muted, Horizontal::Right, Length::Shrink))
             .into()
     } else {
         widget::Space::new()
@@ -111,6 +115,69 @@ pub fn captioned<'a, M: 'a>(
     };
     let line = widget::container(line).width(Length::Fill).align_x(Horizontal::Right);
     stack(look, Space::S8).width(Extent::Fill).push(line).push(bar).into()
+}
+
+/// Where a job a [`progress_panel`] follows stands.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum JobState {
+    /// Going on, as far as it is, 0 to 1, once it can tell.
+    Running(Option<f32>),
+    Succeeded,
+    Failed,
+}
+
+/// A job followed to its end, in a column [`Size::Column`] wide at most, centred in its room: its
+/// state as one big symbol, a spinner `seconds` into its turn while it can't tell how far it is;
+/// its `title`; its bar once it can; and a line with its state and the `message` it last said, if
+/// it has said one.
+pub fn progress_panel<'a, M: 'a>(
+    look: &Look,
+    title: impl Into<String>,
+    state: JobState,
+    message: &str,
+    seconds: f32,
+) -> Element<'a, M> {
+    let c = look.colors;
+    let (glyph, colour, variant) = match state {
+        JobState::Running(_) => (Icon::HourglassTop, c.primary, "running"),
+        JobState::Succeeded => (Icon::CheckCircle, c.primary, "succeeded"),
+        JobState::Failed => (Icon::Error, c.error, "failed"),
+    };
+    let lead = if state == JobState::Running(None) {
+        spinner(look, IconSize::S48, seconds, Tone::Accent)
+    } else {
+        icon(look, glyph, IconSize::S48, colour)
+    };
+    let fraction = match state {
+        JobState::Running(fraction) => fraction,
+        JobState::Succeeded => Some(1.0),
+        JobState::Failed => None,
+    };
+    let said = match state {
+        JobState::Running(Some(fraction)) => format!("{:.0}%", fraction * 100.0),
+        JobState::Running(None) => "Running".to_owned(),
+        JobState::Succeeded => "Done".to_owned(),
+        JobState::Failed => "Failed".to_owned(),
+    };
+    let line = if message.is_empty() {
+        said
+    } else {
+        format!("{said} · {message}")
+    };
+    let ink = if state == JobState::Failed {
+        c.error
+    } else {
+        c.on_surface_variant
+    };
+    let column = stack(look, Space::S16)
+        .center()
+        .push(lead)
+        .push(centred(look, title, Type::Headline, c.on_surface))
+        .extend(fraction.map(|fraction| bar(look, fraction)))
+        .push(centred(look, line, Type::Body, ink));
+    let column = widget::container(column).max_width(f32::from(Size::Column.px()));
+    let view = centre_x(look.scale, column);
+    probe::component("ProgressPanel", [variant, "", ""], Fixed::NONE, view)
 }
 
 /// What a bar's fill says.
@@ -136,6 +203,7 @@ fn drawn<'a, M: 'a>(look: &Look, fraction: f32, follows: bool, kind: Fill) -> El
         follows,
         fill,
         track,
+        glow: color::alpha(fill, ShadowToken::Glow.opacity() * look.signs()),
         scale: look.scale,
     };
     // The fill's row, as the geometry check has always seen it: the shell's bar reports the same.
@@ -157,6 +225,8 @@ struct Bar {
     follows: bool,
     fill: Color,
     track: Color,
+    /// The fill's own colour, as bright as the signs burn.
+    glow: Color,
     scale: Scale,
 }
 
@@ -256,7 +326,7 @@ impl<M> Widget<M, Theme, Renderer> for Bar {
                 bounds: Rectangle { width, ..bounds },
                 border: pill,
                 shadow: Shadow {
-                    color: color::alpha(self.fill, ShadowToken::Glow.opacity()),
+                    color: self.glow,
                     offset: Vector::new(0.0, f32::from(ShadowToken::Glow.y())),
                     blur_radius: f32::from(ShadowToken::Glow.blur()),
                 },
