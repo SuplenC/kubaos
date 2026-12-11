@@ -80,6 +80,28 @@ QtObject {
         return inner >= Tokens.radius.full ? inner : inner + by;
     }
 
+    // The focus glow's opacity `d` logical pixels outside the light's edge: `kubaos-ui`'s
+    // `focus::glow`.
+    function glow(d: real): real {
+        const fade = (reach, opacity) => d >= reach ? 0 : opacity * Math.pow(1 - d / reach, 2);
+        const near = fade(Tokens.focus.near, Tokens.focus.near_opacity);
+        const far = fade(Tokens.focus.far, Tokens.focus.far_opacity);
+        return 1 - (1 - near) * (1 - far);
+    }
+
+    // How many device pixels out the glow reaches.
+    function glowBands(dpr: real): int {
+        return Math.ceil(Tokens.focus.far * dpr - 1e-3);
+    }
+
+    // The opacity of the glow's band `i` device pixels past the first, `gain` times as bright, up to
+    // opaque. Every wider band covers this one's pixel too, so it adds what takes the glow from the
+    // next pixel out's to its own: `focus::rings`.
+    function glowBand(i: int, dpr: real, gain: real): real {
+        const at = i => i >= look.glowBands(dpr) ? 0 : Math.min(1, look.glow((i + 0.5) / dpr) * gain);
+        return 1 - (1 - at(i)) / Math.max(1e-6, 1 - at(i + 1));
+    }
+
     // Whether `item`'s whole box shows inside every ancestor that clips it. What floats over the
     // window for a control (a hint, a tooltip) asks this, so a control scrolled out of its view,
     // even part way, takes what floats for it along.

@@ -7,6 +7,7 @@
 //!
 //! - [`keycap`], one key, and [`key_hints`], keys and what they do side by side; [`keys`], a
 //!   combination split into its keys.
+//! - [`sentence`], words that name keys as they go.
 //! - [`key_prompt`], the keys a surface asks to be pressed now, large and lit.
 //!
 //! # Not here
@@ -35,6 +36,7 @@ use iced::advanced::overlay;
 use iced::advanced::renderer;
 use iced::advanced::widget::Operation;
 use iced::advanced::widget::Tree;
+use iced::widget::text::IntoFragment;
 
 use crate::color;
 use crate::layout::Gap;
@@ -56,7 +58,7 @@ use crate::tokens::Type;
 /// heavier bottom, the small radius, 4 either side of the key and never narrower than tall, so a
 /// one-letter key is square. It sits inline with body and caption text without making the line
 /// taller.
-pub fn keycap<'a, M: 'a>(look: &Look, key: &'a str) -> Element<'a, M> {
+pub fn keycap<'a, M: 'a>(look: &Look, key: impl IntoFragment<'a>) -> Element<'a, M> {
     toned_keycap(look, key, KeycapTone::Rest)
 }
 
@@ -71,7 +73,7 @@ pub(crate) enum KeycapTone {
 }
 
 /// A [`keycap`] in `tone`.
-pub(crate) fn toned_keycap<'a, M: 'a>(look: &Look, key: &'a str, tone: KeycapTone) -> Element<'a, M> {
+pub(crate) fn toned_keycap<'a, M: 'a>(look: &Look, key: impl IntoFragment<'a>, tone: KeycapTone) -> Element<'a, M> {
     let c = look.colors;
     let (ink, edge) = match tone {
         KeycapTone::Lit => (c.primary, c.primary),
@@ -130,7 +132,11 @@ pub fn keys<'a>(combination: &'a str) -> Vec<&'a str> {
 /// their room: a hint that would pass it is left out whole, and so is every hint after it, so none
 /// is cut through a keycap.
 pub fn key_hints<'a, M: 'a>(look: &Look, hints: &[(&'a str, &'a str)]) -> Element<'a, M> {
-    let c = look.colors;
+    key_hints_in(look, hints, look.colors.on_surface_variant)
+}
+
+/// [`key_hints`], what each key does in `color`: on a surface that isn't the page's, as a toast.
+pub fn key_hints_in<'a, M: 'a>(look: &Look, hints: &[(&'a str, &'a str)], color: Color) -> Element<'a, M> {
     let hints = hints
         .iter()
         .map(|&(combination, what)| {
@@ -141,7 +147,7 @@ pub fn key_hints<'a, M: 'a>(look: &Look, hints: &[(&'a str, &'a str)]) -> Elemen
             if what.is_empty() {
                 hint.into()
             } else {
-                hint.push(text(what, Type::Caption, c.on_surface_variant)).into()
+                hint.push(text(what, Type::Caption, color)).into()
             }
         })
         .collect();
@@ -287,9 +293,12 @@ impl<M> Widget<M, Theme, Renderer> for Face<'_, M> {
 
 mod prompt;
 mod room;
+mod sentence;
 
 pub use prompt::KeyPrompt;
 pub use prompt::key_prompt;
+pub(crate) use sentence::keyed;
+pub use sentence::sentence;
 
 #[cfg(test)]
 mod tests;

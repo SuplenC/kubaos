@@ -1,70 +1,256 @@
 import QtQuick
 import KubaOS.Components as K
+import "samples.js" as Samples
 
 // The components page's "Banners" section, drawn with `KubaOS.Components`: the section
-// `crates/kubaos-specimen/src/pages/components/banners.rs` draws with `kubaos-ui`, box for box.
+// `crates/kubaos-specimen/src/pages/components/banners.rs` draws with `kubaos-ui`, box for box. The
+// Banner mockup page's samples, with its words, in the rooms it draws them in.
 K.Section {
+    id: section
+
+    readonly property var titles: ["Last chance.", "Last chance to not fuck this up. Everything on Samsung 990 Pro (nvme0n1, 2 TB) gets erased."]
+    readonly property var bodies: ["There's no undo.", "All 3 partitions, Windows 11 included. There's no undo, and nothing on it comes back."]
+    readonly property string erased: "All 3 partitions, Windows 11 included. There's no undo."
+    readonly property string battery: "12% left. Plug the damn thing in."
+    readonly property string spaces: "[Super] [Tab] goes to the next workspace."
+    readonly property string resize: "Hold [Super] and drag with the right button to resize a window from anywhere on it; the left button moves it."
+    // How far the held samples' bars are.
+    readonly property real held: 0.4
+
     title: "Banners"
-    description: "A message that matters on the page itself, its actions inside: info, a warning, and danger, really red, holding the button that destroys."
+    description: "A message that matters on the page itself, with what to do about it inside: info, a warning, danger and a tip, each a rail of its tone down the same flat box; small outside a card, and a line inside one."
+
+    // A banner in a column of text's room.
+    component Plain: Room {
+        across: K.Tokens.size.column
+    }
+
+    component Beside: K.Banner {
+        icon: "storage"
+        title: "KubaOS goes into the free space on Samsung 990 Pro (nvme0n1, 2 TB)."
+        body: "Windows 11 stays where it is."
+    }
+
+    component Battery: K.Banner {
+        tone: "Warning"
+        icon: "battery_1_bar"
+        title: section.battery
+    }
+
+    // Erasing, with Back and the button that erases.
+    component Erase: K.Banner {
+        tone: "Danger"
+        icon: "warning"
+        title: section.titles[1]
+        body: section.erased
+        antagonists: [
+            K.Button {
+                text: "Back"
+            }
+        ]
+        protagonists: [
+            K.Button {
+                text: "Hold to erase and install"
+                icon: "download"
+            }
+        ]
+    }
+
+    // What Kōbō's Last chance holds, erasing, its button held to `held`.
+    component Erasing: Erase {
+        property alias held: timed.value
+
+        foot: [
+            K.ProgressBar {
+                id: timed
+
+                danger: true
+            }
+        ]
+    }
+
+    // The same going into the free space.
+    component Installing: Beside {
+        property alias held: timed.value
+
+        antagonists: [
+            K.Button {
+                text: "Back"
+            }
+        ]
+        protagonists: [
+            K.Button {
+                text: "Hold to install"
+                icon: "download"
+            }
+        ]
+        foot: [
+            K.ProgressBar {
+                id: timed
+            }
+        ]
+    }
+
+    component TipLine: K.Banner {
+        tone: "Tip"
+        size: "Line"
+        icon: "lightbulb"
+        body: section.spaces
+    }
+
+    component Tip: K.Banner {
+        tone: "Tip"
+        size: "Small"
+        icon: "lightbulb"
+        title: "Tip"
+        body: section.spaces
+    }
 
     K.Stack {
         fill: true
-        gap: K.Tokens.space.s16
+        gap: K.Tokens.space.s24
 
-        K.Banner {
-            tone: "Info"
-            icon: "storage"
-            title: "KubaOS goes into the free space on Samsung SSD 990 PRO."
-            body: "Windows stays where it is."
-        }
+        Erasing {}
 
-        K.Banner {
-            tone: "Warning"
-            icon: "warning"
-            title: "12% left. Plug the damn thing in."
-            body: "An install on battery may not finish."
-        }
+        K.Flow {
+            gap: K.Tokens.space.s24
 
-        K.Banner {
-            tone: "Danger"
-            icon: "warning"
-            title: "Everything on Samsung SSD 990 PRO (nvme0n1, 2 TB) gets erased."
-            body: "All 4 partitions, Windows included. There's no undo."
-            foot: [
-                K.ProgressBar {
-                    value: 0.4
-                    danger: true
+            Plain {
+                Beside {
+                    icon: "info"
                 }
-            ]
-
-            K.Button {
-                text: "Back"
-                kind: "Text"
-                icon: "arrow_back"
             }
 
-            K.Stack {
-                gap: K.Tokens.space.s8
-
-                K.Button {
-                    text: "Hold to erase and install"
-                    kind: "Danger"
-                    icon: "download"
+            Plain {
+                Battery {
+                    body: "The install takes about ten minutes."
                 }
+            }
 
-                K.Row {
-                    gap: K.Tokens.space.s4
-                    align: "centre"
+            Plain {
+                K.Banner {
+                    tone: "Danger"
+                    icon: "warning"
+                    title: section.titles[1]
+                    body: section.erased
+                }
+            }
 
-                    K.Text {
-                        text: "or hold"
-                        style: K.Tokens.type.caption
-                        color: K.Look.alpha(K.Tokens.color.on_error_container, K.Tokens.opacity.subdued_text)
+            Plain {
+                Tip {
+                    body: section.resize
+                }
+            }
+
+            Plain {
+                Battery {}
+            }
+
+            Plain {
+                K.Banner {
+                    tone: "Warning"
+                    icon: "key"
+                    title: "Enroll the key before you turn Secure Boot on"
+                    body: "Turn it on first and the machine won't boot KubaOS."
+                    paragraphs: ["Reboot into the firmware's setup, enroll the key from the USB stick, then turn Secure Boot on.", "Your password is asked for on the next boot."]
+                }
+            }
+
+            Plain {
+                K.Banner {
+                    icon: "info"
+                    title: "Reporting a problem?"
+                    body: "Copy every fact on this page as text."
+                    aside: [
+                        K.Button {
+                            text: "Copy all"
+                            kind: "Tonal"
+                            size: "Sm"
+                            icon: "content_paste"
+                        }
+                    ]
+                }
+            }
+
+            Plain {
+                Tip {}
+            }
+
+            Plain {
+                TipLine {}
+            }
+
+            Plain {
+                TipLine {
+                    body: section.resize
+                }
+            }
+
+            Plain {
+                TipLine {
+                    icon: ""
+                }
+            }
+
+            Plain {
+                Battery {
+                    protagonistKinds: ["Tonal"]
+                    protagonists: [
+                        K.Button {
+                            text: "Install anyway"
+                        }
+                    ]
+                }
+            }
+
+            Room {
+                across: K.Tokens.size.find
+
+                TipLine {
+                    body: section.resize
+                }
+            }
+
+            Repeater {
+                model: [0, section.held]
+
+                Room {
+                    id: installing
+
+                    required property real modelData
+
+                    across: K.Tokens.size.app_min_width
+
+                    Installing {
+                        held: installing.modelData
                     }
+                }
+            }
 
-                    K.Keycap {
-                        key: "Enter"
+            Repeater {
+                model: [[section.titles[1], section.erased, 0], [section.titles[1], section.erased, section.held], [section.titles[0], section.erased, 0], [Samples.translated(section.titles[1]), section.erased, 0], [section.titles[1], section.bodies[0], 0], [section.titles[1], section.bodies[1], 0], [section.titles[1], Samples.translated(section.bodies[1]), 0]]
+
+                Room {
+                    id: erasing
+
+                    required property var modelData
+
+                    across: K.Tokens.size.app_min_width
+
+                    Erasing {
+                        title: erasing.modelData[0]
+                        body: erasing.modelData[1]
+                        held: erasing.modelData[2]
                     }
+                }
+            }
+
+            Room {
+                across: K.Tokens.size.app_min_width
+
+                Erase {
+                    title: section.titles[0]
+                    body: section.bodies[0]
                 }
             }
         }
