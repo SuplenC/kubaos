@@ -31,7 +31,6 @@ Item {
     // cells take the width they are given only then.
     function relayout(): void {
         bars.relayout();
-        row.relayout();
         details.item?.relayout();
     }
 
