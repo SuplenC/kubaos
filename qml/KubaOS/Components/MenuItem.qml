@@ -118,7 +118,7 @@ K.Pressable {
             line.relayout();
     }
 
-    implicitHeight: root.separator ? rule.implicitHeight : root.heading !== "" ? named.implicitHeight : root.description === "" ? Tokens.size.control_sm : Tokens.size.row_two_line
+    implicitHeight: root.separator ? rule.implicitHeight : root.heading !== "" ? named.implicitHeight : root.description === "" ? Tokens.size.control_sm : line.wrapped ? Tokens.size.row_three_line : Tokens.size.row_two_line
     activeFocusOnTab: false
     instant: !root.held
 
@@ -302,6 +302,8 @@ K.Pressable {
         property bool dimmed
         property string value
         readonly property Item valueItem: figure
+        // Whether its description takes a second line.
+        readonly property bool wrapped: about.lines.length > 1
         property list<string> shortcut
         property bool checkable
         property bool checked
@@ -359,6 +361,8 @@ K.Pressable {
             }
 
             K.Text {
+                id: about
+
                 readonly property bool fillWidth: true
 
                 text: content.description
