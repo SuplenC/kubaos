@@ -7,9 +7,10 @@
 //! over `short`, leaves by fading over `short` and then giving its room back, and changes place at
 //! once.
 //!
-//! The row held (under the pointer, or the keyboard's) stays where it is on screen: an update that
-//! would move it plays with the list scrolling as far as the rows above it open or close, and one
-//! it can't be held still through waits until it is let go.
+//! The row under the pointer stays where it is on screen: an update that would move it plays with
+//! the list scrolling as far as the rows above it open or close, and one it can't be held still
+//! through waits until the pointer leaves it. The keyboard holds nothing: it stays on its row,
+//! wherever an update takes that.
 //!
 //! # Owns
 //!
@@ -18,8 +19,8 @@
 //!
 //! # Not here
 //!
-//! - Which row is held, how far the list is scrolled, and asking for frames while it moves: the
-//!   app's.
+//! - Which row the pointer is on, how far the list is scrolled, and asking for frames while it
+//!   moves: the app's.
 
 use std::time::Instant;
 
@@ -89,9 +90,9 @@ struct Kept<K> {
     glide: Option<Glide>,
 }
 
-/// The row held still, and the list it is held in.
+/// The row under the pointer, which is held still, and the list it is in.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Held<'k, K> {
+pub struct Pointed<'k, K> {
     pub key: &'k K,
     /// How far down the list is scrolled.
     pub top: f32,
@@ -121,17 +122,17 @@ impl<K: Clone + PartialEq> Live<K> {
         Live { kept, waiting: None }
     }
 
-    /// Brings the list to `items`: now, or once `held` is let go ([`Live::release`]) where it can't
-    /// stay where it is on screen.
+    /// Brings the list to `items`: now, or once the pointer leaves the row it is on
+    /// ([`Live::release`]) where that can't stay where it is on screen.
     pub fn update(
         &mut self,
         items: impl IntoIterator<Item = (K, Item)>,
-        held: Option<Held<'_, K>>,
+        pointed: Option<Pointed<'_, K>>,
         motion: Motion,
         now: Instant,
     ) {
         let next: Vec<(K, Item)> = items.into_iter().collect();
-        if held.is_some_and(|held| self.would_move(&next, &held)) {
+        if pointed.is_some_and(|pointed| self.would_move(&next, &pointed)) {
             self.waiting = Some(next);
         } else {
             self.waiting = None;
@@ -139,14 +140,14 @@ impl<K: Clone + PartialEq> Live<K> {
         }
     }
 
-    /// Plays the update that waited, nothing being held any more.
+    /// Plays the update that waited, the pointer having left the row.
     pub fn release(&mut self, motion: Motion, now: Instant) {
         if let Some(next) = self.waiting.take() {
             self.play(next, motion, now);
         }
     }
 
-    /// Whether an update waits for the held row to be let go.
+    /// Whether an update waits for the pointer to leave the row it is on.
     pub fn waits(&self) -> bool {
         self.waiting.is_some()
     }
@@ -176,7 +177,7 @@ impl<K: Clone + PartialEq> Live<K> {
     }
 
     /// How tall the rooms above `key` are at `now`: while they change, the app scrolls the list by
-    /// as much as this does, so the held row stays where it is.
+    /// as much as this does, so the row under the pointer stays where it is.
     pub fn above(&self, key: &K, motion: Motion, now: Instant) -> f32 {
         self.kept
             .iter()
@@ -197,30 +198,30 @@ impl<K: Clone + PartialEq> Live<K> {
             .map(|kept| &kept.key)
     }
 
-    /// Whether bringing the list to `next` would move the held row on screen.
-    fn would_move(&self, next: &[(K, Item)], held: &Held<'_, K>) -> bool {
+    /// Whether bringing the list to `next` would move the row under the pointer on screen.
+    fn would_move(&self, next: &[(K, Item)], pointed: &Pointed<'_, K>) -> bool {
         let before: Vec<(K, Item)> = self
             .kept
             .iter()
             .filter(|kept| !matches!(kept.stage, Stage::Leaving(_)))
             .map(|kept| (kept.key.clone(), kept.item.clone()))
             .collect();
-        let place = |list: &[(K, Item)]| list.iter().position(|(key, _)| key == held.key);
+        let place = |list: &[(K, Item)]| list.iter().position(|(key, _)| key == pointed.key);
         let (Some(from), Some(to)) = (place(&before), place(next)) else {
             return place(&before).is_some();
         };
         let stays = |list: &[(K, Item)], other: &[(K, Item)]| {
             list.iter()
                 .filter(|(key, _)| other.iter().any(|(kept, _)| kept == key))
-                .position(|(key, _)| key == held.key)
+                .position(|(key, _)| key == pointed.key)
         };
         if stays(&before, next) != stays(next, &before) {
             return true;
         }
         let shift = height(&next[..to]) - height(&before[..from]);
         let padding = f32::from(super::SCROLL_INSET.px() + ROW_GAP.px());
-        let overflow = padding + height(next) - held.shown;
-        let top = held.top + shift;
+        let overflow = padding + height(next) - pointed.shown;
+        let top = pointed.top + shift;
         shift != 0.0 && (top < 0.0 || top > overflow)
     }
 
