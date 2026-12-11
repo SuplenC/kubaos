@@ -71,6 +71,7 @@ use crate::component::icon_tile::TileSize;
 use crate::component::icon_tile::icon_tile;
 use crate::component::icon_tile::initial_tile;
 use crate::component::progress::captioned;
+use crate::component::progress::spinner;
 use crate::component::progress::timed_bar;
 use crate::elevation::Snapshot;
 use crate::elevation::glass;
@@ -96,6 +97,7 @@ use crate::tokens;
 use crate::tokens::Aspect;
 use crate::tokens::Duration;
 use crate::tokens::Easing;
+use crate::tokens::IconSize;
 use crate::tokens::Opacity;
 use crate::tokens::Radius;
 use crate::tokens::Size as SizeToken;
@@ -357,7 +359,7 @@ pub struct Dialog<'a, M> {
     asks: Option<Element<'a, M>>,
     timeout: Option<Timeout>,
     bar: Option<ButtonBar<'a, M>>,
-    busy: Option<Element<'a, M>>,
+    busy: Option<(String, f32)>,
     shown: Shown,
     under: Under<'a>,
     middle: Option<widget::Id>,
@@ -496,12 +498,13 @@ impl<'a, M: Clone + 'a> Dialog<'a, M> {
         Dialog { bar: Some(bar), ..self }
     }
 
-    /// What it shows in its buttons' place once one is taken and the dialog waits on it: a spinner
-    /// and what it is doing.
+    /// Answered, with something to do that takes a while: a spinner `seconds` into its turn and
+    /// what it is `doing` stand where its buttons were, which keep their room, so the dialog keeps
+    /// its size. It takes no press, and the app gives it no key: Enter, Esc and Tab do nothing.
     #[must_use]
-    pub fn busy(self, busy: impl Into<Element<'a, M>>) -> Self {
+    pub fn busy(self, doing: impl Into<String>, seconds: f32) -> Self {
         Dialog {
-            busy: Some(busy.into()),
+            busy: Some((doing.into(), seconds)),
             ..self
         }
     }
@@ -577,10 +580,15 @@ impl<'a, M: Clone + 'a> Dialog<'a, M> {
         if let Some(id) = self.middle {
             scroll = scroll.id(id);
         }
-        let foot: Option<(Element<'a, M>, bool)> = match (self.bar, self.busy) {
-            (_, Some(busy)) => Some((busy, false)),
-            (Some(bar), None) => Some((bar.tone(self.tone).inset().view(&look), true)),
-            (None, None) => None,
+        let bar = self.bar.map(|bar| bar.tone(self.tone).inset().view(&look));
+        let busy = self.busy.is_some();
+        let foot = match self.busy {
+            Some((doing, seconds)) => Some(Element::new(InPlace {
+                bar,
+                shown: at_work(&look, doing, seconds, self.tone),
+                scale: look.scale,
+            })),
+            None => bar,
         };
         let lit = (self.tone == Tone::Normal && self.kind != Kind::Info).then_some(self.kind);
         let body = Element::new(Body {
@@ -589,6 +597,7 @@ impl<'a, M: Clone + 'a> Dialog<'a, M> {
             middle: scroll.into(),
             spare: probe::probe(Tag::Spacer { fill: true }, widget::Space::new()),
             foot,
+            busy,
             lift: if paired { lift() } else { 0.0 },
             tube: lit.map(|kind| Tube::new(&look, kind, shown.tube(&look))),
             edge: (self.tone == Tone::Danger).then(|| color::alpha(c.error, Opacity::DangerEdge.value())),
@@ -718,6 +727,89 @@ fn filling<'a, M: 'a>(content: String, style: Type, colour: Color) -> Element<'a
 /// The body: the caller's words in `style`, their line breaks kept, across the dialog.
 fn body<'a, M: 'a>(words: &str, style: Type, colour: Color) -> Element<'a, M> {
     filling(words.to_owned(), style, colour)
+}
+
+/// What a busy dialog is `doing`, after a spinner `seconds` into its turn: the error's on a Danger
+/// dialog, else the accent's.
+fn at_work<'a, M: 'a>(look: &Look, doing: String, seconds: f32, tone: Tone) -> Element<'a, M> {
+    let c = look.colors;
+    let lit = match tone {
+        Tone::Normal => c.primary,
+        Tone::Danger => c.error,
+    };
+    row(look, Space::S12)
+        .center()
+        .push(spinner(look, IconSize::S20, seconds, lit))
+        .push(crate::text::text(doing, Type::Body, c.on_surface_variant))
+        .into()
+}
+
+/// `shown` at the start of the room a bar takes and centred down it, the bar itself unseen and
+/// out of reach; with no bar, the room of one on a line.
+struct InPlace<'a, M> {
+    bar: Option<Element<'a, M>>,
+    shown: Element<'a, M>,
+    scale: Scale,
+}
+
+impl<M> Widget<M, Theme, Renderer> for InPlace<'_, M> {
+    fn children(&self) -> Vec<Tree> {
+        std::iter::once(&self.shown).chain(&self.bar).map(Tree::new).collect()
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        let children: Vec<_> = std::iter::once(&self.shown).chain(&self.bar).collect();
+        tree.diff_children(&children);
+    }
+
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Shrink)
+    }
+
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
+        let width = limits.max().width;
+        let height = match (&mut self.bar, tree.children.get_mut(1)) {
+            (Some(bar), Some(state)) => bar.as_widget_mut().layout(state, renderer, limits).size().height,
+            _ => f32::from(SizeToken::ControlMd.px()),
+        };
+        let room = layout::Limits::new(Size::ZERO, Size::new(width, height));
+        let shown = self
+            .shown
+            .as_widget_mut()
+            .layout(&mut tree.children[0], renderer, &room);
+        let y = self.scale.centre(height - shown.size().height);
+        layout::Node::with_children(Size::new(width, height), vec![shown.move_to(Point::new(0.0, y))])
+    }
+
+    fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
+        operation.container(None, layout.bounds());
+        let Some(shown) = layout.children().next() else {
+            return;
+        };
+        let content = &mut self.shown;
+        operation.traverse(&mut |operation| {
+            content
+                .as_widget_mut()
+                .operate(&mut tree.children[0], shown, renderer, operation);
+        });
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        if let Some(shown) = layout.children().next() {
+            self.shown
+                .as_widget()
+                .draw(&tree.children[0], renderer, theme, style, shown, cursor, viewport);
+        }
+    }
 }
 
 /// A lit kind's tube along the dialog's start edge, between its corners' curves, and the light it
@@ -864,8 +956,9 @@ struct Body<'a, M> {
     gap: Element<'a, M>,
     middle: Element<'a, M>,
     spare: Element<'a, M>,
-    /// Its buttons, set in (`true`), or what stands in their place while it waits.
-    foot: Option<(Element<'a, M>, bool)>,
+    /// Its buttons, or what stands in their place while it is busy.
+    foot: Option<Element<'a, M>>,
+    busy: bool,
     /// How far its head's lines reach above the tile, which its padding gives back.
     lift: f32,
     tube: Option<Tube>,
@@ -878,7 +971,7 @@ struct Body<'a, M> {
 impl<'a, M> Body<'a, M> {
     fn children(&self) -> Vec<&Element<'a, M>> {
         let mut children = vec![&self.head, &self.gap, &self.middle, &self.spare];
-        if let Some((foot, _)) = &self.foot {
+        if let Some(foot) = &self.foot {
             children.push(foot);
         }
         children
@@ -886,7 +979,7 @@ impl<'a, M> Body<'a, M> {
 
     fn children_mut(&mut self) -> Vec<&mut Element<'a, M>> {
         let mut children = vec![&mut self.head, &mut self.gap, &mut self.middle, &mut self.spare];
-        if let Some((foot, _)) = &mut self.foot {
+        if let Some(foot) = &mut self.foot {
             children.push(foot);
         }
         children
@@ -897,8 +990,8 @@ impl<'a, M> Body<'a, M> {
     fn bottom(&self) -> f32 {
         let pad = f32::from(Space::S32.px());
         match self.foot {
-            Some((_, true)) => pad - f32::from(Space::S16.px()),
-            _ => pad,
+            Some(_) => pad - f32::from(Space::S16.px()),
+            None => pad,
         }
     }
 }
@@ -1047,6 +1140,18 @@ impl<M> Widget<M, Theme, Renderer> for Body<'_, M> {
         let Some(column) = layout.children().next() else {
             return;
         };
+        // Busy, what it asks for takes no press; a wheel still scrolls the middle.
+        let deaf = self.busy
+            && matches!(
+                event,
+                Event::Keyboard(_)
+                    | Event::InputMethod(_)
+                    | Event::Touch(_)
+                    | Event::Mouse(mouse::Event::ButtonPressed(_))
+            );
+        if deaf {
+            return;
+        }
         for ((child, state), layout) in self
             .children_mut()
             .into_iter()
