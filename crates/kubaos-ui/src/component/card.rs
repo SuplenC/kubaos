@@ -50,10 +50,6 @@ use crate::tokens::Type;
 const CORNER: Radius = Radius::Content;
 
 /// A card, built up by [`card`] or [`pressable_card`]; it becomes an [`Element`].
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "Facts a card states apart: pressable by what it is, its keyboard and a key's press each frame."
-)]
 pub struct Card<'a, M> {
     look: Look,
     content: Element<'a, M>,
