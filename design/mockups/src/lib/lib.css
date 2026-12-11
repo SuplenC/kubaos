@@ -1377,7 +1377,7 @@
 }
 
 /* The icon's slot, as `kubaos-ui` draws it: the field's height and `space.s12` either side of the
-   icon, which is centred down it on a whole device pixel. */
+   icon, which is centred down it on a whole device pixel, an odd one left over below it. */
 .k-field-mark {
   position: absolute;
   top: 0;
@@ -1385,7 +1385,7 @@
   display: block;
   box-sizing: border-box;
   height: var(--field-height);
-  padding: round(nearest, calc((var(--field-height) - var(--field-icon)) / 2), 1px) var(--space-s12) 0;
+  padding: round(nearest, calc((var(--field-height) - var(--field-icon)) / 2 - 0.001px), 1px) var(--space-s12) 0;
 }
 
 /* The trailing icon's slot, at the far side, its icon in its own role (`--trailing`) unless the
