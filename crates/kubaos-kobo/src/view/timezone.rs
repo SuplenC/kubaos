@@ -3,7 +3,7 @@
 use iced::Length;
 use iced::widget;
 use kubaos_ui::Look;
-use kubaos_ui::component::card::card_sized;
+use kubaos_ui::component::card::card;
 use kubaos_ui::component::list::list_row;
 use kubaos_ui::icon::Icon;
 use kubaos_ui::icon::icon;
@@ -46,7 +46,7 @@ pub(super) fn timezone<'a>(app: &'a App, look: &Look) -> El<'a> {
         })
         .collect();
     let (city, region) = data::split_tz(&app.form.timezone);
-    let side = card_sized(
+    let side = card(
         look,
         stack(look, Gap::NONE)
             .height(Extent::Fill)
@@ -62,8 +62,8 @@ pub(super) fn timezone<'a>(app: &'a App, look: &Look) -> El<'a> {
             ))
             .push(gap(Space::S8))
             .push(text(app.form.timezone.clone(), Type::Mono, c.on_surface_variant)),
-        Extent::Fill,
-    );
+    )
+    .height(Extent::Fill);
     let search = stack(look, Space::S8)
         .height(Extent::Fill)
         .push(input(app, F::TzQ, "Search cities or regions", Some(Icon::Search), look))

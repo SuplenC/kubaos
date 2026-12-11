@@ -157,7 +157,7 @@ fn run_view<'a>(s: &'a Setup, run: &'a super::Run, look: &Look) -> El<'a> {
                 PromptKind::Wait => "Nothing for you to do. Watch the log if you like that sort of thing.",
             };
             words = words.push(text(sub, Type::Small, c.on_surface_variant));
-            card(look, row(look, Space::S20).center().push(lead).push(words))
+            card(look, row(look, Space::S20).center().push(lead).push(words)).into()
         }
         (Some(Outcome::Done(summary)), _) => card(
             look,
@@ -169,7 +169,8 @@ fn run_view<'a>(s: &'a Setup, run: &'a super::Run, look: &Look) -> El<'a> {
                         .push(text("Done.", Type::Subheading, c.on_surface))
                         .push(text(summary.as_str(), Type::Body, c.on_surface_variant)),
                 ),
-        ),
+        )
+        .into(),
         (Some(Outcome::Failed { error, hint }), _) => error_block(
             look,
             format!("Fuck. {}.", capital(error)),

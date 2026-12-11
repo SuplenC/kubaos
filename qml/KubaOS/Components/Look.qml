@@ -109,6 +109,13 @@ QtObject {
         return look.containers[Math.min(at + Tokens.elevation.lighter_at_night, look.containers.length - 1)];
     }
 
+    // The container role a part lying flat on the role `on` takes: one above it, the highest at most;
+    // `surface_container` on a surface that is no container. `kubaos-ui`'s `elevation::above`.
+    function above(on: string): string {
+        const at = look.containers.indexOf(on);
+        return at < 0 ? "surface_container" : look.containers[Math.min(at + 1, look.containers.length - 1)];
+    }
+
     // A raised part's rim: `ink`, the colour of its words, at `elevation.rim`.
     function rim(ink: color): color {
         return look.alpha(ink, Tokens.elevation.rim);

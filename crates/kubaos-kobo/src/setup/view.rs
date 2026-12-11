@@ -135,6 +135,7 @@ fn notice<'a>(look: &Look, glyph: Icon, head: &'a str, lines: Vec<String>) -> El
             )
             .extend(lines.into_iter().map(|line| para(look, line))),
     )
+    .into()
 }
 
 /// A field of the card's form.

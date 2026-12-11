@@ -72,6 +72,8 @@ IconTile 1.0 IconTile.qml
 Badge 1.0 Badge.qml
 Skeleton 1.0 Skeleton.qml
 Card 1.0 Card.qml
+CardActions 1.0 CardActions.qml
+CardHeader 1.0 CardHeader.qml
 ChoiceCard 1.0 ChoiceCard.qml
 Dialog 1.0 Dialog.qml
 Scrim 1.0 Scrim.qml

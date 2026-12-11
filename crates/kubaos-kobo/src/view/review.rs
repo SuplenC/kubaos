@@ -13,7 +13,7 @@ use kubaos_ui::component::banner::banner;
 use kubaos_ui::component::button::ButtonSize;
 use kubaos_ui::component::button::Kind;
 use kubaos_ui::component::button::button;
-use kubaos_ui::component::card::card_sized;
+use kubaos_ui::component::card::card;
 use kubaos_ui::component::description::Fact;
 use kubaos_ui::component::description::description_list;
 use kubaos_ui::component::keycap::keycap;
@@ -53,18 +53,20 @@ use crate::ui::El;
 /// A card on Last chance, as tall as the one beside it.
 fn block<'a>(id: &'static str, glyph: Icon, title: &'a str, facts: Vec<Fact<'a>>, look: &Look) -> El<'a> {
     let c = look.colors;
-    widget::container(card_sized(
-        look,
-        stack(look, Space::S12)
-            .push(
-                row(look, Space::S8)
-                    .center()
-                    .push(icon(look, glyph, IconSize::S20, c.primary))
-                    .push(text(title, Type::Subheading, c.on_surface)),
-            )
-            .push(description_list(look, facts)),
-        Extent::Fill,
-    ))
+    widget::container(
+        card(
+            look,
+            stack(look, Space::S12)
+                .push(
+                    row(look, Space::S8)
+                        .center()
+                        .push(icon(look, glyph, IconSize::S20, c.primary))
+                        .push(text(title, Type::Subheading, c.on_surface)),
+                )
+                .push(description_list(look, facts)),
+        )
+        .height(Extent::Fill),
+    )
     .id(id)
     .height(Length::Fill)
     .into()
