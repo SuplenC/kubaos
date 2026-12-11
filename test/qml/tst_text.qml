@@ -174,6 +174,17 @@ TestCase {
         }
     }
 
+    function test_one_line_cut_past_a_hyphen_gains_no_space() {
+        const words = "/dev/disk/by-id/nvme-Samsung_SSD_990_PRO and the rest of it";
+        const made = createTemporaryObject(text, suite, {
+            text: words,
+            room: 200
+        });
+
+        compare(made.lines.length, 1);
+        compare(made.lines[0].text, words);
+    }
+
     function test_several_lines_hold_every_word_when_they_fit() {
         const made = createTemporaryObject(text, suite, {
             text: "Two short\nlines",
