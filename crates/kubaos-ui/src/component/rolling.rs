@@ -1,10 +1,10 @@
 //! A count that rolls as it changes, as an odometer does.
 //!
-//! Its figures are tabular whatever its style, each in the middle of a slot one figure wide and the
-//! style's line tall that cuts what leaves it: a figure's advance rounded up to a whole device
-//! pixel, so each slot starts on one. The box is as wide as its figures, never under the widest
-//! value it is given, its figures held to its end, so nothing beside it moves as the count grows a
-//! figure. A mark between figures (a clock's colon) has a slot as wide as its own advance.
+//! Its figures are tabular whatever its style, each in the middle of a slot as wide as the style's
+//! own proportional 0 and the style's line tall that cuts what leaves it, rounded up to a whole
+//! device pixel, so each slot starts on one. The box is as wide as its figures, never under the
+//! widest value it is given, its figures held to its end, so nothing beside it moves as the count
+//! grows a figure. A mark between figures (a clock's colon) has a slot as wide as its own advance.
 //!
 //! Only the figures that change roll. Going up, the new one comes in from below as the old one
 //! leaves upward; going down, from above as the old one leaves downward, the pair moving together
