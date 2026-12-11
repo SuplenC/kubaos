@@ -7,7 +7,7 @@ import qs.services
 K.Pill {
     visible: Counters.list.length > 0
     interactive: true
-    padding: K.Tokens.space.s8
+    lone: true
     tooltip: "Counters"
     onClicked: Panels.toggle("counters")
 

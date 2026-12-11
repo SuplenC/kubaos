@@ -12,9 +12,7 @@ K.Pill {
     tooltip: `Typing with ${Keyboard.code}. Click or SUPER+SHIFT+Space for the next layout`
     onClicked: Keyboard.next()
 
-    K.Text {
+    K.PillWords {
         text: Keyboard.code
-        style: K.Tokens.type.button_small
-        color: K.Tokens.color.on_surface
     }
 }

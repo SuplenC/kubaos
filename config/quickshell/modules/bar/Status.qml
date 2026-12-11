@@ -24,26 +24,27 @@ K.Pill {
         name: Net.icon
     }
 
-    StatusIcon {
-        name: Bt.icon
-        visible: Bt.available
+    K.PillRoom {
+        shown: Bt.available
+
+        StatusIcon {
+            name: Bt.icon
+        }
     }
 
     StatusIcon {
         name: Audio.icon
     }
 
-    K.Row {
-        visible: Battery.available
-        gap: K.Tokens.space.s4
-        align: "centre"
+    K.PillRoom {
+        shown: Battery.available
 
         StatusIcon {
             name: Battery.icon
             color: Battery.low ? K.Tokens.color.error : Battery.charging ? K.Tokens.color.primary : K.Tokens.color.on_surface_variant
         }
 
-        K.Text {
+        K.PillWords {
             text: `${Math.round(Battery.percentage * 100)}%`
             style: K.Tokens.type.mono
             color: K.Tokens.color.on_surface

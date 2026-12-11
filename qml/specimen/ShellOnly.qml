@@ -3,7 +3,7 @@ import KubaOS.Components as K
 import "shell" as S
 
 // The parts only `KubaOS.Components` has, each in its states, under the components page: the
-// shell's own (the bar's pill) and the ones `kubaos-ui` hasn't got yet. Kuba
+// shell's own and the ones `kubaos-ui` hasn't got yet. Kuba
 // reviews them here as he does the rest. They have no iced twin to be held to, so `main.qml`
 // lays this page out under the components page but leaves it out of the frame the parity check
 // reads. A part `kubaos-ui` gains moves from here to a section of the components page, on both
@@ -22,9 +22,6 @@ K.Page {
 
         K.Stack {
             gap: K.Tokens.space.s48
-
-            S.Pills {
-            }
 
             S.ScrollingLists {
             }

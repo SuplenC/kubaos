@@ -158,6 +158,9 @@ K.Stack {
                 S.Marquees {
                 }
 
+                S.Pills {
+                }
+
                 S.Tooltips {
                 }
 

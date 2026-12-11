@@ -11,8 +11,7 @@ K.Pill {
 
     visible: Recorder.active
     interactive: true
-    color: K.Tokens.color.error_container
-    ink: K.Tokens.color.on_error_container
+    tone: "recording"
     tooltip: Recorder.replay ? "Replay buffer on: SUPER+SHIFT+P saves the last 30 s. Click to turn off" : "Recording. Click to stop"
     onClicked: Recorder.stop()
 
@@ -29,6 +28,6 @@ K.Pill {
     K.Text {
         text: Recorder.replay ? "Replay 30 s" : Recorder.elapsedText
         style: K.Tokens.type.mono
-        color: K.Tokens.color.on_error_container
+        color: root.ink
     }
 }

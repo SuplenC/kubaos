@@ -41,10 +41,13 @@ K.Pill {
     }
 
     // "Vacation 12 d 4 h": to the minute, as the clock beside it.
-    K.Text {
-        visible: root.countdown !== null && root.countdown.end > clock.date.getTime()
-        text: root.countdown ? `${root.countdown.name} ${Time.left(root.countdown.end - clock.date.getTime()).replace(/ \d+ s$/, "")}` : ""
-        style: K.Tokens.type.body
-        color: K.Tokens.color.tertiary
+    K.PillRoom {
+        shown: root.countdown !== null && root.countdown.end > clock.date.getTime()
+
+        K.Text {
+            text: root.countdown ? `${root.countdown.name} ${Time.left(root.countdown.end - clock.date.getTime()).replace(/ \d+ s$/, "")}` : ""
+            style: K.Tokens.type.body
+            color: K.Tokens.color.tertiary
+        }
     }
 }

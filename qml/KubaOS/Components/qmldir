@@ -107,6 +107,9 @@ ScrollingList 1.0 ScrollingList.qml
 LiveList 1.0 LiveList.qml
 LiveRow 1.0 LiveRow.qml
 Pill 1.0 Pill.qml
+PillCapsule 1.0 PillCapsule.qml
+PillRoom 1.0 PillRoom.qml
+PillWords 1.0 PillWords.qml
 HeaderFade 1.0 HeaderFade.qml
 BadgedIcon 1.0 BadgedIcon.qml
 Figure 1.0 Figure.qml
@@ -114,4 +117,5 @@ ProgressPanel 1.0 ProgressPanel.qml
 Raised 1.0 Raised.qml
 Glass 1.0 Glass.qml
 internal BoxShadow BoxShadow.qml
+internal CapsuleFace CapsuleFace.qml
 internal SmallInitial SmallInitial.qml

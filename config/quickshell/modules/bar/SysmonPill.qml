@@ -32,10 +32,8 @@ K.Pill {
     onHoveredChanged: if (!hovered)
         offering = false
 
-    K.Row {
-        visible: root.offering
-        gap: K.Tokens.space.s4
-        align: "centre"
+    K.PillRoom {
+        shown: root.offering
 
         K.Icon {
             name: "visibility_off"
@@ -112,11 +110,14 @@ K.Pill {
         }
     }
 
-    K.Icon {
-        visible: !root.offering && Sysmon.fullDisks.length > 0
-        name: "hard_drive"
-        size: K.Tokens.icon.s16
-        color: K.Tokens.color.error
+    K.PillRoom {
+        shown: !root.offering && Sysmon.fullDisks.length > 0
+
+        K.Icon {
+            name: "hard_drive"
+            size: K.Tokens.icon.s16
+            color: K.Tokens.color.error
+        }
     }
 
     // The widest reading, measured and never drawn.

@@ -16,9 +16,9 @@
 //!   icon tiles ([`icon_tile`]), badges ([`badge`]), skeletons ([`skeleton`]), popovers and menus
 //!   ([`menu`]), a value asked for in a popover ([`prompt`]), counts that roll ([`rolling`]),
 //!   numbers that tick ([`figure`]), a timer's time left ([`ring`]), words that scroll in a fixed
-//!   room ([`marquee`]), selects ([`select`]), tables ([`table`]), collapsibles ([`collapsible`]),
-//!   banners ([`banner`]), steps ([`step`]) and description lists ([`description`]), and the
-//!   shortcuts popover and its button ([`shortcuts`]).
+//!   room ([`marquee`]), the bar's items ([`pill`]), selects ([`select`]), tables ([`table`]),
+//!   collapsibles ([`collapsible`]), banners ([`banner`]), steps ([`step`]) and description lists
+//!   ([`description`]), and the shortcuts popover and its button ([`shortcuts`]).
 //!
 //! # Not here
 //!
@@ -50,6 +50,7 @@ pub mod media;
 pub mod menu;
 pub mod meter;
 pub mod picture;
+pub mod pill;
 pub mod progress;
 pub mod prompt;
 pub mod ring;
