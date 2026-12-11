@@ -308,7 +308,8 @@ What the workspace's crates depend on directly.
 | `iced` | The toolkit of `kubaos-ui`, Kōbō and the specimen | Héctor Ramón Jiménez | MIT | [github.com/iced-rs/iced](https://github.com/iced-rs/iced) |
 | `iced_runtime` | Draws screens without a window, for the screenshots and the geometry check | Héctor Ramón Jiménez | MIT | [github.com/iced-rs/iced](https://github.com/iced-rs/iced) |
 | `iced_test` | Lays views out headlessly in the tests | Héctor Ramón Jiménez | MIT | [github.com/iced-rs/iced](https://github.com/iced-rs/iced) |
-| `iced_tiny_skia` (patched copy in `vendor/`) | iced's software renderer, patched to place and clip images exactly | Héctor Ramón Jiménez | MIT | [github.com/iced-rs/iced](https://github.com/iced-rs/iced) |
+| `iced_tiny_skia` (patched copy in `vendor/`) | iced's software renderer, patched to place and clip images exactly and to fade a group | Héctor Ramón Jiménez | MIT | [github.com/iced-rs/iced](https://github.com/iced-rs/iced) |
+| `iced_wgpu` (patched copy in `vendor/`) | iced's graphics card renderer, patched to fade a group | Héctor Ramón Jiménez | MIT | [github.com/iced-rs/iced](https://github.com/iced-rs/iced) |
 | `image` | Reads and writes the wallpapers' depth layers and Kōbō's pictures | The image-rs Developers | MIT OR Apache-2.0 | [github.com/image-rs/image](https://github.com/image-rs/image) |
 | `jiff` | Dates, times and zones for the clock, the counters, idle and power | Andrew Gallant | Unlicense OR MIT | [github.com/BurntSushi/jiff](https://github.com/BurntSushi/jiff) |
 | `kamadak-exif` | The photo import's capture dates | KAMADA Ken'ichi | BSD-2-Clause | [github.com/kamadak/exif-rs](https://github.com/kamadak/exif-rs) |
