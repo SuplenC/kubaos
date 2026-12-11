@@ -3,9 +3,9 @@
 use std::time::Duration;
 use std::time::Instant;
 
-use super::Held;
 use super::Item;
 use super::Live;
+use super::Pointed;
 use super::Stage;
 use crate::motion::Motion;
 
@@ -87,50 +87,64 @@ fn a_row_found_again_as_it_leaves_comes_back() {
 }
 
 #[test]
-fn an_update_above_the_held_row_waits_where_the_list_cannot_scroll() {
+fn an_update_above_the_row_under_the_pointer_waits_where_the_list_cannot_scroll() {
     let (motion, now) = (Motion::default(), Instant::now());
     let mut live = Live::new(rows(&["a", "b"]));
-    let held = Held {
+    let pointed = Pointed {
         key: &"b",
         top: 0.0,
         shown: 320.0,
     };
 
-    live.update(rows(&["a", "new", "b"]), Some(held), motion, now);
+    live.update(rows(&["a", "new", "b"]), Some(pointed), motion, now);
 
     assert!(live.waits());
     assert_eq!(keys(&live), ["a", "b"]);
+    assert_eq!(live.above(&"b", motion, later(now)), ROOM);
     live.release(motion, now);
     assert!(!live.waits());
     assert_eq!(keys(&live), ["a", "new", "b"]);
 }
 
 #[test]
-fn an_update_above_the_held_row_plays_where_the_list_can_follow() {
+fn an_update_shows_at_once_while_only_the_keyboard_is_on_a_row() {
+    let (motion, now) = (Motion::default(), Instant::now());
+    let keyboard = "b";
+    let mut live = Live::new(rows(&["a", keyboard]));
+
+    live.update(rows(&["a", "new", keyboard]), None, motion, now);
+
+    assert!(!live.waits());
+    assert_eq!(keys(&live), ["a", "new", keyboard]);
+    assert_eq!(live.above(&keyboard, motion, later(now)), 2.0 * ROOM);
+}
+
+#[test]
+fn an_update_above_the_row_under_the_pointer_plays_where_the_list_can_follow() {
     let (motion, now) = (Motion::default(), Instant::now());
     let mut live = Live::new(rows(&["a", "b", "c", "d", "e"]));
-    let held = Held {
+    let pointed = Pointed {
         key: &"c",
         top: 60.0,
         shown: 200.0,
     };
 
-    live.update(rows(&["a", "new", "b", "c", "d", "e"]), Some(held), motion, now);
+    live.update(rows(&["a", "new", "b", "c", "d", "e"]), Some(pointed), motion, now);
 
     assert!(!live.waits());
 }
 
 #[test]
-fn the_held_row_leaving_waits() {
+fn the_row_under_the_pointer_leaving_waits() {
     let (motion, now) = (Motion::default(), Instant::now());
     let mut live = Live::new(rows(&["a", "b"]));
-    let held = Held {
+    let pointed = Pointed {
         key: &"b",
         top: 0.0,
         shown: 100.0,
     };
 
-    live.update(rows(&["a"]), Some(held), motion, now);
+    live.update(rows(&["a"]), Some(pointed), motion, now);
 
     assert!(live.waits());
 }
