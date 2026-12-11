@@ -16,7 +16,7 @@ import { type Pinned, pin } from "./control.ts";
 import { focusRing } from "./focus.ts";
 import { icon } from "./icon.ts";
 import { filling, row, stack } from "./layout.ts";
-import { FIXED_HEIGHT, probe, variant } from "./probe.ts";
+import { declare, FIXED_HEIGHT, probe, variant } from "./probe.ts";
 import { clamped } from "./text.ts";
 
 export interface TileOptions {
@@ -65,9 +65,9 @@ export function tile(options: TileOptions): HTMLElement {
   if (disabled) element.setAttribute("aria-disabled", "true");
   pin(element, options.pinned);
 
-  const status = clamped(options.subtitle ?? "", "small");
+  const status = declare(clamped(options.subtitle ?? "", "small"), { variable: true });
   status.style.color = "var(--muted)";
-  const title = clamped(options.title, "body_strong");
+  const title = declare(clamped(options.title, "body_strong"), { variable: true });
   title.style.color = "var(--title)";
   const words = stack("s4", "start", title, ...(options.subtitle === undefined ? [] : [status]));
   const glyph = icon(options.glyph, "var(--type-body_strong-icon)", "var(--glyph)");
@@ -104,5 +104,5 @@ export function tile(options: TileOptions): HTMLElement {
     event.preventDefault();
   });
   turn();
-  return probe(element, { role: "component", name: "Tile", variant: variant(options.detail && "detail"), fixed: FIXED_HEIGHT });
+  return probe(element, { role: "component", name: "Tile", variant: variant(options.detail && "detail", options.subtitle === undefined && "alone"), fixed: FIXED_HEIGHT });
 }
