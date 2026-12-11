@@ -5,6 +5,7 @@ import KubaOS.Components as K
 // (`kubaos-specimen parity`) and for screenshots to set beside `kubaos-specimen`'s:
 //
 //   qml main.qml -- WIDTH MODE [BANDS HEIGHT MARGIN]
+//   qml main.qml -- WIDTH MODE shell-only
 //
 // WIDTH is the page's width in logical pixels, MODE `dark` or `light`; the scale is the
 // display's (`QT_SCALE_FACTOR`). Once the layout has settled, the page's geometry frame is printed
@@ -16,13 +17,19 @@ import KubaOS.Components as K
 // than the largest texture llvmpipe makes.
 //
 // The "Shell only" page (`ShellOnly.qml`) is laid out under the components page and is in the
-// screenshot, but not in the frame: its parts have no iced twin for parity to hold them to.
+// screenshot, but not in the frame: its parts have no iced twin for parity to hold them to. With
+// `shell-only` it is laid out alone and the frame is its own, for the mockups' check
+// (`kubaos-specimen mockup`), without the minute the components page takes.
 Window {
     id: window
 
     readonly property var arguments: Qt.application.arguments.slice(Qt.application.arguments.indexOf("--") + 1)
     readonly property real pageWidth: Number(window.arguments[0])
-    readonly property string bands: window.arguments[2] ?? ""
+    // Whether only the "Shell only" page is laid out and reported.
+    readonly property bool shellAlone: window.arguments[2] === "shell-only"
+    // The page reported: the components page, or the "Shell only" one.
+    readonly property Item reported: window.shellAlone ? shellOnly : specimen.item
+    readonly property string bands: window.shellAlone ? "" : window.arguments[2] ?? ""
     // How tall a band is, in logical pixels, as given.
     readonly property string band: window.arguments[3] ?? ""
     readonly property real around: Number(window.arguments[4] ?? "")
@@ -102,13 +109,13 @@ Window {
     // check needs.
     function frame(): var {
         const roots = [];
-        window.node(specimen, roots, 0, null);
+        window.node(window.reported, roots, 0, null);
         if (roots.length !== 1) {
             console.error(`the page has ${roots.length} roots, not one`);
             return null;
         }
         return {
-            page: "components",
+            page: window.shellAlone ? "shell-only" : "components",
             mode: K.Tokens.mode,
             scale: window.devicePixelRatio,
             root: roots[0]
@@ -129,11 +136,15 @@ Window {
         height: window.pageHeight
         color: K.Tokens.color.surface
 
-        Components {
+        Loader {
             id: specimen
 
-            width: window.width
-            shownScale: window.devicePixelRatio
+            active: !window.shellAlone
+
+            sourceComponent: Components {
+                width: window.width
+                shownScale: window.devicePixelRatio
+            }
         }
 
         ShellOnly {
@@ -159,13 +170,13 @@ Window {
         const narrower = window.width - K.Tokens.space.s4;
         K.LayoutPasses.count = 0;
         const start = Date.now();
-        specimen.width = narrower;
-        specimen.relayout();
+        window.reported.width = narrower;
+        window.reported.relayout();
         const passes = K.LayoutPasses.count;
         const took = Date.now() - start;
-        specimen.width = window.width;
-        specimen.relayout();
-        console.log(`passes ${passes} layouts ${window.layouts(specimen)} ms ${took}`);
+        window.reported.width = window.width;
+        window.reported.relayout();
+        console.log(`passes ${passes} layouts ${window.layouts(window.reported)} ms ${took}`);
     }
 
     // Grabs the band at INDEX and the ones under it. The page moves up under the window; the hints
@@ -246,7 +257,7 @@ Window {
         repeat: true
         running: true
         onTriggered: {
-            specimen.relayout();
+            specimen.item?.relayout();
             shellOnly.relayout();
             const frame = window.frame();
             if (frame === null) {
