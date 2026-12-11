@@ -165,6 +165,22 @@ pub struct Shown {
     pub preview: Option<Preview>,
 }
 
+/// The line under the month that tells a week.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WeekLine {
+    Absent,
+    /// Tells today's week, the pointer over none.
+    Today,
+    /// Tells the week the pointer is over, by its number.
+    Pointed(u32),
+}
+
+impl WeekLine {
+    fn shown(self) -> bool {
+        self != WeekLine::Absent
+    }
+}
+
 /// A calendar showing `month`, built up then drawn with [`Calendar::view`].
 pub struct Calendar<'a, M> {
     month: &'a Month,
@@ -173,7 +189,7 @@ pub struct Calendar<'a, M> {
     current_month: Option<u8>,
     year: bool,
     numbered: bool,
-    week_line: Option<Option<u32>>,
+    week_line: WeekLine,
     focused: Option<Stop>,
     pressed: bool,
     on_pick: Option<Box<dyn Fn(String) -> M + 'a>>,
@@ -206,7 +222,7 @@ pub fn calendar<M>(month: &Month) -> Calendar<'_, M> {
         current_month: None,
         year: false,
         numbered: true,
-        week_line: None,
+        week_line: WeekLine::Absent,
         focused: None,
         pressed: false,
         on_pick: None,
@@ -268,7 +284,7 @@ impl<'a, M: Clone + 'a> Calendar<'a, M> {
     #[must_use]
     pub fn week_line(self, pointed: Option<u32>) -> Self {
         Calendar {
-            week_line: Some(pointed),
+            week_line: pointed.map_or(WeekLine::Today, WeekLine::Pointed),
             ..self
         }
     }
@@ -355,14 +371,16 @@ impl<'a, M: Clone + 'a> Calendar<'a, M> {
         let variant = [
             if self.year { "year" } else { "" },
             if self.numbered { "" } else { "unnumbered" },
-            if self.week_line.is_some() { "week line" } else { "" },
+            if self.week_line.shown() { "week line" } else { "" },
         ];
         let header = self.header(look);
         let days = self.days(look);
         let months = centre(look.scale, self.months(look));
-        let line = self
-            .week_line
-            .map(|pointed| week_words(look, pointed.or_else(|| self.todays_week())));
+        let line = match self.week_line {
+            WeekLine::Absent => None,
+            WeekLine::Today => Some(week_words(look, self.todays_week())),
+            WeekLine::Pointed(week) => Some(week_words(look, Some(week))),
+        };
         let step = if self.year { 12 } else { 1 };
         let body = Swap::new(look, days, months, self.year)
             .height(f32::from(NAMES.px() + CELL.px() * 6))
@@ -482,9 +500,9 @@ impl<'a, M: Clone + 'a> Calendar<'a, M> {
                 _ => drawn,
             });
         }
-        let Some(_) = self.week_line else {
+        if !self.week_line.shown() {
             return line.into();
-        };
+        }
         let band = week
             .has_today()
             .then(|| color::alpha(c.on_surface, Opacity::Hover.value()));
