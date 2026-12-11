@@ -25,7 +25,7 @@ const LINES = [
   "Disk nearly full: 6 GB left",
 ];
 
-const LINE: Words = { short: "Saved", long: "Firefox finished downloading kubaos-0.4-x86_64-installer-with-everything.iso to Downloads" };
+const LINE: Words = { short: "Saved", long: "Firefox finished downloading kubaos 0.4 x86_64 installer with everything.iso to Downloads" };
 
 /** What the notifications panel holds: a button at its top, whose glow the scroll keeps, then lines. */
 function content(lines: readonly string[] = LINES, first?: string): HTMLElement {
@@ -68,7 +68,7 @@ export default page({
   slug: "scroll",
   title: "Scroll and HeaderFade",
   lede: "A page's or panel's content taller than its room: it reaches past its box, and a fade keeps the header's gap clear.",
-  code: { rust: "layout::scroll", qml: "Scroll, HeaderFade", unbuilt: "Rust HeaderFade: not built yet" },
+  code: { rust: "layout::scroll", qml: "Scroll, HeaderFade" },
   stage: { live: () => panel(), hint: "scroll it; Tab to Clear all", daylight: true },
   variants: [
     { name: "At its top", for: "no fade; the first control's whole glow shows", sample: glowing },
@@ -98,7 +98,7 @@ export default page({
     missingPicture: doesntApply("it draws no pictures."),
     counts: [
       { name: "Fits", for: "three lines: no thumb, no fade", sample: () => panel({}, content(LINES.slice(0, 3))) },
-      { name: "Taller than its room", for: "ten lines: the thumb, and the fade once scrolled", sample: () => panel({ down: 0.3, fadePinned: true }) },
+      { name: "Taller than its room", for: "ten lines: the thumb, and the fade once scrolled", sample: () => panel({ down: 0.32, fadePinned: true }) },
     ],
   },
   motion: {
@@ -111,7 +111,7 @@ export default page({
         tracks: [{ part: "the header fade", on: "the notifications", target: ".k-scroll", property: "--faded", from: 0, to: 1, duration: "micro", curve: "standard" }],
         reduced: "same",
         back: "plays",
-        sample: () => panel({ down: 0.3 }),
+        sample: () => panel({ down: 0.32 }),
       },
       {
         name: "The thumb lights",
@@ -119,7 +119,7 @@ export default page({
         tracks: [{ part: "the thumb", on: "the notifications", target: ".k-scroll-thumb", property: "--scroll-thumb-lit", from: 0, to: 1, duration: "micro", curve: "standard" }],
         reduced: "same",
         back: "plays",
-        sample: () => panel({ down: 0.3, fadePinned: true }),
+        sample: () => panel({ down: 0.32, fadePinned: true }),
       },
     ],
   },
