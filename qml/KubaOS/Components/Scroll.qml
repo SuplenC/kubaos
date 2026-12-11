@@ -1,4 +1,5 @@
 import QtQuick
+import KubaOS.Components as K
 
 // A page's or a panel's content taller than its room: `kubaos-ui`'s `layout::scroll`. It has no
 // edge of its own, so it reaches past its box into the room around it, as far as a glow reaches
@@ -77,7 +78,7 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
 
             Behavior on contentY {
-                enabled: !flick.moving && !drag.pressed
+                enabled: !flick.moving && !thumb.dragged
 
                 NumberAnimation {
                     duration: Tokens.duration.medium
@@ -120,46 +121,14 @@ Item {
     }
 
     // The thumb, along the box and not the room the content reaches into.
-    Rectangle {
+    K.Thumb {
         id: thumb
 
-        readonly property real track: root.height
-
         x: root.width - width
-        y: root.travel > 0 ? Math.round((thumb.track - height) * flick.contentY / root.travel) : 0
-        width: Tokens.size.scrollbar
-        height: root.travel > 0 ? Math.round(thumb.track * flick.height / flick.contentHeight) : thumb.track
-        radius: Tokens.radius.full
-        visible: root.travel > 1
-        color: drag.containsMouse || drag.pressed ? Tokens.color.outline : Tokens.color.outline_variant
-
-        Behavior on color {
-            ColorAnimation {
-                duration: Tokens.duration.micro
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Tokens.easing.standard
-            }
-        }
-
-        MouseArea {
-            id: drag
-
-            property real grabbedAt: 0
-            property real fromY: 0
-
-            anchors.fill: parent
-            hoverEnabled: true
-            onPressed: mouse => {
-                grabbedAt = mapToItem(root, mouse.x, mouse.y).y;
-                fromY = flick.contentY;
-            }
-            onPositionChanged: mouse => {
-                if (!pressed)
-                    return;
-                const moved = mapToItem(root, mouse.x, mouse.y).y - grabbedAt;
-                const room = Math.max(1, thumb.track - thumb.height);
-                flick.contentY = Math.max(0, Math.min(root.travel, fromY + moved / room * root.travel));
-            }
-        }
+        track: root.height
+        share: flick.height / flick.contentHeight
+        travel: root.travel
+        at: flick.contentY
+        onMoved: at => flick.contentY = at
     }
 }
