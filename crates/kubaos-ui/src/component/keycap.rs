@@ -38,7 +38,7 @@ use iced::advanced::widget::Operation;
 use iced::advanced::widget::Tree;
 use iced::widget::text::IntoFragment;
 
-use crate::color;
+use crate::fade;
 use crate::layout::Gap;
 use crate::layout::Inset;
 use crate::layout::row;
@@ -79,18 +79,19 @@ pub(crate) fn toned_keycap<'a, M: 'a>(look: &Look, key: impl IntoFragment<'a>, t
         KeycapTone::Lit => (c.primary, c.primary),
         KeycapTone::Rest | KeycapTone::Dimmed => (c.on_surface_variant, c.outline_variant),
     };
-    let seen = |color: Color| match tone {
-        KeycapTone::Dimmed => color::alpha(color, Opacity::DisabledContent.value()),
-        KeycapTone::Rest | KeycapTone::Lit => color,
+    let opacity = match tone {
+        KeycapTone::Dimmed => Opacity::DisabledContent.value(),
+        KeycapTone::Rest | KeycapTone::Lit => 1.0,
     };
     let label = row(look, Gap::NONE)
         .padding(Inset::x(Space::S4))
-        .push(text(key, Type::Keycap, seen(ink)));
+        .push(text(key, Type::Keycap, ink));
     let face = Element::new(Face {
         content: label.into(),
         scale: look.scale,
-        fill: seen(c.surface_container_highest),
-        edge: seen(edge),
+        fill: c.surface_container_highest,
+        edge,
+        opacity,
     });
     probe::component("Keycap", ["", "", ""], Fixed::HEIGHT, face)
 }
@@ -161,6 +162,8 @@ struct Face<'a, M> {
     scale: Scale,
     fill: Color,
     edge: Color,
+    /// How much of the key shows, as one picture: its edge never through its face.
+    opacity: f32,
 }
 
 impl<M> Widget<M, Theme, Renderer> for Face<'_, M> {
@@ -242,38 +245,43 @@ impl<M> Widget<M, Theme, Renderer> for Face<'_, M> {
         let bounds = layout.bounds();
         let hairline = self.scale.hairline();
         let corner = radius(Radius::Small);
-        // The edge fills the whole key; the face stands on it one hairline short of the bottom,
-        // so the edge shows a hairline at the top and sides and two at the bottom.
-        renderer.fill_quad(
-            renderer::Quad {
-                bounds,
-                border: Border::default().rounded(corner),
-                snap: true,
-                ..renderer::Quad::default()
-            },
-            Background::Color(self.edge),
-        );
-        renderer.fill_quad(
-            renderer::Quad {
-                bounds: Rectangle {
-                    height: bounds.height - hairline,
-                    ..bounds
+        let Some(seen) = bounds.intersection(viewport) else {
+            return;
+        };
+        fade::group(renderer, seen, self.opacity, |renderer| {
+            // The edge fills the whole key; the face stands on it one hairline short of the bottom,
+            // so the edge shows a hairline at the top and sides and two at the bottom.
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds,
+                    border: Border::default().rounded(corner),
+                    snap: true,
+                    ..renderer::Quad::default()
                 },
-                border: Border {
-                    color: self.edge,
-                    width: hairline,
-                    radius: corner.into(),
+                Background::Color(self.edge),
+            );
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds: Rectangle {
+                        height: bounds.height - hairline,
+                        ..bounds
+                    },
+                    border: Border {
+                        color: self.edge,
+                        width: hairline,
+                        radius: corner.into(),
+                    },
+                    snap: true,
+                    ..renderer::Quad::default()
                 },
-                snap: true,
-                ..renderer::Quad::default()
-            },
-            Background::Color(self.fill),
-        );
-        if let Some(content) = layout.children().next() {
-            self.content
-                .as_widget()
-                .draw(&tree.children[0], renderer, theme, style, content, cursor, viewport);
-        }
+                Background::Color(self.fill),
+            );
+            if let Some(content) = layout.children().next() {
+                self.content
+                    .as_widget()
+                    .draw(&tree.children[0], renderer, theme, style, content, cursor, viewport);
+            }
+        });
     }
 
     fn overlay<'b>(
