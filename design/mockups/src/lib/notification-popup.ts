@@ -5,7 +5,7 @@
 //
 // Under the pointer it stays two lines and only its dismiss appears, over the app and the time. A
 // click or Enter opens it in place into the NotificationCard it stands for, one at a time; a second
-// click on its words, Esc or a click outside folds it. Delete dismisses it. Its time left is a hairline
+// click on its words, Esc or a click outside folds it, and its chevron unfolds text that is cut off. Delete dismisses it. Its time left is a hairline
 // at its foot, which its stack runs and holds.
 
 import "./notification.css";
@@ -13,7 +13,7 @@ import { focusRing } from "./focus.ts";
 import { glass } from "./glass.ts";
 import { iconButton } from "./icon-button.ts";
 import { iconTile } from "./icon-tile.ts";
-import { card, CORNER, type Note } from "./notification-card.ts";
+import { card, type CardElement, CORNER, type Note } from "./notification-card.ts";
 import { declare, probe } from "./probe.ts";
 import { clamped, text } from "./text.ts";
 
@@ -102,7 +102,7 @@ export function notificationPopup(note: PopupNote, options: PopupOptions = {}): 
       dismissed();
     });
     faceRoom.replaceChildren(face(shown, dismiss));
-    const full = card(shown, { count: shown.count ?? 1, dot: false, onDismiss: dismissed });
+    const full = card(shown, { count: shown.count ?? 1, dot: false, chevron: true, onDismiss: dismissed });
     for (const each of full.querySelectorAll<HTMLElement>(".k-notif-buttons .k-button")) {
       each.addEventListener("click", (event) => {
         event.stopPropagation();
@@ -137,7 +137,10 @@ export function notificationPopup(note: PopupNote, options: PopupOptions = {}): 
     element.toggleAttribute("data-open", open);
     element.style.setProperty("--open", open ? "1" : "0");
     if (open) document.addEventListener("pointerdown", outside, true);
-    else document.removeEventListener("pointerdown", outside, true);
+    else {
+      document.removeEventListener("pointerdown", outside, true);
+      (fullRoom.firstElementChild as CardElement).fold();
+    }
     options.onToggle?.(open);
   }
 

@@ -3,7 +3,7 @@ import QtTest
 import KubaOS.Components as K
 
 // A notification popup: two lines, their dismiss only under the pointer or the keyboard, opening in
-// place into the card at a click or Enter, folding at a click on its words or Esc, and dismissed by
+// place into the card at a click or Enter, its chevron unfolding the text, folding at a click on its words or Esc, and dismissed by
 // Delete; its time held while it is open.
 TestCase {
     id: suite
@@ -57,6 +57,7 @@ TestCase {
         popup.counting = false;
         popup.focus = false;
         popup.count = 1;
+        popup.body = "Everything was copied.";
         for (const spy of [dismisses, mains, ends])
             spy.clear();
         tryVerify(() => popup.opening === 0 && popup.faded === 1 && !popup.pointed);
@@ -97,6 +98,48 @@ TestCase {
         mouseClick(popup, K.Tokens.space.s12 * 4, K.Tokens.space.s8 + K.Tokens.size.control_sm / 2);
 
         verify(popup.open);
+    }
+
+    function openLong() {
+        popup.body = "Everything was copied, and checked against what was there before. ".repeat(6);
+        popup.open = true;
+        waitForRendering(popup);
+        tryVerify(() => popup.faded === 1);
+    }
+
+    function test_open_its_chevron_unfolds_its_text_and_folds_it_again() {
+        openLong();
+        const chevron = findChild(popup, "chevron");
+        const cut = popup.implicitHeight;
+        verify(chevron.visible);
+
+        mouseClick(chevron);
+        verify(popup.open);
+        tryVerify(() => popup.implicitHeight > cut);
+
+        mouseClick(chevron);
+        verify(popup.open);
+        tryCompare(popup, "implicitHeight", cut);
+    }
+
+    function test_open_a_click_on_its_unfolded_words_folds_the_popup_and_its_text() {
+        openLong();
+        mouseClick(findChild(popup, "chevron"));
+        verify(popup.unfolded);
+
+        clickWords();
+
+        verify(!popup.open);
+        verify(!popup.unfolded);
+        tryVerify(() => popup.implicitHeight === folded());
+    }
+
+    function test_open_a_click_on_its_cut_off_words_folds_it() {
+        openLong();
+
+        clickWords();
+
+        verify(!popup.open);
     }
 
     function test_open_its_button_runs_the_action_and_keeps_it_open() {

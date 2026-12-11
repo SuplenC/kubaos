@@ -8,7 +8,8 @@ import KubaOS.Components as K
 //
 // Under the pointer it stays two lines and only its dismiss appears, over the app and the time. A
 // click or Enter opens it in place into the `NotificationCard` it stands for (`openRequested`); a
-// second click on its words or Esc folds it, and Delete dismisses it. Its owner keeps `open`, one
+// second click on its words or Esc folds it, its chevron unfolds text that is cut off, and Delete
+// dismisses it. Its owner keeps `open`, one
 // popup at a time, and folds it at a click anywhere else.
 //
 // Its time left runs down along its foot while it is `counting`, held while the pointer is on it
@@ -48,6 +49,8 @@ Item {
     property alias timeout: left.duration
     property alias remaining: left.remaining
 
+    // Whether the card it opened into shows its whole text; folding the popup folds it too.
+    property bool unfolded: false
     readonly property bool pointed: hover.hovered
     // Its dismiss in the app and the time's place.
     readonly property bool dismissable: root.pointed || root.selected || root.preview === "hovered"
@@ -97,6 +100,8 @@ Item {
     Accessible.name: `${root.appName || "Notification"}: ${root.summary}`
 
     onOpenChanged: {
+        if (!root.open)
+            root.unfolded = false;
         if (K.Motion.reduced)
             fade.restart();
     }
@@ -146,8 +151,8 @@ Item {
         radius: root.radius
     }
 
-    // Under the dismiss and the card's buttons, which take their own clicks. Open, only its words
-    // fold it: the band is the card's.
+    // Under the dismiss and the card it opens into, which take their own clicks. While the card
+    // fades in, its words fold it here: the band is the card's.
     MouseArea {
         readonly property real wordsTop: K.Tokens.space.s8 + K.Tokens.size.control_sm + K.Tokens.space.s8
 
@@ -273,6 +278,7 @@ Item {
             clear: true
             dot: false
             takesClicks: false
+            unfolded: root.unfolded
             appName: root.appName
             icon: root.icon
             appIcon: root.appIcon
@@ -285,6 +291,8 @@ Item {
             mainAction: root.mainAction
             otherActions: root.otherActions
             onMenuRequested: at => root.menuRequested(at)
+            onWordsClicked: root.openRequested(false)
+            onUnfoldRequested: open => root.unfolded = open
             onDismissRequested: root.dismissRequested()
             onMainPicked: root.mainPicked()
             onOtherPicked: index => root.otherPicked(index)
