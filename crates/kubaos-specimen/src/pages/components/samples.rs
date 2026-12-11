@@ -1,5 +1,5 @@
 //! What more than one section of the components page draws: the sample buttons, their states and
-//! size names, which the button tables and the page scroll share, and the picture the media and
+//! size names, which the button tables share, and the picture the media and
 //! icon tile samples load.
 //!
 //! # Owns
@@ -12,13 +12,10 @@
 
 use std::sync::LazyLock;
 
-use iced::Element;
 use iced::widget::image;
-use kubaos_ui::Look;
 use kubaos_ui::Mode;
 use kubaos_ui::component::button::ButtonSize;
 use kubaos_ui::component::button::Kind;
-use kubaos_ui::component::button::button;
 use kubaos_ui::component::chip::ChipKind;
 use kubaos_ui::icon::Icon;
 use kubaos_ui::tokens::Size;
@@ -26,7 +23,6 @@ use kubaos_ui::tokens::Size;
 use super::chips::chip_words;
 use super::toggles::CHECKBOX_WORDS;
 use super::toggles::RADIO_WORDS;
-use crate::specimen::Message;
 
 /// What each kind shows on the Button page (`SAMPLES` in
 /// `design/mockups/src/pages/atoms/button.ts`): its words, short and long, its symbol, and whether
@@ -84,6 +80,7 @@ static TRANSLATIONS: LazyLock<Vec<(&'static str, String)>> = LazyLock::new(|| {
         .chain(super::menus::LONG)
         .chain(super::tooltips::LONG)
         .chain(super::prompts::LONG)
+        .chain([super::page_scroll::LONG])
         .map(|long| (long, translate(long)))
         .collect()
 });
@@ -152,18 +149,6 @@ pub(super) fn translated(long: &str) -> &'static str {
         .find(|(english, _)| *english == long)
         .map(|(_, translated)| translated.as_str())
         .expect("a sample's long words")
-}
-
-/// A label button of `kind` and `size` with its short words, focused or resting.
-pub(super) fn button_in<'a>(look: &Look, kind: Kind, size: ButtonSize, focused: bool) -> Element<'a, Message> {
-    let shown = words(kind);
-    let b = button::<Message>(shown.short).kind(kind).size(size);
-    let b = if shown.trailing {
-        b.trailing_icon(shown.icon)
-    } else {
-        b.icon(shown.icon)
-    };
-    b.on_press(Message::Sample).focused(focused).view(look)
 }
 
 /// A button size's name over its table, lowercase as sizes are written, then its height.
