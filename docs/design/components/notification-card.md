@@ -4,7 +4,7 @@ Part of the closed set of components: [DESIGN.md, "Components"](../../DESIGN.md#
 
 ## `NotificationCard`
 
-QML `NotificationCard`. Its mockup page is the source of truth: Molecules, NotificationCard, in `design/mockups/`. The shell's alone: only the shell shows notifications. *Not built yet: the shell draws it as `CardFace` and `NotificationCard` in `config/quickshell/modules/notifications`, not a library part; there its hover is a state layer and the tube comes only from the keyboard, and its dismiss has no hint.*
+QML `NotificationCard`. Its mockup page is the source of truth: Molecules, NotificationCard, in `design/mockups/`. The shell's alone: only the shell shows notifications.
 
 One notification, the same card in the `PopupStack`, the bell's peek and the notifications panel. It lies flat on what holds it on `surface_container`, `error_container` for a critical one; its corners are the panel's surface radius `space.s8` in (16).
 
@@ -21,9 +21,9 @@ One notification, the same card in the `PopupStack`, the bell's peek and the not
 
 ## `NotificationPopup`
 
-QML `NotificationPopup`. Its mockup page is the source of truth: Molecules, NotificationPopup, in `design/mockups/`. *Not built yet: the shell's popups are full cards.*
+QML `NotificationPopup`. Its mockup page is the source of truth: Molecules, NotificationPopup, in `design/mockups/`. *Not built yet: the shell's popups still show full cards, until the `PopupStack` is built.*
 
-A new notification in the `PopupStack`, two lines and quiet: its own part rather than a card's variant, since it has its own states, keys and motion, and opens into the `NotificationCard` it stands for. On the card's fill at the card's corner, as wide as the stack holds it, `space.s8` in from its top, its foot and its far corner and `space.s12` from the near one: a `Sm` `IconTile` with the app's symbol (never the notification's image), or for several from one app their count in the symbol's place (`body_strong`, 99+ past 99); `space.s12` after it, the title in `label` over one line of the body in `small` and `on_surface_variant`, each on one line; and at its end the app and the time in `small`. It has no unread dot. Its time left is a `stroke.thin` hairline in `primary` at its foot, which its stack runs and holds.
+A new notification in the `PopupStack`, two lines and quiet: its own part rather than a card's variant, since it has its own states, keys and motion, and opens into the `NotificationCard` it stands for. On the shell's glass at the card's corner, as wide as the stack holds it, `space.s8` in from its top, its foot and its far corner and `space.s12` from the near one: a `Sm` `IconTile` with the app's symbol (never the notification's image), or for several from one app their count in the symbol's place (`body_strong`, 99+ past 99); `space.s12` after it, the title in `label` over one line of the body in `small` and `on_surface_variant`, each on one line; and at its end the app and the time in `small`. It has no unread dot. Its time left is a `stroke.thin` hairline in `primary` at its foot, which its stack runs and holds.
 
 **States.** Under the pointer it stays two lines and only its dismiss, a Text sm `IconButton` with its hint, takes the app and the time's place. With the keyboard on it, the accent's tube lights inside its edge and the dismiss shows. Open, it is its card in place: today's `NotificationCard`, its count chip on a group, no dot; its time held until it folds.
 
