@@ -35,7 +35,7 @@ function scrolling(options: Partial<ScrollingOptions> = {}, rows: readonly ListR
 
 const MATRIX = [
   { name: "At its top", down: 0 },
-  { name: "Scrolled, rows cut by its corners", down: 0.37 },
+  { name: "Scrolled, rows cut by its corners", down: 0.3715 },
   { name: "At its end", down: 1 },
 ] as const;
 
@@ -57,9 +57,9 @@ export default page({
   stage: { live: () => within("var(--size-column)", scrollingList(NETWORKS, { height: FIVE })), hint: "scroll, drag the thumb, or Tab and ↑ ↓", daylight: true },
   variants: [
     { name: "At its top", for: "the first row the well's padding under its edge", sample: () => scrolling() },
-    { name: "Scrolled", for: "rows cut round by the well's corners", sample: () => scrolling({ down: 0.37 }) },
-    { name: "With the keyboard", for: "the tube lit, the keyboard's row in view", sample: () => scrolling({ down: 0.5, current: 6, focused: true }) },
-    { name: "The thumb under the pointer", for: "the thumb in `outline`, as while dragged", sample: () => scrolling({ down: 0.5, thumbPinned: true }) },
+    { name: "Scrolled", for: "rows cut round by the well's corners", sample: () => scrolling({ down: 0.3715 }) },
+    { name: "With the keyboard", for: "the tube lit, the keyboard's row in view", sample: () => scrolling({ down: 0.505, current: 6, focused: true }) },
+    { name: "The thumb under the pointer", for: "the thumb in `outline`, as while dragged", sample: () => scrolling({ down: 0.505, thumbPinned: true }) },
   ],
   sizes: [
     { name: "Its place's height", for: "three rows here; the live one is five", sample: () => scrolling({ height: THREE }) },
@@ -89,7 +89,7 @@ export default page({
     signsOff: (index: number) => cell(MATRIX[index]!.down, "signs-off"),
   },
   content: {
-    text: [{ name: "A network's name", words: NAME, sample: (words: string) => scrolling({ height: THREE }, [{ ...NETWORKS[1]!, title: words }, ...NETWORKS.slice(2)]) }],
+    text: [{ name: "A network's name", words: NAME, sample: (words: string) => scrolling({ height: THREE }, [{ ...NETWORKS[1]!, title: words, named: true }, ...NETWORKS.slice(2)]) }],
     missingPicture: doesntApply("the well draws no picture; its rows' are on the List page."),
     counts: [
       { name: "Fewer than it shows", for: "no thumb, nothing scrolls, the well empty below", sample: () => scrolling({}, NETWORKS.slice(0, 2)) },
@@ -107,10 +107,10 @@ export default page({
         tracks: [{ part: "the thumb", on: "a scrolled list", target: ".k-list-thumb", property: "--list-thumb-lit", from: 0, to: 1, duration: "micro", curve: "standard" }],
         reduced: "same",
         back: "plays",
-        sample: () => scrolling({ down: 0.5 }),
+        sample: () => scrolling({ down: 0.505 }),
       },
-      { name: "The list takes the keyboard", what: "Tab onto it: the tube and glow fade in over `short`, over the rows.", tracks: lights(".k-list > .k-ring", "a scrolled list", 0, 1), reduced: "same", back: "plays", sample: () => scrolling({ down: 0.37 }) },
-      ...powerMoves(() => scrolling({ down: 0.37, focused: true, current: 4 })),
+      { name: "The list takes the keyboard", what: "Tab onto it: the tube and glow fade in over `short`, over the rows.", tracks: lights(".k-list > .k-ring", "a scrolled list", 0, 1), reduced: "same", back: "plays", sample: () => scrolling({ down: 0.3715 }) },
+      ...powerMoves(() => scrolling({ down: 0.3715, focused: true, current: 4 })),
     ],
   },
   keyboard: {
@@ -126,7 +126,7 @@ export default page({
   measures: {
     samples: nonEmpty([
       { name: "At its top", for: "well padding, row gap and height, thumb", sample: () => scrolling() },
-      { name: "Scrolled", for: "the thumb's rail clear of the corners", sample: () => scrolling({ down: 0.5 }) },
+      { name: "Scrolled", for: "the thumb's rail clear of the corners", sample: () => scrolling({ down: 0.505 }) },
     ]),
     measures: [
       { part: "Well corners", token: "radius-content" },

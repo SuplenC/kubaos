@@ -67,7 +67,7 @@ const ROWS: readonly { readonly name: string; readonly spec: ListRowSpec }[] = [
   { name: "One line, symbol, tick", spec: { title: "Polish", icon: "keyboard", checked: false } },
   { name: "Two lines, a chevron", spec: PAGES[1]! },
   { name: "A tile, tall, with keys", spec: RESULTS[0]! },
-  { name: "Chips and a detail", spec: { title: "Samsung 990 Pro", subtitle: "2 TB · NVMe", icon: "hard_drive", chips: [{ kind: "Accent", label: "Default" }], detail: "nvme0n1", checked: false } },
+  { name: "Chips and a detail", spec: { title: "Samsung 990 Pro", named: true, subtitle: "2 TB · NVMe", icon: "hard_drive", chips: [{ kind: "Accent", label: "Default" }], detail: "nvme0n1", checked: false } },
   { name: "A switch", spec: { title: "Bluetooth", subtitle: "2 connected", icon: "bluetooth", toggle: true } },
   { name: "Danger", spec: { title: "Shut down", icon: "power_settings_new", danger: true } },
 ];
@@ -145,9 +145,9 @@ const SLIDES: Move = {
 function tipped(symbol: boolean): ListRowSpec[] {
   return [
     { title: "Workspaces wrap around", subtitle: "Past the last, back to the first.", toggle: false, tipSymbol: symbol, tip: "[Super] [Tab] goes to the next workspace." },
-    { title: "Resize by the edges", subtitle: "Drag a window's edge or corner to resize it.", toggle: true, tipSymbol: symbol, tip: "Hold [Super] and drag with the right button to resize a window from anywhere on it; the left button moves it." },
+    { title: "Resize by the edges", named: true, subtitle: "Drag a window's edge or corner to resize it.", toggle: true, tipSymbol: symbol, tip: "Hold [Super] and drag with the right button to resize a window from anywhere on it; the left button moves it." },
     { title: "Start on login", subtitle: "Files, Signal and Spotify", icon: "rocket_launch", tile: true, opens: true, tipSymbol: symbol, tip: "Press [Ctrl] [K] on an app in the Command menu to find Start on login among its actions." },
-    { title: "Swipe between workspaces", subtitle: "Three fingers sideways step through them.", toggle: true },
+    { title: "Swipe between workspaces", named: true, subtitle: "Three fingers sideways step through them.", toggle: true },
   ];
 }
 
@@ -181,7 +181,7 @@ export default page({
     { name: "Flowing", for: "rows in as many columns as fit", sample: () => within("var(--size-column)", list(["Firefox", "Signal", "Spotify", "Steam", "Krita", "Zed"].map((title, i): ListRowSpec => ({ title, subtitle: "One line about it", icon: "check_circle", tile: true, checked: i % 2 === 0 })), { flow: true })) },
     { name: "With a tip", for: "a line under the row; with its symbol or without", sample: tips },
     { name: "Switches", for: "the row is the control", sample: () => well([{ title: "Bluetooth", subtitle: "2 connected", icon: "bluetooth", toggle: true }, { title: "Do not disturb", icon: "notifications_off", toggle: false }]) },
-    { name: "Chips and a detail", for: "facts at a glance, then a machine's name", sample: () => well([{ title: "Samsung 990 Pro", subtitle: "2 TB · NVMe", icon: "hard_drive", chips: [{ kind: "Accent", label: "Default" }], detail: "nvme0n1" }, { title: "WD Blue", subtitle: "500 GB · SATA", icon: "hard_drive", chips: [{ kind: "Neutral", label: "Too small" }], detail: "sda" }]) },
+    { name: "Chips and a detail", for: "facts at a glance, then a machine's name", sample: () => well([{ title: "Samsung 990 Pro", named: true, subtitle: "2 TB · NVMe", icon: "hard_drive", chips: [{ kind: "Accent", label: "Default" }], detail: "nvme0n1" }, { title: "WD Blue", subtitle: "500 GB · SATA", icon: "hard_drive", chips: [{ kind: "Neutral", label: "Too small" }], detail: "sda" }]) },
     { name: "The Command menu's", for: "tall, clear, tight; one selection slides between rows", sample: () => well(RESULTS, { slides: true }) },
     { name: "Loading", for: "a scan with nothing found yet", sample: () => well([{ title: "", loading: true, share: 0.6 }, { title: "", loading: true, share: 0.45 }, { title: "", loading: true, share: 0.75 }]) },
     { name: "Sections and a note", for: "labels over their rows; a note where none are", sample: () => well(SECTIONS()) },
@@ -224,9 +224,9 @@ export default page({
   },
   content: {
     text: [
-      { name: "A title", words: TITLE, sample: (words: string) => well([{ title: words, icon: "keyboard", checked: false }, ROWS[0]!.spec]) },
-      { name: "A subtitle", words: SUBTITLE, sample: (words: string) => well([{ title: "Hoshi 5G", subtitle: words, subtitleIcon: "lock", icon: "wifi" }]) },
-      { name: "A title beside chips, a detail", words: TITLE, sample: (words: string) => well([{ title: words, subtitle: "2 TB · NVMe", icon: "hard_drive", chips: [{ kind: "Accent", label: "Default" }], detail: "nvme0n1" }]) },
+      { name: "A title", words: TITLE, sample: (words: string) => well([{ title: words, named: true, icon: "keyboard", checked: false }, ROWS[0]!.spec]) },
+      { name: "A subtitle", words: SUBTITLE, sample: (words: string) => well([{ title: "Hoshi 5G", named: true, subtitle: words, subtitleIcon: "lock", icon: "wifi" }]) },
+      { name: "A title beside chips, a detail", words: TITLE, sample: (words: string) => well([{ title: words, named: true, subtitle: "2 TB · NVMe", icon: "hard_drive", chips: [{ kind: "Accent", label: "Default" }], detail: "nvme0n1" }]) },
     ],
     missingPicture: [
       { name: "An app with no icon", for: "its tile shows the placeholder it names", sample: () => well([{ title: "Obscure tool", subtitle: "No icon of its own", icon: "deployed_code", tile: true, tall: true, clear: true, tight: true }]) },
