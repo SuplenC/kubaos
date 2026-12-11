@@ -64,7 +64,7 @@ export default page<Shown>({
   slug: "notification-card",
   title: "NotificationCard",
   lede: "One notification: who sent it and when, its words, its actions; the same card everywhere.",
-  code: { qml: "NotificationCard", unbuilt: "QML: still the shell's CardFace" },
+  code: { qml: "NotificationCard" },
   stage: {
     live: () => sample(BUILD, { live: true, focusable: true }),
     hint: "click it, or Tab then Enter; Esc folds",

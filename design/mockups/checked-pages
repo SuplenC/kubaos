@@ -30,6 +30,8 @@ marquee
 menu
 motion
 notification-card
+notification-group
+notification-popup
 order-list
 pill
 popover

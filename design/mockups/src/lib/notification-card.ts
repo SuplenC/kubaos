@@ -1,4 +1,4 @@
-// A notification card: `KubaOS.Components`' `NotificationCard`, QML's `CardFace` in the shell today
+// A notification card: `KubaOS.Components`' `NotificationCard`
 // (`docs/design/components/notification-card.md`). One notification: a header band with who it is
 // from and when (the app's icon or the notification's image on a small icon tile, an accent dot
 // while unread, the app's name, a stack's count, the time), the dismiss button and a chevron while
