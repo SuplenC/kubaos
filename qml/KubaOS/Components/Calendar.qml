@@ -383,7 +383,7 @@ Item {
                         transform: Translate {
                             id: shift
 
-                            x: K.Motion.reduced ? 0 : K.Look.snap(slide.side * Tokens.space.s64 * (1 - slide.along), root.dpr)
+                            x: K.Motion.reduced ? 0 : K.Look.snap(slide.side * Tokens.space.s64 * slide.left, root.dpr)
                         }
 
                         Repeater {
@@ -525,6 +525,8 @@ Item {
 
         property int side: 1
         property real along: 1
+        // What is left of the way, 1 to 0.
+        readonly property real left: 1 - slide.along
 
         target: slide
         property: "along"
