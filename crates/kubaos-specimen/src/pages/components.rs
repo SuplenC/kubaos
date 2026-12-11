@@ -37,6 +37,7 @@ mod icon_tiles;
 mod keycaps;
 mod layouts;
 mod lists;
+mod logs;
 mod marquees;
 mod media;
 pub mod menus;
@@ -45,6 +46,7 @@ mod notes;
 pub mod page_scroll;
 mod pills;
 mod progress;
+mod progress_panels;
 mod prompts;
 mod rings;
 mod rolling_numbers;
@@ -117,6 +119,7 @@ const SECTIONS: &[Section] = &[
     dialogs::SECTION,
     toasts::SECTION,
     progress::SECTION,
+    progress_panels::SECTION,
     meters::SECTION,
     empty_states::SECTION,
     selects::SECTION,
@@ -125,6 +128,7 @@ const SECTIONS: &[Section] = &[
     tables::SECTION,
     collapsibles::SECTION,
     errors::SECTION,
+    logs::SECTION,
 ];
 
 pub fn view<'a>(look: &Look) -> Element<'a, Message> {
