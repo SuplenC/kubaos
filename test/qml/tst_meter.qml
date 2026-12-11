@@ -56,4 +56,29 @@ TestCase {
         wait(400);
         verify(bar.width > from + 50);
     }
+
+    K.Meter {
+        id: live
+
+        live: true
+        // design-allow(size): a test's fixture, not a design value.
+        y: 50
+        // design-allow(size): a test's fixture, not a design value.
+        width: 200
+    }
+
+    function test_a_live_peak_holds_then_falls_to_the_level() {
+        live.level = 0.9;
+        live.level = 0.4;
+        compare(live.heard, 0.4);
+        wait(K.Tokens.duration.peak_hold / 2);
+        compare(live.peak, 0.9);
+
+        wait(K.Tokens.duration.peak_hold);
+
+        verify(live.peak < 0.9);
+        tryCompare(live, "peak", 0.4);
+        live.muted = true;
+        compare(live.peak, 0);
+    }
 }
