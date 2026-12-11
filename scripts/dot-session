@@ -32,6 +32,7 @@ set -euo pipefail
 
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+JOURNAL="${DOT_SESSION_JOURNAL:-/run/systemd/journal/stdout}"
 SUPERVISOR_LOCK="$RUNTIME/dot-session-shell-supervisor.lock"
 # The order `apply` takes them in: Hyprland's reload first, so a shell
 # restarted in it starts under the new rules.
@@ -134,14 +135,18 @@ run_shell() {
   flock -n 8 || { say "a shell supervisor already runs" >&2; exit 1; }
   # Into the journal when journald runs; where it doesn't (the test
   # harness), the output stays wherever this script's went.
-  if [[ -S /run/systemd/journal/stdout ]] && command -v systemd-cat >/dev/null; then
-    exec > >(systemd-cat -t quickshell 8>&-) 2>&1
+  # HAZARD: each launch and each line opens the journal for itself. A log
+  # stream held for the whole session can break, and the supervisor's next
+  # write to it then kills the supervisor, so a shell that dies stays dead.
+  local journal=()
+  if [[ -S $JOURNAL ]] && command -v systemd-cat >/dev/null; then
+    journal=(systemd-cat -t quickshell)
   fi
   local delay=0 started rc
   while :; do
     started=$SECONDS
     rc=0
-    qs --no-color 8>&- || rc=$?
+    "${journal[@]}" qs --no-color 8>&- || rc=$?
     ((rc == 0)) && return 0
     # The compositor is gone: the session ended, so has the shell.
     [[ -n ${WAYLAND_DISPLAY:-} && -S $RUNTIME/$WAYLAND_DISPLAY ]] || return 0
@@ -151,7 +156,7 @@ run_shell() {
     else
       delay=0
     fi
-    say "Quickshell exited with status $rc, starting it again in ${delay}s"
+    say "Quickshell exited with status $rc, starting it again in ${delay}s" | "${journal[@]:-cat}" || true
     sleep "$delay"
   done
 }

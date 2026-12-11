@@ -1021,7 +1021,7 @@ picture_text_edge = 0.55
 picture_text_drop = 0.45
 # An inactive window's border, the highest container over what is behind it,
 # and its neutral shadow, of the `shadow` role. The active window's tube and
-# glow strike on over these (config/hypr/focus.lua).
+# glow take their place (config/hypr/focus.lua).
 window_border = 0.80
 window_shadow = 0.33
 

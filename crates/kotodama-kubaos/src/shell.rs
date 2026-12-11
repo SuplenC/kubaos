@@ -11,8 +11,7 @@
 //! # Not here
 //!
 //! - What the stutter does: the focus tube in `KubaOS.Components`' `FocusRing` and `kubaos-ui`'s
-//!   `focus`, and the active window's border in `config/hypr/focus.lua`. The bell:
-//!   `config/quickshell/modules/bar/Bell.qml`.
+//!   `focus`. The bell: `config/quickshell/modules/bar/Bell.qml`.
 
 use std::fs;
 use std::io;
@@ -89,19 +88,9 @@ const SETTINGS: [Setting; 2] = [
         key: STUTTER_KEY,
         default: DEFAULT_STUTTER,
         title: "Focus stutter: on/off",
-        subtitle: "The focus tube and the window border strike on like a neon sign, or simply fade in",
+        subtitle: "A control's focus tube strikes on like a neon sign, or simply fades in",
         icon: "preferences-desktop-accessibility",
-        keywords: &[
-            "focus ring",
-            "neon",
-            "flicker",
-            "flash",
-            "animation",
-            "motion",
-            "glow",
-            "window",
-            "border",
-        ],
+        keywords: &["focus ring", "neon", "flicker", "flash", "animation", "motion", "glow"],
         toggle: "Turn the focus stutter on or off",
     },
     Setting {
