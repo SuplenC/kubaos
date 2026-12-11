@@ -122,7 +122,7 @@ Item {
         const kept = lines.slice(0, most);
         if (lines.length > most)
             kept[most - 1] = {
-                text: lines.slice(most - 1).map(line => line.text).join(" "),
+                text: lines.slice(most - 1).reduce((words, line, at, rest) => words + line.text + (line.hyphened || at === rest.length - 1 ? "" : " "), ""),
                 width: NaN
             };
         // A last line wider than the room, one long word included, is cut at it.
@@ -140,7 +140,8 @@ Item {
 
     // `text` in lines no wider than `room`: each line takes words while they fit, and a word wider
     // than the room has a line of its own. A paragraph that
-    // fits is one line, measured once: no part of a line is wider than the whole.
+    // fits is one line, measured once: no part of a line is wider than the whole. A line is
+    // `hyphened` where it ends after a hyphen, so no space follows it.
     function layOut(text: string, room: real, style: QtObject, shaped: bool): var {
         const lines = [];
         for (const paragraph of text.split("\n")) {
@@ -159,7 +160,8 @@ Item {
                     const full = line.replace(/ $/, "");
                     lines.push({
                         text: full,
-                        width: K.Advances.of(style, shaped, full)
+                        width: K.Advances.of(style, shaped, full),
+                        hyphened: full === line
                     });
                     line = word;
                 } else {
