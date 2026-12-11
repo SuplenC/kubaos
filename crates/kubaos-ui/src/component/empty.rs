@@ -15,7 +15,7 @@ use crate::probe::Tag;
 use crate::snap::centre_x;
 use crate::snap::placed;
 use crate::snap::snap;
-use crate::text::centred::centred;
+use crate::text::wrapped::centred;
 use crate::tokens::IconSize;
 use crate::tokens::Size;
 use crate::tokens::Space;

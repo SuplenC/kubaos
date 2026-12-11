@@ -55,7 +55,7 @@ use crate::probe::Tag;
 use crate::scale::Scale;
 use crate::snap::centre_x;
 use crate::text::aligned;
-use crate::text::centred::centred;
+use crate::text::wrapped::centred;
 use crate::tokens;
 use crate::tokens::Duration;
 use crate::tokens::Easing;
