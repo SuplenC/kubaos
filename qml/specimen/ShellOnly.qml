@@ -32,9 +32,6 @@ K.Page {
             S.LoadingRows {
             }
 
-            S.ProgressPanels {
-            }
-
             S.NotificationCards {
             }
 

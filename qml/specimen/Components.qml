@@ -197,6 +197,9 @@ K.Stack {
                 S.Progress {
                 }
 
+                S.ProgressPanels {
+                }
+
                 S.Meters {
                 }
 
@@ -219,6 +222,9 @@ K.Stack {
                 }
 
                 S.Errors {
+                }
+
+                S.Logs {
                 }
             }
         }

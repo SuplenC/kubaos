@@ -89,6 +89,34 @@ function sizeName(size, metrics) {
     return `${size.toLowerCase()} · ${metrics.of(size).height}`;
 }
 
+// The install that failed, as a log has it: the errors' and the logs' lines.
+var install = [
+    {
+        level: "step",
+        text: "==> Partitioning /dev/nvme0n1"
+    },
+    {
+        level: "info",
+        text: "Wiping the old partition table"
+    },
+    {
+        level: "debug",
+        text: "sgdisk --zap-all /dev/nvme0n1"
+    },
+    {
+        level: "warn",
+        text: "/dev/nvme0n1p2 is mounted at /run/media/kuba/data"
+    },
+    {
+        level: "error",
+        text: "Problem opening /dev/nvme0n1 for reading! Error is 16 (Device or resource busy)"
+    },
+    {
+        level: "error",
+        text: "partition: sgdisk exited 2"
+    }
+];
+
 // The picture the media samples load: `from` fading into `to`, the accent into the cold accent, as
 // the iced page draws it.
 function picture(from, to) {
