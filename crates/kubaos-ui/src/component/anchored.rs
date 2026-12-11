@@ -34,6 +34,7 @@ use iced::advanced::widget::Tree;
 use iced::advanced::widget::tree;
 use iced::window;
 
+use crate::component::select::starts;
 use crate::elevation;
 use crate::fade;
 use crate::fade::Fade;
@@ -65,8 +66,10 @@ pub fn anchored<'a, M: Clone + 'a>(
         stand: Stand {
             above: true,
             across: Across::Centred,
+            apart: Space::S8,
             margin: None,
         },
+        taken: false,
         scale: look.scale,
         motion: look.motion,
     }
@@ -79,6 +82,8 @@ pub struct Anchored<'a, M> {
     open: bool,
     on_close: M,
     stand: Stand,
+    /// It closes over a pick.
+    taken: bool,
     scale: Scale,
     motion: Motion,
 }
@@ -97,6 +102,21 @@ impl<M> Anchored<'_, M> {
     #[must_use]
     pub fn below(mut self) -> Self {
         self.stand.above = false;
+        self
+    }
+
+    /// `apart` under its control, or over it where there is no room below, from `back` before the
+    /// control's start: an inline select's menu. Once something in it is `taken` it closes only
+    /// after that has shown pressed.
+    #[must_use]
+    pub(crate) fn hung(mut self, apart: Space, back: f32, taken: bool) -> Self {
+        self.stand = Stand {
+            above: false,
+            across: Across::Start { back },
+            apart,
+            margin: None,
+        };
+        self.taken = taken;
         self
     }
 
@@ -124,7 +144,7 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Anchored<'_, M> {
     fn diff(&self, tree: &mut Tree) {
         tree.state
             .downcast_mut::<Fade>()
-            .to(self.open, self.motion, Instant::now());
+            .to(self.open, self.motion, starts(self.open, self.taken, self.motion));
         tree.diff_children(&[&self.control, &self.popover].map(Element::as_widget));
     }
 
@@ -241,20 +261,22 @@ impl<'a, M: Clone + 'a> From<Anchored<'a, M>> for Element<'a, M> {
 }
 
 /// How a card stands across its anchor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 enum Across {
-    /// From its anchor's start.
-    Start,
+    /// From `back` before its anchor's start.
+    Start { back: f32 },
     /// Centred on it.
     Centred,
 }
 
-/// Where a card stands off its anchor, 8 from its edge.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Where a card stands off its anchor.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Stand {
     /// Above the anchor, or below it; the other where the window has no room for it there.
     above: bool,
     across: Across,
+    /// How far off its edge.
+    apart: Space,
     /// How far in from the window's sides it is held.
     margin: Option<Space>,
 }
@@ -263,14 +285,15 @@ impl Stand {
     /// Above its anchor, from its start.
     pub(crate) const START: Stand = Stand {
         above: true,
-        across: Across::Start,
+        across: Across::Start { back: 0.0 },
+        apart: Space::S8,
         margin: None,
     };
 
     /// Where a card `size` big stands off `anchor` in a window `window` big, on whole device
     /// pixels.
     fn place(self, anchor: Rectangle, size: Size, window: Size, scale: Scale) -> Point {
-        let apart = f32::from(Space::S8.px());
+        let apart = f32::from(self.apart.px());
         let above = anchor.y - apart - size.height;
         let below = anchor.y + anchor.height + apart;
         let y = match self.above {
@@ -280,7 +303,7 @@ impl Stand {
             false => below,
         };
         let x = match self.across {
-            Across::Start => anchor.x,
+            Across::Start { back } => anchor.x - back,
             Across::Centred => anchor.x + (anchor.width - size.width) / 2.0,
         };
         let margin = self.margin.map_or(0.0, |margin| f32::from(margin.px()));
