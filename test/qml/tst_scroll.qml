@@ -47,9 +47,24 @@ TestCase {
         }
     }
 
+    // The first item in `item` that `wanted` takes.
+    function within(item: Item, wanted: var): Item {
+        for (const child of item.children) {
+            const found = wanted(child) ? child : suite.within(child, wanted);
+            if (found)
+                return found;
+        }
+        return null;
+    }
+
+    // The thumb: the one part of the scroll a scrollbar wide.
+    function thumb(): Item {
+        return suite.within(scroll, child => child.width === K.Tokens.size.scrollbar);
+    }
+
     // The box the scroll clips at, in the scroll's own coordinates.
     function clipped(): rect {
-        const clip = Array.from(scroll.children).find(child => child.clip === true);
+        const clip = suite.within(scroll, child => child.clip === true);
         verify(clip, "the scroll clips somewhere");
         const at = clip.mapToItem(scroll, 0, 0);
         return Qt.rect(at.x, at.y, clip.width, clip.height);
@@ -80,14 +95,45 @@ TestCase {
         compare(clip.y + clip.height, scroll.height + far, "bottom");
     }
 
-    function test_it_reaches_no_farther_than_the_room_left_to_its_neighbours() {
+    function test_it_reaches_all_of_a_room_wider_than_a_glow_and_a_glow_into_a_narrower_one() {
         scroll.roomAbove = K.Tokens.space.s12;
-        scroll.roomBelow = K.Tokens.space.s16;
+        scroll.roomBelow = K.Tokens.space.s32;
         const clip = clipped();
 
-        compare(clip.y, -K.Tokens.space.s12, "top");
-        compare(clip.y + clip.height, scroll.height + K.Tokens.space.s16, "bottom");
+        compare(clip.y, -K.Tokens.focus.far, "top");
+        compare(clip.y + clip.height, scroll.height + K.Tokens.space.s32, "bottom");
         compare(content.mapToItem(scroll, 0, 0).y, 0, "the content still lines up");
+    }
+
+    function test_it_reaches_past_no_edge_of_its_own() {
+        scroll.roomBelow = 0;
+        const clip = clipped();
+
+        compare(clip.y + clip.height, scroll.height);
+    }
+
+    function test_the_thumb_runs_along_its_box_and_not_the_room_it_reaches_into() {
+        compare(thumb().y, 0, "at its top");
+
+        scroll.contentY = scroll.travel;
+        tryCompare(scroll, "contentY", scroll.travel, 1000);
+        compare(thumb().y + thumb().height, scroll.height, "at its end");
+    }
+
+    function test_a_fade_shows_only_while_there_is_more_that_way() {
+        const view = suite.within(scroll, child => child.clip === true);
+        scroll.headFade = true;
+        tryCompare(view.layer, "enabled", false, 1000, "at its top");
+
+        scroll.contentY = scroll.travel;
+        tryCompare(view.layer, "enabled", true, 1000, "scrolled");
+
+        scroll.headFade = false;
+        scroll.footFade = true;
+        tryCompare(view.layer, "enabled", false, 1000, "at its end, over a footer");
+        scroll.contentY = 0;
+        tryCompare(view.layer, "enabled", true, 1000, "at its top, over a footer");
+        scroll.footFade = false;
     }
 
     function test_the_room_it_reaches_into_adds_nothing_to_how_far_it_scrolls() {
@@ -114,11 +160,12 @@ TestCase {
     }
 
     function test_it_tells_the_geometry_check_how_far_it_reaches_above_below_and_on_its_left() {
-        scroll.roomAbove = K.Tokens.space.s12;
+        scroll.roomAbove = K.Tokens.space.s32;
+        const told = suite.within(scroll, child => child.probe?.role === "scroll").probe;
 
-        compare(scroll.probe.role, "scroll");
-        compare(scroll.probe.reach.above, K.Tokens.space.s12);
-        compare(scroll.probe.reach.below, K.Tokens.focus.far);
-        compare(scroll.probe.reach.left, K.Tokens.focus.far);
+        compare(scroll.probe.name, "Scroll");
+        compare(told.reach.above, K.Tokens.space.s32);
+        compare(told.reach.below, K.Tokens.focus.far);
+        compare(told.reach.left, K.Tokens.focus.far);
     }
 }

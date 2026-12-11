@@ -62,16 +62,17 @@ FocusScope {
         }
         const top = field.mapToItem(column, 0, 0).y;
         const bottom = top + field.height;
-        if (top < scroll.contentY)
-            scroll.contentY = top;
-        else if (bottom > scroll.contentY + scroll.height)
-            scroll.contentY = Math.min(scroll.travel, bottom - scroll.height);
+        if (top - scroll.clearAbove < scroll.contentY)
+            scroll.contentY = Math.max(0, top - scroll.clearAbove);
+        else if (bottom + scroll.clearBelow > scroll.contentY + scroll.height)
+            scroll.contentY = Math.min(scroll.travel, bottom + scroll.clearBelow - scroll.height);
     }
 
     K.Scroll {
         id: scroll
 
         anchors.fill: parent
+        headFade: true
 
         K.Stack {
             id: column

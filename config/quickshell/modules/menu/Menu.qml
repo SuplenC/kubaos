@@ -949,7 +949,7 @@ PanelWindow {
                 active: menu.kind === "form"
                 sourceComponent: FormView {
                     // Up to the field above and the footer's divider below: fields scrolled past
-                    // the body are cut at those edges.
+                    // the body fade out under the field.
                     roomAbove: menu.gap
                     roomBelow: menu.gap
                     search: menu.engine
@@ -984,19 +984,6 @@ PanelWindow {
                     moves: menu.moves
                 }
             }
-        }
-
-        // A form scrolled up keeps the gap under the field clear, and fades in under it, as a
-        // panel's list does under its header.
-        K.HeaderFade {
-            parent: inside
-            // Over the body, whichever of the two `inside` took first.
-            z: 1
-            x: body.x
-            y: head.y + head.height - inside.edge
-            width: body.width
-            gap: menu.gap
-            scrolled: (form.item?.contentY ?? 0) > 0
         }
 
         // What Forget or "Clear history" just did, and the key that undoes it, over the bottom of
