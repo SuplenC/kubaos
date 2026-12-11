@@ -227,7 +227,7 @@ Every radius means something: what the shape is. There are five, plus full, on o
 - **A control placed inside content keeps its role.** A button in a card or a field in a dialog isn't filling its parent, so it keeps the control radius; nesting is for a shape that fills one less an inset. The marks (a checkbox, a keycap) keep the small radius wherever they are.
 - **Why roles:** radii with no reason to pick one over another meant every surface picked its own, and nothing told a 16 card from a 16 button. A role says what the shape is, so the same thing has the same corner everywhere, and a corner that differs says it is a different thing.
 - The lint fails on a radius written as a number, a shell radius that isn't a role (`Theme.rounding.lg`), and a radius derived by hand (`outer - inset`); see "Checks".
-- *Not built yet: `kubaos-ui` and `KubaOS.Components` still draw a list well at the surface radius (24), a well 12 inside with its rows at 12, a table's rows at 12, an error block and a log at 24, and a step at 12 in a well; the mockups draw the ladder.*
+- *Not built yet: `kubaos-ui` and `KubaOS.Components` still draw a list well at the surface radius (24), a well 12 inside with its rows at 12, and a step at 12 in a well; the mockups draw the ladder.*
 
 ## Motion
 
@@ -410,18 +410,19 @@ Each component reports its shared name, its variant (the words below that apply,
 | `Tile` | `detail`; `alone` | height | control |
 | `Calendar` | `year` | both | full, its days; control, its title and months |
 | `Meter` | none | height | full |
-| `Sparkline` | none | height | none |
+| `Sparkline` | `inline` | height | none |
 | `Sheet` | none | none, holds content | surface |
 | `Dialog` | tone `Normal`, `Danger` | width | content |
 | `Scrim` | none | none | none; its window's over an app |
 | `Banner` | tone `Info`, `Warning`, `Danger`, `Tip`; size `Regular`, `Small`, `Line` | none, holds content | content; `Line` none |
 | `Step` | `todo`, `current`, `done` or `action`; `icon`; `mark` | none | control, nested 12 in a surface |
-| `DescriptionList` | none | none | none |
-| `ErrorBlock` | `long` | none | surface |
+| `DescriptionList` | `actions` | none | none |
+| `ErrorBlock` | `long` | none | content |
 | `List` | `Flush` | none | content; none when flush |
 | `EmptyList` | none | none | content |
 | `Toast` | none | none, holds content | control |
-| `Log` | none | none | surface |
+| `Log` | none | none | content |
+| `ProgressPanel` | `running`, `succeeded` or `failed` | none | none |
 | `Media` | none | none | the caller's: control in a picker, row in a card |
 | `PictureChoice` | `name-over` or `name-under` | none, holds content | control |
 | `Card`, `ChoiceCard` | none | none, holds content | content |
@@ -429,7 +430,8 @@ Each component reports its shared name, its variant (the words below that apply,
 | `Sunken` | `Soft`, `Input` or `Locked` | both | the caller's |
 | `Glass` | none | none, holds content | the caller's |
 | `Page`, `Container`, `Section` | none | none, holds content | none |
-| `Header`, `Divider`, `Labelled`, `Note`, `EmptyState`, `KeyHints` | none | none | none |
+| `EmptyState` | `action` | none | none |
+| `Header`, `Divider`, `Labelled`, `Note`, `KeyHints` | none | none | none |
 <!-- variants:end -->
 
 The set is **closed**. Every component takes the look (colours, mode, scale) and tokens, never a length, colour or duration of its own. A new kind, size or component changes its page here first (and the table above), then both libraries. **Composed blocks** (a settings row with a switch, a Wi-Fi row with its lock) are built from these, shadcn-style, in the app or the library, and add no new look.
@@ -633,7 +635,7 @@ A new surface implements the whole map, not the keys it happens to need. Today n
   | Success | `success` | `success_core` | `success_unlit` | A control in the success tone. |
   | Warning | `warning` | `warning_core` | `warning_unlit` | A control in the warning tone. |
   | Sharing | `sharing` | `sharing_core` | `sharing_unlit` | A control marking what is shared off the machine. |
-- **Fixed signals are always lit,** so they stand out against the unlit accent controls. A status message's tone is a rail of neon down its start side, inside the box from the top padding to the bottom one with round ends, the tabs' and the collapsible's rail: the core with the tone's glow at night, the tone by day: a `Banner`'s and an `ErrorBlock`'s. *Not built yet: neither library draws an `ErrorBlock`'s; the mockups do.*
+- **Fixed signals are always lit,** so they stand out against the unlit accent controls. A status message's tone is a rail of neon down its start side, inside the box from the top padding to the bottom one with round ends, the tabs' and the collapsible's rail: the core with the tone's glow at night, the tone by day: a `Banner`'s and an `ErrorBlock`'s.
 - **The contrast check holds the tube** against every surface it is drawn on: the page, a well, a panel, a card or a dialog, a field's fill, a picked card's, in the accent, the cold accent and the error colour (`[contrast]`).
 - **Focus is a state of the control**, as CSS's `focus:` is: drawn as part of the control, it follows the control's rules. The glow is always its full size, never shrunk to fit; whatever clips the control clips the glow, at rest or while scrolling, so a focused field scrolled half out of view shows its glow trimmed where the scroll cuts it. It sits in the control's place in the draw order: what is drawn after the control (the next tile in a grid) covers its glow, and what is drawn before shows under it.
 - **The glow is cut only at an edge you can see**: a well's or a card's outline, a menu's or a log's edge, the panel's or the window's own edge. A scroll with no visible edge of its own (a page's, a panel's) reaches out past its box, so it never cuts a resting control's glow (see `Scroll`); a panel's room that holds its content without scrolling (the control center's tab) doesn't clip at all, so the panel's edge cuts the glow; one that scrolls on a short screen (the Keyboard tab) scrolls in a `Scroll`.
