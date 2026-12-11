@@ -29,6 +29,8 @@ Item {
     // Whether this is the list's current row, for a row's `selected`.
     readonly property bool current: ListView.isCurrentItem
     readonly property bool leaving: leave.running
+    // Whether the pointer is on the row or the gap after it, which holds it still in the list.
+    readonly property bool pointed: pointer.hovered && !root.leaving
     // The leave, which a screenshot holds half-way.
     readonly property alias leaveAnimation: leave
 
@@ -39,10 +41,17 @@ Item {
     enabled: root.uncovered === 1 && root.drawerShown === 1
     clip: root.grow < 1 || root.uncovered < 1
 
+    onPointedChanged: if (!root.pointed && root.view)
+        Qt.callLater(root.view.release)
+
     ListView.onAdd: if (ListView.view.animated)
         enter.start()
     ListView.onRemove: if (ListView.view.animated)
         leave.start()
+
+    HoverHandler {
+        id: pointer
+    }
 
     ParallelAnimation {
         id: enter
