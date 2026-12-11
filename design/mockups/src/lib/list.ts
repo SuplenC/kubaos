@@ -424,8 +424,6 @@ function rowStack(rows: readonly HTMLElement[]): HTMLElement {
 export interface Rows {
   /** The row the keyboard is on, if any. */
   readonly current: () => HTMLElement | null;
-  /** Whether the pointer is over the list. */
-  readonly pointed: () => boolean;
   /** Shows the current row again, after the rows changed. */
   readonly refresh: () => void;
   /** `fresh` takes `old`'s place, and the keyboard with it if it was there. */
@@ -586,7 +584,7 @@ export function listRows(box: HTMLElement, pane: HTMLElement | null, rowsOf: () 
     const to = rowsOf().indexOf(item);
     if (to >= 0) move(to);
   };
-  return { current: () => at, pointed: () => pointer, refresh: show, swap, put };
+  return { current: () => at, refresh: show, swap, put };
 }
 
 /**
