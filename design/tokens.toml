@@ -1965,6 +1965,7 @@ chevron_right = { tabler = "chevron-right" }
 circle = { tabler = "circle" }
 clear_all = { tabler = "clear-all" }
 close = { tabler = "x" }
+cloud = { drawn = "A cloud with a flat foot" }
 code = { tabler = "code" }
 coffee = { tabler = "coffee" }
 computer = { tabler = "device-laptop" }
@@ -1984,8 +1985,10 @@ error = { tabler = "alert-circle" }
 event = { tabler = "calendar-event" }
 expand_less = { tabler = "chevron-up" }
 expand_more = { tabler = "chevron-down" }
+fair_day = { drawn = "Tabler's sun, small, behind a small cloud's corner" }
 fingerprint = { tabler = "fingerprint" }
 flag = { tabler = "flag" }
+foggy = { drawn = "The cloud, over lines of fog" }
 folder = { tabler = "folder" }
 folder_open = { tabler = "folder-open" }
 hard_drive = { drawn = "A drive's case in server-2's proportions, its board below a line, server-2's light and slot" }
@@ -2026,6 +2029,7 @@ network_wifi_2_bar = { tabler = "wifi-1" }
 network_wifi_3_bar = { tabler = "wifi-2" }
 notifications = { tabler = "bell" }
 notifications_off = { tabler = "bell-off" }
+partly_cloudy_day = { drawn = "Tabler's sun, smaller, behind a cloud's corner" }
 passkey = { tabler = "key" }
 pause = { tabler = "player-pause" }
 person = { tabler = "user" }
@@ -2037,6 +2041,7 @@ push_pin = { tabler = "pin" }
 radar = { tabler = "radar" }
 radio_button_checked = { tabler = "circle-dot" }
 radio_button_unchecked = { tabler = "circle" }
+rainy = { drawn = "The cloud, over rain" }
 remove = { tabler = "minus" }
 repeat = { tabler = "repeat" }
 replay_30 = { tabler = "rewind-backward-30" }
@@ -2067,6 +2072,7 @@ system_update_alt = { tabler = "download" }
 tallymarks = { tabler = "tallymarks" }
 terminal = { tabler = "terminal-2" }
 thermostat = { tabler = "temperature" }
+thunderstorm = { drawn = "The cloud, over a bolt" }
 timer = { tabler = "stopwatch" }
 travel_explore = { tabler = "world-search" }
 tv = { tabler = "device-tv" }
@@ -2082,6 +2088,8 @@ vpn_lock = { tabler = "shield-lock" }
 wallpaper = { tabler = "photo" }
 warning = { tabler = "alert-triangle" }
 wb_twilight = { tabler = "sunset-2" }
+weather_hail = { drawn = "The cloud, over hailstones" }
+weather_snowy = { drawn = "The cloud, over snow" }
 wifi = { tabler = "wifi" }
 wifi_find = { drawn = "Tabler's Wi-Fi fan at full size, stopped 2 units clear of its search badge" }
 wifi_lock = { drawn = "Tabler's Wi-Fi fan at full size, stopped 2 units clear of its lock badge" }
