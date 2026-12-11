@@ -71,8 +71,7 @@ K.Pill {
 
             K.Meter {
                 visible: Sysmon.settings.style === "bars" && entry.metric?.max > 0
-                fillWidth: false
-                implicitWidth: K.Tokens.size.control_sm
+                compact: true
                 parts: [
                     {
                         value: entry.metric?.fill ?? 0,
@@ -83,9 +82,7 @@ K.Pill {
 
             K.Sparkline {
                 visible: Sysmon.settings.style === "sparklines"
-                fillWidth: false
-                implicitWidth: K.Tokens.size.control_sm
-                implicitHeight: K.Tokens.icon.s16
+                inline: true
                 points: Sysmon.history[entry.metric?.series] ?? []
                 revision: Sysmon.revision
                 max: entry.metric?.max ?? 0
