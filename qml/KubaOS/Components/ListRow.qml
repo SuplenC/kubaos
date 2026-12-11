@@ -12,6 +12,9 @@ import KubaOS.Components as K
 // action can't be taken back (`danger`); one the pointer put it on is quiet. A picked row's title
 // and tick are in `primary_lit`. Its corners are concentric inside the list's well.
 //
+// A row with a `tip` keeps that line as it is and grows downward to hold the tip under it, across
+// the row inside its padding; a press on the tip leaves the row as it is.
+//
 // A row still being found (`loading`) is a tiled two-line row's box with its tile and its two
 // lines as skeletons, so the row that arrives takes the place it kept and nothing moves.
 K.Pressable {
@@ -76,6 +79,11 @@ K.Pressable {
     // How much of the words' room a loading row's title takes, so rows one under another don't
     // read as one block.
     property real share: 0.6
+    // How to do what it is about faster, on a line of its own under the row's: one whole sentence
+    // naming its keys as `[Key]`.
+    property string tip: ""
+    // Whether the tip leads with its symbol.
+    property bool tipSymbol: true
     // Controls at the row's end, side by side, `space.s12` from the title.
     default property alias end: endSlot.data
     // The title's text, for what a composed row lays over it: its hint, a double-click on it.
@@ -84,6 +92,8 @@ K.Pressable {
     readonly property bool fillWidth: true
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     readonly property bool twoLines: root.loading || root.tall || root.subtitle !== ""
+    // The row's own line, which what it holds is centred on: all of it, but for a tip.
+    readonly property real lineHeight: root.twoLines ? Tokens.size.row_two_line : Tokens.size.row
     readonly property bool tiled: root.tile && (root.icon !== "" || root.initial !== "")
     readonly property bool parted: root.clear && root.tiled
     readonly property bool picked: root.checked && (root.checkable || root.boxed)
@@ -103,7 +113,7 @@ K.Pressable {
             variant: [root.twoLines ? "two-line" : "one-line", root.loading ? "loading" : root.tiled ? "tile" : root.icon === "" ? "" : "icon", root.standing()].filter(word => word !== "").join(" "),
             fixed: {
                 width: false,
-                height: true
+                height: root.tip === ""
             }
         })
 
@@ -116,6 +126,8 @@ K.Pressable {
     function standing(): string {
         if (root.loading)
             return "";
+        if (root.tip !== "")
+            return "tip";
         if (root.danger)
             return "danger";
         if (root.subtitle === "")
@@ -135,7 +147,13 @@ K.Pressable {
         return out + escape(root.title.slice(at));
     }
 
-    implicitHeight: root.twoLines ? Tokens.size.row_two_line : Tokens.size.row
+    // Laid out by its parent, so a tip's lines are counted in the same pass.
+    function relayout(): void {
+        under.item?.relayout();
+    }
+
+    // Under a tip it keeps what its line keeps under its words.
+    implicitHeight: root.lineHeight + (under.item ? under.item.implicitHeight + (root.twoLines ? Tokens.space.s8 : Tokens.space.s12) : 0)
     enabled: !root.loading
     opacity: root.lifted ? Tokens.opacity.subdued : 1
     // The list's well shows where the keyboard is; a row draws no ring of its own.
@@ -178,7 +196,7 @@ K.Pressable {
         visible: !root.loading
         x: Tokens.space.s16
         width: root.width - Tokens.space.s16 * 2
-        fixedHeight: root.height
+        fixedHeight: root.lineHeight
         gap: Tokens.space.s16
         align: "centre"
         probe: root.parted ? ({
@@ -196,7 +214,7 @@ K.Pressable {
 
         K.Row {
             fill: true
-            fixedHeight: root.height
+            fixedHeight: root.lineHeight
             gap: Tokens.space.s12
             align: "centre"
 
@@ -406,7 +424,7 @@ K.Pressable {
 
         active: root.forgets
         x: root.width - Tokens.space.s16 - Tokens.type.body_strong.icon + K.Look.centre(cross.room, root.dpr)
-        y: K.Look.centre(root.height - Tokens.size.control_sm, root.dpr)
+        y: K.Look.centre(root.lineHeight - Tokens.size.control_sm, root.dpr)
 
         sourceComponent: K.IconButton {
             kind: "Text"
@@ -423,6 +441,27 @@ K.Pressable {
                 Comes {
                     duration: Tokens.duration.micro
                 }
+            }
+        }
+    }
+
+    Loader {
+        id: under
+
+        active: root.tip !== ""
+        x: Tokens.space.s16
+        y: root.lineHeight
+        width: root.width - Tokens.space.s16 * 2
+
+        sourceComponent: K.Banner {
+            tone: "Tip"
+            size: "Line"
+            icon: root.tipSymbol ? "lightbulb" : ""
+            body: root.tip
+
+            // Takes the press, so the row under it doesn't.
+            MouseArea {
+                anchors.fill: parent
             }
         }
     }
