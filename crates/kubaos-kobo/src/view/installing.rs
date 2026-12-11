@@ -125,7 +125,7 @@ fn log_view<'a>(app: &'a App, look: &Look, height: Extent) -> El<'a> {
             (level, l.text.as_str())
         })
         .collect();
-    log(look, &lines, height)
+    log(look, &lines).height(height).first(skip).into()
 }
 
 /// How far the log is open, 0 to 1: it opens over medium as things arrive, and closes the same way.

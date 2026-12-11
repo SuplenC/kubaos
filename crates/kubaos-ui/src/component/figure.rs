@@ -10,9 +10,7 @@
 
 use iced::Color;
 use iced::Element;
-use iced::Font;
 use iced::Length;
-use iced::Pixels;
 use iced::Rectangle;
 use iced::Renderer;
 use iced::Size;
@@ -27,15 +25,15 @@ use iced::advanced::text::Paragraph as _;
 use iced::advanced::widget::Operation;
 use iced::advanced::widget::Tree;
 use iced::advanced::widget::tree;
-use iced::alignment;
 
 use crate::look::Look;
 use crate::probe;
 use crate::probe::Fixed;
+use crate::probe::Role;
 use crate::scale::Scale;
 use crate::snap::snap;
-use crate::text::font;
-use crate::text::line_height;
+use crate::text::one_line;
+use crate::text::tabular::Tabular;
 use crate::tokens::Type;
 
 type Paragraph = <Renderer as text::Renderer>::Paragraph;
@@ -48,11 +46,19 @@ pub fn figure<'a, M: 'a>(look: &Look, words: impl Into<String>, style: Type, col
     let words = words.into();
     let held = Element::new(Held {
         widest: widest(&words),
-        content: snap(look.scale, crate::text::text(words, style, color)),
+        content: snap(look.scale, shown(words, style, color)),
         style,
         scale: look.scale,
     });
     probe::component("Figure", [style.name(), "", ""], Fixed::HEIGHT, held)
+}
+
+fn shown<'a, M: 'a>(words: String, style: Type, color: Color) -> Element<'a, M> {
+    if style.tabular() {
+        Element::new(Shaped { words, style, color })
+    } else {
+        crate::text::text(words, style, color)
+    }
 }
 
 /// `words` with every digit a 0: the widest the same shape gets.
@@ -101,18 +107,11 @@ impl<M> Widget<M, Theme, Renderer> for Held<'_, M> {
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
         let measured = tree.state.downcast_mut::<Measured>();
         if measured.words != self.widest {
-            let shaped: text::Text<&str, Font> = text::Text {
-                content: &self.widest,
-                bounds: Size::INFINITE,
-                size: Pixels(f32::from(self.style.size())),
-                line_height: line_height(self.style),
-                font: font(self.style),
-                align_x: text::Alignment::Default,
-                align_y: alignment::Vertical::Top,
-                shaping: text::Shaping::default(),
-                wrapping: text::Wrapping::None,
+            measured.width = if self.style.tabular() {
+                Tabular::new(&self.widest, self.style).width()
+            } else {
+                Paragraph::with_text(one_line(&self.widest, self.style)).min_width()
             };
-            measured.width = Paragraph::with_text(shaped).min_width();
             measured.words.clone_from(&self.widest);
         }
         let width = self.scale.snap_up(measured.width);
@@ -148,6 +147,72 @@ impl<M> Widget<M, Theme, Renderer> for Held<'_, M> {
             self.content
                 .as_widget()
                 .draw(&tree.children[0], renderer, theme, style, content, cursor, viewport);
+        }
+    }
+}
+
+/// Words whose figures are all one width, in a style that asks for them so.
+struct Shaped {
+    words: String,
+    style: Type,
+    color: Color,
+}
+
+/// The words shaped last.
+#[derive(Default)]
+struct Line(Option<(String, Tabular)>);
+
+impl Line {
+    fn shape(&mut self, words: &str, style: Type) -> f32 {
+        if self.0.as_ref().is_none_or(|(shaped, _)| shaped != words) {
+            self.0 = Some((words.to_owned(), Tabular::new(words, style)));
+        }
+        self.0.as_ref().map_or(0.0, |(_, line)| line.width())
+    }
+}
+
+impl<M> Widget<M, Theme, Renderer> for Shaped {
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<Line>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(Line::default())
+    }
+
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Shrink, Length::Shrink)
+    }
+
+    fn layout(&mut self, tree: &mut Tree, _renderer: &Renderer, _limits: &layout::Limits) -> layout::Node {
+        let width = tree.state.downcast_mut::<Line>().shape(&self.words, self.style);
+        layout::Node::new(Size::new(width, f32::from(self.style.line())))
+    }
+
+    fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, _renderer: &Renderer, operation: &mut dyn Operation) {
+        let width = tree.state.downcast_mut::<Line>().shape(&self.words, self.style);
+        let mut role = Role::Text {
+            content: self.words.clone(),
+            natural: kubaos_geometry::Size {
+                width,
+                height: f32::from(self.style.line()),
+            },
+        };
+        operation.custom(None, layout.bounds(), &mut role);
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut Renderer,
+        _theme: &Theme,
+        _style: &renderer::Style,
+        layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        if let Some((_, line)) = &tree.state.downcast_ref::<Line>().0 {
+            line.draw(renderer, layout.position(), self.color, *viewport);
         }
     }
 }

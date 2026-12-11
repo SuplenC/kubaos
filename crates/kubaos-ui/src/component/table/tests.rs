@@ -1,11 +1,15 @@
 use iced::Element;
 use iced::Rectangle;
 use iced::Size;
+use iced::keyboard::Key;
+use iced::keyboard::Modifiers;
+use iced::keyboard::key::Named;
 use iced::widget;
 use iced_test::selector;
 use iced_test::simulator::Simulator;
 
 use super::Column;
+use super::reached;
 use super::table_row;
 use crate::look::Look;
 use crate::scale::Scale;
@@ -52,4 +56,22 @@ fn a_row_is_compact_and_as_tall_picked_or_not_whatever_its_words() {
             "{scale:?}"
         );
     }
+}
+
+#[test]
+fn the_keys_move_the_keyboard_a_row_wrapping_round_and_to_either_end() {
+    let named = |key: Named| Key::Named(key);
+    let letter = |key: &str| Key::Character(key.into());
+    let none = Modifiers::empty();
+
+    assert_eq!(reached(&named(Named::ArrowDown), none, 2, 3), Some(0));
+    assert_eq!(reached(&named(Named::ArrowUp), none, 0, 3), Some(2));
+    assert_eq!(reached(&letter("j"), none, 0, 3), Some(1));
+    assert_eq!(reached(&letter("k"), none, 1, 3), Some(0));
+    assert_eq!(reached(&letter("n"), Modifiers::CTRL, 0, 3), Some(1));
+    assert_eq!(reached(&letter("p"), Modifiers::CTRL, 1, 3), Some(0));
+    assert_eq!(reached(&named(Named::Home), none, 2, 3), Some(0));
+    assert_eq!(reached(&named(Named::End), none, 0, 3), Some(2));
+    assert_eq!(reached(&letter("n"), none, 0, 3), None);
+    assert_eq!(reached(&named(Named::ArrowDown), none, 0, 0), None);
 }

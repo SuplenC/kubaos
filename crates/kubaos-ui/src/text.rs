@@ -48,6 +48,7 @@ use crate::tokens::Family;
 use crate::tokens::Type;
 use crate::tokens::Weight;
 
+pub(crate) mod centred;
 pub(crate) mod ink;
 mod lines;
 mod markup;
@@ -102,6 +103,24 @@ pub fn text<'a, M: 'a>(content: impl IntoFragment<'a>, style: Type, color: Color
         .font(font(style))
         .size(f32::from(style.size()))
         .line_height(line_height(style))
+        .color(color);
+    probe(Tag::Text, shaped)
+}
+
+/// [`text`], `width` wide, its lines ending or centred as `align` says where it wraps.
+pub(crate) fn aligned<'a, M: 'a>(
+    content: impl IntoFragment<'a>,
+    style: Type,
+    color: Color,
+    align: alignment::Horizontal,
+    width: Length,
+) -> Element<'a, M> {
+    let shaped = widget::text(content)
+        .font(font(style))
+        .size(f32::from(style.size()))
+        .line_height(line_height(style))
+        .align_x(align)
+        .width(width)
         .color(color);
     probe(Tag::Text, shaped)
 }

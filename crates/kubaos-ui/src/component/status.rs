@@ -1,4 +1,5 @@
-//! A status message's box and its rail, which a [`crate::component::banner`] is drawn in.
+//! A status message's box and its rail, which a [`crate::component::banner`] and an
+//! [`crate::component::error`] block are drawn in.
 //!
 //! The box lies flat in the page: a fill, the sunken soft hairline and the content radius. Its tone
 //! is a rail of neon down its start side, from the top padding to the bottom one with round ends:
@@ -46,7 +47,6 @@ use crate::look::Look;
 use crate::tokens;
 use crate::tokens::Mode;
 use crate::tokens::Radius;
-use crate::tokens::Role;
 use crate::tokens::Space;
 
 /// How much room a status message takes.
@@ -112,14 +112,14 @@ const LANE: f32 = Space::S4.px() as f32;
 pub(crate) fn status<'a, M: 'a>(
     look: &Look,
     tone: Tone,
-    fill: Role,
+    fill: Color,
     size: StatusSize,
     content: impl Into<Element<'a, M>>,
 ) -> Element<'a, M> {
     Element::new(Status {
         look: *look,
         tone,
-        fill: fill.of(&look.colors),
+        fill,
         size,
         content: content.into(),
     })

@@ -246,7 +246,7 @@ impl<'a, M: Clone + 'a> Banner<'a, M> {
             StatusSize::Small => self.small_words(look),
             StatusSize::Line => self.one_line(look),
         };
-        let shown = status(look, tone.neon(), above(on), size, content);
+        let shown = status(look, tone.neon(), above(on).of(&look.colors), size, content);
         probe::component("Banner", [tone.name(size), "", ""], Fixed::HOLDS, shown)
     }
 
