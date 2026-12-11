@@ -74,7 +74,7 @@ Item {
     function managed(): list<Item> {
         const kids = [];
         for (const kid of root.children) {
-            if (kid.visible && typeof kid.itemAt !== "function")
+            if (kid.visible && kid.hung !== true && typeof kid.itemAt !== "function")
                 kids.push(kid);
         }
         return kids;

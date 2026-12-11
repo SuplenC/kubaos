@@ -3,8 +3,8 @@ import KubaOS.Components as K
 
 // A `LiveList`'s delegate: its row (the child), `rowHeight` tall, and the 4 after it. Added to the
 // list while it shows, it opens its room over `medium` and fades in over `slow`; removed, it stays
-// in the view, unpressable, while it fades and gives its room back over `medium`, then goes. A row
-// that `folds` is in the list's drawer: it has the room the drawer's edge leaves it, and its row
+// in the view, unpressable, while it fades and gives its room back over `medium`, then goes. With
+// reduced motion it only fades, its room there or gone at once. A row that `folds` is in the list's drawer: it has the room the drawer's edge leaves it, and its row
 // is cut at that edge, not squeezed, and it shows as much as the drawer's `drawerShown`.
 Item {
     id: root
@@ -51,7 +51,7 @@ Item {
             property: "grow"
             from: 0
             to: 1
-            duration: K.Tokens.duration.medium
+            duration: K.Motion.reduced ? 0 : K.Tokens.duration.medium
             easing.type: Easing.BezierSpline
             easing.bezierCurve: K.Tokens.easing.standard_decel
         }
@@ -83,13 +83,19 @@ Item {
         }
 
         ParallelAnimation {
-            NumberAnimation {
-                target: root
-                property: "grow"
-                to: 0
-                duration: K.Tokens.duration.medium
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: K.Tokens.easing.standard_accel
+            SequentialAnimation {
+                PauseAnimation {
+                    duration: K.Motion.reduced ? K.Tokens.duration.medium : 0
+                }
+
+                NumberAnimation {
+                    target: root
+                    property: "grow"
+                    to: 0
+                    duration: K.Motion.reduced ? 0 : K.Tokens.duration.medium
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: K.Tokens.easing.standard_accel
+                }
             }
 
             NumberAnimation {

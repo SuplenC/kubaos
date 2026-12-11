@@ -21,7 +21,8 @@ import KubaOS.Components as K
 // sight.
 //
 // Each row carries the 4 after it, so a leaving row gives back its gap with its room, and the
-// list's bottom margin is the well's 12 less that 4.
+// list's bottom margin is `space.s4` more. With no height of its own (`grows`) it is as tall as its
+// rows, in a `List`'s well, and what holds the well scrolls.
 K.ListRows {
     id: root
 
@@ -30,6 +31,9 @@ K.ListRows {
     readonly property bool animated: root.visible
     // Whether the drawer is open.
     property bool unfolded: true
+    // As tall as its rows, scrolling nothing itself.
+    property bool grows: false
+    readonly property bool fillWidth: true
     // Where the drawer's edge is, from 0 at its line to 1 under its last row.
     property real drawerEdge: 1
     // How much the drawer's rows show, which runs a little behind the edge as it opens.
@@ -44,7 +48,7 @@ K.ListRows {
 
     // How far the view reaches past the list's end, its bottom margin aside.
     function overshoot(): real {
-        return root.contentY + root.height - root.originY - root.contentHeight - K.Tokens.space.s8;
+        return root.contentY + root.height - root.originY - root.contentHeight - K.Tokens.space.s4;
     }
 
     // The slack a drawer closing from here needs: as far as the view reaches past where the list
@@ -86,8 +90,10 @@ K.ListRows {
 
     spacing: 0
     highlightFollowsCurrentItem: false
-    topMargin: K.Tokens.space.s12
-    bottomMargin: K.Tokens.space.s8 + root.slack
+    interactive: !root.grows
+    implicitHeight: root.grows ? root.contentHeight - K.Tokens.space.s4 : 0
+    topMargin: root.grows ? 0 : K.Tokens.space.s12
+    bottomMargin: root.grows ? -K.Tokens.space.s4 : K.Tokens.space.s4 + root.slack
     selectable: index => index >= 0 && index < rowModel.count && ["row", "disclosure"].includes(rowModel.get(index).kind) && !root.folded(index)
     model: ListModel {
         id: rowModel
@@ -99,7 +105,7 @@ K.ListRows {
     move: Transition {
         NumberAnimation {
             property: "y"
-            duration: K.Tokens.duration.medium
+            duration: K.Motion.reduced ? 0 : K.Tokens.duration.medium
             easing.type: Easing.BezierSpline
             easing.bezierCurve: K.Tokens.easing.standard_decel
         }
@@ -110,7 +116,7 @@ K.ListRows {
     moveDisplaced: Transition {
         NumberAnimation {
             property: "y"
-            duration: K.Tokens.duration.medium
+            duration: K.Motion.reduced ? 0 : K.Tokens.duration.medium
             easing.type: Easing.BezierSpline
             easing.bezierCurve: K.Tokens.easing.standard_decel
         }
