@@ -4,14 +4,15 @@ import KubaOS.Components as K
 // Lays the QML specimen out headless and reports it, for the cross-toolkit test
 // (`kubaos-specimen parity`) and for screenshots to set beside `kubaos-specimen`'s:
 //
-//   qml main.qml -- WIDTH MODE [BANDS HEIGHT]
+//   qml main.qml -- WIDTH MODE [BANDS HEIGHT MARGIN]
 //
 // WIDTH is the page's width in logical pixels, MODE `dark` or `light`; the scale is the
 // display's (`QT_SCALE_FACTOR`). Once the layout has settled, the page's geometry frame is printed
 // as one line starting `frame `, and the runner quits. With BANDS, the window is HEIGHT logical
-// pixels tall and the page is grabbed down it a window at a time, into BANDS-0.png, BANDS-1.png
-// and on; `shot WxH in N bands` then gives the page's size in device pixels and their number,
-// for `qml-specimen` to join them. A GL renderer can't grab the whole page at once: it is taller
+// pixels tall and the page is grabbed down it a band at a time, into BANDS-0.png, BANDS-1.png
+// and on, each band with MARGIN of what is round it above and below, so a hint or a tooltip at a
+// band's edge has the room it has on the page and opens the way it does there; `shot WxH in N bands` then gives the page's size in device pixels and their number,
+// for `qml-specimen` to cut the margins off and join them. A GL renderer can't grab the whole page at once: it is taller
 // than the largest texture llvmpipe makes.
 //
 // The "Shell only" page (`ShellOnly.qml`) is laid out under the components page and is in the
@@ -24,6 +25,9 @@ Window {
     readonly property string bands: window.arguments[2] ?? ""
     // How tall a band is, in logical pixels, as given.
     readonly property string band: window.arguments[3] ?? ""
+    readonly property real margin: Number(window.arguments[4] ?? 0)
+    // How far down the page one band is from the next.
+    readonly property real step: window.height - 2 * window.margin
     readonly property real pageHeight: specimen.height + shellOnly.height
 
     width: window.pageWidth
@@ -169,16 +173,15 @@ Window {
     // waits for them to follow. A grab draws an item where it is in itself, so the content can't
     // move as one.
     function grabBand(index: int): void {
-        page.y = -index * window.height;
+        page.y = window.margin - index * window.step;
         following.index = index;
         following.restart();
     }
 
     function grabFollowed(index: int): void {
-        const top = index * window.height;
         window.contentItem.grabToImage(result => {
             result.saveToFile(`${window.bands}-${index}.png`);
-            if (top + window.height < window.pageHeight) {
+            if ((index + 1) * window.step < window.pageHeight) {
                 window.grabBand(index + 1);
                 return;
             }
