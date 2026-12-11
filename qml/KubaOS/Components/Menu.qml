@@ -103,6 +103,8 @@ Item {
 
     readonly property bool fillWidth: true
 
+    // Whether its items are more than it shows at once.
+    readonly property bool scrolls: column.implicitHeight > root.limit
     // The tallest it grows; past it, its items scroll, the one the keyboard is on kept in view.
     property real maxHeight: Infinity
 
@@ -196,7 +198,7 @@ Item {
                 role: "scroll"
             }) : null
 
-        interactive: column.implicitHeight > root.limit
+        interactive: root.scrolls
         clip: interactive
         boundsBehavior: Flickable.StopAtBounds
 
