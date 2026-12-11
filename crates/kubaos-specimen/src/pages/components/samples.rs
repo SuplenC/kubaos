@@ -64,7 +64,7 @@ pub(super) const PANEL: f32 = inset(Size::Panel.px() as f32);
 
 /// All the room the mockups' stage has across.
 pub(super) const WIDE: f32 = 2.0 * COLUMN + Space::S32.px() as f32;
-// design-allow(size): the inside of the mockups' window, a width of their page's own.
+/// The inside of the mockups' window, a width of their page's own.
 const ROOMY: f32 = 1070.4;
 
 /// The room in the mockups' window, down to a whole device pixel.
