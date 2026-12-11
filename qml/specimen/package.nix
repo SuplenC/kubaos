@@ -73,10 +73,12 @@ writeShellApplication {
     what=''${1:-}
     [[ $what == self-test && $# -eq 1 ]] || [[ ($what == frames || $what == shots) && $# -eq 2 ]] || usage
 
-    # A page is grabbed in bands this many logical pixels tall: llvmpipe's textures are at most
-    # 16384 device pixels a side, and the page at 2x is taller. A multiple of 4, so a band's edge
-    # falls on a device pixel at every scale.
+    # A page is grabbed in bands this many logical pixels tall, their margins with them: llvmpipe's
+    # textures are at most 16384 device pixels a side, and the page at 2x is taller. The margin is
+    # more than a hint or a tooltip reaches past its control. Multiples of 4, so a band's edge falls
+    # on a device pixel at every scale.
     band=4000
+    margin=256
     # The eight shots are drawn side by side, the cores shared out among them.
     threads=$((($(nproc) + 7) / 8))
 
@@ -186,7 +188,7 @@ writeShellApplication {
             >"$work/$name.log" 2>&1 || true
         else
           isolated "$scale" timeout 300 ${qt6.qtdeclarative}/bin/qml ${specimen}/qml/specimen/main.qml -- 1280 "$mode" \
-            "$work/$name" "$band" >"$work/$name.log" 2>&1 &
+            "$work/$name" "$band" "$margin" >"$work/$name.log" 2>&1 &
         fi
       done
     done
@@ -214,7 +216,7 @@ writeShellApplication {
         echo "$dir/$name.json"
         continue
       fi
-      # The bands, top to bottom, cut to the page's size in device pixels.
+      # The bands, top to bottom, their margins cut off, cut to the page's size in device pixels.
       size=$(sed -n 's/^.*shot \([0-9]*x[0-9]*\) in \([0-9]*\) bands.*$/\1 \2/p' <<<"$log")
       if [[ -z $size ]]; then
         echo "qml-specimen: $name wasn't drawn:" >&2
@@ -223,7 +225,12 @@ writeShellApplication {
       fi
       read -r px count <<<"$size"
       parts=()
-      for ((i = 0; i < count; i++)); do parts+=("$work/$name-$i.png"); done
+      width=''${px%x*}
+      step=$(((band - 2 * margin) * width / 1280))
+      cut="''${width}x$step+0+$((margin * width / 1280))"
+      for ((i = 0; i < count; i++)); do
+        parts+=("(" "$work/$name-$i.png" -crop "$cut" +repage ")")
+      done
       ${lib.getExe' imagemagick "magick"} -limit height 100KP "''${parts[@]}" -append -crop "$px+0+0" \
         +repage -alpha off -define png:exclude-chunks=date,time "$dir/$name.png"
       echo "$dir/$name.png"
