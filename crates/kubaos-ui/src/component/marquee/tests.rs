@@ -61,3 +61,14 @@ fn let_go_it_starts_again_from_its_hold() {
         32.0
     ));
 }
+
+#[test]
+fn the_start_fades_as_far_as_the_words_have_moved_and_less_as_their_copy_lands() {
+    let start = |offset| super::edges(offset, TRAVEL).0;
+
+    assert!(near(start(0.0).strength, 0.0));
+    assert!(near(start(6.0).over, 6.0));
+    assert!(near(start(64.0).over, 16.0));
+    assert!(near(start(TRAVEL - 4.0).over, 4.0));
+    assert!(near(super::edges(0.0, TRAVEL).1.over, 16.0));
+}

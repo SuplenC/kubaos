@@ -1,12 +1,21 @@
 //! KubaOS: fades. A run of layers drawn apart into a pixmap the frame's size, then laid over what
-//! is under it at the strength a vertical gradient gives each row: a group of widgets at one
+//! is under it at the strength a gradient gives each row or each column: a group of widgets at one
 //! opacity, or a view whose edges fade to nothing.
 use crate::core::{Rectangle, Transformation};
+
+/// Which way a fade's stops lie.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Axis {
+    Down,
+    Across,
+}
 
 /// What a layer that opens a fade carries.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Fade {
-    /// Where each stop is down the frame, and its strength, in the order they come.
+    /// Which way the stops lie.
+    pub axis: Axis,
+    /// Where each stop is along the frame, and its strength, in the order they come.
     pub stops: [(f32, f32); 4],
     /// The first layer past the fade.
     pub end: usize,
@@ -14,33 +23,39 @@ pub struct Fade {
 
 impl Fade {
     pub fn new(
+        axis: Axis,
         stops: [(f32, f32); 4],
         transformation: Transformation,
         end: usize,
     ) -> Self {
-        let offset = transformation.translation().y;
+        let translation = transformation.translation();
+        let offset = match axis {
+            Axis::Down => translation.y,
+            Axis::Across => translation.x,
+        };
         let scale = transformation.scale_factor();
 
         Self {
-            stops: stops.map(|(y, alpha)| (y * scale + offset, alpha)),
+            axis,
+            stops: stops.map(|(at, alpha)| (at * scale + offset, alpha)),
             end,
         }
     }
 
-    /// Its strength `y` down the frame, in logical pixels.
-    fn strength(&self, y: f32) -> f32 {
+    /// Its strength `at` along the frame, in logical pixels.
+    fn strength(&self, at: f32) -> f32 {
         let [first, .., last] = self.stops;
 
-        if y <= first.0 {
+        if at <= first.0 {
             return first.1;
         }
 
         self.stops
             .windows(2)
-            .find(|pair| y < pair[1].0)
+            .find(|pair| at < pair[1].0)
             .map_or(last.1, |pair| {
                 let ((from, start), (to, end)) = (pair[0], pair[1]);
-                let along = (y - from) / (to - from).max(0.0001);
+                let along = (at - from) / (to - from).max(0.0001);
 
                 start + (end - start) * along
             })
@@ -58,12 +73,28 @@ impl Fade {
         let columns = bounds.x as usize * 4
             ..(bounds.x + bounds.width) as usize * 4;
 
-        for row in bounds.y..bounds.y + bounds.height {
-            let strength = self.strength((row as f32 + 0.5) / scale_factor);
-            let strength = (strength * 255.0 + 0.5) as u32;
+        let strength = |pixel: u32| {
+            let strength = self.strength((pixel as f32 + 0.5) / scale_factor);
 
-            if strength == 0 {
-                continue;
+            (strength * 255.0 + 0.5) as u32
+        };
+        // The strength of each column, or the same for a whole row.
+        let mut strengths: Vec<u32> = match self.axis {
+            Axis::Down => vec![0; bounds.width as usize],
+            Axis::Across => {
+                (bounds.x..bounds.x + bounds.width).map(strength).collect()
+            }
+        };
+
+        for row in bounds.y..bounds.y + bounds.height {
+            if self.axis == Axis::Down {
+                let strength = strength(row);
+
+                if strength == 0 {
+                    continue;
+                }
+
+                strengths.fill(strength);
             }
 
             let start = row as usize * stride;
@@ -71,11 +102,13 @@ impl Fade {
             let under =
                 &mut pixels.data_mut()[start..start + stride][columns.clone()];
 
-            for (under, over) in
-                under.chunks_exact_mut(4).zip(over.chunks_exact(4))
+            for ((under, over), &strength) in under
+                .chunks_exact_mut(4)
+                .zip(over.chunks_exact(4))
+                .zip(&strengths)
             {
                 // Most of a fade's bounds is often clear: the room a shadow reaches into.
-                if over[3] == 0 {
+                if over[3] == 0 || strength == 0 {
                     continue;
                 }
 

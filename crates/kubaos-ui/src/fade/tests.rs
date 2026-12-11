@@ -13,6 +13,7 @@ use super::Fade;
 use super::Timing;
 use super::group;
 use super::mask;
+use super::mask_sides;
 use super::stops;
 use crate::motion::Motion;
 use crate::tokens::Duration;
@@ -135,6 +136,29 @@ fn a_mask_leaves_what_is_behind_it_and_fades_what_is_in_it() {
 }
 
 #[test]
+fn a_side_mask_fades_the_start_and_the_end_and_leaves_the_rows_alike() {
+    let edge = |strength| Edge {
+        clear: 0.0,
+        over: 16.0,
+        strength,
+    };
+    let pictures = drawn(|renderer| {
+        fill(renderer, VIEW, Color::from_rgb8(0, 0, 200));
+        mask_sides(renderer, VIEW, &VIEW, edge(0.0), edge(1.0), |renderer| {
+            fill(renderer, VIEW, Color::from_rgb8(200, 0, 0));
+        });
+    });
+
+    for rgba in pictures {
+        let pixel = |x: usize, y: usize| [0, 1, 2].map(|part| rgba[(y * 40 + x) * 4 + part]);
+        assert!(near(pixel(0, 50), [200, 0, 0]), "{:?}", pixel(0, 50));
+        assert!(near(pixel(31, 50), [106, 0, 94]), "{:?}", pixel(31, 50));
+        assert!(near(pixel(39, 50), [6, 0, 194]), "{:?}", pixel(39, 50));
+        assert_eq!(pixel(31, 0), pixel(31, 99));
+    }
+}
+
+#[test]
 #[expect(clippy::float_cmp, reason = "The stops are sums of whole numbers.")]
 fn a_view_too_short_for_both_fades_keeps_its_stops_in_order() {
     let edge = Edge {
@@ -144,7 +168,7 @@ fn a_view_too_short_for_both_fades_keeps_its_stops_in_order() {
     };
     let short = Rectangle { height: 50.0, ..VIEW };
 
-    let stops = stops(short, edge, edge);
+    let stops = stops(short.y, short.height, edge, edge);
 
     assert_eq!(stops.map(|(y, _)| y), [20.0, 36.0, 36.0, 36.0]);
 }

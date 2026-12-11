@@ -144,6 +144,24 @@ impl Renderer {
     /// and its strength; the first's before it, the last's after it, and straight between two.
     /// So all four at one strength draw a group of widgets at that opacity, as one picture.
     pub fn start_fade(&mut self, bounds: Rectangle, stops: [(f32, f32); 4]) {
+        self.open_fade(bounds, fade::Axis::Down, stops);
+    }
+
+    /// KubaOS: [`Self::start_fade`] with `stops` across, giving each column its strength.
+    pub fn start_side_fade(
+        &mut self,
+        bounds: Rectangle,
+        stops: [(f32, f32); 4],
+    ) {
+        self.open_fade(bounds, fade::Axis::Across, stops);
+    }
+
+    fn open_fade(
+        &mut self,
+        bounds: Rectangle,
+        axis: fade::Axis,
+        stops: [(f32, f32); 4],
+    ) {
         use core::Renderer as _;
 
         self.open_fades += 1;
@@ -151,7 +169,7 @@ impl Renderer {
 
         let (layer, transformation) = self.layers.current_mut();
         layer.fade =
-            Some(fade::Fade::new(stops, transformation, usize::MAX));
+            Some(fade::Fade::new(axis, stops, transformation, usize::MAX));
     }
 
     /// KubaOS: ends what [`Self::start_fade`] started.
