@@ -178,5 +178,5 @@ export function headerFade(gap = "s16"): HTMLElement {
   const fade = document.createElement("span");
   fade.className = "k-header-fade";
   fade.style.setProperty("--gap", `var(--space-${gap})`);
-  return probe(fade, { role: "component", name: "HeaderFade", variant: "", fixed: { width: false, height: true } });
+  return probe(fade, { role: "component", name: "HeaderFade", variant: "", fixed: { width: false, height: false } });
 }
