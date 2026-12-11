@@ -5,7 +5,7 @@
 //! - Turning a [`Type`] into an iced font, size and line height ([`text`], [`font`]), and the
 //!   bundled font files ([`FONTS`]).
 //! - [`line`]: one line that ends in an ellipsis where it doesn't fit, for boxes whose height is
-//!   fixed (a list row, a card's name).
+//!   fixed (a list row, a card's name); [`lines`]: a few, cut after a whole word.
 //! - [`inked`] and [`widest`]: a label in the colour its control gives it ([`crate::control`]), and
 //!   one as wide as the widest of the labels it changes between.
 //! - Where text draws its ink ([`ink`]).
@@ -49,9 +49,12 @@ use crate::tokens::Type;
 use crate::tokens::Weight;
 
 pub(crate) mod ink;
+mod lines;
 mod markup;
 pub(crate) mod tabular;
 
+pub(crate) use lines::LinesState;
+pub use lines::lines;
 pub(crate) use markup::MarkupState;
 pub use markup::markup;
 
@@ -250,18 +253,25 @@ pub fn line<'a, M: 'a>(content: impl Into<String>, style: Type, color: Color) ->
             content: content.into(),
             style,
             color: Some(color),
+            leave: 0.0,
         }),
     )
 }
 
 /// [`line`] in its control's label colour, as [`inked`] is.
 pub fn inked_line<'a, M: 'a>(content: impl Into<String>, style: Type) -> Element<'a, M> {
+    inked_line_leaving(content, style, 0.0)
+}
+
+/// [`inked_line`] cut so that it leaves `leave` logical pixels of its room to what comes after it.
+pub(crate) fn inked_line_leaving<'a, M: 'a>(content: impl Into<String>, style: Type, leave: f32) -> Element<'a, M> {
     probe(
         Tag::Text,
         Element::new(Line {
             content: content.into(),
             style,
             color: None,
+            leave,
         }),
     )
 }
@@ -271,6 +281,7 @@ struct Line {
     style: Type,
     /// None takes the colour its control draws its content with.
     color: Option<Color>,
+    leave: f32,
 }
 
 /// A [`line`]'s shaped text, and what it was fitted to: layout runs on every frame while anything
@@ -317,12 +328,17 @@ pub(crate) fn one_line(content: &str, style: Type) -> text::Text<&str, Font> {
     }
 }
 
+/// How wide `content` is in `style`, on one line.
+pub(crate) fn advance(content: &str, style: Type) -> f32 {
+    Paragraph::with_text(one_line(content, style)).min_width()
+}
+
 /// The longest start of `content` that fits in `room` with an ellipsis after it, for content that
 /// doesn't fit whole.
 pub(crate) fn fit(content: &str, style: Type, room: f32) -> String {
     let chars: Vec<char> = content.chars().collect();
     let cut = |n: usize| chars[..n].iter().collect::<String>().trim_end().to_owned() + ELLIPSIS;
-    let width = |content: &str| Paragraph::with_text(one_line(content, style)).min_width();
+    let width = |content: &str| advance(content, style);
     let (mut fits, mut over) = (0, chars.len());
     while over - fits > 1 {
         let mid = usize::midpoint(fits, over);
@@ -350,7 +366,7 @@ impl<M> Widget<M, Theme, Renderer> for Line {
 
     fn layout(&mut self, tree: &mut Tree, _renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
         let state = tree.state.downcast_mut::<LineState>();
-        let room = limits.max().width;
+        let room = (limits.max().width - self.leave).max(0.0);
         if state.room != Some(room.to_bits()) || state.content != self.content {
             // Shaped whole first: most lines fit, and then that is the only shaping.
             state.shown.update(self.shaped(&self.content));
