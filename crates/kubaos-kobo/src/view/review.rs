@@ -119,7 +119,9 @@ pub(super) fn summary<'a>(app: &'a App, look: &Look) -> El<'a> {
             .id(ids::SUMMARY_SCROLL)
             .height(Extent::Fill)
             .room_above(apart)
-            .room_below(apart),
+            .room_below(apart)
+            .head_fade()
+            .foot_fade(),
         )
         // The cards keep a gutter for their scrollbar; the banner ends where they do.
         .push(widget::container(confirm(app, disk, whole, look)).padding(Inset::NONE.right(Space::S16).padding()))

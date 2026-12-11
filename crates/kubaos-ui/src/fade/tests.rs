@@ -121,7 +121,7 @@ fn a_mask_leaves_what_is_behind_it_and_fades_what_is_in_it() {
     };
     let pictures = drawn(|renderer| {
         fill(renderer, VIEW, Color::from_rgb8(0, 0, 200));
-        mask(renderer, VIEW, edge(1.0), edge(0.0), |renderer| {
+        mask(renderer, VIEW, &VIEW, edge(1.0), edge(0.0), |renderer| {
             fill(renderer, VIEW, Color::from_rgb8(200, 0, 0));
         });
     });

@@ -534,10 +534,14 @@ fn texts<'a>(node: &'a Node, into: &mut Vec<&'a str>) {
     }
 }
 
-/// `node` and everything in it moved by `-x`, `-y`.
+/// `node` and everything in it moved by `-x`, `-y`, a scroll as one held to its box: how far one
+/// reaches is the toolkits' to agree on, and a mockup doesn't say.
 fn moved(node: &Node, x: f32, y: f32) -> Node {
     Node {
-        role: node.role.clone(),
+        role: match &node.role {
+            Role::Scroll { .. } => Role::Scroll { reach: None },
+            role => role.clone(),
+        },
         bounds: Rect {
             x: node.bounds.x - x,
             y: node.bounds.y - y,

@@ -128,7 +128,7 @@ fn a_pages_scroll_is_reported_as_its_box_with_how_far_it_reaches() {
             .push(
                 scroll(&look, field::<()>("Kuba", "Your name").view(&look))
                     .height(Extent::Fixed(SizeToken::Log))
-                    .room_above(Space::S12),
+                    .room_above(Space::S32),
             )
             .into(),
     );
@@ -136,13 +136,14 @@ fn a_pages_scroll_is_reported_as_its_box_with_how_far_it_reaches() {
     let page = root
         .children
         .iter()
-        .find(|node| matches!(node.role, Role::Scroll { .. }))
+        .find(|node| matches!(&node.role, Role::Component { name, .. } if name == "Scroll"))
+        .and_then(|component| component.children.first())
         .unwrap_or_else(|| panic!("no scroll in {root:#?}"));
     assert_eq!(
         page.role,
         Role::Scroll {
             reach: Some(Reach {
-                above: f32::from(Space::S12.px()),
+                above: f32::from(Space::S32.px()),
                 below: glow,
                 left: glow,
             })
