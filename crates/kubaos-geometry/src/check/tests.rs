@@ -119,6 +119,21 @@ fn a_whole_device_pixel_at_one_and_a_quarter_is_on_the_device_grid() {
 }
 
 #[test]
+fn a_float_step_or_two_far_down_a_page_is_on_the_device_grid() {
+    let edge = 33_585.6_f32.next_up().next_up();
+    let root = Node::new(Role::Box, rect(0.0, edge, 16.0, 16.0));
+
+    assert_eq!(rules_broken(&[frame("dark", 1.25, root)]), [] as [Rule; 0]);
+}
+
+#[test]
+fn a_tenth_of_a_device_pixel_far_down_a_page_is_off_the_device_grid() {
+    let root = Node::new(Role::Box, rect(0.0, 33_585.68, 16.0, 16.0));
+
+    assert_eq!(rules_broken(&[frame("dark", 1.25, root)]), [Rule::DeviceGrid]);
+}
+
+#[test]
 fn a_gap_off_the_spacing_scale_is_reported() {
     let root = stack(6.0, Align::Start, rect(0.0, 0.0, 100.0, 40.0), Vec::new());
 
