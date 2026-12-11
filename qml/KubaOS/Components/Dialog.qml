@@ -58,9 +58,16 @@ FocusScope {
     // Whether it still waits for its answer: its scrim's `open`.
     property bool asking: true
     // Whether its time runs. Off for a picture of it.
-    property bool counting: root.timeout > 0 && root.visible && root.asking
+    property bool counting: root.timeout > 0 && root.visible && root.asking && !root.working
     // Its buttons: a `ButtonBar`, which the dialog sets in as one box, in its tone.
     property Item bar: null
+    // What it is doing, once it is answered with something that takes a while: the words, after a
+    // spinner, stand where its buttons were, which keep their room, so it keeps its size. Busy, it
+    // takes no key and no press.
+    property string busy: ""
+    // Whether its spinner turns, and how many seconds into its turn it is. Off for a picture of it.
+    property bool turning: root.working
+    property real turned: 0
     // Lands the keyboard on the lead antagonist, so Enter backs out.
     property bool defaultCancel: false
     // What the keyboard starts on, unless set.
@@ -82,6 +89,9 @@ FocusScope {
     // How lit a lit kind's tube is, 0 to 1: its scrim strikes it on once it has landed.
     property real lit: 1
 
+    readonly property bool working: root.busy !== ""
+    // Whether it has buttons, or has something in their place.
+    readonly property bool answered: root.bar !== null || root.working
     readonly property bool danger: root.tone === "Danger"
     readonly property bool tubeLit: !root.danger && (root.kind === "Warning" || root.kind === "Error")
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
@@ -92,7 +102,7 @@ FocusScope {
     // the padding gives back above them, so the tile's top stays on the content's edge.
     readonly property real lift: root.besides === "" ? 0 : Math.floor((Tokens.type.heading.line + Tokens.type.body.line - Tokens.size.control_md) / 2)
     readonly property real padTop: Tokens.space.s32 - root.lift
-    readonly property real padBottom: root.bar !== null ? Tokens.space.s32 - root.bar.metrics.padding : Tokens.space.s32
+    readonly property real padBottom: root.answered ? Tokens.space.s32 - (root.bar?.metrics ?? K.ButtonMetrics.of("Md")).padding : Tokens.space.s32
     // The tallest it may be: `aspect.dialog_tallest` of its width on a device pixel, or its room
     // less `space.s48` above and below.
     readonly property real tallest: Math.min(Math.floor(Tokens.size.dialog * Tokens.aspect.dialog_tallest[1] / Tokens.aspect.dialog_tallest[0] * root.dpr) / root.dpr, root.room - 2 * Tokens.space.s48)
@@ -126,6 +136,12 @@ FocusScope {
         column.relayout();
     }
 
+    onWorkingChanged: {
+        column.schedule();
+        // Its buttons and its field lose the keyboard as they go out of reach; the dialog keeps it.
+        if (root.takesFocus && root.visible)
+            (root.working ? root : root.initialFocus ?? root).forceActiveFocus();
+    }
     onTallestChanged: column.schedule()
     onLeastChanged: column.schedule()
     onPadTopChanged: column.schedule()
@@ -161,6 +177,8 @@ FocusScope {
     // Moves the keyboard `step` controls along, from what it asks for to the buttons, round from
     // the last to the first and back, and scrolls what it lands on into view.
     function cycle(step: int): void {
+        if (root.working)
+            return;
         const stops = [...root.tabStops(asked), ...(root.bar ? root.tabStops(root.bar) : [])];
         if (stops.length === 0)
             return;
@@ -178,6 +196,8 @@ FocusScope {
 
     // Esc: its lead antagonist, else `dismissed`.
     function back(): void {
+        if (root.working)
+            return;
         if (root.bar?.leadAntagonist)
             root.bar.back();
         else
@@ -221,6 +241,10 @@ FocusScope {
         event.accepted = true;
     }
     Keys.onPressed: event => {
+        if (root.working) {
+            event.accepted = true;
+            return;
+        }
         const focus = root.Window.activeFocusItem;
         if (focus && root.isInside(focus, asked)) {
             if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !event.isAutoRepeat) {
@@ -236,6 +260,8 @@ FocusScope {
             root.bar.parent = column;
             root.bar.inset = true;
             root.bar.tone = Qt.binding(() => root.tone);
+            root.bar.enabled = Qt.binding(() => !root.working);
+            root.bar.opacity = Qt.binding(() => root.working ? 0 : 1);
         }
         // A dialog loaded already visible never sees `visible` change. Its loader puts it in the
         // window after this, so it takes focus once that is done.
@@ -335,7 +361,7 @@ FocusScope {
                 column.fit(foot, inner, snapUp(inner));
                 foot.height = snapUp(foot.implicitHeight);
             }
-            const footHeight = foot ? foot.height : 0;
+            const footHeight = foot ? foot.height : root.working ? Tokens.size.control_md : 0;
             const fixed = root.padTop + head.height + headGap.height + footHeight + root.padBottom;
             const natural = middle.measure();
             middle.width = inner;
@@ -347,6 +373,13 @@ FocusScope {
                 kid.x = 0;
                 kid.y = y;
                 y += kid.height;
+            }
+            if (root.working) {
+                const at = foot ? foot.y : y;
+                column.fit(work, inner, snapUp(inner));
+                work.y = at;
+                work.height = footHeight;
+                y = at + footHeight;
             }
             column.implicitWidth = inner;
             column.implicitHeight = snapUp(y);
@@ -445,7 +478,7 @@ FocusScope {
                     flick.contentY = Math.min(flick.contentHeight - flick.height, at.y + item.height + footRoom + fade - flick.height);
             }
 
-            readonly property real footRoom: root.bar !== null ? Tokens.space.s24 : 0
+            readonly property real footRoom: root.answered ? Tokens.space.s24 : 0
 
             // Scrolls by a line, a page less a line, or to an end, from where the last key sent
             // it, so keys pressed quickly add up. Whether the key scrolled it.
@@ -571,6 +604,7 @@ FocusScope {
                         K.Slot {
                             id: asked
 
+                            enabled: !root.working
                             visible: asked.children.length > 0
                         }
 
@@ -683,6 +717,42 @@ FocusScope {
                     role: "spacer",
                     fill: true
                 })
+        }
+
+        // What a busy dialog is doing, at the start of its buttons' room and centred down it.
+        Item {
+            id: work
+
+            readonly property bool fillWidth: true
+
+            function relayout(): void {
+                doing.relayout();
+            }
+
+            visible: root.working
+
+            K.Row {
+                id: doing
+
+                y: K.Look.centre(work.height - doing.height, root.dpr)
+                width: doing.implicitWidth
+                height: doing.implicitHeight
+                gap: Tokens.space.s12
+                align: "centre"
+
+                K.Spinner {
+                    size: Tokens.icon.s20
+                    running: root.turning
+                    seconds: root.turned
+                    color: root.danger ? Tokens.color.error : Tokens.color.primary
+                }
+
+                K.Text {
+                    text: root.busy
+                    style: Tokens.type.body
+                    color: Tokens.color.on_surface_variant
+                }
+            }
         }
     }
 
