@@ -3,12 +3,14 @@ import KubaOS.Components as K
 
 // A month as six weeks, each led by its ISO week number: `kubaos-ui`'s `calendar::calendar`. The
 // first weekday is the month's own (the engine's, from the settings). Today is filled, the picked
-// day ringed, a holiday dotted with its name in a hint on hover; days of the months around are
-// dimmed. The title between the arrows swaps in the year's twelve months. The wheel moves a
-// month; the new month slides in.
+// day ringed, a holiday dotted with its name in a hint; days of the months around are dimmed. The
+// title between the arrows opens the year's twelve months, which cross-fade with the month's
+// days. A new month slides in from the side it lies on.
 //
-// A day is a control, as tall as a regular button, its disc a small one; the week numbers take a
-// small control's width.
+// Its owner works the month out and keeps it: `moved`, `picked` and `pickedMonth` say what the
+// user asked for, and the owner sets `month`, and `direction` before it for a move. The calendar
+// keeps where the keyboard is: the days are one stop for Tab, as the year's months are, after the
+// arrows and the title between them. A press of the pointer takes the keyboard from nothing.
 Item {
     id: root
 
@@ -18,22 +20,41 @@ Item {
     // The picked day, by its `date`.
     property string selected: ""
     property bool yearView: false
+    // Whether each week is led by its number.
+    property bool weekNumbers: true
+    // Whether a line under the month tells the week, today's lying on a soft band: the number of
+    // the week the pointer is over, or today's.
+    property bool weekLine: false
     // +1 when the month moved forward, -1 back: where the new one comes from.
     property int direction: 0
-    // The day under the pointer, or null.
-    property Item hovered: null
+    // The day drawn with the keyboard on it, by its `date`, whatever has the keyboard: a sample's.
+    property string lit: ""
+
+    // The day the keyboard is on, by its `date`: the picked one, else today, until the keys or
+    // the pointer move it.
+    property string current: root.selected !== "" ? root.selected : root.today
+    // The month of the year the keyboard is on, 1 to 12.
+    property int currentMonth: 1
+    // The month the keyboard's day has moved to, counted from year 0's first: the one shown, until
+    // the owner has read the one the keys crossed into.
+    property int heading: root.shownIndex
 
     readonly property int cell: Tokens.size.control_md
-    readonly property int weekColumn: Tokens.size.control_sm
+    readonly property int weekColumn: root.weekNumbers ? Tokens.size.control_sm : 0
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
-    readonly property var monthNames: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    readonly property var monthNames: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec"]
+    readonly property int shownIndex: root.month ? root.month.year * 12 + root.month.month - 1 : 0
+    // The row of the week today is in, -1 where the month doesn't show it, and today's date.
+    readonly property int todaysRow: (root.month?.weeks ?? []).findIndex(week => week.days.some(day => day.today))
+    readonly property string today: root.month?.weeks[root.todaysRow]?.days.find(day => day.today)?.date ?? ""
     readonly property var probe: ({
             role: "component",
             name: "Calendar",
-            variant: root.yearView ? "year" : "",
+            variant: [root.yearView ? "year" : "", root.weekNumbers ? "" : "unnumbered", root.weekLine ? "week line" : ""].filter(word => word !== "").join(" "),
             fixed: {
                 width: true,
-                height: true
+                height: true,
+                holds: true
             }
         })
 
@@ -48,117 +69,150 @@ Item {
         column.relayout();
     }
 
-    // A month the user moved to slides in; one read again (a new setting, midnight) just shows.
-    onMonthChanged: {
-        if (direction !== 0) {
-            slideFrom.x = direction * Tokens.space.s64;
-            slide.restart();
-        }
-        direction = 0;
+    // `date` read: its year, its month from 0 and its day.
+    function read(date: string): var {
+        const [year, month, day] = date.split("-").map(Number);
+        return {
+            year: year,
+            month: month - 1,
+            day: day
+        };
     }
 
-    // The months and the year view trade places: over `short`, settling in.
+    function say(ms: real): string {
+        return new Date(ms).toISOString().slice(0, 10);
+    }
+
+    // The date `by` days from `date`.
+    function daysFrom(date: string, by: int): string {
+        const from = root.read(date);
+        return root.say(Date.UTC(from.year, from.month, from.day + by));
+    }
+
+    // The date `by` months from `date`, held to that month's last day.
+    function monthsFrom(date: string, by: int): string {
+        const from = root.read(date);
+        const last = new Date(Date.UTC(from.year, from.month + by + 1, 0)).getUTCDate();
+        return root.say(Date.UTC(from.year, from.month + by, Math.min(from.day, last)));
+    }
+
+    // The first or the last day of the week `current` is in, or it where the month doesn't show it.
+    function weekEnd(last: bool): string {
+        const week = (root.month?.weeks ?? []).find(week => week.days.some(day => day.date === root.current));
+        return week ? week.days[last ? 6 : 0].date : root.current;
+    }
+
+    // Puts the keyboard on `date`, asking for its month where another shows.
+    function reach(date: string): void {
+        root.current = date;
+        const at = root.read(date);
+        const index = at.year * 12 + at.month;
+        const by = index - root.heading;
+        root.heading = index;
+        if (by !== 0)
+            root.moved(by);
+    }
+
+    function pick(date: string): void {
+        root.current = date;
+        root.picked(date);
+    }
+
+    // Opens the year, the keyboard going to its months where the calendar has it.
+    function openYear(): void {
+        const keyed = title.activeFocus || days.activeFocus;
+        root.currentMonth = root.current !== "" ? root.read(root.current).month + 1 : 1;
+        root.yearView = true;
+        if (keyed)
+            year.forceActiveFocus(Qt.TabFocusReason);
+    }
+
+    // Goes back to the month, the keyboard going to its days where the calendar has it.
+    function leaveYear(): void {
+        const keyed = title.activeFocus || year.activeFocus;
+        root.yearView = false;
+        if (keyed)
+            days.forceActiveFocus(Qt.TabFocusReason);
+    }
+
+    function pickMonth(month: int): void {
+        const at = root.shownIndex - (root.month?.month ?? 1) + month;
+        if (root.current !== "") {
+            const from = root.read(root.current);
+            root.current = root.monthsFrom(root.current, at - from.year * 12 - from.month);
+        }
+        root.leaveYear();
+        root.pickedMonth(month);
+    }
+
+    // A month the user moved to slides in; one read again (a new setting, midnight) just shows.
+    onMonthChanged: {
+        if (root.direction !== 0) {
+            slide.side = root.direction;
+            slide.restart();
+        }
+        root.direction = 0;
+        root.heading = root.shownIndex;
+    }
+    onSelectedChanged: {
+        if (root.selected !== "")
+            root.current = root.selected;
+    }
+
+    // The months and the year view trade places, and a new month comes in: over `short`, settling.
     component Glide: NumberAnimation {
         duration: Tokens.duration.short
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Tokens.easing.emphasized_decel
     }
 
-    // `text` centred in its box on whole device pixels, as `kubaos-ui` centres it: across as a
-    // stack centres, an odd spare device pixel after it, and down to the nearest device pixel.
-    component Centred: Item {
-        id: centred
-
-        property alias text: label.text
-        property alias style: label.style
-        property alias color: label.color
-
-        K.Text {
-            id: label
-
-            x: K.Look.centre(centred.width - width, root.dpr)
-            y: K.Look.snap((centred.height - height) / 2, root.dpr)
-        }
-    }
-
     K.Stack {
         id: column
 
+        probe: null
         width: root.implicitWidth
         fill: true
         gap: Tokens.space.s8
 
         // The arrows at either end and the title between them, a small control tall.
-        Item {
-            id: header
+        K.Row {
+            fill: true
+            align: "centre"
 
-            readonly property bool fillWidth: true
-
-            implicitHeight: Tokens.size.control_sm
-
-            function relayout(): void {
-                arrows.relayout();
+            K.IconButton {
+                icon: "chevron_left"
+                label: root.yearView ? qsTr("Last year") : qsTr("Last month")
+                kind: "Text"
+                size: "Sm"
+                onActivated: root.moved(root.yearView ? -12 : -1)
             }
 
-            K.Row {
-                id: arrows
+            // The arrows are as wide as each other, so the middle between them is the calendar's.
+            Item {
+                id: middle
 
-                width: header.width
-                fill: true
-                align: "centre"
+                readonly property bool fillWidth: true
 
-                K.IconButton {
-                    icon: "chevron_left"
-                    label: root.yearView ? qsTr("Last year") : qsTr("Last month")
-                    kind: "Text"
-                    size: "Sm"
-                    onActivated: root.moved(root.yearView ? -12 : -1)
-                }
+                implicitHeight: title.implicitHeight
 
-                K.Fill {
-                }
+                K.CalendarTitle {
+                    id: title
 
-                K.IconButton {
-                    icon: "chevron_right"
-                    label: root.yearView ? qsTr("Next year") : qsTr("Next month")
-                    kind: "Text"
-                    size: "Sm"
-                    onActivated: root.moved(root.yearView ? 12 : 1)
+                    x: K.Look.centre(middle.width - width, root.dpr)
+                    width: implicitWidth
+                    height: implicitHeight
+                    words: root.yearView ? String(root.month?.year ?? "") : (root.month?.title ?? "")
+                    open: root.yearView
+                    onActivated: root.yearView ? root.leaveYear() : root.openYear()
                 }
             }
 
-            // The title: a pill that opens the year, tonal while it is open.
-            K.Pressable {
-                id: title
-
-                x: K.Look.centre(header.width - width, root.dpr)
-                width: K.Look.snapUp(titleText.implicitWidth + Tokens.space.s12 * 2, root.dpr)
-                height: Tokens.size.control_sm
-                activeFocusOnTab: false
-                onActivated: root.yearView = !root.yearView
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Tokens.radius.full
-                    color: root.yearView ? Tokens.color.secondary_container : "transparent"
-
-                    K.StateLayer {
-                        radius: parent.radius
-                        content: root.yearView ? Tokens.color.on_secondary_container : Tokens.color.on_surface
-                        hovered: title.hovered
-                        pressed: title.down
-                    }
-                }
-
-                K.Text {
-                    id: titleText
-
-                    x: Tokens.space.s12
-                    y: K.Look.snap((Tokens.size.control_sm - implicitHeight) / 2, root.dpr)
-                    text: root.yearView ? String(root.month?.year ?? "") : (root.month?.title ?? "")
-                    style: Tokens.type.subheading
-                    color: root.yearView ? Tokens.color.on_secondary_container : Tokens.color.on_surface
-                }
+            K.IconButton {
+                icon: "chevron_right"
+                label: root.yearView ? qsTr("Next year") : qsTr("Next month")
+                kind: "Text"
+                size: "Sm"
+                onActivated: root.moved(root.yearView ? 12 : 1)
             }
         }
 
@@ -166,261 +220,315 @@ Item {
             id: body
 
             readonly property bool fillWidth: true
+            // How far the year has come in the month's place, 0 to 1.
+            property real turned: root.yearView ? 1 : 0
+            readonly property bool turning: turned > 0 && turned < 1
+            // How far a lit day's glow reaches past the days, which fades with them.
+            readonly property real glow: K.Look.glowBands(root.dpr) / root.dpr
 
             implicitHeight: Tokens.space.s24 + root.cell * 6
-            clip: true
+            clip: slide.running
 
             function relayout(): void {
                 if (days.visible)
-                    days.relayout();
+                    weekStack.relayout();
                 if (year.visible)
-                    year.relayout();
+                    months.relayout();
             }
 
-            WheelHandler {
-                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                onWheel: event => {
-                    const steps = event.angleDelta.y !== 0 ? event.angleDelta.y : -event.angleDelta.x;
-                    if (steps !== 0)
-                        root.moved((steps > 0 ? -1 : 1) * (root.yearView ? 12 : 1));
+            Behavior on turned {
+                Glide {}
+            }
+
+            // A sideways turn of the wheel moves the month, or the year; one up or down scrolls
+            // what the calendar is in.
+            MouseArea {
+                // The wheel's turn not yet a whole notch: a touchpad sends it in pieces.
+                property real wheelTurn: 0
+
+                anchors.fill: parent
+                acceptedButtons: Qt.NoButton
+                onWheel: wheel => {
+                    const upright = wheel.modifiers & Qt.ShiftModifier && wheel.angleDelta.x === 0;
+                    const across = upright ? wheel.angleDelta.y : wheel.angleDelta.x;
+                    const down = upright ? wheel.angleDelta.x : wheel.angleDelta.y;
+                    if (Math.abs(across) <= Math.abs(down)) {
+                        wheel.accepted = false;
+                        return;
+                    }
+                    // A wheel's notch is 120, positive to the left (Qt's QWheelEvent::angleDelta).
+                    wheelTurn -= across;
+                    const notches = Math.trunc(wheelTurn / 120);
+                    if (notches === 0)
+                        return;
+                    wheelTurn -= notches * 120;
+                    root.moved(notches * (root.yearView ? 12 : 1));
                 }
             }
 
-            // The weekdays' names, then the weeks, a row each.
-            K.Stack {
+            // The weekdays' names, then the weeks, a row each: one stop for Tab.
+            Item {
                 id: days
 
+                // Whether Enter or Space holds the keyboard's day down.
+                property bool held: false
+                // The row of the week the pointer is over, or -1.
+                readonly property int pointedRow: pointer.hovered ? days.rowAt(pointer.point.position.y) : -1
+
+                function rowAt(y: real): int {
+                    const row = Math.floor((y - Tokens.space.s24) / root.cell);
+                    return row >= 0 && row < 6 ? row : -1;
+                }
+
                 width: body.width
-                opacity: root.yearView ? 0 : 1
-                visible: opacity > 0
-                scale: root.yearView ? 0.94 : 1
+                height: body.height
+                enabled: !root.yearView
+                visible: !root.yearView || opacity > 0
+                opacity: 1 - body.turned
+                layer.enabled: body.turning
+                layer.sourceRect: Qt.rect(-body.glow, -body.glow, days.width + 2 * body.glow, days.height + 2 * body.glow)
+                activeFocusOnTab: !root.yearView
+                onActiveFocusChanged: days.held = false
 
-                Behavior on opacity {
-                    Glide {}
-                }
-
-                Behavior on scale {
-                    Glide {}
-                }
-
-                K.Row {
-                    Centred {
-                        implicitWidth: root.weekColumn
-                        implicitHeight: Tokens.space.s24
-                        text: "Wk"
-                        style: Tokens.type.caption
-                        color: Tokens.color.on_surface_variant
-                    }
-
-                    Repeater {
-                        model: root.month?.weekdays ?? []
-
-                        Centred {
-                            required property string modelData
-
-                            implicitWidth: root.cell
-                            implicitHeight: Tokens.space.s24
-                            text: modelData.slice(0, 2)
-                            style: Tokens.type.label
-                            color: modelData.startsWith("Sat") || modelData.startsWith("Sun") ? Tokens.color.tertiary : Tokens.color.on_surface_variant
+                Keys.onPressed: event => {
+                    const k = event.key;
+                    if (k === Qt.Key_Left || k === Qt.Key_H)
+                        root.reach(root.daysFrom(root.current, -1));
+                    else if (k === Qt.Key_Right || k === Qt.Key_L)
+                        root.reach(root.daysFrom(root.current, 1));
+                    else if (k === Qt.Key_Up || k === Qt.Key_K)
+                        root.reach(root.daysFrom(root.current, -7));
+                    else if (k === Qt.Key_Down || k === Qt.Key_J)
+                        root.reach(root.daysFrom(root.current, 7));
+                    else if (k === Qt.Key_PageUp || k === Qt.Key_PageDown)
+                        root.reach(root.monthsFrom(root.current, k === Qt.Key_PageUp ? -1 : 1));
+                    else if (k === Qt.Key_Home || k === Qt.Key_End)
+                        root.reach(root.weekEnd(k === Qt.Key_End));
+                    else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) {
+                        if (!event.isAutoRepeat) {
+                            days.held = true;
+                            root.pick(root.current);
                         }
+                    } else
+                        return;
+                    event.accepted = true;
+                }
+                Keys.onReleased: event => {
+                    if (!event.isAutoRepeat)
+                        days.held = false;
+                }
+
+                // The pointer moving onto a day puts the keyboard there. It reads the pointer's own
+                // movement: a month sliding in under a still one moves nothing.
+                HoverHandler {
+                    id: pointer
+
+                    onPointChanged: {
+                        const row = days.pointedRow;
+                        const weekday = Math.floor((point.position.x - root.weekColumn) / root.cell);
+                        const day = root.month?.weeks[row]?.days[weekday];
+                        if (pointer.hovered && day)
+                            root.current = day.date;
                     }
+                }
+
+                Rectangle {
+                    visible: root.weekLine && root.todaysRow >= 0
+                    x: shift.x
+                    y: Tokens.space.s24 + root.todaysRow * root.cell
+                    width: parent.width
+                    height: root.cell
+                    radius: Tokens.radius.full
+                    color: K.Look.alpha(Tokens.color.on_surface, Tokens.opacity.hover)
+                    opacity: weeks.opacity
                 }
 
                 K.Stack {
-                    id: weeks
+                    id: weekStack
 
-                    transform: Translate {
-                        id: shift
+                    width: days.width
+
+                    K.Row {
+                        K.CalendarText {
+                            visible: root.weekNumbers
+                            implicitWidth: root.weekColumn
+                            implicitHeight: Tokens.space.s24
+                            text: "Wk"
+                            style: Tokens.type.caption
+                            color: Tokens.color.on_surface_variant
+                        }
+
+                        Repeater {
+                            model: root.month?.weekdays ?? []
+
+                            K.CalendarText {
+                                required property string modelData
+                                required property int index
+
+                                implicitWidth: root.cell
+                                implicitHeight: Tokens.space.s24
+                                text: modelData.slice(0, 2)
+                                style: Tokens.type.label
+                                color: root.month?.weeks[0]?.days[index]?.weekend ? Tokens.color.tertiary : Tokens.color.on_surface_variant
+                            }
+                        }
                     }
 
-                    Repeater {
-                        model: root.month?.weeks ?? []
+                    K.Stack {
+                        id: weeks
 
-                        K.Row {
-                            id: week
+                        opacity: slide.along
+                        layer.enabled: slide.running
+                        layer.sourceRect: Qt.rect(-body.glow, -body.glow, weeks.width + 2 * body.glow, weeks.height + 2 * body.glow)
+                        transform: Translate {
+                            id: shift
 
-                            required property var modelData
+                            x: K.Motion.reduced ? 0 : K.Look.snap(slide.side * Tokens.space.s64 * (1 - slide.along), root.dpr)
+                        }
 
-                            Centred {
-                                implicitWidth: root.weekColumn
-                                implicitHeight: root.cell
-                                text: String(week.modelData.number)
-                                style: Tokens.type.caption
-                                color: Tokens.color.on_surface_variant
-                            }
+                        Repeater {
+                            model: root.month?.weeks ?? []
 
-                            Repeater {
-                                model: week.modelData.days
+                            K.Row {
+                                id: week
 
-                                DayCell {}
+                                required property var modelData
+
+                                K.CalendarText {
+                                    visible: root.weekNumbers
+                                    implicitWidth: root.weekColumn
+                                    implicitHeight: root.cell
+                                    text: String(week.modelData.number)
+                                    style: Tokens.type.caption
+                                    color: Tokens.color.on_surface_variant
+                                }
+
+                                Repeater {
+                                    model: week.modelData.days
+
+                                    K.CalendarDay {
+                                        required property var modelData
+
+                                        day: modelData
+                                        picked: root.selected === modelData.date
+                                        focused: root.lit === modelData.date || (days.activeFocus && root.current === modelData.date)
+                                        keyDown: focused && days.held
+                                        onActivated: root.pick(modelData.date)
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // The year: twelve months, the one shown filled.
-            K.Grid {
+            // The year: twelve months, the one shown filled: one stop for Tab.
+            Item {
                 id: year
 
-                y: K.Look.snap((body.height - height) / 2, root.dpr)
                 width: body.width
-                fill: true
-                columns: 3
-                gap: Tokens.space.s8
-                opacity: root.yearView ? 1 : 0
-                visible: opacity > 0
-                scale: root.yearView ? 1 : 1.06
+                height: body.height
+                enabled: root.yearView
+                visible: root.yearView || opacity > 0
+                opacity: body.turned
+                layer.enabled: body.turning
+                layer.sourceRect: Qt.rect(-body.glow, -body.glow, year.width + 2 * body.glow, year.height + 2 * body.glow)
+                activeFocusOnTab: root.yearView
 
-                Behavior on opacity {
-                    Glide {}
+                // Moves the keyboard `by` months, held to the year's ends.
+                function step(by: int): void {
+                    root.currentMonth = Math.max(1, Math.min(12, root.currentMonth + by));
                 }
 
-                Behavior on scale {
-                    Glide {}
+                Keys.onPressed: event => {
+                    const k = event.key;
+                    if (k === Qt.Key_Left)
+                        year.step(-1);
+                    else if (k === Qt.Key_Right)
+                        year.step(1);
+                    else if (k === Qt.Key_Up)
+                        year.step(-3);
+                    else if (k === Qt.Key_Down)
+                        year.step(3);
+                    else if (k === Qt.Key_PageUp || k === Qt.Key_PageDown)
+                        root.moved(k === Qt.Key_PageUp ? -12 : 12);
+                    else if (k === Qt.Key_Escape)
+                        root.leaveYear();
+                    else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) {
+                        if (!event.isAutoRepeat)
+                            root.pickMonth(root.currentMonth);
+                    } else
+                        return;
+                    event.accepted = true;
                 }
 
-                Repeater {
-                    model: 12
+                K.Grid {
+                    id: months
 
-                    K.Pressable {
-                        id: monthChip
+                    y: K.Look.snap((year.height - height) / 2, root.dpr)
+                    width: year.width
+                    fill: true
+                    columns: 3
+                    gap: Tokens.space.s8
 
-                        required property int index
-                        readonly property bool current: (root.month?.month ?? 0) === index + 1
-                        readonly property bool fillWidth: true
+                    Repeater {
+                        model: 12
 
-                        implicitHeight: Tokens.size.control_md
-                        activeFocusOnTab: false
-                        onActivated: {
-                            root.pickedMonth(monthChip.index + 1);
-                            root.yearView = false;
+                        K.CalendarMonth {
+                            required property int index
+
+                            name: root.monthNames[index]
+                            shown: (root.month?.month ?? 0) === index + 1
+                            focused: year.activeFocus && root.currentMonth === index + 1
+                            onActivated: root.pickMonth(index + 1)
                         }
+                    }
+                }
 
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: Tokens.radius.control
-                            color: monthChip.current ? Tokens.color.primary : Tokens.color.surface_container_high
+                HoverHandler {
+                    id: overYear
 
-                            K.StateLayer {
-                                radius: parent.radius
-                                content: monthChip.current ? Tokens.color.on_primary : Tokens.color.on_surface
-                                hovered: monthChip.hovered
-                                pressed: monthChip.down
-                            }
-                        }
-
-                        Centred {
-                            width: parent.width
-                            height: parent.height
-                            text: root.monthNames[monthChip.index]
-                            style: Tokens.type.body_strong
-                            color: monthChip.current ? Tokens.color.on_primary : Tokens.color.on_surface
-                        }
+                    onPointChanged: {
+                        if (!overYear.hovered)
+                            return;
+                        const at = year.mapToItem(months, point.position.x, point.position.y);
+                        const index = Array.from(months.children).filter(kid => kid.name !== undefined).findIndex(kid => kid.contains(kid.mapFromItem(months, at.x, at.y)));
+                        if (index >= 0)
+                            root.currentMonth = index + 1;
                     }
                 }
             }
         }
-    }
 
-    // The hovered day's holiday, in a hint over the grid: drawn inside its cell, the next week's
-    // row would paint over it and the month's clip would cut it.
-    Item {
-        readonly property point at: root.hovered ? root.hovered.mapToItem(root, 0, 0) : Qt.point(0, 0)
+        // The week the pointer is over, or today's, starting where the days' discs do.
+        Item {
+            visible: root.weekLine
+            implicitWidth: Tokens.space.s4 + told.implicitWidth
+            implicitHeight: told.implicitHeight
 
-        x: at.x
-        y: at.y
-        width: root.cell
-        height: root.cell
+            K.Text {
+                id: told
 
-        K.Hint {
-            text: root.hovered?.modelData.holiday ?? ""
-            shown: text !== ""
+                readonly property var week: root.month?.weeks[days.pointedRow >= 0 ? days.pointedRow : root.todaysRow]
+
+                x: Tokens.space.s4
+                text: told.week ? qsTr("Week %1").arg(told.week.number) : ""
+                style: Tokens.type.small
+                color: Tokens.color.on_surface_variant
+            }
         }
-    }
-
-    QtObject {
-        id: slideFrom
-
-        property real x: 0
     }
 
     // The new month comes in from the side it lies on.
-    ParallelAnimation {
+    Glide {
         id: slide
 
-        Glide {
-            target: shift
-            property: "x"
-            from: slideFrom.x
-            to: 0
-        }
+        property int side: 1
+        property real along: 1
 
-        Glide {
-            target: weeks
-            property: "opacity"
-            from: 0
-            to: 1
-        }
-    }
-
-    component DayCell: K.Pressable {
-        id: day
-
-        required property var modelData
-        readonly property bool isSelected: root.selected === modelData.date
-        readonly property real dim: modelData.inMonth ? 1 : Tokens.opacity.disabled_content
-
-        implicitWidth: root.cell
-        implicitHeight: root.cell
-        activeFocusOnTab: false
-        onActivated: root.picked(day.modelData.date)
-
-        Rectangle {
-            id: disc
-
-            x: Tokens.space.s4
-            y: Tokens.space.s4
-            width: Tokens.size.control_sm
-            height: Tokens.size.control_sm
-            radius: Tokens.radius.full
-            color: day.modelData.today ? Tokens.color.primary : "transparent"
-            border.width: day.isSelected && !day.modelData.today ? K.Look.thin(root.dpr) : 0
-            border.color: Tokens.color.primary
-
-            K.StateLayer {
-                radius: parent.radius
-                content: day.modelData.today ? Tokens.color.on_primary : Tokens.color.on_surface
-                hovered: day.hovered
-                pressed: day.down
-            }
-
-            Centred {
-                width: parent.width
-                height: parent.height
-                text: String(day.modelData.day)
-                style: day.modelData.today ? Tokens.type.body_strong : Tokens.type.body
-                color: K.Look.alpha(day.modelData.today ? Tokens.color.on_primary : day.modelData.holiday ? Tokens.color.tertiary : day.modelData.weekend ? Tokens.color.on_surface_variant : Tokens.color.on_surface, day.dim)
-            }
-
-            // A holiday's dot, under the number.
-            Rectangle {
-                visible: !!day.modelData.holiday
-                x: K.Look.centre(disc.width - width, root.dpr)
-                y: disc.height - Tokens.space.s4 * 2
-                width: Tokens.space.s4
-                height: Tokens.space.s4
-                radius: Tokens.radius.full
-                color: K.Look.alpha(day.modelData.today ? Tokens.color.on_primary : Tokens.color.tertiary, day.dim)
-            }
-        }
-
-        onPointerOverChanged: {
-            if (day.pointerOver)
-                root.hovered = day;
-            else if (root.hovered === day)
-                root.hovered = null;
-        }
+        target: slide
+        property: "along"
+        from: 0
+        to: 1
     }
 }
