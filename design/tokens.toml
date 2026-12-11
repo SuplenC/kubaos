@@ -1973,6 +1973,8 @@ dark_mode = { tabler = "moon" }
 delete = { tabler = "trash" }
 deployed_code = { tabler = "package" }
 desktop_windows = { tabler = "device-desktop" }
+device_laptop = { tabler = "device-laptop" }
+device_tv = { tabler = "device-tv" }
 developer_board = { tabler = "cpu-2" }
 download = { tabler = "download" }
 draft = { tabler = "file" }
