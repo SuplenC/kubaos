@@ -14,6 +14,8 @@ TestCase {
         property bool isResponseRequired: false
         property string supplementaryMessage: ""
 
+        signal authenticationFailed
+
         function says(words: string): void {
             isResponseRequired = false;
             inputPrompt = "";
@@ -66,7 +68,7 @@ TestCase {
 
         verify(conversation.unknown);
         compare(conversation.note, "");
-        compare(conversation.asked, "Please enter the PIN");
+        compare(conversation.asked, "PIN");
     }
 
     function test_a_key_typed_clears_the_miss_and_keeps_the_reader() {
@@ -78,7 +80,7 @@ TestCase {
         verify(conversation.reader);
         verify(!conversation.unknown);
         compare(conversation.note, conversation.touch);
-        compare(conversation.asked, "Please enter the PIN");
+        compare(conversation.asked, "PIN");
 
         conversation.flow.asks("Password: ");
 
@@ -98,6 +100,48 @@ TestCase {
         conversation.flow.asks("Password: ");
 
         compare(conversation.note, "Your password expires in 3 days");
+    }
+
+    function test_a_question_it_doesnt_know_keeps_pam_s_words() {
+        conversation.flow.asks("Verification code: ");
+
+        compare(conversation.asked, "Verification code");
+    }
+
+    function test_a_cue_is_gone_once_pam_has_the_answer() {
+        conversation.flow.says(conversation.finger);
+        conversation.flow.asks("Password: ");
+        conversation.flow.isResponseRequired = false;
+
+        compare(conversation.cue, "");
+        compare(conversation.note, "");
+    }
+
+    // The flow keeps the last try's cue, so the same one again changes nothing on it.
+    function test_the_key_waits_again_after_a_wrong_password() {
+        conversation.flow.says(conversation.finger);
+        conversation.flow.asks("Password: ");
+        conversation.typed();
+        conversation.flow.isResponseRequired = false;
+        conversation.flow.authenticationFailed();
+
+        compare(conversation.cue, conversation.finger);
+        verify(!conversation.unknown);
+
+        conversation.flow.asks("Password: ");
+
+        compare(conversation.cue, "");
+        verify(conversation.unknown);
+    }
+
+    function test_a_wrong_password_doesnt_bring_back_the_pin_s_cue() {
+        conversation.flow.asks("Please enter the PIN: ");
+        conversation.flow.says(conversation.touch);
+        conversation.flow.asks("Password: ");
+        conversation.flow.isResponseRequired = false;
+        conversation.flow.authenticationFailed();
+
+        compare(conversation.cue, "");
     }
 
     function test_the_next_request_starts_again() {
