@@ -40,6 +40,9 @@ log
 marquee
 media
 menu
+menu-footer
+menu-form
+menu-views
 meter
 motion
 notification-card
