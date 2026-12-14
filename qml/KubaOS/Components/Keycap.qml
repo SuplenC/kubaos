@@ -32,46 +32,54 @@ Item {
     implicitWidth: Math.max(Tokens.size.keycap, padded.width)
     implicitHeight: Tokens.size.keycap
 
-    // The edge fills the whole key; the face stands on it one hairline short of the bottom, so
-    // the edge shows a hairline at the top and sides and two at the bottom.
-    Rectangle {
-        anchors.fill: parent
-        radius: Tokens.radius.small
-        color: root.edge
-    }
-
-    Rectangle {
-        width: parent.width
-        height: parent.height - K.Look.hairline(root.dpr)
-        radius: Tokens.radius.small
-        color: Tokens.color.surface_container_highest
-        border.width: K.Look.hairline(root.dpr)
-        border.color: root.edge
-    }
-
-    // The key and the 4 either side of it, centred: the box iced's padded row is, which the
-    // geometry check holds this to.
+    // Faded on a disabled row or item, it fades as one picture: its edge never shows through its face.
+    // HAZARD: the layer is in here, never on the key itself. Qt puts a layer's picture beside its
+    // item, and the row the key is in would lay that out as one more key.
     Item {
-        id: padded
+        anchors.fill: parent
+        layer.enabled: root.opacity > 0 && root.opacity < 1
 
-        readonly property var probe: ({
-                role: "layout",
-                axis: "x",
-                gap: 0,
-                align: "start"
-            })
+        // The edge fills the whole key; the face stands on it one hairline short of the bottom, so
+        // the edge shows a hairline at the top and sides and two at the bottom.
+        Rectangle {
+            anchors.fill: parent
+            radius: Tokens.radius.small
+            color: root.edge
+        }
 
-        x: K.Look.snap((root.width - padded.width) / 2, root.dpr)
-        width: label.implicitWidth + Tokens.space.s4 * 2
-        height: label.implicitHeight
+        Rectangle {
+            width: parent.width
+            height: parent.height - K.Look.hairline(root.dpr)
+            radius: Tokens.radius.small
+            color: Tokens.color.surface_container_highest
+            border.width: K.Look.hairline(root.dpr)
+            border.color: root.edge
+        }
 
-        K.Text {
-            id: label
+        // The key and the 4 either side of it, centred: the box iced's padded row is, which the
+        // geometry check holds this to.
+        Item {
+            id: padded
 
-            x: Tokens.space.s4
-            text: root.key
-            style: Tokens.type.keycap
-            color: root.lit ? Tokens.color.primary : Tokens.color.on_surface_variant
+            readonly property var probe: ({
+                    role: "layout",
+                    axis: "x",
+                    gap: 0,
+                    align: "start"
+                })
+
+            x: K.Look.snap((root.width - padded.width) / 2, root.dpr)
+            width: label.implicitWidth + Tokens.space.s4 * 2
+            height: label.implicitHeight
+
+            K.Text {
+                id: label
+
+                x: Tokens.space.s4
+                text: root.key
+                style: Tokens.type.keycap
+                color: root.lit ? Tokens.color.primary : Tokens.color.on_surface_variant
+            }
         }
     }
 }

@@ -17,6 +17,8 @@ Rectangle {
     required property real at
     // The thumb's least length.
     property real least: 0
+    // Shown as under the pointer, a sample's.
+    property bool lit: false
     readonly property alias dragged: drag.pressed
 
     // A drag takes the content to `at`.
@@ -27,7 +29,7 @@ Rectangle {
     height: root.travel > 0 ? Math.max(root.least, Math.round(root.track * root.share)) : root.track
     radius: Tokens.radius.full
     visible: root.travel > 1
-    color: drag.containsMouse || drag.pressed ? Tokens.color.outline : Tokens.color.outline_variant
+    color: root.lit || drag.containsMouse || drag.pressed ? Tokens.color.outline : Tokens.color.outline_variant
 
     Behavior on color {
         ColorAnimation {
