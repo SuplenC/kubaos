@@ -142,6 +142,7 @@ TestCase {
                 toWrongWay++;
             compare(to.progress, 1, "the card stays open");
             verify(!drawsCard(from), "only one card is drawn");
+            verify(to.moving || to.shift === 0, "sliding content is cut at the card's edge");
             wait(4);
         }
         compare(both, 0, "the two contents are never drawn together");
@@ -265,6 +266,7 @@ TestCase {
         const ends = Date.now() + suite.swapTime * 4;
         while (Date.now() < ends && !(left.presence === 1 && left.shift === 0)) {
             verify(left.presence >= last, "it only comes back");
+            verify(left.moving || left.shift === 0, "sliding content is cut at the card's edge");
             last = left.presence;
             wait(4);
         }
