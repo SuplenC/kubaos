@@ -164,12 +164,10 @@ pub(super) fn installing<'a>(app: &'a App, look: &Look) -> El<'a> {
         .push(
             row(look, Space::S16)
                 .bottom()
-                .push(header(
-                    look,
-                    jp::INSTALLING,
-                    "Installing",
-                    "Go stare at a wall, it'll be done before you get bored.",
-                ))
+                .push(
+                    header(look, jp::INSTALLING, "Installing")
+                        .subtitle("Go stare at a wall, it'll be done before you get bored."),
+                )
                 .push(fill())
                 .push(text(
                     format!("{:.0}%", inst.shown * 100.0),
@@ -241,7 +239,7 @@ pub(super) fn failed<'a>(app: &'a App, look: &Look) -> El<'a> {
     let open = log_openness(app);
     let mut page = stack(look, Gap::NONE)
         .height(Extent::Fill)
-        .push(header(look, jp::FAILED, "Fuck.", at))
+        .push(header(look, jp::FAILED, "Fuck.").subtitle(at))
         .push(gap(Space::S20))
         .push(error_block(look, error, hint))
         .push(gap(Space::S16));

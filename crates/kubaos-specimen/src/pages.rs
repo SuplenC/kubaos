@@ -71,7 +71,7 @@ pub fn view<'a>(specimen: &Specimen, look: &Look, behind: Option<&Snapshot>) -> 
         Page::Motion => motion::view(look, specimen.seconds, specimen.live),
     };
     stack(look, Space::S40)
-        .push(header(look, accent, specimen.page.title(), lede))
+        .push(header(look, accent, specimen.page.title()).subtitle(lede))
         .push(body)
         .into()
 }

@@ -145,12 +145,11 @@ pub(super) fn account<'a>(app: &'a App, look: &Look) -> El<'a> {
     let apart = Space::S32;
     stack(look, apart)
         .height(Extent::Fill)
-        .push(header(
-            look,
-            jp::ACCOUNT,
-            "You",
-            "Your login, this machine's name and your sudo password. Pick one you'll still remember at 2am.",
-        ))
+        .push(
+            header(look, jp::ACCOUNT, "You").subtitle(
+                "Your login, this machine's name and your sudo password. Pick one you'll still remember at 2am.",
+            ),
+        )
         .push(
             scroll(
                 look,

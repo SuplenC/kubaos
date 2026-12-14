@@ -17,7 +17,7 @@ K.Page {
         K.Header {
             accent: "見本"
             title: "Shell only"
-            lede: "Parts only the shell's library has, in their states. The mockups are held to them; the parity check leaves them out."
+            subtitle: "Parts only the shell's library has, in their states. The mockups are held to them; the parity check leaves them out."
         }
 
         K.Stack {

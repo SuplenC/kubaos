@@ -21,7 +21,6 @@ use iced::Padding;
 use iced::advanced;
 use iced::advanced::widget::Tree;
 use iced::widget;
-use iced::widget::text::IntoFragment;
 
 use crate::grid::Grid;
 use crate::look::Look;
@@ -38,6 +37,7 @@ use crate::snap::centre_x;
 use crate::snap::placed;
 use crate::snap::snap;
 use crate::text::text;
+use crate::text::wrapped::filling;
 use crate::tokens;
 use crate::tokens::Size;
 use crate::tokens::Space;
@@ -641,21 +641,116 @@ pub fn flow<'a, M: 'a>(look: &Look, gap: Space, children: impl IntoIterator<Item
         .into()
 }
 
-/// A page's header: the Japanese accent, the title, and one line of explanation under it.
-pub fn header<'a, M: 'a>(
-    look: &Look,
-    accent: impl IntoFragment<'a>,
-    title: impl IntoFragment<'a>,
-    lede: impl IntoFragment<'a>,
-) -> Element<'a, M> {
-    let c = &look.colors;
-    let view: Element<'a, M> = stack(look, Gap::NONE)
-        .push(text(accent, Type::Accent, c.primary))
-        .push(text(title, Type::Title, c.on_surface))
-        .push(gap(Space::S8))
-        .push(text(lede, Type::Body, c.on_surface_variant))
-        .into();
-    probe::component("Header", ["", "", ""], Fixed::NONE, view)
+/// A page's header: the Japanese accent over the title, with [`Header::subtitle`] and
+/// [`Header::actions`] where the surface has them.
+pub fn header<'a, M: 'a>(look: &Look, accent: impl Into<String>, title: impl Into<String>) -> Header<'a, M> {
+    Header {
+        look: *look,
+        accent: accent.into(),
+        title: title.into(),
+        subtitle: None,
+        actions: Vec::new(),
+        trailing: None,
+    }
+}
+
+/// See [`header`].
+#[must_use]
+pub struct Header<'a, M> {
+    look: Look,
+    accent: String,
+    title: String,
+    subtitle: Option<String>,
+    actions: Vec<Element<'a, M>>,
+    trailing: Option<Element<'a, M>>,
+}
+
+impl<M> fmt::Debug for Header<'_, M> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Header")
+            .field("accent", &self.accent)
+            .field("title", &self.title)
+            .field("subtitle", &self.subtitle)
+            .field("actions", &self.actions.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl<'a, M: 'a> Header<'a, M> {
+    /// The line 8 under the title. A surface's headers have one always or never: given, even
+    /// empty, the line keeps its height, so nothing moves when its words change.
+    pub fn subtitle(self, words: impl Into<String>) -> Self {
+        Header {
+            subtitle: Some(words.into()),
+            ..self
+        }
+    }
+
+    /// Buttons at the header's end, 8 apart, centred on the title and the subtitle rather than on
+    /// the accent. The header then takes all the width there is.
+    pub fn actions(self, actions: impl IntoIterator<Item = Element<'a, M>>) -> Self {
+        Header {
+            actions: actions.into_iter().collect(),
+            ..self
+        }
+    }
+
+    /// One small button at the end of the title's own line, centred on it: a Settings page's hold
+    /// to reset it all. The header then takes all the width there is.
+    pub fn trailing(self, button: impl Into<Element<'a, M>>) -> Self {
+        Header {
+            trailing: Some(button.into()),
+            ..self
+        }
+    }
+}
+
+impl<'a, M: 'a> From<Header<'a, M>> for Element<'a, M> {
+    fn from(header: Header<'a, M>) -> Self {
+        let Header {
+            look,
+            accent,
+            title,
+            subtitle,
+            actions,
+            trailing,
+        } = header;
+        let c = look.colors;
+        let title: Element<'a, M> = match trailing {
+            Some(button) => row(&look, Space::S16)
+                .center()
+                .width(Extent::Fill)
+                .push(filling(&look, title, Type::Title, c.on_surface))
+                .push(button)
+                .into(),
+            None => text(title, Type::Title, c.on_surface),
+        };
+        let titled = |block: Stack<'a, M>| {
+            let block = block.push(title);
+            match subtitle {
+                Some(words) => block
+                    .push(gap(Space::S8))
+                    .push(text(words, Type::Body, c.on_surface_variant)),
+                None => block,
+            }
+        };
+        let view = stack(&look, Gap::NONE).push(text(accent, Type::Accent, c.primary));
+        let view: Element<'a, M> = if actions.is_empty() {
+            titled(view).into()
+        } else {
+            let block = titled(stack(&look, Gap::NONE).width(Extent::Fill));
+            let buttons = row(&look, Space::S8).center().extend(actions);
+            view.push(
+                row(&look, Space::S16)
+                    .center()
+                    .width(Extent::Fill)
+                    .push(block)
+                    .push(buttons),
+            )
+            .into()
+        };
+        probe::component("Header", ["", "", ""], Fixed::NONE, view)
+    }
 }
 
 /// A titled part of a page: the title, an optional line under it, then `content` below.

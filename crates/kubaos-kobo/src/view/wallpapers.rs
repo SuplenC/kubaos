@@ -87,10 +87,7 @@ pub(super) fn wallpapers<'a>(app: &'a App, look: &Look) -> El<'a> {
     let apart = Space::S20;
     stack(look, apart)
         .height(Extent::Fill)
-        .push(header(
-            look,
-            jp::WALLPAPERS,
-            "Wallpapers",
+        .push(header(look, jp::WALLPAPERS, "Wallpapers").subtitle(
             "Pick the ones the wallpaper picker shows; a set's name takes all of it. Every one gets installed \
              either way (later: ~/.config/kubaos/desktop/wallpapers/sets). Your own images go in \
              ~/Pictures/wallpapers.",
