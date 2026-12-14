@@ -49,7 +49,7 @@ K.Section {
     }
 
     title: "Scrolling lists"
-    description: "A list taller than its room, its rows cut by the well's corners and its thumb clear of them: at its top, part of the way with the keyboard in it, at its end, and with fewer rows than it shows; a live list, which a scan updates as it shows; and a well with nothing in it."
+    description: "A list taller than its room, its rows cut by the well's corners and its thumb clear of them: at its top, part of the way with the keyboard in it, at its end, with the signs off, with its thumb under the pointer, and with fewer rows than it shows; a live list, which a scan updates as it shows; and a well with nothing in it."
 
     K.Stack {
         fill: true
@@ -83,6 +83,19 @@ K.Section {
                 rows: root.twelve
                 down: 420
                 current: 11
+            }
+
+            Well {
+                rows: root.twelve
+                down: 156
+                current: 4
+                signs: 0
+            }
+
+            Well {
+                rows: root.twelve
+                down: 212
+                thumbLit: true
             }
 
             Well {
@@ -211,6 +224,8 @@ K.Section {
         property real down: 0
         property int current: -1
         property bool live: false
+        property real signs: K.Look.signs
+        property bool thumbLit: false
 
         implicitWidth: K.Tokens.size.panel - K.Tokens.space.s16 * 2
         implicitHeight: root.tall(sample.showing)
@@ -220,6 +235,8 @@ K.Section {
 
             anchors.fill: parent
             focused: sample.current >= 0
+            signs: sample.signs
+            thumbLit: sample.thumbLit
 
             Loader {
                 id: held

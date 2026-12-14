@@ -317,7 +317,7 @@ K.Section {
             ]), ...titles.map(title => [root.disk(title)])];
     }
 
-    // Each kind of row at rest, lit, lit with the signs off, pressed, picked and disabled.
+    // Each kind of row at rest, under the pointer, lit, lit with the signs off, pressed, picked and disabled.
     function states(): var {
         const rows = [root.plain("Polish"), root.and(root.bluetooth, {
                 opens: true
@@ -332,8 +332,11 @@ K.Section {
             const lit = root.and(row, {
                 selected: true
             });
-            shown.push([row, false], [lit, true], [lit, true, 0], [root.and(lit, {
-                    preview: "pressed"
+            shown.push([row, false], [root.and(row, {
+                    preview: "hovered"
+                }), false], [lit, true], [lit, true, 0], [root.and(lit, {
+                    preview: "pressed",
+                    pointed: true
                 }), true], ["checked" in row ? root.and(row, {
                     checked: true
                 }) : row, false], [root.and(row, {
@@ -344,7 +347,7 @@ K.Section {
     }
 
     title: "Lists"
-    description: "Rows in a well at the content radius, 8 inside, so the rows' corners are concentric in it. The focus tube lights the well's edge; the row the keyboard is on is lit, and a row the pointer put there is quiet. Two-line rows of every kind, one-line ones, rows in as many columns as fit, rows with a tip, the Command menu's, rows still being found, and the parts between them: labels, notes, a drawer's line and where a dragged row lands; then each kind of row lit, pressed, picked and disabled."
+    description: "Rows in a well at the content radius, 8 inside, so the rows' corners are concentric in it. The focus tube lights the well's edge; the row the keyboard is on is lit, and a row the pointer put there is quiet. Two-line rows of every kind, one-line ones, rows in as many columns as fit, rows with a tip, the Command menu's, rows still being found, and the parts between them: labels, notes, a drawer's line and where a dragged row lands; then each kind of row under the pointer, lit, pressed, picked and disabled."
 
     K.Stack {
         fill: true
