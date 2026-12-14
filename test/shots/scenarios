@@ -12,6 +12,14 @@ bar-dnd                  bar            FrameShot   900,0,700,40      bar dnd
 bar-nobell               bar            FrameShot   900,0,700,40      bar nobell
 bar-dnd-empty            bar            FrameShot   900,0,700,40      bar dnd-empty
 bar-preview              bar            FrameShot   0,0,800,40        bar preview
+bar-floating             bar            FrameShot   -                 bar floating
+bar-islands              bar            FrameShot   -                 bar islands
+bar-maximised            bar            FrameShot   -                 bar maximised
+bar-max-floating         bar            FrameShot   -                 bar maximised-floating
+bar-max-islands          bar            FrameShot   -                 bar maximised-islands
+bar-fullscreen           bar            FrameShot   -                 bar fullscreen
+bar-peek                 bar            FrameShot   -                 bar fullscreen-peek
+bar-peek-islands         bar            FrameShot   -                 bar fullscreen-islands
 controlcenter            controlcenter  FrameShot   1176,0,424,1000   controlcenter
 controlcenter-wifi       controlcenter  FrameShot   1176,0,424,1000   controlcenter wifi
 controlcenter-wifi-form  controlcenter  FrameShot   1176,0,424,1000   controlcenter wifi-form
@@ -63,9 +71,11 @@ sysmon-bare              sysmon         FrameShot   1176,0,424,1000   sysmon bar
 sysmon-scrolled          sysmon         FrameShot   1176,0,424,1000   sysmon scrolled
 sysmon-process           sysmon         FrameShot   1176,0,424,1000   sysmon process
 sysmon-kill              sysmon         FrameShot   1176,0,424,1000   sysmon kill
+sysmon-swap-leave        sysmon         FrameShot   1000,0,600,1000   twins leaving
+sysmon-swap-arrive       sysmon         FrameShot   1000,0,600,1000   twins arriving
 wallpaper                wallpaper      FrameShot   200,440,1200,560  wallpaper
 wallpaper-settings       wallpaper      FrameShot   200,440,1200,560  wallpaper settings
-powermenu                powermenu      FrameShot   1160,260,440,480  powermenu
+powermenu                powermenu      FrameShot   560,640,480,360   powermenu
 osd                      osd            FrameShot   560,760,480,240   osd volume
 osd-brightness           osd            FrameShot   560,760,480,240   osd brightness
 notifications            notifications  FrameShot   1120,0,480,680    notifications

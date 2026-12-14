@@ -5,8 +5,8 @@ import KubaOS.Components as K
 import qs.services
 
 // Critical notifications while an open panel covers the popups' corner: a
-// stack out of the frame's right edge, just under that panel, so an urgent
-// one is seen without drawing over the panel. With no room under the panel
+// card at the screen's right, `size.gap` under that panel, so an urgent one is
+// seen without drawing over the panel. With no room under the panel
 // (the control center, the notifications panel, the system monitor and the
 // wallpaper picker reach the bottom edge), they wait with the rest for the
 // corner.
@@ -22,11 +22,9 @@ K.Sheet {
     // retracts in place instead of jumping up into the corner.
     property real coverBottom: 0
     readonly property var critical: Notifs.popups.filter(n => n.urgency === NotificationUrgency.Critical)
-    readonly property real room: frame.b - K.Tokens.radius.surface - start
     readonly property int drawn: list.drawn
 
-    edge: "right"
-    start: coverBottom + K.Tokens.radius.surface + K.Tokens.space.s12
+    start: Math.max(0, root.coverBottom - root.desk.barFoot)
     shown: cover !== null && critical.length > 0 && room >= oneCard
     takesFocus: false
     contentWidth: K.Tokens.size.panel

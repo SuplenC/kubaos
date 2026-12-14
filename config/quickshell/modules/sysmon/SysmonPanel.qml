@@ -5,7 +5,7 @@ import qs.services
 import qs.settings
 import "panel.js" as Panel
 
-// The system monitor's panel, out of the frame's right edge from the bar to the bottom edge, a
+// The system monitor's panel, a card under its pill from the bar to the screen's foot, a
 // twin of the notifications panel and the control center. A header with the title, a line saying
 // how the machine is doing from its worst reading, and btop. Under it, one column: each reading in
 // a card of its own (`Readings`), then the busiest processes, which take the room left; on a short
@@ -30,10 +30,8 @@ K.Sheet {
         return level === 2 ? K.Tokens.color.error : level === 1 ? K.Tokens.color.warning : fine;
     }
 
-    edge: "right"
-    flushStart: true
-    flushEnd: true
     contentWidth: K.Tokens.size.panel
+    contentHeight: root.room
     onOpened: {
         scroll.contentY = 0;
         processes.clear();
@@ -128,9 +126,10 @@ K.Sheet {
 
         y: head.height + root.padding
         width: root.contentWidth
-        height: Math.max(0, root.height - y - root.padding)
+        height: Math.max(0, root.contentHeight - y - root.padding)
         roomAbove: root.padding
         roomBelow: root.padding
+        endsCard: true
         headFade: true
 
         K.Container {
@@ -189,7 +188,7 @@ K.Sheet {
         id: about
 
         x: root.contentWidth - root.padding - width
-        y: root.height - root.padding - height
+        y: root.contentHeight - root.padding - height
         icon: "info"
         label: "Uptime and kernel"
         kind: "Tonal"

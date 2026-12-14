@@ -71,6 +71,15 @@ Singleton {
             })))
     readonly property bool fullscreen: root.fullscreenWindows > 0
 
+    // Whether a window on the workspace `screen` shows is really fullscreen, and so covers the bar.
+    function fullscreenOn(screen: ShellScreen): bool {
+        const shown = root.monitorOf(screen)?.activeWorkspace ?? null;
+        return shown !== null && shown.hasFullscreen && Dnd.fullscreenWindows(Hyprland.toplevels.values.map(t => ({
+                    shown: t.workspace === shown,
+                    mode: t.lastIpcObject?.fullscreen ?? 0
+                }))) > 0;
+    }
+
     function blockOf(id: int): int {
         return Math.floor((id - 1) / slots);
     }

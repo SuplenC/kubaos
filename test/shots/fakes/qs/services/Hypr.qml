@@ -6,6 +6,8 @@ import Quickshell.Hyprland
 QtObject {
     readonly property int slots: 10
     property var focusedScreen: null
+    // Whether a window covers the whole screen.
+    property bool fullscreen: false
     readonly property var screenLines: []
     readonly property var blocks: [0]
     readonly property var names: ({
@@ -35,6 +37,10 @@ QtObject {
     // The stand-in's one monitor, whichever the screen.
     function monitorOf(screen: var): var {
         return Hyprland.monitor;
+    }
+
+    function fullscreenOn(screen: var): bool {
+        return fullscreen;
     }
 
     function blockOfScreen(name: string, monitor: var): int {

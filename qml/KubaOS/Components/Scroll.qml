@@ -23,15 +23,21 @@ Item {
     // into: content scrolled past its box shows there and stops at that part, never over it.
     property real roomAbove: Tokens.focus.far
     property real roomBelow: Tokens.focus.far
+    // The room below ends at the foot of a card, which nothing reaches past, a glow neither.
+    property bool endsCard: false
     property bool headFade: false
     property bool footFade: false
     property alias contentY: flick.contentY
+    // How far past its box's end its thumb stands: into a panel's padding, out of the content's way.
+    property real thumbOut: 0
+    // Its content's height, which a room that grows with its content takes as its own.
+    readonly property real natural: body.implicitHeight
     // How far it can scroll: the content's height less the room it shows.
     readonly property real travel: Math.max(0, flick.contentHeight - flick.height)
     // How far past its box it reaches, at its sides, above and below.
     readonly property real reachSides: Tokens.focus.far
     readonly property real reachAbove: root.reachInto(root.roomAbove)
-    readonly property real reachBelow: root.reachInto(root.roomBelow)
+    readonly property real reachBelow: root.endsCard ? root.roomBelow : root.reachInto(root.roomBelow)
     // How far inside its box a control scrolled into view stops, clear of the fades.
     readonly property real clearAbove: root.headFade ? Tokens.space.s16 : 0
     readonly property real clearBelow: root.footFade ? Tokens.space.s16 : 0
@@ -43,7 +49,8 @@ Item {
             variant: "",
             fixed: {
                 width: false,
-                height: false
+                height: false,
+                holds: true
             }
         })
 
@@ -124,7 +131,7 @@ Item {
     K.Thumb {
         id: thumb
 
-        x: root.width - width
+        x: root.width - width + root.thumbOut
         track: root.height
         share: flick.height / flick.contentHeight
         travel: root.travel

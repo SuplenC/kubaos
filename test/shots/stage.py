@@ -30,6 +30,7 @@ LAYERSHELL = re.compile(r"^\s*WlrLayershell\.\w+\s*:.*$\n?", re.M)
 STAND_INS = {
     "components/WallpaperView.qml": "WallpaperView.qml",
     "modules/frame/Exclusions.qml": "Exclusions.qml",
+    "modules/frame/TopEdge.qml": "TopEdge.qml",
     "modules/lock/Auth.qml": "Auth.qml",
 }
 

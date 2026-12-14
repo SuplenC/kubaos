@@ -3,11 +3,11 @@ import Quickshell
 import KubaOS.Components as K
 import qs.services
 
-// Notification popups, in a panel that grows down from the top-right corner
-// of the frame, one app's in a group. New cards slide in from the right; the
-// panel's height follows the stack, and a group's preview past its end. With
-// no popup to show on this screen, the bell's peek (`Peek.qml`) takes the same
-// place while the bar asks for it (`peeking`).
+// Notification popups, on a card under the bar at the screen's right, one
+// app's in a group. New ones slide in from the right; the card's height
+// follows the stack, and a group's preview past its end. With no popup to show
+// on this screen, the bell's peek (`Peek.qml`) takes the card, under the bell,
+// while the bar asks for it (`peeking`).
 //
 // While an open panel covers the corner (`covered`), the cards wait in
 // `Notifs.popups`, still in the history, and come back when the panel has
@@ -19,6 +19,8 @@ K.Sheet {
     readonly property int padding: K.Tokens.space.s8
     property bool covered: false
     property bool peeking: false
+    // The bar's bell, which the peek stands under.
+    property Item bell: null
     // Whether this screen shows the popups: the one with the keyboard.
     property bool here: false
     readonly property bool hasPopups: root.here && Notifs.popups.length > 0
@@ -30,12 +32,11 @@ K.Sheet {
     readonly property bool peekHovered: peek.hovered
     readonly property int drawn: list.drawn
 
-    edge: "top"
-    flushEnd: true
+    under: root.showingPeek ? root.bell : null
     takesFocus: false
     contentWidth: K.Tokens.size.panel
     contentHeight: Math.max(root.showingPeek ? peek.implicitHeight + peek.overhang : list.contentHeight + list.overhang, 0) + padding * 2
-    // A group moving between two states sizes the panel frame by frame, rather than one easing after
+    // A group moving between two states sizes the card frame by frame, rather than one easing after
     // the other.
     animateSize: list.settling === 0 && peek.settling === 0
     onHasPeekChanged: {

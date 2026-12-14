@@ -2,8 +2,8 @@ import QtQuick
 import QtTest
 import KubaOS.Components as K
 
-// A sheet with reduce motion: nothing moves. It stands open where it goes and fades in, surface
-// and content together, and fades out before it closes.
+// A sheet with reduce motion: nothing moves. It stands where it goes and fades in, glass and
+// content together, and fades out before it closes.
 TestCase {
     id: suite
 
@@ -15,22 +15,18 @@ TestCase {
     // design-allow(size): a test's fixture, not a design value.
     height: 600
 
-    QtObject {
-        id: frame
+    K.Desk {
+        id: desk
 
-        readonly property real l: K.Tokens.space.s8
-        readonly property real t: K.Tokens.size.bar
-        readonly property real r: suite.width - K.Tokens.space.s8
-        readonly property real b: suite.height - K.Tokens.space.s8
-    }
+        anchors.fill: parent
 
-    K.Sheet {
-        id: sheet
+        K.Sheet {
+            id: sheet
 
-        frame: frame
-        edge: "top"
-        contentWidth: K.Tokens.size.panel
-        contentHeight: K.Tokens.size.panel
+            desk: desk
+            contentWidth: K.Tokens.size.panel
+            contentHeight: K.Tokens.size.panel
+        }
     }
 
     function init() {
@@ -48,11 +44,11 @@ TestCase {
     function test_with_reduce_motion_it_opens_where_it_goes_and_fades_in() {
         sheet.shown = true;
 
-        compare(sheet.progress, 1, "the surface whole at once");
-        verify(sheet.path !== "");
+        compare(sheet.progress, 1, "in its place at once");
+        compare(sheet.y, desk.barFoot + K.Tokens.size.gap);
         wait(K.Tokens.duration.short / 2);
         verify(sheet.fade > 0 && sheet.fade < 1, `part-way in: ${sheet.fade}`);
-        compare(sheet.progress, 1, "it never grows");
+        compare(sheet.progress, 1, "it never moves");
         tryCompare(sheet, "fade", 1, K.Tokens.duration.short * 4);
     }
 
@@ -64,7 +60,7 @@ TestCase {
         wait(K.Tokens.duration.short / 2);
 
         verify(sheet.fade > 0 && sheet.fade < 1, `part-way out: ${sheet.fade}`);
-        compare(sheet.progress, 1, "it never shrinks");
+        compare(sheet.progress, 1, "it never moves");
         tryCompare(sheet, "active", false, K.Tokens.duration.short * 4);
         compare(sheet.fade, 1, "ready to open again");
     }
@@ -83,13 +79,35 @@ TestCase {
         verify(sheet.active);
     }
 
-    function test_without_reduce_motion_it_grows_at_full_fade() {
+    function test_without_reduce_motion_it_settles_into_place_at_full_fade() {
         K.Motion.reduced = false;
 
         sheet.shown = true;
         wait(K.Tokens.duration.micro);
 
-        verify(sheet.progress > 0 && sheet.progress < 1, `growing: ${sheet.progress}`);
+        verify(sheet.progress > 0 && sheet.progress < 1, `settling: ${sheet.progress}`);
         compare(sheet.fade, 1);
+        verify(sheet.y < desk.barFoot + K.Tokens.size.gap, `above its place: ${sheet.y}`);
+    }
+
+    function test_by_the_bottom_edge_it_stands_in_the_screens_middle() {
+        sheet.edge = "bottom";
+        sheet.shown = true;
+        tryCompare(sheet, "fade", 1, K.Tokens.duration.short * 4);
+
+        compare(sheet.x, (suite.width - sheet.width) / 2);
+        compare(sheet.y + sheet.height, suite.height - K.Tokens.size.gap);
+
+        sheet.edge = "top";
+    }
+
+    function test_content_taller_than_the_room_stops_a_gap_above_the_screens_foot() {
+        sheet.contentHeight = suite.height;
+        sheet.shown = true;
+        tryCompare(sheet, "fade", 1, K.Tokens.duration.short * 4);
+
+        compare(sheet.y + sheet.height, suite.height - K.Tokens.size.gap);
+
+        sheet.contentHeight = K.Tokens.size.panel;
     }
 }

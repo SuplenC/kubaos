@@ -17,6 +17,7 @@ QtObject {
     readonly property bool polkitAgent: true
     readonly property int notificationTimeout: 6000
     property bool alwaysShowBell: false
+    property string barLayout: "bar"
     property var user: ({})
 
     function readUser(text: string): void {

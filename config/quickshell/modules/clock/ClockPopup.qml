@@ -40,10 +40,8 @@ K.Sheet {
     // rail beside it.
     readonly property int pad: K.Tokens.space.s20
     readonly property int bodyInset: K.Tokens.containerPaddingAround(grid.implicitWidth + K.Tokens.size.rail + columnGap)
-    readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
 
-    edge: "top"
-    align: 0.5
+    middle: true
     contentWidth: grid.implicitWidth + K.Tokens.size.rail + columnGap + bodyInset * 2
     contentHeight: body.implicitHeight + pad * 2
 

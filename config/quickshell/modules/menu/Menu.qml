@@ -520,7 +520,7 @@ PanelWindow {
             y: menu.openTravel * menu.openness - menu.openTravel
         }
 
-        // The panel: a surface of the frame's glass, which Hyprland blurs behind, in a hairline.
+        // The panel: a surface of glass, which Hyprland blurs behind, in a hairline.
         Rectangle {
             anchors.fill: parent
             radius: K.Tokens.radius.surface

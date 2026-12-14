@@ -4,7 +4,7 @@ import KubaOS.Components as K
 import qs.components
 import qs.services
 
-// Wallpaper picker, rising out of the bottom edge: one tab per folder
+// Wallpaper picker, a card above the screen's bottom edge: one tab per folder
 // (Wallpapers.folders: the chosen sets, yours), a grid
 // of 16:10 thumbnails. Moving the selection previews it on the desktop; Enter
 // applies it through `dot-theme set`, which also regenerates all colors.
@@ -24,7 +24,6 @@ K.Sheet {
     readonly property bool settingsOpen: folderIndex === settingsIndex
     readonly property string folder: folders[settingsOpen ? lastFolder : folderIndex]?.name ?? ""
     readonly property var images: Wallpapers.images[folder] ?? []
-    readonly property real dpr: frame.screen?.devicePixelRatio ?? 1
     // Above and below the header and the thumbnails.
     readonly property int pad: K.Tokens.space.s24
     // At the sides, the container padding round the thumbnails or the tabs and key hints,
@@ -34,8 +33,8 @@ K.Sheet {
         const around = K.Tokens.containerPaddingAround(inner);
         return inner + around * 2 > widest ? K.Tokens.containerPadding(widest) : around;
     }
-    // The widest the panel grows: the screen between its frame's corners.
-    readonly property real widest: frame.r - frame.l - K.Tokens.radius.surface * 2
+    // The widest the panel grows: the screen, `size.gap` in at its sides.
+    readonly property real widest: root.desk.width - K.Tokens.size.gap * 2
     // Up to four per row; fewer images make a narrower panel (it morphs when
     // switching folders).
     readonly property int mostColumns: 4
@@ -59,7 +58,7 @@ K.Sheet {
     // As wide as the thumbnails or the tabs and key hints above them,
     // whichever is wider, and never wider than the screen.
     contentWidth: Math.min(Math.max(gridWidth, headerWidth) + bodyInset * 2, widest)
-    contentHeight: pad + header.implicitHeight + K.Tokens.space.s16 + (settingsOpen ? Math.min(Math.max(cellHeight, settings.implicitHeight), (frame.b - frame.t) * settingsShare) : rows * cellHeight) + pad
+    contentHeight: pad + header.implicitHeight + K.Tokens.space.s16 + (settingsOpen ? Math.min(Math.max(cellHeight, settings.implicitHeight), root.room * settingsShare) : rows * cellHeight) + pad
     onOpened: {
         Wallpapers.refresh();
         const current = Wallpapers.folderOf(Wallpapers.current);
