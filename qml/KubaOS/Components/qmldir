@@ -8,6 +8,7 @@ singleton FrameQueue 1.0 FrameQueue.qml
 singleton Motion 1.0 Motion.qml
 singleton Advances 1.0 Advances.qml
 singleton Ink 1.0 Ink.qml
+singleton Drawings 1.0 Drawings.qml
 singleton Breath 1.0 Breath.qml
 SheetPath 1.0 sheetpath.js
 Text 1.0 Text.qml
@@ -78,6 +79,7 @@ ListDisclosure 1.0 ListDisclosure.qml
 ListDropLine 1.0 ListDropLine.qml
 Chip 1.0 Chip.qml
 IconTile 1.0 IconTile.qml
+DrawingMeasure 1.0 DrawingMeasure.qml
 Badge 1.0 Badge.qml
 Skeleton 1.0 Skeleton.qml
 Card 1.0 Card.qml
