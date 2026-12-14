@@ -45,6 +45,9 @@ let
       ../../crates/kubaos-kobo/assets/wallpaper-blur.jpg
       ../../crates/kubaos-kobo/assets/logo/kubaos-sign-1024.png
       ../../design/mockups/src/assets/apps/steam.svg
+      # The icons the IconTile's samples show.
+      ../../branding/png/kubaos-icon-128.png
+      ../../design/mockups/src/assets/icon-tile
     ];
   };
   # HAZARD: nixpkgs' `makeFontsConf` also lists the user's and the system's font directories and

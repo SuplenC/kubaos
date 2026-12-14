@@ -365,6 +365,29 @@ K.Section {
         Room {
             K.Dialog {
                 takesFocus: false
+                caller: "KubaOS"
+                picture: Qt.resolvedUrl("../../../branding/png/kubaos-icon-128.png")
+                title: "Restart"
+                body: "Updates are installed. Restart now?"
+                bar: K.ButtonBar {
+                    antagonists: [
+                        K.Button {
+                            text: "Cancel"
+                        }
+                    ]
+                    protagonists: [
+                        K.Button {
+                            text: "Restart"
+                            focused: true
+                        }
+                    ]
+                }
+            }
+        }
+
+        Room {
+            K.Dialog {
+                takesFocus: false
                 caller: "update.sh"
                 title: "Restart"
                 body: "Updates are installed. Restart now?"

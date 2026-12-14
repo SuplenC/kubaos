@@ -194,6 +194,9 @@ K.Stack {
                 S.Media {
                 }
 
+                S.PictureChoices {
+                }
+
                 S.Banners {
                 }
 
