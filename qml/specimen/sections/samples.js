@@ -123,3 +123,42 @@ function picture(from, to) {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 10"><defs><linearGradient id="g"><stop offset="0" stop-color="${from.toString()}"/><stop offset="1" stop-color="${to.toString()}"/></linearGradient></defs><rect width="16" height="10" fill="url(#g)"/></svg>`;
     return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
+
+var monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+var weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+// The ISO week number of the week with the day `ms`, a Thursday, in it.
+function weekOf(ms) {
+    const year = new Date(ms).getUTCFullYear();
+    return 1 + Math.floor((ms - Date.UTC(year, 0, 1)) / (7 * 86400000));
+}
+
+// A calendar's `month` of `year`, its weeks from the `first` weekday, 0 Sunday, with its
+// `holidays` by their days, on the day `today`.
+function month(year, month, first, holidays, today) {
+    const before = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() - first + 7) % 7;
+    const at = index => Date.UTC(year, month - 1, 1 - before + index);
+    const day = index => {
+        const date = new Date(at(index));
+        const said = date.toISOString().slice(0, 10);
+        return {
+            date: said,
+            day: date.getUTCDate(),
+            inMonth: date.getUTCMonth() === month - 1,
+            today: said === today,
+            weekend: date.getUTCDay() % 6 === 0,
+            holiday: holidays[said] ?? ""
+        };
+    };
+    const run = (length, made) => Array.from({ length: length }, (_, index) => made(index));
+    return {
+        year: year,
+        month: month,
+        title: `${monthNames[month - 1]} ${year}`,
+        weekdays: run(7, column => weekdayNames[(first + column) % 7]),
+        weeks: run(6, week => ({
+            number: weekOf(at(week * 7 + (4 - first + 7) % 7)),
+            days: run(7, column => day(week * 7 + column))
+        }))
+    };
+}

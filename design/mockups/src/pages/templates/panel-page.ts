@@ -115,7 +115,7 @@ export default page({
   slug: "panel-page",
   title: "Sheet and PanelPage",
   lede: "A shell panel's card under its bar item, and the template inside it: header, tabs, body.",
-  code: { rust: "sheet::sheet", qml: "Sheet", unbuilt: "QML PanelPage: not built yet" },
+  code: { rust: "sheet::sheet", qml: "Sheet, PanelPage" },
   stage: {
     live,
     hint: "press another pill to swap; Esc closes",
