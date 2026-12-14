@@ -32,6 +32,7 @@ use iced::alignment;
 use kubaos_geometry::Role;
 use unicode_segmentation::UnicodeSegmentation as _;
 
+use super::half_up;
 use crate::scale::Scale;
 use crate::text::family_font;
 use crate::text::font;
@@ -108,11 +109,6 @@ pub(super) fn japanese(letter: &str) -> bool {
             | '\u{ff66}'..='\u{ff9f}'
             | '\u{20000}'..='\u{3134f}')
     })
-}
-
-/// Half of `spare` device pixels, a tie going up, as CSS's `round(nearest)` does in the mockup.
-fn half_up(spare: f32) -> f32 {
-    (spare / 2.0 + 0.5).floor()
 }
 
 impl Initial {
