@@ -23,8 +23,10 @@ use std::path::Path;
 use crate::contrast::Mode;
 use crate::model::Derived;
 use crate::model::Family;
+use crate::model::Mark;
 use crate::model::Rgb;
 use crate::model::Tokens;
+use crate::model::Tone;
 use crate::model::Toward;
 use crate::model::Weight;
 use crate::rust::wrap;
@@ -316,6 +318,46 @@ fn lights(out: &mut Writer, tokens: &Tokens) {
             "        readonly property list<real> strike: [{}]",
             steps.join(", ")
         ));
+        mark(out, &tokens.neon.mark);
+    });
+}
+
+/// The クバ mark as the bar's Command menu button draws it: its small size.
+fn mark(out: &mut Writer, mark: &Mark) {
+    let comment =
+        "The クバ mark at its small size, in its drawing's units: `units` square, the strokes `margin` inside it.";
+    out.group("        ", Some(comment), "mark", |out| {
+        let mut real = |comment: &str, name: &str, value: f32| {
+            if !comment.is_empty() {
+                out.comment("            ", comment);
+            }
+            out.line(format!("            readonly property real {name}: {}", number(value)));
+        };
+        real("", "units", mark.units);
+        real("", "margin", mark.margin);
+        real("A warm tube's width, and a cold one's of it.", "width", mark.small.width);
+        real("", "cold_width", mark.cold_width);
+        real("A lit tube's core, of the tube's width.", "core", mark.core);
+        real(
+            "Its glow before the blur, of the tube's width, and the blur's deviation.",
+            "glow",
+            mark.small.glow,
+        );
+        real("", "glow_blur", mark.small.glow_blur);
+        real(
+            "The glint along unlit glass, of the tube's width, and how far it lies left of the tube's middle and above it.",
+            "glint",
+            mark.small.glint,
+        );
+        real("", "glint_left", mark.small.glint_left);
+        real("", "glint_up", mark.small.glint_up);
+        out.line("            // `{ path, cold }`, in the order a hand writes them.");
+        out.line("            readonly property var strokes: [");
+        for stroke in &mark.strokes {
+            let cold = stroke.tone == Tone::Cold;
+            out.line(format!("                {{ path: {:?}, cold: {cold} }},", stroke.path));
+        }
+        out.line("            ]");
     });
 }
 

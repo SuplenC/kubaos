@@ -445,6 +445,25 @@ pub struct Mark {
     pub cold_core: f32,
     /// In the order they are written.
     pub strokes: Vec<MarkStroke>,
+    pub small: SmallMark,
+}
+
+/// The mark at 16 to 32 px: its fatter tubes, and the glow and the glint of the bar's sign.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SmallMark {
+    /// A warm tube's width.
+    pub width: f32,
+    /// A lit tube's glow before its blur, of the tube's width.
+    pub glow: f32,
+    /// The glow's blur, its deviation.
+    pub glow_blur: f32,
+    /// The glint's width along unlit glass, of the tube's.
+    pub glint: f32,
+    /// How far left of the tube's middle the glint lies.
+    pub glint_left: f32,
+    /// How far above the tube's middle the glint lies.
+    pub glint_up: f32,
 }
 
 /// One stroke of the mark.

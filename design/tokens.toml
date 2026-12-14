@@ -1268,6 +1268,22 @@ strokes = [
   { path = "M90 11 L94 22", tone = "cold" },
 ]
 
+# The mark at 16 to 32 px, its tubes fatter so it stays crisp: the app icon's
+# small size, and the bar's Command menu button, whose sign is dark until the
+# menu opens.
+[neon.mark.small]
+# A warm tube's width in the drawing's units.
+width = 14.5
+# The glow round a lit tube: a line this many times the tube's width, blurred
+# by this deviation in the drawing's units.
+glow = 1.6
+glow_blur = 5
+# The glint along unlit glass: its width of the tube's, and how far up and to
+# the left of the tube's middle it lies, in the drawing's units.
+glint = 0.18
+glint_left = 1.2
+glint_up = 1.4
+
 # The boot screens, Plymouth and GRUB, draw in device pixels before anything
 # scales them, and always in the dark palette. Their lengths are the tokens'
 # times the scale they draw at.
@@ -2023,6 +2039,7 @@ mic_external_on = { tabler = "microphone-2" }
 mic_off = { tabler = "microphone-off" }
 mode_fan = { tabler = "propeller" }
 mood = { tabler = "mood-smile" }
+more = { tabler = "dots" }
 more_time = { tabler = "clock-plus" }
 motion_photos_auto = { tabler = "circle-dashed-letter-a" }
 motion_photos_off = { tabler = "circle-dashed-x" }

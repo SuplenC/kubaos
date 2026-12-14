@@ -557,6 +557,18 @@ fn a_core_wider_than_its_tube_is_refused() {
     );
 }
 
+#[test]
+fn a_small_mark_with_no_tube_is_refused() {
+    let found = violations(|t| set(t, &["neon", "mark", "small"], "width", 0.0));
+
+    assert_eq!(
+        found,
+        vec![Violation::BadMarkSize {
+            token: "neon.mark.small.width".into()
+        }]
+    );
+}
+
 // Regression: #203.
 #[test]
 fn a_frame_blur_cut_off_under_the_glasss_shadows_is_refused() {

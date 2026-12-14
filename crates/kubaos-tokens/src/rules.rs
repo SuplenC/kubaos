@@ -826,11 +826,21 @@ fn check_neon(tokens: &Tokens, found: &mut Vec<Violation>) {
         }
     }
     let mark = &tokens.neon.mark;
-    let sizes = [("units", mark.units), ("margin", mark.margin), ("width", mark.width)];
+    let sizes = [
+        ("units", mark.units),
+        ("margin", mark.margin),
+        ("width", mark.width),
+        ("small.width", mark.small.width),
+        ("small.glow", mark.small.glow),
+        ("small.glow_blur", mark.small.glow_blur),
+        ("small.glint_left", mark.small.glint_left),
+        ("small.glint_up", mark.small.glint_up),
+    ];
     let fractions = [
         ("cold_width", mark.cold_width),
         ("core", mark.core),
         ("cold_core", mark.cold_core),
+        ("small.glint", mark.small.glint),
     ];
     let bad_sizes = sizes.iter().filter(|(_, v)| !(v.is_finite() && *v > 0.0));
     let bad_fractions = fractions.iter().filter(|(_, v)| !(0.0..=1.0).contains(v));
