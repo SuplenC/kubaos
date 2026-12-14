@@ -393,7 +393,8 @@ impl<'a, M: 'a> Glass<'a, M> {
     }
 
     /// Flush with the screen's edges, as the bar's band lies: an edge of its own would draw a line
-    /// along the screen's, so it keeps only its shadows.
+    /// along the screen's, so it keeps only its shadows, and a corner would show the desktop in the
+    /// screen's own.
     #[must_use]
     pub fn flush(self) -> Self {
         Glass { flush: true, ..self }
@@ -405,7 +406,8 @@ impl<'a, M: 'a> Glass<'a, M> {
         Glass { flush: false, ..self }
     }
 
-    /// Over `backdrop`, a picture under the glass, which it draws blurred under its tint.
+    /// Over `backdrop`, a picture under the glass, which it draws blurred under its tint, the
+    /// stretch it was made for laid where the glass is, wherever a page's scroll puts it.
     #[must_use]
     pub fn over(self, backdrop: &Backdrop) -> Self {
         Glass {
@@ -505,7 +507,7 @@ impl<M> Glass<'_, M> {
             }
         });
         Paint {
-            corner: self.corner,
+            corner: if self.flush { 0.0 } else { self.corner },
             fill: color::alpha(c.surface, alpha),
             edge,
             highlight,
@@ -617,8 +619,9 @@ pub struct Pixels<'p> {
 
 impl Backdrop {
     /// The glass at `through` over `picture`, which covers `covers` as a wallpaper does: as large
-    /// as it takes to fill it, centred, its overflow cut. Both are in the same logical pixels as
-    /// the glass's own layout, and `through` is where the glass is laid out.
+    /// as it takes to fill it, centred, its overflow cut. Both are in the same logical pixels,
+    /// from wherever the picture's own place starts: a glass over it finds its own place on the
+    /// page.
     #[must_use]
     pub fn cover(picture: Pixels<'_>, covers: Rectangle, through: Rectangle) -> Backdrop {
         let blurred = blur::through(picture, covers, through, None);
@@ -626,6 +629,47 @@ impl Backdrop {
             handle: image::Handle::from_rgba(blurred.width, blurred.height, blurred.rgba),
             through,
         }
+    }
+
+    /// Draws the stretch of it under a thing at `bounds` with corners `corner`, seen through `dim`:
+    /// what a compositor blurs under a translucent dialog, where the picture starts `by` from where
+    /// the window does.
+    pub(crate) fn under(
+        &self,
+        renderer: &mut Renderer,
+        (bounds, corner): (Rectangle, impl Into<Corner>),
+        clip: Rectangle,
+        by: Vector,
+        dim: Color,
+    ) {
+        let corner = radius(corner);
+        renderer.with_layer(clip, |renderer| {
+            renderer.draw_image(cut(&self.handle, corner, 1.0), self.through + by, bounds);
+        });
+        // A layer of its own: a layer draws its pictures over its quads, whatever their order.
+        renderer.with_layer(clip, |renderer| {
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds,
+                    border: Border::default().rounded(corner),
+                    shadow: Shadow::default(),
+                    snap: true,
+                },
+                Background::Color(dim),
+            );
+        });
+    }
+}
+
+/// `handle`'s picture cut to corners `corner`.
+fn cut(handle: &image::Handle, corner: f32, opacity: f32) -> image::Image {
+    image::Image {
+        handle: handle.clone(),
+        filter_method: image::FilterMethod::Linear,
+        rotation: Radians(0.0),
+        border_radius: corner.into(),
+        opacity,
+        snap: false,
     }
 }
 
@@ -870,6 +914,16 @@ impl Paint {
         }
     }
 
+    /// Where the stretch `through` of what is under a glass laid out at `bounds` is drawn: a
+    /// picture the app handed was made for a place of its own, the window's content where the
+    /// window has it.
+    fn placed(&self, through: Rectangle, bounds: Rectangle) -> Rectangle {
+        match self.behind {
+            Behind::Picture(..) => Rectangle::new(bounds.position(), through.size()),
+            _ => through,
+        }
+    }
+
     /// Draws it on `bounds` over `picture`, the fill opaque when `opaque`, and says whether it took
     /// layers of its own, which what lies on it then needs one over.
     fn draw(
@@ -916,18 +970,7 @@ impl Paint {
         let Some((handle, through)) = picture else {
             return;
         };
-        renderer.draw_image(
-            image::Image {
-                handle: handle.clone(),
-                filter_method: image::FilterMethod::Linear,
-                rotation: Radians(0.0),
-                border_radius: self.corner(bounds).into(),
-                opacity: self.shown,
-                snap: false,
-            },
-            *through,
-            bounds,
-        );
+        renderer.draw_image(cut(handle, self.corner(bounds), self.shown), *through, bounds);
     }
 
     /// The fill, its edge and the highlight; the fill opaque when `opaque`.
@@ -1107,7 +1150,10 @@ impl<M> Widget<M, Theme, Renderer> for Surface<'_, M> {
                 .as_widget()
                 .draw(&tree.children[0], renderer, theme, style, content, cursor, viewport);
         };
-        let picture = self.paint.seen(tree.state.downcast_ref::<Kept>(), bounds);
+        let picture = self
+            .paint
+            .seen(tree.state.downcast_ref::<Kept>(), bounds)
+            .map(|(handle, through)| (handle, self.paint.placed(through, bounds)));
         let opaque = self.paint.unseen(picture.as_ref());
         if self.paint.draw(renderer, bounds, viewport, picture.as_ref(), opaque) {
             renderer.with_layer(*viewport, draw_content);

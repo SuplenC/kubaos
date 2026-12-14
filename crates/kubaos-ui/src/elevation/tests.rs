@@ -4,6 +4,8 @@ use iced::Vector;
 use iced::advanced::image;
 use iced::window;
 
+use super::Backdrop;
+use super::Pixels;
 use super::Raised;
 use super::Snapshot;
 use super::Step;
@@ -233,4 +235,33 @@ fn a_snapshot_holds_only_what_the_window_showed() {
     assert!(halves().holds(inside));
     assert!(!halves().holds(below));
     assert!(halves().scrolled(Vector::new(0.0, 60.0)).holds(below));
+}
+
+#[test]
+fn a_flush_glass_has_square_corners_and_a_floating_one_its_own() {
+    let night = look(Mode::Dark);
+    let pane = || glass::<()>(&night, Radius::Content, iced::widget::Space::new());
+
+    assert!(pane().paint().corner > 0.0);
+    assert!(pane().flush().paint().corner.abs() < f32::EPSILON);
+}
+
+#[test]
+fn a_glass_over_a_picture_lays_its_stretch_where_the_page_puts_the_glass() {
+    let night = look(Mode::Dark);
+    let pixels = Pixels {
+        rgba: &[255; 16],
+        width: 2,
+        height: 2,
+    };
+    let screen = Rectangle::with_size(iced::Size::new(200.0, 100.0));
+    let through = Rectangle::with_size(iced::Size::new(200.0, 40.0));
+    let backdrop = Backdrop::cover(pixels, screen, through);
+    let paint = glass::<()>(&night, Radius::Content, iced::widget::Space::new())
+        .over(&backdrop)
+        .paint();
+
+    let scrolled = Rectangle::new(Point::new(32.0, 5000.0), through.size());
+
+    assert_eq!(paint.placed(through, scrolled), scrolled);
 }

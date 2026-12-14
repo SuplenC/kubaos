@@ -221,8 +221,10 @@ impl<'a, M: 'a> Backdrop<'a, M> {
         }
     }
 
-    /// The picture as the questions' glass sees it, made once for the screen's size with [`card`].
-    /// Until it is there, `None`, the glass is opaque.
+    /// What lies behind the glass, blurred. Behind the questions, the picture, made once for the
+    /// screen's size with [`card`]; until it is there, `None`, their glass is opaque. Behind a
+    /// dialog, what the dim lies over, made for the whole screen and seen through the dim; `None`
+    /// where the compositor blurs it, the backdrop being a layer of its own over the desktop.
     pub fn blurred(self, blurred: Option<&elevation::Backdrop>) -> Self {
         Backdrop {
             blurred: blurred.cloned(),
@@ -288,6 +290,7 @@ impl<'a, M: 'a> From<Backdrop<'a, M>> for Element<'a, M> {
             scrim,
             picture,
             pane,
+            under: blurred.filter(|_| scrim == Scrim::Dim),
             scale: look.scale,
             lowest: c.surface_container_lowest,
             base,
@@ -312,6 +315,8 @@ struct Screen<'a, M> {
     picture: Option<(image::Handle, f32)>,
     /// The questions' glass, under the thing.
     pane: Option<Turning>,
+    /// What a dialog's glass blurs.
+    under: Option<elevation::Backdrop>,
     scale: Scale,
     /// `surface_container_lowest`, under the picture and what it goes dark toward.
     lowest: Color,
@@ -542,6 +547,10 @@ impl<M> Widget<M, Theme, Renderer> for Screen<'_, M> {
         let rests = thing.bounds() - Vector::new(0.0, self.rise);
         fade::group(renderer, clip, self.opacity, |renderer| {
             self.layers(renderer, bounds, rests, clip);
+            if let Some(under) = &self.under {
+                let dialog = (thing.bounds(), Radius::Content);
+                under.under(renderer, dialog, clip, bounds.position() - Point::ORIGIN, self.over);
+            }
         });
         // A dialog fades itself, given the same `Shown`, its tube striking on its own time.
         let opacity = if self.scrim == Scrim::Dim { 1.0 } else { self.opacity };
