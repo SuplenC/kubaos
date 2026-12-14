@@ -3,7 +3,7 @@ import Quickshell
 import KubaOS.Components as K
 import qs.services
 
-// Side sheet on the right edge, from the bar down to the bottom border:
+// The control center, a card under the status pill from the bar to the screen's foot:
 // header, quick toggles, capture (screenshot, annotate, record, replay),
 // sliders, and tabs for Wi-Fi, Bluetooth, audio and keyboard
 // layouts, whose list takes the room left at the bottom. The notifications
@@ -19,10 +19,8 @@ K.Sheet {
     readonly property int keyboardTab: 3
     readonly property var kanji: ["日", "月", "火", "水", "木", "金", "土"]
 
-    edge: "right"
-    flushStart: true
-    flushEnd: true
     contentWidth: K.Tokens.size.panel
+    contentHeight: root.room
     // Onto the tab's connection form when one is open (a pairing the device started), else the
     // first quick toggle. The radio lists open at their top, Known first, wherever they were left.
     onOpened: {
@@ -164,7 +162,7 @@ K.Sheet {
         x: body.padding
         y: body.height
         width: root.contentWidth - body.padding * 2
-        height: Math.max(0, root.height - y - tabs.foot)
+        height: Math.max(0, root.contentHeight - y - tabs.foot)
 
         K.Tabs {
             id: tabBar
@@ -206,6 +204,7 @@ K.Sheet {
                 anchors.fill: parent
                 roomAbove: tabs.gap
                 roomBelow: tabs.foot
+                endsCard: true
                 visible: root.tab === 3
                 settled: root.progress === 1
             }

@@ -2,9 +2,9 @@ import QtQuick
 import KubaOS.Components as K
 import qs.services
 
-// Lock / suspend / log out / reboot / shut down, as list rows in a column that slides out of the
-// right edge. The panel is the rows' well: they sit 12 inside its surface, so their corners are
-// concentric with it, as in a list. The selected row is where the keyboard is.
+// Lock / suspend / log out / reboot / shut down, as list rows on a card above the middle of the
+// screen's bottom edge. The card is the rows' well: they sit 12 inside its surface, so their
+// corners are concentric with it, as in a list. The selected row is where the keyboard is.
 // Keys: j/k, h/l, arrows or Tab to move, Enter or Space to run, Esc to close.
 K.Sheet {
     id: root
@@ -18,13 +18,13 @@ K.Sheet {
     ]
     property int selected: 0
 
-    edge: "right"
+    edge: "bottom"
     // A side column: Kōbō's step rail is the same narrow list of rows.
     contentWidth: K.Tokens.size.rail
     contentHeight: rows.implicitHeight
     // HAZARD: keep the size unanimated. A layout arranges itself only once it is shown, so the
-    // first opening learns the rows' height as it starts, and animating it grows the panel along
-    // the edge while it slides out.
+    // first opening learns the rows' height as it starts, and animating it grows the card while it
+    // fades in.
     animateSize: false
     onOpened: {
         selected = 0;

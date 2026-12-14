@@ -559,7 +559,7 @@ fn a_core_wider_than_its_tube_is_refused() {
 
 // Regression: #203.
 #[test]
-fn a_frame_blur_cut_off_under_the_scrim_and_shadow_is_refused() {
+fn a_frame_blur_cut_off_under_the_glasss_shadows_is_refused() {
     let found = violations(|t| set(t, &["opacity"], "frame_blur", 0.5));
 
     assert!(
@@ -569,8 +569,8 @@ fn a_frame_blur_cut_off_under_the_scrim_and_shadow_is_refused() {
 }
 
 #[test]
-fn a_frame_blur_cut_off_over_the_glass_is_refused() {
-    let found = violations(|t| set(t, &["opacity"], "frame_blur", 0.96));
+fn a_frame_blur_cut_off_over_the_glasss_floor_is_refused() {
+    let found = violations(|t| set(t, &["opacity"], "frame_blur", 0.75));
 
     assert!(
         matches!(found.as_slice(), [Violation::FrameBlurOffGlass { .. }]),
@@ -579,8 +579,8 @@ fn a_frame_blur_cut_off_over_the_glass_is_refused() {
 }
 
 #[test]
-fn a_darker_scrim_moves_the_frame_blur_cut_off_up_with_it() {
-    let found = violations(|t| set(t, &["opacity"], "scrim", 0.75));
+fn a_lower_glass_floor_moves_the_frame_blur_cut_off_down_with_it() {
+    let found = violations(|t| set(t, &["opacity"], "glass_floor", 0.69));
 
     assert!(
         matches!(found.as_slice(), [Violation::FrameBlurOffGlass { .. }]),

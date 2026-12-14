@@ -6,7 +6,7 @@ import KubaOS.Components as K
 // so, to catch a glide). Frame.qml loads it only when Quickshell runs with
 // KUBAOS_TOAST_PROBE=1; `c_notifications` (test/lib/e2e.sh) reads the lines.
 //
-//   toast probe: panel=X,Y,W,H ... stack=EDGE,CARDS,X,Y,W,H ...
+//   toast probe: panel=X,Y,W,H ... stack=NAME,CARDS,X,Y,W,H ...
 //
 // A panel is listed while any of it is on screen; CARDS counts the
 // notifications a stack shows now, each of a group's (0 while it or its cards
@@ -15,6 +15,7 @@ Timer {
     id: probe
 
     required property var panels
+    // The stacks by name: `corner`, and `below` an open panel.
     required property var stacks
     property string last: ""
 
@@ -27,8 +28,8 @@ Timer {
     running: true
     onTriggered: {
         const parts = probe.panels.filter(d => d.active).map(d => `panel=${rect(d)}`);
-        for (const s of probe.stacks)
-            parts.push(`stack=${s.edge},${s.drawn},${rect(s)}`);
+        for (const name in probe.stacks)
+            parts.push(`stack=${name},${probe.stacks[name].drawn},${rect(probe.stacks[name])}`);
         const line = parts.join(" ");
         if (line === probe.last)
             return;

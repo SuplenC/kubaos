@@ -4,30 +4,32 @@ KubaOS's desktop shell: my own, for Hyprland, written in QML on [Quickshell](htt
 
 ## Design
 
-Tokyo at night, in the structure of [Caelestia](https://github.com/caelestia-dots/shell). Every screen gets a frame: the bar along the top and a thin border on the other three edges, with rounded inner corners. Panels are not floating cards. They grow out of the frame's edges and meet it through concave fillets, so the frame and every open panel read as one surface with one soft shadow. The colors come from the wallpaper (matugen, `scheme-fidelity`), which keeps the photo's own neon hue in the accents: amber and cyan on the Shinjuku street, violet and gold at purple hour.
+Tokyo at night. Nothing is drawn round the screen: the bar lies along its top on the shell's glass, and every panel is a card of that glass floating under the bar item that opened it, which lights up along its lower edge while the card is open. The power menu and the OSD stand above the middle of the bottom edge. The colors come from the wallpaper (matugen, `scheme-fidelity`), which keeps the photo's own neon hue in the accents: amber and cyan on the Shinjuku street, violet and gold at purple hour.
 
-- **Look:** `docs/DESIGN.md`. The bar, the frame, the panels, the control center, the notifications, the popups, the Command menu, the lock screen, the OSD, the power menu and the polkit prompt are built from `KubaOS.Components` and its tokens alone (`import KubaOS.Components as K`); `just design-check` holds them to it.
+- **Look:** `docs/DESIGN.md`. The bar, the panels, the control center, the notifications, the popups, the Command menu, the lock screen, the OSD, the power menu and the polkit prompt are built from `KubaOS.Components` and its tokens alone (`import KubaOS.Components as K`); `just design-check` holds them to it.
 - **Type:** the type styles of `docs/DESIGN.md`: Geist for the interface, Geist Mono for numbers that tick (Geist's figures are proportional, so a ticking Geist number would jitter), M PLUS 1 for the few Japanese accents: the weekday kanji next to the bar clock, 曜日 in the control center, and 東京 on the lock screen. Icons are KubaOS Symbols, drawn outlines.
-- **Motion:** the duration and curve tokens. A panel arrives over `long` (500 ms) on emphasized decelerate and leaves over `medium` (300 ms) on emphasized accelerate. Opening a panel animates its depth, and the content rides on its leading edge, so it slides out from under the frame instead of fading in place. The workspace indicator stretches: its leading edge moves first and the trailing edge follows. While the bar doesn't know which workspace its screen shows (a screen just plugged in), the indicator fades out, and it fades in on its cell once that is known, over `short` like the cell's number. The workspace pill changes shape in a glide, never a jump: the group the screen shows ends in a faint `+`, the ghost slot where next creates a new workspace (a click does the same; none once the group has all ten). A new workspace fills it in place and a new ghost grows after it, a workspace that goes away shrinks out, and the cells, the gaps between groups, the pill's width and the window title beside it follow. The Command menu moves on the design tokens, one step quicker than a panel (docs/DESIGN.md, "Motion"): the window arrives over `short` and leaves over `micro`, a View slides in over `medium`, and the highlight glides between rows over `short`. What a keystroke changes shows at once, never animated, so typing never waits on a frame.
+- **Motion:** the duration and curve tokens. A panel arrives over `long` (500 ms) on emphasized decelerate and leaves over `medium` (300 ms) on emphasized accelerate. A panel fades in as it settles 8 px down into place, its content riding with it. The workspace indicator stretches: its leading edge moves first and the trailing edge follows. While the bar doesn't know which workspace its screen shows (a screen just plugged in), the indicator fades out, and it fades in on its cell once that is known, over `short` like the cell's number. The workspace pill changes shape in a glide, never a jump: the group the screen shows ends in a faint `+`, the ghost slot where next creates a new workspace (a click does the same; none once the group has all ten). A new workspace fills it in place and a new ghost grows after it, a workspace that goes away shrinks out, and the cells, the gaps between groups, the pill's width and the window title beside it follow. The Command menu moves on the design tokens, one step quicker than a panel (docs/DESIGN.md, "Motion"): the window arrives over `short` and leaves over `micro`, a View slides in over `medium`, and the highlight glides between rows over `short`. What a keystroke changes shows at once, never animated, so typing never waits on a frame.
 - **Placement:**
 
   | Panel | Position |
   |---|---|
   | Command menu (Kotodama) | Its own window on the focused screen, centred, with two fifths of the free height above it. Its width and rows follow the screen; on screens at least 1472 logical pixels wide it has a detail pane |
-  | Control center | Side sheet on the right |
-  | Notifications panel | Side sheet on the right, in the control center's place; one or the other |
-  | System monitor | Side sheet on the right, in the same place as the two above; one of the three |
-  | Power menu | Column on the right edge |
-  | Wallpaper picker | Rises from the bottom |
-  | OSD | Small bar rising from the bottom |
-  | Notification popups and the bell's peek | Top-right corner. While a panel reaching into that corner is open (control center, notifications panel, system monitor, power menu, or the clock popup or wallpaper picker on a narrow screen), they wait and come back when it closes; a critical one shows out of the right edge under the panel, or waits too if the panel reaches the bottom |
+  | Control center | Under the status pill, from the bar to the screen's foot |
+  | Notifications panel | Under the bell, the control center's twin: one takes the card over from the other |
+  | System monitor | Under its pill, a twin of the two above; one of the three |
+  | Counters | Under their pill |
+  | Power menu | Above the middle of the bottom edge |
+  | Wallpaper picker | Above the middle of the bottom edge, the bar away |
+  | OSD | Small card above the middle of the bottom edge |
+  | Notification popups and the bell's peek | Under the bar at the right, the peek under the bell. While a panel reaching into that corner is open (control center, notifications panel, system monitor, counters, or the clock popup or wallpaper picker on a narrow screen), they wait and come back when it closes; a critical one shows on a card under the panel, or waits too if the panel reaches the bottom |
   | Clock popup | Under the bar's clock |
 
 - **Density:** sized for Full HD at scale 1 (the laptop runs at 1.5, see `config/hypr/monitors.lua`): a 40 px bar (`size.bar`) of 32 px pills, 14 px body text.
-- **Panels over windows:** only the frame reserves space (the bar's 40 px and 8 px on the other edges, `Exclusions.qml`). Panels, notifications and the OSD reserve nothing: they float over the tiled windows, so nothing resizes or reflows when one opens. Modal panels dim the desktop behind them (`opacity.panel_scrim`, 20%; the power menu as a dialog does, `opacity.scrim`, 60%) so a window's text doesn't read as part of the panel; the wallpaper picker stays undimmed because the desktop is its preview. Screenshots: `docs/screenshots/v3/`.
-- **Glass:** the frame is drawn at 94% opacity (`opacity.frame`). Hyprland blurs what shows through the glass and nothing else: the `qs-frame` layer rule's `ignore_alpha` is `opacity.frame_blur` (0.85), above the scrim under the shadow, so neither is blurred.
+- **Panels over windows:** only the bar reserves space, its lower edge (`Exclusions.qml`). Panels, notifications and the OSD reserve nothing: they float over the tiled windows, so nothing resizes or reflows when one opens. No panel dims the desktop. Screenshots: `docs/screenshots/v3/`.
+- **The bar's layouts:** `barLayout` in the user layer's `settings.json`: `bar`, a band flush with the screen's edges; `floating`, one strip 4 px from them; `islands`, a strip for each group (`docs/design/components/bar.md`, "Layouts"). It slides up off the screen while the wallpaper picker is open and over a full-screen window, where the pointer on the top edge brings it back.
+- **Glass:** the bar and the cards are `K.Glass`. Hyprland blurs what shows through the glass and nothing else: the `qs-frame` layer rule's `ignore_alpha` is `opacity.frame_blur` (0.70), above the glass's shadows and under its floor.
 
-The design was studied from Caelestia's source and README: its frame and drawer structure, Material 3 roles and motion tokens. No code comes from it (Caelestia is GPL-3.0); everything here was written from scratch, and the panel shapes are built differently (an SVG path per panel, see `KubaOS.Components`' `sheetpath.js`).
+The design was studied from [Caelestia](https://github.com/caelestia-dots/shell)'s source and README: its structure, Material 3 roles and motion tokens. No code comes from it (Caelestia is GPL-3.0); everything here was written from scratch.
 
 Screenshots: `just shots` (see `docs/TESTING.md`).
 
@@ -106,8 +108,9 @@ components/             blocks composed from KubaOS.Components
   PowerSlider           the power stops on a K.Slider
   WallpaperView         a still, or a video looping over its poster (desktop, lock screen, picker)
 modules/
-  frame/                Frame (one layer per screen: bar, border, every panel, input mask),
-                        Exclusions (exclusive zones as four empty windows)
+  frame/                Frame (one layer per screen: the bar, every panel, input mask),
+                        Exclusions (the bar's exclusive zone, an empty window),
+                        TopEdge (the pointer's way to the bar over a full-screen window)
   bar/                  Bar, Workspaces, ActiveWindow, Clock, Tray, SysmonPill, Bell, CountersPill, Status,
                         RecordingIndicator, IdleIndicator
   menu/                 Menu: the Command menu on KotodamaSearch, built from KubaOS.Components (its
@@ -137,12 +140,10 @@ modules/
 
 ### How the frame works
 
-`modules/frame/Frame.qml` is one transparent full-screen layer (`qs-frame`, layer Top) per screen. Its input mask only covers the frame, the bar and the notification popups, so clicks elsewhere reach the windows. While a panel is open, the mask covers the whole screen, keyboard focus is exclusive, and a click outside closes the panel. The frame path (screen rectangle minus a rounded inner rectangle) and each panel's path (`K.Sheet`'s `path`) are drawn in one `Shape` inside one layer. That layer carries the opacity and a single `MultiEffect` shadow, so overlaps never double up and panel and frame merge. Panel contents sit above it at full opacity. The exclusive zones come from four empty 1x1 windows (`Exclusions.qml`, `qs-exclusion`), so the frame window never has to move. On a fullscreen workspace the frame retracts (`reveal` 1 -> 0) and comes back for an open panel, switching to the Overlay layer.
+`modules/frame/Frame.qml` is one transparent full-screen layer (`qs-frame`, layer Top) per screen. Its input mask only covers the bar's pieces of glass and the notification popups, so clicks elsewhere reach the windows. While a panel is open, the mask covers the whole screen, keyboard focus is exclusive, and a click outside closes the panel. Everything in it lies on one `K.Desk`: the cards' glass at the back, the bar over it, the edge lights on the bar, then what the cards hold. The bar's exclusive zone comes from an empty window (`Exclusions.qml`, `qs-exclusion`), so the frame window never has to move, and no window does when the bar slides away (`reveal` 1 -> 0). On a full-screen workspace the bar is away; it comes back for an open panel, or when the pointer touches the top edge (`TopEdge.qml`, `qs-edge`), the layer switching to Overlay until it has gone again.
 
 ### Performance
 
-- Paths are rebuilt only while a panel moves, and are short strings.
-- The shadow layer re-renders only while something in it changes.
 - Images decode at their displayed size in device pixels: `sourceSize` × `devicePixelRatio`, and half resolution for the blurred lock background.
 - Nothing runs per-frame JavaScript.
 
@@ -175,9 +176,9 @@ The values come from the design tokens (`design/tokens.toml`, `docs/DESIGN.md`) 
 
 ## Adding a module
 
-1. Create `modules/<name>/<Name>.qml`. For a bar item, start from `K.Pill`. For a panel, start from `K.Sheet { edge: "top" | "bottom" | "left" | "right" }`. Set `contentWidth`/`contentHeight` from your content's implicit size; `align`, `flushStart`/`flushEnd` place it along the edge. Use only `KubaOS.Components` and its `Tokens` for sizes, colours and motion (`docs/DESIGN.md`).
+1. Create `modules/<name>/<Name>.qml`. For a bar item, start from `K.Pill`. For a panel, start from `K.Sheet`, given the screen's `desk` and the bar item it opens under (`under`), or `edge: "bottom"` for the middle of the bottom edge. Set `contentWidth`/`contentHeight` from your content's implicit size. Use only `KubaOS.Components` and its `Tokens` for sizes, colours and motion (`docs/DESIGN.md`).
 2. Put data and side effects in a singleton under `services/` (`pragma Singleton` + `Singleton {}`), so UI files only bind to it.
-3. Add it to `modules/frame/Frame.qml`, with `frame: geo` and `shown: root.panel === "<name>"`, and add a `PanelPath { drawer: <id> }` to the background `Shape`. Or add it to `Bar.qml`.
+3. Add it to `modules/frame/Frame.qml`, with `desk: desk` and `shown: root.panel === "<name>"`, and to its `panels`. Or add it to `Bar.qml`.
 4. If Hyprland should open it, add an `IpcHandler` to `IpcHandlers.qml` that calls `Panels.toggle("<name>")`, and add the row to `docs/CONTRACTS.md`.
 
 ## PAM and polkit

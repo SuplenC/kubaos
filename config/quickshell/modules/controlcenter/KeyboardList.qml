@@ -25,6 +25,7 @@ Item {
     // scroll reaches into.
     property alias roomAbove: pane.roomAbove
     property alias roomBelow: pane.roomBelow
+    property alias endsCard: pane.endsCard
 
     // "us", "us(intl)": the layouts as `kubaos keyboard show` spells them.
     property var layouts: []

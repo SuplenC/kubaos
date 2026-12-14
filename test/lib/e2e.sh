@@ -1432,13 +1432,14 @@ toast_overlaps() {
 # (config/quickshell/modules/notifications/ToastProbe.qml), which logs the
 # stacks' and panels' rectangles as they change. A toast on screen when the
 # system monitor opens leaves the corner, one sent while it is open waits, and
-# so does a critical one, as the panel reaches the bottom edge; under the power
-# menu, which leaves room below it, the critical one shows. Closing it brings
+# so does a critical one, as the panel reaches the bottom edge; under the clock,
+# which reaches the corner on a screen this narrow and leaves room below it, the
+# critical one shows. Closing it brings
 # all three back to the corner. At no logged frame, the glides included, does a
 # stack drawing cards meet an open panel.
 c_notifications() {
   local out bad=0 i frames
-  session_start sway 1920x1080 1
+  session_start sway 1024x1080 1
   if ! qs_start KUBAOS_TOAST_PROBE=1; then
     echo "FAIL Quickshell didn't load its config:"
     tail -30 "$QS_LOG"
@@ -1449,7 +1450,7 @@ c_notifications() {
 
   TOAST_MARK=$(($(wc -l <"$QS_LOG") + 1))
   in_session "notify-send -t 60000 Earlier 'On screen before the panel opens'" >/dev/null 2>&1
-  toast_wait "a toast shows in the corner" 'stack=top,1,' || bad=1
+  toast_wait "a toast shows in the corner" 'stack=corner,1,' || bad=1
 
   TOAST_MARK=$(($(wc -l <"$QS_LOG") + 1))
   in_session 'qs ipc call sysmon toggle' >/dev/null 2>&1
@@ -1460,7 +1461,7 @@ c_notifications() {
   done
   sleep 1
   out="$(tail -n +"$TOAST_MARK" "$QS_LOG" | grep -o 'toast probe: panel=.*' | head -1)"
-  if [[ $out == *' stack=top,0,'* ]]; then
+  if [[ $out == *' stack=corner,0,'* ]]; then
     echo "ok   the system monitor opening sends it away at once"
   else
     echo "FAIL the toast was still drawn in the panel's first frame: $out"
@@ -1470,17 +1471,17 @@ c_notifications() {
   in_session "notify-send -t 60000 Held 'Sent while the panel is open'" >/dev/null 2>&1
   sleep 1.5
   out="$(grep -o 'toast probe: .*' "$QS_LOG" | tail -1)"
-  if [[ $out == *panel=*' stack=top,0,'*' stack=right,0,'* ]]; then
+  if [[ $out == *panel=*' stack=corner,0,'*' stack=below,0,'* ]]; then
     echo "ok   one sent while the panel is open waits"
   else
     echo "FAIL a toast showed with the panel open: $out"
     bad=1
   fi
 
-  in_session "notify-send -u critical Critical 'Shows under the power menu'" >/dev/null 2>&1
+  in_session "notify-send -u critical Critical 'Shows under the clock'" >/dev/null 2>&1
   sleep 1.5
   out="$(grep -o 'toast probe: .*' "$QS_LOG" | tail -1)"
-  if [[ $out == *panel=*' stack=top,0,'*' stack=right,0,'* ]]; then
+  if [[ $out == *panel=*' stack=corner,0,'*' stack=below,0,'* ]]; then
     echo "ok   a critical one waits too, with no room under the full-height panel"
   else
     echo "FAIL a critical toast showed with the full-height panel open: $out"
@@ -1488,12 +1489,12 @@ c_notifications() {
   fi
 
   TOAST_MARK=$(($(wc -l <"$QS_LOG") + 1))
-  in_session 'qs ipc call powermenu toggle' >/dev/null 2>&1
-  toast_wait "the critical one shows under the power menu" 'panel=.* stack=top,0,.* stack=right,1,' || bad=1
+  in_session 'qs ipc call clock toggle' >/dev/null 2>&1
+  toast_wait "the critical one shows under the clock" 'panel=.* stack=corner,0,.* stack=below,1,' || bad=1
 
   TOAST_MARK=$(($(wc -l <"$QS_LOG") + 1))
-  in_session 'qs ipc call powermenu toggle' >/dev/null 2>&1
-  toast_wait "closing the power menu brings all three back to the corner" 'stack=top,3,.* stack=right,0,' || bad=1
+  in_session 'qs ipc call clock toggle' >/dev/null 2>&1
+  toast_wait "closing the clock brings all three back to the corner" 'stack=corner,3,.* stack=below,0,' || bad=1
 
   # The notifications panel: the three are unread until it has shown them, and it covers the
   # corner as the other panels do.
@@ -1506,7 +1507,7 @@ c_notifications() {
   fi
   TOAST_MARK=$(($(wc -l <"$QS_LOG") + 1))
   in_session 'qs ipc call notifications toggle' >/dev/null 2>&1
-  toast_wait "the notifications panel sends the toasts away" 'panel=.* stack=top,0,' || bad=1
+  toast_wait "the notifications panel sends the toasts away" 'panel=.* stack=corner,0,' || bad=1
   in_session 'qs ipc call notifications toggle' >/dev/null 2>&1
   sleep 1
   out="$(in_session 'qs ipc call notifications status' 2>&1 || true)"
@@ -1529,7 +1530,7 @@ c_notifications() {
   local dnd_file
   dnd_file="$(in_session 'cat "$XDG_RUNTIME_DIR/kubaos-dnd.json"' 2>&1 || true)"
   if [[ $out == *'"count":1'*'"dnd":true'*'"reason":"manual"'* ]] && [[ $dnd_file == *'"on":true'* ]] \
-    && ! tail -n +"$TOAST_MARK" "$QS_LOG" | grep -q 'stack=top,[1-9]'; then
+    && ! tail -n +"$TOAST_MARK" "$QS_LOG" | grep -q 'stack=corner,[1-9]'; then
     echo "ok   Do not disturb holds the popup back, keeps the notification and writes its state"
   else
     echo "FAIL Do not disturb: $out, state file $dnd_file"
@@ -1537,7 +1538,7 @@ c_notifications() {
   fi
   TOAST_MARK=$(($(wc -l <"$QS_LOG") + 1))
   in_session "notify-send -u critical Urgent 'Breaks through Do not disturb'" >/dev/null 2>&1
-  toast_wait "a critical one pops up through Do not disturb" 'stack=top,1,' || bad=1
+  toast_wait "a critical one pops up through Do not disturb" 'stack=corner,1,' || bad=1
   in_session 'qs ipc call notifications dnd off' >/dev/null 2>&1
   sleep 0.5
   dnd_file="$(in_session 'cat "$XDG_RUNTIME_DIR/kubaos-dnd.json"' 2>&1 || true)"

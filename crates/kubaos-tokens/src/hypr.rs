@@ -1,5 +1,6 @@
 //! The tokens Hyprland draws with, `config/hypr/tokens.lua`: the durations and curves its
-//! animations take, the near focus glow its active window's shadow draws, and the opacities.
+//! animations take, the gap its windows keep and the corner they round to, the near focus glow its
+//! active window's shadow draws, and the opacities.
 //!
 //! # Owns
 //!
@@ -53,6 +54,19 @@ impl Target for HyprTokens {
         for (name, easing) in &tokens.easing {
             let _ = writeln!(out, "    {name} = {{ {} }},", floats(&easing.curve));
         }
+        out.push_str(
+            "  },\n\
+             \x20 -- Lengths in logical pixels: what the windows keep from the bar, the screen's edges\n\
+             \x20 -- and each other, and the corner every surface on the desktop has.\n\
+             \x20 size = {\n",
+        );
+        let gap = tokens
+            .size
+            .get("gap")
+            .ok_or_else(|| io::Error::other("size.gap isn't in the tokens"))?;
+        let _ = writeln!(out, "    gap = {gap},");
+        out.push_str("  },\n  radius = {\n");
+        let _ = writeln!(out, "    surface = {},", tokens.radius.surface);
         out.push_str(
             "  },\n\
              \x20 -- The near focus glow, fading from its opacity at the tube to nothing at its reach\n\

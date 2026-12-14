@@ -2,10 +2,11 @@ import QtQuick
 import Quickshell
 import KubaOS.Components as K
 import qs.services
+import qs.settings
 import qs.modules.frame
 
-// The shell's frame for one screen over the wallpaper, as Frame.qml draws it (bar, border,
-// shadow, scrim), with one panel open.
+// One screen's desktop over the wallpaper, as Frame.qml draws it (the bar and the cards), with one
+// panel open.
 //
 //   qml FrameShot.qml -- MODE OUT PANEL [STATE]
 //
@@ -63,7 +64,13 @@ import qs.modules.frame
 //             first), history-empty (a counter never changed)
 //   bar: traymenu (the network item's menu open), dnd (the bell crossed out), nobell (no
 //        notification, so no bell), dnd-empty (no notification, the bell crossed out all the same),
-//        preview (the home a live preview of a branch)
+//        preview (the home a live preview of a branch), floating and islands (the other layouts),
+//        maximised, maximised-floating and maximised-islands (a window the size Hyprland gives a
+//        maximised one, under each layout), fullscreen (a window over the whole screen, the bar
+//        away), fullscreen-peek and fullscreen-islands (the bar back over it, as the pointer on the
+//        top edge brings it)
+//   twins: the control center taking the card over from the system monitor, held part-way: leaving
+//          (the old content on its way out), arriving (the new one on its way in)
 QtObject {
     id: driver
 
@@ -89,6 +96,24 @@ QtObject {
             source: "file://@WALLPAPERS@/shinjuku/kubaos-neon-sign.jpg"
             fillMode: Image.PreserveAspectCrop
             sourceSize.width: driver.screen.width * 2
+        }
+    }
+
+    // A window, which the stand-in compositor doesn't have: where Hyprland puts a maximised one, or
+    // over the whole screen.
+    property Component filler: Component {
+        Rectangle {
+            readonly property bool whole: Hypr.fullscreen
+            readonly property int gap: whole ? 0 : K.Tokens.size.gap
+            readonly property int foot: whole ? 0 : Settings.barLayout === "bar" ? K.Tokens.size.bar : K.Tokens.size.gap + K.Tokens.size.bar_strip
+
+            z: -1
+            x: gap
+            y: foot + gap
+            width: driver.screen.width - gap * 2
+            height: driver.screen.height - y - gap
+            radius: whole ? 0 : K.Tokens.radius.surface
+            color: K.Tokens.color.surface
         }
     }
 
@@ -161,6 +186,14 @@ QtObject {
             Notifs.showPopups();
             if (driver.state !== "")
                 popupsPose.start();
+        } else if (driver.panel === "twins") {
+            Panels.current = "sysmon";
+            twinsPose.start();
+        } else if (driver.panel === "bar" && ["fullscreen-peek", "fullscreen-islands"].includes(driver.state)) {
+            if (typeof driver.window.peek === "function") {
+                driver.window.peek();
+                keepPeek.start();
+            }
         } else if (driver.panel !== "bar") {
             Panels.current = driver.panel;
         }
@@ -194,7 +227,7 @@ QtObject {
                 console.warn("shot: no tray found");
         }
         // A panel shot as it closes starts its wait once it has been told to close.
-        if (!driver.state.endsWith("-closed"))
+        if (!driver.state.endsWith("-closed") && driver.panel !== "twins")
             driver.capture.start();
     }
 
@@ -395,6 +428,37 @@ QtObject {
             }
             scroll.contentY = scroll.travel;
             scroll.travelChanged.connect(() => scroll.contentY = scroll.travel);
+        }
+    }
+
+    // The bar goes when no pointer is on it, and a stand-in has none.
+    property Timer keepPeek: Timer {
+        interval: K.Tokens.duration.micro
+        repeat: true
+        onTriggered: driver.window.peek()
+    }
+
+    // The control center asked for once the system monitor is open, and the swap held where it is
+    // some way in: the sheets stopped, then put at that moment.
+    property Timer twinsPose: Timer {
+        interval: 900
+        onTriggered: {
+            const root = driver.window.contentItem;
+            const old = driver.find(root, it => it.s !== undefined && it.edge !== undefined);
+            const next = driver.find(root, it => it.tab !== undefined && it.keyboardTab !== undefined);
+            Panels.current = "controlcenter";
+            if (typeof next.still === "function") {
+                const arriving = driver.state === "arriving";
+                next.still();
+                old.still();
+                next.moved = arriving ? 0.85 : 0.5;
+                next.led = arriving ? 0.97 : 0.7;
+                next.presence = arriving ? 0.6 : 0;
+                next.shift = (arriving ? 0.2 : 1) * next.travel;
+                old.presence = arriving ? 0 : 0.4;
+                old.shift = (arriving ? -1 : -0.6) * old.travel;
+            }
+            driver.capture.start();
         }
     }
 
@@ -744,6 +808,10 @@ QtObject {
             Preview.since = new Date(2026, 9, 27, 20, 15).getTime();
             Preview.active = true;
         }
+        const layout = driver.panel === "bar" ? driver.state.split("-").pop() : "";
+        if (["floating", "islands"].includes(layout))
+            Settings.barLayout = layout;
+        Hypr.fullscreen = driver.panel === "bar" && driver.state.startsWith("fullscreen");
         driver.frame = driver.frameComponent.createObject(null);
         driver.window = driver.windowOf(driver.frame);
         if (!driver.window) {
@@ -752,6 +820,8 @@ QtObject {
             return;
         }
         driver.wallpaper.createObject(driver.window.contentItem);
+        if (driver.panel === "bar" && /^(maximised|fullscreen)/.test(driver.state))
+            driver.filler.createObject(driver.window.contentItem);
         driver.capture.window = driver.window;
         driver.open.start();
     }

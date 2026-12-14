@@ -65,6 +65,11 @@ Singleton {
     // user layer's `alwaysShowBell` wins; the Command menu's "Always show the bell" Item writes it.
     readonly property bool alwaysShowBell: typeof user.alwaysShowBell === "boolean" ? user.alwaysShowBell : false
 
+    // How the bar lies along the screen's top: "bar", a band flush with its edges; "floating",
+    // one strip `size.gap` from them; or "islands", a strip per group. The user layer's
+    // `barLayout` wins; the Command menu's "Bar layout" Item writes it.
+    readonly property string barLayout: ["bar", "floating", "islands"].includes(user.barLayout) ? user.barLayout : "bar"
+
     // Popup lifetime when the sender does not set one, in milliseconds.
     readonly property int notificationTimeout: 6000
 

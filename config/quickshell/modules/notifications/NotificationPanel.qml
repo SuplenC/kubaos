@@ -4,7 +4,7 @@ import KubaOS.Components as K
 import qs.services
 import "feed.js" as Feed
 
-// The notifications panel, out of the frame's right edge from the bar to the bottom edge, as the
+// The notifications panel, a card under the bell from the bar to the screen's foot, as the
 // control center is, and never beside it (`Panels` opens one panel at a time). A header with the
 // title, a line saying how many are new or why they are silenced, and two quiet buttons: Do not
 // disturb (filled with the accent while on, its hint saying why) and Clear all. Under it the
@@ -106,10 +106,8 @@ K.Sheet {
         return 0;
     }
 
-    edge: "right"
-    flushStart: true
-    flushEnd: true
     contentWidth: K.Tokens.size.panel
+    contentHeight: root.room
     onOpened: {
         list.jump(0);
         list.forceActiveFocus();
@@ -221,7 +219,7 @@ K.Sheet {
         x: root.padding - list.reach
         y: head.height
         width: root.contentWidth - (root.padding - list.reach) * 2
-        height: Math.max(0, root.height - y)
+        height: Math.max(0, root.contentHeight - y)
         z: list.lifted ? 1 : 0
         visible: root.rows.length > 0
         topMargin: K.Tokens.space.s16
@@ -366,7 +364,7 @@ K.Sheet {
     // Nothing at all: one quiet line in the middle of the list's room.
     K.Text {
         x: K.Look.centre(root.contentWidth - width, root.dpr)
-        y: head.height + K.Look.snap((root.height - head.height - height) / 2, root.dpr)
+        y: head.height + K.Look.snap((root.contentHeight - head.height - height) / 2, root.dpr)
         visible: root.rows.length === 0
         text: "Nothing new."
         style: K.Tokens.type.body
@@ -385,7 +383,7 @@ K.Sheet {
         id: keys
 
         x: root.contentWidth - root.padding - width
-        y: root.height - root.padding - height
+        y: root.contentHeight - root.padding - height
         icon: "keyboard"
         label: "Keys"
         kind: "Tonal"

@@ -10,7 +10,6 @@ singleton Advances 1.0 Advances.qml
 singleton Ink 1.0 Ink.qml
 singleton Drawings 1.0 Drawings.qml
 singleton Breath 1.0 Breath.qml
-SheetPath 1.0 sheetpath.js
 Text 1.0 Text.qml
 CentredText 1.0 CentredText.qml
 Markup 1.0 Markup.qml
@@ -110,6 +109,8 @@ Tile 1.0 Tile.qml
 Meter 1.0 Meter.qml
 Sparkline 1.0 Sparkline.qml
 Sheet 1.0 Sheet.qml
+Desk 1.0 Desk.qml
+EdgeLight 1.0 EdgeLight.qml
 Calendar 1.0 Calendar.qml
 CalendarDay 1.0 CalendarDay.qml
 CalendarMonth 1.0 CalendarMonth.qml

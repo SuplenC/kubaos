@@ -4,7 +4,7 @@ import KubaOS.Components as K
 import qs.services
 import "counters.js" as Logic
 
-// The counters' sheet, growing down from the bar's corner as the bell's peek does: a row per
+// The counters' card, under their pill as the bell's peek is under the bell: a row per
 // counter, flush on the sheet (`CounterRow.qml`), then under a divider New counter, which asks for
 // a name. A row's name or value is changed in a prompt under it, its menu (`CounterMenu.qml`)
 // resets it, sets its auto reset, shows its history in the sheet's place (`HistoryPage.qml`) or
@@ -107,8 +107,6 @@ K.Sheet {
         menu.show(row.counter, row.mapToItem(null, row.width / 2, row.height));
     }
 
-    edge: "top"
-    flushEnd: true
     contentWidth: K.Tokens.size.panel
     contentHeight: (root.page === "history" ? history.implicitHeight : listPage.implicitHeight) + root.padding * 2
     onOpened: {

@@ -8,13 +8,15 @@
 //!
 //! - Where the section goes on the page: [`super::SECTIONS`]. The components: `kubaos-ui`.
 
+use iced::Background;
+use iced::Border;
 use iced::Element;
 use iced::Length;
-use iced::border;
 use iced::widget;
 use iced::widget::container;
 use kubaos_ui::Look;
 use kubaos_ui::component::sheet;
+use kubaos_ui::layout::Extent;
 use kubaos_ui::layout::Inset;
 use kubaos_ui::layout::stack;
 use kubaos_ui::look::radius;
@@ -22,6 +24,7 @@ use kubaos_ui::snap::centre_x;
 use kubaos_ui::text::text;
 use kubaos_ui::tokens::Opacity;
 use kubaos_ui::tokens::Radius;
+use kubaos_ui::tokens::Size;
 use kubaos_ui::tokens::Space;
 use kubaos_ui::tokens::Type;
 
@@ -31,44 +34,32 @@ use crate::specimen::Message;
 pub const SECTION: Section = Section {
     title: "Sheets",
     lede: Some(
-        "A panel growing out of the frame's edge, one surface with it: concave fillets where it meets the edge, the surface radius at its far corners.",
+        "A card floating on the desktop under the bar item that opened it: the shell's glass, the surface radius at every corner, and the item's light echoed along its top edge.",
     ),
     view,
 };
 
 fn view<'a>(look: &Look) -> Element<'a, Message> {
     let c = look.colors;
-    let frame = sheet::surface(look);
-    let corner = radius(Radius::Surface);
-    // The frame's top edge, which the sheet hangs from.
-    let edge = widget::container(widget::Space::new())
-        .width(Length::Fill)
-        .height(f32::from(Space::S8.px()))
-        .style(move |_theme| container::Style {
-            background: Some(iced::Background::Color(frame)),
-            border: iced::Border {
-                radius: border::Radius::default().top(corner),
-                ..iced::Border::default()
-            },
-            ..container::Style::default()
-        });
     let body = stack(look, Space::S4)
-        .padding(Inset::all(Space::S16))
+        .width(Extent::Fill)
         .push(text("Control center", Type::Subheading, c.on_surface))
-        .push(text(
-            "It grows out of the frame's edge.",
-            Type::Small,
-            c.on_surface_variant,
-        ));
+        .push(text("It floats under its item.", Type::Small, c.on_surface_variant));
+    let width = f32::from(Size::Panel.px());
+    let content = widget::container(body)
+        .padding(Inset::all(Space::S16).padding())
+        .width(width);
+    // The light of an item a regular control wide in the card's middle, `size.gap` either side.
+    let reach = f32::from(Size::ControlMd.px()) / 2.0 + f32::from(Size::Gap.px());
+    let card = sheet::sheet(look, content).lit(width / 2.0 - reach..width / 2.0 + reach);
     let backdrop = kubaos_ui::color::alpha(c.surface_container_highest, Opacity::Well.value());
-    let hanging = widget::container(centre_x(look.scale, sheet::sheet(look, body)))
-        .padding(Inset::NONE.top(Space::S8).bottom(Space::S32).padding());
-    // The hanging sheet first: a stack is as large as its first layer.
-    widget::container(widget::Stack::with_children([hanging.into(), edge.into()]))
+    let corner = radius(Radius::Surface);
+    widget::container(centre_x(look.scale, card))
         .width(Length::Fill)
+        .padding(Inset::NONE.top(Space::S4).bottom(Space::S48).padding())
         .style(move |_theme| container::Style {
-            background: Some(iced::Background::Color(backdrop)),
-            border: iced::Border::default().rounded(corner),
+            background: Some(Background::Color(backdrop)),
+            border: Border::default().rounded(corner),
             ..container::Style::default()
         })
         .into()
