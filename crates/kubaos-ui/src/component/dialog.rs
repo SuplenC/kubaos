@@ -39,7 +39,6 @@ use iced::Element;
 use iced::Event;
 use iced::Gradient;
 use iced::Length;
-use iced::Pixels;
 use iced::Point;
 use iced::Radians;
 use iced::Rectangle;
@@ -89,8 +88,7 @@ use crate::probe::Fixed;
 use crate::probe::Role;
 use crate::probe::Tag;
 use crate::scale::Scale;
-use crate::text::font;
-use crate::text::line_height;
+use crate::text::wrapped::filling;
 use crate::tokens;
 use crate::tokens::Aspect;
 use crate::tokens::Duration;
@@ -706,17 +704,6 @@ fn head<'a, M: 'a>(look: &Look, caller: &Caller, said: Said, icon: Option<Icon>)
         .push(crate::text::text(said.who, Type::Heading, c.on_surface))
         .push(crate::text::text(second, Type::Body, c.on_surface_variant));
     row(look, Space::S12).push(slot).push(lines).into()
-}
-
-/// `content` in `style`, wrapping across all the room it is given.
-fn filling<'a, M: 'a>(content: String, style: Type, colour: Color) -> Element<'a, M> {
-    let shaped = widget::text(content)
-        .font(font(style))
-        .size(Pixels(f32::from(style.size())))
-        .line_height(line_height(style))
-        .color(colour)
-        .width(Length::Fill);
-    probe::probe(Tag::Text, shaped)
 }
 
 /// The body: the caller's words in `style`, their line breaks kept, across the dialog.

@@ -100,8 +100,19 @@ pub fn default_font() -> Font {
     font(Type::Body)
 }
 
-/// `content` in `style`, coloured `color`, on the style's line height.
+/// Whether iced would end a line of `content` where the mockups' browser and `KubaOS.Components`
+/// don't: it breaks after the slashes of a path.
+fn breaks_astray(content: &str) -> bool {
+    content.contains('/')
+}
+
+/// `content` in `style`, coloured `color`, on the style's line height, its lines breaking between
+/// words and never inside a path.
 pub fn text<'a, M: 'a>(content: impl IntoFragment<'a>, style: Type, color: Color) -> Element<'a, M> {
+    let content = content.into_fragment();
+    if breaks_astray(&content) {
+        return wrapped::natural(content, style, Some(color));
+    }
     let shaped = widget::text(content)
         .font(font(style))
         .size(f32::from(style.size()))
@@ -136,6 +147,10 @@ pub fn line_height(style: Type) -> LineHeight {
 /// `content` in `style` on the style's line height, in the label colour its control draws its
 /// content with ([`crate::control`]), so it fades with the control as it lights.
 pub fn inked<'a, M: 'a>(content: impl IntoFragment<'a>, style: Type) -> Element<'a, M> {
+    let content = content.into_fragment();
+    if breaks_astray(&content) {
+        return wrapped::natural(content, style, None);
+    }
     let shaped = widget::text(content)
         .font(font(style))
         .size(f32::from(style.size()))

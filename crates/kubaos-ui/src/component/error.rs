@@ -55,7 +55,7 @@ pub fn error_block<'a, M: 'a>(
         .push(
             stack(look, Space::S4)
                 .width(Extent::Fill)
-                .push(filling(look, message, style, c.on_surface))
+                .push(filling(message, style, c.on_surface))
                 .push(text(hint, Type::Body, c.on_surface_variant)),
         );
     let fill = color::alpha(c.error_container, Opacity::ErrorFill.value());

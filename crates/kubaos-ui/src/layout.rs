@@ -730,7 +730,7 @@ impl<'a, M: 'a> From<Header<'a, M>> for Element<'a, M> {
             Some(button) => row(&look, Space::S16)
                 .center()
                 .width(Extent::Fill)
-                .push(filling(&look, title, Type::Title, c.on_surface))
+                .push(filling(title, Type::Title, c.on_surface))
                 .push(button)
                 .into(),
             None => text(title, Type::Title, c.on_surface),
