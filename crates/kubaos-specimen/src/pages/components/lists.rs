@@ -143,9 +143,9 @@ fn files() -> Row {
         .keys("Enter")
 }
 
-fn stutter() -> Row {
-    result("Focus stutter: off", Icon::Bolt)
-        .matched(std::iter::once(0..1))
+fn flicker() -> Row {
+    result("Neon flicker: off", Icon::Bolt)
+        .matched(std::iter::once(5..6))
         .keys("Enter")
 }
 
@@ -286,7 +286,7 @@ fn kinds(look: &Look) -> Vec<Element<'static, Message>> {
                     .detail("sda"),
             ],
         ),
-        well(look, [firefox().selected(true), files(), stutter()]),
+        well(look, [firefox().selected(true), files(), flicker()]),
         holding(
             look,
             [0.6, 0.45, 0.75]
@@ -356,7 +356,7 @@ fn few(look: &Look) -> Vec<Element<'static, Message>> {
     let [title, subtitle] = LONG;
     let mut wells = vec![
         well(look, [kissa().checked(false)]),
-        well(look, [stutter()]),
+        well(look, [flicker()]),
         well(look, [kissa().checked(false), station()]),
         well(look, [firefox(), files()]),
         well(look, [hoshi()]),

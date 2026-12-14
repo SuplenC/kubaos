@@ -713,14 +713,14 @@ icon = "view-refresh"
 keywords = ["shell", "bar", "reload"]
 run = ["dot-session", "restart-shell"]
 
-# "Focus stutter: on/off" is the Extension's own Item (crates/kotodama-kubaos,
+# "Neon flicker: on/off" is the Extension's own Item (crates/kotodama-kubaos,
 # shell.rs): Enter turns the neon's flicker through a power change off or back
 # on (a control's focus and the active window's border always fade), and Ctrl+K
-# picks on or off. It
-# writes `focusStutter` in ~/.config/kubaos/desktop/quickshell/settings.json,
-# keeping your comments; the shell reads it again at once. "Always show the bell:
-# on/off" is one too, the same way: it writes `alwaysShowBell`, and the bar's
-# bell shows all the time, or only while there's a notification.
+# picks on or off. It writes `neonFlicker` in
+# ~/.config/kubaos/desktop/quickshell/settings.json, keeping your comments; the
+# shell reads it again at once. "Always show the bell: on/off" is one too, the
+# same way: it writes `alwaysShowBell`, and the bar's bell shows all the time,
+# or only while there's a notification.
 # "Bar layout" is the third, with three values: Enter goes to the next layout,
 # and Ctrl+K picks Bar, Floating or Islands. It writes `barLayout`.
 

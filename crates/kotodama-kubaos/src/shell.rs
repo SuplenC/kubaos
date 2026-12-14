@@ -1,4 +1,4 @@
-//! The shell's settings the Command menu changes: the focus stutter, "Always show the bell" and the
+//! The shell's settings the Command menu changes: the neon flicker, "Always show the bell" and the
 //! bar's layout, keys of the user layer's `desktop/quickshell/settings.json`. The Extension writes
 //! the file itself, keeping the user's comments and other keys, so the Items work with the shell
 //! down; the shell reads the file again as soon as it changes
@@ -6,12 +6,12 @@
 //!
 //! # Owns
 //!
-//! - The "Focus stutter", "Always show the bell" and "Bar layout" Items and their Actions.
+//! - The "Neon flicker", "Always show the bell" and "Bar layout" Items and their Actions.
 //! - Reading and setting one key of the file, in place.
 //!
 //! # Not here
 //!
-//! - What the stutter does: the power change's flicker in `KubaOS.Components`' `Motion` and
+//! - What the flicker does: the power change's stutter in `KubaOS.Components`' `Motion` and
 //!   `kubaos-ui`'s `motion`. The bell and the layouts: `config/quickshell/modules/bar`.
 
 use std::fs;
@@ -30,18 +30,18 @@ use crate::toggles::Ran;
 
 /// The Item kind of every shell setting.
 pub const KIND: &str = "kubaos.shell-setting";
-/// The focus stutter's Item.
-pub const STUTTER: &str = "focus-stutter";
-/// The focus stutter's key in the file.
-pub const STUTTER_KEY: &str = "focusStutter";
+/// The neon flicker's Item.
+pub const FLICKER: &str = "neon-flicker";
+/// The neon flicker's key in the file.
+pub const FLICKER_KEY: &str = "neonFlicker";
 
 /// The primary Action: on if off, off if on.
 pub const TOGGLE: &str = "toggle";
 pub const ON: &str = "on";
 pub const OFF: &str = "off";
 
-/// The stutter when the file doesn't set it: on, as `Settings.qml` has it.
-const DEFAULT_STUTTER: bool = true;
+/// The flicker when the file doesn't set it: on, as `Settings.qml` has it.
+const DEFAULT_FLICKER: bool = true;
 
 /// "Always show the bell"'s Item.
 pub const BELL: &str = "always-show-bell";
@@ -147,16 +147,16 @@ struct Setting {
 
 const SETTINGS: [Setting; 3] = [
     Setting {
-        id: STUTTER,
-        key: STUTTER_KEY,
+        id: FLICKER,
+        key: FLICKER_KEY,
         values: Values::Switch {
-            default: DEFAULT_STUTTER,
+            default: DEFAULT_FLICKER,
         },
-        title: "Focus stutter: on/off",
+        title: "Neon flicker: on/off",
         subtitle: "The lights flicker on and off like a neon sign as the power changes, or simply fade",
         icon: "preferences-desktop-accessibility",
-        keywords: &["focus ring", "neon", "flicker", "flash", "animation", "motion", "glow"],
-        primary: "Turn the focus stutter on or off",
+        keywords: &["stutter", "flash", "lights", "animation", "motion", "glow"],
+        primary: "Turn the neon flicker on or off",
     },
     Setting {
         id: BELL,
@@ -242,9 +242,9 @@ fn write(file: &Path, text: &str) -> Result<(), SettingsError> {
     fs::write(file, text).map_err(SettingsError::Write)
 }
 
-/// The focus stutter as `text` sets it, or `None` where it doesn't, or doesn't read.
-pub fn stutter(text: &str) -> Option<bool> {
-    value(text, STUTTER_KEY)
+/// The neon flicker as `text` sets it, or `None` where it doesn't, or doesn't read.
+pub fn flicker(text: &str) -> Option<bool> {
+    value(text, FLICKER_KEY)
 }
 
 /// The boolean `key` as `text` sets it, or `None` where it doesn't, or doesn't read.

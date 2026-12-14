@@ -13,7 +13,7 @@
 //! - The states the registry's actions are shown in, read from their files: `states`.
 //! - The idle settings' Items and their choice lists, and the typed Keep awakes.
 //! - The counters' Items, their Auto reset lists and their History.
-//! - The shell's settings the menu changes: the focus stutter, always showing the bell.
+//! - The shell's settings the menu changes: the neon flicker, always showing the bell.
 //! - The Selected text's settings the menu changes: on or off, and how long a highlight is offered.
 //! - "Show in Files", the Reading of highlighted text that names a file.
 //! - "Power: what this stop does", the power stop's layers read live.

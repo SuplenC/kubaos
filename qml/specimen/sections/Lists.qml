@@ -59,8 +59,8 @@ K.Section {
         matched: [root.run(0, 1), root.run(2, 3)],
         keys: ["Enter"]
     })
-    readonly property var stutter: root.result("Focus stutter: off", "bolt", {
-        matched: [root.run(0, 1)],
+    readonly property var flicker: root.result("Neon flicker: off", "bolt", {
+        matched: [root.run(5, 6)],
         keys: ["Enter"]
     })
     readonly property var shutDown: ({
@@ -228,7 +228,7 @@ K.Section {
                 }
             ]], [[root.and(root.firefox, {
                     selected: true
-                }), root.files, root.stutter]], [[root.bones(0.6), root.bones(0.45), root.bones(0.75)]], [root.sections({})], [[
+                }), root.files, root.flicker]], [[root.bones(0.6), root.bones(0.45), root.bones(0.75)]], [root.sections({})], [[
                 {
                     label: "Nearby"
                 },
@@ -294,7 +294,7 @@ K.Section {
         const unpicked = root.and(root.kissa, {
             checked: false
         });
-        return [[unpicked], [root.stutter], [unpicked, root.station], [root.firefox, root.files], [root.hoshi], [root.and(root.disk("Samsung 990 Pro"), {
+        return [[unpicked], [root.flicker], [unpicked, root.station], [root.firefox, root.files], [root.hoshi], [root.and(root.disk("Samsung 990 Pro"), {
                 checked: false
             })], [root.result("Obscure tool", "deployed_code", {
                 subtitle: "No icon of its own"
