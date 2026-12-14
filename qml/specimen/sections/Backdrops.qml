@@ -40,6 +40,10 @@ K.Section {
             cue: "Touch the fingerprint sensor"
         },
         {
+            went: "again",
+            cue: "Touch the fingerprint sensor"
+        },
+        {
             message: section.askedAs,
             label: "PIN",
             cue: "Touch the key to confirm the PIN"
@@ -338,7 +342,7 @@ K.Section {
     }
 
     // A prompt of the Polkit page: what PAM asks, whether a security key with a fingerprint sensor
-    // answers too, what went wrong (`wrong`, `unknown`), and PAM's cue, or `waiting` with none.
+    // answers too, what went wrong (`wrong`, `unknown`, or `again`, a wrong password with the key waiting again), and PAM's cue, or `waiting` with none.
     component Asking: K.Backdrop {
         id: asking
 
@@ -385,7 +389,7 @@ K.Section {
                     placeholder: asking.went === "unknown" ? "Finger not recognised" : ""
                     secret: true
                     focused: true
-                    status: asking.went === "wrong" ? "Invalid" : "Normal"
+                    status: asking.went === "wrong" || asking.went === "again" ? "Invalid" : "Normal"
                 }
             }
         }
