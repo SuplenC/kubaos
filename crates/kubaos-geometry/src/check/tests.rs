@@ -133,6 +133,23 @@ fn a_tenth_of_a_device_pixel_far_down_a_page_is_off_the_device_grid() {
     assert_eq!(rules_broken(&[frame("dark", 1.25, root)]), [Rule::DeviceGrid]);
 }
 
+/// Two boxes a gap of 8 apart far down a page at 1.5×, the second starting at `next`.
+fn far_down(next: f32) -> Vec<Rule> {
+    let boxes = [70_000.0, next].map(|y| Node::new(Role::Box, rect(0.0, y, 16.0, 40.0)));
+    let root = stack(8.0, Align::Start, rect(0.0, 70_000.0, 16.0, 88.0), boxes.to_vec());
+    rules_broken(&[frame("dark", 1.5, root)])
+}
+
+#[test]
+fn a_gap_a_float_step_off_far_down_a_page_is_the_gap() {
+    assert_eq!(far_down(70_048.0_f32.next_up()), [] as [Rule; 0]);
+}
+
+#[test]
+fn a_gap_a_tenth_of_a_device_pixel_off_far_down_a_page_is_reported() {
+    assert!(far_down(70_048.07).contains(&Rule::SiblingGap));
+}
+
 #[test]
 fn a_gap_off_the_spacing_scale_is_reported() {
     let root = stack(6.0, Align::Start, rect(0.0, 0.0, 100.0, 40.0), Vec::new());

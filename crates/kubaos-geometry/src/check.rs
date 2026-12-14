@@ -20,9 +20,9 @@ use crate::Rules;
 /// The largest difference, in device pixels, that still counts as none.
 const EPSILON: f32 = 1e-2;
 
-/// How many of a place's own float steps off a whole device pixel it may be, where they come to
-/// more than [`EPSILON`]: tens of thousands of pixels down a page, where each sum that led there
-/// rounds by that much.
+/// How many of a place's own float steps off a whole device pixel it may be, or off the gap from
+/// the place before it, where they come to more than [`EPSILON`]: tens of thousands of pixels down
+/// a page, where each sum that led there rounds by that much.
 const STEPS: f32 = 4.0;
 
 /// How far off centre an icon may sit, in device pixels: centring an odd number of spare device
@@ -49,6 +49,11 @@ pub fn check(frames: &[Frame], rules: &Rules) -> Vec<Finding> {
     identical(&instances, &mut findings);
     mode_invariant(frames, &mut findings);
     findings
+}
+
+/// How far off a length at `device`, a place in device pixels, may be and still count as the same.
+fn float_error(device: f32) -> f32 {
+    EPSILON.max(device.abs() * f32::EPSILON * STEPS)
 }
 
 /// One component, for [`Rule::Identical`].
@@ -221,7 +226,12 @@ impl Walk<'_> {
 
     fn whole(&self, logical: f32) -> bool {
         let device = self.device(logical);
-        (device - device.round()).abs() < EPSILON.max(device.abs() * f32::EPSILON * STEPS)
+        (device - device.round()).abs() < float_error(device)
+    }
+
+    /// Whether `next` starts `gap` after `end`.
+    fn apart(&self, end: f32, next: f32, gap: f32) -> bool {
+        self.device(next - end - gap).abs() < float_error(self.device(next))
     }
 
     fn same(&self, a: f32, b: f32) -> bool {
@@ -336,7 +346,7 @@ impl Walk<'_> {
         for pair in flow.windows(2) {
             let (prev, next) = (pair[0].bounds, pair[1].bounds);
             let between = next.start(axis) - prev.end(axis);
-            if !self.same(between, gap) {
+            if !self.apart(prev.end(axis), next.start(axis), gap) {
                 let message = format!(
                     "{} and the sibling after it are {between} apart; the layout's gap is {gap}",
                     pair[0].role.label()
@@ -377,7 +387,7 @@ impl Walk<'_> {
         for (index, pair) in rows.windows(2).enumerate() {
             let bottom = pair[0].iter().map(|c| c.bounds.bottom()).fold(f32::MIN, f32::max);
             let top = pair[1].iter().map(|c| c.bounds.y).fold(f32::MAX, f32::min);
-            if !self.same(top - bottom, gap) {
+            if !self.apart(bottom, top, gap) {
                 let message = format!(
                     "rows {index} and {} are {} apart; the grid's gap is {gap}",
                     index + 1,
