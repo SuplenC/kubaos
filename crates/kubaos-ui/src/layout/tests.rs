@@ -5,11 +5,13 @@ use iced::widget;
 use iced_test::selector;
 use iced_test::simulator::Simulator;
 
+use super::ButtonSize;
 use super::Extent;
 use super::Gap;
 use super::Inset;
 use super::row;
 use super::stack;
+use super::text_padding;
 use crate::look::Look;
 use crate::scale::Scale;
 use crate::tokens::Mode;
@@ -140,4 +142,16 @@ fn a_headers_buttons_sit_at_its_end_centred_under_the_accent() {
         (button.center_y() - f32::midpoint(accent, height)).abs() <= 0.5,
         "{button:?}"
     );
+}
+
+#[test]
+fn a_hanging_rows_text_button_starts_its_label_on_the_rows_edge() {
+    let look = &Look::new(Mode::Dark, Scale::X1);
+    let by = f32::from(text_padding(ButtonSize::Md).px());
+    let view = row(look, Space::S8).hangs().push(block("a"));
+    let mut ui = Simulator::with_size(settings(), Size::new(400.0, 100.0), widget::container(view).padding(50));
+
+    let a = ui.find(selector::id("a")).expect("a").bounds();
+
+    assert!((a.x + by - 50.0).abs() < 1e-4, "{a:?}");
 }
