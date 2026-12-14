@@ -25,6 +25,8 @@ Item {
     property int padding: root.capsule ? K.Tokens.space.s8 : root.lone ? K.Tokens.space.s4 : 0
     property alias spacing: row.gap
     property bool interactive: false
+    // It opens a card or a menu, so the bar's edge light goes to full under it as it is pressed.
+    property bool opens: false
     property string tooltip
     // Its hint above it whatever the room.
     property bool hintAbove: false
@@ -33,6 +35,7 @@ Item {
     // What takes its pointer, whose state a `PillCapsule` in it shows.
     readonly property alias pointer: pointer
     readonly property alias hovered: pointer.hovered
+    readonly property alias down: pointer.down
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     // The colour of its words and symbols.
     readonly property color ink: root.tone === "preview" ? K.Tokens.color.cold : root.tone === "sharing" ? K.Tokens.color.on_sharing_container : root.capsule ? K.Tokens.color.on_error_container : K.Tokens.color.on_surface
