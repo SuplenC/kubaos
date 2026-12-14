@@ -3,25 +3,26 @@
 -- window's border and shadow are the neon focus tube and its glow, which
 -- focus.lua works out.
 --
--- Sizes and motion follow the design tokens (design/tokens.toml): the shell
--- draws an 8 px frame with 24 px inner corners, the surface radius, and
--- reserves it as exclusive zones. Windows sit gaps_out (8) inside it, measured to the outside of the
--- 2 px border, and Hyprland rounds that outer edge with rounding +
--- border_size. Concentric with the frame means 24 - 8 = 16 for the outer
--- edge, so rounding = 14
+-- Sizes and motion follow the design tokens (design/tokens.toml). Nothing is
+-- drawn round the screen: a window keeps size.gap from the bar's zone, from
+-- the screen's edges and from each other, a maximised one too, measured to the
+-- outside of its border. Its outer edge has every surface's corner,
+-- radius.surface, and Hyprland rounds that edge with rounding + border_size
 -- (OUTERROUND in Hyprland 0.56.2 src/render/decorations/CHyprBorderDecoration.cpp).
 
 local colors = require("colors")
 local focus = require("focus")
 local tokens = require("tokens")
 
+local border = 2
+
 hl.config({
   general = {
     layout = "dwindle",
-    gaps_in = 4,  -- 8 px between windows
-    gaps_out = 8, -- inside the shell's frame
+    gaps_in = tokens.size.gap // 2, -- on each side of a window, so size.gap between two
+    gaps_out = tokens.size.gap,
     gaps_workspaces = 40,
-    border_size = 2,
+    border_size = border,
     resize_on_border = true,
     extend_border_grab_area = 8,
     hover_icon_on_border = true,
@@ -29,13 +30,13 @@ hl.config({
   },
 
   decoration = {
-    rounding = 14, -- + border_size 2 = 16 on the outer edge, see the top
+    rounding = tokens.radius.surface - border, -- its outer edge's corner, see the top
     rounding_power = 2,
     dim_inactive = false,
     active_opacity = 1.0,
     inactive_opacity = 1.0,
 
-    -- Frosted glass for the shell's frame and panels (see the qs-frame layer
+    -- Frosted glass for the shell's bar and cards (see the qs-frame layer
     -- rule in rules.lua) and the translucent terminals (Ghostty and foot draw
     -- their background at 85% opacity; every window with alpha is blurred):
     -- wide and soft, a little vibrancy so neon survives, slightly darker so
