@@ -390,7 +390,6 @@ TestCase {
 
         compare(far.x + far.width, suite.width - K.Tokens.size.gap);
 
-        // design-allow(size): a test's fixture, not a design value.
         farItem.x = 500;
     }
 

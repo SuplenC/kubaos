@@ -16,8 +16,7 @@ PanelWindow {
         left: true
         right: true
     }
-    // design-allow(size): the thinnest a layer surface goes, the one row the pointer rests on when
-    // it is pushed against the edge.
+    // design-allow(size): only the screen's very edge, the one row a pointer pushed up rests on.
     implicitHeight: 1
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "qs-edge"
