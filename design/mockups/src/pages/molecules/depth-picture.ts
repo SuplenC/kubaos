@@ -66,7 +66,7 @@ export default page({
   slug: "depth-picture",
   title: "DepthPicture",
   lede: "A wallpaper with its depth: the picture, its plate and its city, which pushes in faster than the sky.",
-  code: { unbuilt: "QML DepthPicture: not built yet" },
+  code: { qml: "DepthPicture" },
   stage: { live, hint: "click to push in, D for depth", daylight: true },
   variants: [
     { name: "Pushed in", for: "the city off the sky: the lock, the wall", sample: () => drawn(PURPLE_HOUR, { push: 1 }) },

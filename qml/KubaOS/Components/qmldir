@@ -104,6 +104,7 @@ ErrorBlock 1.0 ErrorBlock.qml
 Log 1.0 Log.qml
 PictureChoice 1.0 PictureChoice.qml
 Media 1.0 Media.qml
+DepthPicture 1.0 DepthPicture.qml
 Tabs 1.0 Tabs.qml
 Tile 1.0 Tile.qml
 Meter 1.0 Meter.qml

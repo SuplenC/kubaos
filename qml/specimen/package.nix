@@ -48,6 +48,8 @@ let
       # The icons the IconTile's samples show.
       ../../branding/png/kubaos-icon-128.png
       ../../design/mockups/src/assets/icon-tile
+      # The depth pictures' wallpapers.
+      ../../design/mockups/src/assets/lock
     ];
   };
   # HAZARD: nixpkgs' `makeFontsConf` also lists the user's and the system's font directories and
@@ -65,6 +67,8 @@ let
     qt6.qtsvg
     qt6.qtdeclarative
     qt6.qtwayland
+    # WebP: the wallpapers' cut-outs and plates.
+    qt6.qtimageformats
   ];
   imports = lib.makeSearchPath "lib/qt-6/qml" [
     qt6.qtdeclarative
