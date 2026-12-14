@@ -61,7 +61,12 @@ async function held(page: Page, index: number): Promise<Held> {
     // The player's clock is its own script animations: a CSS animation or transition on the
     // sample (a spinner's spin) runs on the component's clock, not the player's.
     const time = Number(stage.getAnimations({ subtree: true }).find((animation) => !(animation instanceof CSSAnimation || animation instanceof CSSTransition))?.currentTime ?? 0);
-    const value = (element: Element, property: string) => Number(getComputedStyle(element).getPropertyValue(property));
+    // A length is read in logical pixels, as its recipe holds it.
+    const value = (element: Element, property: string) => {
+      const style = getComputedStyle(element);
+      const [, pixels] = /^(.*)px$/.exec(style.getPropertyValue(property)) ?? [];
+      return pixels === undefined ? Number(style.getPropertyValue(property)) : Number(pixels) / (Number(style.getPropertyValue("--scale")) || 1);
+    };
     const curves = [...plot.querySelectorAll<SVGPathElement>(".page-plot-curve")];
     const undashed = (curve: SVGPathElement, test: (curve: SVGPathElement) => boolean) => {
       const dash = curve.style.strokeDasharray;
@@ -145,8 +150,9 @@ async function ranges(page: Page): Promise<Map<string, { from: number; to: numbe
   for (const list of Object.values(recipes ?? {})) {
     if (!Array.isArray(list)) continue;
     for (const move of list as { name: string; tracks: unknown; reduced: unknown; daylight?: unknown; unflickered?: unknown }[]) {
+      const at = (end: { value: number } | { logicalPx: number }) => ("value" in end ? end.value : end.logicalPx);
       const of = (tracks: unknown) =>
-        (tracks as { from: { value: number }; to: { value: number } }[]).map((track) => ({ from: track.from.value, to: track.to.value }));
+        (tracks as { from: Parameters<typeof at>[0]; to: Parameters<typeof at>[0] }[]).map((track) => ({ from: at(track.from), to: at(track.to) }));
       found.set(`${move.name}|tracks`, of(move.tracks));
       if (move.reduced !== "same") found.set(`${move.name}|reduced`, of(move.reduced));
       if (move.daylight) found.set(`${move.name}|daylight`, of(move.daylight));
