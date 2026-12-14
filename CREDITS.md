@@ -339,7 +339,7 @@ What the mockups (`design/mockups/`) ship to the page.
 
 | Name | What KubaOS uses it for | Creators | Licence | Link |
 |---|---|---|---|---|
-| `atmos-fx` | Rain, snow and hail over the weather's skies (`design/mockups/src/lib/weather-sky.ts`) | Carson Ye and contributors | MIT | [github.com/Whynotmetoo/atmos-fx](https://github.com/Whynotmetoo/atmos-fx) |
+| `atmos-fx` | Rain, snow and hail over the weather's skies: the mockups' (`design/mockups/src/lib/weather-sky.ts`), and ported to QML for the shell's (`qml/KubaOS/Components/falling.js` and `shaders/falling.frag`) | Carson Ye and contributors | MIT | [github.com/Whynotmetoo/atmos-fx](https://github.com/Whynotmetoo/atmos-fx) |
 
 ### Fonts, icons, cursors and sounds
 
