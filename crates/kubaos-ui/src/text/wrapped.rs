@@ -39,7 +39,7 @@ type Paragraph = <Renderer as iced::advanced::text::Renderer>::Paragraph;
 
 /// `content` in `style` and `color`, as wide as itself on one line and as its room once it breaks
 /// onto more, each line in its middle.
-pub(crate) fn centred<'a, M: 'a>(look: &Look, content: impl Into<String>, style: Type, color: Color) -> Element<'a, M> {
+pub fn centred<'a, M: 'a>(look: &Look, content: impl Into<String>, style: Type, color: Color) -> Element<'a, M> {
     wrapped(look, content.into(), style, color, Horizontal::Center)
 }
 

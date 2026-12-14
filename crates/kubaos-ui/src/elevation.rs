@@ -519,7 +519,8 @@ impl<M> Glass<'_, M> {
 }
 
 /// A control's surface that turns to the glass as the control opens, a select's growing into its
-/// list: [`Glass`]'s paint coming up out of the control's own fill. The control draws it.
+/// list: [`Glass`]'s paint coming up out of the control's own fill. Its owner draws it, under what
+/// the glass holds: a control, or a [`crate::layout::backdrop`].
 #[derive(Debug)]
 pub(crate) struct Turning {
     paint: Paint,
@@ -534,6 +535,17 @@ impl Turning {
     /// Whether the glass waits for the snapshot of the window it is over.
     pub(crate) fn waits(&self) -> bool {
         self.paint.waits()
+    }
+
+    /// Draws the glass itself on `bounds`, over its picture, which was made for a screen that now
+    /// starts `by` from where the window does.
+    pub(crate) fn rest(&self, renderer: &mut Renderer, bounds: Rectangle, viewport: &Rectangle, by: Vector) {
+        let picture = self
+            .paint
+            .seen(&Kept::default(), bounds)
+            .map(|(handle, through)| (handle, through + by));
+        let opaque = self.paint.unseen(picture.as_ref());
+        self.paint.draw(renderer, bounds, viewport, picture.as_ref(), opaque);
     }
 
     /// Draws it on `bounds`, `open` of the way from `fill`, the control's own, to the glass, which

@@ -60,6 +60,7 @@ pub(crate) use lines::LinesState;
 pub use lines::lines;
 pub(crate) use markup::MarkupState;
 pub use markup::markup;
+pub use wrapped::centred;
 
 /// Every font the type styles use, and the slants of the body's, for `iced::Settings::fonts`. An
 /// app loads them at start, so it draws the same on a machine with none installed.
