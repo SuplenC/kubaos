@@ -126,16 +126,13 @@ impl<'a, M: Clone + 'a> Switch<M> {
             .pin(self.preview.map(Preview::pin));
         // On, the track is filled with the accent, so its line is the core inside the fill's edge.
         let filled = self.on && enabled;
-        let mut ringed = focus_ring(look, pressable, Radius::Full, lit, Tone::Accent)
+        let recipe = |r: &tokens::Recipe| color::recipe(&look.colors, look.mode, r);
+        let view: Element<'a, M> = focus_ring(look, pressable, Radius::Full, lit, Tone::Accent)
             .filled(filled)
-            .pressed(self.pressed && lit);
-        ringed = if filled {
-            let recipe = |r: &tokens::Recipe| color::recipe(&look.colors, look.mode, r);
-            ringed.line(recipe(&tokens::PRIMARY_FILL_LINE), recipe(&tokens::PRIMARY_FILL_GLASS))
-        } else {
-            ringed.hot()
-        };
-        let view: Element<'a, M> = ringed.into();
+            .line(recipe(&tokens::PRIMARY_FILL_LINE), recipe(&tokens::PRIMARY_FILL_GLASS))
+            .hot()
+            .pressed(self.pressed && lit)
+            .into();
         probe::component("Switch", ["", "", ""], Fixed::BOTH, view)
     }
 }

@@ -29,7 +29,9 @@ Item {
     // Another tone, and how far the light has turned to it, 0 to 1: a field turning invalid.
     property string toward: "accent"
     property real turned: 0
-    // The control is filled with its tone: the line is the tone's core inside the fill's edge.
+    // The control is filled with its tone: the line is the tone's core inside the fill's edge. A
+    // control that fills or empties while lit (a switch, a tile) fades its line between the two
+    // over `short`, as its fill does.
     property bool filled: false
     // A key holds the control down.
     property bool pressed: false
@@ -83,9 +85,12 @@ Item {
     readonly property color unlit: root.line ? root.line[1] : root.colours[3]
     // The line with the signs as they are, and a hot tube run toward its core by a key's press.
     readonly property color shownLine: {
-        const line = root.filled ? K.Look.mix(root.unlit, root.core, root.signs) : K.Look.mix(root.glass, root.tube, root.signs);
-        return root.hot && !root.filled ? K.Look.mix(line, root.core, root.press * root.signs) : line;
+        const tube = K.Look.mix(root.glass, root.tube, root.signs);
+        const open = root.hot ? K.Look.mix(tube, root.colours[1], root.press * root.signs) : tube;
+        return K.Look.mix(open, K.Look.mix(root.unlit, root.core, root.signs), root.fill);
     }
+    // How far the control has filled, 0 to 1.
+    property real fill: root.filled ? 1 : 0
     // How far down a key's press is, 0 to 1.
     property real press: root.pressed && root.shown ? 1 : 0
     // How many device pixels out the glow reaches.
@@ -101,6 +106,14 @@ Item {
     visible: root.opacity > 0
 
     Behavior on opacity {
+        NumberAnimation {
+            duration: Tokens.duration.short
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Tokens.easing.standard
+        }
+    }
+
+    Behavior on fill {
         NumberAnimation {
             duration: Tokens.duration.short
             easing.type: Easing.BezierSpline
