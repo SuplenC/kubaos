@@ -4,8 +4,8 @@ import KubaOS.Components as K
 // A page's header: the Japanese accent over the title, the subtitle 8 under it where the surface
 // has them, and buttons at its end. `kubaos-ui`'s `layout::header`.
 //
-// With buttons beside it the title and the subtitle are a block of their own, which the buttons are
-// centred on; the accent stays over both.
+// It is as wide as its room. With buttons beside it the title and the subtitle are a block of their
+// own, which the buttons are centred on; the accent stays over both.
 K.Stack {
     id: root
 
@@ -14,10 +14,10 @@ K.Stack {
     // The line under the title, or null for none. A surface's headers have one always or never:
     // given, even empty, the line keeps its height, so nothing moves when its words change.
     property var subtitle: null
-    // Buttons at the header's end, 8 apart. The header then takes all the width there is.
+    // Buttons at the header's end, 8 apart.
     property alias actions: buttons.data
     // One small button at the end of the title's own line instead: a Settings page's hold to reset
-    // it all. The header then takes all the width there is.
+    // it all.
     property alias trailing: titled.data
 
     readonly property bool beside: buttons.children.length > 0
@@ -47,6 +47,8 @@ K.Stack {
     }
 
     K.Stack {
+        fill: true
+
         K.Text {
             text: root.accent
             style: Tokens.type.accent

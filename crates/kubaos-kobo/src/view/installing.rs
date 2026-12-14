@@ -168,7 +168,6 @@ pub(super) fn installing<'a>(app: &'a App, look: &Look) -> El<'a> {
                     header(look, jp::INSTALLING, "Installing")
                         .subtitle("Go stare at a wall, it'll be done before you get bored."),
                 )
-                .push(fill())
                 .push(text(
                     format!("{:.0}%", inst.shown * 100.0),
                     Type::HeroNumber,

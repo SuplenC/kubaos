@@ -651,8 +651,8 @@ pub fn flow<'a, M: 'a>(look: &Look, gap: Space, children: impl IntoIterator<Item
         .into()
 }
 
-/// A page's header: the Japanese accent over the title, with [`Header::subtitle`] and
-/// [`Header::actions`] where the surface has them.
+/// A page's header, as wide as its room: the Japanese accent over the title, with
+/// [`Header::subtitle`] and [`Header::actions`] where the surface has them.
 pub fn header<'a, M: 'a>(look: &Look, accent: impl Into<String>, title: impl Into<String>) -> Header<'a, M> {
     Header {
         look: *look,
@@ -697,7 +697,7 @@ impl<'a, M: 'a> Header<'a, M> {
     }
 
     /// Buttons at the header's end, 8 apart, centred on the title and the subtitle rather than on
-    /// the accent. The header then takes all the width there is.
+    /// the accent.
     pub fn actions(self, actions: impl IntoIterator<Item = Element<'a, M>>) -> Self {
         Header {
             actions: actions.into_iter().collect(),
@@ -706,7 +706,7 @@ impl<'a, M: 'a> Header<'a, M> {
     }
 
     /// One small button at the end of the title's own line, centred on it: a Settings page's hold
-    /// to reset it all. The header then takes all the width there is.
+    /// to reset it all.
     pub fn trailing(self, button: impl Into<Element<'a, M>>) -> Self {
         Header {
             trailing: Some(button.into()),
@@ -744,7 +744,9 @@ impl<'a, M: 'a> From<Header<'a, M>> for Element<'a, M> {
                 None => block,
             }
         };
-        let view = stack(&look, Gap::NONE).push(text(accent, Type::Accent, c.primary));
+        let view = stack(&look, Gap::NONE)
+            .width(Extent::Fill)
+            .push(text(accent, Type::Accent, c.primary));
         let view: Element<'a, M> = if actions.is_empty() {
             titled(view).into()
         } else {
@@ -763,7 +765,8 @@ impl<'a, M: 'a> From<Header<'a, M>> for Element<'a, M> {
     }
 }
 
-/// A titled part of a page: the title, an optional line under it, then `content` below.
+/// A titled part of a page, as wide as its room: the title, an optional line under it, then
+/// `content` below.
 pub fn section<'a, M: 'a>(
     look: &Look,
     title: &'a str,
@@ -771,7 +774,9 @@ pub fn section<'a, M: 'a>(
     content: impl Into<Element<'a, M>>,
 ) -> Element<'a, M> {
     let c = &look.colors;
-    let mut head = stack(look, Space::S4).push(text(title, Type::Heading, c.on_surface));
+    let mut head = stack(look, Space::S4)
+        .width(Extent::Fill)
+        .push(text(title, Type::Heading, c.on_surface));
     if let Some(description) = description {
         head = head.push(text(description, Type::Body, c.on_surface_variant));
     }
