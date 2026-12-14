@@ -150,6 +150,32 @@ fn a_gap_a_tenth_of_a_device_pixel_off_far_down_a_page_is_reported() {
     assert!(far_down(70_048.07).contains(&Rule::SiblingGap));
 }
 
+/// The last words of a box that ends at 65 584 down a page at 1.5×, themselves ending at `end`.
+fn words_far_down(end: f32) -> Vec<Rule> {
+    let words = Node::new(
+        Role::Text {
+            content: "To do".to_owned(),
+            natural: Size {
+                width: 40.0,
+                height: 20.0,
+            },
+        },
+        rect(0.0, end - 20.0, 40.0, 20.0),
+    );
+    let root = with(Node::new(Role::Box, rect(0.0, 65_532.0, 200.0, 52.0)), vec![words]);
+    rules_broken(&[frame("dark", 1.5, root)])
+}
+
+#[test]
+fn words_that_end_a_float_step_past_their_box_far_down_a_page_fit_it() {
+    assert_eq!(words_far_down(65_584.0_f32.next_up()), [] as [Rule; 0]);
+}
+
+#[test]
+fn words_that_end_past_their_box_far_down_a_page_are_reported() {
+    assert!(words_far_down(65_584.1).contains(&Rule::ClippedText));
+}
+
 #[test]
 fn a_gap_off_the_spacing_scale_is_reported() {
     let root = stack(6.0, Align::Start, rect(0.0, 0.0, 100.0, 40.0), Vec::new());

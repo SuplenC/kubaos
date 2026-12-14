@@ -328,8 +328,9 @@ impl Walk<'_> {
         let (mut scrolled, mut scrolled_across) = (false, false);
         let outside = held.iter().rev().find_map(|ancestor| {
             let a = ancestor.bounds;
-            let across = self.device(a.x - b.x) >= EPSILON || self.device(b.right() - a.right()) >= EPSILON;
-            let down = self.device(a.y - b.y) >= EPSILON || self.device(b.bottom() - a.bottom()) >= EPSILON;
+            let out = |over: f32, edge: f32| self.device(over) >= float_error(self.device(edge));
+            let across = out(a.x - b.x, a.x) || out(b.right() - a.right(), a.right());
+            let down = out(a.y - b.y, a.y) || out(b.bottom() - a.bottom(), a.bottom());
             scrolled |= ancestor.scrolls;
             scrolled_across |= ancestor.across;
             let clipped = (across && !scrolled_across) || (down && !scrolled);
