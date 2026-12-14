@@ -18,7 +18,6 @@ import { keyHints } from "../../lib/keycap.ts";
 import { gap, row, stack } from "../../lib/layout.ts";
 import { spinner } from "../../lib/spinner.ts";
 import { text, wrapped } from "../../lib/text.ts";
-import { label } from "../../site/dom.ts";
 import { desk } from "./panels.ts";
 
 /** The size a sample is drawn at: an app's least width, and its default height, so Kōbō's sign shows. */
@@ -137,7 +136,7 @@ export function done(headline?: string): HTMLElement {
 export function stepRailHost(width: string = SAMPLE.width, height: string = SAMPLE.height): HTMLElement {
   const room = document.createElement("span");
   room.className = "k-backdrop-host";
-  room.append(label("StepRailPage, on its own page", "small"));
+  room.append(text("StepRailPage, on its own page", "small", "on_surface_variant"));
   return backdrop({ width, height, picture: blurred, scrim: "glass", content: room });
 }
 

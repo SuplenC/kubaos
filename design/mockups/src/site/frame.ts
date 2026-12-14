@@ -145,8 +145,9 @@ function walk(element: Element, at: Walk, into: FrameNode[]): void {
   if (role.role !== "icon") {
     for (const child of element.children) walk(child, { ...at, space, clips, part, over: false }, children);
   }
-  // A component nothing of is drawn (a tooltip whose card has faded out) isn't drawn itself.
-  if (role.role === "component" && children.length === 0 && element.childElementCount > 0 && [...element.children].every((child) => Number(getComputedStyle(child).opacity) === 0)) {
+  // A component nothing of is drawn (a tooltip whose card has faded out, a backdrop whose picture and
+  // dialog have) isn't drawn itself.
+  if (role.role === "component" && children.length === 0 && element.childElementCount > 0 && [...element.children].every(faded)) {
     if (laidOut) into.push({ role: "box", unseen: "opacity", bounds, children: [] });
     return;
   }
@@ -197,6 +198,12 @@ const own = new WeakSet<FrameNode>();
 /** Whether a box says more than that it is a box: what folding it into its child would lose. */
 function marked(node: Record<string, unknown>): boolean {
   return Object.keys(node).some((key) => key !== "role" && key !== "bounds" && key !== "children");
+}
+
+/** Whether `element` is at no opacity, or is only a box round what is. */
+function faded(element: Element): boolean {
+  if (Number(getComputedStyle(element).opacity) === 0) return true;
+  return element instanceof HTMLElement && element.dataset.probe === undefined && element.childElementCount > 0 && [...element.children].every(faded);
 }
 
 /**
@@ -376,7 +383,10 @@ function naturalOf(element: HTMLElement | SVGElement, style: CSSStyleDeclaration
   // One line is as wide as iced measures it: the browser's own measure, in 64ths, can end a device
   // pixel further on. Further apart than that, the line is only the part of the words that shows.
   const whole = rows.length === 1 && Math.abs(advance * grown - measured) < 1 / perCss;
-  const widest = whole ? advance * grown : measured;
+  // Of several lines only the browser's measure is there, and it can end a 64th past the whole device
+  // pixel the widest ends on, which would round its box up to one more than iced's.
+  const past = measured * perCss - Math.floor(measured * perCss);
+  const widest = whole ? advance * grown : past < NEAR + 1e-3 ? measured - past / perCss : measured;
   return { width: widest, height: Math.max(1, rows.length) * line };
 }
 
