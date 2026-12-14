@@ -186,7 +186,7 @@ export default page<Shown>({
     { name: "Without a reader", for: "no mark: no key, or none with a finger", sample: () => framed({ reader: false }) },
     { name: "A finger not recognised", for: "the mark in `error`; the placeholder says so; no shake", sample: () => framed({ moment: "unknown" }) },
     { name: "The key waiting", for: "PAM's cue under the field; Authenticate waits", sample: () => framed({ moment: "touch" }) },
-    { name: "The key waiting again", for: "after a wrong password: the cue is the note, the field still invalid", sample: () => framed({ moment: "again" }) },
+    { name: "The key waiting again", for: "a wrong password: the cue, the field invalid", sample: () => framed({ moment: "again" }) },
     { name: "After the key's PIN", for: "PAM's cue to touch the key", sample: () => framed({ moment: "confirm", asked: "PIN" }) },
   ],
   sizes: [
