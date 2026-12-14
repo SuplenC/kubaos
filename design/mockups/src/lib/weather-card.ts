@@ -1,4 +1,4 @@
-// The cards that lie on a WeatherSky, DRAFT parts (`docs/design/components/weather-sky.md`): the
+// The cards that lie on a WeatherSky (`docs/design/components/weather-sky.md`): the
 // clock popup mounts them and lays them out.
 //
 // - HomeWeatherCard: home's weather now on a live sky, the temperature large and beside it the

@@ -26,6 +26,9 @@ K.Page {
             S.DayStrips {
             }
 
+            S.WeatherSkies {
+            }
+
             S.NotificationCards {
             }
 

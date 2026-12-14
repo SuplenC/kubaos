@@ -1,4 +1,4 @@
-// The WeatherSky, a DRAFT part: a live sky for an hour and a weather, drawn behind a weather card's
+// The WeatherSky: a live sky for an hour and a weather, drawn behind a weather card's
 // text, with the rain, snow or hail the forecast gives falling across the card and landing on the
 // tops of its figures and words. The sky is our shader (`weather-sky-gl.ts`); what falls is
 // `atmos-fx` (MIT), loaded only once something falls.
