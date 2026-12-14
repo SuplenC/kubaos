@@ -31,6 +31,7 @@ use iced::widget;
 use iced::widget::scrollable;
 
 use crate::layout::Extent;
+use crate::layout::Gap;
 use crate::look::Look;
 use crate::motion::Motion;
 use crate::probe::Fixed;
@@ -202,9 +203,17 @@ impl<'a, M: 'a> Scroll<'a, M> {
     }
 
     /// The room between it and what the page draws below it, as [`Scroll::room_above`].
+    /// [`Gap::NONE`] is an edge, which nothing reaches past.
     #[must_use]
-    pub fn room_below(self, room: Space) -> Self {
-        self.reaching(|reach| reach.bottom = reached(room))
+    pub fn room_below(self, room: impl Into<Gap>) -> Self {
+        let room = room.into();
+        self.reaching(|reach| {
+            reach.bottom = if room == Gap::NONE {
+                0.0
+            } else {
+                room.px().max(f32::from(tokens::FOCUS_FAR))
+            }
+        })
     }
 
     /// Under a header: while it is scrolled from its top, its content is hidden over the room

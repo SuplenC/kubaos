@@ -71,7 +71,7 @@ const WELL_RADIUS: Radius = Radius::Content;
 /// The well's padding.
 const WELL_INSET: Space = Space::S8;
 /// The room round the rows of a well that scrolls.
-const SCROLL_INSET: Space = Space::S12;
+pub(crate) const SCROLL_INSET: Space = Space::S12;
 /// The gap between rows.
 const ROW_GAP: Space = Space::S4;
 /// The gap between the columns of a flowing list.
@@ -212,6 +212,17 @@ impl<'a, M: 'a> ScrollingList<'a, M> {
             on_scroll: Some(Box::new(on_scroll)),
             ..self
         }
+    }
+
+    /// Its row `count` from the top, or its last where it has fewer, called `id`, so a template
+    /// can find how tall the list is at the least.
+    pub(crate) fn marked(mut self, count: usize, id: &widget::Id) -> Self {
+        let Some(last) = count.min(self.rows.len()).checked_sub(1) else {
+            return self;
+        };
+        let row = self.rows.remove(last);
+        self.rows.insert(last, widget::container(row).id(id.clone()).into());
+        self
     }
 
     pub fn view(self, look: &Look) -> Element<'a, M> {

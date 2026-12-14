@@ -3,7 +3,7 @@
 //! # Owns
 //!
 //! - Picking the page, and each page's content: [`type_scale`], [`colour`], [`space`],
-//!   [`components`], [`icons`] and [`motion`].
+//!   [`components`], [`templates`], [`icons`] and [`motion`].
 //!
 //! # Not here
 //!
@@ -14,6 +14,7 @@ pub mod components;
 pub mod icons;
 mod motion;
 mod space;
+mod templates;
 mod type_scale;
 
 use iced::Element;
@@ -51,6 +52,11 @@ pub fn view<'a>(specimen: &Specimen, look: &Look, behind: Option<&Snapshot>) -> 
             "部品",
             "The closed set: every kind and size, resting, hovered, pressed, focused and disabled.",
         ),
+        Page::Templates => (
+            "構成",
+            "Whole windows, their parts left for the app to fill: the ones only the apps build. The \
+             shell's are on the QML specimen's \"Shell only\" page.",
+        ),
         Page::Icons => (
             "記号",
             "KubaOS Symbols: Tabler's outline icons, and four of ours where Tabler has none, drawn \
@@ -67,6 +73,7 @@ pub fn view<'a>(specimen: &Specimen, look: &Look, behind: Option<&Snapshot>) -> 
         Page::Colour => colour::view(look),
         Page::Space => space::view(look, behind),
         Page::Components => components::view(look),
+        Page::Templates => templates::view(look),
         Page::Icons => icons::view(look),
         Page::Motion => motion::view(look, specimen.seconds, specimen.live),
     };
