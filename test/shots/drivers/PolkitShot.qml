@@ -11,7 +11,7 @@ import qs.modules.polkit
 // STATE: "" (asking), code (PAM asks for something else), checking (PAM has the answer), failed (the
 // password was wrong); and with a security key's fingerprint reader: touch (it waits for a finger),
 // reader (PAM asks for the password, the miss read), unknown (a finger it doesn't know), pin (its
-// PIN typed, it waits for a touch).
+// PIN typed, it waits for a touch), again (the password was wrong, and it waits for a finger again).
 QtObject {
     id: driver
 
@@ -73,6 +73,14 @@ QtObject {
             break;
         case "failed":
             flow.failed = true;
+            break;
+        case "again":
+            cue("Touch the fingerprint sensor");
+            ask("Password: ");
+            driver.agent.respond();
+            flow.isResponseRequired = false;
+            flow.failed = true;
+            flow.authenticationFailed();
             break;
         case "touch":
             cue("Touch the fingerprint sensor");

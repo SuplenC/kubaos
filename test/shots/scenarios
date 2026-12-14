@@ -106,6 +106,7 @@ polkit-touch             polkit         PolkitShot  -                 touch
 polkit-reader            polkit         PolkitShot  -                 reader
 polkit-unknown           polkit         PolkitShot  -                 unknown
 polkit-pin               polkit         PolkitShot  -                 pin
+polkit-again             polkit         PolkitShot  -                 again
 menu                     menu           MenuShot    -                 typed
 menu-actions             menu           MenuShot    -                 actions
 menu-actions-long        menu           MenuShot    -                 actions-long
