@@ -28,6 +28,39 @@ ListModel {
     property var lastChecked: null
     property string lastText: ""
     property int selected: 0
+    // Every Result's Actions.
+    property var rowActions: [
+        {
+            title: "Open",
+            group: "",
+            shortcut: ""
+        },
+        {
+            title: "Open in new window",
+            group: "",
+            shortcut: "ctrl+enter"
+        },
+        {
+            title: "Copy path",
+            group: "",
+            shortcut: "ctrl+shift+c"
+        },
+        {
+            title: "Forget",
+            group: "",
+            shortcut: "ctrl+shift+backspace"
+        },
+        {
+            title: "Pin to the top",
+            group: "kubaos",
+            shortcut: "ctrl+p"
+        },
+        {
+            title: "Search the web for it",
+            group: "web-search",
+            shortcut: ""
+        }
+    ]
 
     signal closeRequested
     signal openRequested(string query, string view)
@@ -226,40 +259,7 @@ ListModel {
     }
 
     function actions(row: int): var {
-        if (row < 0 || row >= search.count)
-            return [];
-        return [
-            {
-                title: "Open",
-                group: "",
-                shortcut: ""
-            },
-            {
-                title: "Open in new window",
-                group: "",
-                shortcut: "ctrl+enter"
-            },
-            {
-                title: "Copy path",
-                group: "",
-                shortcut: "ctrl+shift+c"
-            },
-            {
-                title: "Forget",
-                group: "",
-                shortcut: "ctrl+shift+backspace"
-            },
-            {
-                title: "Pin to the top",
-                group: "kubaos",
-                shortcut: "ctrl+p"
-            },
-            {
-                title: "Search the web for it",
-                group: "web-search",
-                shortcut: ""
-            }
-        ];
+        return row < 0 || row >= search.count ? [] : search.rowActions;
     }
 
     function hints(row: int): string {
