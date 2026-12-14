@@ -185,6 +185,38 @@ TestCase {
         compare(made.lines[0].text, words);
     }
 
+    function test_a_path_wider_than_its_room_runs_on_where_the_room_ends() {
+        const path = "/run/current-system/sw/bin/a-rather-long-name";
+        const made = createTemporaryObject(text, suite, {
+            text: `copied to ${path}`,
+            maximumLines: 0,
+            room: 120
+        });
+
+        const shown = made.lines.map(line => line.text);
+        compare(shown[0], "copied to");
+        compare(shown.slice(1).join(""), path);
+        verify(made.lines.every(line => line.width <= 120));
+    }
+
+    function test_marked_words_are_cut_at_the_letter_plain_ones_are() {
+        const words = "Notes & <drafts> kept for the spring";
+        const options = {
+            text: words,
+            maximumLines: 1,
+            room: 130
+        };
+        const plain = createTemporaryObject(text, suite, options);
+        const marked = createTemporaryObject(text, suite, Object.assign({
+            markup: "Notes &amp; <font color=\"#ff0000\">&lt;drafts&gt;</font> kept for the spring"
+        }, options));
+
+        const shown = marked.cutMarkup(marked.markup, marked.short.length - 1);
+        compare(marked.short, plain.short);
+        compare(shown.replace(/<[^>]*>/g, "").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">"), plain.short);
+        verify(shown.includes("</font>"));
+    }
+
     function test_several_lines_hold_every_word_when_they_fit() {
         const made = createTemporaryObject(text, suite, {
             text: "Two short\nlines",

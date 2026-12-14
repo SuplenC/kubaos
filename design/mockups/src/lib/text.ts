@@ -374,7 +374,85 @@ export function clamped(words: string, style: TypeStyle, color = "on_surface", l
   element.dataset.clamped = lines === 1 ? "line" : "lines";
   element.style.setProperty("--lines", String(lines));
   if (lines > 1) wholeWords(element, words);
+  else cutsShort(element, style);
   return element;
+}
+
+const ELLIPSIS = "…";
+
+/** The longest start of `words` that fits in `room` with an ellipsis after it, less any space it ends in. */
+function longest(words: string, style: TypeStyle, room: number): string {
+  const characters = [...words];
+  const cut = (kept: number) => characters.slice(0, kept).join("").trimEnd();
+  let fits = 0;
+  let over = characters.length;
+  while (over - fits > 1) {
+    const middle = Math.floor((fits + over) / 2);
+    if (advance(style, cut(middle) + ELLIPSIS) <= room + 1e-3) fits = middle;
+    else over = middle;
+  }
+  return cut(fits);
+}
+
+/** `element`'s own content without what comes after its first `kept` characters, its runs of colour kept. */
+function startOf(element: HTMLElement, kept: number): Node[] {
+  const copy = element.cloneNode(true) as HTMLElement;
+  let left = kept;
+  const walker = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const run = walker.currentNode as Text;
+    run.data = run.data.slice(0, left);
+    left -= run.length;
+  }
+  return [...copy.childNodes];
+}
+
+/**
+ * Cuts `element`, one line in `style`, after the last character that fits its room with an ellipsis,
+ * as the libraries cut theirs, again whenever its width or its words change. The browser's own
+ * ellipsis keeps the space a word ended in, and measures the cut on its rounded advances.
+ */
+export function cutsShort(element: HTMLElement, style: TypeStyle): void {
+  let whole = element.cloneNode(true) as HTMLElement;
+  let shown = element.textContent;
+  const show = (nodes: readonly (Node | string)[], words: string, cut: string | null) => {
+    shown = cut ?? words;
+    element.replaceChildren(...nodes);
+    element.toggleAttribute("data-shaped", shaped(shown));
+    if (cut === null) delete element.dataset.words;
+    else element.dataset.words = words;
+  };
+  const restore = () => {
+    // Its owner gave it other words since.
+    if (element.textContent !== shown) whole = element.cloneNode(true) as HTMLElement;
+    const words = whole.textContent ?? "";
+    if (element.dataset.words !== undefined) show(startOf(whole, words.length), words, null);
+    return words;
+  };
+  const fit = () => {
+    const words = restore();
+    // One its owner lets wrap keeps every word.
+    if (element.dataset.clamped !== "line" || element.clientWidth === 0) return;
+    const room = element.clientWidth / (Number.parseFloat(getComputedStyle(element).getPropertyValue("--scale")) || 1);
+    if (advance(style, words) <= room + 1e-3) return;
+    const kept = longest(words, style, room);
+    show([...startOf(whole, kept.length), ELLIPSIS], words, kept + ELLIPSIS);
+  };
+  cuts.set(element, { restore, fit });
+  new ResizeObserver(fit).observe(element);
+}
+
+/** Each line cut short, by its element: its words whole again, and cut to its room again. */
+const cuts = new WeakMap<HTMLElement, { readonly restore: () => void; readonly fit: () => void }>();
+
+/** Lays `line` out with all its words, before its owner measures it. */
+export function uncut(line: HTMLElement): void {
+  cuts.get(line)?.restore();
+}
+
+/** Cuts `line` to its room again, once its owner has measured it. */
+export function recut(line: HTMLElement): void {
+  cuts.get(line)?.fit();
 }
 
 /** Each multi-line clamp's fitting, by its element, so an owner that laid it out anew can fit it again. */

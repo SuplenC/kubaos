@@ -157,7 +157,11 @@ function walk(element: Element, at: Walk, into: FrameNode[]): void {
     return;
   }
   if (role.role === "text") {
-    role.content = element.textContent ?? "";
+    // A line cut short says all its words, as the libraries report it: the element's own, or the
+    // placeholder's in a field's room.
+    const short = "[data-clamped='line'][data-words]";
+    const cut = element.matches(short) ? element : element.querySelector(`:scope > ${short}`);
+    role.content = (cut as HTMLElement | null)?.dataset.words ?? element.textContent ?? "";
     role.natural = naturalOf(element, style, drawn, bounds, at.perCss);
     // The libraries' words that wrap are as wide as their longest line, which CSS can't make a box
     // that wraps: it keeps all its room. The check reads the words' own width, unless they are set
