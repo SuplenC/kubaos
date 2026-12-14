@@ -115,3 +115,14 @@ menu-form-long           menu           MenuShot    -                 form-long
 menu-actions-end         menu           MenuShot    -                 actions-end
 menu-form-scrolled       menu           MenuShot    -                 form-scrolled
 menu-initial             menu           MenuShot    -                 initial
+menu-unavailable         menu           MenuShot    -                 unavailable
+menu-empty               menu           MenuShot    -                 empty
+menu-narrow              menu           MenuShot    -                 narrow
+menu-jobs                menu           MenuShot    -                 jobs
+menu-intro               menu           MenuShot    -                 intro
+menu-form                menu           MenuShot    -                 form
+menu-detail              menu           MenuShot    -                 detail
+menu-progress            menu           MenuShot    -                 progress
+menu-confirm             menu           MenuShot    -                 confirm
+menu-failed              menu           MenuShot    -                 failed
+menu-toast               menu           MenuShot    -                 toast

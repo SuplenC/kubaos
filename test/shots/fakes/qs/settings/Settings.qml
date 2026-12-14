@@ -10,7 +10,7 @@ QtObject {
     readonly property string lockLoop: ""
     readonly property int screenOffAfter: 600
     readonly property bool workspaceKanji: false
-    readonly property string menuMotion: "full"
+    property string menuMotion: "full"
     readonly property bool neonFlicker: true
     readonly property bool u2f: true
     readonly property bool fingerprint: false
