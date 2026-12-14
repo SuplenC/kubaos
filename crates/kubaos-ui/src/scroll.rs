@@ -294,7 +294,7 @@ impl<'a, M: 'a> From<Scroll<'a, M>> for Element<'a, M> {
             left: reach.left,
         });
         let view = view(reach, thumb::Rail::PAGE, FADE, None, inner.into());
-        component("Scroll", ["", "", ""], Fixed::NONE, probe(tag, view))
+        component("Scroll", ["", "", ""], Fixed::HOLDS, probe(tag, view))
     }
 }
 

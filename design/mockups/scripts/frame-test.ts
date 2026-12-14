@@ -192,6 +192,26 @@ const CASES: Case[] = [
     check: (root) => (all(root, "text").length === 1 ? null : "the scrolled text is left out"),
   },
   {
+    name: "content placed out of the flow and scrolled out of view is still reported",
+    html: `<div style="overflow-y: auto; width: 200px; height: 40px">
+      <div style="position: relative; height: 100px">
+        <span ${BOX} style="position: absolute; top: 60px; width: 40px; height: 40px"></span>
+      </div>
+    </div>`,
+    check: (root) => (all(root, "Box").length === 1 ? null : "the scrolled box is left out"),
+  },
+  {
+    name: "a part slid part way past the box of a part that cuts it off floats, and one pushed past doesn't",
+    html: `<span ${probe({ role: "component", name: "Card", variant: "", fixed: { width: false, height: false } })} style="display: block; overflow: hidden; width: 200px; height: 80px">
+      <span ${BOX} style="display: block; translate: -24px 0; width: 200px; height: 40px"></span>
+      <span ${BOX} style="display: block; width: 240px; height: 40px"></span>
+    </span>`,
+    check: (root) => {
+      const marks = all(root, "Box").map((node) => String(node.floats ?? false)).join(" ");
+      return marks === "true false" ? null : `the boxes float ${marks}`;
+    },
+  },
+  {
     name: "a box placed outside a cut whose box it is placed in is outside the cut is still reported",
     html: `<div style="position: relative">
       <div style="overflow: hidden; width: 200px; height: 40px">

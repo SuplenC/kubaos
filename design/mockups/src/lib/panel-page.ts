@@ -18,7 +18,7 @@
 
 import "./panel-page.css";
 import { container, fill, filling, row, stack } from "./layout.ts";
-import { probe } from "./probe.ts";
+import { declare, probe } from "./probe.ts";
 import { scroll } from "./scroll.ts";
 import { type TabsOptions, tabs } from "./tabs.ts";
 import { clamped } from "./text.ts";
@@ -55,14 +55,14 @@ export interface PanelPage {
 
 /** The subtitle line: one line, cut with an ellipsis where its words run past the band. */
 function subtitleLine(words: string): HTMLElement {
-  const line = clamped(words, "small", "on_surface_variant");
+  const line = declare(clamped(words, "small", "on_surface_variant"), { variable: true });
   line.classList.add("k-panel-subtitle");
   return line;
 }
 
 /** The header band: the title over its pun, and the panel's buttons at its end, centred on the two. */
 function headerBand(options: PanelPageOptions): HTMLElement {
-  const lines = stack(0, "start", clamped(options.title, "heading"), subtitleLine(options.subtitle));
+  const lines = stack(0, "start", declare(clamped(options.title, "heading"), { variable: true }), subtitleLine(options.subtitle));
   const band = row("s8", "centre", filling(lines), ...(options.actions?.length ? options.actions : []));
   const box = container(band);
   box.classList.add("k-panel-band", "k-panel-header");

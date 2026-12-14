@@ -14,7 +14,10 @@
 //   box that cuts it off (`overflow`, `clip-path`) when the cut is on purpose: the box it is cut by
 //   is a part shut to nothing, or it was moved or placed out of the flow to be there. A layout's child
 //   left out keeps its place as a plain box, so its siblings' gaps still add up. Content a layout
-//   pushed past its box is still reported, and sticks out of it.
+//   pushed past its box is still reported, and sticks out of it. Content a scroll has scrolled out
+//   of view is reported too, however it is placed in what the scroll holds.
+// - A part slid part way past the box that cuts it off (a panel's content as a twin takes its card
+//   over) is marked `floats`, so it is held to its own boxes, not to the one cutting it.
 // - A row whose content is changing, rooms opening and closing in it with their gaps (a pill's
 //   content mid-change), is a plain box until they settle: its gap isn't held, its boxes are.
 // - A box out of the flow (`position: absolute`) is marked `over`, so its parent's layout leaves
@@ -67,6 +70,8 @@ interface Clip {
   readonly part: boolean;
   /** What is under it here was moved or placed out of the flow on its way: parked on purpose. */
   readonly moved: boolean;
+  /** What is under it here scrolls down past it: above or below it, that is scrolled, not parked. */
+  readonly scrolls: boolean;
 }
 
 interface Walk {
@@ -128,7 +133,7 @@ function walk(element: Element, at: Walk, into: FrameNode[]): void {
   // A sticky box keeps its place in the flow but is drawn wherever the scroll holds it, so where it
   // is drawn says nothing of its layout: it is read as placed over its parent.
   if (out || at.over || style.position === "sticky") role.over = true;
-  if (out && floats === true) role.floats = true;
+  if ((out && floats === true) || (declared && matrix && displaced(style, matrix) && cutInPart(drawn, at.clips))) role.floats = true;
   if (scroller && role.role === "scroll") role.across = true;
   let bounds = at.space(drawn);
   let space = at.space;
@@ -218,10 +223,16 @@ function unseen(element: Element, style: CSSStyleDeclaration, drawn: DOMRectRead
   for (const clip of cutting(element, style, clips)) {
     if (clip.shut && clip.part) return "shut";
     const c = clip.rect;
-    const outside = drawn.right <= c.left + NEAR || drawn.left >= c.right - NEAR || drawn.bottom <= c.top + NEAR || drawn.top >= c.bottom - NEAR;
-    if (outside && (clip.moved || moved)) return "parked";
+    const aside = drawn.right <= c.left + NEAR || drawn.left >= c.right - NEAR;
+    const past = drawn.bottom <= c.top + NEAR || drawn.top >= c.bottom - NEAR;
+    if ((aside || (past && !clip.scrolls)) && (clip.moved || moved)) return "parked";
   }
   return null;
+}
+
+/** Whether a part's box among `clips` cuts `drawn` at a side: content slid along it. */
+function cutInPart(drawn: DOMRectReadOnly, clips: readonly Clip[]): boolean {
+  return clips.some((clip) => clip.part && (drawn.left < clip.rect.left - NEAR || drawn.right > clip.rect.right + NEAR));
 }
 
 /**
@@ -243,11 +254,12 @@ function cutting(element: Element, style: CSSStyleDeclaration, clips: readonly C
 function holding(element: Element, style: CSSStyleDeclaration, drawn: DOMRectReadOnly, clips: readonly Clip[], moved: boolean, part: boolean): readonly Clip[] {
   const cuts = cutting(element, style, clips);
   const marked = moved ? clips.map((clip) => (cuts.includes(clip) ? { ...clip, moved: true } : clip)) : clips;
-  const under = /auto|scroll/.test(style.overflowY) ? marked.map((clip) => ({ ...clip, moved: false })) : marked;
+  const scrolls = /auto|scroll/.test(style.overflowY);
+  const under = scrolls ? marked.map((clip) => ({ ...clip, moved: false, scrolls: true })) : marked;
   const cutsOff =
     style.overflowX !== "visible" || style.overflowY !== "visible" || style.clipPath !== "none" || /paint|strict|content/.test(style.contain);
   if (!cutsOff) return under;
-  return [...under, { element, rect: drawn, shut: drawn.width < NEAR || drawn.height < NEAR, part, moved: false }];
+  return [...under, { element, rect: drawn, shut: drawn.width < NEAR || drawn.height < NEAR, part, moved: false, scrolls }];
 }
 
 /**

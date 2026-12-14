@@ -316,7 +316,8 @@ export function listRow(spec: ListRowSpec, current = false, pinned?: RowPinned):
     });
   }
   const shape = spec.loading ? "two-line" : twoLines(spec) ? "two-line" : "one-line";
-  const symbol = spec.icon ? (spec.tile ? "tile" : "icon") : undefined;
+  // A loading row says what it stands in for nowhere but in its skeletons, as the libraries' do.
+  const symbol = spec.icon && !spec.loading ? (spec.tile ? "tile" : "icon") : undefined;
   return probe(item, { role: "component", name: "ListRow", variant: variant(shape, symbol, spec.subtitleIcon && "subtitle-icon", spec.danger && "danger", spec.loading && "loading", standing(spec), spec.tip !== undefined && "tip"), fixed: spec.tip !== undefined ? { width: false, height: false } : FIXED_HEIGHT });
 }
 
