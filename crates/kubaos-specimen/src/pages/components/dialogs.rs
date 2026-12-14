@@ -236,7 +236,7 @@ fn long<'a>(photos: Vec<String>) -> Dialog<'a, Message> {
 }
 
 /// The password prompt: wrong once when `wrong`, its action waiting when `waiting`.
-fn password<'a>(look: &Look, wrong: bool, waiting: bool) -> Dialog<'a, Message> {
+pub(super) fn password<'a>(look: &Look, wrong: bool, waiting: bool) -> Dialog<'a, Message> {
     let value = if wrong { "hunter" } else { "" };
     let typed = field(value, "")
         .icon(Icon::Key)

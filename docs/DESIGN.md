@@ -416,6 +416,7 @@ Each component reports its shared name, its variant (the words below that apply,
 | `Meter` | none | height | full |
 | `Sparkline` | `inline` | height | none |
 | `Sheet` | none | none, holds content | surface |
+| `Backdrop` | `band`, `dim` or `glass` | none, holds content | none; surface, its `glass` |
 | `Dialog` | tone `Normal`, `Danger` | width | content |
 | `Scrim` | none | none | none; its window's over an app |
 | `Banner` | tone `Info`, `Warning`, `Danger`, `Tip`; size `Regular`, `Small`, `Line` | none, holds content | content; `Line` none |
