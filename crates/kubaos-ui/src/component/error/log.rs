@@ -32,7 +32,6 @@ use iced::advanced::Renderer as _;
 use iced::advanced::Shell;
 use iced::advanced::Widget;
 use iced::advanced::clipboard;
-use iced::advanced::graphics::text::cosmic_text::Cursor;
 use iced::advanced::layout;
 use iced::advanced::mouse;
 use iced::advanced::renderer;
@@ -42,12 +41,10 @@ use iced::advanced::widget::operation;
 use iced::advanced::widget::operation::scrollable::AbsoluteOffset;
 use iced::advanced::widget::operation::scrollable::RelativeOffset;
 use iced::advanced::widget::tree;
-use iced::alignment::Horizontal;
 use iced::keyboard;
 use iced::keyboard::Key;
 use iced::keyboard::Modifiers;
 use iced::keyboard::key::Named;
-use iced::widget;
 use iced::window;
 
 use crate::color;
@@ -65,8 +62,7 @@ use crate::probe;
 use crate::probe::Fixed;
 use crate::probe::Role;
 use crate::probe::Sideways;
-use crate::text::aligned;
-use crate::text::text;
+use crate::text::wrapped;
 use crate::tokens;
 use crate::tokens::Duration;
 use crate::tokens::Easing;
@@ -185,12 +181,11 @@ impl<'a, M: 'a> From<Log<'a>> for Element<'a, M> {
             column = column.width(Extent::Fill);
         }
         let shown = log.lines.iter().map(|&(level, line)| {
-            let line = line.to_owned();
             let colour = level.colour(&look);
             if log.unwrapped {
-                text(line, Type::Mono, colour)
+                wrapped::natural(line, Type::Mono, Some(colour))
             } else {
-                aligned(line, Type::Mono, colour, Horizontal::Left, Length::Fill)
+                wrapped::filling(line, Type::Mono, colour)
             }
         });
         let view = Element::new(View {
@@ -208,8 +203,6 @@ impl<'a, M: 'a> From<Log<'a>> for Element<'a, M> {
         probe::component("Log", ["", "", ""], Fixed::NONE, lit)
     }
 }
-
-type Paragraph = <Renderer as iced::advanced::text::Renderer>::Paragraph;
 
 struct View<'a, M> {
     /// The lines, a column of text.
@@ -354,10 +347,9 @@ impl<M> View<'_, M> {
         (room * state.shown / state.height).max(f32::from(Space::S24.px()))
     }
 
-    /// Line `index`'s shaped text.
-    fn paragraph(tree: &Tree, index: usize) -> Option<&Paragraph> {
-        let line = tree.children.first()?.children.get(index)?;
-        Some(line.state.downcast_ref::<widget::text::State<Paragraph>>().raw())
+    /// What line `index` draws.
+    fn shown(tree: &Tree, index: usize) -> Option<wrapped::Shown<'_>> {
+        tree.children.first()?.children.get(index).map(wrapped::shown)
     }
 
     /// The place in the lines under `point`, in the window.
@@ -370,7 +362,7 @@ impl<M> View<'_, M> {
         let mut last = At::default();
         for (line, node) in content.children().enumerate() {
             let bounds = node.bounds();
-            let Some(paragraph) = Self::paragraph(tree, line) else {
+            let Some(shown) = Self::shown(tree, line) else {
                 break;
             };
             let within = (point.y - bounds.y).clamp(0.0, bounds.height - 1.0);
@@ -379,10 +371,8 @@ impl<M> View<'_, M> {
                 let byte = if point.y < content.bounds().y {
                     0
                 } else {
-                    paragraph
-                        .buffer()
-                        .hit(inside.x.max(0.0), inside.y)
-                        .map_or(0, |cursor| cursor.index)
+                    let hit = shown.paragraph.buffer().hit(inside.x.max(0.0), inside.y);
+                    hit.map_or(0, |cursor| shown.byte(cursor))
                 };
                 last = At { line, byte };
             }
@@ -526,12 +516,13 @@ impl<M> View<'_, M> {
             if index < from.line || index > to.line || !bounds.intersects(seen) {
                 continue;
             }
-            let Some(paragraph) = Self::paragraph(tree, index) else {
+            let Some(shown) = Self::shown(tree, index) else {
                 continue;
             };
             let (start, end) = self.cut(index, from, to);
-            for run in paragraph.buffer().layout_runs() {
-                let Some((x, width)) = run.highlight(Cursor::new(0, start), Cursor::new(0, end)) else {
+            let (start, end) = (shown.cursor(start), shown.cursor(end));
+            for run in shown.paragraph.buffer().layout_runs() {
+                let Some((x, width)) = run.highlight(start, end) else {
                     continue;
                 };
                 let highlight = Rectangle {
