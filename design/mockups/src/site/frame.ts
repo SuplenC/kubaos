@@ -383,11 +383,50 @@ function naturalOf(element: HTMLElement | SVGElement, style: CSSStyleDeclaration
   // One line is as wide as iced measures it: the browser's own measure, in 64ths, can end a device
   // pixel further on. Further apart than that, the line is only the part of the words that shows.
   const whole = rows.length === 1 && Math.abs(advance * grown - measured) < 1 / perCss;
-  // Of several lines only the browser's measure is there, and it can end a 64th past the whole device
-  // pixel the widest ends on, which would round its box up to one more than iced's.
+  // Of several lines only the browser's measure is there. It can end a 64th past the whole device
+  // pixel the widest truly ends on, which would round its box up to one more than iced's, so a line
+  // that near one is measured again, finer.
   const past = measured * perCss - Math.floor(measured * perCss);
-  const widest = whole ? advance * grown : past < NEAR + 1e-3 ? measured - past / perCss : measured;
+  const near = !whole && past > 0 && past < NEAR + 1e-3 && element.childElementCount === 0;
+  const widest = whole ? advance * grown : near ? fineWidth(element, style) / perCss : measured;
   return { width: widest, height: Math.max(1, rows.length) * line };
+}
+
+/** How many times its size a line is drawn at to be measured finer than the browser's 64ths. */
+const FINER = 16;
+
+/** The widest of `element`'s lines, in its CSS pixels, its words laid out `FINER` times as large. */
+function fineWidth(element: Element, style: CSSStyleDeclaration): number {
+  const meter = document.createElement("span");
+  meter.style.cssText = "position:absolute;visibility:hidden;white-space:pre";
+  for (const property of ["font-family", "font-weight", "font-kerning", "font-feature-settings", "font-variant-ligatures", "letter-spacing"])
+    meter.style.setProperty(property, style.getPropertyValue(property));
+  meter.style.fontSize = `${Number.parseFloat(style.fontSize) * FINER}px`;
+  document.documentElement.append(meter);
+  let most = 0;
+  for (const words of wordsOf(element)) {
+    meter.textContent = words;
+    most = Math.max(most, meter.getBoundingClientRect().width / FINER);
+  }
+  meter.remove();
+  return most;
+}
+
+/** The words on each of `element`'s lines, as they break, less the spaces they break at. */
+function wordsOf(element: Element): string[] {
+  const rows = new Map<number, string>();
+  const range = document.createRange();
+  for (const node of element.childNodes) {
+    let at = 0;
+    for (const letter of node.textContent ?? "") {
+      range.setStart(node, at);
+      range.setEnd(node, (at += letter.length));
+      const rect = range.getBoundingClientRect();
+      const key = Math.round(rect.top + rect.height / 2);
+      rows.set(key, (rows.get(key) ?? "") + letter);
+    }
+  }
+  return [...rows.values()].map((words) => words.trim());
 }
 
 /**
