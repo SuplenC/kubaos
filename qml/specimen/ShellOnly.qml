@@ -23,6 +23,15 @@ K.Page {
         K.Stack {
             gap: K.Tokens.space.s48
 
+            S.BarItems {
+            }
+
+            S.ClockPills {
+            }
+
+            S.BarWorkspaces {
+            }
+
             S.DayStrips {
             }
 

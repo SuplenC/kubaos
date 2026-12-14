@@ -7,7 +7,9 @@ backdrop
 badge
 badged-icon
 banner
+bar
 bar-audio
+bar-contents
 button
 button-bar
 calendar
@@ -51,6 +53,7 @@ motion
 notification-card
 notification-group
 notification-popup
+on-air-marks
 order-list
 page
 panel-page
