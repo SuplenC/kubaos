@@ -41,9 +41,14 @@ Item {
         "tnum": 1
     } : {}
     // Each line's words and its width in logical pixels.
-    // The words in lines as they wrap in `room`, before `maximumLines` cuts them.
-    readonly property var laid: root.layOut(root.text, root.room, root.style, root.shaped)
-    readonly property var fitted: root.wholeWords(root.laid)
+    // The words in lines as they wrap in `room`, a word wider than it whole on a line of its own.
+    readonly property var wrapped: root.layOut(root.text, root.room, root.style, root.shaped, false)
+    // The lines all of the words take, whatever `maximumLines` keeps: such a word runs on from line
+    // to line.
+    readonly property var laid: root.room > 0 && root.wrapped.some(line => line.width > root.room) ? root.layOut(root.text, root.room, root.style, root.shaped, true) : root.wrapped
+    // The lines `maximumLines` cuts: a word is cut at an ellipsis then, rather than run on.
+    readonly property var offered: root.maximumLines > 0 ? root.wrapped : root.laid
+    readonly property var fitted: root.wholeWords(root.offered)
     readonly property var lines: root.clamped(root.fitted)
     // Whether Qt cuts the words: more lines than `maximumLines` keeps, or one wider than the room
     // or than a box its owner made narrower.
@@ -61,7 +66,7 @@ Item {
     readonly property var probe: ({
             role: "text",
             // What shows of it: words cut after a whole one are the ones before the cut.
-            content: root.fitted === root.laid ? root.text : root.fitted.map(line => line.text).join(" "),
+            content: root.fitted === root.offered ? root.text : root.fitted.map(line => line.text).join(" "),
             natural: {
                 width: root.naturalWidth,
                 height: root.naturalHeight
@@ -156,10 +161,11 @@ Item {
     }
 
     // `text` in lines no wider than `room`: each line takes words while they fit, and a word wider
-    // than the room starts a line of its own and runs on, cut after the last character that fits.
-    // A paragraph that fits is one line, measured once: no part of a line is wider than the whole. A line is
-    // `hyphened` where it ends after a hyphen or inside a word, so no space follows it.
-    function layOut(text: string, room: real, style: QtObject, shaped: bool): var {
+    // than the room starts a line of its own, and where `runsOn` goes on in the next, cut after the
+    // last character that fits. A paragraph that fits is one line, measured once: no part of a line
+    // is wider than the whole. A line is `hyphened` where it ends after a hyphen or inside a word,
+    // so no space follows it.
+    function layOut(text: string, room: real, style: QtObject, shaped: bool, runsOn: bool): var {
         const lines = [];
         for (const paragraph of text.split("\n")) {
             const whole = K.Advances.of(style, shaped, paragraph);
@@ -184,8 +190,7 @@ Item {
                 } else {
                     line = longer;
                 }
-                // Words kept to a few lines are cut instead, where an ellipsis ends them.
-                while (root.maximumLines === 0 && K.Advances.of(style, shaped, line.replace(/ $/, "")) > room) {
+                while (runsOn && line !== "" && K.Advances.of(style, shaped, line.replace(/ $/, "")) > room) {
                     const start = root.longest(line, room, kept => K.Advances.of(style, shaped, kept)) || Array.from(line)[0];
                     if (start === line)
                         break;
