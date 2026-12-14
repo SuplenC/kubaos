@@ -100,6 +100,12 @@ lock-bright              lock           LockShot    -                 idle cyber
 lock-busy                lock           LockShot    -                 idle shinjuku/train-neon-streak.jpg
 polkit                   polkit         PolkitShot  -
 polkit-failed            polkit         PolkitShot  -                 failed
+polkit-code              polkit         PolkitShot  -                 code
+polkit-checking          polkit         PolkitShot  -                 checking
+polkit-touch             polkit         PolkitShot  -                 touch
+polkit-reader            polkit         PolkitShot  -                 reader
+polkit-unknown           polkit         PolkitShot  -                 unknown
+polkit-pin               polkit         PolkitShot  -                 pin
 menu                     menu           MenuShot    -                 typed
 menu-actions             menu           MenuShot    -                 actions
 menu-actions-long        menu           MenuShot    -                 actions-long
