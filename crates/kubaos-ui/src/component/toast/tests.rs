@@ -1,13 +1,23 @@
 use std::time::Duration as Time;
 use std::time::Instant;
 
+use iced::Element;
+use iced::Rectangle;
+use iced::Size;
+use iced::widget;
+use iced_test::selector;
+use iced_test::simulator::Simulator;
+
 use super::DEFAULT_STAY;
 use super::RISE;
 use super::Toasts;
 use super::arriving;
 use super::toast;
+use crate::look::Look;
 use crate::motion::Motion;
+use crate::scale::Scale;
 use crate::tokens::Duration;
+use crate::tokens::Mode;
 
 const FRAME: Time = Time::from_millis(1);
 
@@ -67,4 +77,37 @@ fn another_takes_the_place_of_the_one_showing() {
 fn a_toast_rises_as_it_arrives_unless_motion_is_reduced() {
     assert_eq!(arriving(Motion::default(), Time::ZERO), (0.0, RISE));
     assert_eq!(arriving(Motion::default().reduced(), Time::ZERO), (0.0, 0.0));
+}
+
+/// Where `element` is, given `room` across.
+fn bounds(element: Element<'_, ()>, room: f32) -> Rectangle {
+    let settings = iced::Settings {
+        fonts: crate::text::FONTS.iter().map(|font| (*font).into()).collect(),
+        default_font: crate::text::default_font(),
+        ..iced::Settings::default()
+    };
+    let shown = widget::container(widget::container(element).id("toast")).width(room);
+    let mut ui = Simulator::with_size(settings, Size::new(800.0, 800.0), shown);
+    ui.find(selector::id("toast")).expect("toast").bounds()
+}
+
+#[test]
+fn a_toast_with_no_room_for_its_words_wraps_them_and_keeps_its_hint() {
+    let look = Look::new(Mode::Dark, Scale::default());
+    let words = "Forgot Home 5G and every other network saved here.";
+    let said = || toast(words).undo("Ctrl+Z", "Undo");
+    let whole = bounds(said().view(&look), 800.0);
+    let alone = bounds(toast(words).view(&look), 800.0);
+    let hint = whole.width - alone.width;
+    let room = alone.width;
+
+    // The words beside the hint wrap as they do alone in the room the hint leaves them.
+    let beside = bounds(said().view(&look), room);
+    let without = bounds(toast(words).view(&look), room - hint);
+
+    assert!(beside.height > whole.height, "{beside:?}");
+    assert!(
+        (beside.width - without.width - hint).abs() < 1e-3,
+        "{beside:?} {without:?}"
+    );
 }
