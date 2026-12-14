@@ -401,17 +401,26 @@ function naturalOf(element: HTMLElement | SVGElement, style: CSSStyleDeclaration
   const whole = rows.length === 1 && Math.abs(advance * grown - measured) < 1 / perCss;
   // Of several lines only the browser's measure is there. It can end a 64th past the whole device
   // pixel the widest truly ends on, which would round its box up to one more than iced's, so a line
-  // that near one is measured again, finer.
+  // that near one is measured again, finer. So are lines iced shapes in runs, which the browser
+  // kerns across.
   const past = measured * perCss - Math.floor(measured * perCss);
-  const near = !whole && past > 0 && past < NEAR + 1e-3 && element.childElementCount === 0;
-  const widest = whole ? advance * grown : near ? fineWidth(element, style) / perCss : measured;
+  const near = past > 0 && past < NEAR + 1e-3;
+  const apart = element.hasAttribute("data-shaped") && RUN_END.test(element.textContent ?? "");
+  const finer = !whole && (near || apart) && element.childElementCount === 0;
+  const widest = whole ? advance * grown : finer ? fineWidth(element, style) / perCss : measured;
   return { width: widest, height: Math.max(1, rows.length) * line };
 }
 
 /** How many times its size a line is drawn at to be measured finer than the browser's 64ths. */
 const FINER = 16;
 
-/** The widest of `element`'s lines, in its CSS pixels, its words laid out `FINER` times as large. */
+/** Where a run iced shapes alone ends in shaped words: after a slash before a letter, where it lets a line end. */
+const RUN_END = /(?<=\/)(?=[A-Za-z\u00c0-\u024f])/;
+
+/**
+ * The widest of `element`'s lines, in its CSS pixels, its words laid out `FINER` times as large:
+ * shaped words in the runs iced shapes one at a time, kerning inside each alone.
+ */
 function fineWidth(element: Element, style: CSSStyleDeclaration): number {
   const meter = document.createElement("span");
   meter.style.cssText = "position:absolute;visibility:hidden;white-space:pre";
@@ -421,8 +430,12 @@ function fineWidth(element: Element, style: CSSStyleDeclaration): number {
   document.documentElement.append(meter);
   let most = 0;
   for (const words of wordsOf(element)) {
-    meter.textContent = words;
-    most = Math.max(most, meter.getBoundingClientRect().width / FINER);
+    const runs = element.hasAttribute("data-shaped") ? words.split(RUN_END) : [words];
+    const width = runs.reduce((sum, run) => {
+      meter.textContent = run;
+      return sum + meter.getBoundingClientRect().width;
+    }, 0);
+    most = Math.max(most, width / FINER);
   }
   meter.remove();
   return most;
