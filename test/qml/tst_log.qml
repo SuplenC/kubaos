@@ -88,17 +88,34 @@ TestCase {
 
     function test_a_drag_selects_words_to_copy(): void {
         keyClick(Qt.Key_Home);
-        const each = K.Advances.of(log.style, false, "line 0") / 6;
-        const x = at => K.Tokens.space.s16 + at * each;
+        const x = words => K.Tokens.space.s16 + K.Advances.of(log.style, false, words);
         const y = line => K.Tokens.space.s12 + (line + 0.5) * log.style.line;
 
-        mousePress(log, x(2), y(0));
-        mouseMove(log, x(4), y(1));
-        mouseRelease(log, x(4), y(1));
+        mousePress(log, x("li"), y(0));
+        mouseMove(log, x("line"), y(1));
+        mouseRelease(log, x("line"), y(1));
         keyClick(Qt.Key_C, Qt.ControlModifier);
         paste.clear();
         paste.paste();
 
         compare(paste.text, "ne 0\nline");
+    }
+
+    function test_a_drag_ends_at_the_letter_under_it_past_glyphs_of_another_font(): void {
+        const words = "東京 → fetched";
+        log.lines = [
+            {
+                level: "info",
+                text: words
+            }
+        ];
+        tryCompare(log, "reach", 0);
+        const left = K.Tokens.space.s16;
+        const top = K.Tokens.space.s12 + log.style.line / 2;
+        const across = K.Advances.of(log.style, true, "東京 → ");
+
+        mouseDrag(log, left, top, across, 0);
+
+        compare(log.selection.map(end => end.at), [0, "東京 → ".length]);
     }
 }
