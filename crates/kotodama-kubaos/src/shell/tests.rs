@@ -170,3 +170,49 @@ fn the_stutter_item_is_found_by_what_people_type() {
         [TOGGLE, ON, OFF]
     );
 }
+
+#[test]
+fn the_seed_leaves_the_bar_in_its_default_layout() {
+    assert_eq!(word(SEED, BAR_KEY), None);
+}
+
+#[test]
+fn the_bar_item_goes_through_the_layouts_and_picks_one_by_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("settings.json");
+    fs::write(&file, SEED).unwrap();
+    let read = || word(&fs::read_to_string(&file).unwrap(), BAR_KEY);
+
+    for layout in ["floating", "islands", "bar"] {
+        run(BAR, NEXT, &file).unwrap();
+        assert_eq!(read().as_deref(), Some(layout));
+    }
+    run(BAR, "islands", &file).unwrap();
+    assert_eq!(read().as_deref(), Some("islands"));
+}
+
+#[test]
+fn a_bar_layout_the_shell_doesnt_have_goes_to_the_one_after_the_default() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("settings.json");
+    fs::write(&file, "{\n  \"barLayout\": \"dock\"\n}\n").unwrap();
+
+    run(BAR, NEXT, &file).unwrap();
+
+    assert_eq!(
+        word(&fs::read_to_string(&file).unwrap(), BAR_KEY).as_deref(),
+        Some("floating")
+    );
+}
+
+#[test]
+fn the_bar_item_has_an_action_for_every_layout_and_no_switch() {
+    let dir = tempfile::tempdir().unwrap();
+    let item = items().into_iter().find(|item| item.id == BAR).expect("the bar's Item");
+
+    assert_eq!(
+        item.actions.iter().map(|action| action.id.as_str()).collect::<Vec<_>>(),
+        [NEXT, "bar", "floating", "islands"]
+    );
+    assert!(run(BAR, TOGGLE, &dir.path().join("settings.json")).is_err());
+}

@@ -723,6 +723,8 @@ run = ["dot-session", "restart-shell"]
 # keeping your comments; the shell reads it again at once. "Always show the bell:
 # on/off" is one too, the same way: it writes `alwaysShowBell`, and the bar's
 # bell shows all the time, or only while there's a notification.
+# "Bar layout" is the third, with three values: Enter goes to the next layout,
+# and Ctrl+K picks Bar, Floating or Islands. It writes `barLayout`.
 
 # Idle (crates/kubaos-idle). "Lock after…", "Screens off after…", "Suspend
 # after…" and "When the lid closes…" are the Extension's own Items: Enter
