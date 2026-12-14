@@ -39,7 +39,7 @@ import { declare, FIXED_HEIGHT, probe, scrolls, variant } from "./probe.ts";
 import { skeleton } from "./skeleton.ts";
 import { switchControl } from "./switch.ts";
 import { focusRing } from "./focus.ts";
-import { clamped, marked, type Run } from "./text.ts";
+import { clamped, cutsShort, marked, type Run } from "./text.ts";
 import { length } from "./tokens.ts";
 import { settings } from "../site/settings.ts";
 
@@ -168,7 +168,10 @@ function lead(spec: ListRowSpec): Element | null {
 /** The title over its subtitle. */
 function words(spec: ListRowSpec): HTMLElement {
   const title = spec.matched ? marked(spec.title, "body_strong", "on_surface", spec.matched) : clamped(spec.title, "body_strong");
-  if (spec.matched) title.dataset.clamped = "line";
+  if (spec.matched) {
+    title.dataset.clamped = "line";
+    cutsShort(title, "body_strong");
+  }
   if (spec.named) declare(title, { variable: true });
   title.classList.add("k-list-title");
   title.style.color = "var(--title)";

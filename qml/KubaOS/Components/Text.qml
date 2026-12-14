@@ -53,7 +53,7 @@ Item {
     // One line's words, wider than `room`, cut after the last character that fits, or empty: Qt's own
     // elide, left to words only a narrower box cuts, cuts up to a character sooner and keeps the
     // space before the ellipsis.
-    readonly property bool crowded: root.maximumLines === 1 && !root.lit && (root.fitted.length > 1 ? root.lines[0].width >= root.room : root.fitted[0].width > root.room)
+    readonly property bool crowded: root.maximumLines === 1 && (root.fitted.length > 1 ? root.lines[0].width >= root.room : root.fitted[0].width > root.room)
     readonly property string short: root.crowded ? root.fit(root.lines[0].text, root.width > 0 ? Math.min(root.room, root.width) : root.room) : ""
     readonly property bool lit: root.markup !== "" && root.lines.length === 1
     readonly property real naturalWidth: root.alternatives.reduce((widest, words) => Math.max(widest, K.Advances.of(root.style, /[^\x00-\x7f]/.test(words), words)), root.lines.reduce((widest, line) => Math.max(widest, line.width), 0))
@@ -76,20 +76,32 @@ Item {
         return K.Advances.of(root.style, root.shaped, words);
     }
 
-    // The longest start of `words`, which don't fit `room` whole, that fits with an ellipsis after it.
-    function fit(words: string, room: real): string {
+    // The longest start of `words`, which don't fit `room` whole, that does, as `width` measures one.
+    function longest(words: string, room: real, width: var): string {
         const characters = Array.from(words);
-        const cut = kept => `${characters.slice(0, kept).join("").replace(/ +$/, "")}…`;
         let fits = 0;
         let over = characters.length;
         while (over - fits > 1) {
             const middle = Math.floor((fits + over) / 2);
-            if (K.Advances.of(root.style, true, cut(middle)) <= room + 1e-3)
+            if (width(characters.slice(0, middle).join("")) <= room + 1e-3)
                 fits = middle;
             else
                 over = middle;
         }
-        return cut(fits);
+        return characters.slice(0, fits).join("");
+    }
+
+    // The longest start of `words`, which don't fit `room` whole, that fits with an ellipsis after it.
+    function fit(words: string, room: real): string {
+        const cut = start => `${start.replace(/ +$/, "")}…`;
+        return cut(root.longest(words, room, start => K.Advances.of(root.style, true, cut(start))));
+    }
+
+    // `words` in `StyledText`, its first `kept` characters and the colours of their runs, and an
+    // ellipsis after them.
+    function cutMarkup(words: string, kept: int): string {
+        let left = kept;
+        return words.replace(/<[^>]*>|&[a-z]+;|[^<&]/gu, each => each.startsWith("<") || left-- > 0 ? each : "") + "…";
     }
 
     // `lines`, or where there are more of them than the several `maximumLines` keeps, as many of
@@ -144,9 +156,9 @@ Item {
     }
 
     // `text` in lines no wider than `room`: each line takes words while they fit, and a word wider
-    // than the room has a line of its own. A paragraph that
-    // fits is one line, measured once: no part of a line is wider than the whole. A line is
-    // `hyphened` where it ends after a hyphen, so no space follows it.
+    // than the room starts a line of its own and runs on, cut after the last character that fits.
+    // A paragraph that fits is one line, measured once: no part of a line is wider than the whole. A line is
+    // `hyphened` where it ends after a hyphen or inside a word, so no space follows it.
     function layOut(text: string, room: real, style: QtObject, shaped: bool): var {
         const lines = [];
         for (const paragraph of text.split("\n")) {
@@ -172,6 +184,18 @@ Item {
                 } else {
                     line = longer;
                 }
+                // Words kept to a few lines are cut instead, where an ellipsis ends them.
+                while (root.maximumLines === 0 && K.Advances.of(style, shaped, line.replace(/ $/, "")) > room) {
+                    const start = root.longest(line, room, kept => K.Advances.of(style, shaped, kept)) || Array.from(line)[0];
+                    if (start === line)
+                        break;
+                    lines.push({
+                        text: start,
+                        width: K.Advances.of(style, shaped, start),
+                        hyphened: true
+                    });
+                    line = line.slice(start.length);
+                }
             }
             lines.push({
                 text: line,
@@ -189,7 +213,7 @@ Item {
         y: K.Advances.drop(root.style, root.dpr, root.centredFor !== null ? root.baselineOffset : NaN)
         width: root.width
         height: root.height
-        text: root.lit ? root.markup : root.short !== "" ? root.short : root.lines.map(line => line.text).join("\n")
+        text: root.lit ? (root.short !== "" ? root.cutMarkup(root.markup, Array.from(root.short).length - 1) : root.markup) : root.short !== "" ? root.short : root.lines.map(line => line.text).join("\n")
         textFormat: root.lit ? Text.StyledText : Text.PlainText
         color: root.color
         horizontalAlignment: root.horizontalAlignment
