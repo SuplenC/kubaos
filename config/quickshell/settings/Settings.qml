@@ -31,9 +31,6 @@ Singleton {
     // listener, config/hypr/hypridle.conf). Videos stop decoding then.
     readonly property int screenOffAfter: 600
 
-    // Label workspaces with kanji numerals (一 二 三) instead of digits.
-    readonly property bool workspaceKanji: false
-
     // The Command menu's motion: "full", or "fades" for fades alone, with
     // nothing sliding or moving. The user layer's `menuMotion` wins.
     readonly property string menuMotion: ["full", "fades"].includes(user.menuMotion) ? user.menuMotion : "full"
@@ -69,6 +66,16 @@ Singleton {
     // one strip `size.gap` from them; or "islands", a strip per group. The user layer's
     // `barLayout` wins; the Command menu's "Bar layout" Item writes it.
     readonly property string barLayout: ["bar", "floating", "islands"].includes(user.barLayout) ? user.barLayout : "bar"
+
+    // How the bar marks each workspace: "dotdash", a dot the shown one stretches into a dash;
+    // "numbers", digits; "kanji", kanji numerals; "dots"; or "dashes". The user layer's
+    // `workspaceMarks` wins; the Command menu's "Workspace marks" Item writes it.
+    readonly property string workspaceMarks: ["dotdash", "numbers", "kanji", "dots", "dashes"].includes(user.workspaceMarks) ? user.workspaceMarks : "dotdash"
+
+    // With digits or kanji, whether only the shown workspace's shows until the pointer is on them.
+    // The user layer's `workspaceOnlyCurrent` wins; the Command menu's "Only the current
+    // workspace's number" Item writes it.
+    readonly property bool workspaceOnlyCurrent: typeof user.workspaceOnlyCurrent === "boolean" ? user.workspaceOnlyCurrent : false
 
     // Popup lifetime when the sender does not set one, in milliseconds.
     readonly property int notificationTimeout: 6000

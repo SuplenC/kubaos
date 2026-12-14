@@ -1,18 +1,20 @@
-//! The shell's settings the Command menu changes: the neon flicker, "Always show the bell" and the
-//! bar's layout, keys of the user layer's `desktop/quickshell/settings.json`. The Extension writes
+//! The shell's settings the Command menu changes: the neon flicker, "Always show the bell", the
+//! bar's layout and its workspaces' marks, keys of the user layer's
+//! `desktop/quickshell/settings.json`. The Extension writes
 //! the file itself, keeping the user's comments and other keys, so the Items work with the shell
 //! down; the shell reads the file again as soon as it changes
 //! (`config/quickshell/settings/Settings.qml`).
 //!
 //! # Owns
 //!
-//! - The "Neon flicker", "Always show the bell" and "Bar layout" Items and their Actions.
+//! - The "Neon flicker", "Always show the bell", "Bar layout", "Workspace marks" and "Only the
+//!   current workspace's number" Items and their Actions.
 //! - Reading and setting one key of the file, in place.
 //!
 //! # Not here
 //!
 //! - What the flicker does: the power change's stutter in `KubaOS.Components`' `Motion` and
-//!   `kubaos-ui`'s `motion`. The bell and the layouts: `config/quickshell/modules/bar`.
+//!   `kubaos-ui`'s `motion`. The bell, the layouts and the marks: `config/quickshell/modules/bar`.
 
 use std::fs;
 use std::io;
@@ -64,6 +66,26 @@ const BAR_LAYOUTS: &[(&str, &str)] = &[
     ("floating", "Floating: one strip off the edges"),
     ("islands", "Islands: a strip for each group"),
 ];
+
+/// The workspaces' marks' Item.
+pub const MARKS: &str = "workspace-marks";
+/// The workspaces' marks' key in the file.
+pub const MARKS_KEY: &str = "workspaceMarks";
+/// The workspaces' marks, the default first, as `Settings.qml` has them.
+const WORKSPACE_MARKS: &[(&str, &str)] = &[
+    ("dotdash", "Dot and dash: the current one a dash"),
+    ("numbers", "Numbers: 1 2 3"),
+    ("kanji", "Kanji: 一 二 三"),
+    ("dots", "Dots"),
+    ("dashes", "Dashes"),
+];
+
+/// "Only the current workspace's number"'s Item.
+pub const ONLY_CURRENT: &str = "workspace-only-current";
+/// "Only the current workspace's number"'s key in the file.
+pub const ONLY_CURRENT_KEY: &str = "workspaceOnlyCurrent";
+/// Every workspace's number shows when the file doesn't say, as `Settings.qml` has it.
+const DEFAULT_ONLY_CURRENT: bool = false;
 
 /// Why the settings file couldn't be changed.
 #[derive(Debug, thiserror::Error)]
@@ -145,7 +167,7 @@ struct Setting {
     primary: &'static str,
 }
 
-const SETTINGS: [Setting; 3] = [
+const SETTINGS: [Setting; 5] = [
     Setting {
         id: FLICKER,
         key: FLICKER_KEY,
@@ -178,6 +200,28 @@ const SETTINGS: [Setting; 3] = [
         keywords: &["bar", "top bar", "panel", "layout", "floating", "islands", "desktop"],
         primary: "Next layout",
     },
+    Setting {
+        id: MARKS,
+        key: MARKS_KEY,
+        values: Values::Choice(WORKSPACE_MARKS),
+        title: "Workspace marks",
+        subtitle: "How the bar marks each workspace: numbers, kanji, dots or dashes",
+        icon: "preferences-desktop",
+        keywords: &["workspaces", "bar", "numbers", "digits", "kanji", "dots", "dashes"],
+        primary: "Next marks",
+    },
+    Setting {
+        id: ONLY_CURRENT,
+        key: ONLY_CURRENT_KEY,
+        values: Values::Switch {
+            default: DEFAULT_ONLY_CURRENT,
+        },
+        title: "Only the current workspace's number: on/off",
+        subtitle: "With numbers or kanji, the others show while the pointer is on them",
+        icon: "preferences-desktop",
+        keywords: &["workspaces", "bar", "numbers", "kanji", "marks", "hide"],
+        primary: "Show only the current number, or all of them",
+    },
 ];
 
 /// The Items.
@@ -206,7 +250,7 @@ pub fn items() -> Vec<Item> {
 }
 
 /// Every id of an Item this module sends, which no action of the registry may take.
-pub fn ids() -> [&'static str; 3] {
+pub fn ids() -> [&'static str; 5] {
     SETTINGS.map(|setting| setting.id)
 }
 

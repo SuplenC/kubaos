@@ -20,4 +20,14 @@
   // the edges; "floating", one strip a little away from them; "islands", a strip for
   // each group. "Bar layout" in the Command menu changes it.
   // "barLayout": "bar"
+
+  // How the bar marks each workspace: "dotdash" (default), a dot that the shown one
+  // stretches into a dash; "numbers", 1 2 3; "kanji", 一 二 三; "dots"; "dashes".
+  // "Workspace marks" in the Command menu changes it.
+  // "workspaceMarks": "dotdash"
+
+  // With numbers or kanji: true shows only the current workspace's until the pointer
+  // is on them, false (default) all of them. "Only the current workspace's number" in
+  // the Command menu turns it on and off.
+  // "workspaceOnlyCurrent": false
 }

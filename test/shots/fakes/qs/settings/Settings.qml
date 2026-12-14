@@ -9,7 +9,6 @@ QtObject {
     readonly property string wallpaperAnimate: "ac"
     readonly property string lockLoop: ""
     readonly property int screenOffAfter: 600
-    readonly property bool workspaceKanji: false
     property string menuMotion: "full"
     readonly property bool neonFlicker: true
     readonly property bool u2f: true
@@ -18,6 +17,8 @@ QtObject {
     readonly property int notificationTimeout: 6000
     property bool alwaysShowBell: false
     property string barLayout: "bar"
+    property string workspaceMarks: "dotdash"
+    property bool workspaceOnlyCurrent: false
     property var user: ({})
 
     function readUser(text: string): void {

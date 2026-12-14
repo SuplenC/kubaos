@@ -7,8 +7,7 @@ RUNTIME_DIR/hypr/SIGNATURE for a Quickshell started with
 HYPRLAND_INSTANCE_SIGNATURE=SIGNATURE and KUBAOS_WORKSPACES_PROBE=1, and writes
 the per-screen workspace state file in STATE_DIR/kubaos/hypr. QS_LOG is
 Quickshell's log, where the bar's probe lines (`workspaces probe: SCREEN
-GROUPS`, `active workspace probe: SCREEN ID`, `indicator probe: SCREEN ID X`,
-X `none` while the indicator isn't drawn, and `active window probe: SCREEN
+GROUPS`, `active workspace probe: SCREEN ID` and `active window probe: SCREEN
 "TITLE"`) tell it the bar has caught up. SWAYSOCK is the headless sway the
 session runs in, whose screens it adds and takes away.
 
@@ -50,8 +49,6 @@ each kind in QS_LOG.
 
 import json
 import os
-import pathlib
-import re
 import socket
 import subprocess
 import sys
@@ -62,15 +59,6 @@ PRIMARY = "HEADLESS-1"
 SECOND = "HEADLESS-2"
 # Each step waits this long for Quickshell before the run fails.
 STEP_TIMEOUT_S = 30
-# The bar's cell, `size.chip` in design/tokens.toml: the indicator's place is
-# a whole number of them in a group of cells alone.
-CELL = int(
-    re.search(
-        r"^chip = (\d+)$",
-        (pathlib.Path(__file__).resolve().parents[2] / "design" / "tokens.toml").read_text(encoding="utf-8"),
-        re.M,
-    ).group(1)
-)
 
 
 # The compositor's state, and the request and event sockets serving it.
@@ -356,11 +344,6 @@ def active_probe(screen, workspace):
     return f"active workspace probe: {screen} {workspace}"
 
 
-# The indicator on the cell `cells` cells from the pill's start, or not drawn.
-def indicator_probe(screen, workspace, cells=None):
-    return f"indicator probe: {screen} {workspace} {'none' if cells is None else cells * CELL}"
-
-
 def title_probe(screen, title):
     return f"active window probe: {screen} {json.dumps(title)}"
 
@@ -391,7 +374,6 @@ def groups_leave_the_primary(hyprland, state_dir, log):
     wait(hyprland.listener_ready, "Quickshell connecting to the event socket")
     wait(hyprland.served_workspaces, "Quickshell reading the workspaces")
     wait_for_probe(log, 0, groups_probe(PRIMARY, "[[1,2],[33,34],[41]]"), "the waiting groups on the primary")
-    wait_for_probe(log, 0, indicator_probe(PRIMARY, 1, 0), "the indicator on the primary's workspace 1")
     hyprland.emit("activewindow>>foot,window 33", f"activewindowv2>>{hyprland.windows[33]:x}")
     wait_for_probe(log, 0, title_probe(PRIMARY, "window 33"), "the focused window's title on the primary")
 
@@ -422,12 +404,10 @@ def primary_comes_back(hyprland, log):
     since = log_end(log)
     hyprland.unplug(PRIMARY)
     wait_for_probe(log, since, active_probe(PRIMARY, 0), "the bar showing no workspace while Hyprland lists no primary")
-    wait_for_probe(log, since, indicator_probe(PRIMARY, 0), "the indicator gone while Hyprland lists no primary")
 
     since = log_end(log)
     hyprland.replug(PRIMARY, "Headless panel")
     wait_for_probe(log, since, active_probe(PRIMARY, 1), "the bar showing workspace 1 once Hyprland lists the primary again")
-    wait_for_probe(log, since, indicator_probe(PRIMARY, 1, 0), "the indicator on workspace 1 once the primary is back")
     wait_for_probe(log, since, groups_probe(PRIMARY, "[[1,2,4,5]]"), "the primary's group once it is back")
     hyprland.focus(PRIMARY)
 
@@ -451,7 +431,6 @@ def second_screen_arrives(hyprland, state_dir, log, swaysock):
     hyprland.unplug(SECOND)
     wait_for_probe(log, since, groups_probe(PRIMARY, "[[1,2,4,5]]"), "the primary's group once HEADLESS-2 is gone")
     wait_for_last(log, active_probe(PRIMARY, 1), "the primary showing workspace 1 once HEADLESS-2 is gone")
-    wait_for_last(log, indicator_probe(PRIMARY, 1, 0), "the primary's indicator on workspace 1 once HEADLESS-2 is gone")
 
     since = log_end(log)
     sway(swaysock, "output", SECOND, "enable")
@@ -463,7 +442,6 @@ def second_screen_arrives(hyprland, state_dir, log, swaysock):
 def shows_its_workspace(log, since, when):
     wait_for_probe(log, since, active_probe(SECOND, 11), f"HEADLESS-2's bar showing workspace 11 {when}")
     wait_for_probe(log, since, groups_probe(SECOND, "[[11]]"), f"HEADLESS-2's group {when}")
-    wait_for_probe(log, since, indicator_probe(SECOND, 11, 0), f"HEADLESS-2's indicator on workspace 11 {when}")
 
 
 # 4: the screen without the focus switches workspace.
@@ -475,9 +453,7 @@ def unfocused_screen_switches(hyprland, log):
     since = log_end(log)
     hyprland.switch(SECOND, 12)
     wait_for_probe(log, since, active_probe(SECOND, 12), "HEADLESS-2's bar showing the workspace it switched to")
-    wait_for_probe(log, since, indicator_probe(SECOND, 12, 1), "HEADLESS-2's indicator on workspace 12")
     wait_for_last(log, active_probe(PRIMARY, 1), "the primary still showing workspace 1")
-    wait_for_last(log, indicator_probe(PRIMARY, 1, 0), "the primary's indicator still on workspace 1")
     wait_for_last(log, groups_probe(PRIMARY, "[[1,2,4,5]]"), "the primary's group at the end")
 
 

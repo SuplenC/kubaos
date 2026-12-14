@@ -73,8 +73,8 @@ Item {
         })
 
     // What the row draws, in order: `{ key, kind, workspace, number, strong, label, occupied, urgent }`,
-    // `kind` "cell", "plus", "gap" (a hairline, `strong` beside a borrowed group) or "label" (a
-    // borrowed group's name).
+    // `kind` "cell", "plus", "gap" (a hairline, `strong` beside a borrowed group), "end" (the one
+    // after a borrowed group that ends the row) or "label" (a borrowed group's name).
     readonly property var entries: {
         const result = [];
         const entry = (key, kind, more) => result.push(Object.assign({
@@ -112,7 +112,7 @@ Item {
                     workspace: group.plus
                 });
             if (borrowed && index === root.groups.length - 1)
-                entry(`end${group.block}`, "gap", {
+                entry(`end${group.block}`, "end", {
                     strong: true
                 });
         });
@@ -148,13 +148,14 @@ Item {
             const room = root.numberRoom(number);
             return Math.round(2 * Math.round(room) + root.labelWidth(label) - room);
         }
-        return kind === "gap" ? K.Tokens.space.s20 : root.cell;
+        return kind === "gap" || kind === "end" ? K.Tokens.space.s20 : root.cell;
     }
 
-    // Whether an entry is there only while the pointer is on the workspaces.
+    // Whether an entry is there only while the pointer is on the workspaces. The hairline that ends
+    // the row always stays: it parts them from what the bar draws next.
     function extra(kind: string, workspace: int): bool {
         if (root.numbered && root.onlyCurrent)
-            return !(kind === "cell" && workspace === root.active);
+            return kind !== "end" && !(kind === "cell" && workspace === root.active);
         return kind === "plus" || kind === "label";
     }
 
@@ -342,7 +343,7 @@ Item {
         }
 
         Loader {
-            sourceComponent: entry.kind === "gap" ? rule : entry.kind === "label" ? name : entry.kind === "plus" ? plus : cell
+            sourceComponent: entry.kind === "gap" || entry.kind === "end" ? rule : entry.kind === "label" ? name : entry.kind === "plus" ? plus : cell
         }
 
         Component {
