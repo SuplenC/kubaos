@@ -27,6 +27,12 @@ Item {
     property real inset: 0
     // How many items are in view before the rest scroll; 0 for all of them.
     property int most: 0
+    // Whether an item the pointer reaches scrolls into view, as one the keys reach does; off, what is
+    // under the pointer stays under it.
+    property bool pointerScrolls: true
+    // How far its items are scrolled, and how tall they are, which may be more than it is.
+    property alias contentY: scroller.contentY
+    readonly property real contentHeight: column.implicitHeight
     // Whether its items are its owner's own parts, and not a menu's, to the geometry check.
     property bool bare: false
 
@@ -148,7 +154,8 @@ Item {
         if (!pointer.moving)
             root.pointed = false;
         root.keyHeld = false;
-        root.reveal();
+        if (root.pointerScrolls || !pointer.moving)
+            root.reveal();
     }
     onEntriesChanged: scroller.contentY = 0
     // Each time it shows, and once its items have their places, the keyboard's item is in view.

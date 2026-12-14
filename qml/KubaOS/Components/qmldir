@@ -127,8 +127,12 @@ WeatherCarry 1.0 WeatherCarry.qml
 Keyed 1.0 keyed.js
 Keys 1.0 keys.js
 ListRows 1.0 ListRows.qml
+ListHighlight 1.0 ListHighlight.qml
 ScrollingList 1.0 ScrollingList.qml
 LiveList 1.0 LiveList.qml
+ListDetail 1.0 ListDetail.qml
+ListDetailPane 1.0 ListDetailPane.qml
+ListDetailContent 1.0 ListDetailContent.qml
 LiveRow 1.0 LiveRow.qml
 Pill 1.0 Pill.qml
 PillCapsule 1.0 PillCapsule.qml
