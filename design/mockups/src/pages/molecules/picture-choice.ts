@@ -84,7 +84,7 @@ export default page({
   slug: "picture-choice",
   title: "PictureChoice",
   lede: "A choice made by its picture: as large as its tile, picked with the accent's line and its mark.",
-  code: { rust: "picture::picture_choice(picture, aspect, name)", qml: "PictureChoice", unbuilt: "cold lit tube: not built yet" },
+  code: { rust: "picture::picture_choice(picture, aspect, name)", qml: "PictureChoice" },
   stage: { live, hint: "press a picture, or Tab, the arrows and Enter", daylight: true },
   variants: [
     { name: "Name under", for: "the shell's picker: one applied, Current on it", sample: () => boxed(ROWS[1]!.options) },
