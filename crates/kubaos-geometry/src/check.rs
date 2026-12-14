@@ -52,7 +52,7 @@ pub fn check(frames: &[Frame], rules: &Rules) -> Vec<Finding> {
 }
 
 /// How far off a length at `device`, a place in device pixels, may be and still count as the same.
-fn float_error(device: f32) -> f32 {
+pub fn float_error(device: f32) -> f32 {
     EPSILON.max(device.abs() * f32::EPSILON * STEPS)
 }
 

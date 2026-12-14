@@ -25,9 +25,7 @@ use crate::Frame;
 use crate::Node;
 use crate::Rect;
 use crate::Role;
-
-/// The largest difference in a box, in device pixels, that still counts as none.
-const EPSILON: f32 = 1e-2;
+use crate::check::float_error;
 
 /// The largest difference in a text's natural size, in logical pixels, that still counts as none:
 /// two toolkits sum a line's advances in their own precision, and the mockups read a wrapped line's
@@ -552,12 +550,14 @@ fn moved(node: &Node, x: f32, y: f32) -> Node {
     }
 }
 
-/// Whether two boxes are the same to a hundredth of a device pixel. Along an axis `stretch` names,
+/// Whether two boxes are the same to a hundredth of a device pixel, or to their places' own float
+/// steps where those come to more, far down a page. Along an axis `stretch` names,
 /// the two sit in components of different sizes, so a box is the same when it keeps the same
 /// place from either edge, both edges, or the middle: what the component itself fixes.
 fn same_box(a: Rect, b: Rect, scale: f32, stretch: Stretch) -> bool {
-    let same = |x: f32, y: f32| ((x - y) * scale).abs() < EPSILON;
     let along = |ours: Span, theirs: Span, within: Option<(Span, Span)>| {
+        let allowed = float_error(ours.end().abs().max(theirs.end().abs()) * scale);
+        let same = |x: f32, y: f32| ((x - y) * scale).abs() < allowed;
         let Some((ours_in, theirs_in)) = within else {
             return same(ours.start, theirs.start) && same(ours.length, theirs.length);
         };
