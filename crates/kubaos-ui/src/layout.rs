@@ -15,6 +15,7 @@
 
 mod backdrop;
 mod gives_way;
+mod told;
 
 use std::fmt;
 
@@ -31,7 +32,10 @@ use iced::Padding;
 use iced::advanced;
 use iced::advanced::widget::Tree;
 use iced::widget;
+pub(crate) use told::told;
 
+use crate::component::button::ButtonSize;
+use crate::component::button::text_padding;
 use crate::grid::Grid;
 use crate::look::Look;
 use crate::probe;
@@ -280,6 +284,18 @@ impl<'a, M: 'a> Row<'a, M> {
         }
     }
 
+    /// Its first child, a regular Text button, past the row's start by its own padding, so its
+    /// label is on the edge of what is above the row: a footer that holds more than a button
+    /// bar does.
+    #[must_use]
+    pub fn hangs(self) -> Self {
+        let by = f32::from(text_padding(ButtonSize::Md).px());
+        Row {
+            inner: self.inner.padding(Padding::ZERO.left(-by)),
+            ..self
+        }
+    }
+
     /// The last child past the row's end by `by`, the row's own box as wide as before: a Text
     /// button whose label is to end on the row's edge.
     #[must_use]
@@ -471,11 +487,21 @@ fn page_over<'a, M: 'a>(content: impl Into<Element<'a, M>>, surface: Option<iced
 /// A panel's body or a toolbar band: `content` the container padding in at the sides, as wide as
 /// the room and as tall as the content. Above and below, the content keeps its own spacing.
 pub fn container<'a, M: 'a>(content: impl Into<Element<'a, M>>) -> Element<'a, M> {
+    container_between(content, Gap::NONE, Gap::NONE)
+}
+
+/// [`container`], `top` above its content and `bottom` under it: a part of a template that stands
+/// for a page's head or foot.
+pub(crate) fn container_between<'a, M: 'a>(
+    content: impl Into<Element<'a, M>>,
+    top: impl Into<Gap>,
+    bottom: impl Into<Gap>,
+) -> Element<'a, M> {
     let view = Element::new(Container {
         content: content.into(),
         height: Length::Shrink,
-        top: Gap::NONE,
-        bottom: Gap::NONE,
+        top: top.into(),
+        bottom: bottom.into(),
         surface: None,
     });
     probe::component("Container", ["", "", ""], Fixed::HOLDS, view)
