@@ -626,6 +626,12 @@
   padding-right: var(--focus-far);
 }
 
+/* A glow reaches further than the room down to a card's foot: cut at the content's own end, it adds
+   nothing to scroll to, so content that fits shows no thumb. */
+.k-scroll[data-ends-card] > .k-scroll-view > .k-scroll-body {
+  overflow: clip;
+}
+
 /* The thumb: on the box's end, along the whole room the view shows, floating over the content. */
 .k-scroll-thumb {
   position: absolute;

@@ -99,6 +99,7 @@ export function scroll(content: HTMLElement, options: ScrollOptions): { box: HTM
   box.style.setProperty("--above", reach(options.above));
   box.style.setProperty("--below", options.endsCard && options.below ? `var(--space-${options.below})` : reach(options.below));
   box.toggleAttribute("data-no-gutter", options.noGutter ?? false);
+  box.toggleAttribute("data-ends-card", options.endsCard ?? false);
   // What scrolls: content past it is scrolled out of view, not cut.
   const view = scrolls(document.createElement("span"));
   view.className = "k-scroll-view";
