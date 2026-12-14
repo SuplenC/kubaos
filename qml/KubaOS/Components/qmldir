@@ -133,6 +133,8 @@ NotificationPopup 1.0 NotificationPopup.qml
 internal BoxShadow BoxShadow.qml
 internal CapsuleFace CapsuleFace.qml
 internal FieldFace FieldFace.qml
+internal Rounded Rounded.qml
+internal SkyText SkyText.qml
 internal Thumb Thumb.qml
 internal SmallInitial SmallInitial.qml
 internal TimeLeft TimeLeft.qml
