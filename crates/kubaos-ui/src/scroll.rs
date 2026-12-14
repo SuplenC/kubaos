@@ -97,7 +97,7 @@ pub(crate) fn flush<'a, M: 'a>(look: &Look, content: impl Into<Element<'a, M>>) 
         gap: 0.0,
         band: None,
         fades: Fades::default(),
-        thumb: true,
+        thumb: Some(thumb::Thumb::new(look)),
         id: None,
         height: None,
         anchor_bottom: false,
@@ -130,7 +130,7 @@ pub struct Scroll<'a, M> {
     /// for a list's rows.
     band: Option<f32>,
     fades: Fades,
-    thumb: bool,
+    thumb: Option<thumb::Thumb>,
     id: Option<widget::Id>,
     height: Option<Extent>,
     anchor_bottom: bool,
@@ -223,7 +223,14 @@ impl<'a, M: 'a> Scroll<'a, M> {
     /// With no thumb: a dialog's middle, whose fades alone say there is more.
     #[must_use]
     pub fn no_thumb(self) -> Self {
-        Scroll { thumb: false, ..self }
+        Scroll { thumb: None, ..self }
+    }
+
+    /// Its thumb shown as under the pointer.
+    #[must_use]
+    pub(crate) fn thumb_lit(self) -> Self {
+        let thumb = self.thumb.map(thumb::Thumb::held_lit);
+        Scroll { thumb, ..self }
     }
 
     fn reaching(mut self, set: impl FnOnce(&mut Padding)) -> Self {
@@ -274,7 +281,7 @@ impl<'a, M: 'a> From<Scroll<'a, M>> for Element<'a, M> {
                 gap: scroll.gap,
                 band: scroll.band.unwrap_or_default(),
                 fades: scroll.fades,
-                thumb: scroll.thumb.then(|| thumb::Thumb::new(&look)),
+                thumb: scroll.thumb,
                 rail,
                 clear: f32::from(clear.px()),
                 notch,

@@ -132,6 +132,11 @@ impl Thumb {
         }
     }
 
+    /// Lit whatever the pointer does.
+    pub(super) fn held_lit(self) -> Thumb {
+        Thumb { rest: self.lit, ..self }
+    }
+
     /// Draws it at `bounds`, `lit` of the way to its colour under the pointer, over everything the
     /// scroll drew, cut at `viewport`.
     pub(super) fn draw(self, renderer: &mut Renderer, bounds: Rectangle, viewport: &Rectangle, lit: f32) {

@@ -146,6 +146,7 @@ pub struct ScrollingList<'a, M> {
     /// Whether each row is a live list's room, which holds its own gap.
     live: bool,
     focused: bool,
+    thumb_lit: bool,
     height: Extent,
     id: Option<widget::Id>,
     on_scroll: Option<Box<dyn Fn(widget::scrollable::Viewport) -> M + 'a>>,
@@ -172,6 +173,7 @@ pub fn scrolling_list<'a, M: 'a>(
         rows: rows.into_iter().collect(),
         live: false,
         focused,
+        thumb_lit: false,
         height: Extent::Fill,
         id: None,
         on_scroll: None,
@@ -183,6 +185,15 @@ impl<'a, M: 'a> ScrollingList<'a, M> {
     #[must_use]
     pub fn height(self, height: Extent) -> Self {
         ScrollingList { height, ..self }
+    }
+
+    /// Its thumb shown as under the pointer.
+    #[must_use]
+    pub fn thumb_lit(self) -> Self {
+        ScrollingList {
+            thumb_lit: true,
+            ..self
+        }
     }
 
     /// The id the app scrolls the rows by.
@@ -213,6 +224,9 @@ impl<'a, M: 'a> ScrollingList<'a, M> {
                 .into()
         };
         let mut scrolled = crate::scroll::flush(look, rows).height(Extent::Fill);
+        if self.thumb_lit {
+            scrolled = scrolled.thumb_lit();
+        }
         if let Some(id) = self.id {
             scrolled = scrolled.id(id);
         }
@@ -274,8 +288,15 @@ impl Well {
 
     fn view<'a, M: 'a>(self, look: &Look, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
         let fill = color::alpha(look.colors.surface_container_low, Opacity::Well.value());
+        // A container's border takes the place of its fill, so there the edge is the colour of one
+        // over the other.
+        let edge = if self.scrolls {
+            look.outline_soft()
+        } else {
+            color::over(look.outline_soft(), fill)
+        };
         let border = Border {
-            color: look.outline_soft(),
+            color: edge,
             width: look.hairline(),
             radius: radius(WELL_RADIUS).into(),
         };

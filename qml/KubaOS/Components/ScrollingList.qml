@@ -23,6 +23,8 @@ Item {
     property bool focused: false
     // How brightly the signs burn, 0 to 1: the scene's, unless a sample shows another.
     property real signs: K.Look.signs
+    // Its thumb shown as under the pointer, a sample's.
+    property bool thumbLit: false
     // The well's padding: the view's sides, and its scroll padding above and below.
     readonly property int inset: K.Tokens.space.s12
 
@@ -102,6 +104,7 @@ Item {
         travel: root.scrolled ? root.total - root.scrolled.height : 0
         least: K.Tokens.space.s24
         at: root.at
+        lit: root.thumbLit
         onMoved: at => root.scrolled.contentY = at + root.scrolled.originY - root.scrolled.topMargin
     }
 
