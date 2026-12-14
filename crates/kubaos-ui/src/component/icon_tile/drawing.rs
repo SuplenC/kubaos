@@ -124,9 +124,9 @@ pub(super) fn laid(source: &Source, size: TileSize, scale: Scale) -> Option<imag
         let loaded = Loaded::load(source)?;
         let drawing = DRAWINGS.of(id, || measure(&loaded))?;
         let device = |logical: u16| scale.to_device(f32::from(logical));
-        let side = device(size.side().px()).round();
-        let at = place(&drawing, side, device(ROUND_A_SHAPE.px()));
-        Some(handle(&loaded.drawn((side, side), at)?))
+        let across = device(size.side().px()).round();
+        let at = place(&drawing, across, device(ROUND_A_SHAPE.px()));
+        Some(handle(&loaded.drawn((across, across), at)?))
     })
 }
 

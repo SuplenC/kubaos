@@ -31,11 +31,11 @@ fn shown(source: &Source, size: TileSize, scale: Scale) -> ([usize; 4], usize) {
         panic!("a laid icon is pixels");
     };
     assert_eq!(width, height);
-    let side = width as usize;
-    let mut found = [side, side, 0, 0];
+    let across = width as usize;
+    let mut found = [across, across, 0, 0];
     for (i, pixel) in pixels.chunks_exact(4).enumerate() {
         if pixel[3] >= 128 {
-            let (x, y) = (i % side, i / side);
+            let (x, y) = (i % across, i / across);
             found = [
                 found[0].min(x),
                 found[1].min(y),
@@ -44,7 +44,7 @@ fn shown(source: &Source, size: TileSize, scale: Scale) -> ([usize; 4], usize) {
             ];
         }
     }
-    (found, side)
+    (found, across)
 }
 
 const PLATE: &str = r#"<rect x="10" y="10" width="80" height="80" rx="16"/>"#;
