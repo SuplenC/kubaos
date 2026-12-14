@@ -192,7 +192,7 @@ impl<'a, M: Clone + 'a> Check<'a, M> {
         } else {
             widget::Space::new().into()
         };
-        let mut ringed = focus_ring(
+        let ringed = focus_ring(
             look,
             widget::container(tick).width(side).height(side),
             corner,
@@ -200,12 +200,9 @@ impl<'a, M: Clone + 'a> Check<'a, M> {
             Tone::Accent,
         )
         .filled(picked)
+        .line(recipe(&tokens::PRIMARY_FILL_LINE), recipe(&tokens::PRIMARY_FILL_GLASS))
+        .hot()
         .pressed(self.pressed && lit);
-        ringed = if picked {
-            ringed.line(recipe(&tokens::PRIMARY_FILL_LINE), recipe(&tokens::PRIMARY_FILL_GLASS))
-        } else {
-            ringed.hot()
-        };
         let words = if enabled {
             c.on_surface
         } else {

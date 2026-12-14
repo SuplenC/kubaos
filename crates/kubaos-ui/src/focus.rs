@@ -228,7 +228,9 @@ impl<M> std::fmt::Debug for FocusRing<'_, M> {
 
 impl<'a, M: 'a> FocusRing<'a, M> {
     /// Whether the control is filled with its tone's colour (a `Filled` button, a tile that is on):
-    /// its line is then the tone's core inside the fill's edge, the thin stroke wide.
+    /// its line is then the tone's core inside the fill's edge, the thin stroke wide. A control
+    /// that fills or empties while lit (a switch, a tile) fades its line between the two over
+    /// [`Duration::Short`], as its fill does.
     #[must_use]
     pub fn filled(self, filled: bool) -> Self {
         FocusRing { filled, ..self }
@@ -263,22 +265,18 @@ impl<'a, M: 'a> From<FocusRing<'a, M>> for Element<'a, M> {
         let look = ring.look;
         let tone = ring.tone;
         let (core, unlit) = ring.line.unwrap_or_else(|| (tone.core(&look), tone.unlit(&look)));
-        let (lit_line, glass, width) = if ring.filled {
-            (core, unlit, look.scale.thin())
+        let width = if ring.filled {
+            look.scale.thin()
         } else {
-            (
-                tone.tube(&look),
-                tone.glass(&look),
-                look.scale.stroke(tokens::FOCUS_TUBE),
-            )
+            look.scale.stroke(tokens::FOCUS_TUBE)
         };
         Element::new(Ring {
             content: ring.content,
             glow: tone.tube(&look),
-            lit_line,
-            glass,
-            core: tone.core(&look),
-            hot: ring.hot && !ring.filled,
+            open: color::mix(tone.glass(&look), tone.tube(&look), look.signs()),
+            full: color::mix(unlit, core, look.signs()),
+            filled: ring.filled,
+            core: ring.hot.then(|| tone.core(&look)),
             width,
             signs: look.signs(),
             focused: ring.focused,
@@ -400,29 +398,33 @@ impl Light {
     }
 }
 
-/// A ring's light and how far a key holds it down.
+/// A ring's light, how far a key holds it down and how far the control under it has filled.
 struct Lit {
     light: Light,
     /// A key's press, 0 to 1, over [`Duration::Micro`].
     press: Tween,
+    /// The control's fill, 0 to 1, over [`Duration::Short`].
+    fill: Tween,
 }
 
 impl Lit {
-    fn new(focused: bool, pressed: bool) -> Lit {
+    fn new(focused: bool, pressed: bool, filled: bool) -> Lit {
         Lit {
             light: Light::new(focused, Instant::now()),
             press: Tween::new(f32::from(u8::from(pressed)), Duration::Micro, Easing::Standard),
+            fill: Tween::new(f32::from(u8::from(filled)), Duration::Short, Easing::Standard),
         }
     }
 
-    fn to(&mut self, focused: bool, pressed: bool, motion: Motion) {
+    fn to(&mut self, focused: bool, pressed: bool, filled: bool, motion: Motion) {
         let now = Instant::now();
         self.light.to(focused, motion, now);
         self.press.to(f32::from(u8::from(pressed)), now);
+        self.fill.to(f32::from(u8::from(filled)), now);
     }
 
     fn moving(&self, motion: Motion, now: Instant) -> bool {
-        self.light.moving(motion, now) || self.press.moving(now)
+        self.light.moving(motion, now) || self.press.moving(now) || self.fill.moving(now)
     }
 }
 
@@ -514,12 +516,12 @@ struct Ring<'a, M> {
     content: Element<'a, M>,
     /// The glow's colour: the tone.
     glow: Color,
-    /// The line with the signs on and off.
-    lit_line: Color,
-    glass: Color,
-    /// Where a hot tube runs as a key holds it.
-    core: Color,
-    hot: bool,
+    /// The line's colour with nothing filled under it, and inside the edge of a fill.
+    open: Color,
+    full: Color,
+    filled: bool,
+    /// Where a hot tube runs as a key holds it; `None` for one that stays its colour.
+    core: Option<Color>,
     /// The line's width in logical pixels, whole device pixels at the scale.
     width: f32,
     /// How brightly the signs burn, 0 to 1.
@@ -534,13 +536,12 @@ struct Ring<'a, M> {
 }
 
 impl<M> Ring<'_, M> {
-    /// The line's colour, `press` of the way down a key's press.
-    fn line(&self, press: f32) -> Color {
-        let line = color::mix(self.glass, self.lit_line, self.signs);
-        if self.hot {
-            return color::mix(line, self.core, press * self.signs);
-        }
-        line
+    /// The line's colour, `press` of the way down a key's press and `fill` of the way filled.
+    fn line(&self, press: f32, fill: f32) -> Color {
+        let open = self
+            .core
+            .map_or(self.open, |core| color::mix(self.open, core, press * self.signs));
+        color::mix(open, self.full, fill)
     }
 }
 
@@ -550,7 +551,7 @@ impl<M> Widget<M, Theme, Renderer> for Ring<'_, M> {
     }
 
     fn state(&self) -> tree::State {
-        tree::State::new(Lit::new(self.focused, self.pressed && self.focused))
+        tree::State::new(Lit::new(self.focused, self.pressed && self.focused, self.filled))
     }
 
     fn children(&self) -> Vec<Tree> {
@@ -560,7 +561,7 @@ impl<M> Widget<M, Theme, Renderer> for Ring<'_, M> {
     fn diff(&self, tree: &mut Tree) {
         tree.state
             .downcast_mut::<Lit>()
-            .to(self.focused, self.pressed && self.focused, self.motion);
+            .to(self.focused, self.pressed && self.focused, self.filled, self.motion);
         tree.diff_children(slice::from_ref(&self.content));
     }
 
@@ -664,7 +665,7 @@ impl<M> Widget<M, Theme, Renderer> for Ring<'_, M> {
         let press = state.press.value(now);
         Neon {
             glow: self.glow,
-            line: self.line(press),
+            line: self.line(press, state.fill.value(now)),
             width: self.width,
             signs: self.signs,
             corner: self.corner,
@@ -1115,7 +1116,7 @@ impl<M> Widget<M, Theme, Renderer> for Glowing<'_, M> {
     }
 }
 
-#[cfg(test)]
 pub(crate) mod arc;
 
+#[cfg(test)]
 mod tests;

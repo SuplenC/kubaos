@@ -72,8 +72,8 @@ Item {
         z: 1
         shown: root.control.focused && root.control.enabled
         filled: root.picked
-        line: root.picked ? [Tokens.color.primary_fill_line, Tokens.color.primary_fill_glass] : null
-        hot: !root.picked
+        line: [Tokens.color.primary_fill_line, Tokens.color.primary_fill_glass]
+        hot: true
         pressed: root.control.keyDown
         signs: root.signs
         controlRadius: root.radius

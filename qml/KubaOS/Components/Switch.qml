@@ -92,8 +92,8 @@ K.Pressable {
         shown: root.lit
         // On, the track is filled with the accent, so its line is the core inside the fill's edge.
         filled: root.checked
-        line: root.checked ? [Tokens.color.primary_fill_line, Tokens.color.primary_fill_glass] : null
-        hot: !root.checked
+        line: [Tokens.color.primary_fill_line, Tokens.color.primary_fill_glass]
+        hot: true
         pressed: root.keyDown
         signs: root.signs
         controlRadius: Tokens.radius.full
