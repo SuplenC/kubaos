@@ -24,7 +24,6 @@ const OURS: Record<string, { readonly drawn: string; readonly relatives: readonl
   bluetooth_searching: { drawn: "Tabler's bluetooth-x, a magnifier for its x", relatives: ["bluetooth", "search"] },
   star_filled: { drawn: "Tabler's star filled, its outline kept", relatives: ["star"] },
   stopwatch: { drawn: "Tabler's alarm a unit lower, a crown and buttons for bells", relatives: ["alarm", "timer"] },
-  more: { drawn: "New, the mockups' alone so far: three dots on the grid, the bar's ⋯", relatives: ["expand_more"] },
 };
 
 /** The sizes a symbol is drawn at beside text, in the set's cells. */
