@@ -7,8 +7,8 @@
   // nothing sliding or moving.
   // "menuMotion": "full"
 
-  // The focus tube strikes on as focus arrives on a control, as the neon sign
-  // does: true (default), or false for a plain fade. "Focus stutter" in the Command menu turns it on and off.
+  // The lights flicker through a power change (dark to light, a new theme), as a neon
+  // sign does: true (default), or false for plain fades. "Focus stutter" in the Command menu turns it on and off.
   // "focusStutter": true
 
   // The bar's bell: false (default) shows it only while there is a
