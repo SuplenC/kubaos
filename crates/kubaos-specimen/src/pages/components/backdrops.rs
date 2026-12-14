@@ -21,12 +21,20 @@ use kubaos_ui::Look;
 use kubaos_ui::component::button::ButtonSize;
 use kubaos_ui::component::button::Kind;
 use kubaos_ui::component::button::button;
+use kubaos_ui::component::dialog::Dialog;
+use kubaos_ui::component::dialog::prompt;
+use kubaos_ui::component::field::Caret;
+use kubaos_ui::component::field::State;
+use kubaos_ui::component::field::field;
+use kubaos_ui::component::field::labelled;
+use kubaos_ui::component::field::note;
 use kubaos_ui::component::keycap::key_hints;
 use kubaos_ui::component::pill::Item;
 use kubaos_ui::component::pill::pill;
 use kubaos_ui::component::progress::spinner;
 use kubaos_ui::elevation;
 use kubaos_ui::elevation::Pixels;
+use kubaos_ui::elevation::glass;
 use kubaos_ui::focus::Tone;
 use kubaos_ui::icon::Icon;
 use kubaos_ui::layout::Backdrop;
@@ -48,12 +56,15 @@ use kubaos_ui::text::centred;
 use kubaos_ui::text::text;
 use kubaos_ui::tokens;
 use kubaos_ui::tokens::IconSize;
+use kubaos_ui::tokens::Radius;
 use kubaos_ui::tokens::Size;
 use kubaos_ui::tokens::Space;
 use kubaos_ui::tokens::Type;
 
 use super::Section;
+use super::dialogs::cancel_or;
 use super::dialogs::password;
+use super::dialogs::polkit;
 use super::pills::status;
 use super::samples::COLUMN;
 use super::samples::translated;
@@ -88,7 +99,19 @@ const DONE: [&str; 2] = [
 const FINISHED: &str = "That's it. Done in 4 min 12 s. Pull the stick and reboot. Type the disk passphrase at boot and you're on the desktop as kuba.";
 
 /// The samples' long words, shown translated too.
-pub(super) const LONG: [&str; 3] = [HERO[1], LEDE[1], DONE[1]];
+pub(super) const LONG: [&str; 4] = [HERO[1], LEDE[1], DONE[1], MESSAGE[1]];
+
+/// The Polkit page's prompts, on a screen a bar and a prompt stand clear of each other on. Its
+/// width is the other samples'.
+const PROMPTED: iced::Size = iced::Size::new(SCREEN.width, Size::AppMinHeight.px() as f32);
+/// The Polkit page's narrow screen: a prompt with `space.s64` beside it.
+const NARROW: iced::Size = iced::Size::new(Size::Dialog.px() as f32 + 2.0 * Space::S64.px() as f32, PROMPTED.height);
+/// PAM's message, as the Polkit page asks it, short and long.
+const ASKED: &str = "Authentication is needed to run `/usr/bin/apt-get install btop' as the super user";
+const MESSAGE: [&str; 2] = [
+    "Authentication is needed to mount the disk.",
+    "Authentication is needed to run `/usr/bin/apt-get install btop' as the super user, so the package manager can write to the system's folders and leave a record of what it changed.",
+];
 
 /// Kōbō's wallpaper, decoded once: a handle made from bytes is decoded again wherever it is made.
 static WALLPAPER: LazyLock<image::Handle> = LazyLock::new(|| {
@@ -127,6 +150,37 @@ static BLURRED: LazyLock<Blurred> = LazyLock::new(|| {
         glass,
     }
 });
+
+/// The wallpaper as the glass over the desktop's sees it: under the bar, as tall as it is, and
+/// under the prompts, on a screen of each size.
+struct Desk {
+    size: iced::Size,
+    bar: elevation::Backdrop,
+    prompt: elevation::Backdrop,
+}
+
+static DESKS: LazyLock<[Desk; 3]> = LazyLock::new(|| {
+    let pixels = ::image::load_from_memory(include_bytes!("../../../../kubaos-kobo/assets/wallpaper.jpg"))
+        .expect("the specimen's own picture decodes")
+        .into_rgba8();
+    [SCREEN, PROMPTED, NARROW].map(|size| {
+        let picture = Pixels {
+            width: pixels.width(),
+            height: pixels.height(),
+            rgba: pixels.as_raw(),
+        };
+        let screen = Rectangle::with_size(size);
+        let bar = Rectangle { height: BAR, ..screen };
+        Desk {
+            size,
+            bar: elevation::Backdrop::cover(picture, screen, bar),
+            prompt: elevation::Backdrop::cover(picture, screen, screen),
+        }
+    })
+});
+
+/// The bar's band.
+const BAR: f32 = Size::Bar.px() as f32;
 
 /// What a screen shows: at rest, waiting on the machine, or after something went wrong.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -231,8 +285,9 @@ fn done<'a>(look: &Look, headline: &str) -> Stack<'a, Message> {
         .push(key_hints(look, &[("Enter", "reboot"), ("Tab", "move")]))
 }
 
-/// The end of the desktop's bar: the system monitor, the bell and the status.
-fn bar<'a>(look: &Look) -> Element<'a, Message> {
+/// The end of the desktop's bar, on its band of glass over `behind`: the system monitor, the bell
+/// and the status.
+fn bar<'a>(look: &Look, behind: &elevation::Backdrop) -> Element<'a, Message> {
     let memory = Item::paired(Item::symbol(Icon::Memory), Item::words("34%"));
     let bell = pill([Item::symbol(Icon::Notifications)]).lone();
     let groups = [pill([memory]), bell, pill(status())].map(|group| group.on_press(Message::Sample).view(look));
@@ -241,17 +296,152 @@ fn bar<'a>(look: &Look) -> Element<'a, Message> {
         .padding(Inset::all(Space::S4))
         .push(fill())
         .extend(groups);
-    within(SCREEN.width, row)
+    let band = widget::container(row).height(BAR);
+    glass(look, Radius::Content, band).flush().over(behind).into()
 }
 
-/// Polkit's prompt over the desktop it asks on, the desktop dimmed under it.
-fn polkit<'a>(look: &Look, moment: Moment) -> Element<'a, Message> {
-    let asked = password(look, moment == Moment::Error, moment == Moment::Loading);
+/// What a prompt of the Polkit page shows.
+#[derive(Debug, Clone, Copy)]
+struct Asking {
+    message: &'static str,
+    /// What PAM asks for; anything but a password names whom it is for under the message.
+    label: &'static str,
+    /// Whether a security key with a fingerprint sensor answers too.
+    reader: bool,
+    /// What went wrong, or PAM's cue.
+    said: Option<Said>,
+    /// PAM asks for nothing yet.
+    waiting: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Said {
+    Wrong,
+    Unknown,
+    Cue(&'static str),
+}
+
+impl Asking {
+    const PASSWORD: Asking = Asking {
+        message: ASKED,
+        label: "Password for Jakub Wasilczyk",
+        reader: true,
+        said: None,
+        waiting: false,
+    };
+    const NO_READER: Asking = Asking {
+        reader: false,
+        ..Asking::PASSWORD
+    };
+
+    /// The Polkit page's, in its order.
+    fn all() -> [Asking; 13] {
+        let password = Asking::PASSWORD;
+        let without = Asking::NO_READER;
+        let as_whom =
+            "Authentication is needed to run `/usr/bin/apt-get install btop' as the super user\nAs Jakub Wasilczyk";
+        let cue = |words| Asking {
+            said: Some(Said::Cue(words)),
+            waiting: true,
+            ..password
+        };
+        let wrong = Some(Said::Wrong);
+        let [short, long] = MESSAGE;
+        [
+            password,
+            Asking {
+                message: as_whom,
+                label: "Verification code",
+                ..password
+            },
+            without,
+            Asking {
+                said: Some(Said::Unknown),
+                ..password
+            },
+            cue("Touch the fingerprint sensor"),
+            Asking {
+                message: as_whom,
+                label: "PIN",
+                ..cue("Touch the key to confirm the PIN")
+            },
+            Asking {
+                waiting: true,
+                ..password
+            },
+            Asking {
+                waiting: true,
+                ..without
+            },
+            Asking {
+                said: wrong,
+                ..password
+            },
+            Asking { said: wrong, ..without },
+            Asking {
+                message: short,
+                ..password
+            },
+            Asking {
+                message: long,
+                ..password
+            },
+            Asking {
+                message: translated(long),
+                ..password
+            },
+        ]
+    }
+
+    fn view<'a>(self, look: &Look) -> Dialog<'a, Message> {
+        let c = look.colors;
+        let unknown = self.said == Some(Said::Unknown);
+        let typed = field("", if unknown { "Finger not recognised" } else { "" })
+            .icon(Icon::Key)
+            .secret()
+            .caret(Caret::at(0));
+        let typed = if self.reader {
+            typed.trailing(Icon::Fingerprint, if unknown { c.error } else { c.primary })
+        } else {
+            typed
+        };
+        let typed = if self.said == Some(Said::Wrong) {
+            typed.state(State::Invalid)
+        } else {
+            typed
+        };
+        let said = match self.said {
+            Some(Said::Wrong) => Some(note(look, "That didn't work. Fat fingers? Try again.", true)),
+            Some(Said::Cue(words)) => Some(note(look, words, false)),
+            Some(Said::Unknown) | None => None,
+        };
+        let lead = button("Authenticate");
+        let lead = if self.waiting {
+            lead
+        } else {
+            lead.on_press(Message::Sample)
+        };
+        prompt(
+            polkit(),
+            "Authentication required",
+            self.message,
+            labelled(look, self.label, None, typed.view(look), said),
+        )
+        .buttons(cancel_or(lead))
+    }
+}
+
+/// `asked` over the desktop it asks on, the desktop dimmed under it.
+fn over_desk<'a>(look: &Look, desk: &Desk, asked: Dialog<'a, Message>) -> Element<'a, Message> {
+    let iced::Size { width, height } = desk.size;
     let desktop = widget::image(WALLPAPER.clone())
         .content_fit(iced::ContentFit::Cover)
-        .width(SCREEN.width)
-        .height(SCREEN.height);
-    widget::stack![desktop, bar(look), screen(backdrop(look, Scrim::Dim, asked.view(look)))].into()
+        .width(width)
+        .height(height);
+    let over = backdrop(look, Scrim::Dim, asked.view(look)).blurred(Some(&desk.prompt));
+    let over = widget::container(over).width(width).height(height);
+    let bar = within(width, bar(look, &desk.bar));
+    widget::stack![desktop, bar, over].into()
 }
 
 /// The questions' glass, the room `StepRailPage` fills.
@@ -291,6 +481,19 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
         unpictured,
         started(Moment::Rest, hero, lede).pushed(1.0).darkened(0.5),
     ];
-    let prompts = [Moment::Rest, Moment::Loading, Moment::Error].map(|moment| polkit(look, moment));
-    flow(look, Space::S32, prompts.into_iter().chain(screens.map(screen)))
+    let [tall, short, narrow] = &*DESKS;
+    let prompts = [Moment::Rest, Moment::Loading, Moment::Error].map(|moment| {
+        let asked = password(look, moment == Moment::Error, moment == Moment::Loading);
+        over_desk(look, tall, asked)
+    });
+    let asking = Asking::all().map(|asking| over_desk(look, short, asking.view(look)));
+    flow(
+        look,
+        Space::S32,
+        prompts
+            .into_iter()
+            .chain(screens.map(screen))
+            .chain(asking)
+            .chain([over_desk(look, narrow, Asking::PASSWORD.view(look))]),
+    )
 }

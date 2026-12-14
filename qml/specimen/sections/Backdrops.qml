@@ -17,6 +17,60 @@ K.Section {
     readonly property string shortLede: "Whatever's on here, it's had its chance."
     readonly property string longLede: "Whatever's on here, it's had its chance. Kuba's own Linux: a fast, keyboard-driven desktop for writing Rust all day without the OS getting in the way. I update when you say so, I never nag, and if you break me there's always a way back."
     readonly property string longDone: "Fixed, finally. You're very welcome, by the way."
+    // PAM's message as the Polkit page asks it, short and long, and what it adds for anything but a
+    // password: whom it is for.
+    readonly property string asked: "Authentication is needed to run `/usr/bin/apt-get install btop' as the super user"
+    readonly property string askedAs: `${section.asked}\nAs Jakub Wasilczyk`
+    readonly property string shortMessage: "Authentication is needed to mount the disk."
+    readonly property string longMessage: "Authentication is needed to run `/usr/bin/apt-get install btop' as the super user, so the package manager can write to the system's folders and leave a record of what it changed."
+    // The Polkit page's prompts, in its order.
+    readonly property list<var> prompts: [
+        {},
+        {
+            message: section.askedAs,
+            label: "Verification code"
+        },
+        {
+            reader: false
+        },
+        {
+            went: "unknown"
+        },
+        {
+            cue: "Touch the fingerprint sensor"
+        },
+        {
+            message: section.askedAs,
+            label: "PIN",
+            cue: "Touch the key to confirm the PIN"
+        },
+        {
+            waiting: true
+        },
+        {
+            reader: false,
+            waiting: true
+        },
+        {
+            went: "wrong"
+        },
+        {
+            reader: false,
+            went: "wrong"
+        },
+        {
+            message: section.shortMessage
+        },
+        {
+            message: section.longMessage
+        },
+        {
+            message: Samples.translated(section.longMessage)
+        },
+        {
+            narrow: true
+        }
+    ]
     readonly property string finished: "That's it. Done in 4 min 12 s. Pull the stick and reboot. Type the disk passphrase at boot and you're on the desktop as kuba."
     // The welcome's samples: its moment, its hero line and its lede.
     readonly property var welcomes: [["rest", section.shortHero, section.longLede], ["loading", section.shortHero, section.longLede], ["error", section.shortHero, section.longLede], ["rest", section.longHero, section.longLede], ["rest", Samples.translated(section.longHero), section.longLede], ["rest", section.shortHero, section.shortLede], ["rest", section.shortHero, Samples.translated(section.longLede)]]
@@ -256,6 +310,87 @@ K.Section {
         style: K.Tokens.type.button_small
     }
 
+    // The desktop a prompt asks on: the wallpaper, and the end of the bar on its band of glass.
+    component Desk: Item {
+        id: desk
+
+        anchors.fill: parent
+        clip: true
+
+        Image {
+            id: picture
+
+            anchors.fill: parent
+            source: section.wallpaper
+            fillMode: Image.PreserveAspectCrop
+        }
+
+        K.Glass {
+            width: desk.width
+            height: K.Tokens.size.bar
+            flush: true
+            behind: picture
+        }
+
+        Bar {
+            width: desk.width
+        }
+    }
+
+    // A prompt of the Polkit page: what PAM asks, whether a security key with a fingerprint sensor
+    // answers too, what went wrong (`wrong`, `unknown`), and PAM's cue, or `waiting` with none.
+    component Asking: K.Backdrop {
+        id: asking
+
+        property string message: section.asked
+        property string label: "Password for Jakub Wasilczyk"
+        property bool reader: true
+        property string went
+        property string cue
+        property bool waiting: asking.cue !== ""
+
+        anchors.fill: parent
+        scrim: "dim"
+        still: true
+
+        K.Dialog {
+            takesFocus: false
+            caller: "KubaOS"
+            glyph: "admin_panel_settings"
+            title: "Authentication required"
+            body: asking.message
+            bar: K.ButtonBar {
+                antagonists: [
+                    K.Button {
+                        text: "Cancel"
+                    }
+                ]
+                protagonists: [
+                    K.Button {
+                        text: "Authenticate"
+                        enabled: !asking.waiting
+                    }
+                ]
+            }
+
+            K.Labelled {
+                label: asking.label
+                note: asking.went === "wrong" ? "That didn't work. Fat fingers? Try again." : asking.cue
+                invalid: asking.went === "wrong"
+
+                K.Field {
+                    icon: "key"
+                    trailing: asking.reader ? "fingerprint" : ""
+                    trailingColor: asking.went === "unknown" ? K.Tokens.color.error : K.Tokens.color.primary
+                    placeholder: asking.went === "unknown" ? "Finger not recognised" : ""
+                    secret: true
+                    focused: true
+                    status: asking.went === "wrong" ? "Invalid" : "Normal"
+                }
+            }
+        }
+    }
+
     // The end of the desktop's bar: the system monitor, the bell and the status.
     component Bar: K.Row {
         gap: K.Tokens.space.s8
@@ -333,20 +468,15 @@ K.Section {
                 required property string modelData
                 readonly property bool wrong: asking.modelData === "error"
 
-                Image {
-                    anchors.fill: parent
-                    source: section.wallpaper
-                    fillMode: Image.PreserveAspectCrop
-                }
-
-                Bar {
-                    width: asking.width
+                Desk {
+                    id: under
                 }
 
                 K.Backdrop {
                     anchors.fill: parent
                     scrim: "dim"
                     still: true
+                    behind: under
 
                     K.Dialog {
                         takesFocus: false
@@ -458,6 +588,35 @@ K.Section {
                 dark: 0.5
 
                 Welcome {
+                }
+            }
+        }
+
+        // The Polkit page's prompts, on a screen the bar and a prompt stand clear of each other on.
+        Repeater {
+            model: section.prompts
+
+            Item {
+                id: prompted
+
+                required property var modelData
+
+                // A narrow screen is a prompt with `space.s64` beside it.
+                implicitWidth: prompted.modelData.narrow ? K.Tokens.size.dialog + 2 * K.Tokens.space.s64 : K.Tokens.size.column + K.Tokens.space.s32
+                implicitHeight: K.Tokens.size.app_min_height
+
+                Desk {
+                    id: desktop
+                }
+
+                Asking {
+                    behind: desktop
+                    message: prompted.modelData.message ?? section.asked
+                    label: prompted.modelData.label ?? "Password for Jakub Wasilczyk"
+                    reader: prompted.modelData.reader ?? true
+                    went: prompted.modelData.went ?? ""
+                    cue: prompted.modelData.cue ?? ""
+                    waiting: prompted.modelData.waiting ?? (prompted.modelData.cue ?? "") !== ""
                 }
             }
         }
