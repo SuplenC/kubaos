@@ -51,7 +51,7 @@ const PAGES: readonly ListRowSpec[] = [
 const RESULTS: readonly ListRowSpec[] = [
   { title: "Firefox", matched: [{ start: 0, end: 3 }], subtitle: "Web browser", icon: "public", tile: true, tall: true, clear: true, tight: true, keys: "Enter" },
   { title: "Files", matched: [{ start: 0, end: 1 }, { start: 2, end: 3 }], subtitle: "Browse the disk", icon: "folder", tile: true, tall: true, clear: true, tight: true, keys: "Enter" },
-  { title: "Focus stutter: off", matched: [{ start: 0, end: 1 }], icon: "bolt", tile: true, tall: true, clear: true, tight: true, keys: "Enter" },
+  { title: "Neon flicker: off", matched: [{ start: 5, end: 6 }], icon: "bolt", tile: true, tall: true, clear: true, tight: true, keys: "Enter" },
 ];
 
 /** The power menu: a danger row last. */

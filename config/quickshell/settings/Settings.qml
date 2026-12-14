@@ -40,9 +40,9 @@ Singleton {
 
     // The neon's flicker through a power change, as a sign's: true, or false for a
     // plain fade. Focus never strikes: a control's tube and the active window's
-    // border fade in. The user layer's `focusStutter` wins; the Command menu's
-    // "Focus stutter" Item writes it.
-    readonly property bool focusStutter: typeof user.focusStutter === "boolean" ? user.focusStutter : true
+    // border fade in. The user layer's `neonFlicker` wins; the Command menu's
+    // "Neon flicker" Item writes it.
+    readonly property bool neonFlicker: typeof user.neonFlicker === "boolean" ? user.neonFlicker : true
 
     // The Command menu's hidden and renamed apps, and the terminal for apps
     // with Terminal=true, are Kotodama's settings: config/kotodama/kubaos.toml,

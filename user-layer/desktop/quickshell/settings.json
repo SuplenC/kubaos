@@ -8,8 +8,8 @@
   // "menuMotion": "full"
 
   // The lights flicker through a power change (dark to light, a new theme), as a neon
-  // sign does: true (default), or false for plain fades. "Focus stutter" in the Command menu turns it on and off.
-  // "focusStutter": true
+  // sign does: true (default), or false for plain fades. "Neon flicker" in the Command menu turns it on and off.
+  // "neonFlicker": true
 
   // The bar's bell: false (default) shows it only while there is a
   // notification, true always. "Always show the bell" in the Command menu
