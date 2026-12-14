@@ -4,21 +4,22 @@ import qs.settings
 import qs.services
 import "../notifications/feed.js" as Feed
 
-// The bell: a pill with the bell alone, no count, while there is a notification or Do not disturb
+// The bell: its symbol alone, no count, with the accent's dot on its corner while anything is
+// unread, under Do not disturb too. It is there while there is a notification or Do not disturb
 // is on (always, with the "Always show the bell" setting), crossed out while Do not disturb is
 // on, so it says why things are quiet. A click opens or closes the notifications panel. The
 // pointer resting on it a moment asks for the peek (`peeking`), so passing over it shows nothing;
 // with nothing unread there is no peek, and a hint says so.
-K.Pill {
+BarItem {
     id: root
 
     // The pointer has rested on the bell long enough for the peek.
     readonly property bool peeking: root.hovered && root.rested
     property bool rested: false
 
-    visible: Feed.bellShown(Notifs.count, Settings.alwaysShowBell, Notifs.dnd)
-    interactive: true
+    wanted: Feed.bellShown(Notifs.count, Settings.alwaysShowBell, Notifs.dnd)
     lone: true
+    opens: true
     tooltip: Notifs.unreadCount === 0 ? "No new notifications" : ""
     // The panel takes the peek's place, and closing it doesn't bring the peek back until the
     // pointer rests on the bell again.
@@ -44,9 +45,9 @@ K.Pill {
         onTriggered: root.rested = true
     }
 
-    K.Icon {
+    K.BadgedIcon {
         name: Notifs.dnd ? "notifications_off" : "notifications"
-        size: K.Tokens.icon.s16
-        color: K.Tokens.color.on_surface_variant
+        accent: true
+        badged: Notifs.unreadCount > 0
     }
 }

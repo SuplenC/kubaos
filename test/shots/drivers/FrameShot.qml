@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import KubaOS.Components as K
 import qs.services
 import qs.settings
@@ -68,7 +69,12 @@ import qs.modules.frame
 //        maximised, maximised-floating and maximised-islands (a window the size Hyprland gives a
 //        maximised one, under each layout), fullscreen (a window over the whole screen, the bar
 //        away), fullscreen-peek and fullscreen-islands (the bar back over it, as the pointer on the
-//        top edge brings it)
+//        top edge brings it), marks-NAME (the workspaces' marks: numbers, kanji, dots, dashes, and
+//        current, the numbers with only the shown one's), urgent (a workspace calling, and a
+//        borrowed one), hover-ITEM and press-ITEM (the edge light under an item, or the Command
+//        menu's button: command, workspaces, clock, recording, layout, sysmon, bell,
+//        status), command (the Command menu open), WIDTH, WIDTH-floating and WIDTH-islands (every
+//        item there is, on a screen that wide), more (the ⋯'s menu open on one 1024 wide)
 //   twins: the control center taking the card over from the system monitor, held part-way: leaving
 //          (the old content on its way out), arriving (the new one on its way in)
 QtObject {
@@ -219,6 +225,17 @@ QtObject {
             if (driver.state === "select-closed")
                 clockPose.start();
         }
+        if (driver.panel === "bar" && /^(hover|press)-/.test(driver.state))
+            driver.pointAt(root, driver.state.slice(6), driver.state.startsWith("hover") ? "hovered" : "pressed");
+        if (driver.panel === "bar" && driver.state === "command")
+            MenuRequests.shown = true;
+        if (driver.panel === "bar" && driver.state === "more") {
+            const more = driver.find(root, it => it.tray !== undefined && it.items !== undefined);
+            if (more)
+                more.clicked();
+            else
+                console.warn("shot: no more item found");
+        }
         if (driver.panel === "bar" && driver.state === "traymenu") {
             const tray = driver.find(root, it => typeof it.openMenu === "function");
             if (tray)
@@ -229,6 +246,26 @@ QtObject {
         // A panel shot as it closes starts its wait once it has been told to close.
         if (!driver.state.endsWith("-closed") && driver.panel !== "twins")
             driver.capture.start();
+    }
+
+    // The pointer's `look` on a bar item, through the properties the specimen sets.
+    function pointAt(root: Item, item: string, look: string): void {
+        const bar = driver.find(root, it => it.bellPeeking !== undefined);
+        const called = {
+            command: it => it.mark !== undefined && it.open !== undefined,
+            workspaces: it => it.marks !== undefined && it.blocks !== undefined,
+            clock: it => it.capsuleMiddle !== undefined,
+            recording: it => it.tone === "recording" && it.shows !== undefined,
+            layout: it => it.symbol === "keyboard",
+            sysmon: it => it.offering !== undefined,
+            bell: it => it.rested !== undefined,
+            status: it => it.shownAt !== undefined
+        }[item];
+        const found = bar && called ? driver.find(bar, called) : null;
+        if (found)
+            found.preview = look;
+        else
+            console.warn(`shot: no bar item ${item} found`);
     }
 
     function controlCenter(root: Item): void {
@@ -806,6 +843,22 @@ QtObject {
             Preview.branch = "feature/issue-228-live-preview";
             Preview.commit = "1a2b3c4";
             Preview.since = new Date(2026, 9, 27, 20, 15).getTime();
+            Preview.active = true;
+        }
+        if (driver.panel === "bar" && driver.state.startsWith("marks-")) {
+            const marks = driver.state.slice(6);
+            Settings.workspaceMarks = marks === "current" ? "numbers" : marks;
+            Settings.workspaceOnlyCurrent = marks === "current";
+        }
+        if (driver.panel === "bar" && driver.state === "urgent")
+            Hyprland.spaces = Hyprland.spaces.map(space => Object.assign({}, space, {
+                    urgent: space.id === 3 || space.id === 11
+                }));
+        const wide = driver.panel === "bar" ? driver.state === "more" ? 1024 : parseInt(driver.state, 10) : NaN;
+        if (wide > 0) {
+            driver.screen.width = wide;
+            driver.screen.height = driver.state === "more" ? driver.shortScreen : K.Tokens.size.bar * 2;
+            Preview.branch = "feature/issue-228-live-preview";
             Preview.active = true;
         }
         const layout = driver.panel === "bar" ? driver.state.split("-").pop() : "";

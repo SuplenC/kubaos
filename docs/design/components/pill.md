@@ -21,5 +21,3 @@ When its content changes, what is in both the old and the new content (the same 
 It isn't a `Chip` (a fact or a pick inside a surface, 24 tall) or a `Badge` (a count or a dot on a symbol's corner): it is the bar's own group, as tall as the bar's controls.
 
 **States:** rest; an interactive one hovered and pressed, its tooltip in a hint while the pointer is on it. It is never focused: no Tab stop in the bar.
-
-*Not built yet: the bar has no edge light, so a flat pill shows nothing hovered, only its dip pressed. The bar's counts and times are no pairs of their own yet: the system monitor's reading sits at the right of its held box (`SysmonPill.qml`), so its room falls between it and its symbol, and spaces its readings 12 apart; the recording's dot and time are 8 apart (`RecordingIndicator.qml`).*

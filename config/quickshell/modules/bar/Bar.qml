@@ -2,21 +2,25 @@ import QtQuick
 import Quickshell
 import KubaOS.Components as K
 import qs.services
+import "fit.js" as Fit
 
-// The bar along the screen's top, on the glass. Left: workspaces, the live preview (while the home
-// is built from a KubaOS checkout) and the window title.
-// Center: clock (opens the clock popup). Right: recording indicator (while recording), Keep
-// awake and a scheduled action (while on), the Proxy (while on), the keyboard layout (with two
-// or more), the update marker (while a KubaOS release waits), tray, the counters (while there is
-// one; opens their sheet), the system monitor (opens its popup), the bell (while there is a notification; opens the notifications panel), status (opens
-// the control center), power menu.
+// The bar along the screen's top, its items flat on the glass in groups parted by hairlines. At the
+// start the Command menu's button and the workspaces, then what you're doing: the live preview
+// (while the home is built from a KubaOS checkout), recording, Keep awake and a scheduled action,
+// the Proxy, the keyboard layout (with two or more) and the update marker, each while there is one,
+// and the focused window's title. The clock's time on the screen's exact centre. At the end what
+// opens a card: the counters, the tray, the system monitor, the bell and status.
 //
 // The layouts (`layout`) hold the same items: "bar", a band `size.bar` tall flush with the
 // screen's edges; "floating", one strip `size.bar_strip` tall, its ends round, `size.gap` from the
-// top and the sides; "islands", the left, the clock and the right each a strip of its own.
+// top and the sides; "islands", the Command menu's button, the left, the clock and the right each a
+// strip of its own.
 //
-// Every group is a pill as tall as the bar's row, flat on it, centred down it on a whole device
-// pixel, which an anchor to its middle would miss at 1.25.
+// As it narrows its parts give way in one order (`fit.js`), each side keeping `space.s40` clear of
+// the clock: first the quiet items fold into the ⋯ (`MoreItem`).
+//
+// The edge light lies under what the pointer is on; under an item whose card is open it is the
+// card's own (`K.Sheet`).
 Item {
     id: root
 
@@ -27,27 +31,88 @@ Item {
     readonly property bool bellPeeking: bell.peeking
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
 
-    // The items whose cards open under them.
+    // The items whose cards open under them, the ⋯ for one folded into it.
     readonly property alias clock: clock
-    readonly property alias counters: countersPill
-    readonly property alias sysmon: sysmonPill
+    readonly property Item counters: countersPill.folded ? more : countersPill
+    readonly property Item sysmon: root.shown.rings ? rings : sysmonPill
     readonly property alias bell: bell
     readonly property alias status: status
+    // The panel open on this screen, and the item it stands under, which needs no light of the
+    // pointer's.
+    readonly property string panel: Panels.screen === root.screen ? Panels.current : ""
+    readonly property Item opened: ({
+            clock: clock.openHalf,
+            counters: root.counters,
+            sysmon: root.sysmon,
+            notifications: bell,
+            controlcenter: status
+        })[root.panel] ?? null
+    readonly property Item pointed: doing.pointed ?? clock.pointed ?? apps.pointed ?? monitor.pointed ?? ending.pointed ?? lastly.pointed
 
     readonly property bool band: root.layout === "bar"
     readonly property bool islands: root.layout === "islands"
     readonly property real gap: K.Look.snap(K.Tokens.size.gap, root.dpr)
     // How far from the screen's edges the glass stands, and how far in from its ends the items do.
     readonly property real out: root.band ? 0 : root.gap
-    readonly property real pad: K.Tokens.space.s4
+    readonly property real pad: root.band ? root.gap : K.Tokens.space.s4
+    readonly property real clear: K.Tokens.space.s40
     // Where the glass ends at the bottom, which the cards hang under, in every layout alike.
     readonly property real foot: root.band ? K.Tokens.size.bar : root.out + K.Tokens.size.bar_strip
     // The glass's pieces, for the window's input: one, or an island per group.
-    readonly property list<Item> pieces: root.islands ? [start, middle, end] : [start]
+    readonly property list<Item> pieces: root.islands ? [start, middle, end, commandIsland] : [start]
+
+    // The start's room, by eye: from the glass's end to the Command menu button, from there to the
+    // hairline after it, and from that, or an island's end, to the workspaces, whose first mark
+    // starts inside its cell. Each is a whole device pixel.
+    readonly property real markInset: (K.Tokens.size.bar_row - K.Tokens.size.bar_mark) / 2
+    readonly property real beforeCommand: K.Look.snap(K.Tokens.size.bar_start - root.markInset - root.pad, root.dpr)
+    readonly property real afterCommand: K.Look.snap(K.Tokens.size.bar_mark_air - root.markInset, root.dpr)
+    readonly property real beforeWorkspaces: K.Look.snap(K.Tokens.size.bar_start - workspaces.ink - (root.islands ? root.pad : 0), root.dpr)
+    // After workspaces that end in a borrowed group's own hairline, which stands in the middle of its
+    // room: what follows is `space.s12` from it.
+    readonly property real afterRuled: K.Look.snap(K.Tokens.space.s12 - K.Tokens.space.s20 / 2, root.dpr)
+
+    // What the bar shows at this width.
+    readonly property var shown: Fit.fit({
+        left: root.width / 2 - root.out - root.pad - (root.islands ? 2 * root.pad + root.gap + K.Tokens.size.bar_strip - root.pad + root.gap : 0),
+        right: root.width / 2 - root.out - root.pad - (root.islands ? 2 * root.pad + root.gap : 0),
+        clear: root.clear,
+        titleLeast: 2 * K.Tokens.space.s48,
+        gap: K.Tokens.space.s8,
+        rule: root.ruleWidth,
+        start: root.beforeWorkspaces + workspaces.restWidth + (root.islands ? 0 : root.beforeCommand + command.width + root.afterCommand + K.Look.hairline(root.dpr)),
+        startRule: lone => workspaces.ruled ? root.afterRuled : root.ruleWidth(false, lone),
+        doing: doing.items.filter(item => item.wanted).map(item => ({
+                    width: item.implicitWidth,
+                    lone: item.lone,
+                    quiet: item !== recording,
+                    recording: item === recording
+                })),
+        apps: [countersPill, tray].filter(item => item.wanted).map(item => ({
+                    width: item.implicitWidth,
+                    lone: item.lone,
+                    quiet: true
+                })),
+        more: more.implicitWidth,
+        monitor: sysmonPill.wanted ? {
+            numbers: sysmonPill.restWidth,
+            rings: rings.implicitWidth
+        } : null,
+        bell: bell.wanted ? bell.implicitWidth : 0,
+        status: shed => status.extent(shed),
+        clock: (seal, date, weather, recording) => clock.extents(seal, date, weather, recording)
+    })
+    // The quiet items there are, which the ⋯ holds once they fold.
+    readonly property var quiet: [countersPill, update, preview, idle, proxy, keyboard].filter(item => item.wanted)
 
     // How far down what is `height` tall starts, centred in the glass.
     function centred(height: real): real {
         return K.Look.centre(start.height - height, root.dpr);
+    }
+
+    // The room a hairline between two groups takes, as a `Rule` does.
+    function ruleWidth(afterLone: bool, beforeLone: bool): real {
+        return 2 * K.Tokens.space.s12 + K.Look.hairline(root.dpr) - (afterLone ? K.Tokens.space.s4 : 0) - (beforeLone ? K.Tokens.space.s4 : 0);
     }
 
     implicitHeight: root.foot
@@ -73,54 +138,160 @@ Item {
         }
     }
 
+    component Space: Item {
+        height: K.Tokens.size.bar_row
+    }
+
+    // The Command menu button's round island, as wide as it is tall.
+    Piece {
+        id: commandIsland
+
+        x: root.out
+        holds: commandIsland.height - root.pad * 2
+        visible: root.islands
+    }
+
     Piece {
         id: start
 
-        x: root.out
-        holds: title.title === "" ? (preview.visible ? preview.x + preview.width : workspaces.x + workspaces.width) - root.pad : title.x + title.width + K.Tokens.space.s8 - root.pad
+        x: root.out + (root.islands ? commandIsland.width + root.gap : 0)
+        holds: left.width
 
-        Workspaces {
-            id: workspaces
+        Row {
+            id: left
 
             x: root.pad
-            y: root.centred(workspaces.height)
-            screen: root.screen
+            y: root.centred(K.Tokens.size.bar_row)
+
+            Space {
+                visible: !root.islands
+                width: root.beforeCommand
+            }
+
+            Item {
+                id: commandRoom
+
+                visible: !root.islands
+                width: command.width
+                height: command.height
+            }
+
+            Rule {
+                visible: !root.islands
+                before: root.afterCommand
+                after: 0
+            }
+
+            Space {
+                width: root.beforeWorkspaces
+            }
+
+            Workspaces {
+                id: workspaces
+
+                y: K.Look.centre(left.height - height, root.dpr)
+                screen: root.screen
+                named: root.shown.name
+            }
+
+            Rule {
+                visible: doing.holds
+                drawn: !workspaces.ruled
+                beforeLone: doing.startsLone
+                before: workspaces.ruled ? 0 : K.Tokens.space.s12
+                after: workspaces.ruled ? root.afterRuled : K.Tokens.space.s12 - (doing.startsLone ? K.Tokens.space.s4 : 0)
+            }
+
+            Group {
+                id: doing
+
+                PreviewIndicator {
+                    id: preview
+
+                    folded: root.shown.quiet
+                }
+
+                RecordingIndicator {
+                    id: recording
+
+                    folded: root.shown.merged
+                }
+
+                IdleIndicator {
+                    id: idle
+
+                    folded: root.shown.quiet
+                }
+
+                ProxyIndicator {
+                    id: proxy
+
+                    folded: root.shown.quiet
+                }
+
+                KeyboardLayout {
+                    id: keyboard
+
+                    folded: root.shown.quiet
+                }
+
+                UpdateIndicator {
+                    id: update
+
+                    folded: root.shown.quiet
+                }
+            }
+
+            Rule {
+                visible: title.visible
+                drawn: doing.holds || !workspaces.ruled
+                afterLone: doing.endsLone
+                before: !doing.holds && workspaces.ruled ? 0 : K.Tokens.space.s12 - (doing.endsLone ? K.Tokens.space.s4 : 0)
+                after: !doing.holds && workspaces.ruled ? root.afterRuled : K.Tokens.space.s12
+            }
+
+            ActiveWindow {
+                id: title
+
+                y: K.Look.centre(left.height - height, root.dpr)
+                visible: title.title !== "" && root.shown.title
+                // Up to the clock's clear space, and an island's ends and the gap between the two.
+                room: Math.max(0, middle.x + clock.x - start.x - left.x - title.x - root.clear - (root.islands ? 2 * root.pad + root.gap : 0))
+                screen: root.screen
+            }
         }
+    }
 
-        // Beside the workspaces, where the window title gives way to it, so the right side never
-        // reaches the clock.
-        PreviewIndicator {
-            id: preview
+    K.CommandButton {
+        id: command
 
-            anchors.left: workspaces.right
-            anchors.leftMargin: K.Tokens.space.s8
-            y: root.centred(preview.height)
-        }
-
-        // Anchored to the pill rather than laid out beside it, so its place follows the pill's width
-        // as it animates, and its width depends on nothing it sets itself.
-        ActiveWindow {
-            id: title
-
-            anchors.left: preview.visible ? preview.right : workspaces.right
-            anchors.leftMargin: K.Tokens.space.s12
-            y: root.centred(title.height)
-            room: Math.max(0, middle.x + clock.x - start.x - x - K.Tokens.space.s40)
-            screen: root.screen
-        }
+        x: root.islands ? commandIsland.x + K.Look.centre(commandIsland.width - width, root.dpr) : start.x + left.x + commandRoom.x
+        y: root.out + root.centred(height)
+        open: MenuRequests.shown
+        tooltip: "Command menu"
+        onActivated: MenuRequests.toggle()
     }
 
     Piece {
         id: middle
 
-        x: root.islands ? K.Look.centre(root.width - width, root.dpr) : root.out
+        x: root.islands ? clock.place - root.pad : root.out
         holds: clock.width
 
         Clock {
             id: clock
 
-            x: K.Look.centre(middle.width - width, root.dpr)
+            // Where it starts for its time to stand on the screen's middle, whatever it shows: the
+            // time's place is the pill's own to say.
+            readonly property real place: K.Look.snap(root.width / 2 - clock.capsuleMiddle, root.dpr)
+
+            x: clock.place - middle.x
             y: root.centred(clock.height)
+            seal: root.shown.seal
+            dateShown: root.shown.date
+            weather: root.shown.weather
+            recording: root.shown.merged && recording.wanted
+            open: root.panel === "clock" ? "clock" : ""
         }
     }
 
@@ -128,65 +299,98 @@ Item {
         id: end
 
         x: root.width - root.out - width
-        holds: groups.width
+        holds: right.width
 
-        // A positioner, not `K.Row`: a pill's width glides as its content changes, and a positioner
-        // follows it each frame without running script.
         Row {
-            id: groups
+            id: right
 
             anchors.right: parent.right
             y: root.centred(K.Tokens.size.bar_row)
             anchors.rightMargin: root.pad
-            spacing: K.Tokens.space.s8
 
-            RecordingIndicator {}
+            Group {
+                id: apps
 
-            IdleIndicator {}
+                CountersPill {
+                    id: countersPill
 
-            ProxyIndicator {}
+                    folded: root.shown.quiet
+                }
 
-            KeyboardLayout {}
+                Tray {
+                    id: tray
 
-            UpdateIndicator {}
+                    window: root.window
+                    folded: root.shown.quiet
+                }
 
-            Tray {
-                window: root.window
+                MoreItem {
+                    id: more
+
+                    wanted: root.quiet.length > 0 || tray.wanted
+                    folded: !root.shown.quiet
+                    tray: tray
+                    items: root.quiet
+                }
             }
 
-            CountersPill {
-                id: countersPill
+            Rule {
+                visible: apps.holds && monitor.holds
+                afterLone: apps.endsLone
+                beforeLone: monitor.startsLone
             }
 
-            SysmonPill {
-                id: sysmonPill
+            Group {
+                id: monitor
+
+                SysmonPill {
+                    id: sysmonPill
+
+                    folded: root.shown.rings
+                }
+
+                SysmonRings {
+                    id: rings
+
+                    folded: !root.shown.rings
+                }
             }
 
-            Bell {
-                id: bell
+            Rule {
+                visible: ending.holds && (apps.holds || monitor.holds)
+                afterLone: monitor.holds ? monitor.endsLone : apps.endsLone
+                beforeLone: ending.startsLone
             }
 
-            Status {
-                id: status
+            Group {
+                id: ending
+
+                Bell {
+                    id: bell
+                }
             }
 
-            // As tall as the pills, the button, taller, centred in the bar.
-            Item {
-                implicitWidth: power.implicitWidth
-                implicitHeight: K.Tokens.size.bar_row
+            Rule {
+                visible: apps.holds || monitor.holds || ending.holds
+                afterLone: ending.holds ? ending.endsLone : monitor.holds ? monitor.endsLone : apps.endsLone
+                beforeLone: lastly.startsLone
+            }
 
-                K.IconButton {
-                    id: power
+            Group {
+                id: lastly
 
-                    y: root.centred(power.height) - groups.y
-                    icon: "power_settings_new"
-                    label: "Power"
-                    kind: "Tonal"
-                    size: "Sm"
-                    activeFocusOnTab: false
-                    onActivated: Panels.toggle("powermenu")
+                Status {
+                    id: status
+
+                    shed: root.shown.shed
                 }
             }
         }
+    }
+
+    K.EdgeRail {
+        host: root
+        foot: root.foot
+        under: root.pointed === root.opened ? null : root.pointed
     }
 }

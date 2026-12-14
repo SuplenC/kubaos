@@ -4,11 +4,13 @@ import qs.services
 
 // The keyboard layout in use, as a short code ("US", "IT"), shown only with
 // two layouts or more. Click switches to the next, as SUPER+SHIFT+Space does.
-K.Pill {
+QuietItem {
     id: root
 
-    visible: Keyboard.several
-    interactive: true
+    symbol: "keyboard"
+    label: `Typing with ${Keyboard.code}`
+    called: "the keyboard layout"
+    wanted: Keyboard.several
     tooltip: `Typing with ${Keyboard.code}. Click or SUPER+SHIFT+Space for the next layout`
     onClicked: Keyboard.next()
 

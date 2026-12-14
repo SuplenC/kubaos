@@ -1,0 +1,121 @@
+import QtQuick
+import QtTest
+import KubaOS.Components as K
+import "../../config/quickshell/modules/bar/fit.js" as Fit
+
+// How the bar narrows: what `fit` gives up as the room between the clock and the screen's ends
+// shrinks, with every item showing, in the one order there is.
+TestCase {
+    id: suite
+
+    name: "BarFit"
+
+    function bar(width, more) {
+        const item = (wide, quiet, recording) => ({
+                width: wide,
+                lone: wide === 24,
+                quiet,
+                recording
+            });
+        return Object.assign({
+            left: width / 2 - 8,
+            right: width / 2 - 8,
+            clear: 40,
+            titleLeast: 96,
+            gap: K.Tokens.space.s8,
+            rule: (after, before) => 25 - (after ? 4 : 0) - (before ? 4 : 0),
+            start: 180,
+            startRule: before => before ? 21 : 25,
+            doing: [item(24, true, false), item(60, false, true), item(24, true, false), item(18, true, false)],
+            apps: [item(24, true, false), item(80, true, false)],
+            more: 24,
+            monitor: {
+                numbers: 163,
+                rings: 32
+            },
+            bell: 24,
+            status: shed => item([114, 88, 64, 40, 24][shed], false, false),
+            clock: (seal, date, weather, recording) => ({
+                    before: 20 + (seal ? 28 : 0) + (date === "full" ? 80 : date === "day" ? 50 : 0) + (recording ? 24 : 0),
+                    after: 20 + (weather ? 50 : 0) + (recording ? 8 : 0)
+                })
+        }, more);
+    }
+
+    // What `shown` has given up, by name.
+    function changes(shown) {
+        return [shown.quiet ? "quiet" : "", shown.name ? "" : "name", shown.title ? "" : "title", shown.rings ? "rings" : "", shown.weather ? "" : "weather", shown.date === "full" ? "" : "day", shown.date === "none" ? "date" : "", shown.merged ? "merged" : "", shown.shed >= 1 ? "shed1" : "", shown.shed >= 2 ? "shed2" : "", shown.shed >= 3 ? "shed3" : "", shown.shed >= 4 ? "shed4" : "", shown.seal ? "" : "seal"].filter(Boolean);
+    }
+
+    function test_a_wide_bar_gives_nothing_up() {
+        const shown = Fit.fit(suite.bar(3840));
+
+        compare(suite.changes(shown), []);
+        verify(shown.fits);
+    }
+
+    // The title is no step: it shows wherever it has its least room, so also where the clock has just
+    // given some up.
+    function test_narrowing_never_brings_a_part_back() {
+        let before = [];
+        for (let width = 3840; width >= 500; width -= 4) {
+            const now = suite.changes(Fit.fit(suite.bar(width))).filter(part => part !== "title");
+            for (const gone of before)
+                verify(now.includes(gone), `${gone} is back at ${width}`);
+            before = now;
+        }
+    }
+
+    // A side's part goes only once every part before it that could free that side has gone.
+    function test_each_side_gives_its_parts_up_in_order() {
+        const left = ["quiet", "name", "weather", "day", "date", "merged"];
+        const right = ["quiet", "rings", "weather", "day", "date", "shed1", "shed2", "shed3", "shed4"];
+        for (let width = 3840; width >= 500; width -= 4) {
+            const gone = suite.changes(Fit.fit(suite.bar(width)));
+            for (const [side, last] of [[left, "merged"], [right, "rings"], [right, "shed1"], [right, "shed4"]]) {
+                if (gone.includes(last))
+                    verify(side.slice(0, side.indexOf(last)).every(part => gone.includes(part)), `at ${width}: ${gone}`);
+            }
+        }
+    }
+
+    function test_both_sides_stay_clear_of_the_clock_until_there_is_nothing_left_to_give() {
+        for (let width = 3840; width >= 500; width -= 4) {
+            const shown = Fit.fit(suite.bar(width));
+            verify(shown.fits || !shown.seal, `at ${width}: ${suite.changes(shown)}`);
+        }
+    }
+
+    function test_a_side_that_is_short_takes_nothing_from_the_other() {
+        const shown = Fit.fit(suite.bar(1400, {
+            doing: [],
+            apps: [],
+            start: 600
+        }));
+
+        compare(shown.rings, false);
+        compare(shown.shed, 0);
+    }
+
+    function test_the_title_goes_under_its_least_room_and_not_before() {
+        const room = width => {
+            const bar = suite.bar(width, {
+                doing: [],
+                apps: []
+            });
+            return bar.left - bar.clock(true, "full", true, false).before - bar.clear - bar.start - bar.startRule(false);
+        };
+        let width = 1600;
+        while (room(width) >= 96)
+            width -= 2;
+
+        verify(Fit.fit(suite.bar(width + 2, {
+            doing: [],
+            apps: []
+        })).title);
+        verify(!Fit.fit(suite.bar(width, {
+            doing: [],
+            apps: []
+        })).title);
+    }
+}

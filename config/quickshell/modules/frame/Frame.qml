@@ -144,6 +144,10 @@ Scope {
                 piece: bar.pieces[2] ?? null
             }
 
+            PieceRegion {
+                piece: bar.pieces[3] ?? null
+            }
+
             Region {
                 intersection: Intersection.Combine
                 item: popups
@@ -290,6 +294,7 @@ Scope {
 
                     desk: desk
                     under: bar.clock
+                    lit: bar.clock.openHalf
                     shown: root.panel === "clock"
                 }
 
