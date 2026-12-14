@@ -2466,6 +2466,7 @@ dependencies = [
  "iced_test",
  "kubaos-geometry",
  "kubaos-tokens",
+ "resvg",
  "unicode-segmentation",
 ]
 
