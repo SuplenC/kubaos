@@ -27,7 +27,7 @@
 import "./rolling-number.css";
 import { centreOnPixels } from "./centre.ts";
 import { FIXED_HEIGHT, probe } from "./probe.ts";
-import { advance, centreFor, figureAdvance, text, type TypeStyle, widestGlyph } from "./text.ts";
+import { advance, centreFor, figureAdvance, LAYOUT_UNIT, text, type TypeStyle, widestGlyph } from "./text.ts";
 import { durationMs, raw } from "./tokens.ts";
 import { settings } from "../site/settings.ts";
 
@@ -141,7 +141,9 @@ export function rollingNumber(options: RollingOptions): Rolling {
   // the size it draws them, a hair over the advance on some machines' fonts. Measured apart, they
   // differ by that hair, and a slot a hair narrower than its figure cuts it. So the room is the
   // widest of the glyphs measured, of every figure's advance and of every figure as laid out,
-  // grown as drawn, and the CSS rounds it up to whole device pixels.
+  // grown as drawn, and the CSS rounds it up to whole device pixels. The layout unit the browser
+  // rounded up by holds no ink, and comes off first: with it, a glyph exactly as wide as whole
+  // pixels (a kanji at 13) would take a pixel more.
   let room = figureWidth(style, figures);
   let grown = 1;
   /** Raises the room to every figure's own advance, and once on the page to its width as laid out. */
@@ -155,7 +157,7 @@ export function rollingNumber(options: RollingOptions): Rolling {
       room = Math.max(room, Number(each.style.getPropertyValue("--natural")) || 0);
       if (!shown) continue;
       range.selectNodeContents(each);
-      room = Math.max(room, (range.getBoundingClientRect().width * unzoom) / scale / grown);
+      room = Math.max(room, (range.getBoundingClientRect().width * unzoom - LAYOUT_UNIT) / scale / grown);
     }
     element.style.setProperty("--figure", String(room));
   };

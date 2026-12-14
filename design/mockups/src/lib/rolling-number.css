@@ -39,6 +39,8 @@
 .k-roll-slot {
   position: relative;
   display: grid;
+  /* Its figure is as wide as the slot, whatever the browser's own measure of it rounds up to. */
+  grid-template-columns: 100%;
   flex: none;
   width: var(--slot);
   height: var(--t-line);

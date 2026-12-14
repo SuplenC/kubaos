@@ -115,6 +115,24 @@ const CASES: Case[] = [
     check: (root) => boxIs(one(root, "Box"), 22, 0, 40, 40),
   },
   {
+    name: "a pressed bar item's content is reported as it is laid out, with no box of its own, and past a cut too",
+    html: `<div style="overflow: hidden; width: 100px; height: 40px">
+      <div class="k-bar-dip" style="scale: 0.92; margin-left: 120px; width: 80px; height: 40px">
+        <span ${BOX} style="display: block; width: 40px; height: 40px"></span>
+      </div>
+    </div>`,
+    check: (root) => (root.children[0]?.picture !== undefined ? "the content is a picture" : boxIs(one(root, "Box"), 120, 0, 40, 40)),
+  },
+  {
+    name: "a bubble moved aside into the box that cuts its control is reported where it is held",
+    html: `<div style="position: relative; width: 40px; height: 40px">
+      <span ${probe({ role: "component", name: "Box", variant: "", fixed: { width: false, height: false }, floats: true })} style="position: absolute; --shift: 12px; left: calc(-20px + var(--shift)); width: 80px; height: 24px">
+        <span ${TEXT} style="display: block; margin-left: 8px; width: 50px; height: 20px">Hi</span>
+      </span>
+    </div>`,
+    check: (root) => boxIs(one(root, "Box"), -20, 0, 80, 24) ?? boxIs(one(root, "text"), -12, 0, 50, 20),
+  },
+  {
     name: "a box moved without scaling is reported where it is drawn, with no mark",
     html: `<span ${BOX} style="display: block; translate: 12px 4px; width: 40px; height: 40px"></span>`,
     check: (root) => {

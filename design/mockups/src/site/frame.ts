@@ -10,6 +10,8 @@
 //   the Gallery's small screens or windows stepped back behind a lock: it and everything in it
 //   are reported at the size they are laid out at, from its own top left on a whole pixel, marked
 //   `picture` with the ratio it is drawn at.
+//   A bar item's content pressed (`.k-bar-dip`) is read as it is laid out, with no box of its own,
+//   as the builds read theirs.
 // - What isn't drawn is left out: a box at no opacity or hidden, and one parked wholly outside a
 //   box that cuts it off (`overflow`, `clip-path`) when the cut is on purpose: the box it is cut by
 //   is a part shut to nothing, or it was moved or placed out of the flow to be there. A layout's child
@@ -22,7 +24,9 @@
 //   content mid-change), is a plain box until they settle: its gap isn't held, its boxes are.
 // - A box out of the flow (`position: absolute`) is marked `over`, so its parent's layout leaves
 //   it out; one its probe says floats (a hint's bubble) is marked `floats` too, so it is held to
-//   its own boxes, not its control's.
+//   its own boxes, not its control's. A bubble moved aside to stay in the box that cuts its
+//   control (`--shift`) is reported where it is held, as the builds report theirs: how far it moves
+//   is down to where its sample stands on the page.
 // - A box whose content scrolls past it is a `scroll`: a well's rows' says so (`scrolls` in
 //   `lib/probe.ts`), and a box that says nothing and scrolls is one too. A probed box that scrolls its own content (a
 //   dialog's middle) is reported inside a scroll, as tall as its content. A box the site lets
@@ -104,7 +108,9 @@ function walk(element: Element, at: Walk, into: FrameNode[]): void {
   const laidOut = !out && parent?.dataset.layout !== undefined && parent?.dataset.probe !== undefined;
   const drawn = element.getBoundingClientRect();
   const matrix = element instanceof HTMLElement ? transformOf(style) : null;
-  const moved = out || (matrix !== null && displaced(style, matrix));
+  // A pressed bar item's content dips in place: it was moved nowhere, so past a cut it is cut as it is at rest.
+  const dips = element.classList.contains("k-bar-dip");
+  const moved = out || (matrix !== null && !dips && displaced(style, matrix));
   // Scaled to nothing, as a mark before it pops in, it is drawn nowhere.
   const shrunk = matrix !== null && (pictureOf(matrix)?.ratio ?? 1) < 1e-4;
   const hidden = unseen(element, style, drawn, at.clips, moved, shrunk);
@@ -147,6 +153,19 @@ function walk(element: Element, at: Walk, into: FrameNode[]): void {
       return;
     }
     ({ bounds, space } = unscaled(bounds, matrix, at));
+  }
+  const aside = floats === true ? (Number.parseFloat((element as HTMLElement).style.getPropertyValue("--shift")) || 0) / at.perCss : 0;
+  if (aside !== 0) {
+    const placed = space;
+    space = (inside) => {
+      const box = placed(inside);
+      return { ...box, x: box.x - aside };
+    };
+    bounds = { ...bounds, x: bounds.x - aside };
+  }
+  if (picture && dips) {
+    for (const child of element.children) walk(child, { ...at, space, clips, part }, into);
+    return;
   }
   const children: FrameNode[] = [];
   if (role.role !== "icon") {

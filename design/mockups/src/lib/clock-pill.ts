@@ -147,7 +147,7 @@ export function clockPill(options: ClockPillOptions): ClockPill {
   filled(capsule, options.open !== undefined || recording);
   // A component of its own, not one of the bar's pills: its parts are its own, and its variants
   // are the parts it shows.
-  probe(element, { role: "component", name: "ClockPill", variant: variant((options.seal ?? true) && "seal", date !== "none" && `date ${date}`, parts.some((part) => part.classList.contains("k-clock-pill-weather")) && "weather", recording && "recording"), fixed: { width: false, height: true } });
+  probe(element, { role: "component", name: "ClockPill", variant: variant((options.seal ?? true) && "seal", date !== "none" && `date ${date}`, weather !== null && "weather", recording && "recording"), fixed: { width: false, height: true } });
   centreCapsule(element);
   return { element, time, when, weather };
 }
