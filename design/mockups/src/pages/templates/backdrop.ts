@@ -75,7 +75,7 @@ export default page({
   slug: "backdrop",
   title: "Backdrop",
   lede: "A full-screen moment: a picture, its scrim and one thing in the middle.",
-  code: { rust: "layout::backdrop", qml: "Backdrop", unbuilt: "not built yet" },
+  code: { rust: "layout::backdrop", qml: "Backdrop" },
   stage: {
     live: () => welcome(),
     hint: "Tab to Let's go, or point at it",

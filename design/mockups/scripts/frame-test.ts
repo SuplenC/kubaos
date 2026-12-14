@@ -136,6 +136,15 @@ const CASES: Case[] = [
     },
   },
   {
+    name: "a component is left out once all it holds has faded, however deep, and kept while a part hasn't",
+    html: `<span ${BOX} style="display: block"><span style="opacity: 0"></span><span><span style="opacity: 0"></span></span></span>
+    <span ${BOX} style="display: block"><span style="opacity: 0"></span><span><span></span></span></span>`,
+    check: (root) => {
+      const boxes = all(root, "Box");
+      return boxes.length === 1 ? null : `${boxes.length} boxes are reported`;
+    },
+  },
+  {
     name: "a box scaled to nothing is left out, and one scaled to a little is still a picture",
     html: `<span ${BOX} style="display: block; scale: 0; width: 40px; height: 40px"></span>
     <span ${BOX} style="display: block; scale: 0.5; width: 40px; height: 40px"></span>`,
