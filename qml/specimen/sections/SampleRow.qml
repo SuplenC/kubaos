@@ -34,6 +34,7 @@ K.ListRow {
     share: root.sample.share ?? 0.6
     tip: root.sample.tip ?? ""
     tipSymbol: root.sample.tipSymbol ?? true
+    pointed: root.sample.pointed ?? false
     preview: root.sample.preview ?? ""
     enabled: !root.loading && !(root.sample.disabled ?? false)
 }

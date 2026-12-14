@@ -43,17 +43,20 @@ use crate::specimen::Message;
 pub const SECTION: Section = Section {
     title: "Scrolling lists",
     lede: Some(
-        "A list taller than its room, its rows cut by the well's corners and its thumb clear of them: at its top, part of the way with the keyboard in it, at its end, and with fewer rows than it shows; a live list, which a scan updates as it shows; and a well with nothing in it.",
+        "A list taller than its room, its rows cut by the well's corners and its thumb clear of them: at its top, part of the way with the keyboard in it, at its end, with the signs off, with its thumb under the pointer, and with fewer rows than it shows; a live list, which a scan updates as it shows; and a well with nothing in it.",
     ),
     view,
 };
 
 /// The scrolled samples, by the id each is scrolled by, and how far down each is: part of the way
-/// with a row cut at both edges, halfway, at its end, and where a held row's list follows it.
-pub const SCROLLED: [(&str, f32); 4] = [
+/// with a row cut at both edges, halfway, at its end, with its signs off and with its thumb lit,
+/// and where a held row's list follows it.
+pub const SCROLLED: [(&str, f32); 6] = [
     ("specimen-list-cut", 156.0),
     ("specimen-list-half", 212.0),
     ("specimen-list-end", 420.0),
+    ("specimen-list-signs-off", 156.0),
+    ("specimen-list-thumb", 212.0),
     ("specimen-list-held", 72.0),
 ];
 
@@ -138,6 +141,7 @@ fn nth(index: usize) -> Row {
 struct Shown {
     id: Option<&'static str>,
     current: Option<usize>,
+    thumb_lit: bool,
 }
 
 /// `rows` in a well as wide as a panel's body, showing `count` of them.
@@ -149,6 +153,9 @@ fn scrolling(look: &Look, count: u16, rows: impl IntoIterator<Item = Row>, shown
     let mut well = scrolling_list(rows, shown.current.is_some());
     if let Some(id) = shown.id {
         well = well.id(id);
+    }
+    if shown.thumb_lit {
+        well = well.thumb_lit();
     }
     body(widget::container(well.view(look)).height(tall(count)))
 }
@@ -277,7 +284,8 @@ pub fn changes<'a>(look: &Look) -> Element<'a, Message> {
 
 fn view<'a>(look: &Look) -> Element<'a, Message> {
     let twelve = || (0..NAMES.len()).map(nth);
-    let [cut, half, end, _] = SCROLLED.map(|(id, _)| Some(id));
+    let off = look.with_signs_off(true);
+    let [cut, half, end, signs_off, thumb, _] = SCROLLED.map(|(id, _)| Some(id));
     let wide = widget::container(scrolling_list(twelve().map(|row| row.view(look)), false).view(look))
         .width(f32::from(Size::Column.px()))
         .height(tall(FIVE));
@@ -303,6 +311,7 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
             Shown {
                 id: cut,
                 current: Some(4),
+                ..Shown::default()
             },
         ),
         scrolling(
@@ -311,7 +320,7 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
             twelve(),
             Shown {
                 id: half,
-                current: None,
+                ..Shown::default()
             },
         ),
         scrolling(
@@ -321,6 +330,27 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
             Shown {
                 id: end,
                 current: Some(11),
+                ..Shown::default()
+            },
+        ),
+        scrolling(
+            &off,
+            FIVE,
+            twelve(),
+            Shown {
+                id: signs_off,
+                current: Some(4),
+                ..Shown::default()
+            },
+        ),
+        scrolling(
+            look,
+            FIVE,
+            twelve(),
+            Shown {
+                id: thumb,
+                thumb_lit: true,
+                ..Shown::default()
             },
         ),
         scrolling(look, FIVE, (0..2).map(nth), Shown::default()),

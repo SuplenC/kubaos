@@ -39,7 +39,7 @@ use crate::specimen::Message;
 pub const SECTION: Section = Section {
     title: "Lists",
     lede: Some(
-        "Rows in a well at the content radius, 8 inside, so the rows' corners are concentric in it. The focus tube lights the well's edge; the row the keyboard is on is lit, and a row the pointer put there is quiet. Two-line rows of every kind, one-line ones, rows in as many columns as fit, rows with a tip, the Command menu's, rows still being found, and the parts between them: labels, notes, a drawer's line and where a dragged row lands; then each kind of row lit, pressed, picked and disabled.",
+        "Rows in a well at the content radius, 8 inside, so the rows' corners are concentric in it. The focus tube lights the well's edge; the row the keyboard is on is lit, and a row the pointer put there is quiet. Two-line rows of every kind, one-line ones, rows in as many columns as fit, rows with a tip, the Command menu's, rows still being found, and the parts between them: labels, notes, a drawer's line and where a dragged row lands; then each kind of row under the pointer, lit, pressed, picked and disabled.",
     ),
     view,
 };
@@ -380,7 +380,8 @@ fn few(look: &Look) -> Vec<Element<'static, Message>> {
     wells
 }
 
-/// Each kind of row at rest, lit, lit with the signs off, pressed, picked and disabled.
+/// Each kind of row at rest, under the pointer, lit, lit with the signs off, pressed, picked and
+/// disabled.
 fn states(look: &Look) -> Vec<Element<'static, Message>> {
     let rows: [fn() -> Row; 6] = [
         || plain("Polish"),
@@ -394,6 +395,7 @@ fn states(look: &Look) -> Vec<Element<'static, Message>> {
     for (index, row) in rows.into_iter().enumerate() {
         let lit = || row().selected(true);
         wells.push(well(look, [row()]));
+        wells.push(well(look, [row().preview(Preview::Hovered)]));
         wells.push(holding(look, views(look, [lit()]), true));
         let off = look.with_signs_off(true);
         wells.push(holding(&off, views(&off, [lit()]), true));
