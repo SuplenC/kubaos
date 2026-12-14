@@ -113,7 +113,7 @@ export default page({
       { name: "The done screen's headline", words: DONE, sample: (words: string) => done(words) },
     ],
     missingPicture: [
-      { name: "No picture yet", for: "`surface_container_lowest`, then the wallpaper fades in over `slow`", sample: () => backdrop({ ...SAMPLE, scrim: "band", content: welcomeColumn() }) },
+      { name: "No picture yet", for: "`surface_container_lowest`, then the wallpaper fades in over `slow` on `standard`", sample: () => backdrop({ ...SAMPLE, scrim: "band", content: welcomeColumn() }) },
     ],
     counts: doesntApply("it holds one thing, always."),
   },
