@@ -22,7 +22,8 @@
 //!   [`Easing::Standard`], never the flicker, which is for power changes.
 //! - Lit content's glow ([`lit_content`]): a control's label and symbol drawn in its tone, or a
 //!   label on its fill, glowing round their letters and strokes.
-//! - A thin lit line's glow ([`line_glow`]): a banner's or a collapsible's rail.
+//! - A thin lit line's glow ([`line_glow`]): a banner's or a collapsible's rail; and a lit arc's
+//!   ([`arc`]).
 //!
 //! # Not here
 //!
@@ -756,30 +757,6 @@ pub fn content_rings(scale: Scale, which: ContentGlow) -> Vec<(f32, f32)> {
         .collect()
 }
 
-/// `which`'s glow round a stroke at `scale`, as bands that all start at the stroke and reach a
-/// device pixel further out each: each band's reach, in logical pixels either side of the stroke,
-/// and its opacity. Stroked wider by twice its reach under the stroke, they make `which`'s glow at
-/// the middle of every device pixel out, as [`rings`] make a control's: a spinner's lit arc.
-pub fn stroke_glow(scale: Scale, which: ContentGlow) -> Vec<(f32, f32)> {
-    let (near, _) = which.reach();
-    let count = device_reach(near, scale);
-    let hairline = scale.hairline();
-    let at = |i: u16| {
-        if i >= count {
-            return 0.0;
-        }
-        which.at(hairline * (f32::from(i) + 0.5))
-    };
-    (0..count)
-        .map(|i| {
-            // Every band out to this one covers this device pixel, so this one adds what takes the
-            // glow from the next pixel out's to its own.
-            let opacity = 1.0 - (1.0 - at(i)) / (1.0 - at(i + 1)).max(f32::EPSILON);
-            (hairline * (f32::from(i) + 1.0), opacity)
-        })
-        .collect()
-}
-
 /// A control's glow as the blurs a thin line casts: each one's spread and its opacity.
 pub const CONTROL_BLURS: &[(u16, f32)] = &[
     (tokens::FOCUS_NEAR, tokens::FOCUS_NEAR_OPACITY),
@@ -1139,4 +1116,6 @@ impl<M> Widget<M, Theme, Renderer> for Glowing<'_, M> {
 }
 
 #[cfg(test)]
+pub(crate) mod arc;
+
 mod tests;
