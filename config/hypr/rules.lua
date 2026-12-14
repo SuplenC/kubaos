@@ -127,7 +127,14 @@ hl.layer_rule({
   no_anim = true,
 })
 hl.layer_rule({ match = { namespace = "^qs-(wallpaper|exclusion|edge)$" }, no_anim = true })
-hl.layer_rule({ match = { namespace = "^qs-polkit$" }, animation = "fade" })
+-- Polkit's prompt: its dialog's glass over the desktop it dims, the same cut-off under the dialog
+-- and over its scrim. It fades itself in and out.
+hl.layer_rule({
+  match = { namespace = "^qs-polkit$" },
+  blur = true,
+  ignore_alpha = tokens.opacity.frame_blur,
+  no_anim = true,
+})
 -- The Command menu (config/quickshell/modules/menu/Menu.qml), translucent like the bar.
 -- It animates its own opening and closing.
 hl.layer_rule({ match = { namespace = "^kotodama$" }, blur = true, ignore_alpha = 0.5, no_anim = true })
