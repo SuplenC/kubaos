@@ -15,6 +15,7 @@
 //!
 //! - What each section shows: its module. The page's header and the bar: [`super`].
 
+mod backdrops;
 mod badges;
 mod banners;
 mod button_bars;
@@ -23,6 +24,7 @@ mod calendars;
 mod cards;
 mod chips;
 mod collapsibles;
+mod containers;
 mod description_lists;
 pub(crate) mod dialogs;
 mod elevation;
@@ -31,6 +33,7 @@ mod errors;
 mod fields;
 mod figures;
 mod focus_rings;
+mod headers;
 mod hints;
 mod icon_buttons;
 mod icon_tiles;
@@ -57,6 +60,7 @@ mod sheets;
 mod shortcuts;
 mod skeletons;
 mod sliders;
+mod stacks;
 mod steps;
 mod tables;
 mod tabs;
@@ -101,6 +105,9 @@ const SECTIONS: &[Section] = &[
     lists::SECTION,
     scrolling_lists::SECTION,
     page_scroll::SECTION,
+    headers::SECTION,
+    containers::SECTION,
+    stacks::SECTION,
     layouts::SECTION,
     chips::SECTION,
     keycaps::SECTION,
@@ -113,6 +120,7 @@ const SECTIONS: &[Section] = &[
     shortcuts::SECTION,
     cards::SECTION,
     sheets::SECTION,
+    backdrops::SECTION,
     calendars::SECTION,
     media::SECTION,
     banners::SECTION,

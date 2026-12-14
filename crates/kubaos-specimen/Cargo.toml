@@ -30,6 +30,8 @@ iced = { version = "0.14", default-features = false, features = [
 # any scale, then written as PNG.
 iced_runtime = "0.14"
 png = "0.18"
+# The Backdrop samples' picture as pixels, which the glass over it blurs.
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
 serde_json.workspace = true
 thiserror.workspace = true
 

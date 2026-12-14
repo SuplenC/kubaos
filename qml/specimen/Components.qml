@@ -140,6 +140,15 @@ K.Stack {
                 S.PageScroll {
                 }
 
+                S.Headers {
+                }
+
+                S.Containers {
+                }
+
+                S.Stacks {
+                }
+
                 S.Layouts {
                 }
 
@@ -174,6 +183,9 @@ K.Stack {
                 }
 
                 S.Sheets {
+                }
+
+                S.Backdrops {
                 }
 
                 S.Calendars {

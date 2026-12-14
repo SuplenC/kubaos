@@ -43,7 +43,7 @@ pub(super) const LONG: &str = "Polish (programmer's)";
 /// The columns the hovered pills sit in, far enough apart for their hints.
 const COLUMNS: [u16; 4] = [1, 1, 1, 1];
 
-fn status() -> Vec<Item> {
+pub(super) fn status() -> Vec<Item> {
     vec![
         Item::symbol(Icon::Wifi),
         Item::symbol(Icon::VolumeUp),

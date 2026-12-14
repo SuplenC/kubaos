@@ -116,6 +116,10 @@ static TRANSLATIONS: LazyLock<Vec<(&'static str, String)>> = LazyLock::new(|| {
         .chain(super::errors::LONG)
         .chain(super::lists::LONG)
         .chain(super::scrolling_lists::LONG)
+        .chain(super::headers::LONG)
+        .chain([super::stacks::LONG])
+        .chain(super::layouts::LONG)
+        .chain(super::backdrops::LONG)
         .map(|long| (long, translate(long)))
         .collect()
 });

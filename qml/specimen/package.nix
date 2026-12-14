@@ -40,8 +40,10 @@ let
       ./shell
       # The icons the Dialogs section's callers show.
       ../../crates/kubaos-kobo/assets/logo/kubaos-mark.svg
-      # The picture the notifications' samples carry.
+      # The picture the notifications' samples carry, and the Backdrops section's, with Kōbō's sign.
       ../../crates/kubaos-kobo/assets/wallpaper.jpg
+      ../../crates/kubaos-kobo/assets/wallpaper-blur.jpg
+      ../../crates/kubaos-kobo/assets/logo/kubaos-sign-1024.png
       ../../design/mockups/src/assets/apps/steam.svg
     ];
   };

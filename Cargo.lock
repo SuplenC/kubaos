@@ -2425,6 +2425,7 @@ version = "0.1.0"
 dependencies = [
  "iced",
  "iced_runtime",
+ "image",
  "kubaos-geometry",
  "kubaos-ui",
  "png 0.18.1",
