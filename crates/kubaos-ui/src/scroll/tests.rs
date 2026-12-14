@@ -16,6 +16,7 @@ use super::thumb::Rail;
 use crate::Look;
 use crate::Mode;
 use crate::Scale;
+use crate::layout::Gap;
 use crate::tokens;
 use crate::tokens::Space;
 
@@ -207,4 +208,17 @@ fn a_control_scrolled_into_view_stops_clear_of_the_fades() {
         below: 36.0,
     };
     assert_eq!(read.0, Some(wanted));
+}
+
+#[test]
+#[expect(
+    clippy::float_cmp,
+    reason = "Layout puts boxes on whole device pixels, so the sizes are exact: any difference is the bug."
+)]
+fn a_scroll_with_no_room_below_it_ends_at_its_content() {
+    let look = Look::new(Mode::Dark, Scale::X1);
+
+    let (_, scrolled, inside) = laid_out(scroll(&look, inside()).room_below(Gap::NONE));
+
+    assert_eq!(scrolled.y + scrolled.height, inside.y + inside.height);
 }

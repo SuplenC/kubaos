@@ -52,16 +52,18 @@ pub enum Page {
     Colour,
     Space,
     Components,
+    Templates,
     Icons,
     Motion,
 }
 
 impl Page {
-    pub const ALL: [Page; 6] = [
+    pub const ALL: [Page; 7] = [
         Page::Type,
         Page::Colour,
         Page::Space,
         Page::Components,
+        Page::Templates,
         Page::Icons,
         Page::Motion,
     ];
@@ -72,6 +74,7 @@ impl Page {
             Page::Colour => "Colour",
             Page::Space => "Space and shape",
             Page::Components => "Components",
+            Page::Templates => "Templates",
             Page::Icons => "Icons",
             Page::Motion => "Motion",
         }
@@ -84,6 +87,7 @@ impl Page {
             Page::Colour => "colour",
             Page::Space => "space",
             Page::Components => "components",
+            Page::Templates => "templates",
             Page::Icons => "icons",
             Page::Motion => "motion",
         }

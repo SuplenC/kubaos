@@ -14,7 +14,7 @@
 #   shots kobo [FLAGS]     the same for Kōbō's screens (its `shots` test tour)
 #   shots specimen [FLAGS] the same for the specimen's pages (kubaos-specimen and qml-specimen);
 #                          specimen/PAGE for one of them: type, colour, space, components, icons,
-#                          motion, or qml (qml-specimen's components page)
+#                          motion, templates, or qml (qml-specimen's components page)
 #   shots mockups [FLAGS]  the same for the mockup site's pages (design/mockups, in headless
 #                          Chromium); mockups/PAGE for one of them, as `button`
 #   shots terminals [FLAGS] the same for the terminals and the TUIs (test/shots/terminals)
