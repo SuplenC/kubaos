@@ -92,13 +92,16 @@ Item {
             sourceSize: Qt.size(Math.ceil(box.width * root.dpr), Math.ceil(box.height * root.dpr))
         }
 
+        // HAZARD: the mask's texture exists from the moment there is a source, not from the moment
+        // it has loaded. Made in the same frame as the effect starts drawing, the effect kept an
+        // empty mask, and a page that didn't move again showed no picture.
         Rectangle {
             id: corners
 
             anchors.fill: parent
             radius: root.radius
             visible: false
-            layer.enabled: picture.status === Image.Ready
+            layer.enabled: root.source.toString() !== ""
         }
 
         MultiEffect {
