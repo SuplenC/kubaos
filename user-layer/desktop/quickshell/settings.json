@@ -15,4 +15,9 @@
   // notification, true always. "Always show the bell" in the Command menu
   // turns it on and off.
   // "alwaysShowBell": false
+
+  // How the bar lies along the screen's top: "bar" (default), a band that touches
+  // the edges; "floating", one strip a little away from them; "islands", a strip for
+  // each group. "Bar layout" in the Command menu changes it.
+  // "barLayout": "bar"
 }
