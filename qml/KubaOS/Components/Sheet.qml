@@ -138,32 +138,6 @@ FocusScope {
         return Math.max(root.gap, Math.min(most, K.Look.centre(2 * centre - span, root.dpr)));
     }
 
-    // Where `item` starts along the desk, added up its parents rather than mapped, so a binding
-    // on it follows the item as the bar's layout moves it.
-    function leftOf(item: Item): real {
-        let x = 0;
-        for (let at = item; at && at !== root.desk; at = at.parent)
-            x += at.x;
-        return x;
-    }
-
-    // `[start, end]` of what the light lies under. On glass with rounded ends (an ancestor that
-    // says its `curve`) the light stops where they begin to curve, so the edges are pulled in.
-    function litEdges(): var {
-        const item = root.lit && root.lit.visible ? root.lit : root.opener;
-        if (!item)
-            return [0, 0];
-        const start = root.leftOf(item);
-        const end = start + item.width;
-        for (let at = item.parent; at && at !== root.desk; at = at.parent) {
-            if (typeof at.curve !== "number")
-                continue;
-            const left = root.leftOf(at);
-            return [Math.max(start, left + at.curve + root.gap), Math.min(end, left + at.width - at.curve - root.gap)];
-        }
-        return [start, end];
-    }
-
     // The twin on screen to take the card over from: the one drawing it, else one on its way out
     // with it, or null.
     function holder(): K.Sheet {
@@ -301,11 +275,19 @@ FocusScope {
     // What leaves lies under what arrives, so a press lands on the one arriving.
     z: root.leaving ? -1 : 0
 
+    // Where its light lies on the bar.
+    K.EdgeStretch {
+        id: place
+
+        item: root.lit && root.lit.visible ? root.lit : root.opener
+        host: root.desk
+    }
+
     // Its place, followed while it is shown.
     Binding {
         target: root
         property: "centre"
-        value: root.opener ? root.leftOf(root.opener) + root.opener.width / 2 : root.middle ? root.desk.width / 2 : root.desk.width
+        value: root.opener ? place.leftOf(root.opener) + root.opener.width / 2 : root.middle ? root.desk.width / 2 : root.desk.width
         when: root.shown
         restoreMode: Binding.RestoreNone
     }
@@ -313,7 +295,7 @@ FocusScope {
     Binding {
         target: root
         property: "itemStart"
-        value: root.litEdges()[0]
+        value: place.start
         when: root.shown && root.opener !== null
         restoreMode: Binding.RestoreNone
     }
@@ -321,7 +303,7 @@ FocusScope {
     Binding {
         target: root
         property: "itemEnd"
-        value: root.litEdges()[1]
+        value: place.end
         when: root.shown && root.opener !== null
         restoreMode: Binding.RestoreNone
     }

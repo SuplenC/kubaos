@@ -111,6 +111,7 @@ Sparkline 1.0 Sparkline.qml
 Sheet 1.0 Sheet.qml
 Desk 1.0 Desk.qml
 EdgeLight 1.0 EdgeLight.qml
+EdgeRail 1.0 EdgeRail.qml
 PanelPage 1.0 PanelPage.qml
 Calendar 1.0 Calendar.qml
 CalendarDay 1.0 CalendarDay.qml
@@ -138,6 +139,10 @@ Pill 1.0 Pill.qml
 PillCapsule 1.0 PillCapsule.qml
 PillRoom 1.0 PillRoom.qml
 PillWords 1.0 PillWords.qml
+ClockPill 1.0 ClockPill.qml
+LoadRings 1.0 LoadRings.qml
+CommandButton 1.0 CommandButton.qml
+Workspaces 1.0 Workspaces.qml
 HeaderFade 1.0 HeaderFade.qml
 BadgedIcon 1.0 BadgedIcon.qml
 Figure 1.0 Figure.qml
@@ -149,6 +154,7 @@ NotificationGroup 1.0 NotificationGroup.qml
 NotificationPopup 1.0 NotificationPopup.qml
 internal BoxShadow BoxShadow.qml
 internal CapsuleFace CapsuleFace.qml
+internal EdgeStretch EdgeStretch.qml
 internal FallingPiece FallingPiece.qml
 internal FieldFace FieldFace.qml
 internal Rounded Rounded.qml
