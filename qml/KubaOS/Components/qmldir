@@ -27,6 +27,8 @@ Page 1.0 Page.qml
 Container 1.0 Container.qml
 Scroll 1.0 Scroll.qml
 Header 1.0 Header.qml
+Backdrop 1.0 Backdrop.qml
+GivesWay 1.0 GivesWay.qml
 Section 1.0 Section.qml
 Divider 1.0 Divider.qml
 FocusRing 1.0 FocusRing.qml

@@ -24,6 +24,9 @@ Item {
     property bool hugging: false
     // Its corners, over an app's window: the window's radius.
     property int corner: 0
+    // Whether the geometry check reads its dim as a part of its own; a `Backdrop`'s is the
+    // backdrop's.
+    property bool probed: true
     // Whether it is on screen, arriving, open or leaving: what its window's `visible` follows.
     readonly property bool showing: root.open || root.shown > 0
 
@@ -32,6 +35,8 @@ Item {
     // How far its tube has struck on, 0 to 1, before the flicker or the curve.
     property real struck: root.still ? 1 : 0
 
+    // Where its dialog lies.
+    readonly property alias place: room
     readonly property Item asked: room.children.length > 0 ? room.children[0] : null
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     // In a layout it takes all the room it is given, as iced's does; a picture of a dialog on a
@@ -107,7 +112,7 @@ Item {
     }
 
     Rectangle {
-        readonly property var probe: ({
+        readonly property var probe: !root.probed ? null : ({
                 role: "component",
                 name: "Scrim",
                 variant: "",
