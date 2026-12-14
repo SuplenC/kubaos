@@ -111,6 +111,7 @@ CalendarMonth 1.0 CalendarMonth.qml
 CalendarText 1.0 CalendarText.qml
 CalendarTitle 1.0 CalendarTitle.qml
 DayStrip 1.0 DayStrip.qml
+WeatherSky 1.0 WeatherSky.qml
 Keyed 1.0 keyed.js
 Keys 1.0 keys.js
 ListRows 1.0 ListRows.qml
@@ -132,6 +133,7 @@ NotificationGroup 1.0 NotificationGroup.qml
 NotificationPopup 1.0 NotificationPopup.qml
 internal BoxShadow BoxShadow.qml
 internal CapsuleFace CapsuleFace.qml
+internal FallingPiece FallingPiece.qml
 internal FieldFace FieldFace.qml
 internal Rounded Rounded.qml
 internal SkyText SkyText.qml
