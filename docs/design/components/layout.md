@@ -6,7 +6,7 @@ Part of the closed set of components: [DESIGN.md, "Components"](../../DESIGN.md#
 
 Rust `layout::page`; QML `Page`.
 
-A whole page on the surface, filling its room both ways, its content the container padding in at the sides (16 under 640 wide, 24 from 640, 32 from 1024, by the page's own width), 32 below the top and 24 above the foot (see [DESIGN.md, "The container"](../../DESIGN.md#the-container)). `layout::page_clear` is the same with nothing behind it.
+A whole page on the surface, filling its room both ways, its content the container padding in at the sides (16 under 640 wide, 24 from 640, 32 from 1024, by the page's own width), 32 below the top and 24 above the foot (see [DESIGN.md, "The container"](../../DESIGN.md#the-container)). `layout::page_clear` (QML `clear`) is the same with nothing behind it.
 
 ## `Container`
 
@@ -18,9 +18,11 @@ A panel's body or a toolbar band: its content the container padding in at the si
 
 Rust `layout::header`; QML `Header`.
 
-A page's Japanese accent (`accent`, in `primary`), title (`title`), and its subtitle (`body`, `on_surface_variant`) 8 below; the title and the subtitle wrap between words.
+A page's Japanese accent (`accent`, in `primary`), title (`title`), and its subtitle (`body`, `on_surface_variant`) 8 below, as wide as its room; the title and the subtitle wrap between words.
 
-**A header has a subtitle always or never.** A surface decides once whether its headers have one (every Settings page, every Kōbō step, every right-edge panel does). Given, the line keeps its height even with no words, so the title, the subtitle and the buttons beside them never move. The subtitle is where the surface's attitude goes, a pun in `docs/BRAND.md`'s voice; counts and status stay in the body. Buttons beside a header sit at its end, 16 from the title's room and 8 apart, centred on the title-and-subtitle block, not on the accent. One small button may instead sit at the end of the title's own line (`trailing`), 16 from the title's room and centred on it, its end on the page's: a Settings page's hold to reset the section. *Not built yet: both libraries always draw the line (an empty one keeps its height), so neither has a header without one, and neither takes buttons; the mockups draw the rule.*
+**A header has a subtitle always or never.** A surface decides once whether its headers have one (every Settings page, every Kōbō step, every right-edge panel does). Given, the line keeps its height even with no words, so the title, the subtitle and the buttons beside them never move. The subtitle is where the surface's attitude goes, a pun in `docs/BRAND.md`'s voice; counts and status stay in the body. Buttons beside a header sit at its end, 16 from the title's room and 8 apart, centred on the title-and-subtitle block, not on the accent. One small button may instead sit at the end of the title's own line (`trailing`), 16 from the title's room and centred on it, its end on the page's: a Settings page's hold to reset the section.
+
+In Rust, `.subtitle(words)` gives a header its line (empty words keep it), `.actions(buttons)` its buttons and `.trailing(button)` the one on the title's line; in QML, `subtitle` (null for none, `""` for an empty line), `actions` and `trailing`.
 
 ## `Section`
 
@@ -76,7 +78,7 @@ Rust `layout::flow`; QML `Flow`.
 
 Children side by side, a spacing token apart both ways, a new line started where the next doesn't fit: chips, tags, checkboxes. Its lines tell the geometry check nothing; each child still says what it is.
 
-A `Grid` row is as tall as its tallest child, and a child that fills its height is stretched to the row, so cards side by side end together (`card::card_sized`). Rows may all be as tall as the tallest (`uniform_rows`): Kōbō's four summary cards are one size. A grid can fill all the height there is (`fill_height`), sharing it between its rows: columns of lists that run to the page's foot; in a scroll, where the height has no end, each row keeps its own. `layout::page_clear` is a `Page` with nothing behind it, over a surface of its own (Kōbō's glass panel, a pane beside a rail).
+A `Grid` row is as tall as its tallest child, and a child that fills its height is stretched to the row, so cards side by side end together (`Card::height`; QML `fillHeight`). Rows may all be as tall as the tallest (`uniform_rows`; QML `uniformRows`): Kōbō's four summary cards are one size. A grid can fill all the height there is (`fill_height`; QML `fillHeight`), sharing it between its rows: columns of lists that run to the page's foot; in a scroll, where the height has no end, each row keeps its own. `layout::page_clear` is a `Page` with nothing behind it, over a surface of its own (Kōbō's glass panel, a pane beside a rail).
 
 Things whose edges line up down the page (pictures, cards, labels and values) are a `Grid` or a `Split`; things of their own widths that only wrap are a `Flow`; one line is a `Row`. A layout puts its children in reading order, so Tab goes through them as they are seen: a stack top to bottom, a row from its start, a grid row by row. The mockups' Layout pages show each with its measures, and Settings' Appearance page assembled from them at every window size.
 

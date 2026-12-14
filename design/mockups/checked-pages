@@ -26,6 +26,7 @@ error-block
 field
 figure
 focus
+grid
 header
 hint
 icon
@@ -43,6 +44,7 @@ notification-card
 notification-group
 notification-popup
 order-list
+page
 pill
 popover
 popup-stack
@@ -61,6 +63,7 @@ slider
 sparkline
 spinner
 spinner-in-context
+stack
 stepper
 switch
 table
