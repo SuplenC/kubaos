@@ -16,6 +16,7 @@ checkbox
 chip
 collapsible
 day-strip
+depth-picture
 description-list
 dialog
 divider
@@ -37,6 +38,7 @@ list
 live-list
 log
 marquee
+media
 menu
 meter
 motion
@@ -45,6 +47,7 @@ notification-group
 notification-popup
 order-list
 page
+picture-choice
 pill
 popover
 popup-stack
