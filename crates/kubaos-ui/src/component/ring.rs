@@ -9,7 +9,7 @@
 //!
 //! - The timer: the app's. Work of unknown length, and a share of work done: [`super::progress`].
 
-use std::f32::consts::PI;
+use std::f32::consts::TAU;
 use std::time::Duration;
 use std::time::Instant;
 
@@ -17,7 +17,6 @@ use iced::Color;
 use iced::Element;
 use iced::Event;
 use iced::Point;
-use iced::Radians;
 use iced::Rectangle;
 use iced::Renderer;
 use iced::Theme;
@@ -28,9 +27,9 @@ use iced::widget::canvas::Path;
 use iced::widget::canvas::Stroke;
 
 use crate::color;
-use crate::focus::ContentGlow;
 use crate::focus::Tone;
-use crate::focus::stroke_glow;
+use crate::focus::arc::Arc;
+use crate::focus::arc::ArcGlow;
 use crate::look::Look;
 use crate::motion::Tween;
 use crate::probe;
@@ -155,11 +154,7 @@ impl Ring {
             track: color::alpha(tube, Opacity::SpinnerTrack.value()),
             arc: if night { self.tone.core(look) } else { tube },
             tube,
-            glow: if night {
-                stroke_glow(look.scale, ContentGlow::Content)
-            } else {
-                Vec::new()
-            },
+            glow: night.then(|| ArcGlow::new(look.scale, look.scale.thin())),
             width: look.scale.thin(),
             device: look.scale.hairline(),
             reduced: look.motion.is_reduced(),
@@ -247,8 +242,8 @@ struct Drawn {
     arc: Color,
     /// The glow's colour.
     tube: Color,
-    /// The glow round the arc, as bands out from its stroke: each one's reach and opacity.
-    glow: Vec<(f32, f32)>,
+    /// The glow round the arc, at night.
+    glow: Option<ArcGlow>,
     width: f32,
     /// A device pixel, in logical ones.
     device: f32,
@@ -269,7 +264,7 @@ impl Drawn {
         if self.reduced {
             return Some(length.div_f32(length.as_secs_f32().ceil().max(1.0)));
         }
-        let travel = 2.0 * PI * self.radius() * clock.from / self.device;
+        let travel = TAU * self.radius() * clock.from / self.device;
         Some(length.div_f32((travel * STEPS_PER_PIXEL).max(1.0)))
     }
 }
@@ -307,7 +302,7 @@ impl<M> canvas::Program<M> for Drawn {
         let now = Instant::now();
         let first = Clock::new(&self.ring, now);
         let clock = state.as_ref().unwrap_or(&first);
-        let mut frame = canvas::Frame::new(renderer, bounds.size());
+        let mut frame = ArcGlow::frame(renderer, bounds.size());
         let centre = Point::new(bounds.width / 2.0, bounds.height / 2.0);
         frame.stroke(
             &Path::circle(centre, self.radius()),
@@ -324,29 +319,23 @@ impl<M> canvas::Program<M> for Drawn {
 impl Drawn {
     /// The arc, from where the hand has reached round to the top, `lit` of the way from dimmed.
     fn burn(&self, frame: &mut canvas::Frame, centre: Point, left: f32, lit: f32) {
-        let top = -PI / 2.0;
-        let arc = Path::new(|b| {
-            b.arc(canvas::path::Arc {
-                center: centre,
-                radius: self.radius(),
-                start_angle: Radians(top + 2.0 * PI * (1.0 - left)),
-                end_angle: Radians(top + 2.0 * PI),
-            });
-        });
-        let round = |width, color| {
-            Stroke::default()
-                .with_width(width)
-                .with_color(color)
-                .with_line_cap(canvas::LineCap::Round)
+        let arc = Arc {
+            centre,
+            radius: self.radius(),
+            start: TAU * (1.0 - left) - TAU / 4.0,
+            sweep: TAU * left,
         };
-        for &(reach, opacity) in &self.glow {
-            frame.stroke(
-                &arc,
-                round(self.width + 2.0 * reach, color::alpha(self.tube, opacity * lit)),
-            );
+        if let Some(glow) = &self.glow {
+            glow.draw(frame, arc, color::alpha(self.tube, lit));
         }
         let dim = Opacity::DisabledContent.value();
-        frame.stroke(&arc, round(self.width, color::alpha(self.arc, dim + (1.0 - dim) * lit)));
+        frame.stroke(
+            &arc.path(),
+            Stroke::default()
+                .with_width(self.width)
+                .with_color(color::alpha(self.arc, dim + (1.0 - dim) * lit))
+                .with_line_cap(canvas::LineCap::Round),
+        );
     }
 }
 

@@ -27,7 +27,9 @@ Item {
     readonly property real ring: root.size / 2 - root.stroke
     // How far round the arc has run, in degrees.
     readonly property real turned: root.seconds * 1000 / Tokens.spinner.turn * 360
-    readonly property var glow: root.night ? K.Look.strokeGlow(root.dpr) : []
+    readonly property var glow: root.night ? K.Look.arcGlow(root.stroke, root.dpr) : []
+    readonly property real sweep: 360 * Tokens.spinner.arc
+    readonly property real inset: K.Look.arcGlowInset(root.ring, root.sweep)
     readonly property var probe: ({
             role: "component",
             name: "Spinner",
@@ -92,8 +94,8 @@ Item {
                     centerY: root.size / 2
                     radiusX: root.ring
                     radiusY: root.ring
-                    startAngle: root.turned
-                    sweepAngle: 360 * Tokens.spinner.arc
+                    startAngle: root.turned + root.inset
+                    sweepAngle: Math.max(0, root.sweep - 2 * root.inset)
                 }
             }
         }
@@ -115,7 +117,7 @@ Item {
                 radiusX: root.ring
                 radiusY: root.ring
                 startAngle: root.turned
-                sweepAngle: 360 * Tokens.spinner.arc
+                sweepAngle: root.sweep
             }
         }
     }

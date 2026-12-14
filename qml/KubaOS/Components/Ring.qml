@@ -117,7 +117,7 @@ Item {
     }
 
     Repeater {
-        model: root.night ? K.Look.strokeGlow(root.dpr) : []
+        model: root.night ? K.Look.arcGlow(root.stroke, root.dpr) : []
 
         Arc {
             required property var modelData
@@ -125,6 +125,7 @@ Item {
             dial: root
             color: K.Look.alpha(root.tube, modelData.opacity * root.lit)
             wide: root.stroke + 2 * modelData.reach
+            inset: K.Look.arcGlowInset(root.ring, 360 * root.shown)
         }
     }
 
@@ -142,10 +143,12 @@ Item {
         property Item dial
         property color color
         property real wide
+        // How far short of either end it stops, in degrees.
+        property real inset: 0
 
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
-        visible: arc.dial.phase !== "ended" && arc.dial.shown > 0
+        visible: arc.dial.phase !== "ended" && 360 * arc.dial.shown > 2 * arc.inset
 
         ShapePath {
             fillColor: "transparent"
@@ -158,8 +161,8 @@ Item {
                 centerY: arc.dial.across / 2
                 radiusX: arc.dial.ring
                 radiusY: arc.dial.ring
-                startAngle: -90 + 360 * (1 - arc.dial.shown)
-                sweepAngle: 360 * arc.dial.shown
+                startAngle: -90 + 360 * (1 - arc.dial.shown) + arc.inset
+                sweepAngle: 360 * arc.dial.shown - 2 * arc.inset
             }
         }
     }

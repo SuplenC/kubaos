@@ -1,7 +1,7 @@
 //! Progress: a bar for work that knows how far it is, a spinner for work that doesn't, and a panel
 //! that follows one job to its end.
 
-use std::f32::consts::PI;
+use std::f32::consts::TAU;
 use std::time::Instant;
 
 use iced::Background;
@@ -11,7 +11,6 @@ use iced::Element;
 use iced::Event;
 use iced::Length;
 use iced::Point;
-use iced::Radians;
 use iced::Rectangle;
 use iced::Renderer;
 use iced::Shadow;
@@ -35,9 +34,9 @@ use iced::widget::canvas::Path;
 use iced::widget::canvas::Stroke;
 
 use crate::color;
-use crate::focus::ContentGlow;
 use crate::focus::Tone;
-use crate::focus::stroke_glow;
+use crate::focus::arc::Arc;
+use crate::focus::arc::ArcGlow;
 use crate::icon;
 use crate::icon::Icon;
 use crate::icon::icon;
@@ -351,11 +350,7 @@ pub fn spinner<'a, M: 'a>(look: &Look, size: IconSize, seconds: f32, tone: Tone)
         turns: seconds * 1000.0 / f32::from(tokens::SPINNER_TURN),
         ring: color::alpha(tone.tube(look), Opacity::SpinnerTrack.value()),
         arc: if night { tone.core(look) } else { tone.tube(look) },
-        glow: if night {
-            stroke_glow(look.scale, ContentGlow::Content)
-        } else {
-            Vec::new()
-        },
+        glow: night.then(|| ArcGlow::new(look.scale, look.scale.thin())),
         tube: tone.tube(look),
         width: look.scale.thin(),
     })
@@ -370,8 +365,8 @@ struct Spinner {
     turns: f32,
     ring: Color,
     arc: Color,
-    /// The glow round the arc, as bands out from its stroke: each one's reach and opacity.
-    glow: Vec<(f32, f32)>,
+    /// The glow round the arc, at night.
+    glow: Option<ArcGlow>,
     /// The glow's colour.
     tube: Color,
     width: f32,
@@ -388,33 +383,24 @@ impl<M> canvas::Program<M> for Spinner {
         bounds: Rectangle,
         _cursor: mouse::Cursor,
     ) -> Vec<canvas::Geometry> {
-        let mut frame = canvas::Frame::new(renderer, bounds.size());
+        let mut frame = ArcGlow::frame(renderer, bounds.size());
         let r = bounds.width.min(bounds.height) / 2.0 - self.width;
         let centre = Point::new(bounds.width / 2.0, bounds.height / 2.0);
         frame.stroke(
             &Path::circle(centre, r),
             Stroke::default().with_width(self.width).with_color(self.ring),
         );
-        let start = self.turns.fract() * 2.0 * PI;
-        let arc = Path::new(|b| {
-            b.arc(canvas::path::Arc {
-                center: centre,
-                radius: r,
-                start_angle: Radians(start),
-                end_angle: Radians(start + tokens::SPINNER_ARC * 2.0 * PI),
-            });
-        });
-        for &(reach, opacity) in &self.glow {
-            frame.stroke(
-                &arc,
-                Stroke::default()
-                    .with_width(self.width + 2.0 * reach)
-                    .with_color(color::alpha(self.tube, opacity))
-                    .with_line_cap(canvas::LineCap::Round),
-            );
+        let arc = Arc {
+            centre,
+            radius: r,
+            start: self.turns.fract() * TAU,
+            sweep: tokens::SPINNER_ARC * TAU,
+        };
+        if let Some(glow) = &self.glow {
+            glow.draw(&mut frame, arc, self.tube);
         }
         frame.stroke(
-            &arc,
+            &arc.path(),
             Stroke::default()
                 .with_width(self.width)
                 .with_color(self.arc)

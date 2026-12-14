@@ -225,25 +225,29 @@ QtObject {
         return stroke(Tokens.stroke.symbol * size / symbolGrid, dpr) * symbolGrid / size;
     }
 
-    // The content glow round a lit stroke as bands out from it, a device pixel further each, as
-    // `kubaos-ui`'s `focus::stroke_glow`: each band adds what takes the glow from the next pixel
-    // out's to its own, so laid over one another they give the glow at every device pixel.
-    function strokeGlow(dpr: real): var {
-        const reach = Tokens.focus.content_near;
-        const count = Math.ceil(reach * dpr - 1e-3);
-        const pixel = look.hairline(dpr);
-        const at = i => {
-            if (i >= count)
-                return 0;
-            const d = pixel * (i + 0.5);
-            return d >= reach ? 0 : Tokens.focus.content_glow * Math.pow(1 - d / reach, 2);
-        };
-        const bands = [];
-        for (let i = 0; i < count; i++)
-            bands.push({
-                reach: pixel * (i + 1),
-                opacity: 1 - (1 - at(i)) / Math.max(1 - at(i + 1), Number.EPSILON)
-            });
-        return bands;
+    // The content glow round a lit arc's stroke `width` wide, as strokes laid over one another, each
+    // a logical pixel wider either side than the last: `kubaos-ui`'s `focus::arc::ArcGlow`. The
+    // stroke blurred by its spread, so it is as faint as the stroke is thin beside it.
+    function arcGlow(width: real, dpr: real): var {
+        const spread = Tokens.focus.content_near;
+        const peak = Tokens.focus.content_glow * width / (spread * Math.sqrt(2 * Math.PI));
+        // In finer steps each would be under a step of a colour, and as many layers would round to
+        // another tint.
+        const step = look.snap(1, dpr);
+        const count = Math.ceil(3 * spread / step);
+        const at = i => i >= count ? 0 : peak * Math.exp(-Math.pow(step * (i + 0.5) + width / 2, 2) / (2 * spread * spread));
+        return Array.from({
+            length: count
+        }, (_, i) => ({
+                    reach: step * (i + 1),
+                    opacity: 1 - (1 - at(i)) / (1 - at(i + 1))
+                }));
+    }
+
+    // How far in from either end of an arc `sweep` degrees of a circle `radius` across its glow
+    // ends, in degrees: the glow's spread, as a line's is only half as bright at its ends, but
+    // never more than half the gap the arc leaves, where its ends' glows meet.
+    function arcGlowInset(radius: real, sweep: real): real {
+        return Math.min(Tokens.focus.content_near / radius * 180 / Math.PI, Math.max(0, 360 - sweep) / 2);
     }
 }
