@@ -12,7 +12,7 @@ import { CORNER, TALL } from "./control-center-parts.ts";
 export const SCREEN_WIDTH = 1600;
 export { TALL };
 
-/** A narrower screen, an app's least width: where a wide sheet meets its sides. */
+/** A narrower screen, where a wide sheet meets its sides. */
 export const NARROW_WIDTH = 900;
 
 export interface OnScreen {
