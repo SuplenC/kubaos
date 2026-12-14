@@ -195,6 +195,8 @@ K.Section {
     component Corner: K.Desk {
         id: corner
 
+        readonly property real dpr: corner.Window.window ? corner.Window.window.devicePixelRatio : 1
+
         // How far the item that opened the card ends from the desktop's end.
         property real itemEnd: K.Tokens.space.s8
         property alias panel: sheet.content
@@ -225,7 +227,7 @@ K.Section {
                 id: item
 
                 x: corner.width - corner.itemEnd - width
-                y: K.Look.centre(parent.height - height, corner.Window.window?.devicePixelRatio ?? 1)
+                y: K.Look.centre(parent.height - height, corner.dpr)
                 width: K.Tokens.size.control_lg
                 height: K.Tokens.size.bar_row
             }
@@ -286,6 +288,7 @@ K.Section {
             parts: [
                 {
                     share: reading.share,
+                    // design-allow(colour): a Meter's part names the role its fill takes.
                     color: "primary"
                 }
             ]
@@ -429,7 +432,7 @@ K.Section {
                 subtitle: notifications.subtitle
                 tallest: notifications.tallest
                 least: notifications.tallest
-                contentY: K.Look.snap(notifications.down * notificationsPage.travel, notifications.Window.window?.devicePixelRatio ?? 1)
+                contentY: K.Look.snap(notifications.down * notificationsPage.travel, notifications.dpr)
                 actions: [
                     Item {
                         implicitWidth: dnd.implicitWidth
@@ -535,8 +538,8 @@ K.Section {
                     visible: notifications.shows === "empty"
 
                     K.Text {
-                        x: K.Look.centre(parent.width - width, notifications.Window.window?.devicePixelRatio ?? 1)
-                        y: K.Look.centre(parent.height - height, notifications.Window.window?.devicePixelRatio ?? 1)
+                        x: K.Look.centre(parent.width - width, notifications.dpr)
+                        y: K.Look.centre(parent.height - height, notifications.dpr)
                         text: "Nothing new."
                         style: K.Tokens.type.body
                         color: K.Tokens.color.on_surface_variant
