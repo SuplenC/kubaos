@@ -20,7 +20,8 @@ Item {
     // floor; under 0, the mode's own.
     property real setting: -1
     // Flush with the screen's edges, as the bar's band lies: an edge of its own would draw a line
-    // along the screen's, so it keeps only its shadows.
+    // along the screen's, so it keeps only its shadows, and a corner would show the desktop in the
+    // screen's own.
     property bool flush: false
     // What lies behind it in its own window, which it blurs itself; null where the compositor blurs
     // what is behind the window. It must not hold the glass, which would blur itself.
@@ -38,7 +39,7 @@ Item {
     readonly property bool day: K.Tokens.mode === "light"
     readonly property real alpha: K.Look.glassAlpha(root.setting)
     // The corner as drawn: a pill's is half its shorter side.
-    readonly property real corner: Math.min(root.radius, root.width / 2, root.height / 2)
+    readonly property real corner: root.flush ? 0 : Math.min(root.radius, root.width / 2, root.height / 2)
 
     // `t` of the way from `a` to `b`, each counting as much as it covers.
     function blended(a: color, b: color, t: real): color {
@@ -76,9 +77,12 @@ Item {
         opacity: 0
         live: true
         sourceItem: root.behind
-        // Read again whenever the glass moves or changes size.
+        // `mapToItem` tells a binding nothing of what moves the glass, so the place of every item it
+        // lies in is read too: a dialog's glass fills the dialog, which is centred and rises.
         sourceRect: {
-            void [root.x, root.y, root.width, root.height];
+            void [root.width, root.height];
+            for (let at = root; at; at = at.parent)
+                void [at.x, at.y];
             return root.behind ? root.mapToItem(root.behind, 0, 0, root.width, root.height) : Qt.rect(0, 0, 0, 0);
         }
     }
