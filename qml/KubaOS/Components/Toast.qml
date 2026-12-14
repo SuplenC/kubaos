@@ -98,8 +98,11 @@ Item {
         room: root.room - Tokens.space.s12 * 2
         gap: Tokens.space.s16
         align: "centre"
+        yields: said
 
         K.Row {
+            id: said
+
             gap: Tokens.space.s12
             align: "centre"
 

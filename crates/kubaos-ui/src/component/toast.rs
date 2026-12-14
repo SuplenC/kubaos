@@ -15,6 +15,8 @@
 //!
 //! - The undo a toast offers: its surface's key, which the app answers.
 
+mod line;
+
 use std::time;
 use std::time::Instant;
 
@@ -95,12 +97,11 @@ impl Toast {
         if let Some(glyph) = self.glyph {
             said = said.push(icon(look, glyph, Type::Body.icon(), ink));
         }
-        let mut line = row(look, Space::S16)
-            .center()
-            .push(said.push(text(self.said.clone(), Type::Body, ink)));
-        if let Some(undo) = self.undo {
-            line = line.push(key_hints_in(look, &[undo], ink));
-        }
+        let said = said.push(text(self.said.clone(), Type::Body, ink));
+        let line = match self.undo {
+            Some(undo) => line::hinted(look, said, key_hints_in(look, &[undo], ink)),
+            None => row(look, Space::S16).center().push(said).into(),
+        };
         let padded = widget::container(line).padding(Inset::all(Space::S12).padding());
         let shown = raised(look, SURFACE, Radius::Control, snap(look.scale, padded));
         probe::component("Toast", ["", "", ""], Fixed::HOLDS, shown)
