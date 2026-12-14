@@ -4,9 +4,9 @@
 // its name in `label`, a hint's type and no larger than a small button's label, the body in `small`
 // and `on_surface_variant` `space.s4` under it, and what it holds `space.s8` below (its keys, as
 // `KeyHints`). The name's own key stands on the name's line. The card is a popover as wide as its
-// words, `size.tooltip` at most: the shell's glass at the control radius, `space.s8` inside above
-// and below and `space.s12` at the sides, on the ladder's top step, a tooltip's
-// (`lib/elevation.ts`).
+// words, their longest line where they wrap, and `size.tooltip` at most: the shell's glass at the
+// control radius, `space.s8` inside above and below and `space.s12` at the sides, on the ladder's
+// top step, a tooltip's (`lib/elevation.ts`).
 //
 // It isn't neon: no line, no glow and no states of its own. It floats `space.s8` above its control,
 // starting where the control starts, or below where there is no room above, and fades in and out
@@ -79,11 +79,58 @@ export function anchorPopover(card: HTMLElement, anchor: HTMLElement, room: HTML
 /** The body's line: quieter than the name, and a short sentence of it on one line. */
 const quiet = (body: string): HTMLElement[] => (body === "" ? [] : [wrapped(body, "small", "on_surface_variant")]);
 
+/** Each wrapped text's size once it hugs its longest line, so the change that made is not measured again. */
+const hugged = new WeakMap<HTMLElement, { readonly width: number; readonly height: number }>();
+
+/**
+ * Makes each of `texts` that breaks onto lines as wide as its longest, which CSS can't: a box whose
+ * words wrap keeps all the room it broke them in. Clears, reads, then writes, so all of them lay
+ * the page out once.
+ */
+function hug(texts: Iterable<HTMLElement>): void {
+  const all = [...texts];
+  for (const each of all) each.style.width = "";
+  const measured = all.map((each) => {
+    const drawn = each.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(each);
+    const right = Math.max(drawn.left, ...[...range.getClientRects()].map((rect) => rect.right));
+    // In the text's own pixels: its box is scaled by the page's zoom like everything in it.
+    const ratio = drawn.width > 0 ? each.offsetWidth / drawn.width : 0;
+    const wraps = each.offsetHeight > 1.5 * Number.parseFloat(getComputedStyle(each).lineHeight);
+    return { width: wraps ? Math.ceil((right - drawn.left) * ratio - 0.001) : 0, height: each.offsetHeight };
+  });
+  all.forEach((each, at) => {
+    const size = measured[at]!;
+    if (size.width === 0) return;
+    hugged.set(each, size);
+    each.style.width = `${size.width}px`;
+  });
+}
+
+/** The texts laid out anew this frame, measured together on the next. */
+const unfitted = new Set<HTMLElement>();
+
+const fitter = new ResizeObserver((entries) => {
+  for (const { target } of entries) {
+    if (!(target instanceof HTMLElement)) continue;
+    const size = hugged.get(target);
+    if (target.style.width !== "" && size?.width === target.offsetWidth && size.height === target.offsetHeight) continue;
+    if (unfitted.size === 0)
+      requestAnimationFrame(() => {
+        hug(unfitted);
+        unfitted.clear();
+      });
+    unfitted.add(target);
+  }
+});
+
 /** The card round `words`, raised and floating as every tooltip's. */
 function card(words: Element, variant: string): HTMLElement {
   const made = document.createElement("span");
   made.className = "k-tooltip";
   made.append(popover(4, words));
+  for (const each of made.querySelectorAll<HTMLElement>(".k-text[data-wrapped]")) fitter.observe(each);
   return probe(made, { role: "component", name: "Tooltip", variant, fixed: { width: false, height: false } }, { floats: true });
 }
 
