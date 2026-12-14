@@ -43,6 +43,9 @@ K.Page {
 
             S.PanelPages {
             }
+
+            S.ListDetails {
+            }
         }
     }
 }

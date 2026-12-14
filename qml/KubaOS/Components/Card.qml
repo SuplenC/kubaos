@@ -3,7 +3,7 @@ import KubaOS.Components as K
 
 // A surface inside the page: `kubaos-ui`'s `card::card`, and `pressable_card` while `pressable`.
 // It lies flat on what it sits on: one container role above it, the sunken soft hairline inside its
-// edge, at the content radius, 16 inside. What it holds stands 16 apart: a header (`CardHeader`),
+// edge, at the content radius, 16 inside, or `inset`. What it holds stands 16 apart: a header (`CardHeader`),
 // a body and a button bar (`CardActions`).
 //
 // A pressable one is one press target as a whole, a control in the state model (`ControlFace`),
@@ -20,6 +20,8 @@ Item {
     // The colour role of the surface it sits on, a window's unless it says otherwise.
     property string on: "surface"
     property bool pressable: false
+    // How far in what it holds is, at every side.
+    property int inset: Tokens.space.s16
     // Whether the keyboard is on a pressable card; Qt's focus by default, or the app's.
     property bool focused: body.activeFocus
     // A state shown whatever the pointer does, `hovered` or `pressed`: the specimen's view of them.
@@ -87,10 +89,10 @@ Item {
         width: root.width
         fill: true
         opacity: root.pressable && !root.enabled ? Tokens.opacity.disabled_content : 1
-        leftPadding: Tokens.space.s16
-        rightPadding: Tokens.space.s16
-        topPadding: Tokens.space.s16
-        bottomPadding: Tokens.space.s16
+        leftPadding: root.inset
+        rightPadding: root.inset
+        topPadding: root.inset
+        bottomPadding: root.inset
     }
 
     K.FocusRing {
