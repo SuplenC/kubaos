@@ -88,16 +88,23 @@ export function panelPage(options: PanelPageOptions): PanelPage {
     height: "var(--natural)",
     above: "s16",
     below: "s16",
+    endsCard: !options.footer?.length,
     noGutter: true,
     fade: "s16",
     ...(options.down !== undefined ? { down: options.down } : {}),
     ...(options.fadePinned ? { fadePinned: true } : {}),
   });
+  if (options.sized) options.body.style.width = "max-content";
   const body = container(scroller);
   body.classList.add("k-panel-body");
   // The body is as tall as what it holds until the panel reaches its room: the content's height is
   // what only layout knows, and the panel's flex column shrinks the body below it.
-  new ResizeObserver(() => scroller.style.setProperty("--natural", `${options.body.offsetHeight}px`)).observe(options.body);
+  new ResizeObserver(() => {
+    scroller.style.setProperty("--natural", `${options.body.offsetHeight}px`);
+    if (options.down !== undefined) requestAnimationFrame(() => (view.scrollTop = Math.round((view.scrollHeight - view.clientHeight) * options.down!)));
+    // The scroll's content is out of the flow, so a panel sized to it is told how wide that is.
+    if (options.sized) scroller.style.minWidth = `${options.body.offsetWidth}px`;
+  }).observe(options.body);
 
   element.append(header, ...(tabsBand ? [tabsBand] : []), body, ...(options.footer?.length ? [footerBand(options.footer)] : []));
   probe(element, { role: "component", name: "PanelPage", variant: [options.tabs ? "tabs" : "", options.footer ? "footer" : "", options.sized ? "sized" : ""].filter(Boolean).join(" "), fixed: { width: !(options.sized ?? false), height: false, holds: true } });
