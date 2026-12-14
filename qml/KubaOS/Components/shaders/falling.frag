@@ -5,7 +5,7 @@
 // it. A streak widens and fades in from its tail to its head; a stone is a disc with a light rim
 // and a highlight. The shapes are `atmos-fx`'s shaders' (Carson Ye and contributors, MIT:
 // `falling.js` has the notice), their blur worked out here rather than over a whole layer. Every
-// length is in device pixels.
+// length is in logical pixels: a drop is as big beside the words on every display.
 
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;

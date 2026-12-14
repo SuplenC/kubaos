@@ -43,8 +43,10 @@ Item {
     // Being carried from one card's place to another's (`WeatherCarry`): what falls keeps its
     // density while the box changes, and lands on nothing.
     property bool carried: false
+    // The box what falls falls over, from its top left: its own, or while it is carried the larger
+    // of the two cards', so as many fall all the way and none starts over as the box changes.
+    property size room: Qt.size(root.width, root.height)
 
-    readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     readonly property var probe: ({
             role: "component",
             name: "WeatherSky",
@@ -124,7 +126,7 @@ Item {
         return true;
     }
 
-    // The boxes of `words`' ink, one to a figure or a word, in device pixels from the sky's corner:
+    // The boxes of `words`' ink, one to a figure or a word, from the sky's corner:
     // what falls lands on the ink, not on the line's box, which reaches well above it.
     function boxesOf(words: Item): var {
         let x = 0;
@@ -148,24 +150,24 @@ Item {
             const left = x + K.Advances.of(style, shaped, before) + ink.x / K.Advances.precision;
             const top = y + ink.y / K.Advances.precision;
             boxes.push({
-                x: left * root.dpr,
-                y: top * root.dpr,
-                right: (left + ink.width / K.Advances.precision) * root.dpr,
-                bottom: (top + ink.height / K.Advances.precision) * root.dpr
+                x: left,
+                y: top,
+                right: left + ink.width / K.Advances.precision,
+                bottom: top + ink.height / K.Advances.precision
             });
         }
         return boxes;
     }
 
     // Sets what falls as the weather, the box and the words ask now, and draws it. It falls in
-    // device pixels, the mockups' own: its drops are as fine on every display.
+    // logical pixels: a drop is as big beside the words on every display.
     function settle(): void {
-        if (!root.wanted || root.width <= 0 || root.height <= 0) {
+        if (!root.wanted || root.room.width <= 0 || root.room.height <= 0) {
             root.fall = null;
         } else {
             if (root.fall?.kind !== root.wanted.kind)
                 root.fall = Falling.make(root.wanted.kind, root.random);
-            Falling.set(root.fall, root.carried && root.fall.drops.length > 0 ? root.fall : root.wanted, root.width * root.dpr, root.height * root.dpr);
+            Falling.set(root.fall, root.carried && root.fall.drops.length > 0 ? root.fall : root.wanted, root.room.width, root.room.height);
             Falling.land(root.fall, root.boxes);
         }
         root.drawFall();
@@ -303,8 +305,7 @@ Item {
     onWantedChanged: root.changed()
     onBoxesChanged: root.changed()
     onMomentChanged: root.changed()
-    onWidthChanged: root.changed()
-    onHeightChanged: root.changed()
+    onRoomChanged: root.changed()
     Component.onCompleted: {
         // From here on it goes to its goal by easing.
         root.now = root.goal;

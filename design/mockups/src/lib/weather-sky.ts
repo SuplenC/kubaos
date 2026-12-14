@@ -7,6 +7,9 @@
 // its new target, so a change of weather is a blend. How much falls is the forecast's own amount,
 // on curves Kuba approved by eye: millimetres of rain, centimetres of snow, hail slight or heavy.
 //
+// What falls is in logical pixels, so a drop is as big beside the words on every display. The library
+// draws in the pixels of its elements' rectangles, so its own (`falls`) say theirs in logical ones.
+//
 // A live sky draws only while it is on screen and the page is shown. Still (a small city card),
 // or with reduced motion, it is one frame: nothing falls, no lightning, nothing moves.
 
@@ -234,6 +237,8 @@ class Sky implements WeatherSky {
   readonly element = document.createElement("div");
   readonly content = document.createElement("div");
   private readonly canvas = document.createElement("canvas");
+  /** The library's root: its two layers and, between them, the boxes what falls lands on. */
+  private readonly falls = document.createElement("div");
   private readonly hits = document.createElement("div");
   private readonly painter: PainterHold = holdPainter();
   private readonly into: CanvasRenderingContext2D | null;
@@ -276,7 +281,13 @@ class Sky implements WeatherSky {
     this.canvas.className = "k-weather-sky-picture";
     this.content.className = "k-weather-sky-content";
     this.hits.className = "k-weather-sky-hits";
-    this.element.append(this.canvas, this.content, this.hits);
+    this.falls.className = "k-weather-sky-falls";
+    this.falls.getBoundingClientRect = () => {
+      const scale = scaleOf(this.element);
+      return new DOMRect(0, 0, this.element.offsetWidth / scale, this.element.offsetHeight / scale);
+    };
+    this.falls.append(this.hits);
+    this.element.append(this.canvas, this.content, this.falls);
     this.into = this.canvas.getContext("2d", { alpha: false });
     probe(this.element, { role: "component", name: "WeatherSky", variant: variant(this.still && "still"), fixed: { width: false, height: false } });
 
@@ -506,7 +517,7 @@ class Sky implements WeatherSky {
     const ticket = ++this.loading;
     void atmosFx().then(({ createAtmosphere }) => {
       if (ticket !== this.loading || this.disposed || this.atmos) return;
-      this.atmos = createAtmosphere(this.element, options);
+      this.atmos = createAtmosphere(this.falls, options);
       this.atmosKey = key;
       this.atmos.start();
       this.fall();
@@ -566,10 +577,12 @@ class Sky implements WeatherSky {
           box.setAttribute("data-atmos-collision", "");
           box.setAttribute("data-atmos-solid", "");
           box.setAttribute("data-atmos-liquid-dripping", "false");
-          box.style.left = `${(r.left - base.left) / zoom - m.actualBoundingBoxLeft}px`;
-          box.style.top = `${baseline - m.actualBoundingBoxAscent}px`;
-          box.style.width = `${m.actualBoundingBoxLeft + m.actualBoundingBoxRight}px`;
-          box.style.height = `${m.actualBoundingBoxAscent + m.actualBoundingBoxDescent}px`;
+          const bounds = new DOMRect((r.left - base.left) / zoom - m.actualBoundingBoxLeft, baseline - m.actualBoundingBoxAscent, m.actualBoundingBoxLeft + m.actualBoundingBoxRight, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent);
+          box.style.left = `${bounds.x}px`;
+          box.style.top = `${bounds.y}px`;
+          box.style.width = `${bounds.width}px`;
+          box.style.height = `${bounds.height}px`;
+          box.getBoundingClientRect = () => new DOMRect(bounds.x / scale, bounds.y / scale, bounds.width / scale, bounds.height / scale);
           this.hits.append(box);
         }
       }
