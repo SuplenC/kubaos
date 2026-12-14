@@ -18,6 +18,11 @@ layout(std140, binding = 0) uniform buf {
 
 layout(binding = 1) uniform sampler2D source;
 
+// The picture at a point of the tile, in device pixels.
+vec4 drawn(vec2 at) {
+    return texture(source, clamp((at - place.xy) / place.zw, 0.0, 1.0));
+}
+
 void main() {
     vec2 at = qt_TexCoord0 * side;
     // How much of this pixel the picture covers, on each axis.
@@ -25,6 +30,9 @@ void main() {
     vec2 q = abs(at - side * 0.5) - side * 0.5 + corner;
     float outside = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner;
     float inside = clamp(0.5 - outside, 0.0, 1.0);
-    vec2 uv = clamp((at - place.xy) / place.zw, 0.0, 1.0);
-    fragColor = texture(source, uv) * (covered.x * covered.y * inside * qt_Opacity);
+    // Four of the picture's points to a pixel, since it holds from two to four of its pixels each
+    // way there: Qt draws an SVG at the size asked for times the screen's scale. One point would
+    // step over some of them, and leave a slanted edge jagged.
+    vec4 picture = (drawn(at + vec2(-0.25, -0.25)) + drawn(at + vec2(0.25, -0.25)) + drawn(at + vec2(-0.25, 0.25)) + drawn(at + vec2(0.25, 0.25))) * 0.25;
+    fragColor = picture * (covered.x * covered.y * inside * qt_Opacity);
 }
