@@ -118,6 +118,16 @@ pub(crate) fn glass<'a, M: 'a>(
     })
 }
 
+/// A skeleton's glass at rest, for a part whose placeholder is held still: what it stands in for
+/// isn't coming.
+pub(crate) fn at_rest(look: &Look) -> Color {
+    let rest = match look.mode {
+        Mode::Dark => Opacity::Skeleton,
+        Mode::Light => Opacity::SkeletonLight,
+    };
+    color::alpha(look.colors.primary, rest.value())
+}
+
 struct Glass {
     size: IcedSize<Length>,
     corner: f32,

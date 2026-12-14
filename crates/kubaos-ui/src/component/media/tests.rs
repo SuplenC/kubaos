@@ -17,9 +17,11 @@ use crate::look::Look;
 use crate::scale::Scale;
 use crate::tokens::Mode;
 use crate::tokens::Radius;
+use crate::tokens::Space;
+use crate::tokens::Type;
 
 /// The bounds of `element`, laid out alone in a column `width` wide.
-fn bounds(element: Element<'_, ()>, width: f32) -> Rectangle {
+fn bounds<'a>(element: impl Into<Element<'a, ()>>, width: f32) -> Rectangle {
     let probe = widget::container(element).width(width).id("probe");
     let mut ui = Simulator::with_size(iced::Settings::default(), Size::new(800.0, 800.0), probe);
     ui.find(selector::id("probe")).expect("probe").bounds()
@@ -69,9 +71,9 @@ fn the_box_ends_on_a_device_pixel_at_every_scale() {
 }
 
 /// Where the box after `media` in a column 256 wide is laid out.
-fn next_in_column(media: Element<'_, ()>) -> Rectangle {
+fn next_in_column<'a>(media: impl Into<Element<'a, ()>>) -> Rectangle {
     let next = widget::container(widget::Space::new().width(10).height(10)).id("next");
-    let column = widget::column![media, next].width(256.0);
+    let column = widget::column![media.into(), next].width(256.0);
     let mut ui = Simulator::with_size(iced::Settings::default(), Size::new(800.0, 800.0), column);
     ui.find(selector::id("next")).expect("next").bounds()
 }
@@ -86,6 +88,26 @@ fn what_follows_the_picture_stays_put_when_it_loads() {
 
         assert_eq!(before, after, "{scale:?}");
     }
+}
+
+#[test]
+fn a_caption_sits_under_the_box_and_moves_nothing_in_it() {
+    let look = Look::new(Mode::Dark, Scale::X1);
+    let box_alone = bounds(media(&look, None, Aspect::Wallpaper, Radius::Control), 256.0);
+    let line = f32::from(Type::Small.line());
+    let captioned = |words: &str| {
+        bounds(
+            media(&look, None, Aspect::Wallpaper, Radius::Control).caption(words),
+            256.0,
+        )
+    };
+
+    let one = captioned("Shinjuku, night");
+    let wrapped = captioned("Shinjuku, night: the neon sign over the alley behind the station, after the rain");
+
+    let under = box_alone.height + f32::from(Space::S8.px());
+    assert!((one.height - under - line).abs() < 1e-3, "{one:?}");
+    assert!((wrapped.height - under - 2.0 * line).abs() < 1e-3, "{wrapped:?}");
 }
 
 #[test]
