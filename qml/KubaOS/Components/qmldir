@@ -112,6 +112,11 @@ CalendarText 1.0 CalendarText.qml
 CalendarTitle 1.0 CalendarTitle.qml
 DayStrip 1.0 DayStrip.qml
 WeatherSky 1.0 WeatherSky.qml
+HomeWeatherCard 1.0 HomeWeatherCard.qml
+WeatherBanner 1.0 WeatherBanner.qml
+CityCard 1.0 CityCard.qml
+CityRow 1.0 CityRow.qml
+WeatherCarry 1.0 WeatherCarry.qml
 Keyed 1.0 keyed.js
 Keys 1.0 keys.js
 ListRows 1.0 ListRows.qml
@@ -140,3 +145,5 @@ internal SkyText SkyText.qml
 internal Thumb Thumb.qml
 internal SmallInitial SmallInitial.qml
 internal TimeLeft TimeLeft.qml
+internal WeatherCard WeatherCard.qml
+internal WeatherNow WeatherNow.qml
