@@ -5,8 +5,9 @@ import KubaOS.Components as K
 // A symbol, an app's initial or a picture on a tinted rounded square of one size: `kubaos-ui`'s
 // `icon_tile::icon_tile` and `initial_tile`. A list of apps reads as one set whatever each vendor
 // drew, and a row with no picture keeps the room a picture takes: the symbol, or the initial of
-// an app that names none, shows until the picture has loaded, and stays when there is none. An
-// app's icon (`source`) sits inset at the icon size, keeping its own margins; a photo (`photo`, a
+// an app that names none, shows until the picture has loaded, and stays when there is none or it
+// can't be read. An app's icon (`source`) is sized by what it draws (`Drawings`): a plate fills the
+// tile, whose corners cut it, and a shape sits `space.s4` inside it. A photo (`photo`, a
 // notification's image) covers the tile. A `count` takes the symbol's place: several notifications
 // from one app in one popup.
 Item {
@@ -17,7 +18,7 @@ Item {
     property string icon: "notifications"
     // An app's name, whose first character, upper-cased, stands in for a symbol it doesn't name.
     property string name: ""
-    // An app's icon, inset.
+    // An app's icon, filling the tile or sitting inside it as what it draws asks.
     property url source: ""
     // A photo, covering the tile.
     property url photo: ""
@@ -51,6 +52,12 @@ Item {
     readonly property QtObject letterStyle: root.size === "Sm" ? Tokens.type.body_strong : root.size === "Lg" ? Tokens.type.headline : Tokens.type.subheading
     readonly property bool counts: root.count > 1
     readonly property string letter: root.icon === "" && !root.counts ? root.initial(root.name) : ""
+    // The app's icon, while nothing covers it.
+    readonly property url drawn: root.photo.toString() === "" && !root.counts ? root.source : ""
+    // What the app's icon draws, undefined until it is measured and null when it draws nothing.
+    readonly property var drawing: K.Drawings.of(root.drawn, root.measured)
+    // How many icons it has had measured, so `drawing` is looked up again after each.
+    property int measured: 0
     readonly property bool pictured: app.status === Image.Ready || (photoPath.item?.ready ?? false)
     readonly property var probe: ({
             role: "component",
@@ -240,20 +247,43 @@ Item {
         }
     }
 
+    // Made only for an icon not met before: a Command menu row, made on every keystroke, carries
+    // none.
+    Loader {
+        active: root.drawing === undefined && root.drawn.toString() !== ""
+
+        sourceComponent: K.DrawingMeasure {
+            source: root.drawn
+            onMeasured: root.measured += 1
+        }
+    }
+
     Image {
         id: app
 
-        x: K.Look.snap((root.side - width) / 2, root.dpr)
-        y: K.Look.snap((root.side - height) / 2, root.dpr)
-        width: root.glyph
-        height: root.glyph
-        visible: status === Image.Ready && root.photo.toString() === ""
-        source: root.photo.toString() === "" && !root.counts ? root.source : ""
+        // Each device pixel is drawn from four of the picture's, so an edge that falls between two
+        // pixels is as sharp as the icon drawn there would be.
+        readonly property real oversampled: 2
+
+        visible: false
+        source: root.drawing ? root.drawn : ""
         asynchronous: true
         fillMode: Image.PreserveAspectFit
-        sourceSize: Qt.size(Math.ceil(width * root.dpr), Math.ceil(height * root.dpr))
-        smooth: true
-        mipmap: true
+        sourceSize: Qt.size(Math.ceil(placed.place.width * app.oversampled), Math.ceil(placed.place.height * app.oversampled))
+    }
+
+    ShaderEffect {
+        id: placed
+
+        readonly property real side: Math.round(root.side * root.dpr)
+        readonly property real corner: Tokens.radius.control * root.dpr
+        readonly property rect place: root.drawing ? K.Drawings.place(root.drawing, placed.side, Tokens.space.s4 * root.dpr) : Qt.rect(0, 0, 1, 1)
+        readonly property var source: app
+
+        objectName: "placed"
+        anchors.fill: parent
+        visible: app.status === Image.Ready
+        fragmentShader: "shaders/placed.frag.qsb"
     }
 
     // The photo's path only exists while there is a photo: a row of the Command menu, made on
