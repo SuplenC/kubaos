@@ -291,12 +291,10 @@ pub(super) fn disk<'a>(app: &'a App, look: &Look) -> El<'a> {
     let apart = Space::S20;
     stack(look, apart)
         .height(Extent::Fill)
-        .push(header(
-            look,
-            jp::DISK,
-            "Where it goes",
-            "Pick a disk, then decide whether whatever's on it gets to live.",
-        ))
+        .push(
+            header(look, jp::DISK, "Where it goes")
+                .subtitle("Pick a disk, then decide whether whatever's on it gets to live."),
+        )
         .push(
             scroll(look, sections)
                 .id(ids::DISK_SCROLL)

@@ -77,7 +77,7 @@ K.Stack {
             K.Header {
                 accent: "部品"
                 title: "Components"
-                lede: "The closed set: every kind and size, resting, hovered, pressed, focused and disabled."
+                subtitle: "The closed set: every kind and size, resting, hovered, pressed, focused and disabled."
             }
 
             K.Stack {

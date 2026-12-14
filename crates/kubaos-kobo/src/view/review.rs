@@ -85,12 +85,10 @@ pub(super) fn summary<'a>(app: &'a App, look: &Look) -> El<'a> {
     let disk_block = summary_disk(app, probe, disk, whole, look);
     let sys = summary_system(app, probe, &cfg, look);
 
-    let mut top = stack(look, Space::S12).push(header(
-        look,
-        jp::SUMMARY,
-        "Last chance",
-        "Nothing's been written yet. Check it over, then hold the button.",
-    ));
+    let mut top = stack(look, Space::S12).push(
+        header(look, jp::SUMMARY, "Last chance")
+            .subtitle("Nothing's been written yet. Check it over, then hold the button."),
+    );
     // One line, so the warning takes no more of the cards' room than it needs, ending where the
     // cards do, short of their scrollbar's gutter.
     if let Some(note) = low_battery_note(app) {

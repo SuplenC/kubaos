@@ -70,12 +70,7 @@ pub(super) fn timezone<'a>(app: &'a App, look: &Look) -> El<'a> {
         .push(choices(ids::TZ_LIST, rows, app.is_focused(F::TzQ), look));
     stack(look, Space::S24)
         .height(Extent::Fill)
-        .push(header(
-            look,
-            jp::TIMEZONE,
-            "Time zone",
-            "Where your clock lives. Start typing a city.",
-        ))
+        .push(header(look, jp::TIMEZONE, "Time zone").subtitle("Where your clock lives. Start typing a city."))
         .push(split(look, &[2, 1], Space::S20).fill_height().push(search).push(side))
         .into()
 }

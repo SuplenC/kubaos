@@ -120,7 +120,7 @@ K.Sheet {
                 K.Header {
                     accent: `${root.kanji[clock.date.getDay()]}曜日`
                     title: Qt.formatDateTime(clock.date, Time.timeFormat)
-                    lede: Qt.formatDateTime(clock.date, Time.dateFormat) + (Battery.available ? ` · ${Math.round(Battery.percentage * 100)}% ${Battery.timeLeft}` : "")
+                    subtitle: Qt.formatDateTime(clock.date, Time.dateFormat) + (Battery.available ? ` · ${Math.round(Battery.percentage * 100)}% ${Battery.timeLeft}` : "")
                 }
 
                 K.Fill {

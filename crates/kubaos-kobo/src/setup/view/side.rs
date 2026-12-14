@@ -63,10 +63,7 @@ pub(super) fn left<'a>(s: &'a Setup, look: &Look) -> El<'a> {
     widget::container(page_clear(
         stack(look, Gap::NONE)
             .height(Extent::Fill)
-            .push(header(
-                look,
-                jp::SETUP,
-                "First boot",
+            .push(header(look, jp::SETUP, "First boot").subtitle(
                 "The things the install couldn't do without you or the hardware. Each one checks itself, so done \
                  stays done.",
             ))
