@@ -27,6 +27,7 @@ K.Stack {
         gap: Tokens.space.s16
 
         K.Stack {
+            fill: true
             gap: Tokens.space.s4
 
             K.Text {

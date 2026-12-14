@@ -123,9 +123,6 @@ K.Sheet {
                     subtitle: Qt.formatDateTime(clock.date, Time.dateFormat) + (Battery.available ? ` · ${Math.round(Battery.percentage * 100)}% ${Battery.timeLeft}` : "")
                 }
 
-                K.Fill {
-                }
-
                 K.IconButton {
                     icon: "wallpaper"
                     label: "Wallpaper"
