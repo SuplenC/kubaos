@@ -6,8 +6,8 @@ import "../../config/quickshell/modules/bar"
 import "../../config/quickshell/services/occupied.js" as Occupied
 
 // The bar's workspaces over the stand-in's: 1, 2 (shown) and 3 in the screen's own group, 11 and
-// 12 in the group named Desk. Entries that leave together all shrink out and go, a named group's
-// name follows its first workspace, and the indicator shows only on a workspace the pill draws.
+// 12 in the group named Desk. The last of a group, empty and hidden, is its `+`. Entries that leave
+// together all shrink out and go, and a named group's name follows its first workspace.
 TestCase {
     id: suite
 
@@ -59,11 +59,6 @@ TestCase {
         return items;
     }
 
-    // The sliding indicator of the shown workspace.
-    function indicator() {
-        return find(pill, it => it.lastId !== undefined && typeof it.place === "function");
-    }
-
     function keys() {
         return slots().map(slot => slot.key);
     }
@@ -74,12 +69,11 @@ TestCase {
 
     function cleanup() {
         Hyprland.spaces = suite.start;
-        tryVerify(() => slots().length === 7 && slots().every(slot => !slot.leaving));
-        tryVerify(() => indicator().opacity === 1 && indicator().x === pill.cell);
+        tryVerify(() => slots().length === 8 && slots().every(slot => !slot.leaving));
     }
 
     function test_entries_leaving_together_all_go() {
-        compare(keys(), ["1", "2", "3", "gap1", "label1", "11", "12"]);
+        compare(keys(), ["1", "2", "plus0", "gap1", "label1", "11", "plus1", "end1"]);
 
         keep([1, 2]);
 
@@ -93,25 +87,18 @@ TestCase {
         compare(label.workspace, 12);
     }
 
-    function test_the_indicator_hides_while_the_shown_workspace_is_unknown() {
-        compare(indicator().opacity, 1);
+    function test_the_hidden_empty_last_of_a_group_is_its_plus() {
+        // The stand-in's third window is on its fourth workspace.
+        keep([1, 2, 3, 4, 5]);
 
-        keep([1]);
-
-        tryVerify(() => indicator().opacity === 0, 5000, `opacity ${indicator().opacity}`);
+        tryVerify(() => keys().join(",") === "1,2,3,4,plus0");
+        compare(slots()[4].workspace, 5);
     }
 
-    function test_the_indicator_appears_on_its_cell_without_sliding_from_where_it_was() {
-        const bar = indicator();
-        keep([1]);
-        tryVerify(() => bar.opacity === 0);
+    function test_the_room_the_bar_fits_holds_no_plus_and_no_name() {
+        keep([1, 2, 3]);
 
-        keep([3, 1, 2]);
-        wait(0);
-
-        compare([bar.x, bar.width], [0, pill.cell]);
-        wait(pill.glide);
-        compare([bar.x, bar.width, bar.opacity], [0, pill.cell, 1]);
+        tryCompare(pill, "restWidth", 2 * pill.cell);
     }
 
     function test_a_pinned_window_holds_no_workspace() {

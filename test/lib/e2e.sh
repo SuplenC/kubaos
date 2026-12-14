@@ -771,13 +771,12 @@ c_workspaces() {
 # the primary's workspace again. A second screen sway adds before Hyprland
 # lists it shows its workspace once Hyprland does, and again after it is taken
 # away and brought back. That screen, without the focus, switches workspace,
-# and only its bar follows. Each bar's indicator sits on its workspace's cell.
+# and only its bar follows.
 workspaces_hotplug_bar() {
-  local signature=kubaos-e2e-hotplug state="$USER_HOME/.local/state" fake swaysock cell kind screen value what last bad=0
+  local signature=kubaos-e2e-hotplug state="$USER_HOME/.local/state" fake swaysock kind screen value what last bad=0
   local screens="$state/kubaos/hypr/workspace-screens"
   session_start sway 1920x1080 1
   swaysock="$(sed -n 's/^SWAYSOCK=//p' "$SESSION_ENV")"
-  cell="$(sed -n 's/^chip = //p' "$REPO/design/tokens.toml")"
   # The stand-in reads the log from before Quickshell starts.
   : >"$QS_LOG"
   chown "$USER_NAME:" "$QS_LOG"
@@ -815,10 +814,8 @@ workspaces_hotplug_bar() {
 workspaces|HEADLESS-1|[[1,2,4,5]]|after a hotplug the primary's bar shows its own group alone, the workspace list read after the moves' events
 active window|HEADLESS-1|""|the focused window's title leaves the primary's bar with its workspace
 active workspace|HEADLESS-1|1|the primary's bar shows its workspace after Hyprland dropped the screen and listed it again, and after another screen switched
-indicator|HEADLESS-1|1 0|the primary's indicator sits on its workspace's cell
 active workspace|HEADLESS-2|12|a screen Wayland announced before Hyprland shows the workspace it switched to without the focus
 workspaces|HEADLESS-2|[[11,12]]|that screen's bar shows its own group
-indicator|HEADLESS-2|12 $cell|that screen's indicator sits on its workspace's cell
 EOF
     [[ -z "$(qs_problems)" ]] || { echo "FAIL QML errors:"; qs_problems | head; bad=1; }
     # Quickshell's warning for a screen's object read after the screen went, which no QML

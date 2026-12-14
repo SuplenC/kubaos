@@ -216,3 +216,37 @@ fn the_bar_item_has_an_action_for_every_layout_and_no_switch() {
     );
     assert!(run(BAR, TOGGLE, &dir.path().join("settings.json")).is_err());
 }
+
+#[test]
+fn the_seed_leaves_the_workspaces_their_default_marks() {
+    assert_eq!(word(SEED, MARKS_KEY), None);
+    assert_eq!(value(SEED, ONLY_CURRENT_KEY), None);
+}
+
+#[test]
+fn the_marks_item_goes_through_the_marks_and_picks_one_by_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("settings.json");
+    fs::write(&file, SEED).unwrap();
+    let read = || word(&fs::read_to_string(&file).unwrap(), MARKS_KEY);
+
+    for marks in ["numbers", "kanji", "dots", "dashes", "dotdash"] {
+        run(MARKS, NEXT, &file).unwrap();
+        assert_eq!(read().as_deref(), Some(marks));
+    }
+    run(MARKS, "kanji", &file).unwrap();
+    assert_eq!(read().as_deref(), Some("kanji"));
+}
+
+#[test]
+fn the_only_current_item_turns_on_and_off_and_leaves_the_marks() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("settings.json");
+    run(MARKS, "numbers", &file).unwrap();
+
+    run(ONLY_CURRENT, TOGGLE, &file).unwrap();
+
+    let text = fs::read_to_string(&file).unwrap();
+    assert_eq!(value(&text, ONLY_CURRENT_KEY), Some(true));
+    assert_eq!(word(&text, MARKS_KEY).as_deref(), Some("numbers"));
+}

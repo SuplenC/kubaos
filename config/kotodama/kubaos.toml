@@ -723,6 +723,10 @@ run = ["dot-session", "restart-shell"]
 # or only while there's a notification.
 # "Bar layout" is the third, with three values: Enter goes to the next layout,
 # and Ctrl+K picks Bar, Floating or Islands. It writes `barLayout`.
+# "Workspace marks" is made the same way, for the marks the bar draws the
+# workspaces with: Dot and dash, Numbers, Kanji, Dots or Dashes. It writes
+# `workspaceMarks`. "Only the current workspace's number: on/off" goes with
+# Numbers and Kanji, and writes `workspaceOnlyCurrent`.
 
 # Idle (crates/kubaos-idle). "Lock after…", "Screens off after…", "Suspend
 # after…" and "When the lid closes…" are the Extension's own Items: Enter
