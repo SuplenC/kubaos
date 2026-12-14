@@ -56,11 +56,11 @@ struct GivesWay<'a, M> {
 #[derive(Debug, Clone, Copy, Default)]
 struct Gone(bool);
 
-/// Sets the first `going` parts gone and the rest back, counting them and how many were gone.
+/// Sets the `first` parts gone and the rest back, counting them and how many were gone.
 #[derive(Debug, Default)]
 struct Going {
     /// How many go; `None` only counts them.
-    going: Option<usize>,
+    first: Option<usize>,
     parts: usize,
     were_gone: usize,
 }
@@ -75,8 +75,8 @@ impl Operation for Going {
             return;
         };
         self.were_gone += usize::from(gone.0);
-        if let Some(going) = self.going {
-            gone.0 = self.parts < going;
+        if let Some(first) = self.first {
+            gone.0 = self.parts < first;
         }
         self.parts += 1;
     }
@@ -92,9 +92,9 @@ pub(super) fn fit<M>(
     most: f32,
 ) -> layout::Node {
     let mut node = content.as_widget_mut().layout(tree, renderer, limits);
-    let mark = |content: &mut Element<'_, M>, tree: &mut Tree, node: &layout::Node, going: Option<usize>| {
+    let mark = |content: &mut Element<'_, M>, tree: &mut Tree, node: &layout::Node, first: Option<usize>| {
         let mut marked = Going {
-            going,
+            first,
             ..Going::default()
         };
         content

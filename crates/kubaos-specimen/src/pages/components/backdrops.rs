@@ -137,7 +137,7 @@ enum Moment {
 }
 
 /// `backdrop` filling a sample's screen.
-fn screen<'a>(backdrop: Backdrop<'a, Message>) -> Element<'a, Message> {
+fn screen(backdrop: Backdrop<'_, Message>) -> Element<'_, Message> {
     widget::container(backdrop)
         .width(SCREEN.width)
         .height(SCREEN.height)
@@ -254,7 +254,7 @@ fn polkit<'a>(look: &Look, moment: Moment) -> Element<'a, Message> {
     widget::stack![desktop, bar(look), screen(backdrop(look, Scrim::Dim, asked.view(look)))].into()
 }
 
-/// The questions' glass, the room StepRailPage fills.
+/// The questions' glass, the room `StepRailPage` fills.
 fn questions<'a>(look: &Look) -> Backdrop<'a, Message> {
     let room = text(
         "StepRailPage, on its own page",
