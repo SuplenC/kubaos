@@ -30,7 +30,9 @@ Item {
 
         // Seen by the scene, so it paints, and never drawn.
         opacity: 0
+        // design-allow(size): the pixels an icon is measured in, never drawn.
         width: Math.max(1, Math.round(icon.implicitWidth * canvas.zoom))
+        // design-allow(size): the pixels an icon is measured in, never drawn.
         height: Math.max(1, Math.round(icon.implicitHeight * canvas.zoom))
         renderTarget: Canvas.Image
         renderStrategy: Canvas.Immediate

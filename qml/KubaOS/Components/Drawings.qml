@@ -11,7 +11,6 @@ QtObject {
 
     // The long side an icon is drawn at to be measured, in pixels, as iced and the mockup draw it:
     // a pixel of the box is under one of the largest tile's.
-    // design-allow(size): a size icons are measured at, never drawn.
     readonly property int measuredAt: 256
     // The most drawings kept; past it they are all let go, as `Ink` lets its middles go.
     readonly property int kept: 1024
@@ -91,12 +90,7 @@ QtObject {
         let right = width - 1;
         while (!inColumn(right))
             right -= 1;
-        return {
-            x: left,
-            y: top,
-            width: right + 1 - left,
-            height: bottom + 1 - top
-        };
+        return Qt.rect(left, top, right + 1 - left, bottom + 1 - top);
     }
 
     // The share of `box` whose pixels are more opaque than `least`.
