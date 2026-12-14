@@ -84,6 +84,10 @@ pub enum Violation {
     /// The shell layer's blur cut-off at or under what the glass's shadows cover, so Hyprland
     /// blurs the desktop round the glass too, or at or over the glass, so it blurs nothing.
     FrameBlurOffGlass { cutoff: f32, shade: f32, glass: f32 },
+    /// A dimming layer's blur cut-off at or under what the dim and the glass's shadows on it cover,
+    /// so Hyprland blurs the dimmed desktop round the dialog too, or at or over the dialog's glass
+    /// on the dim, so it blurs nothing.
+    DimBlurOffGlass { cutoff: f32, shade: f32, glass: f32 },
     /// A contrast pair under the minimum its foreground needs, in one of the fallback palettes.
     LowContrast {
         token: String,
@@ -179,6 +183,11 @@ impl fmt::Display for Violation {
                 "opacity.frame_blur is {cutoff}, which isn't between the glass's shadows ({shade:.2}) and \
                  the least the glass may be ({glass})"
             ),
+            Violation::DimBlurOffGlass { cutoff, shade, glass } => write!(
+                f,
+                "opacity.dim_blur is {cutoff}, which isn't between the scrim under the glass's shadows \
+                 ({shade:.3}) and the scrim under the least the glass may be ({glass:.3})"
+            ),
             Violation::LowContrast {
                 token,
                 mode,
@@ -205,6 +214,7 @@ pub fn check(tokens: &Tokens) -> Vec<Violation> {
     check_symbols(tokens, &mut found);
     check_neon(tokens, &mut found);
     check_frame_blur(tokens, &mut found);
+    check_dim_blur(tokens, &mut found);
     if !tokens.rules.scales.contains(&tokens.boot.grub_scale) {
         found.push(Violation::GrubScaleNotAScale {
             scale: tokens.boot.grub_scale,
@@ -524,41 +534,69 @@ fn check_ordered_pairs(tokens: &Tokens, found: &mut Vec<Violation>) {
 /// layer draws the bar's and the cards' glass, at its floor at least, and their two shadows round
 /// it; the cut-off lies between the two, so only the glass is blurred.
 fn check_frame_blur(tokens: &Tokens, found: &mut Vec<Violation>) {
-    let mut missing = |name: String| {
-        found.push(Violation::UnknownName {
-            token: "opacity.frame_blur".into(),
-            name,
-        });
-    };
-    let mut opacity = |name: &str| {
-        let value = tokens.opacity.get(name).copied();
-        if value.is_none() {
-            missing(format!("opacity.{name}"));
-        }
-        value
-    };
-    let (Some(cutoff), Some(night), Some(day)) = (
-        opacity("frame_blur"),
-        opacity("glass_floor"),
-        opacity("glass_floor_day"),
-    ) else {
-        return;
-    };
-    let mut shadow = |name: &str| {
-        let value = tokens.shadow.get(name).map(|shadow| shadow.opacity);
-        if value.is_none() {
-            missing(format!("shadow.{name}"));
-        }
-        value
-    };
-    let (Some(soft), Some(contact)) = (shadow("glass"), shadow("glass_contact")) else {
+    let Some([cutoff, night, day, soft, contact]) = blur_parts(tokens, "frame_blur", found) else {
         return;
     };
     let glass = night.min(day);
-    let shade = 1.0 - (1.0 - soft) * (1.0 - contact);
+    let shade = over(soft, contact);
     if cutoff <= shade || cutoff >= glass {
         found.push(Violation::FrameBlurOffGlass { cutoff, shade, glass });
     }
+}
+
+/// Hyprland blurs behind a layer that dims the screen where it is more opaque than
+/// `opacity.dim_blur`. The dim, `opacity.scrim`, is under all of it, the dialog's glass and its
+/// shadows; the cut-off lies between the two on it, so only the glass is blurred.
+fn check_dim_blur(tokens: &Tokens, found: &mut Vec<Violation>) {
+    let Some([cutoff, night, day, soft, contact]) = blur_parts(tokens, "dim_blur", found) else {
+        return;
+    };
+    let Some(&dim) = tokens.opacity.get("scrim") else {
+        found.push(Violation::UnknownName {
+            token: "opacity.dim_blur".into(),
+            name: "opacity.scrim".into(),
+        });
+        return;
+    };
+    let glass = over(dim, night.min(day));
+    let shade = over(dim, over(soft, contact));
+    if cutoff <= shade || cutoff >= glass {
+        found.push(Violation::DimBlurOffGlass { cutoff, shade, glass });
+    }
+}
+
+/// What two layers cover together, one over the other.
+fn over(a: f32, b: f32) -> f32 {
+    1.0 - (1.0 - a) * (1.0 - b)
+}
+
+/// The cut-off `opacity.{cutoff}` and what it parts: the glass's floor by night and by day, and its
+/// soft and its contact shadow at full strength. `None` once one that is missing is reported.
+fn blur_parts(tokens: &Tokens, cutoff: &str, found: &mut Vec<Violation>) -> Option<[f32; 5]> {
+    let opacity = |name: &str| (format!("opacity.{name}"), tokens.opacity.get(name).copied());
+    let shadow = |name: &str| {
+        let value = tokens.shadow.get(name).map(|shadow| shadow.opacity);
+        (format!("shadow.{name}"), value)
+    };
+    let parts = [
+        opacity(cutoff),
+        opacity("glass_floor"),
+        opacity("glass_floor_day"),
+        shadow("glass"),
+        shadow("glass_contact"),
+    ];
+    for (name, value) in &parts {
+        if value.is_none() {
+            found.push(Violation::UnknownName {
+                token: format!("opacity.{cutoff}"),
+                name: name.clone(),
+            });
+        }
+    }
+    let [Some(cutoff), Some(night), Some(day), Some(soft), Some(contact)] = parts.map(|(_, value)| value) else {
+        return None;
+    };
+    Some([cutoff, night, day, soft, contact])
 }
 
 /// The icon tile's alphas and shares, which aren't opacities laid over a role but are held to

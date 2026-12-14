@@ -127,12 +127,12 @@ hl.layer_rule({
   no_anim = true,
 })
 hl.layer_rule({ match = { namespace = "^qs-(wallpaper|exclusion|edge)$" }, no_anim = true })
--- Polkit's prompt: its dialog's glass over the desktop it dims, the same cut-off under the dialog
--- and over its scrim. It fades itself in and out.
+-- Polkit's prompt dims the whole screen: blur what shows through its dialog's glass, but not the
+-- rest of the dim nor the dialog's shadows on it (`opacity.dim_blur`). It fades itself in and out.
 hl.layer_rule({
   match = { namespace = "^qs-polkit$" },
   blur = true,
-  ignore_alpha = tokens.opacity.frame_blur,
+  ignore_alpha = tokens.opacity.dim_blur,
   no_anim = true,
 })
 -- The Command menu (config/quickshell/modules/menu/Menu.qml), translucent like the bar.

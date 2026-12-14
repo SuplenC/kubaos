@@ -27,7 +27,7 @@ Tokyo at night. Nothing is drawn round the screen: the bar lies along its top on
 - **Density:** sized for Full HD at scale 1 (the laptop runs at 1.5, see `config/hypr/monitors.lua`): a 40 px bar (`size.bar`) of 32 px pills, 14 px body text.
 - **Panels over windows:** only the bar reserves space, its lower edge (`Exclusions.qml`). Panels, notifications and the OSD reserve nothing: they float over the tiled windows, so nothing resizes or reflows when one opens. No panel dims the desktop. Screenshots: `docs/screenshots/v3/`.
 - **The bar's layouts:** `barLayout` in the user layer's `settings.json`: `bar`, a band flush with the screen's edges; `floating`, one strip 4 px from them; `islands`, a strip for each group (`docs/design/components/bar.md`, "Layouts"). It slides up off the screen while the wallpaper picker is open and over a full-screen window, where the pointer on the top edge brings it back.
-- **Glass:** the bar and the cards are `K.Glass`. Hyprland blurs what shows through the glass and nothing else: the `qs-frame` layer rule's `ignore_alpha` is `opacity.frame_blur` (0.70), above the glass's shadows and under its floor.
+- **Glass:** the bar and the cards are `K.Glass`. Hyprland blurs what shows through the glass and nothing else: the `qs-frame` layer rule's `ignore_alpha` is `opacity.frame_blur` (0.70), above the glass's shadows and under its floor, and `qs-polkit`'s, which dims the screen under its dialog, is `opacity.dim_blur` (0.88), between the same two on the dim.
 
 The design was studied from [Caelestia](https://github.com/caelestia-dots/shell)'s source and README: its structure, Material 3 roles and motion tokens. No code comes from it (Caelestia is GPL-3.0); everything here was written from scratch.
 
