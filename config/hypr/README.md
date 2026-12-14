@@ -132,8 +132,8 @@ a screen to a block before the block is there.
 Each group keeps two workspaces even when they are empty, as Hyprland
 persistent workspace rules bound to its screen (`hl.workspace_rule`, set and
 released at runtime by `workspaces.lua`): its first, and one after its last
-workspace with windows. The bar draws that last one as a faint `+` until it is
-shown. Once a window lands on it, the next number is kept in its place and the
+workspace with windows. The bar draws that last one as a faint `+` while the
+pointer is on the workspaces, until it is shown. Once a window lands on it, the next number is kept in its place and the
 one no longer needed is released, on the turn after the window's event, when
 Hyprland's counts have caught up. A group full up to 10 keeps no empty one
 after it. A pinned window counts on no workspace: it follows the screen from
