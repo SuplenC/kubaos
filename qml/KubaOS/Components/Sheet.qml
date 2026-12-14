@@ -107,7 +107,7 @@ FocusScope {
     property real progress: 0
     readonly property bool active: root.progress > 0.001
     // Whether it is between two states, and so cuts at its edge.
-    readonly property bool moving: root.progress < 1 || root.fade < 1 || root.leaving || root.moved < 1 || root.presence < 1
+    readonly property bool moving: root.progress < 1 || root.fade < 1 || root.leaving || root.moved < 1 || root.presence < 1 || root.shift !== 0
     // The rectangle the card covers once fully open, in the desk's coordinates.
     readonly property rect area: Qt.rect(root.leftFor(root.centre, root.span), root.atTop ? root.topEdge : root.desk.height - root.gap - root.depth, root.span, root.depth)
     // How much of the card shows, its content with it.
