@@ -1,11 +1,11 @@
 import QtQuick
 import QtTest
 import KubaOS.Components as K
-import "../../config/quickshell/modules/menu"
+import "../../config/quickshell/modules/menu/words.js" as Words
 
-// The detail pane's mark, in its row's order: an Item's picture once it has loaded, else its
-// Extension's symbol; a desktop app gets the lg tile with its initial instead, its row's tile at
-// the pane's size, while its picture loads too.
+// The detail pane's mark, as Menu.qml's `paneEntry` fills the library's pane, in its row's order:
+// an Item's picture once it has loaded, else its Extension's symbol; a desktop app gets the lg tile
+// with its initial instead, its row's tile at the pane's size, while its picture loads too.
 TestCase {
     id: suite
 
@@ -21,7 +21,7 @@ TestCase {
     // icon, so a theme name is an app with no picture.
     readonly property string picture: Qt.resolvedUrl("../../branding/png/kubaos-icon-256.png").toString().replace("file://", "")
 
-    PaneContent {
+    K.ListDetailContent {
         id: pane
 
         width: suite.width
@@ -30,12 +30,13 @@ TestCase {
 
     function entry(icon: string, extension: string, title: string): var {
         return {
-            icon: icon,
-            extension: extension,
+            key: title,
             title: title,
             subtitle: "",
             unavailable: "",
-            alias: "",
+            kind: Words.kindLabel(extension),
+            picture: Words.iconSource(icon, () => ""),
+            icon: Words.tileGlyph(extension),
             actions: [],
             hints: ""
         };
