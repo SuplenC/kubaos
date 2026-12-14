@@ -34,6 +34,42 @@ TestCase {
         onActivated: index => suite.taken.push(index)
     }
 
+    K.Stack {
+        id: narrowPlace
+
+        // design-allow(size): a test's fixture, not a design value.
+        width: 120
+        // design-allow(size): a test's fixture, not a design value.
+        y: 200
+        fill: true
+
+        K.Table {
+            id: narrow
+
+            columns: [
+                {
+                    title: "Name",
+                    weight: 2
+                },
+                {
+                    title: "CPU",
+                    weight: 1,
+                    numeric: true
+                },
+                {
+                    title: "Memory",
+                    weight: 1,
+                    numeric: true
+                }
+            ]
+            rows: [
+                {
+                    cells: ["a process with a long name", "12.4%", "2104 MB"]
+                }
+            ]
+        }
+    }
+
     Item {
         id: elsewhere
     }
@@ -67,6 +103,17 @@ TestCase {
         compare(suite.taken.length, 1);
         compare(suite.taken[0], 1);
         verify(!table.keyDown);
+    }
+
+    function test_it_is_never_narrower_than_its_widest_numbers_need(): void {
+        narrowPlace.relayout();
+        const shares = 4;
+        const number = K.Advances.of(K.Tokens.type.mono_large, false, "2104 MB");
+
+        verify(narrow.width >= number * shares + K.Tokens.space.s12 * 4);
+        narrowPlace.width = suite.width;
+        narrowPlace.relayout();
+        compare(narrow.width, suite.width);
     }
 
     function test_leaving_takes_the_keyboard_off_its_rows(): void {

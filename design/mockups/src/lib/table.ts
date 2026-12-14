@@ -3,7 +3,9 @@
 // row per entry: a line of body text with `space.s4` above and below (`size.row_compact`), so many
 // fit. Columns take set shares of the width, `space.s12` apart and `space.s12` in from the row's
 // ends, split in whole device pixels; words sit at their column's start on one line, ending in an
-// ellipsis; numbers at its end in `mono_large`, so their digits line up, as their header does.
+// ellipsis; numbers at its end in `mono_large`, so their digits line up, as their header does. It is
+// never narrower than its columns need to hold their widest numbers: in less room it keeps that
+// width, and its place scrolls or cuts it.
 //
 // The whole row is one control in the state model (`.k-control` in `lib.css`), as a Collapsible's
 // header is: lit (the keyboard on it) its tube burns inside its edge, and a key's press runs it
@@ -60,6 +62,16 @@ export function tableRow(columns: readonly Column[], spec: TableRowSpec, pinned?
   return probe(item, { role: "component", name: "TableRow", variant: "", fixed: FIXED_HEIGHT });
 }
 
+/**
+ * The least width `columns` share out, `gap` apart, with each wide enough for its widest reading:
+ * the shares keep their proportions, so the column tightest for its share sets it.
+ */
+function narrowest(columns: readonly Column[], widest: readonly number[], gap: number): number {
+  const sum = columns.reduce((total, { weight }) => total + weight, 0);
+  const shared = columns.map(({ weight }, index) => Math.ceil(((widest[index] ?? 0) * sum) / weight));
+  return Math.max(0, ...shared) + gap * (columns.length - 1);
+}
+
 export interface TableOptions {
   /** The row the keyboard is on, by its index. */
   readonly current?: number;
@@ -82,10 +94,16 @@ export function table(columns: readonly Column[], rows: readonly TableRowSpec[],
   let current = options.current ?? -1;
   items[current]?.setAttribute("data-current", "");
 
+  /** The widest of each column's numbers and their title; words end in an ellipsis, so they ask for none. */
+  const widestNumbers = () =>
+    columns.map(({ numeric }, at) => (numeric ? Math.max(...[header, ...items].map((row) => row.querySelectorAll<HTMLElement>(".k-table-cell > *")[at]!.offsetWidth)) : 0));
+
   new ResizeObserver(() => {
-    const scale = scaleOf(box);
-    const inside = box.clientWidth - 2 * length("space-s12") * scale;
-    const widths = split(inside, length("space-s12") * scale, columns.map((column) => column.weight));
+    const gap = length("space-s12") * scaleOf(box);
+    const least = narrowest(columns, widestNumbers(), gap);
+    box.style.minWidth = `${least + 2 * gap}px`;
+    const inside = Math.max(box.clientWidth - 2 * gap, least);
+    const widths = split(inside, gap, columns.map((column) => column.weight));
     box.style.setProperty("--columns", widths.map((each) => `${each}px`).join(" "));
   }).observe(box);
 

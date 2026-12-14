@@ -6,6 +6,9 @@ import KubaOS.Components as K
 // entry of `rows` (`[{ cells, selected }]`, and the `preview` a sample pins). A press on a row
 // sends `activated` with its index.
 //
+// It is never narrower than its columns need to hold their widest numbers (`narrowest`): in less
+// room it keeps that width, and its place scrolls or cuts it.
+//
 // It is one stop for Tab. The keyboard lands on the row it was last on, else the picked one, else
 // the first, and moves with ↑ ↓ (and j k, Ctrl+J/K/N/P), wrapping round, Home and End; the pointer
 // moving onto a row puts it there quietly, and Enter presses it, once per press.
@@ -27,6 +30,16 @@ Item {
 
     signal activated(int index)
 
+    readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
+    // The least width, its ends included. The columns keep their shares, so the numbers widest for
+    // their column's share set it; words end in an ellipsis and ask for nothing.
+    readonly property real narrowest: {
+        const weights = root.columns.map(column => Math.max(column.weight, 1));
+        const sum = weights.reduce((total, weight) => total + weight, 0);
+        const needed = root.columns.map((column, at) => column.numeric ? K.Look.snapUp(root.widestNumber(column, at) * sum / weights[at], root.dpr) : 0);
+        const gaps = K.Look.snap(Tokens.space.s12, root.dpr) * Math.max(weights.length - 1, 0);
+        return Math.max(0, ...needed) + gaps + Tokens.space.s12 * 2;
+    }
     readonly property bool fillWidth: true
     readonly property var probe: ({
             role: "component",
@@ -38,8 +51,18 @@ Item {
             }
         })
 
+    // Lays its rows out, its owner having just given it a width: `narrowest` where that is less.
     function relayout(): void {
+        if (root.width < root.narrowest)
+            root.width = root.narrowest;
         column.relayout();
+    }
+
+    // How wide the widest of `column`'s numbers and its title is, the `at`th column's.
+    function widestNumber(column: var, at: int): real {
+        const measured = (style, words) => K.Advances.of(style, /[^\x00-\x7f]/.test(words), words);
+        const numbers = root.rows.map(row => measured(Tokens.type.mono_large, row.cells[at] ?? ""));
+        return K.Look.snapUp(Math.max(measured(Tokens.type.label, column.title), ...numbers), root.dpr);
     }
 
     function moveTo(index: int): void {
@@ -122,7 +145,7 @@ Item {
     K.Stack {
         id: column
 
-        width: root.width
+        width: Math.max(root.width, root.narrowest)
         fill: true
         probe: null
 
