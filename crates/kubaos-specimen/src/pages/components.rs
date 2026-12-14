@@ -47,6 +47,7 @@ pub mod menus;
 mod meters;
 mod notes;
 pub mod page_scroll;
+mod picture_choices;
 mod pills;
 mod progress;
 mod progress_panels;
@@ -123,6 +124,7 @@ const SECTIONS: &[Section] = &[
     backdrops::SECTION,
     calendars::SECTION,
     media::SECTION,
+    picture_choices::SECTION,
     banners::SECTION,
     steps::SECTION,
     description_lists::SECTION,

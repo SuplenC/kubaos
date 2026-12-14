@@ -120,6 +120,7 @@ static TRANSLATIONS: LazyLock<Vec<(&'static str, String)>> = LazyLock::new(|| {
         .chain([super::stacks::LONG])
         .chain(super::layouts::LONG)
         .chain(super::backdrops::LONG)
+        .chain([super::media::CAPTION.1, super::picture_choices::NAME.1])
         .map(|long| (long, translate(long)))
         .collect()
 });
@@ -204,6 +205,11 @@ pub(super) fn size_name(size: ButtonSize) -> String {
     };
     format!("{} · {}", size.name().to_lowercase(), height.px())
 }
+
+/// KubaOS's own icon, the file the mockups show it from, made once as [`PICTURES`] is.
+pub(super) static APP_ICON: LazyLock<image::Handle> = LazyLock::new(|| {
+    image::Handle::from_bytes(include_bytes!("../../../../../branding/png/kubaos-icon-128.png").as_slice())
+});
 
 /// The picture the media samples load, in each mode: the accent fading into the cold accent, made
 /// once, since a handle made from pixels is uploaded again whenever it is made.

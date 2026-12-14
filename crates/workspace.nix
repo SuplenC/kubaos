@@ -45,6 +45,8 @@ let
     kubaos-specimen = [
       ./kubaos-kobo/assets/logo/kubaos-mark.svg
       ../design/mockups/src/assets/apps/steam.svg
+      ../design/mockups/src/assets/icon-tile
+      ../branding/png/kubaos-icon-128.png
     ];
   };
 

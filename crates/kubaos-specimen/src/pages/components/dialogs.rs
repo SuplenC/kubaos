@@ -43,6 +43,7 @@ use kubaos_ui::tokens::Size;
 use kubaos_ui::tokens::Space;
 
 use super::Section;
+use super::samples::APP_ICON;
 use crate::specimen::Message;
 
 pub const SECTION: Section = Section {
@@ -134,10 +135,11 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
             )
             .kind(Kind::Error),
         ))
-        .push(still(look, called()))
+        .push(still(look, called(caller("update.sh"))))
+        .push(still(look, called(caller("KubaOS").picture(Some(APP_ICON.clone())))))
         .push(still(
             look,
-            called().timeout(Timeout::new(Duration::from_secs(30), Duration::from_secs(12))),
+            called(caller("update.sh")).timeout(Timeout::new(Duration::from_secs(30), Duration::from_secs(12))),
         ))
         .push(still(
             look,
@@ -264,9 +266,8 @@ fn news<'a>(asks: Caller, title: &'a str, body: &'a str) -> Dialog<'a, Message> 
 }
 
 /// Another program's question: the app's tile and name over its title.
-fn called<'a>() -> Dialog<'a, Message> {
-    dialog(caller("update.sh"), "Restart", "Updates are installed. Restart now?")
-        .buttons(cancel_or(sample("Restart").focused(true)))
+fn called<'a>(asks: Caller) -> Dialog<'a, Message> {
+    dialog(asks, "Restart", "Updates are installed. Restart now?").buttons(cancel_or(sample("Restart").focused(true)))
 }
 
 /// `lead` with Cancel before it.
