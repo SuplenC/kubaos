@@ -188,7 +188,12 @@ writeShellApplication {
     dir=$(cd "$dir" && pwd)
 
     # A render spends most of its time waiting for the page to hold still, so the shots are drawn
-    # side by side, each in its own sway.
+    # side by side, each in its own sway. A frame's layout keeps one core busy all the way and
+    # holds a few gigabytes, so the frames are laid out a few at a time: half the cores' worth, and
+    # never more than four.
+    beside=$(($(nproc) / 2))
+    ((beside >= 1)) || beside=1
+    ((beside <= 4)) || beside=4
     work=$(mktemp -d "$dir/.qml-specimen.XXXXXX")
     trap 'kill $(jobs -p) 2>/dev/null || true; wait; rm -rf "$work"' EXIT
     renders=()
@@ -203,8 +208,11 @@ writeShellApplication {
         name="$page-$mode-''${scale}x"
         renders+=("$name")
         if [[ $what != shots ]]; then
+          while (($(jobs -rp | wc -l) >= beside)); do
+            wait -n || true
+          done
           offscreen "$scale" ${qt6.qtdeclarative}/bin/qml ${specimen}/qml/specimen/main.qml -- 1280 "$mode" \
-            "''${alone[@]}" >"$work/$name.log" 2>&1 || true
+            "''${alone[@]}" >"$work/$name.log" 2>&1 &
         else
           isolated "$scale" timeout 300 ${qt6.qtdeclarative}/bin/qml ${specimen}/qml/specimen/main.qml -- 1280 "$mode" \
             "$work/$name" "$band" "$margin" >"$work/$name.log" 2>&1 &
