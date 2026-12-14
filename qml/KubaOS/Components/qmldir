@@ -111,6 +111,7 @@ Sparkline 1.0 Sparkline.qml
 Sheet 1.0 Sheet.qml
 Desk 1.0 Desk.qml
 EdgeLight 1.0 EdgeLight.qml
+PanelPage 1.0 PanelPage.qml
 Calendar 1.0 Calendar.qml
 CalendarDay 1.0 CalendarDay.qml
 CalendarMonth 1.0 CalendarMonth.qml

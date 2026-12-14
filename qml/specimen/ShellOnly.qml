@@ -40,6 +40,9 @@ K.Page {
 
             S.NotificationPopups {
             }
+
+            S.PanelPages {
+            }
         }
     }
 }

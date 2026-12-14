@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import KubaOS.Components as K
+import "samples.js" as Samples
 
 // The components page's "Calendars" section, drawn with `KubaOS.Components`: the section
 // `crates/kubaos-specimen/src/pages/components/calendars.rs` draws with `kubaos-ui`, box for box.
@@ -23,48 +24,11 @@ K.Section {
             "2027-01-01": "New Year's Day",
             "2027-01-06": "Epiphany"
         })
-    readonly property var monthNames: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
     readonly property var october: root.laidOut(2026, 10, 1, root.holidays)
-
-    // The ISO week number of the week with the day `ms`, a Thursday, in it.
-    function weekOf(ms: real): int {
-        const year = new Date(ms).getUTCFullYear();
-        return 1 + Math.floor((ms - Date.UTC(year, 0, 1)) / (7 * 86400000));
-    }
 
     // `month` of `year`, its weeks from the `first` weekday, 0 Sunday, with its `holidays`.
     function laidOut(year: int, month: int, first: int, holidays: var): var {
-        const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-        const before = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() - first + 7) % 7;
-        const at = index => Date.UTC(year, month - 1, 1 - before + index);
-        const day = index => {
-            const date = new Date(at(index));
-            const said = date.toISOString().slice(0, 10);
-            return {
-                date: said,
-                day: date.getUTCDate(),
-                inMonth: date.getUTCMonth() === month - 1,
-                today: said === root.today,
-                weekend: date.getUTCDay() % 6 === 0,
-                holiday: holidays[said] ?? ""
-            };
-        };
-        return {
-            year: year,
-            month: month,
-            title: `${root.monthNames[month - 1]} ${year}`,
-            weekdays: Array.from({
-                length: 7
-            }, (_, column) => names[(first + column) % 7]),
-            weeks: Array.from({
-                length: 6
-            }, (_, week) => ({
-                        number: root.weekOf(at(week * 7 + (4 - first + 7) % 7)),
-                        days: Array.from({
-                            length: 7
-                        }, (_, column) => day(week * 7 + column))
-                    }))
-        };
+        return Samples.month(year, month, first, holidays, root.today);
     }
 
     // The day `date` of `month`.
