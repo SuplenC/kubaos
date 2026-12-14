@@ -20,7 +20,9 @@
 // bottom, over the room below where a page's footer band stands, while more is below.
 
 import "./lists.css";
+import { settings } from "../site/settings.ts";
 import { probe, scrolls } from "./probe.ts";
+import { durationMs, raw } from "./tokens.ts";
 
 export interface ScrollOptions {
   /** Its height, a length's CSS. */
@@ -184,4 +186,21 @@ export function headerFade(gap = "s16"): HTMLElement {
   fade.className = "k-header-fade";
   fade.style.setProperty("--gap", `var(--space-${gap})`);
   return probe(fade, { role: "component", name: "HeaderFade", variant: "", fixed: { width: false, height: false } });
+}
+
+/** Scrolls `view` to `top` over `medium` on `standard`, unless a hand on the wheel or the thumb stops it on its way. */
+export function glide(view: HTMLElement, top: number): void {
+  const from = view.scrollTop;
+  // An animation that moves nothing, for its clock and its curve: CSS can't animate a scroll.
+  const clock = view.animate([], { duration: durationMs("medium") / settings().speed, easing: raw("easing-standard") });
+  const stop = new AbortController();
+  for (const hand of ["wheel", "pointerdown"]) view.addEventListener(hand, () => clock.cancel(), { signal: stop.signal, passive: true });
+  const step = () => {
+    const share = clock.playState === "finished" ? 1 : clock.effect?.getComputedTiming().progress;
+    if (clock.playState === "idle" || share === null || share === undefined) return stop.abort();
+    view.scrollTop = from + (top - from) * share;
+    if (share < 1) requestAnimationFrame(step);
+    else stop.abort();
+  };
+  requestAnimationFrame(step);
 }

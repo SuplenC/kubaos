@@ -42,6 +42,7 @@ use iced::window;
 use super::Clear;
 use super::FADE;
 use super::Fades;
+use super::Glide;
 use super::thumb::Place;
 use super::thumb::Rail;
 use super::thumb::Thumb;
@@ -86,8 +87,32 @@ struct Grip {
     top: f32,
 }
 
+/// A scroll sent some way ([`Glide`]).
+#[derive(Debug, Clone, Copy)]
+struct Gliding {
+    from: f32,
+    sent: Glide,
+    /// The first frame it is drawn moving on, so a slow update before it is no part of the way.
+    began: Option<Instant>,
+}
+
+impl Gliding {
+    /// How far down the content is at `now`, and whether it is there.
+    fn at(&mut self, now: Instant) -> (f32, bool) {
+        let gone = now.saturating_duration_since(*self.began.get_or_insert(now));
+        let Glide { by, motion } = self.sent;
+        let share = if motion.is_reduced() {
+            1.0
+        } else {
+            motion.progress(Duration::Medium, Easing::Standard, gone)
+        };
+        (self.from + by * share, share >= 1.0)
+    }
+}
+
 struct State {
     place: Place,
+    gliding: Option<Gliding>,
     head: Tween,
     foot: Tween,
     lit: Tween,
@@ -267,6 +292,7 @@ impl<M> Widget<M, Theme, Renderer> for View<'_, M> {
     fn state(&self) -> tree::State {
         tree::State::new(State {
             place: Place::default(),
+            gliding: None,
             head: fade(0.0),
             foot: fade(0.0),
             lit: fade(0.0),
@@ -320,6 +346,16 @@ impl<M> Widget<M, Theme, Renderer> for View<'_, M> {
         };
         let bounds = layout.bounds();
         operation.custom(None, bounds, &mut self.clear());
+        let mut sent: Option<Glide> = None;
+        operation.custom(None, bounds, &mut sent);
+        if let Some(sent) = sent {
+            let state = tree.state.downcast_mut::<State>();
+            state.gliding = Some(Gliding {
+                from: state.place.top,
+                sent,
+                began: None,
+            });
+        }
         self.content
             .as_widget_mut()
             .operate(&mut tree.children[0], content, renderer, operation);
@@ -355,7 +391,21 @@ impl<M> Widget<M, Theme, Renderer> for View<'_, M> {
         let track = layout.bounds();
         let state = tree.state.downcast_mut::<State>();
         let over = self.thumb(state, track).is_some_and(|(_, thumb)| cursor.is_over(thumb));
-        let (taken, to) = state.drag(event, track, self.rail, cursor, over);
+        let (taken, mut to) = state.drag(event, track, self.rail, cursor, over);
+        // A hand on it stops it where it is.
+        if taken || matches!(event, Event::Mouse(mouse::Event::WheelScrolled { .. })) && cursor.is_over(track) {
+            state.gliding = None;
+        }
+        if let Some(gliding) = state.gliding.as_mut() {
+            if let Event::Window(window::Event::RedrawRequested(now)) = event {
+                let (top, there) = gliding.at(*now);
+                to = Some(top);
+                if there {
+                    state.gliding = None;
+                }
+            }
+            shell.request_redraw();
+        }
         let held = over || state.grip.is_some();
         let lit = f32::from(u8::from(held));
         if (state.lit.target() - lit).abs() > f32::EPSILON {

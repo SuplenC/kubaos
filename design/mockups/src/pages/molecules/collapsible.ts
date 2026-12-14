@@ -141,7 +141,7 @@ const RAIL_LIGHTS: Move = {
 
 const RAIL_CLOSES: Move = {
   name: "Closing from the rail",
-  what: "A press flares the line over `micro`, then it closes; a header scrolled away scrolls back into view.",
+  what: "A press flares the line over `micro`, then it closes; a header scrolled away scrolls back over `medium` on `standard`.",
   tracks: [
     { part: "the rail, pressed", on: "an open process", target: RAIL, property: "--press", from: 0, to: 1, duration: "micro", curve: "standard" },
     { part: ROOM_PART, on: "an open process", target: ".k-collapsible", property: "--collapsible-open", from: 1, to: 0, duration: "short", cue: "micro", curve: "standard_accel" },

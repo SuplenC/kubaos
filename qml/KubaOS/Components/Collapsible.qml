@@ -60,7 +60,8 @@ Item {
         slot.relayout();
     }
 
-    // Scrolls the header back into the view its own scroll cuts, that view alone.
+    // Scrolls the header back into the view its own scroll cuts, that view alone, over `medium`, or
+    // at once with reduced motion.
     function bringBack(): void {
         let view = root.parent;
         while (view && !(view instanceof Flickable))
@@ -68,10 +69,21 @@ Item {
         if (!view)
             return;
         const top = header.mapToItem(view.contentItem, 0, 0).y;
-        if (top < view.contentY)
-            view.contentY = top;
-        else if (top + header.height > view.contentY + view.height)
-            view.contentY = top + header.height - view.height;
+        const past = top + header.height - view.height;
+        if (top >= view.contentY && past <= view.contentY)
+            return;
+        back.target = view;
+        back.to = top < view.contentY ? top : past;
+        back.duration = K.Motion.reduced ? 0 : Tokens.duration.medium;
+        back.restart();
+    }
+
+    NumberAnimation {
+        id: back
+
+        property: "contentY"
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Tokens.easing.standard
     }
 
     Behavior on revealed {

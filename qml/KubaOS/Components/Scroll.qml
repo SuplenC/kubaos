@@ -86,7 +86,7 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
 
             Behavior on contentY {
-                enabled: !flick.moving && !thumb.dragged
+                enabled: !flick.moving && !thumb.dragged && !K.Motion.reduced
 
                 NumberAnimation {
                     duration: Tokens.duration.medium
