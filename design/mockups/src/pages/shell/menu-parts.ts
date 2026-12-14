@@ -417,7 +417,7 @@ export function actionPanel(actions: Result["actions"], measures: MenuMeasures, 
   const entries: MenuEntry[] = [];
   actions.forEach((action, index) => {
     if (index > 0 && action.group !== actions[index - 1]?.group) entries.push("separator");
-    entries.push({ label: action.title, ...(action.keys ? { keys: action.keys } : {}) });
+    entries.push({ label: action.title, variable: true, ...(action.keys ? { keys: action.keys } : {}) });
   });
   const at = entries.findIndex((entry, index) => entry !== "separator" && entries.slice(0, index + 1).filter((each) => each !== "separator").length === current + 1);
   const most = Math.floor((measures.body - length("space-s4") * 2) / length("size-control_sm"));
