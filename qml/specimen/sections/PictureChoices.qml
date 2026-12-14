@@ -50,8 +50,8 @@ K.Section {
 
         Repeater {
             // Each tile in every state: resting, focused, focused with the signs off, hovered,
-            // pressed, disabled, and with its picture on its way.
-            model: [["Golden Gai", false, false, false], ["Shinjuku, night", false, true, false], ["Omoide Yokocho", true, false, true], ["Shinjuku, night", true, true, false]].flatMap(shown => ["", "lit", "signs-off", "hovered", "pressed", "disabled", "loading"].map(state => [shown, state]))
+            // pressed, disabled, and with its picture on its way. Qt's JavaScript has no `flatMap`.
+            model: [["Golden Gai", false, false, false], ["Shinjuku, night", false, true, false], ["Omoide Yokocho", true, false, true], ["Shinjuku, night", true, true, false]].reduce((tiles, shown) => tiles.concat(["", "lit", "signs-off", "hovered", "pressed", "disabled", "loading"].map(state => [shown, state])), [])
 
             Tile {
                 required property var modelData
