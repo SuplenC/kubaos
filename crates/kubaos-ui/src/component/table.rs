@@ -4,7 +4,9 @@
 //! the whole row is one control on the shared state model ([`crate::control`]): the pointer over
 //! it lays the state layer across all its cells, the picked row takes the secondary container, and
 //! the row the keyboard is on lights its tube, hot while a key holds it down unless it is picked.
-//! Numbers sit at their column's right edge in `mono_large`, so their digits line up.
+//! Numbers sit at their column's right edge in `mono_large`, so their digits line up. A table is
+//! never narrower than its columns need to hold their widest numbers: in less room it keeps that
+//! width, and its place scrolls or cuts it.
 //!
 //! The table is one stop for Tab. Its app keeps which row the keyboard is on and moves it with
 //! [`reached`].
@@ -18,19 +20,23 @@
 //! - Label and value pairs: [`crate::component::description`].
 
 use iced::Element;
+use iced::Event;
 use iced::Length;
 use iced::Point;
 use iced::Rectangle;
 use iced::Renderer;
 use iced::Size as IcedSize;
 use iced::Theme;
+use iced::advanced::Clipboard;
 use iced::advanced::Layout;
+use iced::advanced::Shell;
 use iced::advanced::Widget;
 use iced::advanced::layout;
 use iced::advanced::mouse;
 use iced::advanced::renderer;
 use iced::advanced::widget::Operation;
 use iced::advanced::widget::Tree;
+use iced::advanced::widget::tree;
 use iced::keyboard::Key;
 use iced::keyboard::Modifiers;
 use iced::keyboard::key::Named;
@@ -51,6 +57,7 @@ use crate::probe::Fixed;
 use crate::scale::Scale;
 use crate::snap::snap;
 use crate::snap::snapped;
+use crate::text::advance;
 use crate::text::line;
 use crate::text::text;
 use crate::tokens;
@@ -87,12 +94,14 @@ impl<'a> Column<'a> {
 }
 
 /// `rows` under a header naming `columns`.
-pub fn table<'a, M: 'a>(
+pub fn table<'a, M: Clone + 'a>(
     look: &Look,
     columns: &[Column<'_>],
-    rows: impl IntoIterator<Item = Element<'a, M>>,
+    rows: impl IntoIterator<Item = TableRow<M>>,
 ) -> Element<'a, M> {
     let c = look.colors;
+    let rows: Vec<TableRow<M>> = rows.into_iter().collect();
+    let least = narrowest(columns, &rows, look.scale);
     let weights: Vec<u16> = columns.iter().map(|column| column.weight).collect();
     let titles = columns.iter().map(|column| {
         let title = text(column.title.to_owned(), Type::Label, c.on_surface_variant);
@@ -104,9 +113,36 @@ pub fn table<'a, M: 'a>(
     let header = widget::container(columns_of(look, weights, titles))
         .width(Length::Fill)
         .padding(Inset::xy(Space::S12, Space::S4).padding());
+    let rows = rows.into_iter().map(|row| row.view(look, columns));
     let rows = std::iter::once(header.into()).chain(rows);
     let view = widget::Column::with_children(rows.map(|row| snap(look.scale, row))).width(Length::Fill);
-    probe::component("Table", ["", "", ""], Fixed::NONE, view)
+    let held = Element::new(Held {
+        content: view.into(),
+        least,
+    });
+    probe::component("Table", ["", "", ""], Fixed::NONE, held)
+}
+
+/// The least width of a table of `rows` at `scale`, its ends included. `columns` keep their shares,
+/// so the numbers widest for their column's share set it; words end in an ellipsis and ask for
+/// nothing.
+fn narrowest<M>(columns: &[Column<'_>], rows: &[TableRow<M>], scale: Scale) -> f32 {
+    let shares: f32 = columns.iter().map(|column| f32::from(column.weight.max(1))).sum();
+    let needed = columns
+        .iter()
+        .enumerate()
+        .filter(|(_, column)| column.numeric)
+        .map(|(at, column)| {
+            let numbers = rows.iter().filter_map(|row| row.cells.get(at));
+            let widest = numbers
+                .map(|number| advance(number, Type::MonoLarge))
+                .fold(advance(column.title, Type::Label), f32::max);
+            scale.snap_up(scale.snap_up(widest) * shares / f32::from(column.weight.max(1)))
+        })
+        .fold(0.0, f32::max);
+    let gap = scale.snap(f32::from(Space::S12.px()));
+    let ends = 2.0 * f32::from(Space::S12.px());
+    needed + gap * columns.len().saturating_sub(1) as f32 + ends
 }
 
 /// One row of a table, its `cells` left to right, built up then drawn with [`TableRow::view`].
@@ -265,7 +301,7 @@ impl<M> Widget<M, Theme, Renderer> for Split<'_, M> {
             .zip(&self.numeric)
             .zip(columns)
             .map(|(((cell, state), &numeric), column)| {
-                // As wide as the number whatever its column is: past it, it runs out over its start.
+                // Never cut, in a row drawn outside a table and narrower than its numbers too.
                 let room = if numeric { f32::INFINITY } else { column.width };
                 let limits = layout::Limits::new(IcedSize::ZERO, IcedSize::new(room, f32::INFINITY));
                 let node = snapped(self.scale, &cell.as_widget_mut().layout(state, renderer, &limits));
@@ -299,6 +335,88 @@ impl<M> Widget<M, Theme, Renderer> for Split<'_, M> {
             cell.as_widget()
                 .draw(state, renderer, theme, style, node, cursor, viewport);
         }
+    }
+}
+
+/// A table's header and rows, at least `least` wide whatever room there is.
+struct Held<'a, M> {
+    content: Element<'a, M>,
+    least: f32,
+}
+
+impl<M> Widget<M, Theme, Renderer> for Held<'_, M> {
+    fn tag(&self) -> tree::Tag {
+        self.content.as_widget().tag()
+    }
+
+    fn state(&self) -> tree::State {
+        self.content.as_widget().state()
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        self.content.as_widget().children()
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        self.content.as_widget().diff(tree);
+    }
+
+    fn size(&self) -> IcedSize<Length> {
+        self.content.as_widget().size()
+    }
+
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
+        let room = IcedSize::new(limits.max().width.max(self.least), limits.max().height);
+        let limits = layout::Limits::new(limits.min(), room);
+        self.content.as_widget_mut().layout(tree, renderer, &limits)
+    }
+
+    fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
+        self.content.as_widget_mut().operate(tree, layout, renderer, operation);
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, M>,
+        viewport: &Rectangle,
+    ) {
+        self.content
+            .as_widget_mut()
+            .update(tree, event, layout, cursor, renderer, clipboard, shell, viewport);
+    }
+
+    fn mouse_interaction(
+        &self,
+        tree: &Tree,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+        renderer: &Renderer,
+    ) -> mouse::Interaction {
+        self.content
+            .as_widget()
+            .mouse_interaction(tree, layout, cursor, viewport, renderer)
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        self.content
+            .as_widget()
+            .draw(tree, renderer, theme, style, layout, cursor, viewport);
     }
 }
 

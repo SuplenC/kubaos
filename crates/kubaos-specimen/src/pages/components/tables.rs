@@ -17,7 +17,6 @@ use kubaos_ui::component::table::TableRow;
 use kubaos_ui::component::table::table;
 use kubaos_ui::component::table::table_row;
 use kubaos_ui::layout::flow;
-use kubaos_ui::tokens::Size;
 use kubaos_ui::tokens::Space;
 
 use super::Section;
@@ -73,9 +72,9 @@ fn processes<'a>(
         let row = table_row(cells.map(str::to_owned).to_vec())
             .selected(cells[0] == PROCESSES[1][0])
             .on_press(Message::Sample);
-        state(index, row).view(look, &columns)
+        state(index, row)
     });
-    table(look, &columns, rows.collect::<Vec<_>>())
+    table(look, &columns, rows)
 }
 
 fn view<'a>(look: &Look) -> Element<'a, Message> {
@@ -100,8 +99,7 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
         drawn.push(processes(&dark, &[process], lit(0)));
     }
     let drawn = drawn.into_iter().map(|each| within(PANEL, each));
-    let half = within(f32::from(Size::Panel.px()) / 2.0, plain(look, &PROCESSES[..3]));
     let wide = within(COLUMN, plain(look, &PROCESSES));
     let roomy = within(roomy(look), plain(look, &PROCESSES[..3]));
-    flow(look, Space::S24, drawn.chain([half, wide, roomy]))
+    flow(look, Space::S24, drawn.chain([wide, roomy]))
 }

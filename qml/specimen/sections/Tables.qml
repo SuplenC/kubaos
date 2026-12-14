@@ -73,10 +73,6 @@ K.Section {
                 }, state)));
         return drawn.concat([
             {
-                rows: all.slice(0, 3),
-                across: K.Tokens.size.panel / 2
-            },
-            {
                 rows: all,
                 across: K.Tokens.size.column
             },
