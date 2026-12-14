@@ -74,7 +74,7 @@ const CARDS: [(&str, &str); 4] = [
 fn pictures<'a>(look: &Look, count: usize) -> Element<'a, Message> {
     let picture = &PICTURES[usize::from(look.mode == Mode::Light)];
     grid(look, 3, Space::S16)
-        .extend((0..count).map(|_| media(look, Some(picture.clone()), Aspect::Wallpaper, Radius::Control)))
+        .extend((0..count).map(|_| media(look, Some(picture.clone()), Aspect::Wallpaper, Radius::Control).into()))
         .into()
 }
 
