@@ -94,9 +94,10 @@ K.Section {
                 id: sign
 
                 readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
+                readonly property real proportion: drawn.implicitHeight / Math.max(drawn.implicitWidth, 1)
 
                 implicitWidth: K.Tokens.size.column
-                implicitHeight: K.Look.snap(K.Tokens.size.column * drawn.implicitHeight / Math.max(drawn.implicitWidth, 1), sign.dpr)
+                implicitHeight: K.Look.snap(K.Tokens.size.column * sign.proportion, sign.dpr)
 
                 Image {
                     id: drawn

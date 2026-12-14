@@ -270,6 +270,8 @@ Item {
             id: words
 
             room: root.width
+            // Words that fill take the screen's width, as iced's do: nothing lays the slot out.
+            width: words.fillWidth ? root.width : words.implicitWidth
             x: K.Look.centre(root.width - words.width, root.dpr)
             y: K.Look.centre(root.height - words.height, root.dpr) + root.rise
             onImplicitHeightChanged: root.giveWay()
