@@ -18,19 +18,23 @@ QtObject {
     // after the key's PIN.
     readonly property string finger: "Touch the fingerprint sensor"
     readonly property string touch: "Touch the key to confirm the PIN"
+    // What `pam_u2f` asks for the key's PIN with, less the colon; the prompt says PIN.
+    readonly property string pin: "Please enter the PIN"
 
     property bool reader: false
     property bool unknown: false
-    // What PAM asked for last, without the colon it ends its prompt with: it clears its own prompt
-    // as it is answered, while the dialog still shows the field it answered in.
+    // What PAM asked for last, in the prompt's own word where it knows the question, else as PAM
+    // wrote it without the colon it ends with: PAM clears its own prompt as it is answered, while
+    // the dialog still shows the field it answered in.
     property string asked: ""
-    // PAM's message. A cue says what the key waits for, so it goes once PAM asks for something else.
-    readonly property string note: {
-        const said = root.flow?.supplementaryMessage ?? "";
-        const cue = said === root.finger || said === root.touch;
-        return cue && root.flow.isResponseRequired ? "" : said;
-    }
+    // PAM's cue while the key waits for what it says, gone once PAM asks for something: the flow
+    // keeps the message, and would show it again while PAM checks the answer.
+    property string cue: ""
+    // PAM's message: its cue, or anything else it says.
+    readonly property string note: root.cued ? root.cue : root.said
 
+    readonly property string said: root.flow?.supplementaryMessage ?? ""
+    readonly property bool cued: root.said === root.finger || root.said === root.touch
     // Whether a finger is waited for.
     property bool scanning: false
 
@@ -40,7 +44,9 @@ QtObject {
     }
 
     function hear(): void {
-        if (root.flow?.supplementaryMessage !== root.finger)
+        const said = root.flow?.supplementaryMessage ?? "";
+        root.cue = said === root.finger || said === root.touch ? said : "";
+        if (said !== root.finger)
             return;
         root.reader = true;
         root.unknown = false;
@@ -50,9 +56,11 @@ QtObject {
     function ask(): void {
         if (!root.flow?.isResponseRequired)
             return;
-        root.asked = root.flow.inputPrompt.replace(/:\s*$/, "");
+        const prompt = root.flow.inputPrompt.replace(/:\s*$/, "");
+        root.asked = prompt === root.pin ? "PIN" : prompt;
         root.unknown = root.unknown || root.scanning;
         root.scanning = false;
+        root.cue = "";
     }
 
     onFlowChanged: {
@@ -71,6 +79,12 @@ QtObject {
 
         function onSupplementaryMessageChanged(): void {
             root.hear();
+        }
+
+        // PAM starts over with the finger, and the flow says nothing of a cue that reads as its last.
+        function onAuthenticationFailed(): void {
+            if (root.said === root.finger)
+                root.hear();
         }
 
         function onIsResponseRequiredChanged(): void {

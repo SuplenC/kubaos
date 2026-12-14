@@ -18,7 +18,9 @@ Scope {
         message: root.flow.message,
         who: root.flow.selectedIdentity?.displayName ?? "",
         invalid: root.flow.failed || root.flow.supplementaryIsError,
-        note: root.flow.failed ? "That didn't work. Fat fingers? Try again." : conversation.note,
+        // What the key waits for says what to do next, so it goes before what went wrong.
+        note: conversation.cue !== "" || !root.flow.failed ? conversation.note : "That didn't work. Fat fingers? Try again.",
+        noteInvalid: conversation.cue === "" && (root.flow.failed || root.flow.supplementaryIsError),
         secret: !root.flow.responseVisible
     } : null
     // What the dialog says: the last the request said, so it keeps its words while it fades out.
@@ -119,7 +121,7 @@ Scope {
                 K.Labelled {
                     label: root.forWho ? `${root.asked} for ${root.who}` : root.asked
                     note: root.words.note ?? ""
-                    invalid: root.invalid
+                    invalid: root.words.noteInvalid ?? false
 
                     K.Field {
                         id: field
