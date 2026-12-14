@@ -83,6 +83,16 @@ fn snapping_up_ignores_float_error_under_a_pixel() {
 }
 
 #[test]
+fn snapping_up_a_long_page_s_height_ignores_its_float_steps() {
+    let height = 90_647.2_f32;
+
+    for summed in [height, height.next_up(), height.next_up().next_up()] {
+        assert!((Scale::X1_25.snap_up(summed) - height).abs() < 0.02, "{summed}");
+    }
+    assert!((Scale::X1_25.snap_up(90_647.3) - 90_648.0).abs() < 0.02);
+}
+
+#[test]
 fn a_scale_never_drops_below_an_eighth() {
     assert!((Scale::new(0.0).factor() - 0.125).abs() < f32::EPSILON);
 }
