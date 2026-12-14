@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import "glyphs.js" as Glyphs
 
 // Where text draws its ink: the middle of what its glyphs fill, top to bottom, as `kubaos-ui`'s
 // `text::ink` measures it, so a lone glyph on a square (an app's initial on its `IconTile`) sits
@@ -25,8 +26,9 @@ QtObject {
 
     // The mass of a number's figures, all weighed together, by family, weight and words, in ems
     // above the baseline: `kubaos-ui`'s `text::ink` weighs them, since Qt gives no raster to weigh,
-    // and a test there holds these to it.
+    // and a test there holds these to it. `glyphs.js` weighs other words by their letters.
     readonly property var masses: ({
+            "Geist|300|00°": 0.396,
             "Geist|300|0123456789": 0.3694,
             "Geist|400|0123456789": 0.3679,
             "Geist|500|0123456789": 0.3671,
@@ -59,10 +61,26 @@ QtObject {
     }
 
     // Where the mass of `words`' ink sits in `style`, in ems above the baseline: where the eye
-    // reads a line as centred. Words with no mass of their own here take their ink's middle, which
-    // a colon's or a minus's mass is.
+    // reads a line as centred. Words it can't weigh take their ink's middle, which a colon's or a
+    // minus's mass is.
     function mass(style: QtObject, words: string): real {
-        return ink.masses[`${style.family}|${style.weight}|${words}`] ?? ink.middle(style, words);
+        const known = ink.masses[`${style.family}|${style.weight}|${words}`];
+        if (known !== undefined)
+            return known;
+        const weighed = style.family === Tokens.type.body.family ? Glyphs.mass(style.weight, words) : NaN;
+        return isNaN(weighed) ? ink.middle(style, words) : weighed;
+    }
+
+    // How far down a line of `style` the baseline is that centres it for the eye on `words`, on a
+    // whole device pixel at `dpr`.
+    function baseline(style: QtObject, words: string, dpr: real): real {
+        return Math.floor((style.line / 2 + ink.mass(style, words) * style.size) * dpr + 0.5) / dpr;
+    }
+
+    // How far `words`' ink starts after their box's left edge in `style`, in ems: a large figure's
+    // side bearing, which an edge measured to the ink takes off.
+    function left(style: QtObject, words: string): real {
+        return ink.metricsFor(`${style.family}|${style.weight}`, style).tightBoundingRect(words).x / ink.weighedAt;
     }
 
     function metricsFor(font: string, style: QtObject): FontMetrics {
