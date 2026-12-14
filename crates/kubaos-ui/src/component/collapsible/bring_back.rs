@@ -1,5 +1,7 @@
 //! Scrolling a collapsible's header back into the view its own scroll cuts.
 
+use std::any::Any;
+
 use iced::Rectangle;
 use iced::Task;
 use iced::Vector;
@@ -7,19 +9,18 @@ use iced::advanced::widget::Id;
 use iced::advanced::widget::Operation;
 use iced::advanced::widget::operation::Outcome;
 use iced::advanced::widget::operation::Scrollable;
-use iced::advanced::widget::operation::scrollable::AbsoluteOffset;
+
+use crate::motion::Motion;
+use crate::scroll::Glide;
 
 /// Scrolls the header of the collapsible `id` names back into the scroll it is in, as little as
-/// shows it whole: that scroll alone, never one round it. A header in view stays where it is.
-pub fn bring_back<M: Send + 'static>(id: Id) -> Task<M> {
-    iced::advanced::widget::operate::<()>(Find {
-        id,
-        seen: 0,
-        entering: None,
-        around: None,
-        found: None,
-    })
-    .discard()
+/// shows it whole, over [`Duration::Medium`] on [`Easing::Standard`], or at once with reduced
+/// motion: that scroll alone, never one round it. A header in view stays where it is.
+///
+/// [`Duration::Medium`]: crate::tokens::Duration::Medium
+/// [`Easing::Standard`]: crate::tokens::Easing::Standard
+pub fn bring_back<M: Send + 'static>(id: Id, motion: Motion) -> Task<M> {
+    iced::advanced::widget::operate::<()>(Find::new(id, motion)).discard()
 }
 
 /// A scroll the header is in: which one in the tree's order, its box and how far it is scrolled.
@@ -27,18 +28,31 @@ pub fn bring_back<M: Send + 'static>(id: Id) -> Task<M> {
 struct View {
     order: usize,
     bounds: Rectangle,
-    content: Rectangle,
     translation: Vector,
 }
 
 /// Finds the header, and the scroll nearest round it.
 struct Find {
     id: Id,
+    motion: Motion,
     seen: usize,
     /// A scroll whose own children are walked next.
     entering: Option<View>,
     around: Option<View>,
     found: Option<(View, f32)>,
+}
+
+impl Find {
+    fn new(id: Id, motion: Motion) -> Find {
+        Find {
+            id,
+            motion,
+            seen: 0,
+            entering: None,
+            around: None,
+            found: None,
+        }
+    }
 }
 
 impl<T: Send + 'static> Operation<T> for Find {
@@ -55,14 +69,13 @@ impl<T: Send + 'static> Operation<T> for Find {
         &mut self,
         _id: Option<&Id>,
         bounds: Rectangle,
-        content: Rectangle,
+        _content: Rectangle,
         translation: Vector,
         _state: &mut dyn Scrollable,
     ) {
         self.entering = Some(View {
             order: self.seen,
             bounds,
-            content,
             translation,
         });
         self.seen += 1;
@@ -84,16 +97,23 @@ impl<T: Send + 'static> Operation<T> for Find {
 
     fn finish(&self) -> Outcome<T> {
         match self.found {
-            Some((view, by)) => Outcome::Chain(Box::new(Scroll { view, by, seen: 0 })),
+            Some((view, by)) => Outcome::Chain(Box::new(Scroll {
+                order: view.order,
+                glide: Some(Glide {
+                    by,
+                    motion: self.motion,
+                }),
+                seen: 0,
+            })),
             None => Outcome::None,
         }
     }
 }
 
-/// Scrolls the scroll [`Find`] found.
+/// Sends the scroll [`Find`] found gliding: each says it may be sent just before it is walked.
 struct Scroll {
-    view: View,
-    by: f32,
+    order: usize,
+    glide: Option<Glide>,
     seen: usize,
 }
 
@@ -102,18 +122,25 @@ impl<T> Operation<T> for Scroll {
         operate(self);
     }
 
+    fn custom(&mut self, _id: Option<&Id>, _bounds: Rectangle, state: &mut dyn Any) {
+        if self.seen == self.order
+            && let Some(sent) = state.downcast_mut::<Option<Glide>>()
+        {
+            *sent = self.glide.take();
+        }
+    }
+
     fn scrollable(
         &mut self,
         _id: Option<&Id>,
         _bounds: Rectangle,
         _content: Rectangle,
         _translation: Vector,
-        state: &mut dyn Scrollable,
+        _state: &mut dyn Scrollable,
     ) {
-        if self.seen == self.view.order {
-            let offset = AbsoluteOffset { x: 0.0, y: self.by };
-            state.scroll_by(offset, self.view.bounds, self.view.content);
-        }
         self.seen += 1;
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -32,6 +32,7 @@ use iced::widget::scrollable;
 
 use crate::layout::Extent;
 use crate::look::Look;
+use crate::motion::Motion;
 use crate::probe::Fixed;
 use crate::probe::Reach;
 use crate::probe::Tag;
@@ -71,6 +72,16 @@ pub struct Clear {
     pub below: f32,
 }
 
+/// How far a scroll is to go from where it is, as the user has things move. Just before it is
+/// walked, a scroll offers an `Option<Glide>` through [`Operation::custom`] to be sent by.
+///
+/// [`Operation::custom`]: iced::advanced::widget::Operation::custom
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Glide {
+    pub by: f32,
+    pub motion: Motion,
+}
+
 /// `content` scrolled when it is taller than its room: a page's scroll. Its thumb is
 /// [`SizeToken::Scrollbar`] wide, on its box's right edge and along that box alone, floating over
 /// the content so it never takes width; content that runs to the edge leaves [`Space::S16`] on its
@@ -91,7 +102,6 @@ pub fn scroll<'a, M: 'a>(look: &Look, content: impl Into<Element<'a, M>>) -> Scr
 /// outline is the edge a glow is cut at.
 pub(crate) fn flush<'a, M: 'a>(look: &Look, content: impl Into<Element<'a, M>>) -> Scroll<'a, M> {
     Scroll {
-        look: *look,
         content: content.into(),
         reach: None,
         gap: 0.0,
@@ -120,7 +130,6 @@ pub(crate) fn between<'a, M: 'a>(look: &Look, content: impl Into<Element<'a, M>>
 
 /// See [`scroll`].
 pub struct Scroll<'a, M> {
-    look: Look,
     content: Element<'a, M>,
     /// How far past its own box it reaches on each side; `None` for a scroll held to its box.
     reach: Option<Padding>,
@@ -249,7 +258,6 @@ fn reached(room: Space) -> f32 {
 
 impl<'a, M: 'a> From<Scroll<'a, M>> for Element<'a, M> {
     fn from(scroll: Scroll<'a, M>) -> Self {
-        let look = scroll.look;
         let mut inner = match scroll.reach {
             Some(reach) => widget::scrollable(widget::container(scroll.content).padding(reach)),
             None => widget::scrollable(scroll.content),
