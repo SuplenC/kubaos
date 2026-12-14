@@ -364,6 +364,14 @@ PanelWindow {
     onSelectedKeyChanged: paneStale = true
     onTypingChanged: catchUp()
 
+    // The bar's button lights as the menu opens, by a click or by its key, and goes out as it starts
+    // to close.
+    Binding {
+        target: MenuRequests
+        property: "shown"
+        value: menu.visible && !closing.running
+    }
+
     // `kotodama toggle` and `open` that reached another of the shell's searches.
     Connections {
         target: MenuRequests

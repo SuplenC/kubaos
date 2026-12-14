@@ -9,9 +9,12 @@ import qs.services
 // StatusNotifierItem tray. Left click activates, middle click secondary action, right click (or
 // left on menu-only items) opens the app's menu, drawn as our own `Menu` on a `Popover` under the
 // icon: a modal panel (`traymenu`), so a click elsewhere or Esc closes it and the keyboard moves
-// in it. Each app's icon sits in a circle as tall as a chip, which takes the state layer under
-// the pointer.
-K.Pill {
+// in it. Each app's icon sits in a square as tall as a chip, flat on the glass, and dips as it is
+// pressed.
+//
+// The ⋯ a narrow bar folds its quiet items into (`MoreItem`) opens the same menu on a list of its
+// own (`openList`): the tray's apps, each opening its menu in place, then the other items.
+BarItem {
     id: root
 
     required property QsWindow window
@@ -41,6 +44,11 @@ K.Pill {
     // The item whose menu is open, or none, and the submenus opened in it, the one shown last.
     property var menuItem: null
     property var trail: []
+    // The bar items listed under the apps, while the menu is the ⋯'s, or null.
+    property var listed: null
+    readonly property bool menuOpen: root.menuItem !== null || root.listed !== null
+    // Whether what shows is the ⋯'s own list, no app's menu opened from it yet.
+    readonly property bool listing: root.listed !== null && root.trail.length === 0
     readonly property var submenu: root.trail.length > 0 ? root.trail[root.trail.length - 1] : null
     // Where the menu hangs from, under the icon, in the window's coordinates.
     property real anchorY: 0
@@ -53,14 +61,31 @@ K.Pill {
                 {
                     separator: true
                 }
-            ] : []), ...(opener.children?.values ?? []).map(entry => ({
+            ] : []), ...(root.listing ? root.list : (opener.children?.values ?? []).map(entry => ({
                     text: entry.text,
                     submenu: entry.hasChildren,
                     checkable: entry.buttonType !== QsMenuButtonType.None,
                     checked: entry.checkState === Qt.Checked,
                     enabled: entry.enabled,
                     separator: entry.isSeparator
-                }))]
+                })))]
+    // The ⋯'s list: the apps, then the bar's own items.
+    readonly property var list: {
+        const apps = SystemTray.items.values.map(item => ({
+                    text: item.title || item.tooltipTitle || item.id,
+                    picture: item.icon,
+                    submenu: item.hasMenu
+                }));
+        const items = (root.listed ?? []).map(item => ({
+                    text: item.label,
+                    icon: item.symbol
+                }));
+        return [...apps, ...(apps.length > 0 && items.length > 0 ? [
+                {
+                    separator: true
+                }
+            ] : []), ...items];
+    }
     // How many entries come before the app's own: the way back and its separator.
     readonly property int lead: root.submenu ? 2 : 0
 
@@ -70,6 +95,7 @@ K.Pill {
         const window = root.window;
         if (!entry || !window || !entry.modelData.hasMenu)
             return;
+        root.listed = null;
         // A press on the icon whose menu is open closes it.
         if (root.menuItem === entry.modelData && Panels.current === "traymenu") {
             root.closeMenu();
@@ -77,12 +103,50 @@ K.Pill {
         }
         root.trail = [];
         root.menuItem = entry.modelData;
-        const at = entry.mapToItem(window.contentItem, 0, entry.height + K.Tokens.space.s12);
-        popover.x = Math.max(K.Tokens.space.s8, Math.min(at.x, window.width - K.Tokens.size.menu - K.Tokens.space.s8));
+        root.hang(entry);
+    }
+
+    // Opens the ⋯'s list under it, the item `under`: every app, then the bar's `items`.
+    function openList(under: Item, items: var): void {
+        if (!root.window)
+            return;
+        if (root.listed !== null && Panels.current === "traymenu") {
+            root.closeMenu();
+            return;
+        }
+        root.trail = [];
+        root.menuItem = null;
+        root.listed = items;
+        root.hang(under);
+    }
+
+    // Hangs the menu `space.s12` under `item`'s square, a chip tall whatever the item's own height.
+    function hang(item: Item): void {
+        const at = item.mapToItem(root.window.contentItem, 0, (item.height + K.Tokens.size.chip) / 2 + K.Tokens.space.s12);
+        popover.x = Math.max(K.Tokens.space.s8, Math.min(at.x, root.window.width - K.Tokens.size.menu - K.Tokens.space.s8));
         root.anchorY = at.y;
         menu.currentIndex = -1;
         Panels.open("traymenu");
         menu.forceActiveFocus();
+    }
+
+    // Takes the `index`th of the ⋯'s list: an app's menu opens in its place, and an app with none, or
+    // an item of the bar's, does what a click on it does.
+    function takeListed(index: int): void {
+        const apps = SystemTray.items.values;
+        const app = apps[index];
+        if (app?.hasMenu) {
+            root.trail = [app.menu];
+            menu.currentIndex = -1;
+            menu.forceActiveFocus();
+            return;
+        }
+        const item = app ? null : root.listed[index - apps.length - (apps.length > 0 ? 1 : 0)];
+        root.closeMenu();
+        if (app)
+            app.activate();
+        else
+            item?.clicked();
     }
 
     // Back out of the submenu shown, or close the menu from its top.
@@ -98,20 +162,34 @@ K.Pill {
 
     function closeMenu(): void {
         root.menuItem = null;
+        root.listed = null;
         root.trail = [];
         if (Panels.current === "traymenu")
             Panels.close();
     }
 
-    visible: SystemTray.items.values.length > 0
+    // What the pointer is on: one app, not the tray.
+    pointed: {
+        for (let index = 0; index < icons.count; index++) {
+            const entry = icons.itemAt(index);
+            if (entry?.hovered && root.shows)
+                return entry;
+        }
+        return null;
+    }
+    wanted: SystemTray.items.values.length > 0
+    interactive: false
     spacing: 0
+    padding: K.Tokens.space.s4
 
     Connections {
         target: Panels
 
         function onCurrentChanged(): void {
-            if (Panels.current !== "traymenu")
+            if (Panels.current !== "traymenu") {
                 root.menuItem = null;
+                root.listed = null;
+            }
         }
     }
 
@@ -136,7 +214,7 @@ K.Pill {
         // Nothing until the app's first entries arrive, so no bare surface shows while they load. A
         // submenu shows at once with its way back, so the menu, and the keyboard on it, never hide
         // between levels.
-        shown: root.menuItem !== null && Panels.current === "traymenu" && (root.trail.length > 0 || (opener.children?.values.length ?? 0) > 0)
+        shown: root.menuOpen && Panels.current === "traymenu" && (root.listing || root.trail.length > 0 || (opener.children?.values.length ?? 0) > 0)
 
         // Kept as they were while the menu fades out.
         Binding {
@@ -153,6 +231,10 @@ K.Pill {
             // No lower than the window's foot, less the popover's padding; a longer menu scrolls.
             maxHeight: (root.window?.height ?? Infinity) - root.anchorY - K.Tokens.space.s8 - K.Tokens.space.s4 * 2
             onActivated: index => {
+                if (root.listing) {
+                    root.takeListed(index);
+                    return;
+                }
                 if (index < root.lead) {
                     root.back();
                     return;
@@ -182,19 +264,33 @@ K.Pill {
 
             required property SystemTrayItem modelData
             required property int index
+            // What the bar's edge light reads of it.
+            readonly property bool opens: true
+            readonly property bool hovered: mouse.containsMouse
+            readonly property bool down: mouse.pressed
 
             implicitWidth: K.Tokens.size.chip
             implicitHeight: K.Tokens.size.chip
 
-            K.StateLayer {
-                radius: K.Tokens.radius.full
-                hovered: mouse.containsMouse
-                pressed: mouse.pressed
+            Item {
+                id: picture
+
+                anchors.fill: parent
+                scale: entry.down ? K.Tokens.scale.press_dip : 1
+
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: K.Tokens.duration.micro
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: K.Tokens.easing.standard
+                    }
+                }
             }
 
             IconImage {
                 id: glyph
 
+                parent: picture
                 x: (K.Tokens.size.chip - K.Tokens.icon.s16) / 2
                 y: (K.Tokens.size.chip - K.Tokens.icon.s16) / 2
                 implicitSize: K.Tokens.icon.s16
@@ -210,6 +306,7 @@ K.Pill {
             // keeps the drawing's own lightness, so it can't land on the colour. None of this
             // exists while the icon reads on its own.
             Loader {
+                parent: picture
                 x: glyph.x
                 y: glyph.y
                 width: glyph.width

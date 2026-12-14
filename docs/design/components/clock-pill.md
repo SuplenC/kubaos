@@ -13,4 +13,6 @@ A [Pill](pill.md) lying flat on the bar's glass like every other item: the weekd
 - **Recording merged in**, on a narrow bar: the capsule stays filled in `error` with `on_error`, the seal's disc turns `on_error_container`, and the recording's `error` dot leads.
 - **What it shows** (the seal, the date full or short, seconds, the weather) is set in Settings › Date & time.
 
-*Not built yet: no library has it; `config/quickshell/modules/bar/Clock.qml` draws the old clock, a pill on `surface_container` with the time always in its capsule.*
+QML `ClockPill` alone has it, since only the shell draws a bar: it is told the time, the parts to show (`seal`, `date`, `weather`, `recording`) and the half whose view is open (`open`), and says which half was pressed. `config/quickshell/modules/bar/Clock.qml` is the bar's.
+
+*Not built yet: the shell has nothing that holds home's weather, so its clock shows none and the whole pill is the time's half. Settings › Date & time has no rows for what it shows. The Lock has no bar yet.*

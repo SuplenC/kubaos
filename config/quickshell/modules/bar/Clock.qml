@@ -3,51 +3,38 @@ import Quickshell
 import KubaOS.Components as K
 import qs.services
 
-// Date and time. The weekday's kanji (月 火 水 木 金 土 日) leads as a small accent; the countdown
-// the clock settings pin follows the time. The time is in mono, whose figures are all one width,
-// so the pill keeps its width as the minutes turn. Click opens the clock popup under it.
-K.Pill {
+// The bar's clock: `K.ClockPill` with the time, whose time the bar puts on the screen's exact
+// centre. The pointer on it says the whole date, and the countdown the clock settings pin. Either
+// of its halves opens the clock popup under it, or closes it.
+K.ClockPill {
     id: root
 
-    readonly property var kanji: ["日", "月", "火", "水", "木", "金", "土"]
+    readonly property var kanjis: ["日", "月", "火", "水", "木", "金", "土"]
     readonly property var countdown: Time.barCountdown
+    readonly property bool counting: root.countdown !== null && root.countdown.end > clock.date.getTime()
+    // "Vacation in 12 d 4 h": to the minute, as the clock beside it.
+    readonly property string remaining: {
+        if (!root.counting)
+            return "";
+        const left = Time.left(root.countdown.end - clock.date.getTime());
+        return `${root.countdown.name} in ${/^\d+ s$/.test(left) ? "under a minute" : left.replace(/ \d+ s$/, "")}`;
+    }
+    // What the pointer is on here, which the bar's edge light lies under, or null.
+    readonly property Item pointed: root.timeHalf.hovered || root.timeHalf.down ? root.timeHalf : root.weatherHalf.hovered || root.weatherHalf.down ? root.weatherHalf : null
 
-    interactive: true
-    tooltip: Qt.formatDateTime(clock.date, Time.fullDateFormat)
-    onClicked: Panels.toggle("clock")
+    kanji: root.kanjis[clock.date.getDay()]
+    date: Qt.formatDateTime(clock.date, Time.shortDateFormat)
+    // The date less its month.
+    day: Qt.formatDateTime(clock.date, "ddd d")
+    time: Qt.formatDateTime(clock.date, Time.timeFormat)
+    whole: [Qt.formatDateTime(clock.date, Time.fullDateFormat), root.remaining].filter(Boolean).join("  ·  ")
+    twelve: Time.twelveHour
+    periods: Time.twelveHour ? [Qt.locale().amText, Qt.locale().pmText] : []
+    onActivated: Panels.toggle("clock")
 
     SystemClock {
         id: clock
 
         precision: SystemClock.Minutes
-    }
-
-    K.Text {
-        text: root.kanji[clock.date.getDay()]
-        style: K.Tokens.type.accent
-        color: K.Tokens.color.tertiary
-    }
-
-    K.Text {
-        text: Qt.formatDateTime(clock.date, Time.shortDateFormat)
-        style: K.Tokens.type.body
-        color: K.Tokens.color.on_surface_variant
-    }
-
-    K.Text {
-        text: Qt.formatDateTime(clock.date, Time.timeFormat)
-        style: K.Tokens.type.mono_large
-        color: K.Tokens.color.on_surface
-    }
-
-    // "Vacation 12 d 4 h": to the minute, as the clock beside it.
-    K.PillRoom {
-        shown: root.countdown !== null && root.countdown.end > clock.date.getTime()
-
-        K.Text {
-            text: root.countdown ? `${root.countdown.name} ${Time.left(root.countdown.end - clock.date.getTime()).replace(/ \d+ s$/, "")}` : ""
-            style: K.Tokens.type.body
-            color: K.Tokens.color.tertiary
-        }
     }
 }

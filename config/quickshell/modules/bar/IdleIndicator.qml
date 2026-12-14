@@ -7,11 +7,13 @@ import qs.services
 // tooltip says when Keep awake ends: a time, a battery level, or never, and
 // whether it holds the lid. Click stops Keep awake, or cancels the action when
 // only that is on.
-K.Pill {
+QuietItem {
     id: root
 
-    visible: Idle.keepAwake || Idle.scheduledPending
-    interactive: true
+    symbol: Idle.keepAwake ? "coffee" : Idle.scheduledIcon
+    label: Idle.keepAwake ? "Stop keeping awake" : `Cancel ${Idle.scheduledNoun.toLowerCase()}`
+    called: Idle.keepAwake ? "Keep awake" : "the scheduled action"
+    wanted: Idle.keepAwake || Idle.scheduledPending
     lone: !Idle.scheduledPending
     spacing: K.Tokens.space.s4
     tooltip: {
