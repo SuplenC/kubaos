@@ -197,8 +197,10 @@ K.Section {
 
         readonly property real dpr: corner.Window.window ? corner.Window.window.devicePixelRatio : 1
 
-        // How far the item that opened the card ends from the desktop's end.
-        property real itemEnd: K.Tokens.space.s8
+        // How far the item that opened the card ends from the desktop's end, and its width: each
+        // panel's where its pill stands among the bar's in the mockup.
+        property real itemEnd: K.Tokens.size.gap
+        property real itemWidth: K.Tokens.size.control_lg
         property alias panel: sheet.content
         // The content mid-swap: how much of it shows, and how far it is slid, a share of the way.
         property alias presence: sheet.presence
@@ -228,7 +230,7 @@ K.Section {
 
                 x: corner.width - corner.itemEnd - width
                 y: K.Look.centre(parent.height - height, corner.dpr)
-                width: K.Tokens.size.control_lg
+                width: corner.itemWidth
                 height: K.Tokens.size.bar_row
             }
         }
@@ -287,9 +289,8 @@ K.Section {
         K.Meter {
             parts: [
                 {
-                    share: reading.share,
-                    // design-allow(colour): a Meter's part names the role its fill takes.
-                    color: "primary"
+                    value: reading.share,
+                    color: K.Tokens.color.primary
                 }
             ]
         }
@@ -324,6 +325,7 @@ K.Section {
     component System: Corner {
         id: system
 
+        itemEnd: K.Tokens.space.s64 * 2 + K.Tokens.space.s8
         property string shows: "rest"
         property int count: root.processes.length
         property string subtitle: "Nothing's on fire. Yet."
@@ -410,6 +412,8 @@ K.Section {
     component Notifications: Corner {
         id: notifications
 
+        itemEnd: K.Tokens.space.s64 + K.Tokens.space.s32 + K.Tokens.space.s8
+        itemWidth: K.Tokens.space.s24
         property string shows: "rest"
         property int count: 4
         property string title: "Notifications"
@@ -618,6 +622,7 @@ K.Section {
     component Control: Corner {
         id: control
 
+        itemWidth: K.Tokens.space.s64 + K.Tokens.space.s24 + K.Tokens.space.s4
         property string shows: "rest"
 
         contentWidth: controlPage.implicitWidth
@@ -694,7 +699,7 @@ K.Section {
 
         implicitWidth: K.Tokens.size.panel * 2
         implicitHeight: K.Tokens.size.app_min_height + K.Tokens.space.s64
-        itemEnd: (clock.width - K.Tokens.size.control_lg) / 2
+        itemEnd: (clock.width - clock.itemWidth) / 2
         contentWidth: clockPage.implicitWidth
         contentHeight: clockPage.implicitHeight
 
