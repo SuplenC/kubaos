@@ -78,12 +78,15 @@ Item {
         live: true
         sourceItem: root.behind
         // `mapToItem` tells a binding nothing of what moves the glass, so the place of every item it
-        // lies in is read too: a dialog's glass fills the dialog, which is centred and rises.
+        // lies in is read too: a dialog's glass fills the dialog, which is centred and rises. What
+        // holds both the glass and what is behind it moves them together.
         sourceRect: {
-            void [root.width, root.height];
-            for (let at = root; at; at = at.parent)
+            if (!root.behind)
+                return Qt.rect(0, 0, 0, 0);
+            void [root.behind.x, root.behind.y];
+            for (let at = root; at && at !== root.behind.parent; at = at.parent)
                 void [at.x, at.y];
-            return root.behind ? root.mapToItem(root.behind, 0, 0, root.width, root.height) : Qt.rect(0, 0, 0, 0);
+            return root.mapToItem(root.behind, 0, 0, root.width, root.height);
         }
     }
 
