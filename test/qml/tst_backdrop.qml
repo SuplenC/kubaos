@@ -63,6 +63,7 @@ TestCase {
 
         scrim: "dim"
         open: false
+        behind: words
         width: suite.width
         height: suite.height
 
@@ -109,6 +110,10 @@ TestCase {
         compare(page.mapToItem(questions, 0, 0).y, K.Tokens.space.s16);
         compare(page.width, suite.width - 2 * K.Tokens.space.s16);
         compare(page.height, suite.height - K.Tokens.space.s16 - K.Tokens.space.s12);
+    }
+
+    function test_a_prompt_s_glass_is_told_what_it_lies_over() {
+        compare(dialog.behind, words);
     }
 
     function test_a_prompt_is_on_screen_until_it_has_faded() {

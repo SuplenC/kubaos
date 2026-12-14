@@ -32,6 +32,9 @@ Item {
     // `surface_container_lowest` under the picture, but not behind a dialog, which lies over the
     // desktop. Off where this backdrop hands over to one under it, which shows as the picture fades.
     property bool base: root.scrim !== "dim"
+    // What a prompt lies over in its own window, the desktop in a picture of one, which its dialog's
+    // glass blurs; null where the backdrop is a layer of its own, which the compositor blurs behind.
+    property Item behind: null
     // How far the picture has come toward you: 0 at 1:1, 1 grown to `scale.push` round the middle
     // of its bottom edge.
     property real push: 0
@@ -293,6 +296,13 @@ Item {
         target: root.thing
         property: "parent"
         value: root.dims ? dim.place : root.glazed ? questions : words
+    }
+
+    Binding {
+        when: root.thing !== null && root.dims
+        target: root.thing
+        property: "behind"
+        value: root.behind
     }
 
     Binding {
