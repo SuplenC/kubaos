@@ -6,13 +6,23 @@
 //!
 //! - [`Gap`], [`Inset`] and [`Extent`], the only spacing and sizes the primitives take, and the
 //!   primitives: [`page`], [`container`], [`header`], [`section`], [`row`], [`stack`] and [`grid`].
+//! - The full-screen template: [`backdrop()`], and [`gives_way()`], which marks what it drops
+//!   first.
 //!
 //! # Not here
 //!
 //! - The grid's cell arithmetic and widget: [`crate::grid`]. Components: [`crate::component`].
 
+mod backdrop;
+mod gives_way;
+
 use std::fmt;
 
+pub use backdrop::Backdrop;
+pub use backdrop::Scrim;
+pub use backdrop::backdrop;
+pub use backdrop::card;
+pub use gives_way::gives_way;
 use iced::Alignment;
 use iced::Background;
 use iced::Element;

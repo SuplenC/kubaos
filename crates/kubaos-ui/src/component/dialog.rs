@@ -232,7 +232,7 @@ impl Shown {
     }
 
     /// How far under its place the dialog still is, in logical pixels on whole device pixels.
-    fn rise(self, look: &Look) -> f32 {
+    pub(crate) fn rise(self, look: &Look) -> f32 {
         let Shown::Opening(elapsed) = self else {
             return 0.0;
         };
