@@ -371,7 +371,7 @@ Item {
                 text: root.summary
                 style: K.Tokens.type.body_strong
                 color: root.fg
-                maximumLines: words.open ? Math.max(summary.laid.length, 1) : root.foldedLines
+                maximumLines: words.open ? 0 : root.foldedLines
             }
 
             K.Text {
@@ -384,7 +384,7 @@ Item {
                 text: root.body
                 style: K.Tokens.type.body
                 color: root.fgMuted
-                maximumLines: words.open ? Math.max(body.laid.length, 1) : root.foldedLines
+                maximumLines: words.open ? 0 : root.foldedLines
             }
         }
 
