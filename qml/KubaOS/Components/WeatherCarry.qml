@@ -213,6 +213,8 @@ Item {
     }
 
     Rounded {
+        id: carried
+
         x: root.box.x
         y: root.box.y
         width: root.box.width
@@ -226,6 +228,7 @@ Item {
 
             anchors.fill: parent
             carried: true
+            room: carried.room
             hour: root.to?.hour ?? 0
             weather: root.to?.weather ?? "clear"
             readings: root.to?.readings ?? ({})
