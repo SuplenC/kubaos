@@ -29,6 +29,9 @@ K.Page {
             S.WeatherSkies {
             }
 
+            S.DepthPictures {
+            }
+
             S.NotificationCards {
             }
 
