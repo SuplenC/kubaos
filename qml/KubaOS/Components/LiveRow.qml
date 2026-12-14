@@ -53,6 +53,18 @@ Item {
         id: pointer
     }
 
+    // Over the row, so it hears of a press the row or its × takes, as it goes down: ahead of what
+    // the press does, which may change the rows at once.
+    Item {
+        anchors.fill: parent
+        z: 1
+
+        PointHandler {
+            onActiveChanged: if (active && root.view)
+                root.view.press(root.index)
+        }
+    }
+
     ParallelAnimation {
         id: enter
 

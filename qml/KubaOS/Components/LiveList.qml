@@ -18,7 +18,10 @@ import KubaOS.Components as K
 //
 // The row under the pointer is held still: the list scrolls with the rooms that open and close
 // above it, or, where it can't scroll that far or the row itself would move or leave, the update
-// waits until the pointer leaves the row. The keyboard holds nothing.
+// waits until the pointer leaves the row. The keyboard holds nothing. What the person's own press
+// changed shows at once: the update that takes away the row last pressed, or moves it to another
+// place or under another label, is the press's answer (its × forgot it, or its network connected
+// and goes to the top), and holds no row still.
 //
 // Besides that it scrolls only when the person scrolls it, or moves the selection with the keys: a scan moves
 // the current row as it re-sorts, and a view that followed it would carry the Known rows out of
@@ -35,6 +38,8 @@ K.ListRows {
     property var kept: []
     // Whether an update waits for the pointer to leave the row it is on.
     property bool waiting: false
+    // The key of the row last pressed, until an update answers it; none where it is undefined.
+    property var pressedKey: undefined
     // Whether changes animate: only while the list shows, so an update nobody sees draws nothing.
     readonly property bool animated: root.visible
     // Whether the drawer is open.
@@ -115,17 +120,41 @@ K.ListRows {
         return rows.reduce((sum, each) => sum + (each.folded === true && !root.unfolded ? 0 : (heights.get(each.kind) ?? row.rowHeight) + K.Tokens.space.s4), 0);
     }
 
-    // Whether bringing the list to `rows` would move `row` on screen, however the list scrolled.
-    function wouldMove(row: Item): bool {
+    // The row at `index` was pressed: with the pointer, Enter or Delete, its × included.
+    function press(index: int): void {
+        if (root.selectable(index))
+            root.pressedKey = root.kept[index]?.key;
+    }
+
+    // Whether `rows` takes the row `key` away, or to another place among the rows it keeps.
+    function displaces(key: string): bool {
         const before = root.kept.map(each => each.key);
         const after = root.rows.map(each => each.key);
+        const place = (keys, others) => keys.filter(each => others.includes(each)).indexOf(key);
+        return !after.includes(key) || place(before, after) !== place(after, before);
+    }
+
+    // The key of the label `key` falls under in `rows`, if any.
+    function section(rows: var, key: string): var {
+        const above = rows.slice(0, rows.findIndex(each => each.key === key));
+        return above.reverse().find(each => each.kind === "label")?.key;
+    }
+
+    // Whether `rows` is what the last press did: the row pressed leaves or changes place.
+    function answers(): bool {
+        const key = root.pressedKey;
+        if (key === undefined || !root.kept.some(each => each.key === key))
+            return false;
+        return root.displaces(key) || root.section(root.kept, key) !== root.section(root.rows, key);
+    }
+
+    // Whether bringing the list to `rows` would move `row` on screen, however the list scrolled.
+    function wouldMove(row: Item): bool {
         const from = row.index;
-        const to = after.indexOf(before[from]);
-        if (to < 0)
+        const key = root.kept[from].key;
+        if (root.displaces(key))
             return true;
-        const place = (keys, others) => keys.filter(key => others.includes(key)).indexOf(before[from]);
-        if (place(before, after) !== place(after, before))
-            return true;
+        const to = root.rows.findIndex(each => each.key === key);
         const shift = root.roomOf(root.rows.slice(0, to), row) - root.roomOf(root.kept.slice(0, from), row);
         if (shift === 0)
             return false;
@@ -136,7 +165,10 @@ K.ListRows {
 
     // Brings the list to `rows`, now or once the pointer leaves the row it holds.
     function update(): void {
-        const row = root.held();
+        const answered = root.answers();
+        if (answered)
+            root.pressedKey = undefined;
+        const row = answered ? null : root.held();
         root.waiting = row !== null && root.wouldMove(row);
         if (root.waiting)
             return;
@@ -282,8 +314,15 @@ K.ListRows {
     }
     onContentYChanged: root.slack = Math.max(0, Math.min(root.slack, root.overshoot()))
 
+    // The owner's own handlers of these run after them, and may change the rows at once.
+    onActivated: index => root.press(index)
+    Keys.onDeletePressed: root.press(root.currentIndex)
+
     onMovementStarted: following.stop()
-    onVisibleChanged: root.release()
+    onVisibleChanged: {
+        root.pressedKey = undefined;
+        root.release();
+    }
     onRowsChanged: root.update()
     Component.onCompleted: {
         root.drawerEdge = root.unfolded ? 1 : 0;

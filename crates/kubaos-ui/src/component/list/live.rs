@@ -10,7 +10,8 @@
 //! The row under the pointer stays where it is on screen: an update that would move it plays with
 //! the list scrolling as far as the rows above it open or close, and one it can't be held still
 //! through waits until the pointer leaves it. The keyboard holds nothing: it stays on its row,
-//! wherever an update takes that.
+//! wherever an update takes that. Nor does anything hold what the person's own press changed
+//! ([`Live::press`]): its × forgot a row, or its network connected and goes to the top.
 //!
 //! # Owns
 //!
@@ -105,6 +106,8 @@ pub struct Pointed<'k, K> {
 pub struct Live<K> {
     kept: Vec<Kept<K>>,
     waiting: Option<Vec<(K, Item)>>,
+    /// The row last pressed, until an update answers it.
+    pressed: Option<K>,
 }
 
 impl<K: Clone + PartialEq> Live<K> {
@@ -119,11 +122,23 @@ impl<K: Clone + PartialEq> Live<K> {
                 glide: None,
             })
             .collect();
-        Live { kept, waiting: None }
+        Live {
+            kept,
+            waiting: None,
+            pressed: None,
+        }
+    }
+
+    /// The row `key` was pressed, or forgotten by its × or Delete. The update that takes it away,
+    /// or to another place or under another label, is the press's answer, and shows at once
+    /// wherever the pointer is.
+    pub fn press(&mut self, key: K) {
+        self.pressed = Some(key);
     }
 
     /// Brings the list to `items`: now, or once the pointer leaves the row it is on
-    /// ([`Live::release`]) where that can't stay where it is on screen.
+    /// ([`Live::release`]) where that can't stay where it is on screen. The answer to a press
+    /// ([`Live::press`]) never waits.
     pub fn update(
         &mut self,
         items: impl IntoIterator<Item = (K, Item)>,
@@ -132,7 +147,8 @@ impl<K: Clone + PartialEq> Live<K> {
         now: Instant,
     ) {
         let next: Vec<(K, Item)> = items.into_iter().collect();
-        if pointed.is_some_and(|pointed| self.would_move(&next, &pointed)) {
+        let answered = self.pressed.take_if(|key| answers(&settled(&self.kept), &next, key));
+        if answered.is_none() && pointed.is_some_and(|pointed| self.would_move(&next, &pointed)) {
             self.waiting = Some(next);
         } else {
             self.waiting = None;
@@ -200,22 +216,11 @@ impl<K: Clone + PartialEq> Live<K> {
 
     /// Whether bringing the list to `next` would move the row under the pointer on screen.
     fn would_move(&self, next: &[(K, Item)], pointed: &Pointed<'_, K>) -> bool {
-        let before: Vec<(K, Item)> = self
-            .kept
-            .iter()
-            .filter(|kept| !matches!(kept.stage, Stage::Leaving(_)))
-            .map(|kept| (kept.key.clone(), kept.item.clone()))
-            .collect();
-        let place = |list: &[(K, Item)]| list.iter().position(|(key, _)| key == pointed.key);
-        let (Some(from), Some(to)) = (place(&before), place(next)) else {
-            return place(&before).is_some();
+        let before = settled(&self.kept);
+        let (Some(from), Some(to)) = (place(&before, pointed.key), place(next, pointed.key)) else {
+            return place(&before, pointed.key).is_some();
         };
-        let stays = |list: &[(K, Item)], other: &[(K, Item)]| {
-            list.iter()
-                .filter(|(key, _)| other.iter().any(|(kept, _)| kept == key))
-                .position(|(key, _)| key == pointed.key)
-        };
-        if stays(&before, next) != stays(next, &before) {
+        if reordered(&before, next, pointed.key) {
             return true;
         }
         let shift = height(&next[..to]) - height(&before[..from]);
@@ -331,6 +336,40 @@ impl<K: Clone + PartialEq> Live<K> {
             })
             .collect()
     }
+}
+
+/// The items of `kept` that aren't leaving.
+fn settled<K: Clone>(kept: &[Kept<K>]) -> Vec<(K, Item)> {
+    kept.iter()
+        .filter(|kept| !matches!(kept.stage, Stage::Leaving(_)))
+        .map(|kept| (kept.key.clone(), kept.item.clone()))
+        .collect()
+}
+
+/// Where `key` is in `list`.
+fn place<K: PartialEq>(list: &[(K, Item)], key: &K) -> Option<usize> {
+    list.iter().position(|(each, _)| each == key)
+}
+
+/// Whether `key` changes place among the items `before` and `next` both have.
+fn reordered<K: PartialEq>(before: &[(K, Item)], next: &[(K, Item)], key: &K) -> bool {
+    let among = |list: &[(K, Item)], other: &[(K, Item)]| {
+        list.iter()
+            .filter(|(each, _)| place(other, each).is_some())
+            .position(|(each, _)| each == key)
+    };
+    among(before, next) != among(next, before)
+}
+
+/// Whether bringing `before` to `next` is what a press on `key` did: the row leaves, or goes to
+/// another place or under another label.
+fn answers<K: PartialEq>(before: &[(K, Item)], next: &[(K, Item)], key: &K) -> bool {
+    let (Some(from), Some(to)) = (place(before, key), place(next, key)) else {
+        return place(before, key).is_some();
+    };
+    let label = |above: &[(K, Item)]| above.iter().rposition(|(_, item)| matches!(item, Item::Label(_)));
+    let section = label(&before[..from]).map(|at| &before[at].0);
+    reordered(before, next, key) || section != label(&next[..to]).map(|at| &next[at].0)
 }
 
 /// How tall `items`' rooms are, settled.

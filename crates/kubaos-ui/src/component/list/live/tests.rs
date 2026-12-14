@@ -149,6 +149,74 @@ fn the_row_under_the_pointer_leaving_waits() {
     assert!(live.waits());
 }
 
+/// `key` under the pointer, in a list with no room to scroll.
+fn under<'k>(key: &'k &'static str) -> Pointed<'k, &'static str> {
+    Pointed {
+        key,
+        top: 0.0,
+        shown: 320.0,
+    }
+}
+
+#[test]
+fn a_pressed_row_that_goes_to_the_top_moves_at_once_under_the_pointer() {
+    let (motion, now) = (Motion::default(), Instant::now());
+    let mut live = Live::new(rows(&["a", "b", "c"]));
+    live.press("c");
+
+    live.update(rows(&["c", "a", "b"]), Some(under(&"c")), motion, now);
+
+    assert!(!live.waits());
+    assert_eq!(keys(&live), ["c", "a", "b"]);
+}
+
+#[test]
+fn a_row_its_press_forgot_leaves_at_once_whichever_row_the_pointer_is_on() {
+    let (motion, now) = (Motion::default(), Instant::now());
+    let mut live = Live::new(rows(&["a", "b", "c"]));
+    live.press("a");
+
+    live.update(rows(&["b", "c"]), Some(under(&"c")), motion, now);
+
+    assert!(!live.waits());
+}
+
+#[test]
+fn a_pressed_row_that_comes_under_another_label_moves_at_once() {
+    let (motion, now) = (Motion::default(), Instant::now());
+    let label = |words: &'static str| (words, Item::Label(words.to_owned()));
+    let two = |key: &'static str| (key, Item::TwoLine);
+    let mut live = Live::new([label("known"), two("a"), label("new"), two("b")]);
+    live.press("b");
+
+    live.update([label("known"), two("a"), two("b")], Some(under(&"b")), motion, now);
+
+    assert!(!live.waits());
+}
+
+#[test]
+fn a_change_from_elsewhere_still_waits_after_a_press() {
+    let (motion, now) = (Motion::default(), Instant::now());
+    let mut live = Live::new(rows(&["a", "b"]));
+    live.press("b");
+
+    live.update(rows(&["a", "new", "b"]), Some(under(&"b")), motion, now);
+
+    assert!(live.waits());
+}
+
+#[test]
+fn a_press_answered_once_holds_the_next_change_again() {
+    let (motion, now) = (Motion::default(), Instant::now());
+    let mut live = Live::new(rows(&["a", "b", "c"]));
+    live.press("c");
+    live.update(rows(&["c", "a", "b"]), Some(under(&"c")), motion, now);
+
+    live.update(rows(&["a", "c", "b"]), Some(under(&"c")), motion, now);
+
+    assert!(live.waits());
+}
+
 #[test]
 fn the_keyboard_goes_to_the_nearest_row_after_one_that_leaves() {
     let (motion, now) = (Motion::default(), Instant::now());

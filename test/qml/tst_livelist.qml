@@ -15,6 +15,9 @@ TestCase {
     // design-allow(size): a test's fixture, not a design value.
     height: 400
 
+    // What a row's press does at once, if anything.
+    property var taken: key => undefined
+
     function rows(keys) {
         return keys.map(key => ({
                     key: key,
@@ -44,10 +47,17 @@ TestCase {
             required property string kind
             // design-allow(size): a test's fixture, not a design value.
             rowHeight: 40
+
+            MouseArea {
+                anchors.fill: parent
+                onClicked: suite.taken(parent.key)
+            }
         }
     }
 
     function init() {
+        suite.taken = key => undefined;
+        list.pressedKey = undefined;
         suite.away();
         list.anchors.bottomMargin = 0;
         list.currentIndex = 0;
@@ -106,6 +116,46 @@ TestCase {
 
         tryVerify(() => delegateFor("new") !== null, 1000, "it shows once the pointer leaves");
         verify(!list.waiting);
+    }
+
+    function test_a_pressed_row_that_goes_to_the_top_moves_at_once_under_the_pointer() {
+        suite.taken = key => list.rows = suite.rows([key, "a", "b"]);
+        suite.point("c");
+
+        mouseClick(delegateFor("c"));
+
+        verify(!list.waiting);
+        tryVerify(() => shownAt("c") < 40, 1000, "the row went to the top");
+    }
+
+    function test_a_pressed_row_goes_to_the_top_though_the_answer_comes_later() {
+        suite.point("c");
+        mouseClick(delegateFor("c"));
+        suite.point("a");
+
+        list.rows = suite.rows(["c", "a", "b"]);
+
+        verify(!list.waiting);
+    }
+
+    function test_a_row_forgotten_with_delete_leaves_at_once() {
+        suite.point("c");
+        list.forceActiveFocus();
+        list.currentIndex = 0;
+        keyClick(Qt.Key_Delete);
+
+        list.rows = suite.rows(["b", "c"]);
+
+        verify(!list.waiting);
+    }
+
+    function test_a_change_from_elsewhere_still_waits_after_a_press() {
+        suite.point("b");
+        mouseClick(delegateFor("b"));
+
+        list.rows = suite.rows(["a", "new", "b", "c"]);
+
+        verify(list.waiting);
     }
 
     function test_an_update_shows_while_only_the_keyboard_is_on_a_row() {
