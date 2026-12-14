@@ -28,6 +28,10 @@ Item {
     // its own, whichever it says, as `kubaos-ui`'s `text::widest` is. Centre the words in it with
     // `horizontalAlignment`.
     property var alternatives: []
+    // Words whose ink its one line is centred for, as the eye reads it centred, rather than by the
+    // font's height: its own, or a reading's widest figures, so it stands on one baseline whatever
+    // it reads. `baselineOffset` says where that is. Null for iced's own place.
+    property var centredFor: null
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     // Whether the text is shaped and kerned: iced shapes anything but plain ASCII.
@@ -66,6 +70,7 @@ Item {
 
     implicitWidth: K.Look.snapUp(root.naturalWidth, root.dpr)
     implicitHeight: root.naturalHeight
+    baselineOffset: root.centredFor !== null ? K.Ink.baseline(root.style, root.centredFor, root.dpr) : 0
 
     function advance(words: string): real {
         return K.Advances.of(root.style, root.shaped, words);
@@ -181,7 +186,7 @@ Item {
         // An ellipsis is shaped, and the words before it with it.
         readonly property bool shaped: root.shaped || root.short !== ""
 
-        y: K.Advances.drop(root.style, root.dpr)
+        y: K.Advances.drop(root.style, root.dpr, root.centredFor !== null ? root.baselineOffset : NaN)
         width: root.width
         height: root.height
         text: root.lit ? root.markup : root.short !== "" ? root.short : root.lines.map(line => line.text).join("\n")

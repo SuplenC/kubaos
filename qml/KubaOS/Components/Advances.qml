@@ -52,16 +52,22 @@ QtObject {
     }
 
     // How far down from where Qt draws a line of `style` its glyphs go to sit as iced's do, in whole
-    // device pixels at `dpr`: the font's height centred in the style's line.
+    // device pixels at `dpr`: the font's height centred in the style's line. Or, given a baseline
+    // `to`, so far down the line, to stand on that.
     // HAZARD: Qt rounds that height up to a whole pixel before it centres it, so its baseline is up
     // to half a pixel high, and a style 24 tall in its line of 32 draws a pixel up.
-    function drop(style: QtObject, dpr: real): real {
+    function drop(style: QtObject, dpr: real, to = NaN): real {
         const metrics = advances.metricsFor(advances.fontKey(style, style.tabular, false), style, style.tabular, false);
         const ascent = metrics.ascent / advances.precision;
         const height = ascent + metrics.descent / advances.precision;
         const baseline = (style.line - height) / 2 + ascent;
         const drawn = baseline - (Math.ceil(height) - height) / 2;
-        return (Math.round(baseline * dpr) - Math.round(drawn * dpr)) / dpr;
+        return (Math.round((isNaN(to) ? baseline : to) * dpr) - Math.round(drawn * dpr)) / dpr;
+    }
+
+    // How tall `style`'s capitals stand above the baseline, in logical pixels.
+    function capHeight(style: QtObject): real {
+        return -advances.metricsFor(advances.fontKey(style, false, false), style, false, false).tightBoundingRect("H").y / advances.precision;
     }
 
     function fontKey(style: QtObject, shaped: bool, slanted: bool): string {
