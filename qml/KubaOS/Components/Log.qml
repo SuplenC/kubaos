@@ -147,7 +147,20 @@ Item {
         });
     }
 
-    // The place in the lines under `x` and `y` in the well. Mono, so every character is as wide.
+    // How far along its line `words`, the start of one of `line`'s, reach. Measured rather than
+    // counted: a glyph mono lacks comes from another font, as wide as it is there.
+    function along(line: K.Text, words: string): real {
+        return K.Advances.of(root.style, line.shaped, words);
+    }
+
+    // How many of `words`, one of `line`'s lines, are before `x`: up to the gap nearest it.
+    function nearest(line: K.Text, words: string, x: real): int {
+        const start = line.longest(words, x, kept => root.along(line, kept));
+        const next = start + (Array.from(words.slice(start.length))[0] ?? "");
+        return x - root.along(line, start) < root.along(line, next) - x ? start.length : next.length;
+    }
+
+    // The place in the lines under `x` and `y` in the well.
     function hit(x: real, y: real): var {
         const left = x + scroller.contentX;
         const top = y + scroller.contentY;
@@ -161,10 +174,9 @@ Item {
                 break;
             const down = Math.max(0, Math.min(line.lines.length - 1, Math.floor((top - line.y) / root.style.line)));
             const run = line.lines[down];
-            const across = run.width > 0 ? Math.round((left - line.x) / run.width * run.text.length) : 0;
             place = {
                 line: index,
-                at: root.starts(line)[down] + Math.max(0, Math.min(run.text.length, across))
+                at: root.starts(line)[down] + root.nearest(line, run.text, left - line.x)
             };
         }
         return place;
@@ -187,13 +199,13 @@ Item {
         const starts = root.starts(line);
         return line.lines.map((run, down) => {
             const length = run.text.length;
-            const each = length > 0 ? run.width / length : 0;
             const from = Math.max(0, Math.min(length, cut[0] - starts[down]));
             const to = Math.max(0, Math.min(length, cut[1] - starts[down]));
+            const left = root.along(line, run.text.slice(0, from));
             return {
-                x: from * each,
+                x: left,
                 y: down * root.style.line,
-                width: (to - from) * each
+                width: root.along(line, run.text.slice(0, to)) - left
             };
         }).filter(box => box.width > 0);
     }
