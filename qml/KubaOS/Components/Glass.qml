@@ -77,16 +77,26 @@ Item {
         opacity: 0
         live: true
         sourceItem: root.behind
-        // `mapToItem` tells a binding nothing of what moves the glass, so the place of every item it
-        // lies in is read too: a dialog's glass fills the dialog, which is centred and rises. What
-        // holds both the glass and what is behind it moves them together.
-        sourceRect: {
-            if (!root.behind)
-                return Qt.rect(0, 0, 0, 0);
-            void [root.behind.x, root.behind.y];
-            for (let at = root; at && at !== root.behind.parent; at = at.parent)
-                void [at.x, at.y];
-            return root.mapToItem(root.behind, 0, 0, root.width, root.height);
+    }
+
+    // Where the glass is over `behind`. What moves it is often a part it sits in, whose place is no
+    // binding here, so it is read again round each frame: before it, so the glass never trails what
+    // it lies in, and after it, for a layout the frame itself settled.
+    function readPlace(): void {
+        const at = root.mapToItem(root.behind, 0, 0, root.width, root.height);
+        if (at !== seen.sourceRect)
+            seen.sourceRect = at;
+    }
+
+    Connections {
+        target: root.behind && root.visible ? root.Window.window : null
+
+        function onAfterAnimating(): void {
+            root.readPlace();
+        }
+
+        function onFrameSwapped(): void {
+            root.readPlace();
         }
     }
 
@@ -117,6 +127,8 @@ Item {
         autoPaddingEnabled: false
         maskEnabled: true
         maskSource: shape
+        maskThresholdMin: 0.5
+        maskSpreadAtMin: 1
     }
 
     // What lies over `behind` between it and the glass, a dialog's scrim, which the glass sees
