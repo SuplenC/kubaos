@@ -136,12 +136,15 @@ writeShellApplication {
         QT_PLUGIN_PATH=${plugins} NIXPKGS_QT6_QML_IMPORT_PATH=${imports} "$@"
     )
 
-    # offscreen SCALE CMD...: runs CMD on Qt's offscreen platform, without the desktop's own Qt
-    # settings (a platform theme, a style, its scaling, its QML imports), which would change what
-    # is laid out.
-    offscreen() (
+    # frame SCALE LOG CMD...: lays a page out with CMD on Qt's offscreen platform, its output in LOG,
+    # without the desktop's own Qt settings (a platform theme, a style, its scaling, its QML
+    # imports), which would change what is laid out. It ends CMD once the frame is reported: Qt
+    # takes minutes to take a page this long down, and nothing it says then is read. The frame is
+    # one line, whole once the log ends in a new line.
+    frame() (
       scale=$1
-      shift
+      log=$2
+      shift 2
       export QT_QPA_PLATFORM=offscreen
       export QT_PLUGIN_PATH=${plugins}
       export NIXPKGS_QT6_QML_IMPORT_PATH=${imports}
@@ -152,7 +155,17 @@ writeShellApplication {
       unset WAYLAND_DISPLAY DISPLAY QML_IMPORT_PATH QML2_IMPORT_PATH QT_QPA_PLATFORMTHEME \
         QT_STYLE_OVERRIDE QT_QUICK_CONTROLS_STYLE QT_AUTO_SCREEN_SCALE_FACTOR QT_SCREEN_SCALE_FACTORS \
         QT_ENABLE_HIGHDPI_SCALING QT_FONT_DPI
-      QT_SCALE_FACTOR=$scale "$@"
+      : >"$log"
+      QT_SCALE_FACTOR=$scale "$@" >>"$log" 2>&1 &
+      render=$!
+      trap 'kill "$render" 2>/dev/null || true' EXIT
+      trap 'exit 130' INT TERM
+      while kill -0 "$render" 2>/dev/null; do
+        if grep -q 'frame {' "$log" && [[ -z $(tail -c 1 "$log") ]]; then
+          break
+        fi
+        sleep 0.5
+      done
     )
 
     # Runs `env` in a render's place with the desktop's session variables set, and holds what it
@@ -211,8 +224,8 @@ writeShellApplication {
           while (($(jobs -rp | wc -l) >= beside)); do
             wait -n || true
           done
-          offscreen "$scale" ${qt6.qtdeclarative}/bin/qml ${specimen}/qml/specimen/main.qml -- 1280 "$mode" \
-            "''${alone[@]}" >"$work/$name.log" 2>&1 &
+          frame "$scale" "$work/$name.log" ${qt6.qtdeclarative}/bin/qml ${specimen}/qml/specimen/main.qml \
+            -- 1280 "$mode" "''${alone[@]}" &
         else
           isolated "$scale" timeout 300 ${qt6.qtdeclarative}/bin/qml ${specimen}/qml/specimen/main.qml -- 1280 "$mode" \
             "$work/$name" "$band" "$margin" >"$work/$name.log" 2>&1 &
