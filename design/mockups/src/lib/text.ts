@@ -65,13 +65,22 @@ export function shaped(words: string): boolean {
   return /[^\x00-\x7f]/.test(words);
 }
 
+/**
+ * `words` in the runs iced shapes one at a time, kerning inside each alone: shaped, a run ends
+ * after a slash before a letter, where iced lets a line end.
+ */
+function runs(words: string, shape: boolean): string[] {
+  return shape ? words.split(/(?<=\/)(?=[A-Za-z\u00c0-\u024f])/) : [words];
+}
+
 /** The width `words` need in `style`, in logical pixels. */
 export function advance(style: TypeStyle, words: string): number {
   const key = `${style}|${words}`;
   const known = widths.get(key);
   if (known !== undefined) return known;
   const shape = shaped(words);
-  const width = (tabular(style) ? laidOut(style, words, shape) : measured(style, words, shape)) / font(style).times;
+  const measure = tabular(style) ? laidOut : measured;
+  const width = runs(words, shape).reduce((sum, run) => sum + measure(style, run, shape), 0) / font(style).times;
   widths.set(key, width);
   return width;
 }
@@ -137,11 +146,14 @@ export function figureAdvance(style: TypeStyle): number {
 
 const widest = new Map<string, number>();
 
+/** The step the browser rounds a laid out width up to, in CSS pixels: it holds no ink. */
+export const LAYOUT_UNIT = 1 / 64;
+
 /**
  * The widest of `glyphs` in `style`, in logical pixels: a slot that holds any of them (a kanji
  * numeral's, `RollingNumber`). Each is taken at the widest of its advance and its width as the
- * page lays it out, measured large and at its own size: a glyph from a fallback font comes out a
- * hair apart between them, the page rounding its width up to its layout unit at its own size.
+ * page lays it out, measured large and at its own size, less the layout unit the page rounds its
+ * width up to: a glyph from a fallback font comes out a hair apart between them.
  */
 export function widestGlyph(style: TypeStyle, glyphs: string): number {
   const key = `${style} ${glyphs}`;
@@ -159,7 +171,7 @@ export function widestGlyph(style: TypeStyle, glyphs: string): number {
   let most = 0;
   for (const glyph of glyphs) {
     for (const meter of meters) meter.textContent = glyph;
-    most = Math.max(most, meters[0]!.getBoundingClientRect().width / times, meters[1]!.getBoundingClientRect().width, advance(style, glyph));
+    most = Math.max(most, meters[0]!.getBoundingClientRect().width / times, meters[1]!.getBoundingClientRect().width - LAYOUT_UNIT, advance(style, glyph));
   }
   for (const meter of meters) meter.remove();
   widest.set(key, most);
