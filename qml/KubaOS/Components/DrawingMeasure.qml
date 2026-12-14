@@ -42,7 +42,10 @@ Item {
                 return;
             const ctx = canvas.getContext("2d");
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(icon, 0, 0, canvas.width, canvas.height);
+            // HAZARD: a canvas draws in logical pixels and hands them back in device pixels: drawn at
+            // its own size on a scaled screen, only the icon's top left corner would be read.
+            const dpr = canvas.Window.window ? canvas.Window.window.devicePixelRatio : 1;
+            ctx.drawImage(icon, 0, 0, canvas.width / dpr, canvas.height / dpr);
             // HAZARD: a canvas loads the item's picture again itself, which can take another turn
             // of the event loop, and draws nothing until then: read too early, the icon would be
             // kept as one that draws nothing.
