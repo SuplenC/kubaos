@@ -136,7 +136,8 @@ fn a_box_with_no_end_across_takes_a_thumbnails_width() {
 fn drawn(scale: Scale, dimmed: bool) -> (Vec<u8>, u32) {
     let look = Look::new(Mode::Dark, scale);
     let red = image::Handle::from_rgba(4, 4, [255, 0, 0, 255].repeat(16));
-    let picture = widget::container(media(&look, Some(red), Aspect::Wallpaper, Radius::Control).dimmed(dimmed)).width(64.0);
+    let picture =
+        widget::container(media(&look, Some(red), Aspect::Wallpaper, Radius::Control).dimmed(dimmed)).width(64.0);
     let view: Element<'_, ()> = widget::container(picture)
         .padding(iced::Padding::ZERO.left(12.0).top(8.0))
         .into();
