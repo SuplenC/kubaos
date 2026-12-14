@@ -28,6 +28,7 @@ use super::ROW_RADIUS;
 use super::room::Room;
 use super::room::Standing;
 use crate::color;
+use crate::component::Shade;
 use crate::component::banner;
 use crate::component::banner::BannerTone;
 use crate::component::button::ButtonSize;
@@ -37,14 +38,12 @@ use crate::component::button::icon_button;
 use crate::component::check::box_alone;
 use crate::component::chip::ChipKind;
 use crate::component::chip::chip;
-use crate::component::hover_layered;
 use crate::component::icon_tile::TileSize;
 use crate::component::icon_tile::icon_tile;
 use crate::component::icon_tile::initial_tile;
 use crate::component::keycap;
 use crate::component::keycap::KeycapTone;
 use crate::component::keycap::toned_keycap;
-use crate::component::layered;
 use crate::component::menu::light;
 use crate::component::skeleton::Bone;
 use crate::component::skeleton::skeleton;
@@ -539,21 +538,30 @@ impl<'a, M: Clone + 'a> ListRow<'a, M> {
                 snap: true,
                 ..widget::button::Style::default()
             });
-        let face = match shining {
+        let shade = Shade {
+            colour: c.on_surface,
+            enabled: takes || self.preview.is_some(),
+            pin,
+            // Lit, a press is the fill's own.
+            presses: !lit,
+        };
+        let mut view = match shining {
             Some(copy) => {
                 let copy = widget::container(copy)
                     .width(Length::Fill)
                     .height(Length::Fill)
                     .padding(Inset::x(INSET).padding());
-                light::lighting(look, pressable.into(), copy.into(), self.fill(look), lit, pressed)
+                light::lighting(
+                    look,
+                    pressable.into(),
+                    copy.into(),
+                    self.fill(look),
+                    lit,
+                    pressed,
+                    Some(shade),
+                )
             }
             None => pressable.into(),
-        };
-        let takes = takes || self.preview.is_some();
-        let mut view = if lit {
-            hover_layered(face, ROW_RADIUS, c.on_surface, takes, pin)
-        } else {
-            layered(face, ROW_RADIUS, c.on_surface, takes, pin)
         };
         if let Some(forget) = self.forget.take() {
             view = self.forgettable(look, view, forget);

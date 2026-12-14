@@ -548,7 +548,7 @@ impl<'a, M: Clone + 'a> MenuItem<'a, M> {
         };
         let pressed = pin == Some(Pin::Pressed);
         let item = match copy {
-            Some(copy) => light::lighting(look, item, copy, shining.fill, lit, pressed),
+            Some(copy) => light::lighting(look, item, copy, shining.fill, lit, pressed, None),
             None => item,
         };
         let item = if lit && sweep.is_none() {

@@ -35,6 +35,7 @@ use iced::advanced::widget::tree;
 use iced::window;
 
 use crate::color;
+use crate::component::Shade;
 use crate::fade;
 use crate::focus::Light;
 use crate::look::Corner;
@@ -56,7 +57,8 @@ pub(in crate::component) struct Fill {
 
 /// `item`, an item at rest, with `copy` (its content in its lit ink, on `fill`) over it while
 /// `lit`. Only `item` takes input and reports its boxes; its lit face is paint. `pressed` shows it
-/// pressed whatever the pointer does.
+/// pressed whatever the pointer does. `shade` is its state layer, under its content and over
+/// `fill`, for an item that has none laid over it.
 pub(in crate::component) fn lighting<'a, M: 'a>(
     look: &Look,
     item: Element<'a, M>,
@@ -64,6 +66,7 @@ pub(in crate::component) fn lighting<'a, M: 'a>(
     fill: Fill,
     lit: bool,
     pressed: bool,
+    shade: Option<Shade>,
 ) -> Element<'a, M> {
     Element::new(Lighting {
         item,
@@ -71,6 +74,7 @@ pub(in crate::component) fn lighting<'a, M: 'a>(
         fill,
         lit,
         pressed,
+        shade,
         motion: look.motion,
     })
 }
@@ -81,12 +85,15 @@ struct Lighting<'a, M> {
     fill: Fill,
     lit: bool,
     pressed: bool,
+    shade: Option<Shade>,
     motion: Motion,
 }
 
 struct State {
     light: Light,
     press: Tween,
+    /// How much of the state layer shows.
+    shaded: Tween,
     /// The pointer went down on the item and hasn't come up.
     down: bool,
     over: bool,
@@ -95,6 +102,10 @@ struct State {
 impl<M> Lighting<'_, M> {
     fn pressing(&self, state: &State) -> f32 {
         f32::from(u8::from(self.pressed || state.down && state.over))
+    }
+
+    fn shading(&self, over: bool, down: bool) -> f32 {
+        self.shade.map_or(0.0, |shade| shade.opacity(over, down))
     }
 }
 
@@ -108,6 +119,7 @@ impl<M> Widget<M, Theme, Renderer> for Lighting<'_, M> {
         tree::State::new(State {
             light: Light::new(self.lit, Instant::now()),
             press: Tween::new(f32::from(u8::from(self.pressed)), Duration::Micro, Easing::Standard),
+            shaded: Tween::new(self.shading(false, false), Duration::Micro, Easing::Standard),
             down: false,
             over: false,
         })
@@ -123,6 +135,8 @@ impl<M> Widget<M, Theme, Renderer> for Lighting<'_, M> {
         let pressing = self.pressing(state);
         state.light.to(self.lit, self.motion, now);
         state.press.to(pressing, now);
+        let shading = self.shading(state.over, state.down);
+        state.shaded.to(shading, now);
         tree.diff_children(&[&self.item, &self.copy].map(Element::as_widget));
     }
 
@@ -173,7 +187,7 @@ impl<M> Widget<M, Theme, Renderer> for Lighting<'_, M> {
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if state.over => state.down = true,
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => state.down = false,
             Event::Window(window::Event::RedrawRequested(at))
-                if state.light.moving(self.motion, *at) || state.press.moving(*at) =>
+                if state.light.moving(self.motion, *at) || state.press.moving(*at) || state.shaded.moving(*at) =>
             {
                 shell.request_redraw();
             }
@@ -182,6 +196,11 @@ impl<M> Widget<M, Theme, Renderer> for Lighting<'_, M> {
         let pressing = self.pressing(state);
         if (pressing - state.press.target()).abs() > f32::EPSILON {
             state.press.to(pressing, Instant::now());
+            shell.request_redraw();
+        }
+        let shading = self.shading(state.over, state.down);
+        if (shading - state.shaded.target()).abs() > f32::EPSILON {
+            state.shaded.to(shading, Instant::now());
             shell.request_redraw();
         }
         if let Some(item) = layout.children().next() {
@@ -233,13 +252,20 @@ impl<M> Widget<M, Theme, Renderer> for Lighting<'_, M> {
         let state = tree.state.downcast_ref::<State>();
         let now = Instant::now();
         let light = state.light.value(self.motion, now);
+        let bounds = layout.bounds();
+        let shaded = state.shaded.value(now);
+        let shade = |renderer: &mut Renderer| {
+            if let Some(shade) = self.shade {
+                shade.draw(renderer, bounds, self.fill.corner, shaded);
+            }
+        };
         // Lit right through, it is drawn alone: the edges of the words under it would show.
         if light < 1.0 {
+            shade(renderer);
             self.item
                 .as_widget()
                 .draw(&tree.children[0], renderer, theme, style, item, cursor, viewport);
         }
-        let bounds = layout.bounds();
         let Some(clip) = bounds.expand(1.0).intersection(viewport) else {
             return;
         };
@@ -253,6 +279,7 @@ impl<M> Widget<M, Theme, Renderer> for Lighting<'_, M> {
                 },
                 Background::Color(color::mix(self.fill.rest, self.fill.pressed, state.press.value(now))),
             );
+            shade(renderer);
             self.copy
                 .as_widget()
                 .draw(&tree.children[1], renderer, theme, style, copy, cursor, viewport);
