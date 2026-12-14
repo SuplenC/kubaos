@@ -90,6 +90,7 @@ QtObject {
         case "pin":
             cue("Touch the fingerprint sensor");
             ask("Please enter the PIN: ");
+            driver.agent.respond();
             cue("Touch the key to confirm the PIN");
             break;
         }
