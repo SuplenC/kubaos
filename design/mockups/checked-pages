@@ -50,6 +50,7 @@ page
 panel-page
 picture-choice
 pill
+polkit
 popover
 popup-stack
 progress-bar

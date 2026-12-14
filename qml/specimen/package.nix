@@ -227,7 +227,7 @@ writeShellApplication {
           frame "$scale" "$work/$name.log" ${qt6.qtdeclarative}/bin/qml ${specimen}/qml/specimen/main.qml \
             -- 1280 "$mode" "''${alone[@]}" &
         else
-          isolated "$scale" timeout 300 ${qt6.qtdeclarative}/bin/qml ${specimen}/qml/specimen/main.qml -- 1280 "$mode" \
+          isolated "$scale" timeout 600 ${qt6.qtdeclarative}/bin/qml ${specimen}/qml/specimen/main.qml -- 1280 "$mode" \
             "$work/$name" "$band" "$margin" >"$work/$name.log" 2>&1 &
         fi
       done
@@ -271,7 +271,7 @@ writeShellApplication {
       for ((i = 0; i < count; i++)); do
         parts+=("(" "$work/$name-$i.png" -crop "$cut" +repage ")")
       done
-      ${lib.getExe' imagemagick "magick"} -limit height 200KP "''${parts[@]}" -append -crop "$px+0+0" \
+      ${lib.getExe' imagemagick "magick"} -limit height 400KP "''${parts[@]}" -append -crop "$px+0+0" \
         +repage -alpha off -define png:exclude-chunks=date,time "$dir/$name.png"
       echo "$dir/$name.png"
     done

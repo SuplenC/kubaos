@@ -76,7 +76,7 @@ fn marked(name: &str) -> Caller {
 }
 
 /// Rights asked for by no app polkit names: KubaOS, under the shield.
-fn polkit() -> Caller {
+pub(super) fn polkit() -> Caller {
     caller("KubaOS").glyph(Icon::AdminPanelSettings)
 }
 
@@ -271,6 +271,6 @@ fn called<'a>(asks: Caller) -> Dialog<'a, Message> {
 }
 
 /// `lead` with Cancel before it.
-fn cancel_or(lead: Button<'_, Message>) -> ButtonBar<'_, Message> {
+pub(super) fn cancel_or(lead: Button<'_, Message>) -> ButtonBar<'_, Message> {
     button_bar(lead).antagonist(sample("Cancel"))
 }
