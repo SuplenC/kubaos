@@ -133,10 +133,10 @@ fn a_box_with_no_end_across_takes_a_thumbnails_width() {
 
 /// `media`'s picture, a 4 by 4 red one, drawn by the software renderer in a box 64 wide at
 /// (12, 8) on a black window 100 by 60, as RGBA rows and their width in device pixels.
-fn drawn(scale: Scale) -> (Vec<u8>, u32) {
+fn drawn(scale: Scale, dimmed: bool) -> (Vec<u8>, u32) {
     let look = Look::new(Mode::Dark, scale);
     let red = image::Handle::from_rgba(4, 4, [255, 0, 0, 255].repeat(16));
-    let picture = widget::container(media(&look, Some(red), Aspect::Wallpaper, Radius::Control)).width(64.0);
+    let picture = widget::container(media(&look, Some(red), Aspect::Wallpaper, Radius::Control).dimmed(dimmed)).width(64.0);
     let view: Element<'_, ()> = widget::container(picture)
         .padding(iced::Padding::ZERO.left(12.0).top(8.0))
         .into();
@@ -168,7 +168,7 @@ fn drawn(scale: Scale) -> (Vec<u8>, u32) {
 #[test]
 fn the_picture_is_drawn_inside_its_box_with_rounded_corners() {
     for scale in Scale::SUPPORTED {
-        let (rgba, width) = drawn(scale);
+        let (rgba, width) = drawn(scale, false);
         // Whether the device pixel at a logical point is mostly red.
         let red = |x: f32, y: f32| {
             let (px, py) = ((x * scale.factor()) as usize, (y * scale.factor()) as usize);
@@ -196,6 +196,23 @@ fn the_picture_is_drawn_inside_its_box_with_rounded_corners() {
         assert!(
             !red(12.5, 8.5) && !red(75.5, 47.5),
             "{scale:?}: the corners are rounded"
+        );
+    }
+}
+
+#[test]
+fn a_dimmed_pictures_rounded_corners_are_no_brighter_than_its_middle() {
+    for scale in Scale::SUPPORTED {
+        let (rgba, width) = drawn(scale, true);
+        let middle = ((28.0 * scale.factor()) as usize * width as usize + (44.0 * scale.factor()) as usize) * 4;
+
+        let brightest = rgba.chunks_exact(4).map(|pixel| pixel[0]).max().expect("pixels");
+
+        assert!(rgba[middle] > 60, "{scale:?}: the picture is drawn");
+        assert!(
+            brightest <= rgba[middle] + 1,
+            "{scale:?}: {brightest} beside {}",
+            rgba[middle]
         );
     }
 }

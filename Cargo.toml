@@ -140,8 +140,9 @@ unwrap_used = "warn"
 # 16 px picture drawn 256 wide lands up to 16 px off) and ignores its clip and border radius, so
 # a `Media` picture overflowed its box with square corners. It also draws a quad's shadow under the
 # quad itself, where the wgpu renderer leaves it out, so a translucent glass would show its own shadow
-# through it. And it draws a turned symbol, which 0.14.1 rasterises at a negative size and leaves out
-# (a disclosing button's open chevron). The changes are marked `KubaOS:` in
+# through it. It loses a dimmed picture's opacity on its rounded corners. And it draws a turned
+# symbol, which 0.14.1 rasterises at a negative size and leaves out (a disclosing button's open
+# chevron). The changes are marked `KubaOS:` in
 # `vendor/iced_tiny_skia/src/engine.rs`, `raster.rs` and `vector.rs`.
 #
 # Both renderers draw a run of layers apart and lay it down faded: a group of widgets at one opacity,
