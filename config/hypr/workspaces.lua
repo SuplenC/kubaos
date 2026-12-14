@@ -1214,7 +1214,6 @@ end
 
 dot.workspaces = M
 
--- No wider gaps for a lone window: corners are concentric with the shell's
--- frame only at gaps_out 8 (looks.lua), so one window keeps the same 8 px.
+-- No wider gaps for a lone window: it keeps `size.gap` (looks.lua) as any other does.
 
 return M

@@ -8,6 +8,8 @@
 -- code:20/21 = the two keys right of "0", code:49 = the key left of "1"),
 -- so the binds sit on the same physical keys whatever the layout.
 
+local tokens = require("tokens")
+
 local function bind(keys, description, action, flags)
   local opts = { description = description }
   for k, v in pairs(flags or {}) do
@@ -229,7 +231,7 @@ bind("SUPER + CTRL + code:21", "Add 1 to the counter used last", "kubaos-counter
 local gaps_on = true
 bind("SUPER + SHIFT + BackSpace", "Toggle gaps", function()
   gaps_on = not gaps_on
-  hl.config({ general = { gaps_in = gaps_on and 4 or 0, gaps_out = gaps_on and 8 or 0 } })
+  hl.config({ general = { gaps_in = gaps_on and tokens.size.gap // 2 or 0, gaps_out = gaps_on and tokens.size.gap or 0 } })
 end)
 
 bind("SUPER + CTRL + Z", "Zoom in", function()
