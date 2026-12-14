@@ -26,7 +26,7 @@ import { iconButton } from "./icon-button.ts";
 import { equalShares, filling, row } from "./layout.ts";
 import { probe, variant } from "./probe.ts";
 import { durationMs, raw } from "./tokens.ts";
-import { text } from "./text.ts";
+import { centreFor, text } from "./text.ts";
 import { settings } from "../site/settings.ts";
 
 /** A date, its month 1 to 12. */
@@ -121,9 +121,16 @@ function duration(name: string): number {
   return durationMs(name) / settings().speed;
 }
 
-/** `words` in `style`, centred in its box on whole device pixels, the odd one after it. */
-function centred(words: string, style: Parameters<typeof text>[1], color: string): HTMLElement {
+/** What the calendar's numbers are centred for, whichever they are, so they share one baseline. */
+const FIGURES = "0123456789";
+
+/**
+ * `words` in `style`, centred in its box on whole device pixels, the odd one after it; down it, for
+ * the ink of `row`, every word of its row, so the row stands on one baseline.
+ */
+function centred(words: string, style: Parameters<typeof text>[1], color: string, row = words): HTMLElement {
   const shown = text(words, style, color);
+  centreFor(shown, style, row);
   shown.classList.add("k-cal-centred");
   return shown;
 }
@@ -163,7 +170,9 @@ export function dayCell(look: DayLook, pinned?: Pinned, hinted = true): HTMLElem
   pin(cell, pinned);
   const disc = document.createElement("span");
   disc.className = "k-cal-disc";
-  const number = centred(String(look.day.day), look.today ? "body_strong" : "body", "on_surface");
+  const number = centred(String(look.day.day), look.today ? "body_strong" : "body", "on_surface", FIGURES);
+  // Today's bolder figures weigh a hair apart, which could round their baseline off the row's.
+  centreFor(number, "body", FIGURES);
   number.style.color = "var(--num)";
   number.classList.add("k-cal-number");
   disc.append(number);
@@ -178,14 +187,17 @@ export function dayCell(look: DayLook, pinned?: Pinned, hinted = true): HTMLElem
   return cell;
 }
 
-/** A month of the year view: `size.control_md` tall at the control radius, the one shown filled. */
-export function monthCell(name: string, current: boolean, pinned?: Pinned): HTMLElement {
+/**
+ * A month of the year view: `size.control_md` tall at the control radius, the one shown filled;
+ * `names` are every month's, which share its baseline.
+ */
+export function monthCell(name: string, current: boolean, pinned?: Pinned, names = name): HTMLElement {
   const cell = document.createElement("span");
   cell.className = "k-cal-month k-control";
   cell.dataset.hot = "";
   cell.toggleAttribute("data-shown", current);
   pin(cell, pinned);
-  const words = centred(name, "body_strong", "on_surface");
+  const words = centred(name, "body_strong", "on_surface", names);
   words.style.color = "var(--num)";
   cell.append(words);
   focusRing(cell, "control", "accent", current).dataset.pressable = "";
@@ -279,13 +291,11 @@ export function calendar(options: CalendarOptions): HTMLElement {
 
   /** The weekdays' names from the first weekday: two letters, as the build has them. */
   function drawNames(): void {
+    const days = Array.from({ length: 7 }, (_, n) => (first + n) % 7);
+    // 2023-01-01 was a Sunday.
+    const named = days.map((day) => [...dayName.format(Date.UTC(2023, 0, 1 + day))].slice(0, 2).join(""));
     const cells = numbered ? [centred("Wk", "caption", "on_surface_variant")] : [];
-    for (let n = 0; n < 7; n++) {
-      const day = (first + n) % 7;
-      // 2023-01-01 was a Sunday.
-      const name = [...dayName.format(Date.UTC(2023, 0, 1 + day))].slice(0, 2).join("");
-      cells.push(centred(name, "label", day === 0 || day === 6 ? "tertiary" : "on_surface_variant"));
-    }
+    days.forEach((day, n) => cells.push(centred(named[n]!, "label", day === 0 || day === 6 ? "tertiary" : "on_surface_variant", named.join(""))));
     names.replaceChildren(...cells.map((each) => box(each, "k-cal-name")));
   }
 
@@ -321,7 +331,7 @@ export function calendar(options: CalendarOptions): HTMLElement {
       week.className = "k-cal-week";
       settled(week, { role: "layout", axis: "x", gap: 0, align: "start" });
       week.setAttribute("role", "row");
-      week.append(...(numbered ? [box(centred(String(number), "caption", "on_surface_variant"), "k-cal-week-number")] : []), ...cells);
+      week.append(...(numbered ? [box(centred(String(number), "caption", "on_surface_variant", FIGURES), "k-cal-week-number")] : []), ...cells);
       week.toggleAttribute("data-this-week", options.weekLine === true && days.some((day) => same(day, options.today)));
       if (options.weekLine) week.addEventListener("pointerenter", () => sayWeek(number));
       return week;
@@ -330,8 +340,9 @@ export function calendar(options: CalendarOptions): HTMLElement {
   }
 
   function drawYear(): void {
-    const months = Array.from({ length: 12 }, (_, index) => {
-      const cell = monthCell(shortMonth.format(Date.UTC(shown.year, index, 1)), index + 1 === shown.month);
+    const named = Array.from({ length: 12 }, (_, index) => shortMonth.format(Date.UTC(shown.year, index, 1)));
+    const months = named.map((name, index) => {
+      const cell = monthCell(name, index + 1 === shown.month, undefined, named.join(""));
       cell.toggleAttribute("data-current", index + 1 === current.month);
       cell.addEventListener("pointermove", () => {
         if (current.month !== index + 1) {
@@ -352,6 +363,8 @@ export function calendar(options: CalendarOptions): HTMLElement {
   function drawTitle(): void {
     const words = yearView ? String(shown.year) : monthTitle.format(Date.UTC(shown.year, shown.month - 1, 1));
     const made = titlePill(words, yearView, title.dataset.pinned as Pinned | undefined);
+    // A press of the pointer leaves the keyboard where it is.
+    made.addEventListener("mousedown", (event) => event.preventDefault());
     made.addEventListener("click", () => (yearView ? leaveYear(current.month) : openYear()));
     title.replaceWith(made);
     title = made;
@@ -415,19 +428,28 @@ export function calendar(options: CalendarOptions): HTMLElement {
     }
   }
 
+  /** Opens the year, the keyboard going to its months where the calendar has it. */
   function openYear(): void {
+    const keyed = holds(title) || holds(grid);
     yearView = true;
     drawYear();
     show();
-    year.focus({ focusVisible: true, preventScroll: true } as FocusOptions);
+    if (keyed) year.focus({ focusVisible: true, preventScroll: true } as FocusOptions);
   }
 
+  /** Whether the keyboard is on `element`. */
+  function holds(element: HTMLElement): boolean {
+    return document.activeElement === element;
+  }
+
+  /** Goes to `month`, the keyboard going to its days where the calendar has it. */
   function leaveYear(month: number): void {
+    const keyed = holds(title) || holds(year);
     yearView = false;
     current = shiftMonth({ ...current, year: shown.year }, month - current.month);
     goTo({ year: shown.year, month });
     show();
-    grid.focus({ focusVisible: true, preventScroll: true } as FocusOptions);
+    if (keyed) grid.focus({ focusVisible: true, preventScroll: true } as FocusOptions);
   }
 
   prev.addEventListener("click", () => (yearView ? yearBy(-1) : goTo(shiftMonth({ ...shown, day: 1 }, -1))));

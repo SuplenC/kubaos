@@ -17,7 +17,7 @@ import { focusRing } from "./focus.ts";
 import { icon } from "./icon.ts";
 import { equalShares } from "./layout.ts";
 import { probe, variant } from "./probe.ts";
-import { text } from "./text.ts";
+import { centreFor, text } from "./text.ts";
 
 /** One day of the row. */
 export interface StripDay {
@@ -39,8 +39,14 @@ export interface DayStripOptions {
   readonly pinned?: { readonly index: number; readonly state: Pinned };
 }
 
-/** One day: its control, its words stacked and centred, and its ring. */
-function dayOf(day: StripDay, picked: boolean, pinned: Pinned | undefined): HTMLElement {
+/** What the days' highs and lows are centred for, whichever they read, so each row of them shares one baseline. */
+const FIGURES = "0°";
+
+/**
+ * One day: its control, its words stacked and centred, and its ring; `names` are every day's, which
+ * share its name's baseline.
+ */
+function dayOf(day: StripDay, names: string, picked: boolean, pinned: Pinned | undefined): HTMLElement {
   const cell = document.createElement("span");
   cell.className = "k-strip-day k-control";
   cell.setAttribute("role", "radio");
@@ -52,10 +58,13 @@ function dayOf(day: StripDay, picked: boolean, pinned: Pinned | undefined): HTML
   // The words' colours are the day's own, so a picked day turns them `on_secondary_container`.
   const name = text(day.name, "label");
   name.style.color = "var(--strip-quiet)";
+  centreFor(name, "label", names);
   const high = text(day.high, "body_strong");
   high.style.color = "var(--strip-ink)";
+  centreFor(high, "body_strong", FIGURES);
   const low = text(day.low, "small");
   low.style.color = "var(--strip-quiet)";
+  centreFor(low, "small", FIGURES);
   const symbol = icon(day.symbol, "var(--type-body-icon)", "var(--strip-ink)");
   words.append(name, symbol, high, low);
   cell.append(words);
@@ -71,7 +80,8 @@ export function dayStrip(options: DayStripOptions): HTMLElement {
   row.setAttribute("role", "radiogroup");
   row.tabIndex = 0;
   row.style.setProperty("--days", String(options.days.length));
-  const cells = options.days.map((day, index) => dayOf(day, index === picked, options.pinned?.index === index ? options.pinned.state : undefined));
+  const names = options.days.map((day) => day.name).join("");
+  const cells = options.days.map((day, index) => dayOf(day, names, index === picked, options.pinned?.index === index ? options.pinned.state : undefined));
   row.append(...cells);
   equalShares(row, cells.length, "s4");
 

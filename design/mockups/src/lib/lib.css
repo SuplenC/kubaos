@@ -4438,6 +4438,13 @@
   background: linear-gradient(var(--layer), var(--layer)), var(--color-primary);
 }
 
+/* Today and the month shown are filled with the accent, so their lit line is its core. */
+.k-cal-day[data-today] .k-ring,
+.k-cal-month[data-shown] > .k-ring {
+  --edge: var(--core-lit);
+  --edge-off: var(--core-unlit);
+}
+
 .k-cal-year:focus-visible .k-cal-month[data-current] {
   --lit: 1;
 }

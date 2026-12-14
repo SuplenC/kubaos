@@ -9,7 +9,8 @@
 }
 
 /* A day: no surface at rest, the state layer under the pointer; picked, a Selected chip's
-   container, lifting toward its pressed fill hovered and pressed. */
+   container, lifting toward its pressed fill hovered and pressed. A pick fades in, and the last
+   one out, on `--picked`. */
 .k-strip-day {
   position: relative;
   display: flex;
@@ -17,15 +18,28 @@
   padding-block: var(--space-s8);
   border-radius: var(--radius-control);
   cursor: pointer;
-  --strip-ink: var(--color-on_surface);
-  --strip-quiet: var(--color-on_surface_variant);
-  background: var(--layer);
+  --share: calc(var(--picked) * 100%);
+  --strip-ink: color-mix(in srgb, var(--color-on_surface), var(--color-on_secondary_container) var(--share));
+  --strip-quiet: color-mix(in srgb, var(--color-on_surface_variant), var(--color-on_secondary_container) var(--share));
+  --container: color-mix(in srgb, var(--color-secondary_container), var(--color-secondary_container_pressed) calc(var(--rise) * 100%));
+  background: color-mix(in srgb, var(--layer), var(--container) var(--share));
+}
+
+.k-day-strip > .k-strip-day {
+  transition:
+    --lit var(--motion-short) var(--easing-standard),
+    --hover var(--motion-short) var(--easing-standard),
+    --press var(--motion-micro) var(--easing-standard),
+    --picked var(--motion-short) var(--easing-standard);
+}
+
+.k-day-strip > .k-strip-day[data-pinned],
+[data-sequence] .k-day-strip > .k-strip-day {
+  transition: none;
 }
 
 .k-strip-day[data-picked] {
-  --strip-ink: var(--color-on_secondary_container);
-  --strip-quiet: var(--color-on_secondary_container);
-  background: color-mix(in srgb, var(--color-secondary_container), var(--color-secondary_container_pressed) calc(var(--rise) * 100%));
+  --picked: 1;
 }
 
 .k-strip-words {
