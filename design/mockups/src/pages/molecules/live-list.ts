@@ -35,18 +35,29 @@ const FOUND: readonly LiveRowSpec[] = [
 /** Networks a later scan may find. */
 const NEARBY = ["DIRECT-7Q-Printer", "Kawa i Herbata", "Mieszkanie 3", "eduroam", "Orange_Swiatlowod_4F2A"];
 
+/** A network's signal, from 0 to 4 bars. */
+function bars(each: LiveRowSpec): number {
+  return each.icon === "wifi" ? 4 : Number(each.icon?.match(/\d/)?.[0] ?? 0);
+}
+
 /** The connected network first, then by signal, strongest first. */
 function sorted(rows: readonly LiveRowSpec[]): LiveRowSpec[] {
-  const bars = (each: LiveRowSpec) => (each.icon === "wifi" ? 4 : Number(each.icon?.match(/\d/)?.[0] ?? 0));
   return [...rows].sort((a, b) => Number(b.checked) - Number(a.checked) || bars(b) - bars(a));
 }
 
-/** The Wi-Fi tab's list, with buttons that play what a scan finds. */
+/** The networks saved, which a quiet × forgets. */
+const SAVED = ["Kissa", "Pierogarnia", "Neko Guest"];
+
+/**
+ * The Wi-Fi tab's list, with buttons that play what a scan finds. A press on a network connects to
+ * it, which takes it to the top, and a saved one's × forgets it, which takes it away.
+ */
 function scanning(): HTMLElement {
   let rows = [...FOUND];
   let spare = [...NEARBY];
   let turn = 0;
-  const live = liveList(rows, { height: FIVE });
+  const shown = () => rows.map((each) => (SAVED.includes(each.title) && !each.checked ? { ...each, forget: () => forget(each.key) } : each));
+  const live = liveList(shown(), { height: FIVE, onPress: connect });
   const status = text("", "small", "on_surface_variant");
   const say = (words: string) => {
     status.textContent = words;
@@ -54,8 +65,14 @@ function scanning(): HTMLElement {
   live.onWaiting = (waiting) => say(waiting ? "An update waits until the pointer leaves." : "");
   const set = (next: LiveRowSpec[]) => {
     rows = next;
-    live.update(rows);
+    live.update(shown());
   };
+  function connect(key: string): void {
+    set(sorted(rows.map((each) => network(each.title, bars(each), each.subtitleIcon !== undefined, each.key === key))));
+  }
+  function forget(key: string): void {
+    set(rows.filter((each) => each.key !== key));
+  }
   const arrive = () => {
     const name = spare.shift();
     if (!name) return;
@@ -148,7 +165,7 @@ function swapped(): HTMLElement {
 
 const MOVES: Move = {
   name: "Rows change places",
-  what: "Each row that moved glides there over `medium` on `standard_decel`; the rest stay.",
+  what: "Each row that moved glides there over `medium` on `standard_decel`. Your own press's change shows at once, even under the pointer.",
   tracks: [
     { part: "the row going down", on: "two rows", target: ".k-live-row:nth-child(3)", property: "--glide", from: 1, to: 0, duration: "medium", curve: "standard_decel" },
     { part: "the row going up", on: "two rows", target: ".k-live-row:nth-child(2)", property: "--glide", from: 1, to: 0, duration: "medium", curve: "standard_decel" },
@@ -217,7 +234,7 @@ export default page({
   code: { rust: "list::live::live_list", qml: "LiveList, LiveRow" },
   stage: {
     live: scanning,
-    hint: "press a button; rest on a row and it stays",
+    hint: "rest on a row: a scan holds it; press one: it connects",
     daylight: true,
   },
   variants: [
