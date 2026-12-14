@@ -319,6 +319,8 @@ enum Said {
     Wrong,
     Unknown,
     Cue(&'static str),
+    /// PAM's cue again after a wrong password, the field still invalid.
+    Again(&'static str),
 }
 
 impl Asking {
@@ -335,7 +337,7 @@ impl Asking {
     };
 
     /// The Polkit page's, in its order.
-    fn all() -> [Asking; 13] {
+    fn all() -> [Asking; 14] {
         let password = Asking::PASSWORD;
         let without = Asking::NO_READER;
         let as_whom =
@@ -360,6 +362,10 @@ impl Asking {
                 ..password
             },
             cue("Touch the fingerprint sensor"),
+            Asking {
+                said: Some(Said::Again("Touch the fingerprint sensor")),
+                ..cue("")
+            },
             Asking {
                 message: as_whom,
                 label: "PIN",
@@ -405,14 +411,14 @@ impl Asking {
         } else {
             typed
         };
-        let typed = if self.said == Some(Said::Wrong) {
+        let typed = if matches!(self.said, Some(Said::Wrong | Said::Again(_))) {
             typed.state(State::Invalid)
         } else {
             typed
         };
         let said = match self.said {
             Some(Said::Wrong) => Some(note(look, "That didn't work. Fat fingers? Try again.", true)),
-            Some(Said::Cue(words)) => Some(note(look, words, false)),
+            Some(Said::Cue(words) | Said::Again(words)) => Some(note(look, words, false)),
             Some(Said::Unknown) | None => None,
         };
         let lead = button("Authenticate");
