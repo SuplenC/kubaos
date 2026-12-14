@@ -5,8 +5,9 @@ import KubaOS.Components as K
 // edge of its own, so it reaches past its box into the room around it, as far as a glow reaches
 // (`focus.far`) and, above and below, up to the part of the panel there (`roomAbove`,
 // `roomBelow`) when that is farther, with its content that far in: the content lines up with what
-// is around it, a resting control at its edge keeps its whole glow, and the panel's own edge cuts
-// what passes it. A room of 0 is an edge, which nothing reaches past.
+// is around it, a resting control at its edge keeps its whole glow, and the window's own edge cuts
+// what passes it. A room of 0 is an edge, which nothing reaches past, and one that ends at a card's
+// foot (`endsCard`) is reached no further than that.
 //
 // Under a panel's header it fades at its top once it is scrolled (`headFade`), over a footer band
 // at its foot while there is more below (`footFade`): a mask, `HeaderFade`'s.
