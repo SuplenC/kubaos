@@ -33,23 +33,23 @@ use iced::advanced::widget::Id;
 use iced::advanced::widget::Operation;
 use iced::advanced::widget::Tree;
 use iced::advanced::widget::tree;
+use iced::widget;
 
-use super::Gap;
+use super::gap;
 use crate::look::Look;
-use crate::snap::snap;
+use crate::snap::centre_x;
+use crate::tokens::Space;
 
-/// `part`, with `after` between it and what follows, gone with its gap where the
+/// `part` in the middle of the width, `after` above what follows, gone with that gap where the
 /// [`super::backdrop`] it is in can't hold it. The parts of one backdrop go in their order.
-pub fn gives_way<'a, M: 'a>(look: &Look, part: impl Into<Element<'a, M>>, after: impl Into<Gap>) -> Element<'a, M> {
+pub fn gives_way<'a, M: 'a>(look: &Look, part: impl Into<Element<'a, M>>, after: Space) -> Element<'a, M> {
     Element::new(GivesWay {
-        part: snap(look.scale, part),
-        after: after.into(),
+        part: widget::column![centre_x(look.scale, part), centre_x(look.scale, gap(after))].into(),
     })
 }
 
 struct GivesWay<'a, M> {
     part: Element<'a, M>,
-    after: Gap,
 }
 
 /// Whether the part is gone, as the backdrop last laid out found it must be.
@@ -146,7 +146,7 @@ impl<M> Widget<M, Theme, Renderer> for GivesWay<'_, M> {
             .as_widget_mut()
             .layout(&mut tree.children[0], renderer, limits);
         let size = part.size();
-        layout::Node::with_children(Size::new(size.width, size.height + self.after.px()), vec![part])
+        layout::Node::with_children(Size::new(size.width, size.height), vec![part])
     }
 
     fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
