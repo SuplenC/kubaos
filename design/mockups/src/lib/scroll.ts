@@ -166,7 +166,7 @@ export function scroll(content: HTMLElement, options: ScrollOptions): { box: HTM
       if (options.down !== undefined) view.scrollTop = Math.round((view.scrollHeight - view.clientHeight) * options.down);
       place();
     });
-  probe(box, { role: "component", name: "Scroll", variant: "", fixed: { width: false, height: false } });
+  probe(box, { role: "component", name: "Scroll", variant: "", fixed: { width: false, height: false, holds: true } });
   return { box, view };
 }
 
