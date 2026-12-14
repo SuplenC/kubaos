@@ -113,11 +113,11 @@ modules/
                         TopEdge (the pointer's way to the bar over a full-screen window)
   bar/                  Bar, Workspaces, ActiveWindow, Clock, Tray, SysmonPill, Bell, CountersPill, Status,
                         RecordingIndicator, IdleIndicator
-  menu/                 Menu: the Command menu on KotodamaSearch, built from KubaOS.Components (its
-                        sizes for the screen, its motion). ResultRow, DetailPane + PaneContent,
-                        ActionPanel, FormView, DetailView, IntroCard, Label (the rows' text
-                        that changes with every key), words.js (glyphs, kinds, shortcuts),
-                        Probe (test-only timing and state lines)
+  menu/                 Menu: the Command menu on KotodamaSearch, the library's ListDetail filled:
+                        its keys, its Results and Views, its motion. ResultRow, ActionPanel (a
+                        K.Popover holding a K.Menu), FormView, DetailView, IntroCard, Label (the
+                        rows' text that changes with every key), words.js (glyphs, kinds,
+                        shortcuts), Probe (test-only timing and state lines)
   controlcenter/        ControlCenter, QuickToggles (K.Tile), CaptureRow, Sliders, Wi-Fi/Bluetooth lists in a K.ScrollingList, Audio lists in a Well,
                         KeyboardList + KeyboardAddView (its search, a KotodamaSearch in the layouts app),
                         ScanPulse (when a radio's tab scans for what is in range)

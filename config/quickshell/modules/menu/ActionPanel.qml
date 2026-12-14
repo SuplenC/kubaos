@@ -1,185 +1,107 @@
 import QtQuick
-import Quickshell.Widgets
 import KubaOS.Components as K
 import "words.js" as Words
 
-// The Action panel, Ctrl+K: the selected row's Actions, the Item's own first, then the Contributed
-// ones under the Extension offering each, with their keys. A popup surface over the list, its
-// entries one-line rows 4 apart and 12 in, so their corners nest in its own. Menu.qml gives it the
-// keys; the pointer picks too.
+// The Action panel, Ctrl+K: the selected row's Actions as a `Menu` on a `Popover`, the Item's own
+// first, then the Contributed ones of each Extension after a separator, with their keys. Menu.qml
+// gives it the keys; the pointer picks too.
 //
-// It is never taller than `maxHeight`, the room Menu.qml gives it: more Actions than that scroll
-// right up to its rounded edge, which cuts them, its hairline drawn over them. The keys keep the
-// entry Enter runs in view, with its Extension's name when it is the first under it; the pointer
-// never scrolls it, so the entry it is on stays under it.
-//
-// Its rows are drawn as `ResultRow` draws one, for the same reason: Ctrl+K opens it at once.
+// It is never taller than `maxHeight`, the room Menu.qml gives it: more Actions than that scroll,
+// a whole number of them in view. The keys keep the Action Enter runs in view; the pointer never
+// scrolls it, so the one it is on stays under it.
 Item {
     id: panel
 
-    // Each `{title, group, shortcut}`, as `KotodamaSearch.actions` gives them.
+    // Each `{title, group, shortcut}`, as `KotodamaSearch.actions` gives them; none closes it.
     property var actions: []
-    // The entry Enter runs.
+    // The Action Enter runs.
     property int current: 0
     // The tallest it grows.
     property real maxHeight: Infinity
-    // How far its entries are scrolled.
-    property alias contentY: view.contentY
-    // The entries with the padding round them, which may be taller than the panel.
-    readonly property real fullHeight: entries.implicitHeight + K.Tokens.space.s12 * 2
-    // The pointer is moving `current`, which then scrolls nothing.
-    property bool pointing: false
+    // What lies behind its glass.
+    property Item behind: null
+    // How far it has to rise as it opens, and sinks as it closes.
+    property real travel: 0
 
-    readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
-    readonly property int rowRadius: K.Look.nested(K.Tokens.radius.surface, K.Tokens.space.s12)
+    // The Actions last shown, which stay on it while it fades out.
+    property var listed: []
+    readonly property bool shown: panel.actions.length > 0
+    // How far its Actions are scrolled, and its height with room for all of them.
+    property alias contentY: menu.contentY
+    readonly property real fullHeight: menu.contentHeight + popover.insetY * 2
+    // `listed` as the menu's entries, and each Action's place among them.
+    readonly property var entries: {
+        const entries = [];
+        panel.listed.forEach((action, index) => {
+            if (index > 0 && action.group !== panel.listed[index - 1].group)
+                entries.push({
+                    separator: true
+                });
+            entries.push({
+                text: action.title,
+                shortcut: index === 0 ? ["↵"] : Words.shortcutKeys(action.shortcut)
+            });
+        });
+        return entries;
+    }
+    readonly property var places: panel.entries.reduce((places, entry, at) => entry.separator ? places : places.concat(at), [])
 
-    // The pointer chose entry `n`.
+    // The pointer chose Action `n`.
     signal picked(int n)
 
-    // Scrolls the entry Enter runs into view with the padding round it, and its heading if it has
-    // one.
+    // Scrolls the Action Enter runs into view.
     function reveal(): void {
-        const entry = rows.itemAt(panel.current);
-        if (!entry)
+        menu.reveal();
+    }
+
+    implicitWidth: popover.implicitWidth
+    implicitHeight: popover.implicitHeight
+    onActionsChanged: {
+        if (panel.actions.length === 0)
             return;
-        const top = entry.y;
-        const bottom = entries.y + entry.y + entry.height + K.Tokens.space.s12;
-        if (top < view.contentY)
-            view.contentY = top;
-        else if (bottom > view.contentY + view.height)
-            view.contentY = bottom - view.height;
+        panel.listed = panel.actions;
+        menu.pointed = false;
+        menu.currentIndex = panel.places[panel.current] ?? -1;
     }
+    onCurrentChanged: menu.currentIndex = panel.places[panel.current] ?? -1
 
-    function point(n: int): void {
-        panel.pointing = true;
-        panel.current = n;
-        panel.pointing = false;
-    }
+    K.Popover {
+        id: popover
 
-    implicitHeight: Math.min(panel.fullHeight, panel.maxHeight)
-    onCurrentChanged: {
-        if (!panel.pointing)
-            panel.reveal();
-    }
-    onActionsChanged: view.contentY = 0
+        floating: true
+        shown: panel.shown
+        behind: panel.behind
+        menu: true
+        fixedWidth: panel.width
+        transform: Translate {
+            y: panel.shown ? 0 : panel.travel
 
-    Rectangle {
-        anchors.fill: parent
-        radius: K.Tokens.radius.surface
-        color: K.Tokens.color.surface_container_high
-    }
+            Behavior on y {
+                id: rise
 
-    ClippingRectangle {
-        anchors.fill: parent
-        radius: K.Tokens.radius.surface
-        color: "transparent"
-
-        Flickable {
-            id: view
-
-            anchors.fill: parent
-            contentWidth: width
-            contentHeight: panel.fullHeight
-            boundsBehavior: Flickable.StopAtBounds
-
-            Column {
-                id: entries
-
-                x: K.Tokens.space.s12
-                y: K.Tokens.space.s12
-                width: panel.width - K.Tokens.space.s12 * 2
-                spacing: K.Tokens.space.s4
-
-                Repeater {
-                    id: rows
-
-                    model: panel.actions
-
-                    Column {
-                        id: entry
-
-                        required property int index
-                        required property var modelData
-                        readonly property bool heading: modelData.group !== "" && (index === 0 || panel.actions[index - 1].group !== modelData.group)
-                        readonly property bool current: index === panel.current
-                        readonly property color main: entry.current ? K.Tokens.color.on_secondary_container : K.Tokens.color.on_surface
-
-                        width: entries.width
-                        spacing: K.Tokens.space.s4
-
-                        // An Extension's name over its Contributed actions, 8 under the row above.
-                        Item {
-                            width: parent.width
-                            height: K.Tokens.space.s8 + K.Tokens.type.label.line
-                            visible: entry.heading
-
-                            K.Text {
-                                x: K.Tokens.space.s12
-                                y: K.Tokens.space.s8
-                                width: parent.width - K.Tokens.space.s12 * 2
-                                maximumLines: 1
-                                style: K.Tokens.type.label
-                                text: Words.kindLabel(entry.modelData.group)
-                                color: K.Tokens.color.on_surface_variant
-                            }
-                        }
-
-                        Rectangle {
-                            width: parent.width
-                            height: K.Tokens.size.row
-                            radius: panel.rowRadius
-                            color: entry.current ? K.Tokens.color.secondary_container : "transparent"
-
-                            K.Text {
-                                x: K.Tokens.space.s12
-                                y: (parent.height - height) / 2
-                                width: shortcut.x - K.Tokens.space.s12 * 2
-                                maximumLines: 1
-                                style: K.Tokens.type.body_strong
-                                text: entry.modelData.title
-                                color: entry.main
-                            }
-
-                            // The Action's keys as keycaps, centred down the row at its end.
-                            Row {
-                                id: shortcut
-
-                                readonly property var keys: entry.index === 0 ? ["↵"] : Words.shortcutKeys(entry.modelData.shortcut)
-
-                                x: parent.width - K.Tokens.space.s12 - width
-                                y: K.Look.snap((parent.height - height) / 2, panel.dpr)
-                                spacing: K.Tokens.space.s4
-
-                                Repeater {
-                                    model: shortcut.keys.length
-
-                                    K.Keycap {
-                                        required property int index
-
-                                        key: shortcut.keys[index] ?? ""
-                                    }
-                                }
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                onPositionChanged: panel.point(entry.index)
-                                onClicked: panel.picked(entry.index)
-                            }
-                        }
-                    }
+                NumberAnimation {
+                    duration: rise.targetValue === 0 ? K.Tokens.duration.short : K.Tokens.duration.micro
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: rise.targetValue === 0 ? K.Tokens.easing.emphasized_decel : K.Tokens.easing.emphasized_accel
                 }
             }
         }
-    }
 
-    // The hairline over the entries, so one scrolled to the edge never covers it.
-    Rectangle {
-        anchors.fill: parent
-        radius: K.Tokens.radius.surface
-        color: "transparent"
-        border.width: K.Look.hairline(panel.dpr)
-        border.color: K.Look.alpha(K.Tokens.color.outline_variant, K.Tokens.opacity.outline_soft)
+        K.Menu {
+            id: menu
+
+            activeFocusOnTab: false
+            pointerScrolls: false
+            entries: panel.entries
+            // As many items as fit whole.
+            maxHeight: Math.floor((panel.maxHeight - popover.insetY * 2) / K.Tokens.size.control_sm) * K.Tokens.size.control_sm
+            // The pointer moved it.
+            onCurrentIndexChanged: {
+                const at = panel.places.indexOf(menu.currentIndex);
+                if (at >= 0)
+                    panel.current = at;
+            }
+            onActivated: index => panel.picked(panel.places.indexOf(index))
+        }
     }
 }
