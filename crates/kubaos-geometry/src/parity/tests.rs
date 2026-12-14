@@ -72,6 +72,23 @@ fn a_box_a_device_pixel_wider_is_a_difference() {
     );
 }
 
+/// How many differences a button has from one at `y`, far down a page, in the other toolkit.
+fn far_down(y: f32) -> usize {
+    let iced = frame(button(rect(0.0, 77_467.2, 101.6, 40.0), 52.956));
+    let qml = frame(button(rect(0.0, y, 101.6, 40.0), 52.956));
+    compare(&iced, &qml, ("iced", "QML")).len()
+}
+
+#[test]
+fn a_box_a_float_step_off_far_down_a_page_is_at_parity() {
+    assert_eq!(far_down(77_467.2_f32.next_up()), 0);
+}
+
+#[test]
+fn a_box_a_tenth_of_a_device_pixel_off_far_down_a_page_is_a_difference() {
+    assert_eq!(far_down(77_467.28), 1);
+}
+
 #[test]
 fn a_text_that_needs_more_room_is_a_difference_inside_the_same_box() {
     let iced = frame(button(rect(0.0, 0.0, 101.6, 40.0), 52.956));
