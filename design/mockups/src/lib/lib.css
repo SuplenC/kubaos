@@ -2467,7 +2467,7 @@
    `opacity.disabled_content`, with no glow. A choice can be disabled alone; when that choice is
    the pick, the well itself takes the keyboard, so it draws no outline of its own.
    The well is as wide as the room it is given: the whole width across a stack, a page or a
-   block, and along a row its widest choice (`--widest`, measured) times the count, or the rest of
+   block, and along a row its widest choice (`--widest`) times the count, or the rest of
    the row where the page fills it (`layout.ts`' `filling`). It is never narrower than that, so it
    grows past a room too narrow for it rather than cut a choice's words. */
 .k-tabs {
