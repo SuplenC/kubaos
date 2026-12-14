@@ -30,6 +30,8 @@
 //
 // - A marquee's words are reported at the start of their pass, where it holds, whenever the frame
 //   is taken, so every mode and scale report the same frame.
+// - A box that slides into place and says so (`data-slides`: a View pushed, a page rising in) is reported where it
+//   settles, whenever the frame is taken.
 //
 // The root is the page's own box, which claims nothing, so every mock on the page is one frame.
 
@@ -218,7 +220,8 @@ function faded(element: Element): boolean {
 /**
  * Why `element` isn't drawn, or null: no opacity, scaled to nothing, hidden, or parked wholly outside a box that cuts
  * it off. A box past a cut is only parked when the cut is a part shut, or it was moved there or placed
- * out of the flow (`moved`): content a layout pushed out of its box is a fault, and stays.
+ * out of the flow (`moved`): content a layout pushed out of its box is a fault, and stays, with what is
+ * placed in it.
  */
 function unseen(element: Element, style: CSSStyleDeclaration, drawn: DOMRectReadOnly, clips: readonly Clip[], moved: boolean, shrunk: boolean): string | null {
   if (Number(style.opacity) === 0) return "opacity";
@@ -229,7 +232,7 @@ function unseen(element: Element, style: CSSStyleDeclaration, drawn: DOMRectRead
     const c = clip.rect;
     const aside = drawn.right <= c.left + NEAR || drawn.left >= c.right - NEAR;
     const past = drawn.bottom <= c.top + NEAR || drawn.top >= c.bottom - NEAR;
-    if ((aside || (past && !clip.scrolls)) && (clip.moved || moved)) return "parked";
+    if ((aside || (past && !clip.scrolls)) && (clip.moved || (moved && !wentAlong(element, style, clip)))) return "parked";
   }
   return null;
 }
@@ -237,6 +240,22 @@ function unseen(element: Element, style: CSSStyleDeclaration, drawn: DOMRectRead
 /** Whether a part's box among `clips` cuts `drawn` at a side: content slid along it. */
 function cutInPart(drawn: DOMRectReadOnly, clips: readonly Clip[]): boolean {
   return clips.some((clip) => clip.part && (drawn.left < clip.rect.left - NEAR || drawn.right > clip.rect.right + NEAR));
+}
+
+/** Whether a box as drawn lies wholly outside another. */
+function outside(drawn: DOMRectReadOnly, from: DOMRectReadOnly): boolean {
+  return drawn.right <= from.left + NEAR || drawn.left >= from.right - NEAR || drawn.bottom <= from.top + NEAR || drawn.top >= from.bottom - NEAR;
+}
+
+/**
+ * Whether the box `element` is placed in lies outside `clip` itself, so `element` went past the cut
+ * with it, as a button's symbol does in a page scrolled past a window's edge, not by being placed.
+ */
+function wentAlong(element: Element, style: CSSStyleDeclaration, clip: Clip): boolean {
+  if (style.position !== "absolute" || !(element instanceof HTMLElement || element instanceof SVGElement)) return false;
+  const placedIn = element instanceof HTMLElement ? element.offsetParent : element.parentElement;
+  if (!placedIn || !clip.element.contains(placedIn) || placedIn === clip.element) return false;
+  return outside(placedIn.getBoundingClientRect(), clip.rect);
 }
 
 /**
@@ -504,6 +523,19 @@ function atStart(page: HTMLElement): () => void {
   return () => passes.forEach((animation, index) => (animation.currentTime = were[index] ?? 0));
 }
 
+/**
+ * Puts every box sliding into place where it settles for the walk, and returns how to let them go
+ * back. A slide lasts a moment, so where its box stands is only when the frame was taken, and its
+ * layout is the one it settles in.
+ */
+function settled(page: HTMLElement): () => void {
+  const sliding = [...page.querySelectorAll<HTMLElement>("[data-slides]")];
+  for (const box of sliding) box.style.setProperty("translate", "none", "important");
+  return () => {
+    for (const box of sliding) box.style.removeProperty("translate");
+  };
+}
+
 /** The frame of `page`, the page's box, drawn at `scale` in `mode`. */
 export function frame(page: HTMLElement, slug: string, mode: string, scale: number): Frame {
   const origin = page.getBoundingClientRect();
@@ -518,9 +550,9 @@ export function frame(page: HTMLElement, slug: string, mode: string, scale: numb
   });
   const children: FrameNode[] = [];
   const at: Walk = { space, part: false, clips: [], over: false, perCss: scale };
-  const passes = atStart(page);
+  const restore = [atStart(page), settled(page)];
   for (const child of page.children) walk(child, at, children);
-  passes();
+  for (const each of restore) each();
   return {
     page: slug,
     mode,

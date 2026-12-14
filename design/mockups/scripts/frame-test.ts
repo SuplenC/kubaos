@@ -170,6 +170,16 @@ const CASES: Case[] = [
     check: (root) => (all(root, "text").length === 1 ? null : "the pushed text is left out"),
   },
   {
+    name: "what is placed in a box a layout pushed past the cut is reported with it",
+    html: `<div style="overflow: hidden; width: 200px; height: 40px">
+      <span ${BOX} style="display: block; width: 40px; height: 60px"></span>
+      <span ${BOX} style="display: block; position: relative; width: 40px; height: 20px">
+        <span ${TEXT} style="position: absolute; top: 2px; width: 20px; height: 16px">Along</span>
+      </span>
+    </div>`,
+    check: (root) => (all(root, "text").length === 1 ? null : "the text placed in the pushed box is left out"),
+  },
+  {
     name: "content in a part shut to nothing is left out",
     html: `<span ${BOX} style="display: block; overflow: hidden; width: 200px; height: 0">
       <span ${TEXT} style="display: block; width: 40px; height: 20px">Shut</span>
