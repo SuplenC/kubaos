@@ -7,43 +7,49 @@ import qs.services
 
 // Polkit authentication agent and its dialog. Loaded only when
 // Settings.polkitAgent is true; otherwise hyprpolkitagent handles requests.
-// The keyboard starts in the field; Enter answers, Esc (or Cancel) cancels.
+// The keyboard starts in the field; Enter answers, Esc (or Cancel) cancels. Where a security key
+// with a fingerprint sensor answers too, the field ends in the lock's reader mark.
 Scope {
     id: root
 
     readonly property AuthFlow flow: agent.flow
-    // What the dialog says, kept while it fades out, once the request has gone.
+    // What the request says now, or null once it has gone.
+    readonly property var said: root.flow ? {
+        message: root.flow.message,
+        who: root.flow.selectedIdentity?.displayName ?? "",
+        invalid: root.flow.failed || root.flow.supplementaryIsError,
+        note: root.flow.failed ? "That didn't work. Fat fingers? Try again." : conversation.note,
+        secret: !root.flow.responseVisible
+    } : null
+    // What the dialog says: the last the request said, so it keeps its words while it fades out.
     property var words: ({})
-    // What PAM asks for, without the colon it ends its prompt with: "Password".
-    readonly property string asked: (root.words.prompt ?? "").replace(/:\s*$/, "") || "Password"
+    // What PAM asks for: "Password" until it says.
+    readonly property string asked: conversation.asked || "Password"
     readonly property string who: root.words.who ?? ""
     // "Password for Kuba" reads; "Verification code for Kuba" doesn't, so any other prompt shows as
     // PAM wrote it, and who it is for goes under the body.
     readonly property bool forWho: root.who !== "" && root.asked.toLowerCase() === "password"
     readonly property bool invalid: root.words.invalid ?? false
 
+    onSaidChanged: {
+        if (root.said)
+            root.words = root.said;
+    }
+
     function respond(): void {
         if (!root.flow?.isResponseRequired)
             return;
+        conversation.typed();
         root.flow.submit(field.text);
         field.text = "";
         // Authenticate pressed from the keyboard holds the focus; a retry is typed in the field.
         field.forceActiveFocus();
     }
 
-    Binding {
-        target: root
-        property: "words"
-        when: root.flow !== null
-        restoreMode: Binding.RestoreNone
-        value: ({
-                message: root.flow?.message ?? "",
-                prompt: root.flow?.inputPrompt ?? "",
-                who: root.flow?.selectedIdentity?.displayName ?? "",
-                invalid: (root.flow?.failed ?? false) || (root.flow?.supplementaryIsError ?? false),
-                note: root.flow?.failed ? "That didn't work. Fat fingers? Try again." : root.flow?.supplementaryMessage ?? "",
-                secret: !(root.flow?.responseVisible ?? false)
-            })
+    Conversation {
+        id: conversation
+
+        flow: root.flow
     }
 
     PolkitAgent {
@@ -61,7 +67,7 @@ Scope {
     PanelWindow {
         screen: Hypr.focusedScreen
         // Kept up while the dialog fades out, once the request has gone.
-        visible: agent.isActive || scrim.showing
+        visible: agent.isActive || backdrop.showing
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         anchors {
@@ -76,10 +82,11 @@ Scope {
         onVisibleChanged: if (visible)
             field.forceActiveFocus()
 
-        K.Scrim {
-            id: scrim
+        K.Backdrop {
+            id: backdrop
 
             anchors.fill: parent
+            scrim: "dim"
             open: agent.isActive
 
             K.Dialog {
@@ -118,8 +125,15 @@ Scope {
                         id: field
 
                         icon: "key"
+                        trailing: conversation.reader ? "fingerprint" : ""
+                        trailingColor: conversation.unknown ? K.Tokens.color.error : K.Tokens.color.primary
+                        placeholder: conversation.unknown ? "Finger not recognised" : ""
                         secret: root.words.secret ?? true
                         status: root.invalid ? "Invalid" : "Normal"
+                        onTextChanged: {
+                            if (field.text !== "")
+                                conversation.typed();
+                        }
                     }
                 }
             }
