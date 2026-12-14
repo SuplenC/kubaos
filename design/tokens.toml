@@ -978,6 +978,11 @@ neon_blink_half = 0.50
 # glass's two shadows, which cover up to 0.67 together; a cut-off under that blurs a ragged band of
 # the desktop round the glass.
 frame_blur = 0.70
+# The same where a layer dims the whole screen under its glass (polkit's prompt): only the dialog's
+# glass. `scrim` with the glass's two shadows over it covers up to 0.87, and under the glass at its
+# floor 0.89 by night and 0.92 by day; a cut-off under the first blurs the dimmed desktop round the
+# dialog, and one over the second nothing.
+dim_blur = 0.88
 # A surface over the blurred wallpaper it lies on, so the photo shows through as glass: Kōbō's
 # questions and first boot's cards, the whole screen, and a first-boot card opened alone in a
 # window.
