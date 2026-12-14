@@ -7,11 +7,15 @@
 //!
 //! # Owns
 //!
-//! - [`media`], a picture or its placeholder in a box of an aspect ratio.
+//! - [`media`], a picture or its placeholder in a box of an aspect ratio, built up with [`Media`];
+//!   [`Picture`], where the picture is.
 //!
 //! # Not here
 //!
 //! - Decoding and caching pictures: the app's, which hands over a handle once one is ready.
+
+use std::fmt;
+use std::marker::PhantomData;
 
 use iced::Background;
 use iced::Color;
@@ -40,15 +44,59 @@ use iced::widget::image;
 
 use crate::color;
 use crate::component::skeleton;
+use crate::layout::stack;
 use crate::look::Corner;
 use crate::look::Look;
 use crate::look::radius;
 use crate::probe;
 use crate::probe::Fixed;
 use crate::scale::Scale;
+use crate::text::text;
 use crate::tokens;
 pub use crate::tokens::Aspect;
 use crate::tokens::Opacity;
+use crate::tokens::Space;
+use crate::tokens::Type;
+
+/// Where a media box's picture is. An `Option` of a handle is one: none yet is on its way.
+#[derive(Debug, Clone, Default)]
+pub enum Picture {
+    /// On its way: the placeholder breathes.
+    #[default]
+    Loading,
+    Loaded(image::Handle),
+    /// It can't be read: the placeholder stays, held still.
+    Broken,
+}
+
+impl From<Option<image::Handle>> for Picture {
+    fn from(handle: Option<image::Handle>) -> Self {
+        handle.map_or(Picture::Loading, Picture::Loaded)
+    }
+}
+
+/// A picture in its box, built by [`media`]; it becomes an [`Element`].
+pub struct Media<'a, M> {
+    look: Look,
+    picture: Picture,
+    aspect: Aspect,
+    corner: Corner,
+    caption: Option<String>,
+    dimmed: bool,
+    message: PhantomData<fn() -> &'a M>,
+}
+
+impl<M> fmt::Debug for Media<'_, M> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Media")
+            .field("picture", &self.picture)
+            .field("aspect", &self.aspect)
+            .field("corner", &self.corner)
+            .field("caption", &self.caption)
+            .field("dimmed", &self.dimmed)
+            .finish_non_exhaustive()
+    }
+}
 
 /// `picture` filling a box as wide as the room (a thumbnail's width where the room has no end) and
 /// as tall as `aspect` makes it, cut to cover it, with `corner`'s radius; without a picture yet,
@@ -56,86 +104,94 @@ use crate::tokens::Opacity;
 /// follows it does too.
 pub fn media<'a, M: 'a>(
     look: &Look,
-    picture: Option<image::Handle>,
+    picture: impl Into<Picture>,
     aspect: Aspect,
     corner: impl Into<Corner>,
-) -> Element<'a, M> {
-    media_under(look, picture, aspect, corner, [])
-}
-
-/// [`media`] with `over` laid over the picture, each filling the box: a name on a scrim, a chip
-/// in a corner. They are the box's own, so they never move it either.
-pub fn media_under<'a, M: 'a>(
-    look: &Look,
-    picture: Option<image::Handle>,
-    aspect: Aspect,
-    corner: impl Into<Corner>,
-    over: impl IntoIterator<Item = Element<'a, M>>,
-) -> Element<'a, M> {
-    media_drawn(look, picture, aspect, corner, over, None)
-}
-
-/// [`media_under`] for a control that can't be used now: the picture at the disabled opacity, and
-/// the placeholder the disabled container.
-pub(crate) fn media_disabled<'a, M: 'a>(
-    look: &Look,
-    picture: Option<image::Handle>,
-    aspect: Aspect,
-    corner: impl Into<Corner>,
-    over: impl IntoIterator<Item = Element<'a, M>>,
-) -> Element<'a, M> {
-    let c = look.colors;
-    let dimmed = Dimmed {
-        picture: Opacity::DisabledContent.value(),
-        placeholder: color::alpha(c.on_surface, Opacity::DisabledContainer.value()),
-    };
-    media_drawn(look, picture, aspect, corner, over, Some(dimmed))
-}
-
-/// How a disabled box draws its picture and its placeholder.
-#[derive(Debug, Clone, Copy)]
-struct Dimmed {
-    picture: f32,
-    placeholder: Color,
-}
-
-fn media_drawn<'a, M: 'a>(
-    look: &Look,
-    picture: Option<image::Handle>,
-    aspect: Aspect,
-    corner: impl Into<Corner>,
-    over: impl IntoIterator<Item = Element<'a, M>>,
-    dimmed: Option<Dimmed>,
-) -> Element<'a, M> {
-    let corner = corner.into();
-    let inner: Element<'a, M> = match (picture, dimmed) {
-        (Some(handle), _) => widget::image(handle)
-            .opacity(dimmed.map_or(1.0, |d| d.picture))
-            .content_fit(ContentFit::Cover)
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .border_radius(radius(corner))
-            .into(),
-        (None, None) => skeleton::glass(look, Length::Fill, Length::Fill, corner),
-        (None, Some(dimmed)) => widget::container(widget::Space::new())
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .style(move |_theme| container::Style {
-                background: Some(Background::Color(dimmed.placeholder)),
-                border: iced::Border::default().rounded(radius(corner)),
-                ..container::Style::default()
-            })
-            .into(),
-    };
-    let layers = widget::Stack::with_children(std::iter::once(inner).chain(over))
-        .width(Length::Fill)
-        .height(Length::Fill);
-    let view = Element::new(Framed {
-        content: layers.into(),
+) -> Media<'a, M> {
+    Media {
+        look: *look,
+        picture: picture.into(),
         aspect,
-        scale: look.scale,
-    });
-    probe::component("Media", ["", "", ""], Fixed::NONE, view)
+        corner: corner.into(),
+        caption: None,
+        dimmed: false,
+        message: PhantomData,
+    }
+}
+
+impl<'a, M: 'a> Media<'a, M> {
+    /// A line about the picture, [`Space::S8`] under the box and wrapping in its width.
+    #[must_use]
+    pub fn caption(self, caption: impl Into<String>) -> Self {
+        Media {
+            caption: Some(caption.into()),
+            ..self
+        }
+    }
+
+    /// Whether it is of a control that can't be used now: the picture and the caption at the
+    /// disabled opacity, and the placeholder the disabled container.
+    #[must_use]
+    pub fn dimmed(self, dimmed: bool) -> Self {
+        Media { dimmed, ..self }
+    }
+}
+
+impl<'a, M: 'a> From<Media<'a, M>> for Element<'a, M> {
+    fn from(media: Media<'a, M>) -> Self {
+        let Media {
+            look,
+            picture,
+            aspect,
+            corner,
+            caption,
+            dimmed,
+            message: _,
+        } = media;
+        let c = look.colors;
+        let filled = |colour: Color| {
+            widget::container(widget::Space::new())
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .style(move |_theme| container::Style {
+                    background: Some(Background::Color(colour)),
+                    border: iced::Border::default().rounded(radius(corner)),
+                    ..container::Style::default()
+                })
+        };
+        let inner: Element<'a, M> = match picture {
+            Picture::Loaded(handle) => widget::image(handle)
+                .opacity(if dimmed { Opacity::DisabledContent.value() } else { 1.0 })
+                .content_fit(ContentFit::Cover)
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .border_radius(radius(corner))
+                .into(),
+            Picture::Loading | Picture::Broken if dimmed => {
+                filled(color::alpha(c.on_surface, Opacity::DisabledContainer.value())).into()
+            }
+            Picture::Loading => skeleton::glass(&look, Length::Fill, Length::Fill, corner),
+            Picture::Broken => filled(skeleton::at_rest(&look)).into(),
+        };
+        let framed = Element::new(Framed {
+            content: inner,
+            aspect,
+            scale: look.scale,
+        });
+        let view = probe::component("Media", ["", "", ""], Fixed::NONE, framed);
+        let Some(caption) = caption else {
+            return view;
+        };
+        let ink = if dimmed {
+            color::alpha(c.on_surface, Opacity::DisabledContent.value())
+        } else {
+            c.on_surface_variant
+        };
+        stack(&look, Space::S8)
+            .push(view)
+            .push(text(caption, Type::Small, ink))
+            .into()
+    }
 }
 
 /// The height of a box `width` wide at `aspect`, down to the 4 px grid, so it lands on whole device
