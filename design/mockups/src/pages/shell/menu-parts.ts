@@ -7,7 +7,9 @@
 
 import "./menu.css";
 import disc from "../../assets/icon-tile/disc.svg?url";
-import plate from "../../assets/icon-tile/plate.svg?url";
+// Files' icon drawn to its file's edge, as the shots' theme draws its folder: the detail pane shows
+// an app's icon bare, margin and all, so the two compare alike.
+import plate from "../../assets/icon-tile/plate-edge.svg?url";
 import star from "../../assets/icon-tile/star.svg?url";
 import wide from "../../assets/icon-tile/wide.svg?url";
 import { button } from "../../lib/button.ts";
