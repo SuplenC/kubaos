@@ -16,8 +16,9 @@ QtObject {
     readonly property bool keyHintIsError: keyState === "failed" || keyState === "blocked" || keyState === "pin"
     property string pendingPassword: ""
 
-    signal succeeded
+    signal succeeded(bool byFinger)
     signal failed
+    signal missed
 
     function submit(text: string): void {
     }

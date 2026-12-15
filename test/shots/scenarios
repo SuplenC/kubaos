@@ -161,10 +161,18 @@ notif-panel-read         notifications  FrameShot   1176,0,424,1000   notificati
 notif-panel-dnd          notifications  FrameShot   1176,0,424,1000   notifications panel-dnd
 notif-panel-menu-closed  notifications  FrameShot   1120,0,480,1000   notifications panel-menu-closed
 lock                     lock           LockShot    -
+lock-awake               lock           LockShot    -                 awake
+lock-loading             lock           LockShot    -                 loading
 lock-error               lock           LockShot    -                 error
-lock-key                 lock           LockShot    -                 waiting
-lock-bright              lock           LockShot    -                 idle cyberpunk/akihabara-after-rain.jpg
-lock-busy                lock           LockShot    -                 idle shinjuku/train-neon-streak.jpg
+lock-unknown             lock           LockShot    -                 unknown
+lock-desktop             lock           LockShot    -                 desktop
+lock-bright              lock           LockShot    -                 rest cyberpunk/akihabara-after-rain.jpg
+lock-busy                lock           LockShot    -                 awake shinjuku/train-neon-streak.jpg
+lock-locking-mid         lock           LockShot    -                 locking@350
+lock-waking-mid          lock           LockShot    -                 waking@250
+lock-unlocking-mid       lock           LockShot    -                 unlocking@450
+lock-touching-mid        lock           LockShot    -                 touching@350
+lock-missing-mid         lock           LockShot    -                 missing@300
 polkit                   polkit         PolkitShot  -
 polkit-failed            polkit         PolkitShot  -                 failed
 polkit-code              polkit         PolkitShot  -                 code

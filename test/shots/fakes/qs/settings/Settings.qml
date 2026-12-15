@@ -7,7 +7,6 @@ QtObject {
     readonly property string home: "/home/kuba"
     readonly property string wallpaperSets: "@WALLPAPERS@"
     readonly property string wallpaperAnimate: "ac"
-    readonly property string lockLoop: ""
     readonly property int screenOffAfter: 600
     property string menuMotion: "full"
     readonly property bool neonFlicker: true

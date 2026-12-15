@@ -23,10 +23,6 @@ Singleton {
     // `qs ipc call wallpaper animate <mode>`) changes it and remembers it in
     // ~/.local/state/quickshell/kubaos.json.
     readonly property string wallpaperAnimate: "ac"
-    // Lock screen loop when the wallpaper itself is a still: a path, or
-    // relative to wallpaperSets. "" = the still, blurred, no motion. An animated
-    // wallpaper always plays itself on the lock screen.
-    readonly property string lockLoop: ""
     // Seconds of no input before the screens go dark (hypridle's DPMS
     // listener, config/hypr/hypridle.conf). Videos stop decoding then.
     readonly property int screenOffAfter: 600
