@@ -184,8 +184,11 @@ id, "<connector>")` (after the group's last), `close_windows(id)`,
 `delete_workspace(id, "<connector>")` (its windows close and the ones after it
 shift down), `delete_group(block, "<connector>")` (every window in it closes;
 the screen's own group keeps its first workspace, a borrowed one goes) and
-`move_group_to_monitor(block, "<connector>")`; each takes the focused
-screen's shown workspace and its group when left out (`nil`).
+`move_group_to_monitor(block, "<connector>")`, which moves nothing when the
+group is already that screen's own; each takes the focused screen's shown
+workspace and its group when left out (`nil`). The bar's Move to screen lists
+every screen but a screen's own group's own, so a borrowed group can join the
+group of the screen it is shown on.
 
 ### Workspace groups: pinning a screen
 
