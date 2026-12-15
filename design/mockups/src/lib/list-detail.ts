@@ -199,12 +199,12 @@ function emptyPane(): HTMLElement {
   return content;
 }
 
-/** The list's room with no Results: its empty state, centred down it. */
-function noResults(body: number, query: string): HTMLElement {
+/** The list's room with no Results, `height` tall: its empty state, centred down it. */
+function noResults(height: string, query: string): HTMLElement {
   const typed = query !== "";
   const room = document.createElement("span");
   room.className = "k-menu-empty";
-  room.style.height = px(body);
+  room.style.height = height;
   room.append(
     emptyState({
       icon: "search_off",
@@ -256,22 +256,26 @@ export function commandMenu(options: MenuOptions, measures: MenuMeasures): HTMLE
   const few = measures.pane > 0 && !options.body ? undefined : options.rows;
   const pitch = length("size-row_two_line") + length("space-s4");
   const body = few ? few * pitch - length("space-s4") : measures.body;
+  // The panel keeps its height while jobs run, as the shell's does: their lines take the body's room.
+  const held = options.under !== undefined;
+  const room = held ? "100%" : px(body);
   const search = field({ placeholder: "Search apps, projects and windows. Sums work too", icon: "search", ...(options.query ? { value: options.query } : {}), pinned: "lit" });
   const above = options.above ? [filling(options.above), gap("s12")] : [];
   const list = scrollingList(
     options.results.map((each) => ({ ...each.row, named: true })),
-    { height: options.above ? "100%" : px(body), slides: true, current: options.current ?? 0, fieldKeys: true, vimKeys: false, ...(options.onTake ? { onTake: options.onTake } : {}) },
+    { height: options.above ? "100%" : room, slides: true, current: options.current ?? 0, fieldKeys: true, vimKeys: false, ...(options.onTake ? { onTake: options.onTake } : {}) },
   );
-  const shown = options.results.length > 0 ? list : noResults(body, options.query ?? "");
+  const shown = options.results.length > 0 ? list : noResults(room, options.query ?? "");
   const results = stack(0, "start", ...above, options.above ? fillingHeight(filling(shown)) : filling(shown));
-  if (options.above) results.style.height = px(body);
+  if (options.above || held) results.style.height = room;
   const parts: Element[] = [filling(results)];
   const shownPane = measures.pane > 0 && !options.body ? pane(measures.pane) : null;
   if (shownPane) parts.push(shownPane.box);
   const middle = options.body ? stack(0, "start", filling(fillingHeight(options.body))) : row("s12", "start", ...parts);
   middle.classList.add("k-menu-body");
   middle.dataset.slides = "";
-  middle.style.height = px(body);
+  if (held) fillingHeight(middle);
+  else middle.style.height = px(body);
   const escape: KeyHint = ["Esc", options.query ? "Clear" : "Close"];
   const hints: readonly KeyHint[] = shownPane ? (options.hints ?? [["↑↓", "Select"], ["⌃K", "Actions"], escape]) : (options.hints ?? options.results[options.current ?? 0]?.hints ?? [escape]);
   const rule = document.createElement("span");
@@ -286,6 +290,7 @@ export function commandMenu(options: MenuOptions, measures: MenuMeasures): HTMLE
   panel.dataset.whole = "";
   panel.tabIndex = 0;
   workedOut(panel, "size-column").style.width = px(measures.width);
+  if (held) panel.style.height = px(measures.height - measures.body + body);
   const head = options.head ?? search;
   panel.append(stack("s12", "start", filling(head), ...(options.under ? [filling(options.under)] : []), filling(middle), rule, filling(foot)));
   if (options.over?.length) {
