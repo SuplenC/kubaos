@@ -177,7 +177,7 @@ K.Workspaces {
 
     // Opens the menu of workspace `workspace` (0 for the group's own) of the group of `block` under
     // `under`, `space.s12` below the bar less the menu's inset, its start at `under`'s.
-    function openMenu(workspace: int, block: int, under: Item): void {
+    function showMenu(workspace: int, block: int, under: Item): void {
         if (!root.windowItem)
             return;
         const at = under.mapToItem(root.windowItem, 0, 0);
@@ -251,7 +251,7 @@ K.Workspaces {
     menuOpen: root.menuOn !== null
     onChosen: id => Hypr.focusOn(root.monitor, id)
     onCarried: (id, block, index) => Hypr.carry(root.monitor, id, block, index)
-    onMenuAsked: (workspace, block, under) => root.openMenu(workspace, block, under)
+    onMenuAsked: (workspace, block, under) => root.showMenu(workspace, block, under)
     onRenamed: (block, name) => Quickshell.execDetached(["kubaos", "workspaces", "name", Hypr.positionOf(block), name])
     onRenameEnded: root.renaming = -1
     onCarryingChanged: root.settle()

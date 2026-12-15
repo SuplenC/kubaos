@@ -8,6 +8,8 @@
 # or `-` for the whole window.
 bar                      bar            FrameShot   900,0,700,40      bar
 bar-traymenu             bar            FrameShot   900,0,700,320     bar traymenu
+bar-workspacemenu        bar            FrameShot   0,0,500,360       bar workspacemenu
+bar-workspacecarry       bar            FrameShot   0,0,400,40        bar workspacecarry
 bar-dnd                  bar            FrameShot   900,0,700,40      bar dnd
 bar-nobell               bar            FrameShot   900,0,700,40      bar nobell
 bar-dnd-empty            bar            FrameShot   900,0,700,40      bar dnd-empty
