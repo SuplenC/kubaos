@@ -179,17 +179,22 @@ QtObject {
             Panels.current = "notifications";
             if (["panel-expanded", "panel-fan", "panel-keys", "panel-dnd", "panel-unfolded", "panel-menu-closed"].includes(driver.state))
                 notificationsPose.start();
-        } else if (driver.panel === "notifications" && driver.state === "peek") {
-            const popups = driver.find(root, it => it.peeking !== undefined && it.hasPeek !== undefined);
-            if (popups)
-                popups.peeking = true;
-            else
+        } else if (driver.panel === "notifications" && (driver.state === "peek" || driver.state === "fan")) {
+            const peek = driver.find(root, it => it.cards !== undefined && it.overhang !== undefined && it.has !== undefined);
+            if (!peek) {
                 console.warn("shot: no peek found");
-        } else if (driver.panel === "notifications" && driver.state === "fan") {
-            Notifs.showBurst();
-            fanPose.start();
+            } else {
+                peek.shown = true;
+                if (driver.state === "fan")
+                    fanPose.start();
+            }
         } else if (driver.panel === "notifications") {
-            Notifs.showPopups();
+            if (driver.state === "burst")
+                Notifs.showBurst();
+            else if (driver.state === "critical")
+                Notifs.showCritical();
+            else
+                Notifs.showPopups();
             if (driver.state !== "")
                 popupsPose.start();
         } else if (driver.panel === "twins") {
@@ -539,31 +544,32 @@ QtObject {
             driver.settleGroups();
             const stack = panel.rows.find(row => row.stacked);
             panel.setExpanded(stack.key, true);
-            const list = driver.find(panel, it => typeof it.jump === "function");
-            list.currentIndex = panel.rows.findIndex(row => row.key === stack.key);
-            panel.inner = 1;
+            panel.land(panel.rows.findIndex(row => row.key === stack.key), 1);
+            panel.lit = true;
         }
     }
 
-    // The popups posed once they have come in, through what ToastList.qml exposes: a card
-    // unfolded, the stack held as the pointer holds it (a stand-in has no pointer) while one more
-    // arrives, or the panel opened over them.
+    // The popups posed once they have come in, through what Toasts.qml exposes, their time held as
+    // the pointer holds it (a stand-in has no pointer), so their lines don't keep the window
+    // drawing: the battery's opened into its card, one more arriving from its app, the panel
+    // opened over them, or the control center open beside them.
     property Timer popupsPose: Timer {
         interval: 700
         onTriggered: {
-            const list = driver.find(driver.window.contentItem, it => it.hold !== undefined && it.unfolded !== undefined);
-            if (!list) {
+            const toasts = driver.find(driver.window.contentItem, it => it.opened !== undefined && it.cards !== undefined && it.held !== undefined);
+            if (!toasts) {
                 console.warn("shot: no popups found");
                 return;
             }
-            if (driver.state === "unfolded")
-                list.unfolded = Notifs.battery;
-            if (driver.state === "held") {
-                list.hold.pointed = true;
+            toasts.held = true;
+            if (driver.state === "opened")
+                toasts.opened = Notifs.battery.appName;
+            if (driver.state === "held")
                 Notifs.arrive();
-            }
             if (driver.state === "over")
                 Panels.current = "notifications";
+            if (driver.state === "beside")
+                Panels.current = "controlcenter";
         }
     }
 
@@ -584,16 +590,10 @@ QtObject {
             console.warn("shot: no notification group found");
     }
 
-    // The popups' group fanned once the popups have slid in, and held as the pointer resting on it
-    // holds them: their clocks stopped, so their lines don't keep the window drawing.
+    // The peek's first group fanned once the peek has come in.
     property Timer fanPose: Timer {
         interval: 700
-        onTriggered: {
-            const list = driver.find(driver.window.contentItem, it => it.hold !== undefined && it.unfolded !== undefined);
-            if (list)
-                list.hold.pointed = true;
-            driver.fanFirstGroup(driver.find(driver.window.contentItem, it => it.peeking !== undefined && it.hasPeek !== undefined));
-        }
+        onTriggered: driver.fanFirstGroup(driver.find(driver.window.contentItem, it => it.cards !== undefined && it.overhang !== undefined && it.has !== undefined))
     }
 
     // The clock settings' select opened once the page shows, then the popup closed.

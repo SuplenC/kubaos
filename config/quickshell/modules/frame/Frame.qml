@@ -63,18 +63,6 @@ Scope {
         // for over it until both have gone.
         property bool raised: false
         readonly property var panels: [controlCenter, notificationPanel, clockPopup, sysmonPanel, powerMenu, wallpaperPicker, countersSheet]
-        // The panel on screen (opening, open or closing) that reaches into
-        // the popups' corner column, or null. Popups never draw over it.
-        readonly property K.Sheet toastCover: panels.find(d => root.reachesToasts(d)) ?? null
-        // Whether a panel but the notifications one reaches the corner. Opening that one is
-        // seeing the popups, which leave with their own motion under it as it comes.
-        readonly property bool toastsCovered: panels.some(d => d !== notificationPanel && root.reachesToasts(d))
-
-        // Whether `drawer` is on screen (opening, open or closing) and reaches into the popups'
-        // corner column.
-        function reachesToasts(drawer: K.Sheet): bool {
-            return (drawer.shown || drawer.active) && drawer.area.x + drawer.area.width > desk.width - K.Tokens.size.gap * 2 - popups.contentWidth;
-        }
 
         // The bar over a full-screen window, for as long as the pointer stays on it.
         function peek(): void {
@@ -150,7 +138,12 @@ Scope {
 
             Region {
                 intersection: Intersection.Combine
-                item: popups
+                item: toasts.visible ? toasts : null
+            }
+
+            Region {
+                intersection: Intersection.Combine
+                item: peek.active ? peek : null
             }
         }
 
@@ -176,7 +169,7 @@ Scope {
 
         // The peek shows while the pointer rests on the bell or on the peek, and a moment after it
         // leaves either, so it can cross the bar's edge from one to the other.
-        readonly property bool peekWanted: bar.bellPeeking || popups.peekHovered
+        readonly property bool peekWanted: bar.bellPeeking || peek.hovered
 
         onPeekWantedChanged: {
             if (!root.peekWanted)
@@ -230,22 +223,14 @@ Scope {
                 focus: true
                 Keys.onEscapePressed: Panels.close()
 
-                Popups {
-                    id: popups
+                // With no popup to show, the bell's peek stands where they would, while the bar
+                // asks for it and no panel is open.
+                Peek {
+                    id: peek
 
                     desk: desk
-                    bell: bar.bell
-                    here: Hypr.focusedScreen === root.screen
-                    shown: (popups.hasPopups || popups.hasPeek) && !root.toastCover
-                    covered: root.toastsCovered
-                    peeking: root.peekWanted || peekLeave.running
-                }
-
-                PopupsBelow {
-                    id: popupsBelow
-
-                    desk: desk
-                    cover: root.toastCover
+                    under: bar.bell
+                    shown: Hypr.focusedScreen === root.screen && !toasts.hasPopups && !root.modal && peek.has && (root.peekWanted || peekLeave.running)
                 }
 
                 Osd {
@@ -320,6 +305,16 @@ Scope {
                     shown: root.panel === "counters"
                 }
 
+                // Over the panels, so a popup dropping into the Notifications card is drawn on it.
+                Toasts {
+                    id: toasts
+
+                    desk: desk
+                    bell: bar.bell
+                    here: Hypr.focusedScreen === root.screen
+                    cards: root.panels.filter(d => d !== notificationPanel)
+                }
+
                 // `c_notifications`'s probe (test/lib/e2e.sh), with KUBAOS_TOAST_PROBE=1 only.
                 LazyLoader {
                     active: Quickshell.env("KUBAOS_TOAST_PROBE") === "1"
@@ -327,8 +322,7 @@ Scope {
                     ToastProbe {
                         panels: root.panels
                         stacks: ({
-                                corner: popups,
-                                below: popupsBelow
+                                popups: toasts
                             })
                     }
                 }
