@@ -651,6 +651,8 @@ QtObject {
                 popup.weatherDay = 2;
             else
                 popup.land("2026-11-01");
+            // The wait starts again from the pose, so its move is never caught mid-way.
+            driver.capture.start();
         }
     }
 
@@ -675,6 +677,7 @@ QtObject {
                 credit.preview = "hovered";
             else
                 credit.forceActiveFocus(Qt.TabFocusReason);
+            driver.capture.start();
         }
     }
 
