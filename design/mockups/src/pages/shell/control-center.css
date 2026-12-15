@@ -15,6 +15,10 @@
 
 .cc-top {
   flex: none;
+}
+
+/* The sections' stack keeps `space.s16` above and below itself, inside the container. */
+.cc-top > .k-stack {
   padding-block: var(--space-s16);
 }
 
@@ -63,6 +67,22 @@
   min-height: 0;
 }
 
+/* An empty state in a well, centred down it, inside the `space.s12` the rows keep. */
+.cc-pane:has(> .k-empty-state) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  padding-inline: var(--space-s12);
+}
+
+/* A radio well's item in its room, the room carrying the gap under it, as a live list's does. */
+.cc-room {
+  display: block;
+  flex: none;
+  padding-bottom: var(--space-s4);
+}
+
 /* The connection form in the well, centred down it. */
 .cc-form {
   display: flex;
@@ -79,20 +99,28 @@
   min-height: var(--type-small-line);
 }
 
-/* The keyboard tab's well: the layouts down to the toolbar at its foot, `space.s12` in. */
+/* The keyboard tab's layouts: `space.s12` above the first, the toolbar under the last. */
+.k-list-pane > .k-list-rows.cc-layouts {
+  padding-bottom: 0;
+}
+
+/* The keyboard tab's toolbar, the well's own at its foot, `space.s12` in: it stays put while the
+   layouts scroll above it. */
+.cc-toolbar {
+  position: absolute;
+  right: var(--space-s12);
+  bottom: var(--space-s12);
+  left: var(--space-s12);
+}
+
+/* "Add a language" in the keyboard tab's well: its head, the search and the matches, `space.s4`
+   apart and `space.s12` in. */
 .cc-keys {
   display: flex;
   flex-direction: column;
   gap: var(--space-s4);
   box-sizing: border-box;
-  height: 100%;
   padding: var(--space-s12);
-  /* The well's own edge cuts the toolbar's glow; clipped here too, it makes nothing to scroll. */
-  overflow: clip;
-}
-
-.cc-keys > .cc-grow {
-  flex: 1;
 }
 
 /* The list and the form in one well, the form over the list's place. */
@@ -105,4 +133,12 @@
 .cc-overlay {
   position: absolute;
   inset: 0;
+}
+
+/* The list under the form: its rooms `space.s12` in, as a radio well's are. */
+.cc-swap > .cc-list {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: var(--space-s12) var(--space-s12) var(--space-s4);
 }
