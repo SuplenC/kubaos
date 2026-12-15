@@ -35,15 +35,15 @@ type Shown = "rest" | "lit" | "pressed" | "open" | "disabled" | "empty" | "error
 /** The water glass at its stop: + is a reset. */
 const STOPPED: readonly Counter[] = COUNTERS.map((each) => (each.cap !== undefined ? { ...each, value: each.cap } : each));
 
-/** The menu's place on the screen: under the pointer on the second row. */
-const AT = { x: "calc(var(--space-s64) * 2)", y: "calc(var(--size-bar) + var(--size-row_two_line) + var(--space-s64))" };
+/** The menu's place on the screen: under the pointer on the row at `row`, the second unless named. */
+const at = (row = 1) => ({ x: "calc(var(--space-s64) * 2)", y: `calc(var(--size-bar) + var(--size-row_two_line) + var(--space-s64) + ${row - 1} * (var(--size-row_two_line) + var(--space-s4)))` });
 
 /** The sheet holding the list, `options` on it. */
 const listed = (counters: readonly Counter[] = COUNTERS, options: Parameters<typeof countersList>[1] = {}) => sheetBox(listPage(countersList(counters, options).element));
 
 const onList = screen((counters: readonly Counter[] = COUNTERS, options: Parameters<typeof countersList>[1] = {}, height?: string) => countersOnScreen({ content: listed(counters, options), ...(height ? { height } : {}) }));
 
-const withMenu = screen((card: HTMLElement, row = 1) => countersOnScreen({ content: listed(COUNTERS, { menuOpen: row }), over: { card, ...AT } }));
+const withMenu = screen((card: HTMLElement, row = 1) => countersOnScreen({ content: listed(COUNTERS, { menuOpen: row }), over: { card, ...at(row) } }));
 
 const withHistory = screen((counter: Counter, options: Parameters<typeof historyPage>[1] = {}) => countersOnScreen({ content: sheetBox(historyPage(counter, options)), height: TALLER }));
 
@@ -63,7 +63,7 @@ const withAsk = screen((what: Editing, options: { typed?: string; invalid?: bool
 const withStop = screen((options: { typed?: string; invalid?: boolean } = {}) =>
   countersOnScreen({
     content: listed(COUNTERS, { menuOpen: 1 }),
-    over: { card: autoMenu(COUNTERS[1]!, { current: 2 }), ...AT },
+    over: { card: autoMenu(COUNTERS[1]!, { current: 2 }), ...at() },
     prompt: {
       card: askStop(COUNTERS[1]!, { pinned: "lit", ...(options.typed !== undefined ? { typed: options.typed } : {}), ...(options.invalid ? { invalid: true } : {}) }),
       anchor: ".ct-cap",
@@ -180,7 +180,7 @@ export default page<Shown>({
     { name: "Auto reset, read", for: "what it read and the next reset", sample: () => withMenu(autoMenu(COUNTERS[1]!, { typed: "every day at 9", fieldLit: true })) },
     { name: "Auto reset, unread", for: "typing: the phrases it reads", sample: () => withMenu(autoMenu(COUNTERS[1]!, { typed: "whenever I feel like it", fieldLit: true })) },
     { name: "Auto reset, can't read", for: "Enter on it: `Invalid`, the reason", sample: () => withMenu(autoMenu(COUNTERS[1]!, { typed: "whenever I feel like it", fieldLit: true, invalid: true })) },
-    { name: "Auto reset, empty", for: "the phrases it reads", sample: () => withMenu(autoMenu(COUNTERS[3]!, { typed: "", fieldLit: true })) },
+    { name: "Auto reset, empty", for: "the phrases it reads", sample: () => withMenu(autoMenu(COUNTERS[3]!, { typed: "", fieldLit: true }), 3) },
     { name: "When it reaches, asked", for: "the item taken: a Prompt under N", sample: () => withStop() },
     { name: "When it reaches, can't take", for: "0 or not a number: `Invalid`", sample: () => withStop({ typed: "0", invalid: true }) },
     { name: "Renaming", for: "double-click or F2: a Prompt under the name", sample: () => withAsk("name") },
