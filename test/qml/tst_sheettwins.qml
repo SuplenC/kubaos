@@ -253,7 +253,10 @@ TestCase {
     function test_asked_for_again_before_the_new_content_shows_the_old_one_turns_back() {
         openFully(left);
         switchTo(left, right, false);
-        wait(K.Tokens.duration.micro / 4);
+        // Its first frame comes late on a busy machine, so the fade is waited for, not a time.
+        const late = Date.now() + suite.swapTime * 4;
+        while (Date.now() < late && left.presence === 1)
+            wait(1);
         const part = left.presence;
         verify(part > 0 && part < 1, `part-way out: ${part}`);
 
