@@ -1472,9 +1472,12 @@ terminal = true
 confirm = true
 shown_when = { state = "packages.cast", is = true }
 
-# The clock card (crates/kubaos-clock, config/quickshell/modules/clock/).
+# The clock card (crates/kubaos-clock, config/quickshell/modules/clock/) and
+# the timers and alarms (config/quickshell/modules/timekeeping/).
 # Date queries such as `days until christmas` get an answer in the top row
-# from the Extension itself. The settings Items change
+# from the Extension itself, and so do `timer 10 min`, `alarm 7:30 weekdays`,
+# `countdown vacation 30 jan` and `stopwatch`, which Enter makes; each timer,
+# alarm, countdown and the stopwatch is an Item of the Extension's too. The settings Items change
 # ~/.config/kubaos/desktop/clock/clock.toml through `kubaos-clock`, which the card
 # reads at its next request; a notification says why when one is refused. The
 # card has no settings page: "Calendar settings" opens the menu again on the
@@ -1524,7 +1527,7 @@ arguments = [{ name = "name", placeholder = "Vacation" }]
 
 [extensions.kubaos.actions.clock-bar-countdown]
 title = "Countdown in the bar"
-subtitle = "Show a countdown next to the bar's clock, by name, or none"
+subtitle = "Pin a countdown to the timers' pill in the bar, by name, or none"
 icon = "alarm-symbolic"
 keywords = ["countdown", "bar", "clock", "date & time"]
 names = ["bar-countdown"]
@@ -1631,9 +1634,25 @@ keywords = ["weather", "wind", "km/h", "mph", "units", "date & time"]
 run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "wind-speed", "{unit}"]
 arguments = [{ name = "unit", placeholder = "auto, km/h, m/s or mph" }]
 
+[extensions.kubaos.actions.timekeeping-open]
+title = "Timers and alarms"
+subtitle = "Countdowns, timers, alarms, stopwatch"
+icon = "alarm-symbolic"
+keywords = ["timer", "alarm", "countdown", "stopwatch", "clock", "date & time"]
+run = ["qs", "ipc", "call", "timekeeping", "toggle"]
+
+[extensions.kubaos.actions.timekeeping-snooze]
+title = "Snooze length"
+subtitle = "How long Snooze puts a ringing alarm off: 5, 10, 15 or 20 min"
+icon = "alarm-symbolic"
+keywords = ["snooze", "alarm", "clock", "date & time"]
+names = ["snooze"]
+run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "snooze", "{minutes}"]
+arguments = [{ name = "minutes", placeholder = "10" }]
+
 [extensions.kubaos.actions.clock-timer]
 title = "Start timer"
-subtitle = "Rings with a notification and a sound: 25m, 1h30m, 90 seconds"
+subtitle = "Rings with a sound until it's answered; several at once, named: 25m, pasta 10 min"
 icon = "alarm-symbolic"
 keywords = ["timer", "countdown", "pomodoro", "kitchen timer"]
 names = ["timer"]
@@ -1642,7 +1661,7 @@ arguments = [{ name = "duration", placeholder = "25m" }]
 
 [extensions.kubaos.actions.clock-alarm]
 title = "Set alarm"
-subtitle = "Rings at a time with a notification and a sound: 7:30, 6pm, friday 17:00"
+subtitle = "Rings at a time until it's answered: 7:30, 6pm, friday 17:00, 7:30 weekdays"
 icon = "alarm-symbolic"
 keywords = ["alarm", "wake up", "reminder", "clock"]
 names = ["alarm"]
@@ -1651,7 +1670,7 @@ arguments = [{ name = "time", placeholder = "7:30" }]
 
 [extensions.kubaos.actions.clock-stopwatch]
 title = "Stopwatch"
-subtitle = "Start or stop the stopwatch; a notification says the time it stopped at"
+subtitle = "Start or stop the stopwatch; the timers' pill in the bar shows its time"
 icon = "alarm-symbolic"
 keywords = ["stopwatch", "lap", "timer", "clock"]
 run = ["qs", "ipc", "call", "clock", "stopwatch"]
