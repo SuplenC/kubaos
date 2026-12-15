@@ -13,6 +13,8 @@
 //   rule(after, before)  a hairline and the room round it, between two groups: whether what ends the
 //                 group before it, and what starts the one after, is a lone symbol
 //   start         all of the left before its items
+//   reach(name)   how much more the workspaces take under the pointer, their `+`s opened and, with
+//                 `name`, a borrowed group's name: the left keeps the clock's clear space with them
 //   startRule(before)    the hairline between that and them, or before the title
 //   doing, apps   the items after the workspaces, and those that start the right:
 //                 `{ width, lone, quiet, recording }`
@@ -82,7 +84,7 @@ function measure(bar, state) {
     const rightRoom = bar.right - clock.after - bar.clear - across(bar, rightGroups(bar, state));
     const rule = doing.length > 0 ? bar.rule(doing[doing.length - 1].lone, false) : bar.startRule(false);
     return {
-        left: leftRoom >= 0,
+        left: leftRoom - bar.reach(state.name) >= 0,
         right: rightRoom >= 0,
         title: leftRoom - rule
     };
