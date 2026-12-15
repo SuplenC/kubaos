@@ -108,6 +108,26 @@ K.Section {
             workspace: 0,
             block: 0,
             holding: 0.6
+        },
+        {
+            workspace: 3,
+            block: 0,
+            list: "group"
+        },
+        {
+            workspace: 0,
+            block: 0,
+            list: "screen"
+        },
+        {
+            workspace: 0,
+            block: 1,
+            list: "screen"
+        },
+        {
+            workspace: 0,
+            block: 0,
+            screens: ["Laptop"]
         }
     ]
 
@@ -150,8 +170,25 @@ K.Section {
         });
     }
 
-    // The menu of `on`, as the bar's builds it: a workspace's actions, then its group's.
+    // The menu of `on`, as the bar's builds it: a workspace's actions, then its group's; or the list
+    // it opens, `on.list`, Back first. The screens are the laptop's and one external, this pill's
+    // first, unless `on.screens`.
     function menuOf(on: var): var {
+        const screens = on.screens ?? ["Laptop", "External 1"];
+        const targets = on.block === 1 ? screens : screens.slice(1);
+        if (on.list !== undefined)
+            return [
+                {
+                    text: "Back",
+                    icon: "arrow_back"
+                },
+                {
+                    separator: true
+                },
+                ...(on.list === "group" ? ["Desk"] : targets).map(text => ({
+                        text
+                    }))
+            ];
         const named = on.block === 0 ? "Group 1" : "Desk";
         const own = on.workspace > 0 ? [
             {
@@ -182,7 +219,8 @@ K.Section {
             },
             {
                 text: "Move to screen",
-                submenu: true
+                submenu: true,
+                enabled: targets.length > 0
             },
             {
                 text: "Delete group",
@@ -199,7 +237,7 @@ K.Section {
     }
 
     title: "Workspaces"
-    description: "The bar's workspaces in each mark, resting and with the pointer on the third; one urgent; one group, an unnamed one, three, one workspace and ten; one carried, lifted, snapped onto 2, taken by Desk, onto Desk's ghost and refused by a full Desk; the menu on workspace 3 and on Desk, and each delete held; then the Command menu button resting, hovered, pressed and open."
+    description: "The bar's workspaces in each mark, resting and with the pointer on the third; one urgent; one group, an unnamed one, three, one workspace and ten; one carried, lifted, snapped onto 2, taken by Desk, onto Desk's ghost and refused by a full Desk; the menu on workspace 3 and on Desk, each delete held, Move to group open, Move to screen open on the screen's own group and on Desk, and off with one screen; then the Command menu button resting, hovered, pressed and open."
 
     component Spaces: GlassStrip {
         property alias groups: spaces.groups
