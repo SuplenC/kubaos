@@ -319,7 +319,8 @@ fn a_desk_item_comes_before_the_drives_and_goes_to_its_group_through_the_extensi
     let ran = extension.run(desk::SHOW, &item(desk::KIND, "desk:1"), &BTreeMap::new());
 
     let ids = ids(&extension);
-    assert_eq!(&ids[ids.len() - 2..], ["desk:1", "drive:SanDisk_Ultra_1234"]);
+    let at = |id: &str| ids.iter().position(|each| each == id).unwrap();
+    assert!(at("desk:1") < at("drive:SanDisk_Ultra_1234"));
     assert_eq!(ran, Ok(Ran::Close));
     assert_eq!(
         extension.runner.launched.borrow()[0].0,

@@ -2,7 +2,8 @@
 //! which workspaces the position owns and which screen stands there, that goes to the group; and
 //! the Items that pin screens to groups and name them: "Pin <screen> to group 2" for each screen
 //! plugged in, to each group and to a new one, "Unpin <screen>" for each screen pinned, and
-//! "Name group 2…".
+//! "Name group 2…". The bar's workspace menu is here too: "Move this workspace to group 2", a
+//! position each, and "Move this workspace group to <screen>", a screen plugged in each.
 //!
 //! The positions are the screens file Hyprland keeps, `$XDG_STATE_HOME/kubaos/hypr/
 //! workspace-screens`; no file, as before Hyprland first ran, means no Items. The pins are the
@@ -48,6 +49,8 @@ pub const SHOW: &str = "show";
 pub const PIN: &str = "pin";
 /// Takes a screen's pin away.
 pub const UNPIN: &str = "unpin";
+/// Moves the shown workspace to the position's group.
+pub const MOVE: &str = "move";
 /// Names a group, with the name in [`NAME_ARGUMENT`].
 pub const NAME: &str = "name";
 /// The name a "Name group N…" Item asks for; blank takes the name away.
@@ -95,9 +98,16 @@ impl Place {
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Target {
     Show(String),
-    Pin { screen: String, number: u32 },
+    Pin {
+        screen: String,
+        number: u32,
+    },
     Unpin(String),
     Name(u32),
+    /// The shown workspace to the group of this block.
+    MoveTo(u32),
+    /// The shown workspace's group to the screen on this connector.
+    GroupTo(String),
 }
 
 impl Desk {
@@ -186,6 +196,10 @@ impl Desk {
         let file = || self.groups.as_ref().map(|(file, _)| file.as_path()).ok_or_else(unknown);
         let edited = match (target, action) {
             (Target::Show(position), SHOW) => return show(&position, runner),
+            (Target::MoveTo(block), MOVE) => return dispatch(&format!("move_to_group({block})"), runner),
+            (Target::GroupTo(connector), MOVE) => {
+                return dispatch(&format!("move_group_to_monitor(nil, \"{connector}\")"), runner);
+            }
             (Target::Pin { screen, number }, PIN) => groups::pin(file()?, &screen, number),
             (Target::Unpin(screen), UNPIN) => groups::unpin(file()?, &screen),
             (Target::Name(number), NAME) => {
@@ -206,6 +220,17 @@ impl Desk {
             .iter()
             .map(|place| (show_item(place), Target::Show(place.position.clone())))
             .collect();
+        targets.extend(
+            self.places
+                .iter()
+                .map(|place| (move_item(place), Target::MoveTo(place.block))),
+        );
+        targets.extend(
+            self.places
+                .iter()
+                .filter(|place| !place.connector.is_empty())
+                .map(|place| (group_to_item(place), Target::GroupTo(place.connector.clone()))),
+        );
         if let Some((_, Ok(groups))) = &self.groups {
             targets.extend(self.group_targets(groups));
         }
@@ -291,10 +316,15 @@ pub fn file() -> Option<PathBuf> {
 
 /// Asks Hyprland to go to the group of `position`.
 fn show(position: &str, runner: &impl Runner) -> Result<Ran, String> {
+    dispatch(&format!("go_to_position(\"{position}\")"), runner)
+}
+
+/// Asks Hyprland to run `call` of `config/hypr/workspaces.lua`.
+fn dispatch(call: &str, runner: &impl Runner) -> Result<Ran, String> {
     let argv = [
         "hyprctl".to_owned(),
         "dispatch".to_owned(),
-        format!("dot.workspaces.go_to_position(\"{position}\")"),
+        format!("dot.workspaces.{call}"),
     ];
     runner
         .launch(&argv, Duration::ZERO)
@@ -370,6 +400,40 @@ fn show_item(place: &Place) -> Item {
         show_subtitle(place),
         &["position", "where are my windows"],
         Action::new(SHOW, "Go to it"),
+    )
+}
+
+/// "group 1: Left", "the laptop panel's group".
+fn group_words(place: &Place) -> String {
+    if place.position == PANEL {
+        "the laptop panel's group".to_owned()
+    } else if place.name.is_empty() {
+        format!("group {}", place.position)
+    } else {
+        format!("group {}: {}", place.position, place.name)
+    }
+}
+
+fn move_item(place: &Place) -> Item {
+    item(
+        format!("desk-move:{}", place.position),
+        format!("Move this workspace to {}", group_words(place)),
+        "Its windows go after that group's last; the numbers stay where they are".to_owned(),
+        &["move workspace", "workspace to group", "carry workspace"],
+        Action::new(MOVE, "Move"),
+    )
+}
+
+fn group_to_item(place: &Place) -> Item {
+    item(
+        format!("desk-group-to:{}", place.position),
+        format!("Move this workspace group to {}", place.screen),
+        format!(
+            "Its workspaces join those of {}, each under its number while that is free",
+            place.connector
+        ),
+        &["move group", "group to screen", "group to monitor"],
+        Action::new(MOVE, "Move"),
     )
 }
 
