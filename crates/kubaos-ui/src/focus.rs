@@ -22,8 +22,8 @@
 //!   [`Easing::Standard`], never the flicker, which is for power changes.
 //! - Lit content's glow ([`lit_content`]): a control's label and symbol drawn in its tone, or a
 //!   label on its fill, glowing round their letters and strokes.
-//! - A thin lit line's glow ([`line_glow`]): a banner's or a collapsible's rail; a lit arc's
-//!   ([`arc`]); and a stroke's ([`stroke_glow`]): the echo along a sheet's top edge.
+//! - A thin lit line's glow ([`line_glow`]): a banner's or a collapsible's rail, the echo along a
+//!   sheet's top edge; and a lit arc's ([`arc`]).
 //!
 //! # Not here
 //!
@@ -758,31 +758,6 @@ pub fn content_rings(scale: Scale, which: ContentGlow) -> Vec<(f32, f32)> {
         .collect()
 }
 
-/// `which`'s glow round a stroke at `scale`, as bands that all start at the stroke and reach a
-/// device pixel further out each: each band's reach, in logical pixels either side of the stroke,
-/// and its opacity. Stroked wider by twice its reach under the stroke, they make `which`'s glow at
-/// the middle of every device pixel out, as [`rings`] make a control's: the echo along a sheet's
-/// top edge.
-pub fn stroke_glow(scale: Scale, which: ContentGlow) -> Vec<(f32, f32)> {
-    let (near, _) = which.reach();
-    let count = device_reach(near, scale);
-    let hairline = scale.hairline();
-    let at = |i: u16| {
-        if i >= count {
-            return 0.0;
-        }
-        which.at(hairline * (f32::from(i) + 0.5))
-    };
-    (0..count)
-        .map(|i| {
-            // Every band out to this one covers this device pixel, so this one adds what takes the
-            // glow from the next pixel out's to its own.
-            let opacity = 1.0 - (1.0 - at(i)) / (1.0 - at(i + 1)).max(f32::EPSILON);
-            (hairline * (f32::from(i) + 1.0), opacity)
-        })
-        .collect()
-}
-
 /// A control's glow as the blurs a thin line casts: each one's spread and its opacity.
 pub const CONTROL_BLURS: &[(u16, f32)] = &[
     (tokens::FOCUS_NEAR, tokens::FOCUS_NEAR_OPACITY),
@@ -842,23 +817,32 @@ pub fn line_glow(scale: Scale, width: f32, blurs: &[(u16, f32)]) -> Vec<LineRing
 }
 
 impl LineRing {
-    /// Draws it in `colour` round `line`, which stands on end.
+    /// Its outer edge round `line`, which stands on end or lies flat.
+    fn around(self, line: Rectangle) -> Rectangle {
+        let (x, y) = if line.width > line.height {
+            (self.along, self.across)
+        } else {
+            (self.across, self.along)
+        };
+        Rectangle {
+            x: line.x - x,
+            y: line.y - y,
+            width: line.width + 2.0 * x,
+            height: line.height + 2.0 * y,
+        }
+    }
+
+    /// Draws it in `colour` round `line`, which stands on end or lies flat.
     pub fn draw(self, renderer: &mut Renderer, line: Rectangle, colour: Color) {
-        let width = line.width + 2.0 * self.across;
-        let height = line.height + 2.0 * self.along;
-        if height <= 0.0 {
+        let bounds = self.around(line);
+        if bounds.width <= 0.0 || bounds.height <= 0.0 {
             return;
         }
         renderer.fill_quad(
             renderer::Quad {
-                bounds: Rectangle {
-                    x: line.x - self.across,
-                    y: line.y - self.along,
-                    width,
-                    height,
-                },
+                bounds,
                 border: Border::default()
-                    .rounded(width / 2.0)
+                    .rounded(bounds.width.min(bounds.height) / 2.0)
                     .width(self.thick)
                     .color(color::alpha(colour, self.opacity)),
                 snap: true,

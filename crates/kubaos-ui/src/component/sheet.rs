@@ -18,8 +18,6 @@ use std::fmt;
 use std::ops::Range;
 
 use iced::Background;
-use iced::Border;
-use iced::Color;
 use iced::Element;
 use iced::Length;
 use iced::Rectangle;
@@ -37,8 +35,8 @@ use iced::widget;
 
 use crate::color;
 use crate::elevation::glass;
-use crate::focus::ContentGlow;
-use crate::focus::stroke_glow;
+use crate::focus::CONTENT_BLURS;
+use crate::focus::line_glow;
 use crate::look::Look;
 use crate::look::radius;
 use crate::probe;
@@ -179,20 +177,8 @@ impl<M> Widget<M, Theme, Renderer> for Echo {
         let signs = look.signs();
         renderer.with_layer(*viewport, |renderer| {
             if signs > 0.0 {
-                for (out, opacity) in stroke_glow(look.scale, ContentGlow::Content) {
-                    renderer.fill_quad(
-                        renderer::Quad {
-                            bounds: line.expand(out),
-                            border: Border {
-                                color: color::alpha(c.primary, opacity * signs),
-                                width: out,
-                                radius: out.into(),
-                            },
-                            snap: true,
-                            ..renderer::Quad::default()
-                        },
-                        Background::Color(Color::TRANSPARENT),
-                    );
+                for ring in line_glow(look.scale, line.height, CONTENT_BLURS) {
+                    ring.draw(renderer, line, color::alpha(c.primary, signs));
                 }
             }
             let colour = match look.mode {
