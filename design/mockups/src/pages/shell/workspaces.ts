@@ -54,6 +54,9 @@
 // Move to group and Move to screen open their lists in place, Back first, as every submenu: the
 // other groups, and the screens less the one a screen's own group belongs to (a borrowed group may
 // go to the screen it is shown on, joining its own group). With nothing to list, either is off.
+// Rename puts a borrowed group's name up for typing over in place, the row held open, all of it
+// selected as a field's text is: Enter keeps a name that isn't blank, Esc or a click away puts the
+// old one back.
 //
 // It isn't the library's `Pill`: its cells glide every frame. It has no part in `src/lib/` yet.
 
@@ -144,6 +147,8 @@ export interface WorkspacesOptions {
   readonly menu?: MenuPin;
   /** The screens plugged in, this pill's first: the Overview's two stand-ins unless given. */
   readonly screens?: readonly string[];
+  /** The group, by block, whose name is held being typed over, all of it selected. */
+  readonly renaming?: number;
 }
 
 /**
@@ -330,6 +335,8 @@ export function workspaces(options: WorkspacesOptions = {}): HTMLElement {
   element.toggleAttribute("data-only-current", marks === "numbers" && (options.onlyCurrent ?? false));
   element.style.setProperty("--ws-ink", inkInset(marks, kanji));
   pin(element, options.pinned);
+  // A name typed over holds the row open, as a carry does.
+  element.toggleAttribute("data-renaming", options.renaming !== undefined);
   const cells = document.createElement("span");
   cells.className = "shell-ws-cells";
   const content = document.createElement("span");
@@ -348,7 +355,7 @@ export function workspaces(options: WorkspacesOptions = {}): HTMLElement {
   type Carry = { key: string; from: Band[]; home: Landing; landing: Landing; snapped: boolean; disc: HTMLElement; landed: boolean; anchor: (() => Point) | null; number: number; roll: Rolling | null };
   let carry: Carry | null = null;
   /** The group whose name is being typed over, by block. */
-  let renaming: number | null = null;
+  let renaming: number | null = options.renaming ?? null;
   let entries: Entry[] = [];
 
   function entriesNow(): Entry[] {
@@ -441,7 +448,11 @@ export function workspaces(options: WorkspacesOptions = {}): HTMLElement {
       name.classList.add("shell-ws-name");
       name.style.setProperty("--inset", String(Math.round(numberRoom(entry.workspace, kanji))));
       box.append(name);
-      if (renaming === entry.block) editName(name, entry, box);
+      if (renaming === entry.block) {
+        // Put up for typing over, all of it selected, as a field's text is.
+        name.dataset.selected = "";
+        if (options.live) editName(name, entry, box);
+      }
       else box.addEventListener("click", () => choose(entry.space));
       return box;
     }
@@ -1077,6 +1088,7 @@ export function workspaces(options: WorkspacesOptions = {}): HTMLElement {
   /** Puts the name of group `block` up for typing over, in place. */
   function rename(block: number): void {
     renaming = block;
+    element.dataset.renaming = "";
     render(false);
   }
 
@@ -1087,15 +1099,20 @@ export function workspaces(options: WorkspacesOptions = {}): HTMLElement {
     const finish = (keep: boolean) => {
       if (renaming !== entry.block) return;
       renaming = null;
+      delete element.dataset.renaming;
       const typed = (name.textContent ?? "").trim();
       if (keep && typed !== "") bands = bands.map((band) => (band.block === entry.block ? { ...band, name: typed } : band));
       render(true);
     };
+    // The whole name starts selected, drawn as a field's selection is; the first key or press
+    // hands it to the page's own selection, in the same light.
+    const handOver = () => delete name.dataset.selected;
+    name.addEventListener("pointerdown", handOver);
     name.addEventListener("input", () => box.style.setProperty("--slot-width", String(widthOf({ ...entry, label: name.textContent ?? "" }, kanji))));
     name.addEventListener("keydown", (event) => {
       if (event.key === "Enter") finish(true);
       else if (event.key === "Escape") finish(false);
-      else return;
+      else return handOver();
       event.preventDefault();
     });
     name.addEventListener("blur", () => finish(false));

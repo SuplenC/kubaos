@@ -220,6 +220,7 @@ export default page<State>({
         { name: "Move to screen, the screen's own", for: "every other screen", sample: () => workspaces({ groups: LIVE, menu: { group: 0, list: "screen" } }) },
         { name: "Move to screen, borrowed", for: "every screen, this one too: it joins its group", sample: () => workspaces({ groups: LIVE, menu: { group: 1, list: "screen" } }) },
         { name: "Move to screen, one screen", for: "the screen's own group has nowhere to go: off", sample: () => workspaces({ groups: LIVE, screens: ["Laptop"], menu: { group: 0 } }) },
+        { name: "Renaming", for: "Rename: Desk's name typed over in place, all of it selected", sample: () => workspaces({ groups: LIVE, renaming: 1 }) },
       ],
     },
   ],

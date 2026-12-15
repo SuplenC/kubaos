@@ -43,7 +43,7 @@
     --ws-extras-shown var(--motion-long) var(--easing-standard);
 }
 
-.shell-ws:is(:hover, [data-pinned="hover"], [data-pinned="pressed"], [data-carrying]),
+.shell-ws:is(:hover, [data-pinned="hover"], [data-pinned="pressed"], [data-carrying], [data-renaming]),
 .shell-ws-room:has(> .shell-ws-menu) > .shell-ws {
   --ws-extras: 1;
   --ws-extras-shown: 1;
@@ -329,6 +329,21 @@
   outline: none;
   cursor: text;
   user-select: text;
+}
+
+/* Its text selected, in a field's light: `primary` at `opacity.selection`, at the small radius,
+   while all of it is; the page's own selection once a key or a press moves it. */
+.shell-ws-name[data-selected] {
+  border-radius: var(--radius-small);
+  background: rgb(from var(--color-primary) r g b / var(--opacity-selection));
+}
+
+.shell-ws-name[data-selected]::selection {
+  background: transparent;
+}
+
+.shell-ws-name[contenteditable]::selection {
+  background: rgb(from var(--color-primary) r g b / var(--opacity-selection));
 }
 
 /* A workspace's mark, lit as far as `--ws-lit` (the shown workspace, and one asking for attention)
