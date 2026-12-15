@@ -142,9 +142,11 @@ Item {
                 Component {
                     id: skeletonRow
 
+                    // Every other skeleton shorter, counted from the first, so rows one under
+                    // another don't read as one block.
                     K.ListRow {
                         loading: true
-                        share: live.index % 2 ? 0.45 : 0.7
+                        share: Number(live.key.split(":")[1]) % 2 ? 0.45 : 0.7
                     }
                 }
 
@@ -170,10 +172,13 @@ Item {
             }
         }
 
+        // The form stands 8 in from the well's edge, inside the 12 the rows keep.
         ConnectForm {
             id: form
 
             anchors.fill: parent
+            anchors.leftMargin: K.Tokens.space.s8 - well.inset
+            anchors.rightMargin: K.Tokens.space.s8 - well.inset
             visible: opacity > 0
             enabled: root.formOpen
             opacity: root.formOpen ? 1 : 0
@@ -188,7 +193,9 @@ Item {
         }
 
         K.EmptyState {
-            anchors.verticalCenter: parent.verticalCenter
+            readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
+
+            y: K.Look.centre(parent.height - height, dpr)
             width: parent.width
             room: parent.width
             visible: root.off
