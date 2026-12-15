@@ -27,6 +27,10 @@ Item {
     property url cutout: ""
     property url plate: ""
     property bool depth: true
+    // How far the picture grows pushed in at rest (`DepthPicture`'s `pushedIn`).
+    property real pushedIn: K.Tokens.scale.push
+    // The digits' tint as the picture's depth files give it, read off the picture when empty.
+    property string givenTint: ""
     // "rest", "awake" or "desktop": where it stands while no move plays. A move ends in its own.
     property string phase: "rest"
     // What the field shows: "rest", "loading" (a password or a finger being checked), "error" (a
@@ -131,7 +135,7 @@ Item {
     // A wrong password: the field shakes, empties and turns Invalid.
     function wrong(): void {
         field.text = "";
-        if (!root.opening)
+        if (!root.opening && root.phase === "awake")
             root.play("wrong");
     }
 
@@ -197,7 +201,9 @@ Item {
     // minutes turn. Each on whole device pixels.
     readonly property real margin: K.Tokens.space.s32
     readonly property real reference: K.Tokens.type.clock_rest.size
-    readonly property real restSize: root.portrait ? Math.floor((root.width - 2 * root.margin) * root.reference / root.widestRest * root.dpr) / root.dpr : K.Look.snap(Math.min(K.Tokens.scale.lock_clock * root.height, K.Tokens.scale.lock_clock_width * root.width), root.dpr)
+    // A screen with no size yet (a surface before its first configure) draws its clock a pixel
+    // tall rather than dividing by nothing.
+    readonly property real restSize: Math.max(1, root.portrait ? Math.floor((root.width - 2 * root.margin) * root.reference / root.widestRest * root.dpr) / root.dpr : K.Look.snap(Math.min(K.Tokens.scale.lock_clock * root.height, K.Tokens.scale.lock_clock_width * root.width), root.dpr))
     // Geist Light's cap height, a share of its size: the digits' box is their caps.
     readonly property real cap: K.Advances.capHeight(K.Tokens.type.clock_rest) / root.reference
     // The widest time the clock can show at `type.clock_rest`, figure by figure: the widest hour,
@@ -236,10 +242,8 @@ Item {
     // How far the kicker's baseline is down its line, a share of its size: the date's, Geist's.
     readonly property real kickerBase: {
         const style = K.Tokens.type.clock_date;
-        const metrics = K.Advances.metricsFor(K.Advances.fontKey(style, false, false), style, false, false);
-        const ascent = metrics.ascent / K.Advances.precision / style.size;
-        const descent = metrics.descent / K.Advances.precision / style.size;
-        return (style.line / style.size - ascent - descent) / 2 + ascent;
+        const ascent = K.Advances.ascent(style);
+        return ((style.line - ascent - K.Advances.descent(style)) / 2 + ascent) / style.size;
     }
     // The digits' cap top at rest: their baseline `scale.lock_clock_base` of the screen's height down
     // (`scale.lock_clock_base_portrait` on a portrait one), the same on every wallpaper.
@@ -278,7 +282,7 @@ Item {
 
     // The digits' colour: the picture's tint at rest (`on_surface` until it has arrived), toward
     // `on_surface` along the flight; the kicker's, the tint toward its own roles.
-    readonly property color tinted: root.tint !== "" ? root.tint : K.Tokens.color.on_surface
+    readonly property color tinted: root.givenTint !== "" ? root.givenTint : root.tint !== "" ? root.tint : K.Tokens.color.on_surface
     readonly property color digitsColour: K.Look.mix(root.tinted, K.Tokens.color.on_surface, root.flown)
     readonly property color placeColour: K.Look.mix(root.tinted, K.Tokens.color.primary, root.flown)
     readonly property color dateColour: K.Look.mix(K.Look.alpha(root.tinted, K.Tokens.opacity.clock_date), K.Tokens.color.on_surface_variant, root.flown)
@@ -300,9 +304,8 @@ Item {
     // The bar time's baseline under the band's top, read off the pill's layout and its font.
     function readBar(): void {
         const style = K.Tokens.type.body;
-        const metrics = K.Advances.metricsFor(K.Advances.fontKey(style, false, false), style, false, false);
-        const ascent = metrics.ascent / K.Advances.precision;
-        const height = ascent + metrics.descent / K.Advances.precision;
+        const ascent = K.Advances.ascent(style);
+        const height = ascent + K.Advances.descent(style);
         const inside = Math.round(((style.line - height) / 2 + ascent) * root.dpr) / root.dpr;
         root.barBase = pill.timeWords.mapToItem(pill, 0, 0).y + inside;
     }
@@ -432,6 +435,7 @@ Item {
         plate: root.plate
         depth: root.depth
         push: root.n.push
+        pushedIn: root.pushedIn
         blur: K.Tokens.size.lock_blur * root.n.wake
         dim: root.n.dim
 
@@ -735,7 +739,7 @@ Item {
     // The picture's tint under the rest digits, read once the picture is in: its pixels under the
     // digits' box as they stand at rest, pushed in, every other one of the picture's own.
     Loader {
-        active: root.picture.toString() !== "" && wallpaper.ready && root.tint === "" && root.time !== ""
+        active: root.picture.toString() !== "" && wallpaper.ready && root.givenTint === "" && root.tint === "" && root.time !== ""
 
         sourceComponent: Canvas {
             id: reader
@@ -753,7 +757,7 @@ Item {
                 if (!image || image.width === 0)
                     return;
                 const scale = Math.max(root.width / image.width, root.height / image.height);
-                const push = K.Motion.reduced ? 1 : K.Tokens.scale.push;
+                const push = K.Motion.reduced ? 1 : root.pushedIn;
                 const flat = {
                     left: (root.width - image.width * scale) / 2,
                     top: (root.height - image.height * scale) / 2

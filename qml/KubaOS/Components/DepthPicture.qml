@@ -27,6 +27,9 @@ Item {
     // How far it is pushed in, 0 the picture at 1:1 to 1. Whoever holds it moves it; reduce motion
     // holds it at 1:1.
     property real push: 0
+    // How far the picture grows pushed all the way in, `scale.push` unless its owner's settings say
+    // otherwise; over its plate the city grows by as much again (`scale.near` at the token's).
+    property real pushedIn: Tokens.scale.push
     // Whether the city stands off the sky. Turned off, it settles onto it over `long`.
     property bool depth: true
     // How far the city stands ahead of its sky, as the picture slides past.
@@ -57,8 +60,8 @@ Item {
     // Whether the city is drawn: with depth on, and while it is still settling onto the sky.
     readonly property bool cityShown: root.depth && root.layered || root.standing > 0
     readonly property real shownPush: K.Motion.reduced ? 0 : root.push
-    readonly property real pushed: 1 + (Tokens.scale.push - 1) * root.shownPush
-    readonly property real neared: root.pushed + (Tokens.scale.near - Tokens.scale.push) * root.shownPush * root.standing
+    readonly property real pushed: 1 + (root.pushedIn - 1) * root.shownPush
+    readonly property real neared: root.pushed + (root.pushedIn - 1) * (Tokens.scale.near - Tokens.scale.push) / (Tokens.scale.push - 1) * root.shownPush * root.standing
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     readonly property var probe: !root.probed ? null : ({
             role: "component",
