@@ -119,7 +119,8 @@ export function panel(options: PanelOptions = {}): HTMLElement {
           live: options.live ?? false,
           selected: at === mine,
           current: inner,
-          onRaise: (raised) => recede(raised ? element : null),
+          unfolded: options.unfolded === mine,
+          onRaise: (raised) => recedeBehind(list, raised ? element : null),
           onDismiss: (which) => dismiss(notes, which),
           onOpen: () => {
             at = mine;
@@ -143,27 +144,8 @@ export function panel(options: PanelOptions = {}): HTMLElement {
     say();
     if (options.fanned !== undefined) {
       const lifted = placed[options.fanned]?.element;
-      if (lifted) requestAnimationFrame(() => recede(lifted, true));
-    }
-    if (options.unfolded !== undefined) placed[options.unfolded]?.element.cards()[0]?.press();
-  }
-
-  /** Every row but `lifted` sits back, and those it covers go. */
-  function recede(lifted: GroupElement | null, still = false): void {
-    list.toggleAttribute("data-receding", lifted !== null);
-    if (!lifted) return;
-    const top = lifted.offsetTop;
-    const cover = Math.max(lifted.offsetHeight, lifted.scrollHeight);
-    for (const each of list.children) {
-      const row = each as HTMLElement;
-      if (row === lifted) {
-        row.classList.remove("k-notif-behind");
-        continue;
-      }
-      row.classList.add("k-notif-behind");
-      const covered = row.offsetTop < top + cover && row.offsetTop + row.offsetHeight > top;
-      row.toggleAttribute("data-covered", covered);
-      if (still) row.style.setProperty("--recede", "1");
+      // A frame later, once the group has laid its cards out.
+      if (lifted) requestAnimationFrame(() => requestAnimationFrame(() => recedeBehind(list, lifted, true)));
     }
   }
 
@@ -257,6 +239,32 @@ export function panel(options: PanelOptions = {}): HTMLElement {
 
   if (at >= 0) requestAnimationFrame(() => select(false));
   return page.element;
+}
+
+/**
+ * Every row of `list` but `lifted` sits back, and those it covers go; with none lifted they come
+ * back. `still` puts them there at once, as a page drawn still.
+ */
+export function recedeBehind(list: HTMLElement, lifted: HTMLElement | null, still = false): void {
+  list.toggleAttribute("data-receding", lifted !== null);
+  if (!lifted) return;
+  const top = lifted.offsetTop;
+  // How far its preview reaches once spread: its hover catcher's height, which spans the spread
+  // cards and the "+N more" line, read from the layout it eases to. Not its scroll height, which
+  // counts the shadows past them.
+  const catcher = lifted.querySelector<HTMLElement>(":scope > .k-notif-catcher");
+  const cover = Math.max(lifted.offsetHeight, Number.parseFloat(catcher?.style.getPropertyValue("--k-h") ?? "") || 0);
+  for (const each of list.children) {
+    const row = each as HTMLElement;
+    if (row === lifted) {
+      row.classList.remove("k-notif-behind");
+      continue;
+    }
+    row.classList.add("k-notif-behind");
+    const covered = row.offsetTop < top + cover && row.offsetTop + row.offsetHeight > top;
+    row.toggleAttribute("data-covered", covered);
+    if (still) row.style.setProperty("--recede", "1");
+  }
 }
 
 /** The panel on its screen: the right edge from the bar to the frame's foot. */

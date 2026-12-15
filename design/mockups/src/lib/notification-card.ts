@@ -189,7 +189,8 @@ export function card(note: Note, options: CardOptions = {}): HTMLElement {
     said.style.removeProperty("height");
     face.style.setProperty("--folded", `${folded}px`);
     face.style.setProperty("--full", `${full}px`);
-    face.style.removeProperty("--unfold");
+    // Back to its own state: a card made unfolded stays so.
+    face.style.setProperty("--unfold", unfolded ? "1" : "0");
     face.toggleAttribute("data-open", was);
     refit(said);
     const foldable = full > folded + 0.5;

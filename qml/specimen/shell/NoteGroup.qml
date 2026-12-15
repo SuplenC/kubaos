@@ -6,6 +6,9 @@ import KubaOS.Components as K
 K.NotificationGroup {
     id: group
 
+    // Its newest card's text unfolded to the whole of it.
+    property bool unfoldedNewest: false
+
     delegate: K.NotificationCard {
         required property int index
         readonly property var note: group.items[index] ?? ({})
@@ -19,5 +22,6 @@ K.NotificationGroup {
         body: note.body ?? ""
         mainAction: note.main ?? ""
         otherActions: note.others ?? []
+        unfolded: group.unfoldedNewest && index === 0
     }
 }

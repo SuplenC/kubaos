@@ -28,6 +28,8 @@ Corner {
     // the list.
     property var opened: []
     property int selected: -1
+    // The group whose newest card shows its whole text, by its place down the list.
+    property int unfolded: -1
     property int fanned: -1
     property string title: "Notifications"
     property string subtitle: "5 new"
@@ -100,7 +102,9 @@ Corner {
                         shown: notifications.lit
                     }
                 },
+                // With nothing to clear, Clear all goes.
                 Action {
+                    visible: !(notifications.shows === "empty" || (notifications.shows === "rest" && notifications.rows.length === 0))
                     icon: "clear_all"
                     label: "Clear all"
                 }
@@ -156,6 +160,7 @@ Corner {
                             NoteGroup {
                                 items: entry.modelData.items
                                 open: notifications.opened.includes(entry.modelData.place)
+                                unfoldedNewest: notifications.unfolded === entry.modelData.place
                                 selected: notifications.selected === entry.modelData.place
                                 armed: notifications.fanned === entry.modelData.place
                             }

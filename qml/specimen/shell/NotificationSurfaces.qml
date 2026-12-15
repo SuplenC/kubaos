@@ -21,7 +21,7 @@ K.Section {
             }))]
 
     title: "Notification surfaces"
-    description: "The notifications panel: New and Earlier with the keyboard on a group, all read, silenced, a group previewed and opened, the keys' card, nothing, one, many and a card's menu. The bell's peek: three apps and more, nothing past it, a group previewed. The popup stack: one, four apps, several from one app, one under the pointer, with the keyboard and opened, a critical one among them, and five apps."
+    description: "The notifications panel: New and Earlier with the keyboard on a group, all read, silenced, a card unfolded, a group previewed and opened, the keys' card, nothing, one, many and a card's menu. The bell's peek: three apps and more, nothing past it, a group previewed, a group opened. The popup stack: one, four apps, several from one app, one under the pointer, with the keyboard and opened, a critical one among them, and five apps."
 
     K.Flow {
         gap: K.Tokens.space.s24
@@ -47,6 +47,11 @@ K.Section {
 
         NotificationsPanel {
             selected: 1
+        }
+
+        NotificationsPanel {
+            selected: 1
+            unfolded: 1
         }
 
         NotificationsPanel {
@@ -132,6 +137,10 @@ K.Section {
             fanned: true
         }
 
+        Peek {
+            opened: true
+        }
+
         Popups {
             notes: [Notes.build]
             times: [0.6]
@@ -181,8 +190,21 @@ K.Section {
 
         property var groups: root.peeked
         property int more: 1
-        // The first group previewed, the others sitting back.
+        // The first group previewed, the others and the footer sitting back, gone where it covers
+        // them.
         property bool fanned: false
+        // The first group opened in place.
+        property bool opened: false
+        readonly property Item lifted: peek.fanned && peekGroups.count > 0 ? peekGroups.itemAt(0) : null
+
+        // How much of a row from `top` down `height` shows behind the preview.
+        function behind(top: real, height: real): real {
+            const lifted = peek.lifted;
+            if (!lifted)
+                return 1;
+            const covered = top < lifted.y + lifted.extent && top + height > lifted.y;
+            return 1 - (covered ? 1 : K.Tokens.opacity.recede) * lifted.recede;
+        }
 
         itemEnd: K.Tokens.space.s64 + K.Tokens.space.s32 + K.Tokens.space.s8
         itemWidth: K.Tokens.space.s24
@@ -205,9 +227,13 @@ K.Section {
                 spacing: K.Tokens.space.s8
 
                 Repeater {
+                    id: peekGroups
+
                     model: peek.groups
 
                     delegate: NoteGroup {
+                        id: peekGroup
+
                         required property var modelData
                         required property int index
 
@@ -215,15 +241,18 @@ K.Section {
                         z: armed ? 1 : 0
                         items: modelData
                         armed: peek.fanned && index === 0
-                        opacity: peek.fanned && index > 0 ? 1 - K.Tokens.opacity.recede : 1
+                        open: peek.opened && index === 0
+                        opacity: index > 0 ? peek.behind(peekGroup.y, peekGroup.height) : 1
                     }
                 }
 
                 // +N more at its start, Mark all read and Clear at its end.
                 Item {
+                    id: peekFooter
+
                     width: peekStack.width
                     height: clear.height
-                    opacity: peek.fanned ? 1 - K.Tokens.opacity.recede : 1
+                    opacity: peek.behind(peekFooter.y, peekFooter.height)
 
                     Quiet {
                         visible: peek.more > 0
