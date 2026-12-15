@@ -36,6 +36,33 @@
   padding: var(--space-s16);
 }
 
+/* The peek's card is as tall as its groups and footer up to the room under the bar
+   (`--sheet-room`), past which its groups scroll and the footer stays under them. */
+.k-notif-peek {
+  max-height: var(--sheet-room, none);
+}
+
+.k-notif-peek > .k-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+.k-notif-peek > .k-notif-footer {
+  flex: none;
+}
+
+/* The thumb at the card's end, in its padding, out of the cards' way. */
+.k-notif-peek > .k-scroll > .k-scroll-thumb {
+  right: calc(-1 * var(--space-s16));
+}
+
+/* The peek's groups, `space.s8` apart, as the stack's. */
+.k-notif-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s8);
+}
+
 .k-notif-stack > .k-notif-arriving {
   animation:
     k-notif-slide-in var(--motion-long) var(--easing-emphasized_decel) both,

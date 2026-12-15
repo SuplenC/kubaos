@@ -658,6 +658,16 @@
   overflow: clip;
 }
 
+/* Content that fits, where it is drawn uncut (`fitsUncut`): nothing scrolls, and nothing is cut. */
+.k-scroll[data-fits-uncut][data-fits] > .k-scroll-view,
+.k-scroll[data-fits-uncut][data-fits] > .k-scroll-view > .k-scroll-body {
+  overflow: visible;
+}
+
+.k-scroll[data-fits-uncut][data-fits] > .k-scroll-thumb {
+  display: none;
+}
+
 /* The thumb: on the box's end, along the whole room the view shows, floating over the content. */
 .k-scroll-thumb {
   position: absolute;
