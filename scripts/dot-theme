@@ -490,7 +490,7 @@ apply_default() {
 # wallpaper's own, in the files whose `wallpaper` key the contract defines.
 name_wallpaper() {
   local from=$1 to=$2 f text
-  for f in colors.json hypr.lua nvim.lua; do
+  for f in colors.json colors-night.json hypr.lua nvim.lua; do
     [[ -f $STATE/$f ]] || continue
     text=$(<"$STATE/$f")
     # In place, like write_state: Quickshell's watch on colors.json stays valid.

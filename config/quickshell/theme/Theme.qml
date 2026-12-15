@@ -9,28 +9,62 @@ import KubaOS.Components as K
 // design/tokens.toml), the colours matugen derived from the wallpaper
 // (~/.local/state/theme/colors.json, written by `dot-theme`, reloaded when it changes), and says
 // where that state lives. Everything the shell draws reads `KubaOS.Components` directly.
+//
+// While `night` is on (the lock sets it while the session is locked) the tokens take the
+// wallpaper's night scheme instead, colors-night.json, whatever the mode; without that file they
+// keep colors.json's.
 Singleton {
     id: root
 
     readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || `${Quickshell.env("HOME")}/.local/state`) + "/theme"
 
     // matugen's colours as colors.json holds them, or nothing before it has been read.
-    readonly property var palette: K.Tokens.matugen ?? ({})
+    property var palette: ({})
+    // The same in the night scheme, as colors-night.json holds them, or null.
+    property var nightPalette: null
+    property bool night: false
 
-    function load(text: string): void {
+    function read(text: string, file: string): var {
         try {
-            K.Tokens.matugen = JSON.parse(text);
+            return JSON.parse(text);
         } catch (e) {
-            console.warn(`Theme: ignoring unreadable colors.json: ${e}`);
+            console.warn(`Theme: ignoring unreadable ${file}: ${e}`);
+            return null;
         }
     }
+
+    function apply(): void {
+        const day = Object.keys(root.palette).length > 0 ? root.palette : null;
+        K.Tokens.matugen = root.night && root.nightPalette !== null ? root.nightPalette : day;
+    }
+
+    onPaletteChanged: root.apply()
+    onNightPaletteChanged: root.apply()
+    onNightChanged: root.apply()
 
     FileView {
         path: `${root.stateDir}/colors.json`
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: root.load(text())
-        onLoadFailed: K.Tokens.matugen = null
+        onLoaded: {
+            const read = root.read(text(), "colors.json");
+            if (read !== null)
+                root.palette = read;
+        }
+        onLoadFailed: root.palette = ({})
+    }
+
+    FileView {
+        path: `${root.stateDir}/colors-night.json`
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            const read = root.read(text(), "colors-night.json");
+            if (read !== null)
+                root.nightPalette = read;
+        }
+        onLoadFailed: root.nightPalette = null
     }
 }
