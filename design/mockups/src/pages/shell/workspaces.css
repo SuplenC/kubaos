@@ -298,6 +298,12 @@
   pointer-events: none;
 }
 
+/* A still's disc, in its pill: the same place, at the pill's own pixels. */
+.shell-ws-disc[data-still] {
+  position: absolute;
+  z-index: 1;
+}
+
 .shell-ws[data-carrying],
 .shell-ws[data-carrying] * {
   cursor: grabbing;
