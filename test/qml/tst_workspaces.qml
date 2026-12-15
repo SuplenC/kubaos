@@ -34,6 +34,13 @@ TestCase {
         screen: headless
     }
 
+    // A second screen, standing at desk position 1.
+    HyprlandMonitor {
+        id: external
+
+        name: "DP-1"
+    }
+
     SignalSpy {
         id: chosen
 
@@ -114,6 +121,9 @@ TestCase {
 
     // Opens the menu of the cell of `key` and gives back its words, a separator as "-".
     function menuOf(key) {
+        // The `+`s and a group's name take their room only once the pointer is on the workspaces.
+        mouseMove(pill, 1, pill.height / 2);
+        tryCompare(pill, "extras", 1);
         const at = middle(key);
         mouseClick(pill, at.x, at.y, Qt.RightButton);
         tryVerify(() => pill.menuOn !== null);
@@ -132,6 +142,7 @@ TestCase {
         chosen.clear();
         carried.clear();
         renamed.clear();
+        Hyprland.others = [];
         tryVerify(() => !pill.carrying);
         Hyprland.spaces = suite.start;
         tryVerify(() => slots().length === 8 && slots().every(slot => !slot.leaving));
@@ -241,6 +252,34 @@ TestCase {
 
         pill.rows[2].act();
         compare(Hypr.asked, ['dot.workspaces.move_to_group(1, 1, "HEADLESS-1")']);
+    }
+
+    // What the open menu's Move to screen lists, and whether it can be taken.
+    function screens(key) {
+        menuOf(key);
+        const row = pill.rows.find(each => each.entry.text === "Move to screen");
+        if (row.entry.enabled === false)
+            return null;
+        row.act();
+        return pill.rows.slice(2).map(each => each.entry.text);
+    }
+
+    function test_the_screens_own_group_on_its_one_screen_has_nowhere_to_move() {
+        compare(screens("plus0"), null);
+    }
+
+    function test_the_screens_own_group_moves_to_the_other_screen_alone() {
+        Hyprland.others = [external];
+
+        compare(screens("plus0"), ["External 1"]);
+        pill.rows[2].act();
+        compare(Hypr.asked, ['dot.workspaces.move_group_to_monitor(0, "DP-1")']);
+    }
+
+    function test_a_borrowed_group_moves_to_any_screen_this_one_too() {
+        Hyprland.others = [external];
+
+        compare(screens("plus1"), ["Laptop", "External 1"]);
     }
 
     function test_a_name_typed_over_and_kept_is_renamed() {

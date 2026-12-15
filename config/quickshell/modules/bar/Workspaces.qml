@@ -101,11 +101,11 @@ K.Workspaces {
                                 },
                                 act: () => Hypr.moveToGroup(root.monitor, on.workspace, each.block)
                             }))];
-            return [...back, ...Hyprland.monitors.values.map(monitor => ({
+            return [...back, ...root.screensFor(group).map(name => ({
                             entry: {
-                                text: root.screenName(monitor.name)
+                                text: root.screenName(name)
                             },
-                            act: () => Hypr.moveGroupTo(group.block, monitor.name)
+                            act: () => Hypr.moveGroupTo(group.block, name)
                         }))];
         }
         const rows = [];
@@ -154,7 +154,8 @@ K.Workspaces {
         }, {
             entry: {
                 text: "Move to screen",
-                submenu: true
+                submenu: true,
+                enabled: root.screensFor(group).length > 0
             },
             act: () => root.showSub("screen"),
             stays: true
@@ -166,6 +167,13 @@ K.Workspaces {
             act: () => Hypr.deleteGroup(root.monitor, group.block)
         });
         return rows;
+    }
+
+    // The connectors of the screens `group` can move to: any but this one for this screen's own
+    // group; any for a borrowed one, this one too, where it joins this screen's own group.
+    function screensFor(group: var): var {
+        const names = Hyprland.monitors.values.map(monitor => monitor.name);
+        return group.borrowed ? names : names.filter(name => name !== root.monitor?.name);
     }
 
     // A screen as the menu names it: the laptop's own panel, or an external one by its desk
