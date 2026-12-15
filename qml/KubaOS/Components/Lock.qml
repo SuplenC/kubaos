@@ -198,14 +198,15 @@ Item {
     // The rest clock, the screen's share: on a wide screen `scale.lock_clock` of its height, at most
     // `scale.lock_clock_width` of its width; on a portrait one as large as fits its widest time in
     // the width less `space.s32` either side, so no time leaves it and the size never changes as the
-    // minutes turn. Each on whole logical pixels, as laid out.
+    // minutes turn. The sizes are on whole logical pixels, the places on whole device pixels.
     readonly property real margin: K.Tokens.space.s32
     readonly property real reference: K.Tokens.type.clock_rest.size
     // A screen with no size yet (a surface before its first configure) draws its clock a pixel
     // tall rather than dividing by nothing.
     readonly property real restSize: Math.max(1, root.portrait ? Math.floor((root.width - 2 * root.margin) * root.reference / root.widestRest) : Math.round(Math.min(K.Tokens.scale.lock_clock * root.height, K.Tokens.scale.lock_clock_width * root.width)))
-    // Geist Light's cap height, a share of its size: the digits' box is their caps.
-    readonly property real cap: K.Advances.capHeight(K.Tokens.type.clock_rest) / root.reference
+    // Geist Light's cap height, a share of its size: the digits' box is their caps. Read at
+    // `type.clock_rest` in the 64ths of a pixel a text engine lays boxes out in.
+    readonly property real cap: Math.round(K.Advances.capHeight(K.Tokens.type.clock_rest) * 64) / 64 / root.reference
     // The widest time the clock can show at `type.clock_rest`, figure by figure: the widest hour,
     // the colon and the widest minute, Geist's figures being proportional.
     readonly property real widestRest: {
@@ -247,10 +248,10 @@ Item {
     }
     // The digits' cap top at rest: their baseline `scale.lock_clock_base` of the screen's height down
     // (`scale.lock_clock_base_portrait` on a portrait one), the same on every wallpaper.
-    readonly property real restTop: Math.round((root.portrait ? K.Tokens.scale.lock_clock_base_portrait : K.Tokens.scale.lock_clock_base) * root.height - root.cap * root.restSize)
+    readonly property real restTop: Math.round(((root.portrait ? K.Tokens.scale.lock_clock_base_portrait : K.Tokens.scale.lock_clock_base) * root.height - root.cap * root.restSize) * root.dpr) / root.dpr
 
     // The bar's band, out above the screen by its height and its shadow's reach until it slides in.
-    readonly property real barShift: Math.round(-(K.Tokens.size.bar + K.Tokens.shadow.glass.y + K.Tokens.shadow.glass.blur) * (1 - root.n.barred))
+    readonly property real barShift: Math.round(-(K.Tokens.size.bar + K.Tokens.shadow.glass.y + K.Tokens.shadow.glass.blur) * (1 - root.n.barred) * root.dpr) / root.dpr
     readonly property real rowTop: Math.floor((K.Tokens.size.bar - K.Tokens.size.bar_row) / 2 * root.dpr) / root.dpr
     // Where the bar's time is: its middle across, and its baseline under the band's top.
     readonly property real barCx: pill.x + pill.capsuleMiddle
@@ -270,21 +271,21 @@ Item {
     // Geist Light's figures are a little narrower than Regular's: as it flies its letters spread by
     // what the bar's time is wider, an even share after each, so it lands as wide as the bar's time.
     readonly property real spread: (root.barNatural - root.digitsRest * K.Tokens.type.body.size / root.restSize) * root.flown
-    readonly property real digitsWidth: Math.ceil(root.digitsRest * root.k + root.spread - 0.001)
+    readonly property real digitsWidth: Math.ceil((root.digitsRest * root.k + root.spread) * root.dpr - 0.001) / root.dpr
     readonly property real digitsHeight: root.cap * root.sizeNow
     readonly property real barTop: root.barShift + root.rowTop + root.barBase - root.cap * K.Tokens.type.body.size
     readonly property real cx: root.width / 2 + (root.barCx - root.width / 2) * root.flown
-    readonly property real clockLeft: Math.floor(root.cx - root.digitsWidth / 2)
-    readonly property real clockTop: Math.round(root.restTop + (root.barTop - root.restTop) * root.flown)
+    readonly property real clockLeft: Math.floor((root.cx - root.digitsWidth / 2) * root.dpr) / root.dpr
+    readonly property real clockTop: Math.round((root.restTop + (root.barTop - root.restTop) * root.flown) * root.dpr) / root.dpr
     // The kicker scales with the clock as it is drawn now, never under `size.lock_date_least`.
     readonly property real kickerK: Math.max(root.k, K.Tokens.size.lock_date_least / root.kickerSize)
     readonly property real kickerNow: root.kickerSize * root.kickerK
     // Its line, in the 64ths of a device pixel a text engine lays lines out in.
     readonly property real kickerLine: Math.floor(K.Tokens.type.clock_date.line * root.kickerNow / K.Tokens.type.clock_date.size * 64 * root.dpr) / (64 * root.dpr)
-    readonly property real placeWidth: Math.ceil(root.placeAt20 * root.kickerNow / K.Tokens.type.clock_place.size - 0.001)
-    readonly property real dateWidth: Math.ceil(root.dateAt20 * root.kickerNow / K.Tokens.type.clock_date.size - 0.001)
-    readonly property real kickerLeft: Math.floor(root.cx - (root.placeWidth + root.dateWidth) / 2)
-    readonly property real kickerTop: root.clockTop + Math.round(-(root.kickerGap * root.k + root.kickerBase * root.kickerNow))
+    readonly property real placeWidth: Math.ceil(root.placeAt20 * root.kickerNow / K.Tokens.type.clock_place.size * root.dpr - 0.001) / root.dpr
+    readonly property real dateWidth: Math.ceil(root.dateAt20 * root.kickerNow / K.Tokens.type.clock_date.size * root.dpr - 0.001) / root.dpr
+    readonly property real kickerLeft: Math.floor((root.cx - (root.placeWidth + root.dateWidth) / 2) * root.dpr) / root.dpr
+    readonly property real kickerTop: root.clockTop + Math.round(-(root.kickerGap * root.k + root.kickerBase * root.kickerNow) * root.dpr) / root.dpr
 
     // The digits' colour: the picture's tint at rest (`on_surface` until it has arrived), toward
     // `on_surface` along the flight; the kicker's, the tint toward its own roles.
