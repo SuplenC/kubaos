@@ -20,15 +20,10 @@ Item {
     width: ListView.view ? ListView.view.width : 0
     implicitHeight: Math.min(root.lines.length, Keeping.LAPS_SHOWN) * K.Tokens.size.row_compact
 
-    Column {
+    Laps {
         visible: !root.scrolls
         width: root.width
-
-        Repeater {
-            model: root.scrolls ? [] : root.lines
-
-            Lap {}
-        }
+        lines: root.scrolls ? [] : root.lines
     }
 
     K.ScrollingList {
@@ -41,55 +36,61 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             contentHeight: column.height
 
-            Column {
+            Laps {
                 id: column
 
                 width: parent.width
-
-                Repeater {
-                    model: root.scrolls ? root.lines : []
-
-                    Lap {}
-                }
+                lines: root.scrolls ? root.lines : []
             }
         }
     }
 
-    component Lap: Item {
+    // The lines one under another, from under the row's title to under its value's end.
+    component Laps: K.Stack {
+        id: laps
+
+        required property var lines
+
+        fill: true
+        leftPadding: root.start
+        rightPadding: root.end
+
+        Repeater {
+            model: laps.lines
+
+            Lap {}
+        }
+    }
+
+    component Lap: K.Row {
         id: lap
 
         required property var modelData
 
-        width: parent.width
-        height: K.Tokens.size.row_compact
+        fill: true
+        fixedHeight: K.Tokens.size.row_compact
+        gap: K.Tokens.space.s12
+        align: "centre"
 
-        K.Row {
-            x: root.start
-            width: lap.width - root.start - root.end
-            fixedHeight: K.Tokens.size.row_compact
-            gap: K.Tokens.space.s12
-            align: "centre"
+        K.Text {
+            text: lap.modelData.label
+            style: K.Tokens.type.small
+            color: K.Tokens.color.on_surface_variant
+        }
 
-            K.Text {
-                text: lap.modelData.label
-                style: K.Tokens.type.small
-                color: K.Tokens.color.on_surface_variant
-            }
+        K.Fill {}
 
-            K.Fill {}
+        K.Text {
+            visible: lap.modelData.mark !== ""
+            text: lap.modelData.mark
+            style: K.Tokens.type.small
+            color: K.Tokens.color.on_surface_variant
+        }
 
-            K.Text {
-                visible: lap.modelData.mark !== ""
-                text: lap.modelData.mark
-                style: K.Tokens.type.small
-                color: K.Tokens.color.on_surface_variant
-            }
-
-            K.Figure {
-                text: lap.modelData.time
-                style: K.Tokens.type.mono_large
-                color: K.Tokens.color.on_surface
-            }
+        K.Figure {
+            text: lap.modelData.time
+            style: K.Tokens.type.mono_large
+            color: K.Tokens.color.on_surface
         }
     }
 }
