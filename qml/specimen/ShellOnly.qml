@@ -64,6 +64,9 @@ K.Page {
 
             S.NotificationSurfaces {
             }
+
+            S.ControlCenters {
+            }
         }
     }
 }

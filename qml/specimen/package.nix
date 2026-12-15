@@ -54,6 +54,9 @@ let
       ../../design/mockups/src/assets/icon-tile
       # The depth pictures' wallpapers.
       ../../design/mockups/src/assets/lock
+      # The control center's radio wells, which its samples draw as the shell does.
+      ../../config/quickshell/modules/controlcenter/RadioTab.qml
+      ../../config/quickshell/modules/controlcenter/ConnectForm.qml
     ];
   };
   # HAZARD: nixpkgs' `makeFontsConf` also lists the user's and the system's font directories and
