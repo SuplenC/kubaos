@@ -69,7 +69,8 @@ Window {
             y: centre.y,
             scale: item.drawnScale
         } : dip;
-        const laidOut = item.parent && typeof item.parent.managed === "function" && typeof item.itemAt !== "function";
+        // A seamless one (a row's end, its parts in the row's own line) is no box of its own.
+        const laidOut = item.parent && typeof item.parent.managed === "function" && typeof item.itemAt !== "function" && item.seamless !== true;
         const role = item.probe ? item.probe : laidOut ? {
             role: "box"
         } : null;

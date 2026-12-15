@@ -337,6 +337,11 @@ K.Pressable {
             K.Row {
                 id: endSlot
 
+                // Its parts lie in the row's own line, `space.s12` apart as the line's are, so the
+                // geometry check reads them there, as the mockups lay them out, with no box round them.
+                readonly property bool seamless: true
+
+                probe: null
                 visible: endSlot.children.length > 0
                 gap: Tokens.space.s12
                 align: "centre"
