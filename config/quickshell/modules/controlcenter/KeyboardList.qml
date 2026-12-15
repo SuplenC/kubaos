@@ -389,6 +389,8 @@ Item {
                     pointed: ListView.isCurrentItem && ListView.view.highlightShown && root.pointed
                     // The row it passes over shows through, as the place it leaves.
                     lifted: row.dragged
+                    // Pressed as its own click shows it, while the tap over it holds the press.
+                    preview: tap.pressed && !row.pointerDown ? "pressed" : ""
                     Accessible.name: row.index === 0 ? `${row.title}, the default` : row.title
                     onActivated: {
                         ListView.view.currentIndex = row.index;
@@ -450,6 +452,18 @@ Item {
                                 root.dragOffset = travel;
                                 root.dropAt = root.landing(row.index, travel);
                             }
+                        }
+
+                        // HAZARD: the drag handler over the row keeps a press from the row's own
+                        // click, so this takes the click instead. It sees the release before the
+                        // row does: if the row's click holds the press, the row takes the click
+                        // itself, so a click never takes it twice. A drag past the threshold
+                        // cancels it, as the drag takes the press over.
+                        TapHandler {
+                            id: tap
+
+                            onTapped: if (!row.pointerDown)
+                                row.activated()
                         }
                     }
                 }
