@@ -668,9 +668,9 @@ run = ["qs", "ipc", "call", "controlcenter", "keyboard"]
 
 [extensions.kubaos.actions.power-menu]
 title = "Power menu"
-subtitle = "Lock, suspend, log out, reboot or shut down"
+subtitle = "Lock, suspend, log out, restart or shut down"
 icon = "system-shutdown"
-keywords = ["shutdown", "session"]
+keywords = ["shutdown", "session", "reboot"]
 run = ["qs", "ipc", "call", "powermenu", "toggle"]
 
 # The notifications panel (SUPER + N): New and Earlier, Do not disturb and
