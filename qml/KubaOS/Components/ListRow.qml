@@ -40,6 +40,9 @@ K.Pressable {
     // The icon on an icon tile, `Sm` beside one line and `Md` beside two, as the Command menu's
     // rows show theirs: a list of things of one kind, where the symbol tells one from the others.
     property bool tile: false
+    // What stands in the tile's place where the row's lead is live, not a symbol: a timer's Ring.
+    // It takes the tile's room, the icon being what the row is about for whoever reads it.
+    property Component lead: null
     // On a tile, an app's name, whose initial stands in for a symbol it doesn't name.
     property string initial: ""
     // The tile's symbol in the accent: the one in use, the network connected.
@@ -221,9 +224,9 @@ K.Pressable {
             // Made only on a row that shows one: most rows have none, and a tile carries an image
             // of its own.
             Loader {
-                active: root.tiled && !root.parted
+                active: (root.tiled || root.lead !== null) && !root.parted
                 visible: active
-                sourceComponent: tileLead
+                sourceComponent: root.lead ?? tileLead
             }
 
             K.Icon {
