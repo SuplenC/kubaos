@@ -130,13 +130,20 @@ Corner {
             tallest: monitor.tallest
             least: monitor.tallest
             contentY: K.Look.snap(monitor.down * page.travel, monitor.dpr)
-            actions: K.IconButton {
-                icon: "terminal"
-                label: "Open btop"
-                kind: "Text"
-                size: "Sm"
-                explained: true
-                focused: monitor.tips.includes("btop")
+            actions: Item {
+                implicitWidth: btop.implicitWidth
+                implicitHeight: btop.implicitHeight
+
+                K.IconButton {
+                    id: btop
+
+                    icon: "terminal"
+                    label: "Open btop"
+                    kind: "Text"
+                    size: "Sm"
+                    explained: true
+                    focused: monitor.tips.includes("btop")
+                }
 
                 K.Tooltip {
                     title: "Open btop"
@@ -209,6 +216,7 @@ Corner {
                         }
 
                         Line {
+                            fillWidth: true
                             waiting: monitor.light
                             text: `16 cores · 3.4 GHz · ${monitor.heat === 2 ? 97 : monitor.heat === 1 ? 61 : 48} °C`
                             color: monitor.tint(monitor.heat, K.Tokens.color.on_surface_variant)
@@ -278,6 +286,7 @@ Corner {
                         value: "↓ 1.2 MB/s  ↑ 82 KB/s"
 
                         Line {
+                            fillWidth: true
                             waiting: monitor.light
                             place: 1
                             text: "wlp1s0 · 192.168.1.42"
@@ -343,14 +352,21 @@ Corner {
                                 text: monitor.quotasOff ? "14 snapshots · size unknown" : "14 snapshots · 6.0 GB"
                             }
 
-                            K.IconButton {
+                            Item {
+                                implicitWidth: quotas.implicitWidth
+                                implicitHeight: quotas.implicitHeight
                                 visible: monitor.quotasOff && !monitor.light
-                                icon: "info"
-                                label: "Why the size is unknown"
-                                kind: "Text"
-                                size: "Sm"
-                                explained: true
-                                focused: monitor.tips.includes("quotas")
+
+                                K.IconButton {
+                                    id: quotas
+
+                                    icon: "info"
+                                    label: "Why the size is unknown"
+                                    kind: "Text"
+                                    size: "Sm"
+                                    explained: true
+                                    focused: monitor.tips.includes("quotas")
+                                }
 
                                 K.Tooltip {
                                     title: "Snapshot size unknown"
@@ -409,6 +425,7 @@ Corner {
                         title: "Fans"
 
                         Line {
+                            fillWidth: true
                             waiting: monitor.light
                             text: "cpu_fan  2380 rpm"
                         }
@@ -540,19 +557,25 @@ Corner {
                 }
             }
         },
-        K.IconButton {
-            id: about
-
+        Item {
+            parent: page
             z: 2
             x: page.width - K.Tokens.space.s16 - width
             y: page.height - K.Tokens.space.s16 - height
-            icon: "info"
-            label: "Uptime and kernel"
-            kind: "Tonal"
-            size: "Sm"
-            explained: true
-            focused: monitor.tips.includes("about")
-            activeFocusOnTab: false
+            width: about.implicitWidth
+            height: about.implicitHeight
+
+            K.IconButton {
+                id: about
+
+                icon: "info"
+                label: "Uptime and kernel"
+                kind: "Tonal"
+                size: "Sm"
+                explained: true
+                focused: monitor.tips.includes("about")
+                activeFocusOnTab: false
+            }
 
             K.Tooltip {
                 title: "Up 3 d 4 h"
@@ -576,6 +599,8 @@ Corner {
             gap: K.Tokens.space.s4
 
             K.Text {
+                readonly property bool fillWidth: true
+
                 text: monitor.process?.command ?? ""
                 style: K.Tokens.type.mono
                 color: K.Tokens.color.on_surface_variant
@@ -644,61 +669,67 @@ Corner {
 
         K.Stack {
             fill: true
-            gap: K.Tokens.space.s8
+            gap: K.Tokens.space.s16
 
-            K.Row {
-                id: head
-
+            K.Stack {
                 fill: true
                 gap: K.Tokens.space.s8
-                align: "centre"
 
-                K.Icon {
-                    name: section.icon
-                    size: K.Tokens.type.body_strong.icon
-                    color: K.Tokens.color.primary
-                }
+                K.Row {
+                    id: head
 
-                K.Text {
-                    text: section.title
-                    style: K.Tokens.type.body_strong
-                }
+                    fill: true
+                    gap: K.Tokens.space.s8
+                    align: "centre"
 
-                K.Fill {
-                }
-
-                Item {
-                    id: reading
-
-                    readonly property real placeholderWidth: K.Look.snap(head.width * 0.4, head.dpr)
-
-                    implicitWidth: section.waiting ? reading.placeholderWidth : value.implicitWidth
-                    implicitHeight: K.Tokens.type.mono_large.line
-
-                    K.Skeleton {
-                        x: reading.width - width
-                        width: reading.placeholderWidth
-                        style: K.Tokens.type.mono_large
-                        visible: section.waiting
+                    K.Icon {
+                        name: section.icon
+                        size: K.Tokens.type.body_strong.icon
+                        color: K.Tokens.color.primary
                     }
 
                     K.Text {
-                        id: value
+                        text: section.title
+                        style: K.Tokens.type.body_strong
+                    }
 
-                        x: reading.width - width
-                        text: section.value
-                        style: K.Tokens.type.mono_large
-                        color: section.valueColor
-                        visible: !section.waiting
+                    K.Fill {
+                    }
+
+                    Item {
+                        id: reading
+
+                        readonly property real placeholderWidth: K.Look.snap(head.width * 0.4, head.dpr)
+
+                        visible: section.waiting || section.value !== ""
+                        implicitWidth: section.waiting ? reading.placeholderWidth : value.implicitWidth
+                        implicitHeight: K.Tokens.type.mono_large.line
+
+                        K.Skeleton {
+                            x: reading.width - width
+                            width: reading.placeholderWidth
+                            style: K.Tokens.type.mono_large
+                            visible: section.waiting
+                        }
+
+                        K.Text {
+                            id: value
+
+                            x: reading.width - width
+                            text: section.value
+                            style: K.Tokens.type.mono_large
+                            color: section.valueColor
+                            visible: !section.waiting
+                        }
                     }
                 }
-            }
 
-            K.Stack {
-                id: content
+                K.Stack {
+                    id: content
 
-                fill: true
-                gap: K.Tokens.space.s4
+                    fill: true
+                    gap: K.Tokens.space.s4
+                }
             }
         }
     }
@@ -712,6 +743,7 @@ Corner {
         property bool waiting: false
         property int place: 0
         property real room: Infinity
+        property bool fillWidth: false
 
         readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
         readonly property real placeholderWidth: Number.isFinite(line.room) ? K.Look.snap(line.room * monitor.share(line.place, false), line.dpr) : 0
