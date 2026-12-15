@@ -127,39 +127,49 @@ Scope {
             Time.search(text);
         }
 
-        // Starts a timer (25m, 1h30m, 90 seconds); a notification says
-        // when it rings, or why it didn't start.
+        // Starts a timer (25m, 1h30m, 90 seconds, pasta 10 min); a notification says why it
+        // didn't. The time-keeping pill shows it.
         function timer(duration: string): void {
-            Time.startTimer(duration, error => {
+            Time.make(duration, "timer", error => {
                 if (error !== "")
                     Time.notify("No timer", error);
-                else
-                    Time.notify("Timer", `${Time.left(Time.timerTotal)}, rings at ${Qt.formatDateTime(new Date(Time.timerEnd), Time.timeFormat)}`);
             });
         }
 
-        // Sets an alarm (7:30, 6pm, friday 17:00), and says when.
+        // Sets an alarm (7:30, 6pm, friday 17:00, 7:30 weekdays); a notification says why it
+        // didn't.
         function alarm(time: string): void {
-            Time.addAlarm(time, error => {
+            Time.make(time, "alarm", error => {
                 if (error !== "")
                     Time.notify("No alarm", error);
-                else
-                    Time.notify("Alarm", Time.alarms.map(a => a.label).join(", "));
             });
         }
 
-        // Starts or stops the stopwatch; a notification says how long it has run.
+        // Starts the stopwatch, or stops it and runs it on; the pill shows it.
         function stopwatch(): void {
-            Time.toggleStopwatch();
-            Time.notify("Stopwatch", Time.stopwatchRunning ? "Running" : `Stopped at ${Time.face(Time.stopwatchElapsed(Date.now()), true)}`);
+            Time.keep("toggle", "stopwatch", "");
         }
 
-        // JSON: whether the engine runs, today, the zones, countdowns,
-        // timer, stopwatch and alarms, and whether the popup is open.
+        // JSON: whether the engine runs, today, the zones, the countdowns' names,
+        // the time-keeping things, what rings and when the next is due, and
+        // whether the popup is open.
         function status(): string {
             return JSON.stringify(Object.assign(Time.status(), {
                 open: Panels.current === "clock"
             }));
+        }
+    }
+
+    IpcHandler {
+        target: "timekeeping"
+
+        // The time-keeping sheet, under its pill: opened, or closed if it is open.
+        function toggle(): void {
+            Panels.toggle("timekeeping");
+        }
+
+        function open(): void {
+            Panels.open("timekeeping");
         }
     }
 

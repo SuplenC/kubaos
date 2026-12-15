@@ -3,7 +3,7 @@ import QtQuick
 import "stand-in.js" as StandIn
 
 // Stand-in for the clock engine: a frozen evening, Tuesday 27 October 2026 21:47:32, a holiday on
-// 1 November, the extra clocks, two countdowns, a running timer and two alarms. A question typed
+// 1 November, the extra clocks, and the timers, alarms, stopwatch and countdowns it keeps. A question typed
 // into the search gets one answer.
 QtObject {
     id: root
@@ -72,29 +72,96 @@ QtObject {
     readonly property string dateFormat: "dddd, d MMMM"
     readonly property string fullDateFormat: "dddd, d MMMM yyyy"
     readonly property string dayTitleFormat: "dddd d MMMM"
-    readonly property var barCountdown: state.countdowns[0]
-    property real timerEnd: now.getTime() + 12 * 60000 + 8000
-    property real timerTotal: 25 * 60000
-    property real timerLeft: 0
-    readonly property bool timerSet: timerEnd > 0 || timerLeft > 0
-    property real stopwatchBase: 0
-    property real stopwatchStart: 0
-    readonly property bool stopwatchRunning: stopwatchStart > 0
-    property var laps: []
-    property var alarms: [
+    // What `kubaos-clock` keeps, as `keeping` lists it: a running timer, a paused one, an alarm
+    // tomorrow on weekdays, one that is off, the stopped stopwatch and its laps, the countdowns,
+    // Vacation pinned. A shot changes `things` and `ringing`.
+    readonly property real at: now.getTime()
+    property var things: [
         {
-            label: "Tomorrow 07:30"
+            key: "timer:1",
+            kind: "timer",
+            name: "Pasta",
+            total: 25 * 60000,
+            state: "running",
+            ends: root.at + 12 * 60000 + 8000
         },
         {
-            label: "Friday 17:00"
+            key: "timer:2",
+            kind: "timer",
+            name: "Tea",
+            total: 4 * 60000,
+            state: "paused",
+            left: 2 * 60000 + 30000
+        },
+        {
+            key: "alarm:3",
+            kind: "alarm",
+            name: "",
+            at: 7 * 60 + 30,
+            days: [1, 2, 3, 4, 5],
+            repeat: "Weekdays",
+            day: "",
+            on: true,
+            next: new Date(2026, 9, 28, 7, 30).getTime(),
+            snoozed: null,
+            missed: null
+        },
+        {
+            key: "alarm:4",
+            kind: "alarm",
+            name: "Gym",
+            at: 18 * 60,
+            days: [],
+            repeat: "",
+            day: "2026-10-30",
+            on: false,
+            next: null,
+            snoozed: null,
+            missed: null
+        },
+        {
+            key: "countdown:Vacation",
+            kind: "countdown",
+            name: "Vacation",
+            end: new Date(2026, 11, 19).getTime(),
+            date: "2026-12-19",
+            timed: false,
+            pinned: true
+        },
+        {
+            key: "countdown:Release",
+            kind: "countdown",
+            name: "Release",
+            end: new Date(2026, 10, 3).getTime(),
+            date: "2026-11-03",
+            timed: false,
+            pinned: false
+        },
+        {
+            key: "stopwatch",
+            kind: "stopwatch",
+            running: false,
+            from: null,
+            elapsed: 4 * 60000 + 12360,
+            laps: [61200, 58940, 63410, 60020, 68790]
         }
     ]
-    property var rung: []
+    property var ringing: null
+    readonly property var keeping: ({
+            things: root.things,
+            ringing: root.ringing,
+            next: null,
+            snooze: 10,
+            problem: ""
+        })
+    readonly property var formats: ({
+            time: "H:mm",
+            date: root.shortDateFormat
+        })
     property string view: "clock"
     property string whose: "home"
     property string pendingSearch: ""
 
-    signal ringing(string title, string body)
     signal showRequested
 
     function pad(n: int): string {
@@ -179,56 +246,29 @@ QtObject {
         return true;
     }
 
-    function left(ms: real): string {
-        const s = Math.max(0, Math.round(ms / 1000));
-        const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-        if (d > 0)
-            return `${d} d ${h} h`;
-        if (h > 0)
-            return `${h} h ${m} min`;
-        return m > 0 ? `${m} min ${s % 60} s` : `${s % 60} s`;
+    function watch(who: string, on: bool): void {
     }
 
-    function face(ms: real, tenths: bool): string {
-        const s = Math.floor(Math.max(0, ms) / 1000);
-        const h = Math.floor(s / 3600);
-        return h > 0 ? `${h}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}` : `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
+    // What the type box reads: a timer for anything with a number in it, else nothing.
+    function read(text: string, done: var): void {
+        const tryWords = "Try “10 min”, “7:30 weekdays”, “vacation 30 jan” or “stopwatch”";
+        done?.(/\d/.test(text) ? {
+            kind: "timer",
+            words: "Timer, 10 min. Rings at 21:57"
+        } : null, tryWords);
     }
 
-    function startTimer(text: string, done: var): void {
+    function make(text: string, kind: string, done: var): void {
         done?.("");
     }
 
-    function pauseTimer(): void {
+    function keep(what: string, key: string, value: string): void {
     }
 
-    function cancelTimer(): void {
+    function stop(): void {
     }
 
-    function stopwatchElapsed(at: real): real {
-        return 754000;
-    }
-
-    function toggleStopwatch(): void {
-    }
-
-    function lap(): void {
-    }
-
-    function resetStopwatch(): void {
-    }
-
-    function addAlarm(text: string, done: var): void {
-        done?.("");
-    }
-
-    function removeAlarm(index: int): void {
-    }
-
-    function ring(title: string, body: string): void {
-    }
-
-    function check(): void {
+    function tick(): void {
     }
 
     function status(): var {
