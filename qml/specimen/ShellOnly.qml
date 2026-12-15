@@ -67,6 +67,9 @@ K.Page {
 
             S.ControlCenters {
             }
+
+            S.SysmonSurfaces {
+            }
         }
     }
 }
