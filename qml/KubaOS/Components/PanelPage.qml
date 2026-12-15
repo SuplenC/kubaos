@@ -16,6 +16,9 @@ Item {
     property string title: ""
     // The line under the title: the panel's pun, or its status. Never empty.
     property string subtitle: ""
+    // The subtitle line's colour: a pun that warns takes its state's colour, as the system
+    // monitor's mood line does.
+    property color subtitleColor: Tokens.color.on_surface_variant
     // The panel's icon buttons, at the end of the header band.
     property alias actions: headRow.data
     // Tabs right under the header, which don't scroll.
@@ -84,7 +87,7 @@ Item {
                 K.Text {
                     text: root.subtitle
                     style: Tokens.type.small
-                    color: Tokens.color.on_surface_variant
+                    color: root.subtitleColor
                     maximumLines: 1
                 }
             }

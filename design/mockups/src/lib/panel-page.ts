@@ -27,6 +27,9 @@ export interface PanelPageOptions {
   readonly title: string;
   /** The line under the title: the panel's pun. Never empty, so the header never shifts. */
   readonly subtitle: string;
+  /** The subtitle line's colour role, for a pun that warns in its state's colour, as the system
+   *  monitor's mood line does; `on_surface_variant` unless given. */
+  readonly subtitleColor?: string;
   /** The panel's icon buttons, at the end of the header band. */
   readonly actions?: readonly HTMLElement[];
   /** Tabs right under the header, which don't scroll. */
@@ -54,15 +57,15 @@ export interface PanelPage {
 }
 
 /** The subtitle line: one line, cut with an ellipsis where its words run past the band. */
-function subtitleLine(words: string): HTMLElement {
-  const line = declare(clamped(words, "small", "on_surface_variant"), { variable: true });
+function subtitleLine(words: string, color = "on_surface_variant"): HTMLElement {
+  const line = declare(clamped(words, "small", color), { variable: true });
   line.classList.add("k-panel-subtitle");
   return line;
 }
 
 /** The header band: the title over its pun, and the panel's buttons at its end, centred on the two. */
 function headerBand(options: PanelPageOptions): HTMLElement {
-  const lines = stack(0, "start", declare(clamped(options.title, "heading"), { variable: true }), subtitleLine(options.subtitle));
+  const lines = stack(0, "start", declare(clamped(options.title, "heading"), { variable: true }), subtitleLine(options.subtitle, options.subtitleColor));
   const band = row("s8", "centre", filling(lines), ...(options.actions?.length ? options.actions : []));
   const box = container(band);
   box.classList.add("k-panel-band", "k-panel-header");
@@ -108,6 +111,6 @@ export function panelPage(options: PanelPageOptions): PanelPage {
 
   element.append(header, ...(tabsBand ? [tabsBand] : []), body, ...(options.footer?.length ? [footerBand(options.footer)] : []));
   probe(element, { role: "component", name: "PanelPage", variant: [options.tabs ? "tabs" : "", options.footer ? "footer" : "", options.sized ? "sized" : ""].filter(Boolean).join(" "), fixed: { width: !(options.sized ?? false), height: false, holds: true } });
-  const subtitle = (words: string) => header.querySelector(".k-panel-subtitle")?.replaceWith(subtitleLine(words));
+  const subtitle = (words: string) => header.querySelector(".k-panel-subtitle")?.replaceWith(subtitleLine(words, options.subtitleColor));
   return { element, view, tabs: well, subtitle };
 }
