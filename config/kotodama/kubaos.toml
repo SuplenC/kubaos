@@ -265,6 +265,35 @@ icon = "video-display"
 keywords = ["settings", "config", "workspace group", "pin screen", "monitor", "display", "desk", "groups.toml"]
 run = ["sh", "-c", 'dir="$(dot-config path workspaces)" && mkdir -p "$dir" && exec ghostty -e nvim "$dir/groups.toml"']
 
+# The bar's workspace menu (config/hypr/workspaces.lua), on the shown
+# workspace and its group. The Extension itself sends "Move this workspace to
+# group N" a desk position and "Move this workspace group to <screen>" a screen
+# plugged in; renaming a group is its "Name group N…".
+
+[extensions.kubaos.actions.workspace-close-windows]
+title = "Close all windows on this workspace"
+subtitle = "The workspace stays, empty"
+icon = "video-display"
+keywords = ["clear the desktop", "quit apps"]
+run = ["hyprctl", "dispatch", "dot.workspaces.close_windows()"]
+confirm = true
+
+[extensions.kubaos.actions.workspace-delete]
+title = "Delete this workspace"
+subtitle = "Its windows close, and the workspaces after it in its group shift down a number"
+icon = "video-display"
+keywords = ["remove", "close workspace", "desktop"]
+run = ["hyprctl", "dispatch", "dot.workspaces.delete_workspace()"]
+confirm = true
+
+[extensions.kubaos.actions.workspace-group-delete]
+title = "Delete this workspace group"
+subtitle = "Every window in it closes; a screen's own group keeps one empty workspace"
+icon = "video-display"
+keywords = ["remove group", "close group", "desk"]
+run = ["hyprctl", "dispatch", "dot.workspaces.delete_group()"]
+confirm = true
+
 # Where a launched app's window opens (kubaos-launches, config/hypr/launches.lua):
 # on the workspace it was launched from, by default, or on the one focused when
 # it shows.
