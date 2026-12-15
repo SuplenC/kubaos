@@ -165,72 +165,24 @@ FocusScope {
             body: "Every +1, −1, set and reset shows here, with its time."
         }
 
-        // Up to `mostRows` rows lie in a well; past that they scroll in it. The one view moves
-        // between the two as the grouping changes.
+        // Up to `mostRows` rows lie in a well; past that they scroll in it. Each has a view of its
+        // own, the rows in one at a time: a view moved from one to the other tears down its rows
+        // as they are laid out again.
         K.List {
             visible: root.rows.length > 0 && !root.scrolls
-            focused: list.activeFocus
+            focused: plainRows.activeFocus
 
             // The rows' room: a layout lays out no view of its own, so the view fills this.
             Item {
-                id: plainRoom
-
                 readonly property bool fillWidth: true
 
-                implicitHeight: Math.max(0, root.lines.length * (K.Tokens.size.row + list.spacing) - list.spacing)
+                implicitHeight: Math.max(0, plainRows.count * (K.Tokens.size.row + plainRows.spacing) - plainRows.spacing)
 
-                K.ListRows {
-                    id: list
+                Rows {
+                    id: plainRows
 
-                    parent: root.scrolls ? scrolling.content : plainRoom
                     anchors.fill: parent
-                    topMargin: root.scrolls ? scrolling.inset : 0
-                    bottomMargin: root.scrolls ? scrolling.inset : 0
-                    highlightShown: list.activeFocus
-                    model: root.lines
-
-                    delegate: K.ListRow {
-                        id: line
-
-                        required property var modelData
-                        required property int index
-
-                        width: ListView.view.width
-                        title: line.modelData.title
-                        selected: ListView.isCurrentItem && ListView.view.highlightShown
-                        onActivated: ListView.view.currentIndex = line.index
-
-                        K.Text {
-                            text: line.modelData.what
-                            style: K.Tokens.type.body
-                            color: line.muted
-                        }
-
-                        // A change's value after it, alone; a group's sum after its sign.
-                        K.RollingNumber {
-                            visible: line.modelData.sign === ""
-                            value: line.modelData.value
-                            widest: line.modelData.widest
-                            color: line.main
-                        }
-
-                        K.Row {
-                            visible: line.modelData.sign !== ""
-                            align: "centre"
-
-                            K.Text {
-                                text: line.modelData.sign
-                                style: K.Tokens.type.mono_large
-                                color: line.main
-                            }
-
-                            K.RollingNumber {
-                                value: line.modelData.value
-                                widest: line.modelData.widest
-                                color: line.main
-                            }
-                        }
-                    }
+                    model: root.scrolls ? [] : root.lines
                 }
             }
         }
@@ -239,8 +191,66 @@ FocusScope {
             id: scrolling
 
             visible: root.rows.length > 0 && root.scrolls
-            focused: list.activeFocus
+            focused: scrolledRows.activeFocus
             implicitHeight: root.mostRows * (K.Tokens.size.row + K.Tokens.space.s4) - K.Tokens.space.s4 + inset * 2
+
+            Rows {
+                id: scrolledRows
+
+                width: parent.width
+                height: parent.height
+                topMargin: scrolling.inset
+                bottomMargin: scrolling.inset
+                model: root.scrolls ? root.lines : []
+            }
+        }
+    }
+
+    // A view of the history's rows: when, what, and the value after it, or a group's sum.
+    component Rows: K.ListRows {
+        highlightShown: activeFocus
+
+        delegate: K.ListRow {
+            id: line
+
+            required property var modelData
+            required property int index
+
+            width: ListView.view.width
+            title: line.modelData.title
+            selected: ListView.isCurrentItem && ListView.view.highlightShown
+            onActivated: ListView.view.currentIndex = line.index
+
+            K.Text {
+                text: line.modelData.what
+                style: K.Tokens.type.body
+                color: line.muted
+            }
+
+            // A change's value after it, alone; a group's sum after its sign.
+            K.RollingNumber {
+                visible: line.modelData.sign === ""
+                value: line.modelData.value
+                widest: line.modelData.widest
+                color: line.main
+            }
+
+            K.Row {
+                visible: line.modelData.sign !== ""
+                align: "centre"
+
+                K.Text {
+                    text: line.modelData.sign
+                    style: K.Tokens.type.mono_large
+                    color: line.main
+                }
+
+                K.RollingNumber {
+                    value: line.modelData.value
+                    widest: line.modelData.widest
+                    color: line.main
+                }
+            }
         }
     }
 }
