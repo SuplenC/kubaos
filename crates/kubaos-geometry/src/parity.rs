@@ -117,10 +117,16 @@ impl Stretch {
 /// one difference, not one for each box it holds. `names` labels the two toolkits in messages:
 /// `("iced", "QML")`.
 pub fn compare(reference: &Frame, other: &Frame, names: (&str, &str)) -> Vec<Difference> {
-    compare_stretched(reference, other, names, Stretch::default())
+    compare_stretched(reference, other, names, Stretch::default(), Depth::default())
 }
 
-fn compare_stretched(reference: &Frame, other: &Frame, names: (&str, &str), stretch: Stretch) -> Vec<Difference> {
+fn compare_stretched(
+    reference: &Frame,
+    other: &Frame,
+    names: (&str, &str),
+    stretch: Stretch,
+    depth: Depth,
+) -> Vec<Difference> {
     let frame = reference.name();
     let scale = reference.scale;
     let (mut ours, mut theirs) = (Vec::new(), Vec::new());
@@ -181,7 +187,7 @@ fn compare_stretched(reference: &Frame, other: &Frame, names: (&str, &str), stre
                 describe(&a.node.role),
                 names.0
             ))
-        } else if !same_box(a.node.bounds, b.node.bounds, scale, within) {
+        } else if !same_box(a.node.bounds, b.node.bounds, scale, within, depth) {
             Some(format!(
                 "{label} is {} in {} and {} in {}",
                 b.node.bounds, names.1, a.node.bounds, names.0
@@ -399,7 +405,15 @@ pub fn components(references: &[Frame], other: &Frame, names: (&str, &str)) -> C
             scale: other.scale,
             root: moved(node, node.bounds.x, node.bounds.y),
         };
-        let held = |twin: &Node| compare_stretched(&alone(twin), &alone(component), names, stretch_of(component, twin));
+        let held = |twin: &Node| {
+            compare_stretched(
+                &alone(twin),
+                &alone(component),
+                names,
+                stretch_of(component, twin),
+                Depth::of(twin.bounds, component.bounds),
+            )
+        };
         // A twin it matches, where the specimen draws one: twins with the same parts may still
         // place a part apart (a hint held to its control's start or end, not centred). Else, where
         // the specimen draws it at the same size, that twin; else the first, held only to what the
@@ -418,6 +432,7 @@ pub fn components(references: &[Frame], other: &Frame, names: (&str, &str)) -> C
                             moved_rect(component.bounds),
                             other.scale,
                             Stretch::default(),
+                            Depth::default(),
                         )
                     })
                     .copied()
@@ -551,12 +566,13 @@ fn moved(node: &Node, x: f32, y: f32) -> Node {
 }
 
 /// Whether two boxes are the same to a hundredth of a device pixel, or to their places' own float
-/// steps where those come to more, far down a page. Along an axis `stretch` names,
-/// the two sit in components of different sizes, so a box is the same when it keeps the same
-/// place from either edge, both edges, or the middle: what the component itself fixes.
-fn same_box(a: Rect, b: Rect, scale: f32, stretch: Stretch) -> bool {
-    let along = |ours: Span, theirs: Span, within: Option<(Span, Span)>| {
-        let allowed = float_error(ours.end().abs().max(theirs.end().abs()) * scale);
+/// steps where those come to more, far down a page: `depth` is how far down it they were drawn
+/// before they were moved to the origin. Along an axis `stretch` names, the two sit in components
+/// of different sizes, so a box is the same when it keeps the same place from either edge, both
+/// edges, or the middle: what the component itself fixes.
+fn same_box(a: Rect, b: Rect, scale: f32, stretch: Stretch, depth: Depth) -> bool {
+    let along = |ours: Span, theirs: Span, within: Option<(Span, Span)>, depth: f32| {
+        let allowed = float_error((ours.end().abs().max(theirs.end().abs()) + depth) * scale);
         let same = |x: f32, y: f32| ((x - y) * scale).abs() < allowed;
         let Some((ours_in, theirs_in)) = within else {
             return same(ours.start, theirs.start) && same(ours.length, theirs.length);
@@ -567,7 +583,25 @@ fn same_box(a: Rect, b: Rect, scale: f32, stretch: Stretch) -> bool {
         let middle = same(ours.middle() - ours_in.middle(), theirs.middle() - theirs_in.middle());
         (from_start && (length || from_end)) || (from_end && length) || (middle && length)
     };
-    along(Span::across(a), Span::across(b), stretch.across) && along(Span::down(a), Span::down(b), stretch.down)
+    along(Span::across(a), Span::across(b), stretch.across, depth.across)
+        && along(Span::down(a), Span::down(b), stretch.down, depth.down)
+}
+
+/// How far from its page's origin a component and its twin were drawn, the farther of the two.
+/// Moved to the origin to be compared, their boxes keep the float steps of where they were.
+#[derive(Debug, Clone, Copy, Default)]
+struct Depth {
+    across: f32,
+    down: f32,
+}
+
+impl Depth {
+    fn of(a: Rect, b: Rect) -> Depth {
+        Depth {
+            across: a.x.abs().max(b.x.abs()),
+            down: a.y.abs().max(b.y.abs()),
+        }
+    }
 }
 
 /// A box along one axis.
