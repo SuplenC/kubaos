@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Io
 import qs.settings
 
-// The clock popup's state, and its timer, stopwatch and alarms.
+// The clock card's state, and the timer, stopwatch and alarms.
 //
 // Dates come from `kubaos-clock serve`, one process for the shell's life: a
 // request is a line of JSON on its stdin, the reply a line on its stdout with
@@ -14,8 +14,7 @@ import qs.settings
 // so a change from the Command menu shows at once.
 //
 // Timers and alarms live here, in memory: they ring with a notification and
-// a sound, whether the popup is open or not, and are gone after a shell
-// restart.
+// a sound, and are gone after a shell restart.
 Singleton {
     id: root
 
@@ -44,6 +43,8 @@ Singleton {
     readonly property string shortDateFormat: dayFirst ? "ddd d MMM" : "ddd MMM d"
     readonly property string dateFormat: dayFirst ? "dddd, d MMMM" : "dddd, MMMM d"
     readonly property string fullDateFormat: dayFirst ? "dddd, d MMMM yyyy" : "dddd, MMMM d, yyyy"
+    // A day's title in the clock card: no comma between its weekday and the day after it.
+    readonly property string dayTitleFormat: dayFirst ? "dddd d MMMM" : "dddd, MMMM d"
 
     // The bar's countdown, if the settings name one that exists.
     readonly property var barCountdown: (state.countdowns ?? []).find(c => c.name === settings.barCountdown) ?? null
@@ -66,25 +67,42 @@ Singleton {
     // Countdowns that have rung, as "name@end".
     property var rung: []
 
-    // Now, to the second, while anything shown counts seconds; to the minute
-    // otherwise.
-    property bool seconds: false
+    // Now, to the second while a timer or the stopwatch runs; to the minute otherwise.
     readonly property date now: clock.date
 
-    // What `qs ipc call clock ...` asked the popup for, until it shows.
-    property string pendingPage: ""
+    // The clock card's view, "clock" or "weather", and whose weather that is: "home", or another
+    // city's by its zone's IANA name.
+    property string view: "clock"
+    property string whose: "home"
+
+    // What `qs ipc call clock search` asked the card for, until it shows: the date a question
+    // lands on is picked in its month.
     property string pendingSearch: ""
 
     signal ringing(string title, string body)
     signal showRequested
 
-    // Opens the popup on `page` ("settings", "timer", "stopwatch", "alarm"
-    // or "") with `search` typed.
-    function show(page: string, search: string): void {
-        pendingPage = page;
-        pendingSearch = search;
+    // Opens the card on `view`, the weather `whose`, or turns it there if it is open.
+    function openOn(view: string, whose: string): void {
+        root.view = view;
+        root.whose = whose;
         Panels.open("clock");
-        showRequested();
+    }
+
+    // A half of the bar's clock pressed: its view, home's for the weather; pressed again, the card
+    // closes.
+    function press(view: string): void {
+        if (Panels.current === "clock" && root.view === view && (view === "clock" || root.whose === "home"))
+            Panels.close();
+        else
+            root.openOn(view, "home");
+    }
+
+    // Opens the card on the clock view with the day `text` lands on picked.
+    function search(text: string): void {
+        root.pendingSearch = text;
+        root.openOn("clock", "home");
+        root.showRequested();
     }
 
     function notify(title: string, body: string): void {
@@ -287,7 +305,7 @@ Singleton {
     SystemClock {
         id: clock
 
-        precision: root.seconds || root.timerEnd > 0 || root.stopwatchRunning ? SystemClock.Seconds : SystemClock.Minutes
+        precision: root.timerEnd > 0 || root.stopwatchRunning ? SystemClock.Seconds : SystemClock.Minutes
         // The day, the week and the countdowns move on: the state is read
         // again each minute, which costs a line.
         onDateChanged: {
