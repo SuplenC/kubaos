@@ -19,8 +19,9 @@ Item {
 
     height: K.Look.stroke(root.day ? K.Tokens.tabs.rail_day : K.Tokens.tabs.rail, root.dpr)
 
+    // The content glow, as round an arc's stroke: the line blurred, as the mockup's drop shadow is.
     Repeater {
-        model: root.signs * root.lit > 0 ? K.Look.strokeGlow(root.dpr) : []
+        model: root.signs * root.lit > 0 ? K.Look.arcGlow(root.height, root.dpr) : []
 
         Rectangle {
             required property var modelData
