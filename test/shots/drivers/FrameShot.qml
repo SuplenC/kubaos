@@ -89,7 +89,10 @@ import qs.modules.frame
 //        menu's button: command, workspaces, clock, recording, layout, sysmon, bell,
 //        status), command (the Command menu open), WIDTH, WIDTH-floating and WIDTH-islands (every
 //        item there is, on a screen that wide), more (the ⋯'s menu open on one 1024 wide),
-//        workspacemenu (workspace 1's menu open), workspacecarry (workspace 1 carried onto 2)
+//        workspacemenu (workspace 1's menu open), workspacesubmenu (its Move to group open),
+//        workspacegroupmenu (Desk's menu open), workspacecarry (workspace 1 carried onto 2),
+//        workspacerefused (Desk full, workspace 1 held over it), workspacerename (Desk's name
+//        typed over)
 //   twins: the control center taking the card over from the system monitor, held part-way: leaving
 //          (the old content on its way out), arriving (the new one on its way in)
 QtObject {
@@ -136,6 +139,15 @@ QtObject {
             radius: whole ? 0 : K.Tokens.radius.surface
             color: K.Tokens.color.surface
         }
+    }
+
+    // The bar whose workspaces are held, once its row has grown in: each entry grows from nothing
+    // over `long` as the row is first built, and the `+`s open as long, so a menu opens at the one
+    // it is for, as a right click on a settled row does. The capture waits on until it has opened.
+    property Item bar: null
+    property Timer grown: Timer {
+        interval: 2 * K.Tokens.duration.long
+        onTriggered: driver.workspaces(driver.bar)
     }
 
     property Capture capture: Capture {
@@ -263,21 +275,14 @@ QtObject {
             else
                 console.warn("shot: no more item found");
         }
-        if (driver.panel === "bar" && (driver.state === "workspacemenu" || driver.state === "workspacecarry")) {
+        if (driver.panel === "bar" && driver.state.startsWith("workspace")) {
+            // The pointer on the workspaces, as it is for a right click: the `+`s and a group's
+            // name take their room before a menu is placed at one of them.
             const spaces = driver.find(root, it => it.marks !== undefined && it.blocks !== undefined);
-            const cell = spaces ? driver.find(spaces, it => it.key === "1") : null;
-            if (!cell)
-                console.warn("shot: no workspace found");
-            else if (driver.state === "workspacemenu")
-                spaces.showMenu(1, 0, cell);
-            else
-                spaces.carryStill = {
-                    id: 1,
-                    to: {
-                        block: 0,
-                        index: 1
-                    }
-                };
+            if (spaces && driver.state.endsWith("menu"))
+                spaces.preview = "hovered";
+            driver.bar = root;
+            driver.grown.start();
         }
         if (driver.panel === "bar" && driver.state === "traymenu") {
             const tray = driver.find(root, it => typeof it.openMenu === "function");
@@ -337,6 +342,55 @@ QtObject {
                 sheet.makeTyped();
             }
         }
+    }
+
+    // The bar's workspaces held in `state`: a menu, a carry or a name typed over.
+    function workspaces(root: Item): void {
+        // Desk holding ten, a window on its last so it is kept rather than drawn as its `+`: a
+        // group with no room for another.
+        if (driver.state === "workspacerefused") {
+            Hyprland.spaces = [1, 2, 3, ...Array.from({
+                    length: 10
+                }, (_, i) => 11 + i)].map(n => ({
+                        id: n,
+                        name: `${n}`,
+                        monitor: Hyprland.monitor,
+                        active: n === 2,
+                        focused: n === 2,
+                        urgent: false,
+                        hasFullscreen: false
+                    }));
+            Hyprland.windows[2].workspace = Hyprland.spaces[12];
+        }
+        const spaces = driver.find(root, it => it.marks !== undefined && it.blocks !== undefined);
+        const cell = key => spaces ? driver.find(spaces, it => it.key === key) : null;
+        if (!cell("1") || !cell("label1")) {
+            console.warn("shot: no workspace found");
+            return;
+        }
+        if (driver.state === "workspacemenu")
+            spaces.showMenu(1, 0, cell("1"));
+        else if (driver.state === "workspacesubmenu") {
+            spaces.showMenu(1, 0, cell("1"));
+            spaces.showSub("group");
+        } else if (driver.state === "workspacegroupmenu")
+            spaces.showMenu(0, 1, cell("label1"));
+        else if (driver.state === "workspacecarry")
+            spaces.carryStill = {
+                id: 1,
+                to: {
+                    block: 0,
+                    index: 1
+                }
+            };
+        else if (driver.state === "workspacerefused")
+            // Once Desk's ten are laid out, so the carry finds the group it is held over.
+            Qt.callLater(() => spaces.carryStill = {
+                    id: 1,
+                    over: 1
+                });
+        else if (driver.state === "workspacerename")
+            spaces.renaming = 1;
     }
 
     // The pointer's `look` on a bar item, through the properties the specimen sets.
