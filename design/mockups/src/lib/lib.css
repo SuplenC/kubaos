@@ -4295,7 +4295,8 @@
   height: var(--space-s24);
 }
 
-.k-cal-name:first-child,
+/* The week numbers' column, under "Wk": a small control wide. */
+.k-calendar:not([data-unnumbered]) .k-cal-name:first-child,
 .k-cal-week-number {
   position: relative;
   flex: none;

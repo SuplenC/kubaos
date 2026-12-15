@@ -142,8 +142,11 @@ function homeState(shown: HomeShown, home: City): HomeState {
   };
 }
 
-/** The picked day beside the month: its date, its week, its day of the year, the working days left, its holiday, its forecast. */
-function pickedDay(day: Day): HTMLElement {
+/**
+ * The picked day beside the month: its date, its week, its day of the year, the working days left,
+ * its holiday, and home's forecast for it, which there is none of with no home city.
+ */
+function pickedDay(day: Day, homed: boolean): HTMLElement {
   const today = utc(day) === utc(TODAY);
   const title = text(today ? `Today, ${DAY_TITLE.format(utc(day))}` : DAY_TITLE.format(utc(day)), "body_strong");
   const holiday = holidayOf(day);
@@ -158,7 +161,7 @@ function pickedDay(day: Day): HTMLElement {
   ]);
   const ahead = Math.round((utc(day) - utc(TODAY)) / DAY_MS);
   const parts: HTMLElement[] = [filling(title), filling(facts)];
-  if (ahead >= 0 && ahead < 7) {
+  if (homed && ahead >= 0 && ahead < 7) {
     const weather = HOME.week[ahead]!;
     const [high, low] = dayRange(HOME, ahead);
     parts.push(row("s8", "centre", icon(symbolOf(weather), "var(--type-body-icon)", "var(--color-on_surface_variant)"), text(`${degrees(high)} / ${degrees(low)} · ${CONDITIONS[weather]}`, "body", "on_surface_variant")));
@@ -211,7 +214,7 @@ function clockView(options: ClockOptions, open: (whose: Whose, from: WeatherCard
     rows.push(cityRow(made));
   }
   let picked = options.picked ?? TODAY;
-  let details = pickedDay(picked);
+  let details = pickedDay(picked, shown !== "no city");
   const month = calendar({
     shown: { year: picked.year, month: picked.month },
     today: TODAY,
@@ -222,7 +225,7 @@ function clockView(options: ClockOptions, open: (whose: Whose, from: WeatherCard
     weekLine: true,
     onPick: (day) => {
       picked = day;
-      const fresh = pickedDay(day);
+      const fresh = pickedDay(day, shown !== "no city");
       details.replaceWith(fresh);
       details = fresh;
     },
