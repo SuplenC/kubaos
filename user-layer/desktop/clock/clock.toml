@@ -22,7 +22,7 @@
 # "month-day" (Monday, October 26). Without the line, your locale's.
 # date_order = "day-month"
 #
-# A countdown shown next to the bar's clock, by its name (default: none).
+# The countdown pinned to the bar's time-keeping pill, by its name (default: none).
 # bar_countdown = "Vacation"
 #
 # The weather in the bar's clock and the popup, from Open-Meteo (default true). Off, nothing
@@ -37,6 +37,9 @@
 # "mph". Without the lines, your locale's region's.
 # temperature = "c"
 # wind_speed = "km/h"
+#
+# How long an alarm waits to ring again after Snooze, in minutes, 1 to 60 (default 10).
+# snooze = 10
 #
 # Whose weather leads. Without it, your time zone's city. The Command menu's "Home city…"
 # writes it from the city search.

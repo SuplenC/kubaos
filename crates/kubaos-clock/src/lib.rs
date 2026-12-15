@@ -23,8 +23,10 @@
 
 pub mod calendar;
 pub mod holidays;
+pub mod keeping;
 mod parse;
 pub mod query;
+pub mod reading;
 pub mod recurrence;
 pub mod serve;
 pub mod settings;

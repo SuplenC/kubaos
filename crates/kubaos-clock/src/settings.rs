@@ -11,6 +11,7 @@
 //! bar_weather = true
 //! temperature = "c"
 //! wind_speed = "km/h"
+//! snooze = 10
 //!
 //! [home_city]
 //! name = "Berlin"
@@ -61,6 +62,13 @@ pub const MAX_ZONES: usize = 8;
 /// The weather is on by default, in the popup and the bar alike: the Settings app's Date & time
 /// draws both on, and it reads only the time zone's own city until another is picked.
 pub const DEFAULT_WEATHER: bool = true;
+
+/// How long an alarm waits to ring again by default, in minutes: long enough to doze, short enough
+/// not to oversleep.
+pub const DEFAULT_SNOOZE: i64 = 10;
+
+/// The snooze's lengths the settings take, in minutes.
+pub const SNOOZES: std::ops::RangeInclusive<i64> = 1..=60;
 
 /// The first day of the week by default: ISO 8601's, and most of Europe's.
 pub const DEFAULT_FIRST_WEEKDAY: Weekday = Weekday::Monday;
@@ -222,6 +230,8 @@ pub struct Settings {
     pub temperature: Option<Temperature>,
     /// `None` for the locale's region's.
     pub wind_speed: Option<WindSpeed>,
+    /// How long an alarm waits to ring again, in minutes.
+    pub snooze: i64,
 }
 
 impl Default for Settings {
@@ -239,6 +249,7 @@ impl Default for Settings {
             home_city: None,
             temperature: None,
             wind_speed: None,
+            snooze: DEFAULT_SNOOZE,
         }
     }
 }
@@ -265,6 +276,7 @@ struct SettingsToml {
     home_city: Option<HomeCity>,
     temperature: Option<String>,
     wind_speed: Option<String>,
+    snooze: Option<i64>,
 }
 
 /// Why the settings couldn't be read or changed.
@@ -292,7 +304,7 @@ pub enum SettingsError {
     Value { key: &'static str, value: String },
     #[error(
         "no setting {0:?}; one of holidays, first-weekday, bar-countdown, time-format, date-order, weather, \
-         bar-weather, temperature, wind-speed, home-city"
+         bar-weather, temperature, wind-speed, home-city, snooze"
     )]
     NoSetting(String),
 }
@@ -357,6 +369,16 @@ impl Settings {
                 })
             })
             .transpose()?;
+        let snooze = match read.snooze {
+            Some(minutes) if SNOOZES.contains(&minutes) => minutes,
+            Some(minutes) => {
+                return Err(SettingsError::Value {
+                    key: "snooze",
+                    value: minutes.to_string(),
+                });
+            }
+            None => DEFAULT_SNOOZE,
+        };
         Ok(Settings {
             zones: read.zones,
             holidays: read.holidays,
@@ -370,6 +392,7 @@ impl Settings {
             home_city: read.home_city,
             temperature,
             wind_speed,
+            snooze,
         })
     }
 
@@ -549,12 +572,46 @@ pub fn remove_countdown(path: &Path, name: &str) -> Result<(), SettingsError> {
     save(path, &doc)
 }
 
+/// Names the countdown `name` `new`, keeping its place and its pin in the bar.
+///
+/// # Errors
+///
+/// [`SettingsError::NoCountdown`] when there is none called `name`, [`SettingsError::Value`] for
+/// an empty name or one another countdown has, else as reading and writing the file.
+pub fn rename_countdown(path: &Path, name: &str, new: &str) -> Result<(), SettingsError> {
+    let new = new.trim();
+    let mut doc = document(path)?;
+    let Some(countdowns) = doc
+        .get_mut("countdowns")
+        .and_then(toml_edit::Item::as_array_of_tables_mut)
+    else {
+        return Err(SettingsError::NoCountdown(name.to_owned()));
+    };
+    let named =
+        |table: &toml_edit::Table, name: &str| table.get("name").and_then(toml_edit::Item::as_str) == Some(name);
+    if new.is_empty() || (new != name && countdowns.iter().any(|table| named(table, new))) {
+        return Err(SettingsError::Value {
+            key: "name",
+            value: new.to_owned(),
+        });
+    }
+    let Some(found) = countdowns.iter_mut().find(|table| named(table, name)) else {
+        return Err(SettingsError::NoCountdown(name.to_owned()));
+    };
+    found["name"] = value(new);
+    if doc.get("bar_countdown").and_then(toml_edit::Item::as_str) == Some(name) {
+        doc["bar_countdown"] = value(new);
+    }
+    save(path, &doc)
+}
+
 /// Sets one of the plain settings by the name the command line and the menu use:
 /// `holidays` (a country code, or `none`), `first-weekday`, `bar-countdown` (a countdown's name,
 /// or `none`), `time-format` (`24h`, `12h`, or `locale`, which takes the line out), `date-order`
 /// (`day-month`, `month-day` or `locale`), `weather` and `bar-weather` (`on`, `off` or `toggle`),
-/// `temperature` (`c`, `f` or `auto`), `wind-speed` (`km/h`, `m/s`, `mph` or `auto`) and
-/// `home-city` (`auto` alone, the time zone's city: [`set_home_city`] picks another).
+/// `temperature` (`c`, `f` or `auto`), `wind-speed` (`km/h`, `m/s`, `mph` or `auto`),
+/// `home-city` (`auto` alone, the time zone's city: [`set_home_city`] picks another) and `snooze`
+/// (minutes, `10` or `10 min`, 1 to 60).
 ///
 /// # Errors
 ///
@@ -639,6 +696,19 @@ pub fn set(path: &Path, key: &str, setting: &str, countries: &Countries) -> Resu
                 let order = DateOrder::parse(setting).ok_or_else(|| bad("date-order"))?;
                 doc["date_order"] = value(order.name());
             }
+        }
+        "snooze" => {
+            let minutes = setting
+                .trim()
+                .trim_end_matches("minutes")
+                .trim_end_matches("min")
+                .trim_end_matches('m')
+                .trim()
+                .parse::<i64>()
+                .ok()
+                .filter(|minutes| SNOOZES.contains(minutes))
+                .ok_or_else(|| bad("snooze"))?;
+            doc["snooze"] = value(minutes);
         }
         _ => return Err(SettingsError::NoSetting(key.to_owned())),
     }
