@@ -211,4 +211,14 @@ TestCase {
                 value: 120
             }]), "000");
     }
+
+    function test_a_group_s_sign_is_in_its_value_box() {
+        compare(Logic.historyWidest([{
+                value: 4,
+                sign: "+"
+            }, {
+                value: 40,
+                sign: "+"
+            }]), "+00");
+    }
 }
