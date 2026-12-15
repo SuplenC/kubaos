@@ -1610,7 +1610,7 @@ run = ["qs", "ipc", "call", "timekeeping", "toggle"]
 
 [extensions.kubaos.actions.timekeeping-snooze]
 title = "Snooze length"
-subtitle = "How long Snooze puts a ringing alarm off: 5, 10, 15 or 20 min"
+subtitle = "How long Snooze puts a ringing alarm off, in minutes: 1 to 60"
 icon = "alarm-symbolic"
 keywords = ["snooze", "alarm", "clock", "date & time"]
 names = ["snooze"]
