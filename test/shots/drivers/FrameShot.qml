@@ -88,7 +88,8 @@ import qs.modules.frame
 //        borrowed one), hover-ITEM and press-ITEM (the edge light under an item, or the Command
 //        menu's button: command, workspaces, clock, recording, layout, sysmon, bell,
 //        status), command (the Command menu open), WIDTH, WIDTH-floating and WIDTH-islands (every
-//        item there is, on a screen that wide), more (the ⋯'s menu open on one 1024 wide)
+//        item there is, on a screen that wide), more (the ⋯'s menu open on one 1024 wide),
+//        workspacemenu (workspace 1's menu open), workspacecarry (workspace 1 carried onto 2)
 //   twins: the control center taking the card over from the system monitor, held part-way: leaving
 //          (the old content on its way out), arriving (the new one on its way in)
 QtObject {
@@ -261,6 +262,22 @@ QtObject {
                 more.clicked();
             else
                 console.warn("shot: no more item found");
+        }
+        if (driver.panel === "bar" && (driver.state === "workspacemenu" || driver.state === "workspacecarry")) {
+            const spaces = driver.find(root, it => it.marks !== undefined && it.blocks !== undefined);
+            const cell = spaces ? driver.find(spaces, it => it.key === "1") : null;
+            if (!cell)
+                console.warn("shot: no workspace found");
+            else if (driver.state === "workspacemenu")
+                spaces.showMenu(1, 0, cell);
+            else
+                spaces.carryStill = {
+                    id: 1,
+                    to: {
+                        block: 0,
+                        index: 1
+                    }
+                };
         }
         if (driver.panel === "bar" && driver.state === "traymenu") {
             const tray = driver.find(root, it => typeof it.openMenu === "function");
