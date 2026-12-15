@@ -129,7 +129,7 @@ impl Schedule {
     pub fn online(&mut self, at: i64) {
         self.failures = 0;
         self.failed_at = None;
-        if self.read_at.is_none_or(|read_at| at - read_at >= FRESH) {
+        if self.read_at.is_none_or(|read_at| at - read_at >= FRESH || read_at > at) {
             self.now = true;
         }
     }
@@ -149,7 +149,20 @@ impl Schedule {
                 .min(every);
             return Some(failed_at + wait);
         }
-        Some(self.read_at.map_or(at, |read_at| read_at + every))
+        // A reading from the future was taken while the machine's clock was wrong; waiting out its
+        // pace from there could take days, and its age reads current all the while.
+        Some(
+            self.read_at
+                .filter(|&read_at| read_at <= at)
+                .map_or(at, |read_at| read_at + every),
+        )
+    }
+
+    /// A fetch at `at` read the places it could but not all: the rest is tried again as a failed
+    /// fetch is, backing off from [`FIRST_RETRY`], while the reading stands.
+    pub fn partly_failed(&mut self, at: i64) {
+        self.failures = self.failures.saturating_add(1);
+        self.failed_at = Some(at);
     }
 
     /// A fetch starts; its generation comes back, for [`Schedule::finished`].

@@ -1,6 +1,7 @@
 use super::*;
 
 const T: i64 = 1_800_000_000_000;
+const DAY: i64 = 24 * 60 * MINUTE;
 
 fn watched(read_at: Option<i64>) -> Schedule {
     let mut schedule = Schedule::new(read_at);
@@ -86,4 +87,26 @@ fn a_change_of_places_while_a_fetch_runs_drops_its_answer_and_reads_again() {
     assert_eq!(schedule.due(T), Some(T));
     let again = schedule.start();
     assert!(schedule.finished(again, true, T + 1));
+}
+
+#[test]
+fn a_reading_from_the_future_is_read_again_at_once() {
+    // Read while the machine's clock ran a day ahead, then set right.
+    let mut schedule = watched(Some(T + DAY));
+
+    assert_eq!(schedule.due(T), Some(T));
+    schedule.online(T);
+    assert_eq!(schedule.due(T), Some(T));
+}
+
+#[test]
+fn a_fetch_that_read_some_places_tries_the_rest_on_the_retries_schedule() {
+    let mut schedule = watched(None);
+    let generation = schedule.start();
+
+    assert!(schedule.finished(generation, true, T));
+    schedule.partly_failed(T);
+
+    assert!(schedule.failing());
+    assert_eq!(schedule.due(T), Some(T + FIRST_RETRY));
 }
