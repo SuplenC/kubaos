@@ -173,6 +173,20 @@ through `dot.workspaces.go_to(id, "<connector>")`, its wheel through
 through `dot.workspaces.go_to_position("1")` (or `"panel"`). The bar runs
 `dot.workspaces.reload_groups()` when the groups file changes.
 
+A workspace's number is its place in its group, and stays: carrying one moves
+its windows. The bar's drop runs `dot.workspaces.carry(id, block, index,
+"<connector>")`, which puts workspace `id`'s windows at place `index` of the
+group of `block` and shifts the ones between a place over, so `SUPER + 3`
+goes to whatever is third now. A workspace from another group leaves its own
+group one place shorter and makes the other one place longer. The bar's
+right-click menu and the Command menu run `dot.workspaces.move_to_group(block,
+id, "<connector>")` (after the group's last), `close_windows(id)`,
+`delete_workspace(id, "<connector>")` (its windows close and the ones after it
+shift down), `delete_group(block, "<connector>")` (every window in it closes;
+the screen's own group keeps its first workspace, a borrowed one goes) and
+`move_group_to_monitor(block, "<connector>")`; each takes the focused
+screen's shown workspace and its group when left out (`nil`).
+
 ### Workspace groups: pinning a screen
 
 To give a screen its group whatever the layout, the port or the order the
