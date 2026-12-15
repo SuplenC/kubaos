@@ -17,12 +17,12 @@ K.Section {
     readonly property var autos: [{
             typed: "whenever I feel like it",
             note: root.phrases,
-            counter: Data.COUNTERS[0]
+            counter: Data.COUNTERS[1]
         }, {
             typed: "whenever I feel like it",
             note: `Can't read that. ${root.phrases}`,
             invalid: true,
-            counter: Data.COUNTERS[0]
+            counter: Data.COUNTERS[1]
         }, {
             typed: "",
             note: root.phrases,
@@ -33,7 +33,7 @@ K.Section {
             counter: Data.COUNTERS[1]
         }]
     // The prompts: label, what is typed, and why it can't be taken.
-    readonly property var prompts: [["When it reaches", "8", ""], ["When it reaches", "0", "A whole number, 1 or more."], ["New counter", "Counter", ""], ["New counter", "", "A name can't be empty."]]
+    readonly property var prompts: [["When it reaches", "8", ""], ["When it reaches", "0", "A whole number, 1 or more."], ["New counter", "Counter 2", ""], ["New counter", "", "A name can't be empty."]]
 
     title: "Counters' menus and prompts"
     description: "A counter's menu, Auto reset in its place as it can't read what is typed, can't take it, and ticks Never or When it reaches, and the prompts for a stop and for a new counter's name."

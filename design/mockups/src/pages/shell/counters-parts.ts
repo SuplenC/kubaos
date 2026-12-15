@@ -279,11 +279,21 @@ export function askFor(what: Editing, counter: Counter, options: AskOptions = {}
   }).element;
 }
 
-/** The prompt for a new counter's name: "Counter" typed in it, all of it selected. */
-export function askNew(options: AskOptions = {}): HTMLElement {
+/** The name a new counter is offered: "Counter", or the first "Counter N" none of `counters` has. */
+export function nextName(counters: readonly Counter[]): string {
+  const taken = new Set(counters.map((each) => each.name));
+  if (!taken.has("Counter")) return "Counter";
+  let n = 2;
+  while (taken.has(`Counter ${n}`)) n += 1;
+  return `Counter ${n}`;
+}
+
+/** The prompt for a new counter's name among `counters`: its next name typed in it, all of it
+ *  selected. */
+export function askNew(counters: readonly Counter[], options: AskOptions = {}): HTMLElement {
   return prompt({
     label: "New counter",
-    value: options.typed ?? "Counter",
+    value: options.typed ?? nextName(counters),
     check: checkName,
     ...(options.pinned ? { pinned: options.pinned } : {}),
     ...(options.invalid ? { invalid: true } : {}),
@@ -927,7 +937,7 @@ export function liveCounters(start: readonly Counter[] = COUNTERS): HTMLElement 
     box.replaceChildren(listPage(drawn.element, (create) => {
       closeMenu();
       ask(
-        askNew({
+        askNew(counters, {
           onCancel: () => {
             closeAsk();
             create.focus({ preventScroll: true });
