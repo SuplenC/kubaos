@@ -1,10 +1,10 @@
 //! Timers, alarms, countdowns and the stopwatch in the menu. A query that starts with `timer`,
 //! `alarm`, `countdown` or `stopwatch` gets an answer in the top row, read by `kubaos-clock` as the
-//! sheet's type box reads it (`Timer for 10 min`, rings at 14:42), which Enter makes. Each thing the
-//! clock keeps is an Item of its own, titled by its name or an alarm's time, whose Actions pause,
-//! resume, stop, turn on or off, pin or remove it; they run `kubaos-clock keep`, whose change the
-//! shell's pill and sheet show as the file changes. The Items follow `time-keeping.json` and the
-//! clock's settings, which `main.rs` watches.
+//! sheet's type box reads it (`Timer for 10 min`, rings at 14:42), which Enter makes. Each thing
+//! the clock keeps is an Item of its own, titled by its name or an alarm's time, whose Actions
+//! pause, resume, stop, turn on or off, pin or remove it; they run `kubaos-clock keep`, whose
+//! change the shell's pill and sheet show as the file changes. The Items follow `time-keeping.json`
+//! and the clock's settings, which `main.rs` watches.
 //!
 //! # Owns
 //!
@@ -207,15 +207,22 @@ fn item(thing: &Value, now: &Zoned, style: Style) -> Option<Item> {
                     format!("Rings at {}", clock("ends")?),
                     vec![Action::new(PAUSE, "Pause"), Action::new(END, "Stop")],
                 ),
-                "paused" => ("Paused".to_owned(), vec![Action::new(RESUME, "Resume"), Action::new(END, "Stop")]),
-                _ => (format!("Rang at {}", clock("rang")?), vec![Action::new(RESTART, "Restart")]),
+                "paused" => (
+                    "Paused".to_owned(),
+                    vec![Action::new(RESUME, "Resume"), Action::new(END, "Stop")],
+                ),
+                _ => (
+                    format!("Rang at {}", clock("rang")?),
+                    vec![Action::new(RESTART, "Restart")],
+                ),
             };
             actions.push(remove);
             (name.to_owned(), line, actions)
         }
         "alarm" => {
             let minutes = thing["at"].as_i64()?;
-            let time = jiff::civil::Time::new(i8::try_from(minutes / 60).ok()?, i8::try_from(minutes % 60).ok()?, 0, 0).ok()?;
+            let time = jiff::civil::Time::new(i8::try_from(minutes / 60).ok()?, i8::try_from(minutes % 60).ok()?, 0, 0)
+                .ok()?;
             let repeat = thing["repeat"].as_str().unwrap_or_default();
             let on = thing["on"].as_bool().unwrap_or_default();
             let when = if !on {
@@ -225,8 +232,16 @@ fn item(thing: &Value, now: &Zoned, style: Style) -> Option<Item> {
             } else {
                 repeat.to_owned()
             };
-            let line = if name.is_empty() { when } else { format!("{name} · {when}") };
-            let switch = if on { Action::new(OFF, "Turn off") } else { Action::new(ON, "Turn on") };
+            let line = if name.is_empty() {
+                when
+            } else {
+                format!("{name} · {when}")
+            };
+            let switch = if on {
+                Action::new(OFF, "Turn off")
+            } else {
+                Action::new(ON, "Turn on")
+            };
             (format!("Alarm at {}", style.time(time)), line, vec![switch, remove])
         }
         "countdown" => {
@@ -237,7 +252,11 @@ fn item(thing: &Value, now: &Zoned, style: Style) -> Option<Item> {
             } else {
                 Action::new(PIN, "Pin to the bar")
             };
-            (name.to_owned(), format!("Countdown to {}", style.date(date)), vec![pin, remove])
+            (
+                name.to_owned(),
+                format!("Countdown to {}", style.date(date)),
+                vec![pin, remove],
+            )
         }
         "stopwatch" => {
             let running = thing["running"].as_bool().unwrap_or_default();
@@ -290,11 +309,16 @@ fn kind(name: &str) -> NamespacedKind {
 
 /// Runs `kubaos-clock WORDS…`, a notification saying why when it refuses.
 fn launch(runner: &impl Runner, words: &[&str]) -> Result<(), String> {
-    let argv: Vec<String> = ["sh", "-c", r#"out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out""#, "sh"]
-        .into_iter()
-        .chain(words.iter().copied())
-        .map(str::to_owned)
-        .collect();
+    let argv: Vec<String> = [
+        "sh",
+        "-c",
+        r#"out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out""#,
+        "sh",
+    ]
+    .into_iter()
+    .chain(words.iter().copied())
+    .map(str::to_owned)
+    .collect();
     runner
         .launch(&argv, Duration::ZERO)
         .map_err(|err| Chain(&err).to_string())

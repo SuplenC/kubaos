@@ -91,7 +91,11 @@ fn each_thing_is_an_item_with_the_actions_its_state_takes() {
     let items = things().items();
 
     let titles: Vec<&str> = items.iter().map(|item| item.title.as_str()).collect();
-    assert_eq!(titles, ["Pasta", "Alarm at 7:30", "Vacation"], "a stopwatch never run is no Item");
+    assert_eq!(
+        titles,
+        ["Pasta", "Alarm at 7:30", "Vacation"],
+        "a stopwatch never run is no Item"
+    );
     assert!(items.iter().all(|item| item.kind.name() == THING_KIND));
     assert_eq!(items[0].subtitle.as_deref(), Some("Rings at 14:42"));
     let timer: Vec<&str> = items[0].actions.iter().map(|action| action.title.as_str()).collect();

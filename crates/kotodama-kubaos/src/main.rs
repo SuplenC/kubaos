@@ -52,9 +52,6 @@ use kotodama_kubaos::clock;
 use kotodama_kubaos::clock::Dates;
 use kotodama_kubaos::counters;
 use kotodama_kubaos::counters::CounterList;
-use kotodama_kubaos::time_keeping;
-use kotodama_kubaos::time_keeping::Readings;
-use kotodama_kubaos::time_keeping::Things;
 use kotodama_kubaos::desk;
 use kotodama_kubaos::desk::Desk;
 use kotodama_kubaos::drives;
@@ -71,6 +68,9 @@ use kotodama_kubaos::states::Places;
 use kotodama_kubaos::states::States;
 use kotodama_kubaos::sysmon;
 use kotodama_kubaos::sysmon::Monitor;
+use kotodama_kubaos::time_keeping;
+use kotodama_kubaos::time_keeping::Readings;
+use kotodama_kubaos::time_keeping::Things;
 use kotodama_kubaos::toggles::Ran;
 use kotodama_kubaos::updates;
 use kotodama_kubaos::updates::Pending;
@@ -578,7 +578,11 @@ fn watch(dir: PathBuf, events: Sender<Event<Own>>) -> Option<Watcher> {
     // The events name the real path, behind any symlink on the way.
     let dir = dir.canonicalize().unwrap_or(dir);
     let file = dir.join(updates::FILE);
-    let changed = [file.clone(), dir.join(counters::FILE_NAME), dir.join(kubaos_clock::keeping::FILE)];
+    let changed = [
+        file.clone(),
+        dir.join(counters::FILE_NAME),
+        dir.join(kubaos_clock::keeping::FILE),
+    ];
     let watcher = Watcher::start(
         "watch",
         RecursiveMode::NonRecursive,

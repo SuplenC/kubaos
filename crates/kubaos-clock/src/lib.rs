@@ -1,6 +1,7 @@
 //! KubaOS's date engine, offline: date search and maths, the month calendar with holidays, world
-//! clocks and countdowns, and the timers, alarms and stopwatch it keeps. The clock popup reaches it through `kubaos-clock serve`, a long-lived
-//! process speaking a line of JSON each way; the Command menu's KubaOS Extension links it.
+//! clocks and countdowns, and the timers, alarms and stopwatch it keeps. The clock popup reaches it
+//! through `kubaos-clock serve`, a long-lived process speaking a line of JSON each way; the Command
+//! menu's KubaOS Extension links it.
 //!
 //! ```text
 //! bar clock ─click─▶ ClockPopup.qml ─{"op":"query",...}─▶ kubaos-clock serve ─▶ query, calendar
