@@ -14,6 +14,8 @@ layout(std140, binding = 0) uniform buf {
     // evenly at either side.
     vec2 pictureShare;
     vec2 cutoutShare;
+    // The city's brightness, under 1 while a dim over the picture darkens it as much.
+    float brightness;
 };
 
 layout(binding = 1) uniform sampler2D picture;
@@ -22,5 +24,6 @@ layout(binding = 2) uniform sampler2D cutout;
 void main() {
     vec2 at = qt_TexCoord0 - 0.5;
     float city = texture(cutout, at * cutoutShare + 0.5).a;
-    fragColor = texture(picture, at * pictureShare + 0.5) * (city * qt_Opacity);
+    vec4 drawn = texture(picture, at * pictureShare + 0.5) * (city * qt_Opacity);
+    fragColor = vec4(drawn.rgb * brightness, drawn.a);
 }
