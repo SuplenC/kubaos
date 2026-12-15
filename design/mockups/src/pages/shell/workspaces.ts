@@ -830,6 +830,7 @@ export function workspaces(options: WorkspacesOptions = {}): HTMLElement {
     // It floats over the page, out of the pill's box, as a select's open list does: a plain box,
     // held to its own boxes rather than the pill's.
     probe(disc, { role: "box" }, { floats: true });
+    disc.dataset.slides = "";
     if (inPill) {
       disc.dataset.still = "";
       element.append(disc);
