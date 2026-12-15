@@ -34,6 +34,82 @@ K.Section {
     ]
     readonly property var own: root.group(0, 2, "")
     readonly property var desk: root.group(1, 1, "Desk")
+    // The page's live sample: four with windows and Desk's two; and Desk full, ten.
+    readonly property var live: [root.group(0, 4, ""), root.group(1, 2, "Desk")]
+    readonly property var full: [root.group(0, 4, ""), root.group(1, 10, "Desk")]
+    // The page's carries held still, and its menus: on workspace 3, or on a group, its delete held
+    // `holding` of the way.
+    readonly property var carries: [
+        {
+            groups: root.live,
+            still: {
+                id: 4,
+                loose: true
+            }
+        },
+        {
+            groups: root.live,
+            still: {
+                id: 4,
+                to: {
+                    block: 0,
+                    index: 1
+                }
+            }
+        },
+        {
+            groups: root.live,
+            still: {
+                id: 4,
+                to: {
+                    block: 1,
+                    index: 1
+                }
+            }
+        },
+        {
+            groups: root.live,
+            still: {
+                id: 4,
+                to: {
+                    block: 1,
+                    index: 2
+                }
+            }
+        },
+        {
+            groups: root.full,
+            still: {
+                id: 3,
+                over: 1
+            }
+        }
+    ]
+    readonly property var menus: [
+        {
+            workspace: 3,
+            block: 0
+        },
+        {
+            workspace: 0,
+            block: 1
+        },
+        {
+            workspace: 3,
+            block: 0,
+            holding: 0.6
+        },
+        {
+            workspace: 0,
+            block: 1,
+            holding: 0.6
+        },
+        {
+            workspace: 0,
+            block: 0,
+            holding: 0.6
+        }
+    ]
 
     // A group of `count` workspaces with windows, borrowed when its `block` is past the first, and
     // its `+`.
@@ -74,8 +150,56 @@ K.Section {
         });
     }
 
+    // The menu of `on`, as the bar's builds it: a workspace's actions, then its group's.
+    function menuOf(on: var): var {
+        const named = on.block === 0 ? "Group 1" : "Desk";
+        const own = on.workspace > 0 ? [
+            {
+                heading: `Workspace ${on.workspace}`
+            },
+            {
+                text: "Move to group",
+                submenu: true
+            },
+            {
+                text: "Close all windows"
+            },
+            {
+                text: "Delete workspace",
+                held: true
+            },
+            {
+                separator: true
+            }
+        ] : [];
+        const entries = [...own,
+            {
+                heading: on.workspace > 0 ? "This group" : named
+            },
+            {
+                text: "Rename",
+                enabled: on.block === 1
+            },
+            {
+                text: "Move to screen",
+                submenu: true
+            },
+            {
+                text: "Delete group",
+                held: true
+            }
+        ];
+        if (on.holding === undefined)
+            return entries;
+        const held = entries.findIndex(entry => entry.held === true);
+        entries[held] = Object.assign({}, entries[held], {
+            reach: on.holding
+        });
+        return entries;
+    }
+
     title: "Workspaces"
-    description: "The bar's workspaces in each mark, resting and with the pointer on the third; one urgent; one group, an unnamed one, three, one workspace and ten; then the Command menu button resting, hovered, pressed and open."
+    description: "The bar's workspaces in each mark, resting and with the pointer on the third; one urgent; one group, an unnamed one, three, one workspace and ten; one carried, lifted, snapped onto 2, taken by Desk, onto Desk's ghost and refused by a full Desk; the menu on workspace 3 and on Desk, and each delete held; then the Command menu button resting, hovered, pressed and open."
 
     component Spaces: GlassStrip {
         property alias groups: spaces.groups
@@ -85,6 +209,10 @@ K.Section {
         property alias onlyCurrent: spaces.onlyCurrent
         property alias preview: spaces.preview
         property alias hintAbove: spaces.hintAbove
+        property alias carryStill: spaces.carryStill
+        property alias marked: spaces.marked
+        property alias menuOpen: spaces.menuOpen
+        readonly property Item workspaces: spaces
 
         K.Workspaces {
             id: spaces
@@ -196,6 +324,67 @@ K.Section {
             Spaces {
                 groups: [root.emptied(root.group(0, 10, ""))]
                 active: 4
+            }
+        }
+
+        K.Flow {
+            gap: K.Tokens.space.s16
+
+            Repeater {
+                model: root.carries
+
+                Spaces {
+                    required property var modelData
+
+                    groups: modelData.groups
+                    carryStill: modelData.still
+                }
+            }
+        }
+
+        // Each menu under the pill, its start at the cell or the `+` it opened on.
+        K.Flow {
+            gap: K.Tokens.space.s16
+
+            Repeater {
+                model: root.menus
+
+                Item {
+                    id: opened
+
+                    required property var modelData
+                    readonly property var entries: root.menuOf(opened.modelData)
+                    readonly property int held: opened.entries.findIndex(entry => entry.reach !== undefined)
+                    // What it opened on, as the page's: the workspace, a named group's name, or the
+                    // last workspace of a group with none.
+                    readonly property string under: opened.modelData.workspace > 0 ? `${opened.modelData.workspace}` : opened.modelData.block === 1 ? "label1" : "4"
+                    readonly property var placed: strip.workspaces.layoutOf(strip.workspaces.entries).find(each => each.entry.key === opened.under)
+
+                    implicitWidth: Math.max(strip.implicitWidth, menu.x + menu.implicitWidth)
+                    implicitHeight: menu.y + menu.implicitHeight
+
+                    Spaces {
+                        id: strip
+
+                        groups: root.live
+                        marked: opened.modelData.workspace
+                        menuOpen: true
+                    }
+
+                    K.Popover {
+                        id: menu
+
+                        x: K.Tokens.space.s12 + (opened.placed?.x ?? 0)
+                        y: strip.height + K.Tokens.space.s12 - K.Tokens.space.s4
+                        menu: true
+                        fixedWidth: K.Tokens.size.menu
+
+                        K.Menu {
+                            currentIndex: opened.held
+                            entries: opened.entries
+                        }
+                    }
+                }
             }
         }
 
