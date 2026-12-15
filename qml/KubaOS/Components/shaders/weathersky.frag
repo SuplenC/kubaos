@@ -4,6 +4,9 @@
 // phase, the stars, two cloud decks, haze, smog, fog and lightning, every value `WeatherSky.qml`
 // gives it. The mockups' shader (`design/mockups/src/lib/weather-sky-gl.ts`), line for line. What
 // falls is not drawn here.
+//
+// Behind the words its owner names, bright cloud and fog dim a little (`behindWords`): the cloud
+// reads a little greyer there, so the white words keep their contrast on a bright day's cloud.
 
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
@@ -29,7 +32,17 @@ layout(std140, binding = 0) uniform buf {
     // The sky's clock in seconds, how far the clouds have drifted, the lightning's flash, and the
     // box's width in its heights.
     vec4 clock;
+    // The named words' lines, each the corners of its ink's box in the box's pixels from its top
+    // left, an empty one none; and the box's size in pixels.
+    vec4 wordsA;
+    vec4 wordsB;
+    vec4 wordsC;
+    vec4 wordsD;
+    vec4 box;
 };
+
+// How much cloud or fog the scene drew where it was last asked, 0 to 1.
+float cloudy;
 
 float hash(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -131,13 +144,35 @@ vec3 scene(vec2 p) {
     col = mix(col, vec3(0.86, 0.7, 0.48) * (l * 0.9 + 0.08), strengths.w * (1.0 - smoothstep(0.0, 0.75, y)) * 0.7);
     float fog = bottomFog.a * (0.55 + 0.45 * fbm3(p * 1.2 + vec2(time * 0.02, 0.0))) * mix(1.0, 0.55, y);
     col = mix(col, mix(shadeGlare.rgb, litHaze.rgb, 0.7), clamp(fog, 0.0, 1.0));
+    cloudy = clamp(max(max(far.x * 0.8, near.x * 0.95), fog), 0.0, 1.0);
     col += clock.z * (0.25 + 0.75 * near.x) * vec3(0.75, 0.82, 1.0) * (0.4 + 0.6 * fbm3(p * 2.0 + 5.0));
     return col;
 }
 
+// How clear of line `r`'s box `q` is: 0 on it, rising outside it over a reach that grows with the
+// line, so no edge shows; 1 for an empty one.
+float clearOf(vec4 r, vec2 q) {
+    if (r.z <= r.x)
+        return 1.0;
+    vec2 hs = 0.5 * (r.zw - r.xy);
+    float d = length(max(abs(q - 0.5 * (r.xy + r.zw)) - hs, 0.0)) / (hs.y * 2.4);
+    return 1.0 - exp(-d * d);
+}
+
+// How near `q` is to the words, 1 on a line's box and falling away outside it.
+float nearWords(vec2 q) {
+    return 1.0 - clearOf(wordsA, q) * clearOf(wordsB, q) * clearOf(wordsC, q) * clearOf(wordsD, q);
+}
+
+// The sky behind the words: bright cloud or fog there dims by up to a fifth, the more the brighter.
+vec3 behindWords(vec3 col, vec2 q) {
+    float bright = smoothstep(0.55, 0.9, dot(col, vec3(0.2126, 0.7152, 0.0722)));
+    return col * (1.0 - 0.2 * nearWords(q) * cloudy * bright);
+}
+
 void main() {
     vec2 p = vec2((qt_TexCoord0.x - 0.5) * clock.w, 0.5 - qt_TexCoord0.y);
-    vec3 col = scene(p);
+    vec3 col = behindWords(scene(p), qt_TexCoord0 * box.xy);
     // A dither under one step of 8 bits, so the dark gradients never band.
     col += (hash(gl_FragCoord.xy + fract(clock.x)) - 0.5) / 255.0;
     fragColor = vec4(clamp(col, 0.0, 1.0), 1.0) * qt_Opacity;

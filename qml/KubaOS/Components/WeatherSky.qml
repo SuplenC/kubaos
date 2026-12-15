@@ -65,6 +65,8 @@ Item {
     readonly property string kind: root.moving ? Sky.falling(root.weather, root.told) : ""
     readonly property var wanted: root.kind !== "" ? Sky.fallOf(root.kind, root.told, root.width * root.height) : null
     readonly property var boxes: root.moving && !root.carried ? root.landOn.reduce((boxes, words) => boxes.concat(root.boxesOf(words)), []) : []
+    // Each named line's ink, which bright cloud dims behind; none while it is carried.
+    readonly property var lines: root.carried ? [] : root.landOn.map(words => root.lineOf(words)).filter(line => line !== null)
 
     // Its clock in seconds, how far the clouds have drifted, and the lightning: how bright it is,
     // when its echo comes and when the next may strike.
@@ -157,6 +159,25 @@ Item {
             });
         }
         return boxes;
+    }
+
+    // The box of `words`' ink on its line, from the sky's corner, or null for no words.
+    function lineOf(words: Item): var {
+        const boxes = root.boxesOf(words);
+        if (boxes.length === 0)
+            return null;
+        return boxes.reduce((line, each) => ({
+                    x: Math.min(line.x, each.x),
+                    y: Math.min(line.y, each.y),
+                    right: Math.max(line.right, each.right),
+                    bottom: Math.max(line.bottom, each.bottom)
+                }));
+    }
+
+    // Line `index` as the shader reads it, its corners; an empty one where there is none.
+    function lineAt(index: int): vector4d {
+        const line = root.lines[index];
+        return line ? Qt.vector4d(line.x, line.y, line.right, line.bottom) : Qt.vector4d(0, 0, 0, 0);
     }
 
     // Sets what falls as the weather, the box and the words ask now, and draws it. It falls in
@@ -338,6 +359,11 @@ Item {
         readonly property vector4d places: Qt.vector4d(...root.now.sunAt, ...root.now.moonAt)
         readonly property vector4d strengths: Qt.vector4d(root.now.sunUp, root.now.moonUp, root.now.stars, root.now.smog)
         readonly property vector4d clock: Qt.vector4d(root.time, root.drift, root.flash * root.now.thunder, width / Math.max(height, 1))
+        readonly property vector4d wordsA: root.lineAt(0)
+        readonly property vector4d wordsB: root.lineAt(1)
+        readonly property vector4d wordsC: root.lineAt(2)
+        readonly property vector4d wordsD: root.lineAt(3)
+        readonly property vector4d box: Qt.vector4d(width, height, 0, 0)
 
         z: -1
         anchors.fill: parent
