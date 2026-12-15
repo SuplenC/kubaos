@@ -17,6 +17,9 @@ QtObject {
     // How much larger than the style the advances are measured, so Qt's rounding of each one to
     // 1/64 of a pixel shrinks to under a thousandth.
     readonly property int precision: 256
+    // The largest size a font is measured at: past it Qt's font engine gives no metrics, so a
+    // display style (the lock's clock) is measured at fewer times its size.
+    readonly property int largest: 16384
     // The most widths kept; past it they are all let go, as a list's words come round again
     // while it is typed in and others don't.
     readonly property int kept: 4096
@@ -38,11 +41,26 @@ QtObject {
         if (known !== undefined)
             return known;
         const metrics = advances.metricsFor(font, style, shaped, slanted);
-        const width = advances.runs(words, shaped).reduce((sum, run) => sum + metrics.advanceWidth(run), 0) / advances.precision;
+        const width = advances.runs(words, shaped).reduce((sum, run) => sum + metrics.advanceWidth(run), 0) / advances.precisionOf(style);
         if (advances.widths.size >= advances.kept)
             advances.widths.clear();
         advances.widths.set(key, width);
         return width;
+    }
+
+    // How many times its size `style` is measured at: `precision`, or fewer for a size that would
+    // pass `largest`.
+    function precisionOf(style: QtObject): int {
+        return Math.min(advances.precision, Math.floor(advances.largest / style.size));
+    }
+
+    // How far `style`'s font rises above its baseline and falls below it, in logical pixels.
+    function ascent(style: QtObject): real {
+        return advances.metricsFor(advances.fontKey(style, false, false), style, false, false).ascent / advances.precisionOf(style);
+    }
+
+    function descent(style: QtObject): real {
+        return advances.metricsFor(advances.fontKey(style, false, false), style, false, false).descent / advances.precisionOf(style);
     }
 
     // `words` in the runs iced shapes one at a time, kerning inside each alone: shaped, a run ends
@@ -58,8 +76,8 @@ QtObject {
     // to half a pixel high, and a style 24 tall in its line of 32 draws a pixel up.
     function drop(style: QtObject, dpr: real, to = NaN): real {
         const metrics = advances.metricsFor(advances.fontKey(style, style.tabular, false), style, style.tabular, false);
-        const ascent = metrics.ascent / advances.precision;
-        const height = ascent + metrics.descent / advances.precision;
+        const ascent = metrics.ascent / advances.precisionOf(style);
+        const height = ascent + metrics.descent / advances.precisionOf(style);
         const baseline = (style.line - height) / 2 + ascent;
         const drawn = baseline - (Math.ceil(height) - height) / 2;
         return (Math.round((isNaN(to) ? baseline : to) * dpr) - Math.round(drawn * dpr)) / dpr;
@@ -67,7 +85,7 @@ QtObject {
 
     // How tall `style`'s capitals stand above the baseline, in logical pixels.
     function capHeight(style: QtObject): real {
-        return -advances.metricsFor(advances.fontKey(style, false, false), style, false, false).tightBoundingRect("H").y / advances.precision;
+        return -advances.metricsFor(advances.fontKey(style, false, false), style, false, false).tightBoundingRect("H").y / advances.precisionOf(style);
     }
 
     function fontKey(style: QtObject, shaped: bool, slanted: bool): string {
@@ -85,7 +103,7 @@ QtObject {
                 family: style.family,
                 weight: style.weight,
                 italic: slanted,
-                pixelSize: style.size * advances.precision,
+                pixelSize: style.size * advances.precisionOf(style),
                 kerning: shaped,
                 preferShaping: shaped || style.tabular,
                 features: style.tabular ? {
