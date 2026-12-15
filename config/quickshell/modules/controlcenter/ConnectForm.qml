@@ -141,14 +141,15 @@ FocusScope {
             implicitWidth: form.width
             implicitHeight: Math.max(K.Tokens.type.small.line, note.implicitHeight)
 
-            // One line, as wide as its words and centred under the name.
+            // As wide as its words and centred under the name; a long failure, as the pairing
+            // agent's own words, wraps onto lines centred under one another.
             K.Text {
                 id: note
 
                 x: K.Look.centre(parent.width - width, form.dpr)
                 width: Math.min(implicitWidth, parent.width)
                 room: parent.width
-                maximumLines: 1
+                horizontalAlignment: Text.AlignHCenter
                 text: root.status
                 style: K.Tokens.type.small
                 color: root.failed ? K.Tokens.color.error : K.Tokens.color.on_surface_variant
