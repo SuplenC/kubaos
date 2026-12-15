@@ -15,4 +15,4 @@ A [Pill](pill.md) lying flat on the bar's glass like every other item: the weekd
 
 QML `ClockPill` alone has it, since only the shell draws a bar: it is told the time, the parts to show (`seal`, `date`, `weather`, `recording`) and the half whose view is open (`open`), and says which half was pressed. `config/quickshell/modules/bar/Clock.qml` is the bar's.
 
-*Not built yet: the shell has nothing that holds home's weather, so its clock shows none and the whole pill is the time's half. Settings › Date & time has no rows for what it shows. The Lock has no bar yet.*
+*Not built yet: nothing reads a forecast into `Weather.qml`, which holds home's weather, so outside the shots the clock shows none and the whole pill is the time's half. Settings › Date & time has no rows for what it shows. The Lock has no bar yet.*
