@@ -141,7 +141,8 @@ export function scroll(content: HTMLElement, options: ScrollOptions): { box: HTM
     const track = box.clientHeight;
     return () => {
       box.toggleAttribute("data-fits", fits);
-      const overflow = height - shown;
+      // Content drawn uncut where it fits scrolls nothing, though a spread preview runs past its end.
+      const overflow = options.fitsUncut && fits ? 0 : height - shown;
       thumb.toggleAttribute("data-shown", overflow > 1);
       box.toggleAttribute("data-scrolled", top >= 1);
       box.toggleAttribute("data-more", overflow - top >= 1);

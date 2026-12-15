@@ -658,10 +658,15 @@
   overflow: clip;
 }
 
-/* Content that fits, where it is drawn uncut (`fitsUncut`): nothing scrolls, and nothing is cut. */
+/* Content that fits, where it is drawn uncut (`fitsUncut`): nothing scrolls, and nothing is cut,
+   a fade's mask neither, which would cut what spreads past the view. */
 .k-scroll[data-fits-uncut][data-fits] > .k-scroll-view,
 .k-scroll[data-fits-uncut][data-fits] > .k-scroll-view > .k-scroll-body {
   overflow: visible;
+}
+
+.k-scroll[data-fits-uncut][data-fits] > .k-scroll-view {
+  mask-image: none;
 }
 
 .k-scroll[data-fits-uncut][data-fits] > .k-scroll-thumb {
