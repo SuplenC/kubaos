@@ -38,6 +38,10 @@ let
       ./ShellOnly.qml
       ./sections
       ./shell
+      # The clock's card and its words, which the Clock card section draws from the shots' stand-ins.
+      ../../config/quickshell/modules/clock/ClockCard.qml
+      ../../config/quickshell/modules/clock/words.js
+      ../../test/shots/fakes/qs/services/stand-in.js
       # The icons the Dialogs section's callers show.
       ../../crates/kubaos-kobo/assets/logo/kubaos-mark.svg
       # The picture the notifications' samples carry, and the Backdrops section's, with Kōbō's sign.
