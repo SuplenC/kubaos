@@ -1,13 +1,18 @@
 pragma Singleton
 import QtQuick
+import "stand-in.js" as StandIn
 
 // Stand-in for the clock engine: a frozen evening, Tuesday 27 October 2026 21:47:32, a holiday on
-// 1 November, an extra clock, two countdowns, a running timer and two alarms. A question typed
+// 1 November, the extra clocks, two countdowns, a running timer and two alarms. A question typed
 // into the search gets one answer.
 QtObject {
     id: root
 
-    readonly property date now: new Date(2026, 9, 27, 21, 47, 32)
+    readonly property date now: StandIn.now
+    // The extra clocks the shots show: the first four of the mockups' cities, unless a shot takes
+    // others.
+    property var clocks: root.zones.slice(0, 4)
+    readonly property var zones: StandIn.zones
     property var state: ({
             today: {
                 date: "2026-10-27",
@@ -39,15 +44,7 @@ QtObject {
                 // design-allow(size): Warsaw's UTC offset in seconds, not a length.
                 offset: 3600
             },
-            clocks: [
-                {
-                    label: "Tokyo",
-                    name: "Asia/Tokyo",
-                    // design-allow(size): Tokyo's UTC offset in seconds, not a length.
-                    offset: 32400,
-                    relative: "+8 h"
-                }
-            ],
+            clocks: root.clocks,
             countdowns: [
                 {
                     name: "Vacation",
@@ -75,6 +72,7 @@ QtObject {
     readonly property string shortDateFormat: "ddd d MMM"
     readonly property string dateFormat: "dddd, d MMMM"
     readonly property string fullDateFormat: "dddd, d MMMM yyyy"
+    readonly property string dayTitleFormat: "dddd d MMMM"
     readonly property var barCountdown: state.countdowns[0]
     property real timerEnd: now.getTime() + 12 * 60000 + 8000
     property real timerTotal: 25 * 60000
@@ -93,8 +91,8 @@ QtObject {
         }
     ]
     property var rung: []
-    property bool seconds: false
-    property string pendingPage: ""
+    property string view: "clock"
+    property string whose: "home"
     property string pendingSearch: ""
 
     signal ringing(string title, string body)
@@ -104,49 +102,34 @@ QtObject {
         return String(n).padStart(2, "0");
     }
 
-    function iso(d: date): string {
-        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    function holiday(date: string): string {
+        return StandIn.holidays[date] ?? "";
+    }
+
+    function day(date: string): var {
+        return StandIn.day(date);
     }
 
     function month(year: int, month: int): var {
-        const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-        const first = new Date(year, month - 1, 1);
-        const start = new Date(year, month - 1, 1 - (first.getDay() + 6) % 7);
-        const weeks = [];
-        for (let w = 0; w < 6; w++) {
-            const days = [];
-            let number = 0;
-            for (let i = 0; i < 7; i++) {
-                const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7 + i);
-                const date = iso(d);
-                if (i === 3)
-                    number = Math.ceil(((d - new Date(d.getFullYear(), 0, 1)) / 86400000 + 1) / 7);
-                days.push({
-                    date: date,
-                    day: d.getDate(),
-                    today: date === "2026-10-27",
-                    holiday: date === "2026-11-01" ? "All Saints' Day" : date === "2026-11-11" ? "Independence Day" : "",
-                    weekend: i >= 5,
-                    inMonth: d.getMonth() === month - 1
-                });
-            }
-            weeks.push({
-                number: number,
-                days: days
-            });
-        }
-        return {
-            year: year,
-            month: month,
-            title: `${names[month - 1]} ${year}`,
-            weekdays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-            weeks: weeks
-        };
+        return StandIn.month(year, month);
     }
 
-    function show(page: string, search: string): void {
-        root.pendingPage = page;
-        root.pendingSearch = search;
+    function openOn(view: string, whose: string): void {
+        root.view = view;
+        root.whose = whose;
+        Panels.open("clock");
+    }
+
+    function press(view: string): void {
+        if (Panels.current === "clock" && root.view === view && (view === "clock" || root.whose === "home"))
+            Panels.close();
+        else
+            root.openOn(view, "home");
+    }
+
+    function search(text: string): void {
+        root.pendingSearch = text;
+        root.openOn("clock", "home");
         root.showRequested();
     }
 
@@ -160,17 +143,7 @@ QtObject {
             });
         else if (op === "day")
             done({
-                day: {
-                    title: "Today, Tuesday 27 October",
-                    detail: "Week 44 · day 300 · 3 working days to Friday",
-                    holiday: "",
-                    zones: [
-                        {
-                            label: "Tokyo",
-                            time: "05:47"
-                        }
-                    ]
-                }
+                day: root.day(fields.date)
             });
         else if (op === "query")
             done({

@@ -32,8 +32,12 @@ import qs.modules.frame
 //                  Wi-Fi scan that has found nothing yet, the history cleared), proxy (the Proxy
 //                  tile's detail open, the local network let through), proxy-lan-off (the same,
 //                  the local network blocked), proxy-openvpn (the detail of an OpenVPN VPN)
-//   clock: answer (a question typed into the search), settings, select-closed (the settings'
-//          holidays select open, then the popup closed as a keybind closes it)
+//   clock: "" (the clock view, four cities), weather (home's weather), city (Cairo's weather, a
+//          country with no warnings to read), day (home's weather on its third day), holiday
+//          (1 November picked), long (the cities with the longest names), cities-0, cities-1,
+//          cities-2, cities-3, cities-6, cities-8 (that many cities), aged (a reading 2 h old),
+//          offline (no connection), nocity (no home city, four cities), empty (no home city, no
+//          city)
 //   sysmon: "" (a disk close to full: Breaking a sweat), fine (every reading fine), critical (the
 //           CPU over its limit), loading (opened on a light sample: the readings and
 //           processes a detailed one brings are placeholders), cached (opened again on the engine's
@@ -221,13 +225,14 @@ QtObject {
             if (driver.state === "reach")
                 driver.capture.interval = 2000;
         }
-        if (driver.panel === "clock" && (driver.state === "settings" || driver.state === "select-closed")) {
-            const clock = driver.find(root, it => it.page !== undefined && typeof it.land === "function");
-            if (clock)
-                clock.page = "settings";
+        if (driver.panel === "clock") {
+            // Its live skies held a moment in, as the specimen's are, or they never stop drawing.
+            const card = driver.find(root, it => it.moment !== undefined && it.clock !== undefined);
+            if (card)
+                card.moment = 2;
             else
-                console.warn("shot: no clock popup found");
-            if (driver.state === "select-closed")
+                console.warn("shot: no clock card found");
+            if (driver.state === "day" || driver.state === "holiday")
                 clockPose.start();
         }
         if (driver.panel === "bar" && /^(hover|press)-/.test(driver.state))
@@ -596,17 +601,19 @@ QtObject {
         onTriggered: driver.fanFirstGroup(driver.find(driver.window.contentItem, it => it.cards !== undefined && it.overhang !== undefined && it.has !== undefined))
     }
 
-    // The clock settings' select opened once the page shows, then the popup closed.
+    // A day picked once the card shows: the third of home's week, or 1 November in the month.
     property Timer clockPose: Timer {
-        interval: 700
+        interval: 100
         onTriggered: {
-            const select = driver.find(driver.window.contentItem, it => it.options !== undefined && typeof it.show === "function" && it.visible);
-            if (!select) {
-                console.warn("shot: no select found");
+            const popup = driver.find(driver.window.contentItem, it => typeof it.land === "function" && it.weatherDay !== undefined);
+            if (!popup) {
+                console.warn("shot: no clock popup found");
                 return;
             }
-            select.show();
-            closeLater.start();
+            if (driver.state === "day")
+                popup.weatherDay = 2;
+            else
+                popup.land("2026-11-01");
         }
     }
 
@@ -803,6 +810,23 @@ QtObject {
         }
     }
 
+    // The cities, the reading and the view a clock state shows, set before the frame exists.
+    function clockSample(): void {
+        const state = driver.state;
+        const count = state.startsWith("cities-") ? Number(state.slice(7)) : state === "empty" ? 0 : 4;
+        Time.clocks = state === "long" ? [5, 4, 0, 1].map(i => Time.zones[i]) : Time.zones.slice(0, count);
+        Weather.shown = {
+            aged: "aged",
+            offline: "no connection",
+            nocity: "no city",
+            empty: "no city"
+        }[state] ?? "reading";
+        if (["weather", "day", "city"].includes(state)) {
+            Time.view = "weather";
+            Time.whose = state === "city" ? "Africa/Cairo" : "home";
+        }
+    }
+
     Component.onCompleted: {
         K.Tokens.mode = driver.args[0] === "light" ? "light" : "dark";
         Hypr.focusedScreen = driver.screen;
@@ -810,8 +834,8 @@ QtObject {
         // A screen short enough that the Keyboard tab scrolls, its toolbar past the scroll's foot.
         if (driver.panel === "controlcenter" && driver.state === "keyboard-hint")
             driver.screen.height = driver.shortScreen;
-        if (driver.panel === "clock" && driver.state === "answer")
-            Time.pendingSearch = "days until vacation";
+        if (driver.panel === "clock")
+            driver.clockSample();
         if (driver.panel === "sysmon")
             driver.sysmonSample();
         // Glasses of water at its stop, before the frame exists, so no row is drawn twice.
