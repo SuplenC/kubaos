@@ -626,15 +626,25 @@ QtObject {
         }
     }
 
-    // A day picked once the card shows: the third of home's week, or 1 November in the month.
+    // A day picked once the card has settled on today: the third of home's week, or 1 November in
+    // the month. The card's opening puts it back on today, its weather on today too, and a slow
+    // frame opens it late, so the pose waits for that rather than for a time.
     property Timer clockPose: Timer {
-        interval: 100
+        property int tries: 0
+
+        interval: 50
+        repeat: true
         onTriggered: {
             const popup = driver.find(driver.window.contentItem, it => typeof it.land === "function" && it.weatherDay !== undefined);
-            if (!popup) {
-                console.warn("shot: no clock popup found");
+            const today = Time.state.today?.date ?? "";
+            if (!popup || today === "" || popup.selected !== today) {
+                if (++tries === 100) {
+                    stop();
+                    console.warn(popup ? "shot: the clock card never settled on today" : "shot: no clock popup found");
+                }
                 return;
             }
+            stop();
             if (driver.state === "day")
                 popup.weatherDay = 2;
             else
