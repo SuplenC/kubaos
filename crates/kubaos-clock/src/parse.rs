@@ -131,7 +131,7 @@ fn relative_day(w: &[&str], anchor: Date) -> Option<(Date, usize)> {
     }
 }
 
-fn iso(w: &[&str]) -> Option<(Date, usize)> {
+pub(crate) fn iso(w: &[&str]) -> Option<(Date, usize)> {
     let first = w.first()?;
     if !words::is_iso_date(first) {
         return None;
@@ -140,7 +140,7 @@ fn iso(w: &[&str]) -> Option<(Date, usize)> {
 }
 
 /// `24.12.2026`, as most of Europe writes a date.
-fn dotted(w: &[&str]) -> Option<(Date, usize)> {
+pub(crate) fn dotted(w: &[&str]) -> Option<(Date, usize)> {
     let mut parts = w.first()?.split('.');
     let (day, month, year) = (parts.next()?, parts.next()?, parts.next()?);
     if parts.next().is_some() || year.len() != 4 {
@@ -153,7 +153,7 @@ fn dotted(w: &[&str]) -> Option<(Date, usize)> {
 }
 
 /// `24 dec`, `24th of december 2027`.
-fn day_month(w: &[&str], anchor: Date, lean: Lean) -> Option<(Date, usize)> {
+pub(crate) fn day_month(w: &[&str], anchor: Date, lean: Lean) -> Option<(Date, usize)> {
     let day = day_number(w.first()?)?;
     let mut used = 1;
     if w.get(used) == Some(&"of") {
@@ -165,7 +165,7 @@ fn day_month(w: &[&str], anchor: Date, lean: Lean) -> Option<(Date, usize)> {
 }
 
 /// `dec 24`, `december 24th 2027`.
-fn month_day(w: &[&str], anchor: Date, lean: Lean) -> Option<(Date, usize)> {
+pub(crate) fn month_day(w: &[&str], anchor: Date, lean: Lean) -> Option<(Date, usize)> {
     let month = words::month(w.first()?)?;
     let day = day_number(w.get(1)?)?;
     with_year(w, 2, anchor, lean, month, day)
@@ -252,7 +252,7 @@ fn ago(w: &[&str], anchor: Date) -> Option<(Date, usize)> {
 
 /// A day named the same everywhere (`christmas`, `easter`), or one of the country's holidays by
 /// the start of its name (`corpus christi`, `independence day`). Four words at most.
-fn named(w: &[&str], anchor: Date, lean: Lean, ctx: &Ctx) -> Option<(Date, usize)> {
+pub(crate) fn named(w: &[&str], anchor: Date, lean: Lean, ctx: &Ctx) -> Option<(Date, usize)> {
     (1..=w.len().min(4)).rev().find_map(|n| {
         let name = words::plain(&w[..n].join(" "));
         if let Some((_, day)) = NAMED.iter().find(|(known, _)| *known == name) {

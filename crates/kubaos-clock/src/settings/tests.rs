@@ -325,3 +325,32 @@ fn eight_zones_fit_and_a_ninth_is_refused() {
         Err(SettingsError::TooManyZones)
     ));
 }
+
+#[test]
+fn the_snooze_is_ten_minutes_until_set_and_takes_one_to_sixty() {
+    let (_dir, path) = file("");
+    let countries = Countries::bundled();
+
+    let before = load(&path).snooze;
+    set(&path, "snooze", "15 min", &countries).expect("set");
+    let after = load(&path).snooze;
+
+    assert_eq!(before, DEFAULT_SNOOZE);
+    assert_eq!(after, 15);
+    assert!(set(&path, "snooze", "0", &countries).is_err());
+    assert!(set(&path, "snooze", "soon", &countries).is_err());
+    assert!(Settings::parse("snooze = 90\n").is_err());
+}
+
+#[test]
+fn a_countdown_renamed_keeps_its_pin() {
+    let (_dir, path) = file("bar_countdown = \"Trip\"\n[[countdowns]]\nname = \"Trip\"\nat = \"2026-12-19\"\n");
+
+    rename_countdown(&path, "Trip", "Vacation").expect("renamed");
+    let settings = load(&path);
+
+    assert_eq!(settings.bar_countdown, "Vacation");
+    assert_eq!(settings.countdowns[0].name, "Vacation");
+    assert!(rename_countdown(&path, "Trip", "Again").is_err());
+    assert!(rename_countdown(&path, "Vacation", " ").is_err());
+}

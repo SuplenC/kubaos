@@ -11,15 +11,24 @@
 //! {"id":6,"op":"alarm","text":"7:30"}          {"id":6,"at":1761370200000,"label":"..."}
 //! {"id":7,"op":"zone-add","name":"tokyo"}      the state, as for "state"
 //!   also zone-remove {name}, countdown-add {name, when}, countdown-remove {name}, set {key, value}
+//! {"id":8,"op":"read","text":"pasta 10 min"}   {"id":8,"reading":{"kind":"timer","words":"..."}} or null
+//! {"id":9,"op":"make","text":"7:30 weekdays"}  the state, and "made": the thing's key
+//! {"id":10,"op":"keep","do":"pause","key":"timer:3"}   the state
+//! {"id":11,"op":"tick"}                         the state, and "due": what came due
 //! ```
+//!
+//! The state's `keeping` is the time-keeping things ([`crate::keeping`]): `things`, `ringing`,
+//! `next` (when the next one is due, for the shell to tick then) and `snooze`. Their file is read
+//! again whenever it changed since the last request, as the Command menu changes it through the
+//! command line.
 //!
 //! A request that fails gets `{"id":n,"error":"..."}`. The settings file is read again whenever
 //! it changed since the last request.
 //!
 //! # Owns
 //!
-//! - The requests and their replies, the settings and holidays the server holds, and the changes to
-//!   the settings the popup and the command line make.
+//! - The requests and their replies, the settings, holidays and time-keeping things the server
+//!   holds, and the changes to them the shell and the command line make.
 //!
 //! # Not here
 //!
@@ -44,10 +53,20 @@ use serde_json::json;
 use crate::calendar;
 use crate::holidays::Countries;
 use crate::holidays::Holidays;
+use crate::keeping;
+use crate::keeping::CountdownEnd;
+use crate::keeping::CountdownView;
+use crate::keeping::Due;
+use crate::keeping::FileError;
+use crate::keeping::KeepError;
+use crate::keeping::Keeping;
 use crate::parse;
 use crate::query;
 use crate::query::Answer;
 use crate::query::Context;
+use crate::reading;
+use crate::reading::Reading;
+use crate::reading::Style;
 use crate::settings;
 use crate::settings::DateOrder;
 use crate::settings::Settings;
@@ -67,6 +86,16 @@ pub enum CommandError {
     NotAMoment(String),
     #[error("neither XDG_CONFIG_HOME nor HOME is set, so there is no settings file")]
     NoSettingsFile,
+    #[error("neither XDG_STATE_HOME nor HOME is set, so there is no time-keeping file")]
+    NoKeepingFile,
+    #[error("can't read {0:?}. {try}", try = reading::try_words())]
+    Unread(String),
+    #[error("{0:?} isn't something to do to a timer, an alarm, a countdown or the stopwatch")]
+    NoChange(String),
+    #[error("changing the time-keeping things")]
+    Keep(#[source] KeepError),
+    #[error("keeping the time-keeping things")]
+    KeepingFile(#[source] FileError),
 }
 
 impl CommandError {
@@ -99,6 +128,13 @@ pub struct Server {
     countries: Countries,
     holidays: Holidays,
     zones: Zones,
+    /// The time-keeping file, if the server keeps one.
+    keeping_path: Option<PathBuf>,
+    keeping: Keeping,
+    /// When the time-keeping file was last read or written changed.
+    keeping_modified: Option<SystemTime>,
+    /// What was wrong with the time-keeping file when last read.
+    keeping_problem: Option<String>,
 }
 
 impl Server {
@@ -113,9 +149,36 @@ impl Server {
             countries: Countries::bundled(),
             holidays: Holidays::none(),
             zones: Zones::new(),
+            keeping_path: None,
+            keeping: Keeping::default(),
+            keeping_modified: None,
+            keeping_problem: None,
         };
         server.reload();
         server
+    }
+
+    /// The server keeping its timers, alarms and stopwatch in the file at `path`
+    /// ([`keeping::path`]); without one it keeps none.
+    #[must_use]
+    pub fn keeping_at(mut self, path: Option<PathBuf>) -> Self {
+        self.keeping_path = path;
+        self.reload_keeping();
+        self
+    }
+
+    fn reload_keeping(&mut self) {
+        let Some(path) = self.keeping_path.as_deref() else {
+            return;
+        };
+        self.keeping_modified = modified(path);
+        match Keeping::load(path) {
+            Ok(keeping) => {
+                self.keeping = keeping;
+                self.keeping_problem = None;
+            }
+            Err(err) => self.keeping_problem = Some(chain(&err)),
+        }
     }
 
     /// The holidays the settings pick.
@@ -153,6 +216,9 @@ impl Server {
     pub fn refresh(&mut self) {
         if self.path.as_deref().and_then(modified) != self.modified {
             self.reload();
+        }
+        if self.keeping_path.as_deref().and_then(modified) != self.keeping_modified {
+            self.reload_keeping();
         }
     }
 
@@ -194,6 +260,25 @@ impl Server {
                 .set(&text("key"), &text("value"))
                 .map_err(|err| chain(&err))
                 .map(|()| self.state(now)),
+            "read" => Ok(json!({ "reading": self.read(&text("text"), now).map(|(reading, words)| json!({ "kind": kind(&reading), "words": words })), "try": reading::try_words() })),
+            "make" => self.make(&text("text"), &text("kind"), now).map_err(|err| chain(&err)).map(|key| {
+                let mut state = self.state(now);
+                state["made"] = json!(key);
+                state
+            }),
+            "keep" => self
+                .keep(&text("do"), &text("key"), &text("value"), now)
+                .map_err(|err| chain(&err))
+                .map(|()| self.state(now)),
+            "tick" => {
+                let due = self.tick(now);
+                let mut state = self.state(now);
+                state["due"] = due
+                    .iter()
+                    .map(|due| json!({ "key": due.key, "title": due.title, "at": due.at, "missed": due.missed }))
+                    .collect();
+                Ok(state)
+            }
             other => Err(format!("no op {other:?}")),
         }
         .unwrap_or_else(|error| json!({ "error": error }));
@@ -244,7 +329,200 @@ impl Server {
             "countdowns": countdowns,
             "countries": countries,
             "problem": self.problem,
+            "keeping": self.keeping_state(now),
         })
+    }
+
+    /// The countdowns' ends, as of `now`'s zone.
+    fn countdown_ends(&self, now: &Zoned) -> Vec<CountdownEnd> {
+        self.settings
+            .countdowns
+            .iter()
+            .filter_map(|countdown| {
+                let end = calendar::countdown_end(&countdown.at, now.time_zone())?;
+                Some(CountdownEnd {
+                    name: countdown.name.clone(),
+                    end: end.as_millisecond(),
+                })
+            })
+            .collect()
+    }
+
+    /// The time-keeping things as the shell reads them, as of `now`.
+    #[must_use]
+    pub fn keeping_state(&self, now: &Zoned) -> Value {
+        let views: Vec<CountdownView> = self
+            .settings
+            .countdowns
+            .iter()
+            .filter_map(|countdown| {
+                let end = calendar::countdown_end(&countdown.at, now.time_zone())?;
+                let zoned = end.to_zoned(now.time_zone().clone());
+                Some(CountdownView {
+                    name: countdown.name.clone(),
+                    end: end.as_millisecond(),
+                    date: zoned.date().to_string(),
+                    timed: countdown.at.parse::<Date>().is_err(),
+                    pinned: countdown.name == self.settings.bar_countdown,
+                })
+            })
+            .collect();
+        let mut state = self.keeping.view(&views);
+        state["next"] = json!(self.keeping.next_due(&self.countdown_ends(now)));
+        state["snooze"] = json!(self.settings.snooze);
+        state["problem"] = json!(self.keeping_problem);
+        state
+    }
+
+    /// How the words write times and dates: the settings'.
+    #[must_use]
+    pub fn style(&self) -> Style {
+        Style {
+            time: self.settings.time_format,
+            date: self.settings.date_order,
+        }
+    }
+
+    /// What `text` would make as of `now`, and the words that say so.
+    pub fn read(&self, text: &str, now: &Zoned) -> Option<(Reading, String)> {
+        let reading = reading::read(text, now, &self.zones)?;
+        let words = reading.words(now, self.style());
+        Some((reading, words))
+    }
+
+    /// The time-keeping things as they stand.
+    pub fn keeping(&self) -> &Keeping {
+        &self.keeping
+    }
+
+    /// Makes what `text` reads as (`pasta 10 min`, `7:30 weekdays`, `vacation 30 jan`,
+    /// `stopwatch`), held to `kind` (`timer`, `alarm`, `countdown` or `stopwatch`) unless it is
+    /// empty; a timer's `kind` also takes `25` (minutes) and `1:30`. The thing's key comes back.
+    ///
+    /// # Errors
+    ///
+    /// [`CommandError::Unread`] when `text` makes nothing, or not a `kind`, else as writing the
+    /// time-keeping file or the settings.
+    pub fn make(&mut self, text: &str, kind_of: &str, now: &Zoned) -> Result<String, CommandError> {
+        let read = reading::read(text, now, &self.zones).or_else(|| {
+            let length = (kind_of == "timer").then(|| parse::duration(text)).flatten()?;
+            Some(Reading::Timer { name: None, length })
+        });
+        let Some(read) = read.filter(|read| kind_of.is_empty() || kind(read) == kind_of) else {
+            return Err(CommandError::Unread(text.trim().to_owned()));
+        };
+        if let Reading::Countdown { name, date, at } = &read {
+            let when = match at {
+                Some(at) => date
+                    .to_datetime(*at)
+                    .to_zoned(now.time_zone().clone())
+                    .map_err(|_| CommandError::Unread(text.trim().to_owned()))?
+                    .strftime("%Y-%m-%dT%H:%M:%S%:z")
+                    .to_string(),
+                None => date.to_string(),
+            };
+            let path = self.path()?.to_owned();
+            let result = settings::add_countdown(&path, name, &when).map_err(CommandError::settings);
+            self.after(result)?;
+            return Ok(keeping::countdown_key(name));
+        }
+        self.change(|keeping| keeping.make(&read, now))
+    }
+
+    /// Does `what` to the thing `key` (`timer:3`, `alarm:4`, `countdown:Vacation`, `stopwatch`):
+    /// pause, resume, restart, end, remove, on, off, rename (to `value`), pin, unpin, lap, reset,
+    /// toggle (the stopwatch), add (`value` seconds), stop and snooze (what rings).
+    ///
+    /// # Errors
+    ///
+    /// [`CommandError::NoChange`] for another `what`, [`CommandError::Keep`] when there is no
+    /// such thing, else as writing the time-keeping file or the settings.
+    pub fn keep(&mut self, what: &str, key: &str, value: &str, now: &Zoned) -> Result<(), CommandError> {
+        if let Some(name) = key.strip_prefix("countdown:") {
+            return self.keep_countdown(what, name, value);
+        }
+        let snooze = self.settings.snooze;
+        match what {
+            "pause" => self.change(|keeping| keeping.pause(key, now)),
+            "resume" => self.change(|keeping| keeping.resume(key, now)),
+            "restart" => self.change(|keeping| keeping.restart(key, now)),
+            "end" => self.change(|keeping| keeping.end(key, now)),
+            "remove" => self.change(|keeping| keeping.remove(key)),
+            "on" | "off" => self.change(|keeping| keeping.switch(key, what == "on", now)),
+            "rename" => self.change(|keeping| keeping.rename(key, value)),
+            "add" => {
+                let seconds: i64 = value
+                    .trim()
+                    .parse()
+                    .map_err(|_| CommandError::NoChange(format!("add {value}")))?;
+                self.change(|keeping| keeping.add(key, seconds * 1000, now))
+            }
+            "lap" => self.change(|keeping| {
+                keeping.lap(now);
+                Ok(())
+            }),
+            "reset" => self.change(|keeping| keeping.remove(keeping::STOPWATCH)),
+            "toggle" => self.change(|keeping| {
+                keeping.toggle_stopwatch(now);
+                Ok(())
+            }),
+            "stop" => self.change(|keeping| {
+                keeping.stop();
+                Ok(())
+            }),
+            "snooze" => self.change(|keeping| {
+                keeping.snooze(snooze, now);
+                Ok(())
+            }),
+            other => Err(CommandError::NoChange(other.to_owned())),
+        }
+    }
+
+    fn keep_countdown(&mut self, what: &str, name: &str, value: &str) -> Result<(), CommandError> {
+        match what {
+            "remove" => self.remove_countdown(name),
+            "rename" => {
+                let path = self.path()?.to_owned();
+                let result = settings::rename_countdown(&path, name, value).map_err(CommandError::settings);
+                self.after(result)
+            }
+            "pin" => self.set("bar-countdown", name),
+            "unpin" => self.set("bar-countdown", "none"),
+            "stop" => self.change(|keeping| {
+                keeping.stop();
+                Ok(())
+            }),
+            other => Err(CommandError::NoChange(other.to_owned())),
+        }
+    }
+
+    /// What came due by `now`, which rings or was missed; the file keeps what changed.
+    pub fn tick(&mut self, now: &Zoned) -> Vec<Due> {
+        self.refresh();
+        let ends = self.countdown_ends(now);
+        let before = self.keeping.clone();
+        let due = self.keeping.tick(now, &ends);
+        if self.keeping != before
+            && let Err(err) = self.save_keeping()
+        {
+            self.keeping_problem = Some(chain(&err));
+        }
+        due
+    }
+
+    /// Changes the things with `change`, then writes them.
+    fn change<T>(&mut self, change: impl FnOnce(&mut Keeping) -> Result<T, KeepError>) -> Result<T, CommandError> {
+        self.refresh();
+        let done = change(&mut self.keeping).map_err(CommandError::Keep)?;
+        self.save_keeping()?;
+        Ok(done)
+    }
+
+    fn save_keeping(&mut self) -> Result<(), CommandError> {
+        let path = self.keeping_path.as_deref().ok_or(CommandError::NoKeepingFile)?;
+        self.keeping.save(path).map_err(CommandError::KeepingFile)?;
+        self.keeping_modified = modified(path);
+        Ok(())
     }
 
     fn month(&self, request: &Value, now: &Zoned) -> Value {
@@ -423,6 +701,17 @@ impl Server {
     fn after<T>(&mut self, result: Result<T, CommandError>) -> Result<T, CommandError> {
         self.reload();
         result
+    }
+}
+
+/// What a reading makes, in a word: `timer`, `alarm`, `countdown` or `stopwatch`.
+#[must_use]
+pub fn kind(reading: &Reading) -> &'static str {
+    match reading {
+        Reading::Timer { .. } => "timer",
+        Reading::Alarm { .. } => "alarm",
+        Reading::Countdown { .. } => "countdown",
+        Reading::Stopwatch => "stopwatch",
     }
 }
 
