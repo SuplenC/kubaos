@@ -152,7 +152,7 @@ export default page({
   slug: "lock",
   title: "Lock",
   lede: "The lock screen: a clock the city stands in front of, then the password's field.",
-  code: { unbuilt: "QML Lock: not built yet" },
+  code: { qml: "Lock" },
   stage: {
     live: () => liveLock(),
     hint: "click it and type, or Esc",

@@ -12,7 +12,7 @@ K.Section {
     id: root
 
     title: "Lock"
-    description: "The lock screen at rest and awake on a cut-out, a dark sky and a picture with no depth; a 12-hour clock; the desktop's still locking and unlocking play on; the field checking, after a wrong password and after an unknown finger; the longest date, the narrowest and widest times and the longest misses, in English and in the stand-in translation; and no picture yet."
+    description: "The lock screen at rest and awake on a cut-out, a dark sky and a picture with no depth; a 12-hour clock; the desktop's still locking and unlocking play on; the field checking, after a wrong password and after an unknown finger; the longest date, the narrowest and widest times and the longest misses, in English and in the stand-in translation; no picture yet; and a screen the size of an app's window."
 
     // A screen of the page's samples: a 16:10 panel, 1536 by 960 logical pixels.
     // design-allow(size): a sample's room, as the page's.
@@ -220,6 +220,12 @@ K.Section {
         Screen {
             file: ""
             cut: false
+        }
+
+        // The page's reflow: a screen the size of an app's window.
+        Screen {
+            implicitWidth: K.Tokens.size.app_width
+            implicitHeight: K.Tokens.size.app_height
         }
     }
 }
