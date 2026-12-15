@@ -314,8 +314,6 @@ K.Container {
                 }
 
                 K.Text {
-                    readonly property bool fillWidth: true
-
                     visible: weatherView.told.warning === null && weatherView.told.noSource !== ""
                     text: weatherView.told.noSource
                     style: K.Tokens.type.small
