@@ -83,6 +83,7 @@ Item {
         gap: K.Tokens.space.s8,
         rule: root.ruleWidth,
         start: root.beforeWorkspaces + workspaces.restWidth + (root.islands ? 0 : root.beforeCommand + command.width + root.afterCommand + K.Look.hairline(root.dpr)),
+        reach: name => workspaces.reachOf(name),
         startRule: lone => workspaces.ruled ? root.afterRuled : root.ruleWidth(false, lone),
         doing: doing.items.filter(item => item.wanted).map(item => ({
                     width: item.implicitWidth,

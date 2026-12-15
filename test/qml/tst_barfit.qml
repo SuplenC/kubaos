@@ -25,6 +25,7 @@ TestCase {
             gap: K.Tokens.space.s8,
             rule: (after, before) => 25 - (after ? 4 : 0) - (before ? 4 : 0),
             start: 180,
+            reach: name => 0,
             startRule: before => before ? 21 : 25,
             doing: [item(24, true, false), item(60, false, true), item(24, true, false), item(18, true, false)],
             apps: [item(24, true, false), item(80, true, false)],
@@ -95,6 +96,27 @@ TestCase {
 
         compare(shown.rings, false);
         compare(shown.shed, 0);
+    }
+
+    // The `+`s and a group's name the pointer opens on the workspaces keep the clock's clear space
+    // too: where the left fits only at rest, it gives way as if they showed.
+    function test_the_workspaces_under_the_pointer_keep_the_clocks_clear_space() {
+        const heavy = {
+            doing: [],
+            apps: [],
+            start: 600
+        };
+        const given = width => suite.changes(Fit.fit(suite.bar(width, heavy))).filter(part => part !== "title");
+        let width = 3840;
+        while (given(width - 2).length === 0)
+            width -= 2;
+
+        compare(given(width), []);
+        const reaching = Object.assign({
+            reach: name => (name ? K.Tokens.space.s48 : 0) + K.Tokens.size.ws_cell
+        }, heavy);
+        compare(Fit.fit(suite.bar(width, reaching)).name, false);
+        verify(Fit.fit(suite.bar(width + 2 * (K.Tokens.space.s48 + K.Tokens.size.ws_cell), reaching)).name);
     }
 
     function test_the_title_goes_under_its_least_room_and_not_before() {
