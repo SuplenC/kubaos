@@ -62,14 +62,14 @@ const LIFTS = discMove("Lifted onto its disc", "Pressed and moved `space.s8`: th
 const SNAPS = discMove("Snapped onto a place", "Its magnet reached: the disc eases from the hand onto the place over `medium` on `standard_decel`.", "workspace 4", "medium", "standard_decel", () => workspaces({ groups: LIVE, drag: { id: 4, to: { block: 0, index: 1 } } }));
 const DROPS = discMove("Dropped", "Let go: the disc flies from the hand into its place over `medium` on `emphasized_decel`.", "workspace 4", "medium", "emphasized_decel", () => workspaces({ groups: LIVE, drag: { id: 4, to: { block: 0, index: 1 } } }));
 
-const SLIDE: Tracks = [{ part: "its content", on: "the windows of 3, now 2", target: '.shell-ws-slot[data-key="w3@0"]', property: "--ws-slide", from: 1, to: 0, duration: "medium", curve: "standard_decel" }];
+const SLIDE: Tracks = [{ part: "its content", on: "the windows of 3, now 4", target: '.shell-ws-slot[data-key="w3@0"]', property: "--ws-slide", from: -1, to: 0, duration: "medium", curve: "standard_decel" }];
 const SLIDES: Move = {
   name: "The cells between sliding over",
   what: "Its place moved: each cell between slides a place over `medium` on `standard_decel`.",
   tracks: SLIDE,
   reduced: atOnce(SLIDE),
   back: "plays",
-  sample: () => workspaces({ groups: LIVE, drag: { id: 2, to: { block: 0, index: 3 } } }),
+  sample: () => workspaces({ groups: LIVE, drag: { id: 4, to: { block: 0, index: 1 } } }),
 };
 
 const CROSSING: Tracks = [{ part: "its place", on: "Desk's new place", target: '.shell-ws-slot[data-kind="hole"]', property: "--present", from: 0, to: 1, duration: "medium", curve: "standard_decel" }];
