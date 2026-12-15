@@ -3,6 +3,7 @@
 // with one-click actions on them.
 
 import { glide, scroll } from "../../lib/scroll.ts";
+import { length } from "../../lib/tokens.ts";
 import { powerMoves } from "../../site/moves.ts";
 import { doesntApply, type Move, nonEmpty, page } from "../../site/page.ts";
 import type { Note } from "../../lib/notification-card.ts";
@@ -38,13 +39,15 @@ function peek(options: PeekOptions = {}): HTMLElement {
   column.className = "k-notif-groups";
   const { box: scroller, view } = scroll(column, {
     height: "var(--natural)",
-    // Scrolled, the groups stop at the card's top and at the footer, which stands where its foot would.
+    // Scrolled, the groups stop at the card's top and fade out above the footer, which stands where
+    // its foot would, on the same glass.
     above: "s16",
     startsCard: true,
     below: "s8",
     endsCard: true,
     // Groups that fit cut nothing: a preview spreads, and the edges' shadow falls, past their end.
     fitsUncut: true,
+    footFade: true,
     noGutter: true,
   });
   const footer = peekFooter(options.more ?? 1);
@@ -98,8 +101,9 @@ function reaches(lifted: HTMLElement, part: HTMLElement): boolean {
 }
 
 /**
- * Brings a group just opened into `view` once it has opened: its foot, or its top where it is
- * taller than the view, scrolled to over `medium`, and nothing moved where it shows whole.
+ * Brings a group just opened into `view` once it has opened: its foot clear of the foot fade, or
+ * its top where it is taller than the view, scrolled to over `medium`, and nothing moved where it
+ * shows whole.
  */
 function intoView(view: HTMLElement, opened: HTMLElement): void {
   const bring = () => {
@@ -108,7 +112,8 @@ function intoView(view: HTMLElement, opened: HTMLElement): void {
     // The view reaches past the scroll's box: the room it shows its content in is the box's.
     const shown = view.parentElement!.getBoundingClientRect();
     const zoom = view.clientHeight / box.height || 1;
-    const by = at.top < shown.top ? at.top - shown.top : at.bottom > shown.bottom ? Math.min(at.bottom - shown.bottom, at.top - shown.top) : 0;
+    const clear = shown.bottom - length("space-s16") / zoom;
+    const by = at.top < shown.top ? at.top - shown.top : at.bottom > clear ? Math.min(at.bottom - clear, at.top - shown.top) : 0;
     if (by === 0) return;
     if (opened.closest("[data-reduced]") !== null) view.scrollTop += by * zoom;
     else glide(view, view.scrollTop + by * zoom);
