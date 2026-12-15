@@ -16,6 +16,8 @@ Item {
     required property var formats
     // The keyboard is on it, or its menu is open.
     property bool lit: false
+    // Whether the time moves, a running timer's ring gliding down; held, it stays at its share.
+    property bool live: true
 
     readonly property string kind: root.thing.kind
     readonly property bool passed: root.kind === "countdown" && root.thing.end <= root.now
@@ -31,11 +33,7 @@ Item {
     width: ListView.view ? ListView.view.width : 0
     implicitHeight: K.Tokens.size.row_two_line
 
-    K.ListRow {
-        id: row
-
-        width: root.width
-        height: root.height
+    component ThingListRow: K.ListRow {
         opacity: root.passed ? K.Tokens.opacity.disabled_content : 1
         title: Keeping.titleOf(root.thing, root.now, root.formats)
         subtitle: Keeping.subtitleOf(root.thing, root.now, root.formats)
@@ -51,60 +49,81 @@ Item {
             if (root.kind === "alarm")
                 root.asked(root.thing.on ? "off" : "on");
         }
+    }
 
-        K.Figure {
-            visible: root.kind !== "alarm"
-            text: Keeping.valueOf(root.thing, root.now)
-            style: K.Tokens.type.mono_large
-            color: root.kind === "countdown" && !root.passed ? K.Tokens.color.cold : root.kind === "countdown" || root.thing.state === "ended" ? K.Tokens.color.on_surface_variant : K.Tokens.color.on_surface
-        }
+    // An alarm's row ends in its Switch alone; the others' in their value and buttons.
+    Loader {
+        id: row
 
-        K.Row {
-            visible: root.kind === "timer" || root.kind === "stopwatch"
-            gap: K.Tokens.space.s8
-            align: "centre"
+        readonly property Item titleItem: row.item?.titleItem ?? null
 
-            K.IconButton {
-                visible: root.kind === "stopwatch" && root.thing.running
-                icon: "flag"
-                label: "Lap"
-                kind: "Tonal"
-                size: "Sm"
-                enabled: root.kind === "stopwatch" && root.thing.laps.length < Keeping.MOST_LAPS
-                activeFocusOnTab: false
-                onActivated: root.asked("lap")
+        anchors.fill: parent
+        sourceComponent: root.kind === "alarm" ? alarmRow : valueRow
+    }
+
+    Component {
+        id: alarmRow
+
+        ThingListRow {}
+    }
+
+    Component {
+        id: valueRow
+
+        ThingListRow {
+            K.Figure {
+                text: Keeping.valueOf(root.thing, root.now)
+                style: K.Tokens.type.mono_large
+                color: root.kind === "countdown" && !root.passed ? K.Tokens.color.cold : root.kind === "countdown" || root.thing.state === "ended" ? K.Tokens.color.on_surface_variant : K.Tokens.color.on_surface
             }
 
-            K.IconButton {
-                visible: root.kind === "stopwatch" && !root.thing.running
-                icon: "restart_alt"
-                label: "Reset"
-                kind: "Tonal"
-                size: "Sm"
-                activeFocusOnTab: false
-                onActivated: root.asked("reset")
-            }
+            K.Row {
+                visible: root.kind !== "countdown"
+                gap: K.Tokens.space.s8
+                align: "centre"
 
-            K.IconButton {
-                readonly property bool running: root.kind === "timer" ? root.thing.state === "running" : root.thing.running === true
-                readonly property bool ended: root.kind === "timer" && root.thing.state === "ended"
+                K.IconButton {
+                    visible: root.kind === "stopwatch" && root.thing.running
+                    icon: "flag"
+                    label: "Lap"
+                    kind: "Tonal"
+                    size: "Sm"
+                    enabled: root.kind === "stopwatch" && root.thing.laps.length < Keeping.MOST_LAPS
+                    activeFocusOnTab: false
+                    onActivated: root.asked("lap")
+                }
 
-                icon: running ? "pause" : ended ? "restart_alt" : "play_arrow"
-                label: running ? "Pause" : ended ? "Restart" : "Resume"
-                kind: running ? "Tonal" : "Filled"
-                size: "Sm"
-                activeFocusOnTab: false
-                onActivated: root.asked(root.kind === "stopwatch" ? "toggle" : running ? "pause" : ended ? "restart" : "resume")
-            }
+                K.IconButton {
+                    visible: root.kind === "stopwatch" && !root.thing.running
+                    icon: "restart_alt"
+                    label: "Reset"
+                    kind: "Tonal"
+                    size: "Sm"
+                    activeFocusOnTab: false
+                    onActivated: root.asked("reset")
+                }
 
-            K.IconButton {
-                visible: root.kind === "timer"
-                icon: "close"
-                label: "Remove"
-                kind: "Text"
-                size: "Sm"
-                activeFocusOnTab: false
-                onActivated: root.asked("remove")
+                K.IconButton {
+                    readonly property bool running: root.kind === "timer" ? root.thing.state === "running" : root.thing.running === true
+                    readonly property bool ended: root.kind === "timer" && root.thing.state === "ended"
+
+                    icon: running ? "pause" : ended ? "restart_alt" : "play_arrow"
+                    label: running ? "Pause" : ended ? "Restart" : "Resume"
+                    kind: running ? "Tonal" : "Filled"
+                    size: "Sm"
+                    activeFocusOnTab: false
+                    onActivated: root.asked(root.kind === "stopwatch" ? "toggle" : running ? "pause" : ended ? "restart" : "resume")
+                }
+
+                K.IconButton {
+                    visible: root.kind === "timer"
+                    icon: "close"
+                    label: "Remove"
+                    kind: "Text"
+                    size: "Sm"
+                    activeFocusOnTab: false
+                    onActivated: root.asked("remove")
+                }
             }
         }
     }
@@ -116,7 +135,7 @@ Item {
             size: "lead"
             share: Keeping.timerLeft(root.thing, root.now) / Math.max(1, root.thing.total)
             phase: root.thing.state
-            total: root.thing.total
+            total: root.live ? root.thing.total : 0
         }
     }
 
