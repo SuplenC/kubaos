@@ -121,7 +121,12 @@ pub fn state(inputs: &Inputs<'_>, now: i64) -> Value {
         Some((place, forecast)) => city(place, forecast, now),
         None if inputs.failed && !inputs.wanted.home_name.is_empty() => json!({
             "name": inputs.wanted.home_name,
-            "zone": inputs.wanted.home().map(|place| place.zone.as_str()).unwrap_or_default(),
+            "zone": inputs
+                .wanted
+                .home()
+                .map(|place| place.zone.as_str())
+                .or_else(|| inputs.wanted.lookups.iter().find(|lookup| lookup.home).map(|lookup| lookup.zone.as_str()))
+                .unwrap_or_default(),
         }),
         None => Value::Null,
     };

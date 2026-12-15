@@ -85,40 +85,50 @@ pub struct Outcome {
     found: Vec<(String, Option<Found>)>,
     /// The forecasts by point, or why there are none.
     forecasts: Result<Vec<Entry>, String>,
+    /// Why a lookup failed, when one did: the places it owes are tried again.
+    unfound: Option<String>,
 }
 
 impl Outcome {
-    /// Why the fetch brought no reading, none when it did.
+    /// Why the fetch brought no reading, or not every place's; none when it read them all.
     pub fn problem(&self) -> Option<String> {
-        self.forecasts.as_ref().err().cloned()
+        self.forecasts.as_ref().err().or(self.unfound.as_ref()).cloned()
     }
 }
 
 impl Job {
     /// Looks up the zones' cities, then asks the forecast and the air quality for every point in
-    /// one request each. A lookup that fails is tried again at the next fetch; the air quality
-    /// failing leaves the forecast without it.
+    /// one request each. The first lookup that fails stops the rest, which are tried again with
+    /// it, and the places known are read all the same; with none, the fetch failed. The air
+    /// quality failing leaves the forecast without it.
     pub fn run(self, fetch: &dyn Fetch) -> Outcome {
         let mut points = self.points;
         let mut found = Vec::new();
+        let mut unfound = None;
         for lookup in &self.lookups {
-            let Ok(city) = search::in_zone(fetch, &lookup.label, &lookup.zone) else {
-                break;
-            };
-            if let Some(city) = &city {
-                points.push(city.point());
+            match search::in_zone(fetch, &lookup.label, &lookup.zone) {
+                Ok(city) => {
+                    if let Some(city) = &city {
+                        points.push(city.point());
+                    }
+                    found.push((lookup.zone.clone(), city));
+                }
+                Err(err) => {
+                    unfound = Some(chain(&err));
+                    break;
+                }
             }
-            found.push((lookup.zone.clone(), city));
         }
-        let forecasts = if points.is_empty() {
-            Ok(Vec::new())
-        } else {
-            read(fetch, &points)
+        let forecasts = match (&unfound, points.is_empty()) {
+            (Some(why), true) => Err(why.clone()),
+            (None, true) => Ok(Vec::new()),
+            (_, false) => read(fetch, &points),
         };
         Outcome {
             generation: self.generation,
             found,
             forecasts,
+            unfound,
         }
     }
 }
@@ -339,6 +349,9 @@ impl Server {
         let ok = outcome.forecasts.is_ok();
         let current = self.schedule.finished(outcome.generation, ok, now);
         if current && let Ok(entries) = outcome.forecasts {
+            if outcome.unfound.is_some() {
+                self.schedule.partly_failed(now);
+            }
             let reading = Reading { read_at: now, entries };
             if let Some(dir) = &self.cache {
                 let _ = cache::save_reading(dir, &reading);

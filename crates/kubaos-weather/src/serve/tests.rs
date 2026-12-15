@@ -242,3 +242,74 @@ fn serve_tells_the_state_at_once_and_ends_with_its_input() {
     assert!(!lines.is_empty());
     assert_eq!(lines[0]["on"], false);
 }
+
+#[test]
+fn a_first_start_with_no_network_says_no_connection_for_the_zones_city_and_tries_again_soon() {
+    let setup = Setup::new("");
+    setup.fetch.offline(SEARCH).offline(FORECAST).offline(AIR);
+    let mut server = setup.server();
+
+    let job = server.job(now()).expect("the zone's city is due");
+    let outcome = job.run(&setup.fetch);
+    let problem = outcome.problem();
+    let told = state(&server.finished(outcome, now()).expect("changed"));
+
+    assert!(problem.is_some_and(|problem| problem.contains("Could not resolve host")));
+    assert_eq!(told["reading"], "lost");
+    assert_eq!(told["home"]["name"], "Berlin");
+    assert_eq!(told["home"]["zone"], "Europe/Berlin");
+    assert_eq!(told["readAt"], 0);
+    assert!(cache::reading(&setup.cache()).is_none());
+    assert!(server.job(now() + 59_000).is_none());
+    assert!(server.job(now() + 60_000).is_some());
+}
+
+#[test]
+fn a_lookup_that_fails_keeps_the_cached_reading() {
+    let setup = Setup::new(HOME);
+    let mut server = setup.server();
+    let job = server.job(now()).expect("due");
+    server.finished(job.run(&setup.fetch), now());
+
+    setup.settings("");
+    setup.fetch.offline(SEARCH).offline(FORECAST);
+    server.handle(r#"{"op":"reload"}"#, now() + 60_000);
+    let job = server.job(now() + 60_000).expect("the new home is due at once");
+    let outcome = job.run(&setup.fetch);
+    assert!(outcome.problem().is_some());
+    server.finished(outcome, now() + 60_000);
+
+    assert_eq!(cache::reading(&setup.cache()).expect("still cached").read_at, now());
+}
+
+#[test]
+fn a_lookup_that_fails_while_home_reads_keeps_homes_reading_and_tries_it_on_the_retries_schedule() {
+    let setup = Setup::new(&format!("zones = [\"Asia/Tokyo\"]\n{HOME}"));
+    setup.fetch.offline(SEARCH);
+    let mut server = setup.server();
+
+    let job = server.job(now()).expect("due");
+    let outcome = job.run(&setup.fetch);
+    assert!(outcome.problem().is_some());
+    let told = state(&server.finished(outcome, now()).expect("changed"));
+
+    assert_eq!(told["home"]["name"], "Berlin");
+    assert_eq!(told["reading"], "current");
+    assert_eq!(told["cities"], json!([]));
+    assert_eq!(cache::reading(&setup.cache()).expect("kept").read_at, now());
+    assert!(server.job(now() + 59_000).is_none());
+    let again = server.job(now() + 60_000).expect("the lookup again after a minute");
+    assert_eq!(again.lookups[0].zone, "Asia/Tokyo");
+}
+
+#[test]
+fn a_reading_from_the_future_is_read_again_at_once() {
+    let setup = Setup::new(HOME);
+    let mut first = setup.server();
+    let job = first.job(now() + 86_400_000).expect("due");
+    first.finished(job.run(&setup.fetch), now() + 86_400_000);
+
+    let mut server = setup.server();
+
+    assert!(server.job(now()).is_some());
+}
