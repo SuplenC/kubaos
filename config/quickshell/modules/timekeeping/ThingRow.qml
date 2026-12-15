@@ -21,6 +21,9 @@ Item {
 
     readonly property string kind: root.thing.kind
     readonly property bool passed: root.kind === "countdown" && root.thing.end <= root.now
+    // What Space or Enter does to it, as its main button or its Switch does: turns an alarm on or off,
+    // pauses, resumes or restarts a timer, starts or pauses the stopwatch; "" for a countdown.
+    readonly property string main: root.kind === "alarm" ? (root.thing.on ? "off" : "on") : root.kind === "timer" ? (root.thing.state === "running" ? "pause" : root.thing.state === "ended" ? "restart" : "resume") : root.kind === "stopwatch" ? "toggle" : ""
     // What the rename prompt floats under.
     readonly property Item nameAnchor: row.titleItem
 
@@ -47,7 +50,7 @@ Item {
         onActivated: {
             root.picked();
             if (root.kind === "alarm")
-                root.asked(root.thing.on ? "off" : "on");
+                root.asked(root.main);
         }
     }
 
@@ -112,7 +115,7 @@ Item {
                     kind: running ? "Tonal" : "Filled"
                     size: "Sm"
                     activeFocusOnTab: false
-                    onActivated: root.asked(root.kind === "stopwatch" ? "toggle" : running ? "pause" : ended ? "restart" : "resume")
+                    onActivated: root.asked(root.main)
                 }
 
                 K.IconButton {

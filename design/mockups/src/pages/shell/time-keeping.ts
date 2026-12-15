@@ -241,7 +241,7 @@ export default page<Shown>({
       { keys: ["↑", "↓", "j", "k"], does: "the rows, round" },
       { keys: ["Home", "End"], does: "the first row, the last" },
       { keys: ["Page Up", "Page Down"], does: "the rows a list's height at a time" },
-      { keys: ["Space", "Enter"], does: "on an alarm: its Switch" },
+      { keys: ["Space", "Enter"], does: "a row's main thing: an alarm's Switch, a timer's or the stopwatch's pause, resume or restart" },
       { keys: ["Menu", "Shift+F10"], does: "the row's menu, under it" },
       { keys: ["Esc"], does: "closes the menu, then the sheet; stops a ring" },
     ],

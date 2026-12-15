@@ -5,8 +5,9 @@ import "../../config/quickshell/modules/timekeeping" as TK
 import "../../config/quickshell/modules/timekeeping/keeping.js" as Keeping
 
 // The time-keeping sheet's inside, laid out from what it is given: the row whose menu is open
-// stays lit however the menu was opened, only that row, and a countdown's menu offers to pin it or
-// to unpin it as it stands. The clock is passed in and held still; nothing rings.
+// stays lit however the menu was opened, only that row; Space does a row's main thing; and a
+// countdown's menu offers to pin it or to unpin it as it stands. The clock is passed in and held
+// still; nothing rings.
 Item {
     id: page
 
@@ -132,6 +133,23 @@ Item {
             compare(asked.count, 1);
             compare(asked.signalArguments[0][0].key, "countdown:Release");
             compare(sheet.list.currentItem.item, release);
+        }
+
+        function test_space_does_a_rows_main_thing_and_nothing_on_a_countdown() {
+            const sheet = made();
+            const kept = createTemporaryObject(signalSpy, suite, {
+                target: sheet,
+                signalName: "kept"
+            });
+            sheet.list.forceActiveFocus();
+
+            const pressed = thing => {
+                sheet.list.currentIndex = sheet.rows.findIndex(entry => entry.key === thing.key);
+                keyClick(Qt.Key_Space);
+            };
+            suite.things.forEach(pressed);
+
+            compare(kept.signalArguments.map(args => [args[0], args[1]]), [["pause", "timer:1"], ["resume", "timer:2"], ["toggle", "stopwatch"], ["on", "alarm:3"]]);
         }
 
         function test_a_countdowns_menu_pins_it_or_unpins_it_as_it_stands() {
