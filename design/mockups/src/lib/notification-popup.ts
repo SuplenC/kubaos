@@ -93,6 +93,9 @@ export function notificationPopup(note: PopupNote, options: PopupOptions = {}): 
   ring.style.setProperty("--corner", CORNER.css);
 
   const dismissed = () => options.onDismiss?.();
+  /** `element` reported as the popup of `shown`: one notification, or several (`count`). */
+  const reported = (shown: PopupNote) =>
+    probe(element, { role: "component", name: "NotificationPopup", variant: (shown.count ?? 1) > 1 ? "count" : "", fixed: { width: false, height: false, holds: true } });
   const fill = (shown: PopupNote) => {
     const dismiss = iconButton({ icon: "close", label: (shown.count ?? 1) > 1 ? `Dismiss all ${shown.count}` : "Dismiss", kind: "Text", size: "Sm" });
     dismiss.classList.add("k-notif-pop-dismiss");
@@ -171,10 +174,14 @@ export function notificationPopup(note: PopupNote, options: PopupOptions = {}): 
   Object.assign(element, {
     setOpen,
     isOpen: () => open,
-    update: (next: PopupNote) => fill(next),
+    // A newer note from its app changes its count, and with it the variant it reports.
+    update: (next: PopupNote) => {
+      fill(next);
+      reported(next);
+    },
     // On the line alone: `--remaining` inherits, and animated on the popup it restyles every box
     // in it each frame, which on a page of popups is most of the renderer's time.
     runDown: (duration: number) => left.animate([{ "--remaining": "1" }, { "--remaining": "0" }], { duration, fill: "forwards" }),
   });
-  return probe(element, { role: "component", name: "NotificationPopup", variant: (note.count ?? 1) > 1 ? "count" : "", fixed: { width: false, height: false, holds: true } }) as PopupElement;
+  return reported(note) as PopupElement;
 }
