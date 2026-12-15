@@ -67,8 +67,12 @@ import qs.modules.frame
 //             auto-invalid (Enter on that), reach (When it reaches taken: a prompt for N), rename
 //             (Coffee's name asked for), rename-invalid (emptied, Enter on it), value (Coffee's
 //             value asked for), value-invalid ("3.5", Enter on it), new (New counter's name asked
-//             for), history (Coffee's changes), history-week (Push-ups' by week, most added
-//             first), history-empty (a counter never changed)
+//             for), history (Coffee's changes), history-highest (Coffee's, highest first),
+//             history-day (Coffee's by day), history-week (Push-ups' by week, most added first),
+//             history-month (Push-ups' by month), history-empty (a counter never changed), long
+//             (Coffee named a long name, cut), translated (that name translated), hint (Coffee's +
+//             pressed from the keyboard, its hint shown), many (twelve counters, scrolled half
+//             way), none (no counter: no pill, nothing opens)
 //   bar: traymenu (the network item's menu open), dnd (the bell crossed out), nobell (no
 //        notification, so no bell), dnd-empty (no notification, the bell crossed out all the same),
 //        preview (the home a live preview of a branch), floating and islands (the other layouts),
@@ -211,7 +215,7 @@ QtObject {
                 driver.window.peek();
                 keepPeek.start();
             }
-        } else if (driver.panel !== "bar") {
+        } else if (driver.panel !== "bar" && !(driver.panel === "counters" && driver.state === "none")) {
             Panels.current = driver.panel;
         }
         if (driver.panel === "controlcenter" && driver.state === "wifi-scan")
@@ -222,7 +226,7 @@ QtObject {
             sysmonPose.start();
         if (driver.panel === "powermenu" && driver.state !== "")
             powerPose.start();
-        if (driver.panel === "counters" && driver.state !== "") {
+        if (driver.panel === "counters" && !["", "long", "translated", "none"].includes(driver.state)) {
             countersPose.start();
             countersCaret.start();
             // When it reaches is taken a beat after Auto reset opens: the shot waits for it.
@@ -364,7 +368,7 @@ QtObject {
                 return;
             }
             const state = driver.state;
-            const list = driver.find(sheet, it => typeof it.itemAtIndex === "function" && it.model !== undefined);
+            const list = sheet.list;
             if (state === "rename" || state === "rename-invalid" || state === "value" || state === "value-invalid") {
                 const row = list.itemAtIndex(0);
                 const what = state.startsWith("rename") ? "name" : "value";
@@ -378,10 +382,20 @@ QtObject {
                 return;
             }
             if (state.startsWith("history")) {
-                const at = state === "history-week" ? 2 : state === "history-empty" ? 3 : 0;
+                const at = state === "history-week" || state === "history-month" ? 2 : state === "history-empty" ? 3 : 0;
                 sheet.showHistory(Counters.list[at]);
-                if (state === "history-week")
+                if (["history-highest", "history-day", "history-week", "history-month"].includes(state))
                     countersWeek.start();
+                return;
+            }
+            if (state === "hint") {
+                const plus = driver.find(list.itemAtIndex(0), it => it.label === "+1");
+                plus.preview = "pressed";
+                plus.focused = true;
+                return;
+            }
+            if (state === "many") {
+                list.contentY = (list.contentHeight - list.height) / 2 + list.originY;
                 return;
             }
             sheet.menuUnder(1);
@@ -423,14 +437,19 @@ QtObject {
         }
     }
 
-    // By week, most added first, picked once the history's first rows have been made, as tabs
-    // clicked are.
+    // The history's grouping and order, picked once its first rows have been made, as tabs clicked
+    // are: highest first, by day, by week with the most added first, by month.
     property Timer countersWeek: Timer {
         interval: 300
         onTriggered: {
             const page = driver.find(driver.window.contentItem, it => typeof it.showFor === "function");
-            page.group = 2;
-            page.sort = 2;
+            const picks = {
+                "history-highest": [0, 2],
+                "history-day": [1, 0],
+                "history-week": [2, 2],
+                "history-month": [3, 0]
+            };
+            [page.group, page.sort] = picks[driver.state];
             page.read();
         }
     }
@@ -907,6 +926,24 @@ QtObject {
             Counters.list = Counters.list.map(c => c.stop > 0 ? Object.assign({}, c, {
                     value: c.stop
                 }) : c);
+        // Coffee's long name, or that name translated, as the mockups' stand-in translation writes it.
+        if (driver.panel === "counters" && (driver.state === "long" || driver.state === "translated"))
+            Counters.list = Counters.list.map(c => c.id === 1 ? Object.assign({}, c, {
+                    name: driver.state === "long" ? "Times I reached for the phone before getting out of bed this week" : "Tíméš Í réáçhéd för thé phöñé béföré géttíñg öüt öf béd thíš wéék Tíméš Í réáçhéd för thé phöñé"
+                }) : c);
+        // Twelve counters, the mockup's eight more after the four.
+        if (driver.panel === "counters" && driver.state === "many")
+            Counters.list = Counters.list.concat(["Steps upstairs", "Pomodoros", "Books this year", "Bugs fixed", "Walks", "Calls home", "Stretches", "Plants watered"].map((name, index) => ({
+                        id: 5 + index,
+                        name: name,
+                        value: (index * 7) % 23,
+                        stop: 0,
+                        rule: "",
+                        next: 0,
+                        detail: ""
+                    })));
+        if (driver.panel === "counters" && driver.state === "none")
+            Counters.list = [];
         if (driver.panel === "wallpaper" && driver.state === "settings")
             Wallpapers.openSettings = true;
         // A scan that has found nothing yet, its skeleton rows with the room to show: emptied
