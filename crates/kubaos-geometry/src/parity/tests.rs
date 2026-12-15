@@ -247,6 +247,30 @@ fn a_component_s_part_moved_inside_it_is_a_difference() {
     assert!(report.differences[0].message.contains("in mockup"));
 }
 
+/// How many differences a button has from its twin far down the specimen's page, its words `by`
+/// further down there than in the mockup.
+fn words_off_far_down(by: f32) -> usize {
+    let mut twin = button(rect(152.0, 77_467.2, 101.6, 40.0), 52.956);
+    twin.children[0].bounds.y += by;
+    let iced = page_of("components", vec![twin]);
+    let mockup = page_of("button", vec![button(rect(127.2, 96.8, 101.6, 40.0), 52.956)]);
+
+    let report = components(&[iced], &mockup, ("iced", "mockup"));
+
+    assert_eq!(report.compared, 1);
+    report.differences.len()
+}
+
+#[test]
+fn a_component_s_part_two_float_steps_off_far_down_a_page_matches_its_twin() {
+    assert_eq!(words_off_far_down(2.0 * (77_467.2_f32.next_up() - 77_467.2)), 0);
+}
+
+#[test]
+fn a_component_s_part_a_tenth_of_a_device_pixel_off_far_down_a_page_is_a_difference() {
+    assert_eq!(words_off_far_down(0.08), 1);
+}
+
 #[test]
 fn a_component_with_no_twin_of_its_name_variant_and_words_is_unmatched() {
     let iced = page_of("components", vec![button(rect(152.0, 640.0, 101.6, 40.0), 52.956)]);
