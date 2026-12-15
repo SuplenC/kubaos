@@ -130,10 +130,8 @@ Item {
     readonly property real ink: root.numbered ? root.numberRoom(1) : (root.cell - (root.marks === "dashes" ? K.Tokens.size.ws_dash : K.Tokens.size.ws_dot)) / 2
     // Whether the row ends in a borrowed group's own hairline, so the bar draws none after it.
     readonly property bool ruled: root.groups.length > 0 && root.groups[root.groups.length - 1].borrowed === true
-    // How wide the row is at rest once every change has settled: what the bar fits it by; and how
-    // much more it takes while the pointer is on it, the `+`s and a group's name opened.
+    // How wide the row is at rest once every change has settled: what the bar fits it by.
     readonly property real restWidth: root.entries.reduce((sum, entry) => sum + (root.extra(entry.kind, entry.workspace) ? 0 : K.Look.snap(root.widthOf(entry.kind, entry.label, entry.number), root.dpr)), 0)
-    readonly property real reachWidth: root.entries.reduce((sum, entry) => sum + K.Look.snap(root.widthOf(entry.kind, entry.label, entry.number), root.dpr), 0) - root.restWidth
     readonly property var probe: ({
             role: "component",
             name: "Workspaces",
@@ -149,7 +147,7 @@ Item {
     // "gap" (a hairline, `strong` beside a borrowed group), "end" (the one after a borrowed group
     // that ends the row) or "label" (a borrowed group's name). `taking` marks the group taking the
     // carried workspace from another, `head` and `tail` its outline's ends.
-    readonly property var entries: root.entriesOf(root.bands, root.carrying && root.landing.block !== root.home.block ? root.landing.block : -1)
+    readonly property var entries: root.entriesOf(root.bands, root.carrying && root.landing.block !== root.home.block ? root.landing.block : -1, root.named)
     // `entries` as text, one line per entry, which `shapes` follows: `entries` is a new array on
     // every evaluation, and the text signals only when what the row draws changes.
     readonly property var roles: ["kind", "block", "workspace", "number", "strong", "label", "occupied", "urgent", "taking", "head", "tail"]
@@ -169,8 +167,9 @@ Item {
     signal renamed(int block, string name)
     signal renameEnded
 
-    // What `bands` draw, in order, group `taking` outlined (-1 for none); see `entries`.
-    function entriesOf(bands: var, taking: int): var {
+    // What `bands` draw, in order, group `taking` outlined (-1 for none), a borrowed group's name
+    // only when `named`; see `entries`.
+    function entriesOf(bands: var, taking: int, named: bool): var {
         const result = [];
         const entry = (key, kind, more) => result.push(Object.assign({
                 key,
@@ -191,7 +190,7 @@ Item {
             const first = group.spaces[0];
             const takes = group.block === taking;
             const block = group.block;
-            const name = borrowed && root.named ? root.nameOf(group) : "";
+            const name = borrowed && named ? root.nameOf(group) : "";
             if (index > 0)
                 entry(`gap${block}`, "gap", {
                     block,
@@ -345,7 +344,7 @@ Item {
     // anywhere over it, the workspace is refused.
     function zonesOf(from: var, id: int, home: var): var {
         const result = [];
-        const rest = root.layoutOf(root.entriesOf(root.carriedBands(from, id, home), -1));
+        const rest = root.layoutOf(root.entriesOf(root.carriedBands(from, id, home), -1, root.named));
         for (const group of from) {
             const room = group.spaces.filter(space => space.id !== id).length;
             if (group.block !== home.block && room >= root.most) {
@@ -367,7 +366,7 @@ Item {
                     block: group.block,
                     index
                 };
-                const laid = root.layoutOf(root.entriesOf(root.carriedBands(from, id, landing), -1));
+                const laid = root.layoutOf(root.entriesOf(root.carriedBands(from, id, landing), -1, root.named));
                 const hole = laid.find(placed => placed.entry.kind === "hole");
                 result.push(root.zoneOf(hole, landing));
                 const plus = index === room ? laid.find(placed => placed.entry.kind === "plus" && placed.entry.block === group.block) : null;
@@ -528,6 +527,13 @@ Item {
             const at = root.holeCentre();
             disc.put(Qt.point(at.x + K.Tokens.space.s12, at.y + K.Tokens.space.s12));
         }
+    }
+
+    // How much more than at rest the row takes while the pointer is on it, the `+`s opened and, when
+    // `named`, a borrowed group's name: what the bar keeps clear of the clock for them, whether its
+    // name shows or not.
+    function reachOf(named: bool): real {
+        return root.entriesOf(root.groups, -1, named).reduce((sum, entry) => sum + (root.extra(entry.kind, entry.workspace) ? K.Look.snap(root.widthOf(entry.kind, entry.label, entry.number), root.dpr) : 0), 0);
     }
 
     // The room a cell leaves before its number, which it centres.
