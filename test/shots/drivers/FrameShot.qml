@@ -238,6 +238,8 @@ QtObject {
                 console.warn("shot: no clock card found");
             if (driver.state === "day" || driver.state === "holiday")
                 clockPose.start();
+            if (driver.state.startsWith("credit-"))
+                creditPose.start();
         }
         if (driver.panel === "bar" && /^(hover|press)-/.test(driver.state))
             driver.pointAt(root, driver.state.slice(6), driver.state.startsWith("hover") ? "hovered" : "pressed");
@@ -652,6 +654,30 @@ QtObject {
         }
     }
 
+    // The weather view's source line under the pointer or with the keyboard on it, once the view
+    // has shown it: the control that gives way in the view's foot.
+    property Timer creditPose: Timer {
+        property int tries: 0
+
+        interval: 50
+        repeat: true
+        onTriggered: {
+            const credit = driver.find(driver.window.contentItem, it => it.activated !== undefined && it.preview !== undefined && it.parent?.parent?.yields === it.parent);
+            if (!credit || !credit.visible) {
+                if (++tries === 100) {
+                    stop();
+                    console.warn("shot: no weather source line found");
+                }
+                return;
+            }
+            stop();
+            if (driver.state === "credit-hover")
+                credit.preview = "hovered";
+            else
+                credit.forceActiveFocus(Qt.TabFocusReason);
+        }
+    }
+
     // The open panel closed, as its keybind closes it, with what it opened still showing. The
     // shot's wait starts here, so it can't catch the panel before it starts to close.
     property Timer closeLater: Timer {
@@ -856,7 +882,7 @@ QtObject {
             nocity: "no city",
             empty: "no city"
         }[state] ?? "reading";
-        if (["weather", "day", "city"].includes(state)) {
+        if (["weather", "day", "city", "credit-hover", "credit-key"].includes(state)) {
             Time.view = "weather";
             Time.whose = state === "city" ? "Africa/Cairo" : "home";
         }
