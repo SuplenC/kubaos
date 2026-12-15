@@ -283,8 +283,8 @@ Item {
     // The kicker scales with the clock as it is drawn now, never under `size.lock_date_least`.
     readonly property real kickerK: Math.max(root.k, K.Tokens.size.lock_date_least / root.kickerSize)
     readonly property real kickerNow: root.kickerSize * root.kickerK
-    // Its line, in the 64ths of a device pixel a text engine lays lines out in.
-    readonly property real kickerLine: Math.floor(K.Tokens.type.clock_date.line * root.kickerNow / K.Tokens.type.clock_date.size * 64 * root.dpr) / (64 * root.dpr)
+    // Its line, on whole device pixels; its baseline stands where the rule puts it, whatever the line.
+    readonly property real kickerLine: Math.round(K.Tokens.type.clock_date.line * root.kickerNow / K.Tokens.type.clock_date.size * root.dpr) / root.dpr
     // design-allow(size): a rounding slack, far under a device pixel, for a whole pixel that comes out a hair short.
     readonly property real placeWidth: Math.ceil(root.placeAt20 * root.kickerNow / K.Tokens.type.clock_place.size * root.dpr - 0.001) / root.dpr
     // design-allow(size): a rounding slack, far under a device pixel, for a whole pixel that comes out a hair short.
@@ -297,7 +297,10 @@ Item {
     readonly property color tinted: root.givenTint !== "" ? root.givenTint : root.tint !== "" ? root.tint : K.Tokens.color.on_surface
     readonly property color digitsColour: K.Look.mix(root.tinted, K.Tokens.color.on_surface, root.flown)
     readonly property color placeColour: K.Look.mix(root.tinted, K.Tokens.color.primary, root.flown)
-    readonly property color dateColour: K.Look.mix(K.Look.alpha(root.tinted, K.Tokens.opacity.clock_date), K.Tokens.color.on_surface_variant, root.flown)
+    // The date's colour, whole, and how far it shows: drawn whole and faded as one, as its halo's
+    // layers would fade its colour's own see-through twice.
+    readonly property color dateColour: K.Look.mix(root.tinted, K.Tokens.color.on_surface_variant, root.flown)
+    readonly property real dateFade: K.Tokens.opacity.clock_date + (1 - K.Tokens.opacity.clock_date) * root.flown
 
     readonly property var probe: ({
             role: "component",
@@ -609,20 +612,8 @@ Item {
             height: root.kickerLine
             opacity: root.n.kicker
             visible: opacity > 0
-            layer.enabled: true
-            layer.effect: Halo {
-                blurMax: K.Tokens.size.halo
-                shadowOpacity: K.Tokens.opacity.halo
-            }
 
-            Item {
-                anchors.fill: parent
-                layer.enabled: true
-                layer.effect: Halo {
-                    blurMax: K.Tokens.size.halo_edge
-                    shadowOpacity: K.Tokens.opacity.halo_edge
-                }
-
+            Haloed {
                 Words {
                     foot: root.kickerBase * root.kickerNow
                     size: root.kickerNow
@@ -630,6 +621,10 @@ Item {
                     text: root.place
                     color: root.placeColour
                 }
+            }
+
+            Haloed {
+                fade: root.dateFade
 
                 Words {
                     x: root.placeWidth
@@ -825,6 +820,9 @@ Item {
         property real size: K.Tokens.type.body.size
         property real foot: 0
         property QtObject style: K.Tokens.type.body
+        // Words beyond ASCII are shaped and kerned, as their width is measured and the mockup
+        // draws them; plain ones neither.
+        readonly property bool shaped: /[^\x00-\x7f]/.test(words.text)
 
         y: words.foot - words.baselineOffset * words.scale
         scale: words.size / words.font.pixelSize
@@ -833,19 +831,60 @@ Item {
         font.weight: words.style.weight
         // design-allow(font): Qt sets a font in whole pixels, never under one; the rest of the size is a scale.
         font.pixelSize: Math.max(1, Math.round(words.size))
-        font.kerning: false
+        font.kerning: words.shaped
+        font.preferShaping: words.shaped
         font.hintingPreference: Font.PreferNoHinting
         renderType: Text.NativeRendering
     }
 
+    // Words with their halo: a tight one holding the strokes' edges and a soft one round the word,
+    // as CSS's two text shadows. Drawn whole and shown `fade` of the way as one: a see-through
+    // colour inside a layer comes out of MultiEffect fainter than it went in. Its halos are as
+    // much stronger, so they show at their own opacities.
+    component Haloed: Item {
+        id: haloed
+
+        property real fade: 1
+        default property alias words: edged.data
+
+        anchors.fill: parent
+        opacity: haloed.fade
+        layer.enabled: true
+        // At multiplier 1, MultiEffect spreads a shadow as far as CSS's text shadow of the same
+        // radius, a deviation of half of it.
+        layer.effect: Halo {
+            reach: K.Tokens.space.s12
+            blurMax: K.Tokens.size.halo
+            blurMultiplier: 1
+            shadowOpacity: Math.min(1, K.Tokens.opacity.halo / haloed.fade)
+        }
+
+        Item {
+            id: edged
+
+            anchors.fill: parent
+            layer.enabled: true
+            layer.effect: Halo {
+                reach: K.Tokens.space.s4
+                blurMax: K.Tokens.size.halo_edge
+                shadowOpacity: Math.min(1, K.Tokens.opacity.halo_edge / haloed.fade)
+            }
+        }
+    }
+
     // A halo of `surface` round each letter, following the glyphs, so no shape shows: a text shadow
-    // as CSS draws one, `blurMax` its radius.
+    // as CSS draws one, `blurMax` its radius. It reaches `reach` past the words on every side, a
+    // whole number of device pixels at every scale the shell runs at, so the words are drawn on
+    // the screen's pixels rather than between them.
     component Halo: MultiEffect {
+        required property real reach
+
         shadowEnabled: true
         shadowColor: K.Tokens.color.surface
         shadowBlur: 1
         shadowHorizontalOffset: 0
         shadowVerticalOffset: 0
-        autoPaddingEnabled: true
+        autoPaddingEnabled: false
+        paddingRect: Qt.rect(reach, reach, reach, reach)
     }
 }
