@@ -26,6 +26,7 @@
 /* A line that ticks over its placeholder, one box: the words fade in over the bone over `slow`. */
 .sm-wait {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 

@@ -167,14 +167,14 @@ export function readings(options: SysmonOptions = {}): HTMLElement {
     clamped("17 GB used · 4.6 GB cache of 31 GB", "mono", "on_surface_variant"),
     clamped("Swap 1.2 GB of 8.0 GB", "mono", "on_surface_variant"),
   );
-  const gpu = section("developer_board", "GPU", text("23%", "mono_large"), named("AMD Radeon 780M", "", "on_surface"), meter([{ share: 0.23, color: "primary" }]), clamped("VRAM 870 MB of 2.0 GB · 54 °C · 1800 MHz", "mono", "on_surface_variant"));
+  const gpu = section("developer_board", "GPU", text("23%", "mono_large"), stack("s4", "start", filling(named("AMD Radeon 780M", "", "on_surface")), filling(meter([{ share: 0.23, color: "primary" }])), filling(clamped("VRAM 870 MB of 2.0 GB · 54 °C · 1800 MHz", "mono", "on_surface_variant"))));
   const network = section("swap_vert", "Network", text("↓ 1.2 MB/s  ↑ 82 KB/s", "mono_large"), waiting("wlp1s0 · 192.168.1.42", "mono", "on_surface_variant", light, 0.45));
   const snapshots = row("s4", "centre", waiting(options.quotasOff ? "14 snapshots · size unknown" : "14 snapshots · 6.0 GB", "mono", "on_surface_variant", light, 0.6));
   snapshots.classList.add("sm-snapshots");
   snapshots.toggleAttribute("data-explained", options.quotasOff ?? false);
   if (options.quotasOff && !light) {
     const why = iconButton({ icon: "info", label: "Why the size is unknown", kind: "Text", size: "Sm", hint: false, ...(options.tip === "quotas" ? { pinned: "lit" as const } : {}) });
-    snapshots.append(floatingTooltip(why, tooltip("Snapshot size unknown", "Btrfs counts the space snapshots hold only with its quotas on, and they are off. Turning them on (sudo btrfs quota enable /) makes deleting snapshots slower."), { side: "above", held: "end", shown: options.tip === "quotas" }));
+    snapshots.append(floatingTooltip(why, tooltip("Snapshot size unknown", "Btrfs counts the space snapshots hold only with its quotas on, and they are off. Turning them on (sudo btrfs quota enable /) makes deleting snapshots slower."), { side: "above", held: "end", shown: options.tip === "quotas", within: ".k-panel-page" }));
   }
   const disks = section(
     "hard_drive",

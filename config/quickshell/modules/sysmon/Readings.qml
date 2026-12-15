@@ -126,6 +126,7 @@ K.Stack {
         // In the temperature's colour step, the one this card's reading follows. The clock is
         // only in a detailed sample.
         Line {
+            fillWidth: true
             waiting: !root.detailed
             fades: root.fades
             text: [root.sample?.cpu?.count ? `${root.sample.cpu.count} cores` : "", root.sample?.cpu?.mhz ? `${(root.sample.cpu.mhz / 1000).toFixed(1)} GHz` : "", root.sample?.cpu?.temp != null ? `${Math.round(root.sample.cpu.temp)} °C` : ""].filter(Boolean).join(" · ")
@@ -218,6 +219,7 @@ K.Stack {
 
         // The address is only in a detailed sample.
         Line {
+            fillWidth: true
             waiting: !root.detailed && root.sample?.net?.interface != null
             fades: root.fades
             place: 1
@@ -289,31 +291,38 @@ K.Stack {
                 text: snapshots.figures ? Panel.snapshots(snapshots.figures, bytes => Sysmon.bytes(bytes)) : ""
             }
 
-            K.IconButton {
-                id: quotas
+            // The button and its card side by side, the card floating from the button's end.
+            Item {
+                implicitWidth: quotas.implicitWidth
+                implicitHeight: quotas.implicitHeight
+                visible: quotas.opacity > 0
 
-                icon: "info"
-                label: "Why the size is unknown"
-                kind: "Text"
-                size: "Sm"
-                explained: true
-                enabled: snapshots.unknown
-                visible: opacity > 0
-                opacity: snapshots.unknown ? 1 : 0
+                K.IconButton {
+                    id: quotas
 
-                Behavior on opacity {
-                    enabled: root.fades
+                    icon: "info"
+                    label: "Why the size is unknown"
+                    kind: "Text"
+                    size: "Sm"
+                    explained: true
+                    enabled: snapshots.unknown
+                    opacity: snapshots.unknown ? 1 : 0
 
-                    NumberAnimation {
-                        duration: K.Motion.reduced ? K.Tokens.duration.short : K.Tokens.duration.slow
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: K.Tokens.easing.standard
+                    Behavior on opacity {
+                        enabled: root.fades
+
+                        NumberAnimation {
+                            duration: K.Motion.reduced ? K.Tokens.duration.short : K.Tokens.duration.slow
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: K.Tokens.easing.standard
+                        }
                     }
                 }
 
                 K.Tooltip {
                     title: "Snapshot size unknown"
                     body: "Btrfs counts the space snapshots hold only with its quotas on, and they are off. Turning them on (sudo btrfs quota enable /) makes deleting snapshots slower."
+                    held: "end"
                     within: root.within
                     shown: quotas.pointerOver || quotas.focused
                 }
@@ -379,6 +388,7 @@ K.Stack {
                 readonly property var modelData: root.fans[index] ?? null
 
                 place: index
+                fillWidth: true
                 waiting: !root.detailed
                 fades: root.fades
                 text: modelData ? `${modelData.label}  ${modelData.rpm} rpm` : ""

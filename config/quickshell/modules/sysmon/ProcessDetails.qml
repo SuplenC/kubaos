@@ -14,6 +14,9 @@ K.Stack {
     gap: K.Tokens.space.s4
 
     K.Text {
+        // It wraps across the whole width, up to two lines.
+        readonly property bool fillWidth: true
+
         text: root.process?.command ?? ""
         style: K.Tokens.type.mono
         color: K.Tokens.color.on_surface_variant
