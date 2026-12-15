@@ -171,11 +171,15 @@ function weighted(weights: readonly number[], gap: string, children: readonly El
   const arrange = () => {
     const scale = scaleIn(box);
     const apart = Math.round(length(`space-${gap}`) * scale);
-    box.style.setProperty("--columns", split(Math.floor(box.clientWidth + 1e-3), apart, weights).map((each) => `${each}px`).join(" "));
+    // The columns share the room inside its padding.
+    const style = getComputedStyle(box);
+    const across = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const down = box.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    box.style.setProperty("--columns", split(Math.floor(across + 1e-3), apart, weights).map((each) => `${each}px`).join(" "));
     const rows = Math.ceil(box.children.length / count);
     if (options.fillHeight && rows > 0) {
       // Each row's share of the height, on a whole device pixel, as iced's `Scale::snap` puts it.
-      const share = Math.max(0, Math.round((box.clientHeight - apart * (rows - 1)) / rows));
+      const share = Math.max(0, Math.round((down - apart * (rows - 1)) / rows));
       box.style.setProperty("--rows", `${share}px`);
     }
     if (options.centred) centreRows(box, count);
