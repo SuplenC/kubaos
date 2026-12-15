@@ -246,6 +246,7 @@ Item {
                     picked: index === root.picked
                     heading: modelData.heading ?? ""
                     picture: modelData.picture ?? ""
+                    lifted: modelData.lifted ?? false
                     initial: modelData.initial ?? false
                     submenu: modelData.submenu ?? false
                     pointed: root.pointed && index === root.currentIndex
