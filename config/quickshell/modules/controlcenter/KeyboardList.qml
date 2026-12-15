@@ -598,7 +598,6 @@ Item {
             room: root.width
             style: K.Tokens.type.body
             color: K.Tokens.color.error
-            maximumLines: 1
         }
     }
 }
