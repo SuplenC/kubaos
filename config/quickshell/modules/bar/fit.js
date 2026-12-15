@@ -48,6 +48,7 @@ const RUNGS = [
     ["right", { shed: 2 }],
     ["right", { shed: 3 }],
     ["right", { shed: 4 }],
+    ["right", { shed: 5 }],
     ["clock", { seal: false }]
 ];
 

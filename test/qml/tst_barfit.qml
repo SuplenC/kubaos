@@ -34,7 +34,7 @@ TestCase {
                 rings: 32
             },
             bell: 24,
-            status: shed => item([114, 88, 64, 40, 24][shed], false, false),
+            status: shed => item([138, 112, 88, 64, 40, 24][shed], false, false),
             clock: (seal, date, weather, recording) => ({
                     before: 20 + (seal ? 28 : 0) + (date === "full" ? 80 : date === "day" ? 50 : 0) + (recording ? 24 : 0),
                     after: 20 + (weather ? 50 : 0) + (recording ? 8 : 0)
@@ -44,7 +44,7 @@ TestCase {
 
     // What `shown` has given up, by name.
     function changes(shown) {
-        return [shown.quiet ? "quiet" : "", shown.name ? "" : "name", shown.title ? "" : "title", shown.rings ? "rings" : "", shown.weather ? "" : "weather", shown.date === "full" ? "" : "day", shown.date === "none" ? "date" : "", shown.merged ? "merged" : "", shown.shed >= 1 ? "shed1" : "", shown.shed >= 2 ? "shed2" : "", shown.shed >= 3 ? "shed3" : "", shown.shed >= 4 ? "shed4" : "", shown.seal ? "" : "seal"].filter(Boolean);
+        return [shown.quiet ? "quiet" : "", shown.name ? "" : "name", shown.title ? "" : "title", shown.rings ? "rings" : "", shown.weather ? "" : "weather", shown.date === "full" ? "" : "day", shown.date === "none" ? "date" : "", shown.merged ? "merged" : "", shown.shed >= 1 ? "shed1" : "", shown.shed >= 2 ? "shed2" : "", shown.shed >= 3 ? "shed3" : "", shown.shed >= 4 ? "shed4" : "", shown.shed >= 5 ? "shed5" : "", shown.seal ? "" : "seal"].filter(Boolean);
     }
 
     function test_a_wide_bar_gives_nothing_up() {
@@ -69,10 +69,10 @@ TestCase {
     // A side's part goes only once every part before it that could free that side has gone.
     function test_each_side_gives_its_parts_up_in_order() {
         const left = ["quiet", "name", "weather", "day", "date", "merged"];
-        const right = ["quiet", "rings", "weather", "day", "date", "shed1", "shed2", "shed3", "shed4"];
+        const right = ["quiet", "rings", "weather", "day", "date", "shed1", "shed2", "shed3", "shed4", "shed5"];
         for (let width = 3840; width >= 500; width -= 4) {
             const gone = suite.changes(Fit.fit(suite.bar(width)));
-            for (const [side, last] of [[left, "merged"], [right, "rings"], [right, "shed1"], [right, "shed4"]]) {
+            for (const [side, last] of [[left, "merged"], [right, "rings"], [right, "shed1"], [right, "shed5"]]) {
                 if (gone.includes(last))
                     verify(side.slice(0, side.indexOf(last)).every(part => gone.includes(part)), `at ${width}: ${gone}`);
             }

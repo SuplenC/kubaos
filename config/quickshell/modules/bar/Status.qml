@@ -2,21 +2,22 @@ import QtQuick
 import KubaOS.Components as K
 import qs.services
 
-// System indicators: the power mode, the network, Bluetooth and the battery. Click opens the
-// control center, scroll changes the volume. On a narrow bar it sheds them one at a time (`shed`):
-// the battery's share, the power mode, the network, then Bluetooth, and the battery's symbol stays.
-// With no battery the network's stays in its place.
+// System indicators: the power mode, the network, Bluetooth, the output's volume (so its mute
+// shows on the bar until a mute pill of its own does) and the battery. Click opens the control
+// center, scroll changes the volume. On a narrow bar it sheds them one at a time (`shed`): the
+// battery's share, the power mode, the volume, the network, then Bluetooth, and the battery's
+// symbol stays. With no battery the network's stays in its place.
 BarItem {
     id: root
 
-    // How far it has shed, 0 for nothing to 4 for its last symbol alone.
+    // How far it has shed, 0 for nothing to 5 for its last symbol alone.
     property int shed: 0
     readonly property string share: `${Math.round(Battery.percentage * 100)}%`
 
     // How many symbols it shows and whether the battery's share follows them, so far shed.
     function shownAt(shed: int): var {
-        const network = shed < 3 || !Battery.available;
-        const symbols = [shed < 2, network, shed < 4 && Bt.available, Battery.available];
+        const network = shed < 4 || !Battery.available;
+        const symbols = [shed < 2, network, shed < 5 && Bt.available, shed < 3, Battery.available];
         return {
             symbols: symbols.filter(Boolean).length,
             share: shed < 1 && Battery.available
@@ -38,7 +39,7 @@ BarItem {
 
     opens: true
     lone: root.extent(root.shed).lone
-    tooltip: [Net.wired ? "Wired" : Net.active?.name ?? (Net.wifiEnabled ? "Wi-Fi not connected" : "Wi-Fi off"), Battery.available ? `Battery ${root.share}` : ""].filter(Boolean).join("  ·  ")
+    tooltip: [Net.wired ? "Wired" : Net.active?.name ?? (Net.wifiEnabled ? "Wi-Fi not connected" : "Wi-Fi off"), `Volume ${Audio.muted ? "muted" : Math.round(Audio.volume * 100) + "%"}`, Battery.available ? `Battery ${root.share}` : ""].filter(Boolean).join("  ·  ")
     onClicked: Panels.toggle("controlcenter")
     onScrolled: steps => Audio.setVolume(Audio.volume + steps * 0.05)
 
@@ -56,7 +57,7 @@ BarItem {
     }
 
     K.PillRoom {
-        shown: root.shed < 3 || !Battery.available
+        shown: root.shed < 4 || !Battery.available
 
         StatusIcon {
             name: Net.icon
@@ -64,10 +65,18 @@ BarItem {
     }
 
     K.PillRoom {
-        shown: root.shed < 4 && Bt.available
+        shown: root.shed < 5 && Bt.available
 
         StatusIcon {
             name: Bt.icon
+        }
+    }
+
+    K.PillRoom {
+        shown: root.shed < 3
+
+        StatusIcon {
+            name: Audio.icon
         }
     }
 
