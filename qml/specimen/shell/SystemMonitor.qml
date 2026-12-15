@@ -87,6 +87,8 @@ Corner {
     // The CPU's sixteen cores, busy by their share.
     readonly property var cores: [0.42, 0.18, 0.66, 0.08, 0.31, 0.44, 0.12, 0.58, 0.27, 0.09, 0.36, 0.71, 0.22, 0.4, 0.15, 0.52]
     readonly property int worst: Math.max(monitor.heat, monitor.disk)
+    // How much of a card's head a placeholder for its reading takes, as the shell's `panel.js` says.
+    readonly property real headline: 0.4
     readonly property var columns: [
         {
             title: "Name",
@@ -699,7 +701,7 @@ Corner {
                     Item {
                         id: reading
 
-                        readonly property real placeholderWidth: K.Look.snap(head.width * 0.4, head.dpr)
+                        readonly property real placeholderWidth: K.Look.snap(head.width * monitor.headline, head.dpr)
 
                         visible: section.waiting || section.value !== ""
                         implicitWidth: section.waiting ? reading.placeholderWidth : value.implicitWidth
