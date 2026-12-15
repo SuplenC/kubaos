@@ -242,11 +242,21 @@ pub fn air(body: &[u8], forecasts: &mut [Forecast]) -> Result<(), ApiError> {
         forecast.air = times
             .into_iter()
             .zip(answer.hourly.us_aqi)
-            .map(|(at, index)| Air { at, index })
+            .map(|(at, index)| Air {
+                at,
+                index: measured(index),
+            })
             .collect();
-        forecast.now.air = answer.current.and_then(|now| now.us_aqi);
+        forecast.now.air = measured(answer.current.and_then(|now| now.us_aqi));
     }
     Ok(())
+}
+
+/// An air quality index the service measured, none for a 0: no air anywhere is that clean, and the
+/// service answers 0 for every hour of a region whose model run is missing (Europe's, with its
+/// particles at 0.0 too), so a 0 is its blank, not good air.
+fn measured(index: Option<f64>) -> Option<f64> {
+    index.filter(|&index| index > 0.0)
 }
 
 /// The answers in `body`: an object for one place, an array for several, or the refusal.
