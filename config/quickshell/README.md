@@ -134,9 +134,10 @@ modules/
                         PowerTile (one action: symbol, name, tooltip, held fill)
   clock/                ClockPopup (the bar clock's card, on the services), ClockCard (its clock and
                         weather views, from words.js), words.js (the words both views say)
-  sysmon/               SysmonPanel (the monitor pill's side panel), Section (a reading's card),
-                        Processes, ProcessRow and ProcessDetails (the busiest, details, End and
-                        Kill), panel.js (its subtitle and rows)
+  sysmon/               SysmonPanel (the monitor pill's side panel, on K.PanelPage), Readings,
+                        Section (a reading's card), Line, Processes and ProcessDetails (the
+                        busiest in a K.Table, a row's details, End and Kill), panel.js (its
+                        subtitle and rows)
   wallpaper/            Wallpaper (background, crossfade, preview), WallpaperPicker,
                         WallpaperSettings (the picker's Settings tab)
   polkit/               Polkit agent + dialog (off by default)

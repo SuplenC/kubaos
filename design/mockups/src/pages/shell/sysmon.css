@@ -1,12 +1,6 @@
 /* The system monitor's own boxes (`sysmon-parts.ts`): the panel from the bar to the frame's foot
    with its info button in the corner, a line's placeholder under its words, the cores' bars, a
-   process row's placeholder and its details. The cards, meters and table are the library's. */
-
-@property --sm-open {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 1;
-}
+   process row's placeholder. The cards, meters and table are the library's. */
 
 .sm-panel {
   position: relative;
@@ -94,17 +88,4 @@
   height: var(--size-row_compact);
   padding: var(--space-s4) var(--space-s12);
   align-items: center;
-}
-
-/* A process's details under its row, opening to their height. */
-.sm-details {
-  height: calc(var(--sm-open) * var(--natural, 0px));
-  overflow: clip;
-}
-
-.sm-details-body {
-  display: flex;
-  box-sizing: border-box;
-  width: 100%;
-  padding: var(--space-s8) var(--space-s12) var(--space-s12);
 }
