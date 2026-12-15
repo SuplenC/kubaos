@@ -160,3 +160,54 @@ function historyLines(log, group, sort) {
                 widest: "0".repeat(most)
             }));
 }
+
+// A counter's menu, as the sheet's: Rename, Reset now (not at 0), Auto reset, History, then Hold
+// to remove.
+function menuEntries(counter) {
+    return [
+        {
+            text: "Rename",
+            icon: "draw"
+        },
+        {
+            text: "Reset now",
+            icon: "restart_alt",
+            enabled: counter.value > 0
+        },
+        {
+            text: "Auto reset",
+            icon: "repeat",
+            submenu: true
+        },
+        {
+            text: "History",
+            icon: "history"
+        },
+        {
+            separator: true
+        },
+        {
+            text: "Hold to remove",
+            icon: "delete",
+            held: true
+        }
+    ];
+}
+
+// Auto reset's choices after its type box: Never, and When it reaches with its stop, or 10, the
+// counter's ticked.
+function autoEntries(counter) {
+    return [
+        {
+            text: "Never",
+            checkable: true,
+            checked: !counter.rule && counter.cap === undefined
+        },
+        {
+            text: "When it reaches",
+            value: String(counter.cap ?? 10),
+            checkable: true,
+            checked: counter.cap !== undefined
+        }
+    ];
+}

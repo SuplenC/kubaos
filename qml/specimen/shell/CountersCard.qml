@@ -59,18 +59,18 @@ Corner {
                     implicitHeight: Math.max(0, card.counters.length * (K.Tokens.size.row_two_line + K.Tokens.space.s4) - K.Tokens.space.s4)
 
                     K.ListRows {
-                        id: rows
-
-                        parent: card.scrolls ? scrolling.content : plainRoom
                         anchors.fill: parent
                         interactive: false
-                        // Every row made, as the mockup draws every one.
-                        cacheBuffer: 100000
                         currentIndex: card.current
                         highlightShown: card.current >= 0
-                        model: card.counters
-                        contentY: card.down * Math.max(0, rows.contentHeight - rows.height) + rows.originY
-                        delegate: Row {}
+                        model: card.scrolls ? [] : card.counters
+                        delegate: CounterRow {
+                            id: counter
+
+                            widest: card.widest
+                            lit: counter.index === card.current
+                            pressed: counter.index === card.pressed
+                        }
                     }
                 }
             }
@@ -81,6 +81,18 @@ Corner {
                 visible: card.scrolls
                 flush: true
                 implicitHeight: card.mostRows * K.Tokens.size.row_two_line + (card.mostRows - 1) * K.Tokens.space.s4 + K.Tokens.space.s12 * 2
+
+                Rows {
+                    down: card.down
+                    model: card.scrolls ? card.counters : []
+                    delegate: CounterRow {
+                        id: scrolled
+
+                        widest: card.widest
+                        lit: scrolled.index === card.current
+                        pressed: scrolled.index === card.pressed
+                    }
+                }
             }
 
             K.Stack {
@@ -174,13 +186,9 @@ Corner {
                     implicitHeight: Math.max(0, card.lines.length * (K.Tokens.size.row + K.Tokens.space.s4) - K.Tokens.space.s4)
 
                     K.ListRows {
-                        parent: card.linesScroll ? linesScrolling.content : linesRoom
                         anchors.fill: parent
-                        topMargin: card.linesScroll ? linesScrolling.inset : 0
-                        bottomMargin: card.linesScroll ? linesScrolling.inset : 0
                         interactive: false
-                        cacheBuffer: 100000
-                        model: card.lines
+                        model: card.linesScroll ? [] : card.lines
                         delegate: Line {}
                     }
                 }
@@ -191,60 +199,43 @@ Corner {
 
                 visible: card.lines.length > 0 && card.linesScroll
                 implicitHeight: card.mostRows * (K.Tokens.size.row + K.Tokens.space.s4) - K.Tokens.space.s4 + inset * 2
+
+                Rows {
+                    inset: linesScrolling.inset
+                    model: card.linesScroll ? card.lines : []
+                    delegate: Line {}
+                }
             }
         }
     ]
 
-    // A counter's row, as `CounterRow.qml` draws it.
-    component Row: Item {
-        id: row
+    // The rows of a scrolling list, scrolled `down` a share of the way, every one made at once: a
+    // view would make those past its edge later, and the page is read before it does. It reads as
+    // the view the shell has, rows `space.s4` apart in the well's scroll padding, `inset`.
+    component Rows: Flickable {
+        id: view
 
-        required property var modelData
-        required property int index
+        property alias model: made.model
+        property alias delegate: made.delegate
+        property int inset: 0
+        property real down: 0
+        readonly property int spacing: K.Tokens.space.s4
 
-        readonly property string rule: Data.ruleLine(row.modelData)
-        readonly property bool atStop: row.modelData.cap !== undefined && row.modelData.value >= row.modelData.cap
+        anchors.fill: parent
+        interactive: false
+        topMargin: view.inset
+        bottomMargin: view.inset
+        contentHeight: column.implicitHeight
+        contentY: view.down * Math.max(0, view.contentHeight + view.inset * 2 - view.height) - view.inset
 
-        width: ListView.view.width
-        implicitHeight: K.Tokens.size.row_two_line
+        Column {
+            id: column
 
-        K.ListRow {
-            id: line
+            width: view.width
+            spacing: view.spacing
 
-            width: row.width
-            height: row.height
-            title: row.modelData.name
-            subtitle: row.rule
-            subtitleIcon: row.rule !== "" ? "repeat" : ""
-            tall: true
-            selected: row.index === card.current
-
-            K.RollingNumber {
-                value: row.modelData.value
-                widest: card.widest
-                color: line.main
-            }
-
-            K.Row {
-                gap: K.Tokens.space.s8
-                align: "centre"
-
-                K.IconButton {
-                    icon: "remove"
-                    label: "−1"
-                    kind: "Tonal"
-                    size: "Sm"
-                    enabled: row.modelData.value > 0
-                }
-
-                K.IconButton {
-                    icon: row.atStop ? "restart_alt" : "add"
-                    label: row.atStop ? `Reached ${row.modelData.cap}: reset to 0` : "+1"
-                    kind: "Filled"
-                    size: "Sm"
-                    preview: row.index === card.pressed ? "pressed" : ""
-                    focused: row.index === card.pressed
-                }
+            Repeater {
+                id: made
             }
         }
     }
@@ -255,7 +246,7 @@ Corner {
 
         required property var modelData
 
-        width: ListView.view.width
+        width: parent ? parent.width : 0
         title: line.modelData.title
 
         K.Text {
