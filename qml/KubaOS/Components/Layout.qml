@@ -57,6 +57,8 @@ Item {
         property string kids: ""
         // Whether it waits in `FrameQueue` for its window's next frame.
         property bool queued: false
+        // Whether it is being destroyed, when its functions are gone: a view's row let go of.
+        property bool gone: false
     }
 
     // Places `kids`, sets their sizes, and the layout's implicit size.
@@ -198,6 +200,7 @@ Item {
             root.track();
     }
     Component.onDestruction: {
+        root.laid.gone = true;
         for (const kid of root.watched)
             root.watch(kid, false);
     }

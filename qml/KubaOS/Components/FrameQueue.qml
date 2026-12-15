@@ -47,8 +47,8 @@ QtObject {
         while (queue.waiting.length > 0) {
             const layout = queue.waiting.shift();
             // A layout destroyed while it waited has no `laid` left; one being destroyed still
-            // has it, but its functions are already gone.
-            if (!layout || !layout.laid || typeof layout.relayout !== "function")
+            // has it, but its functions are already gone, and reading one warns.
+            if (!layout || !layout.laid || layout.laid.gone)
                 continue;
             layout.laid.queued = false;
             const n = (times.get(layout) ?? 0) + 1;
