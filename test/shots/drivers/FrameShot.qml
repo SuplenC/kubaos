@@ -71,8 +71,8 @@ import qs.modules.frame
 //             history-day (Coffee's by day), history-week (Push-ups' by week, most added first),
 //             history-month (Push-ups' by month), history-empty (a counter never changed), long
 //             (Coffee named a long name, cut), translated (that name translated), hint (Coffee's +
-//             pressed from the keyboard, its hint shown), many (twelve counters, scrolled half
-//             way), none (no counter: no pill, nothing opens)
+//             pressed with the pointer), many (twelve counters, scrolled half way), none (no
+//             counter: no pill, nothing opens)
 //   bar: traymenu (the network item's menu open), dnd (the bell crossed out), nobell (no
 //        notification, so no bell), dnd-empty (no notification, the bell crossed out all the same),
 //        preview (the home a live preview of a branch), floating and islands (the other layouts),
@@ -226,7 +226,7 @@ QtObject {
             sysmonPose.start();
         if (driver.panel === "powermenu" && driver.state !== "")
             powerPose.start();
-        if (driver.panel === "counters" && !["", "long", "translated", "none"].includes(driver.state)) {
+        if (driver.panel === "counters" && !["", "stop", "long", "translated", "none"].includes(driver.state)) {
             countersPose.start();
             countersCaret.start();
             // When it reaches is taken a beat after Auto reset opens: the shot waits for it.
@@ -389,15 +389,20 @@ QtObject {
                 return;
             }
             if (state === "hint") {
+                // As + pressed with the pointer: the row lit, its button pressed. Its hint shows only
+                // under a real pointer, which a shot has none of.
+                sheet.clicked = true;
+                list.currentIndex = 0;
                 const plus = driver.find(list.itemAtIndex(0), it => it.label === "+1");
                 plus.preview = "pressed";
-                plus.focused = true;
                 return;
             }
             if (state === "many") {
                 list.contentY = (list.contentHeight - list.height) / 2 + list.originY;
                 return;
             }
+            // As the Menu key opens it, on the row it lights.
+            list.currentIndex = 1;
             sheet.menuUnder(1);
             const menu = driver.find(root, it => typeof it.showAuto === "function");
             if (state === "hold") {
@@ -460,6 +465,7 @@ QtObject {
         onTriggered: {
             const menu = driver.find(driver.window.contentItem, it => typeof it.showAuto === "function");
             const choices = driver.find(menu, it => it.entries !== undefined && it.entries.length === 2);
+            choices.currentIndex = 1;
             choices.activated(1);
         }
     }
