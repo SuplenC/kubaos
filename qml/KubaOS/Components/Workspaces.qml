@@ -810,7 +810,9 @@ Item {
 
         sourceComponent: K.Hint {
             text: root.tooltip
-            shown: root.hovered
+            // Not while a workspace is carried, a menu is open or a name is typed over: the hint
+            // would stand over what they show.
+            shown: (over.hovered || root.preview !== "") && !root.carrying && !root.menuOpen && root.renaming < 0
             above: root.hintAbove
         }
     }
