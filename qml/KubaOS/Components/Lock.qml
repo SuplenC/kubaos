@@ -176,6 +176,7 @@ Item {
             reveal: awake ? 1 : 0,
             entry: 1,
             windows: desktop ? 1 : 0,
+            // design-allow(size): the desktop's still drawn at its own size, a scale, not a length.
             size: desktop ? 1 : K.Tokens.scale.behind,
             clock: desktop ? 0 : 1,
             kicker: desktop ? 0 : 1,
@@ -201,8 +202,7 @@ Item {
     // minutes turn. The sizes are on whole logical pixels, the places on whole device pixels.
     readonly property real margin: K.Tokens.space.s32
     readonly property real reference: K.Tokens.type.clock_rest.size
-    // A screen with no size yet (a surface before its first configure) draws its clock a pixel
-    // tall rather than dividing by nothing.
+    // design-allow(size): a screen with no size yet (a surface before its first configure) draws its clock a pixel tall rather than dividing by nothing.
     readonly property real restSize: Math.max(1, root.portrait ? Math.floor((root.width - 2 * root.margin) * root.reference / root.widestRest) : Math.round(Math.min(K.Tokens.scale.lock_clock * root.height, K.Tokens.scale.lock_clock_width * root.width)))
     // Geist Light's cap height, a share of its size: the digits' box is their caps. Read at
     // `type.clock_rest` in the 64ths of a pixel a text engine lays boxes out in.
@@ -271,6 +271,7 @@ Item {
     // Geist Light's figures are a little narrower than Regular's: as it flies its letters spread by
     // what the bar's time is wider, an even share after each, so it lands as wide as the bar's time.
     readonly property real spread: (root.barNatural - root.digitsRest * K.Tokens.type.body.size / root.restSize) * root.flown
+    // design-allow(size): a rounding slack, far under a device pixel, for a whole pixel that comes out a hair short.
     readonly property real digitsWidth: Math.ceil((root.digitsRest * root.k + root.spread) * root.dpr - 0.001) / root.dpr
     readonly property real digitsHeight: root.cap * root.sizeNow
     readonly property real barTop: root.barShift + root.rowTop + root.barBase - root.cap * K.Tokens.type.body.size
@@ -282,7 +283,9 @@ Item {
     readonly property real kickerNow: root.kickerSize * root.kickerK
     // Its line, in the 64ths of a device pixel a text engine lays lines out in.
     readonly property real kickerLine: Math.floor(K.Tokens.type.clock_date.line * root.kickerNow / K.Tokens.type.clock_date.size * 64 * root.dpr) / (64 * root.dpr)
+    // design-allow(size): a rounding slack, far under a device pixel, for a whole pixel that comes out a hair short.
     readonly property real placeWidth: Math.ceil(root.placeAt20 * root.kickerNow / K.Tokens.type.clock_place.size * root.dpr - 0.001) / root.dpr
+    // design-allow(size): a rounding slack, far under a device pixel, for a whole pixel that comes out a hair short.
     readonly property real dateWidth: Math.ceil(root.dateAt20 * root.kickerNow / K.Tokens.type.clock_date.size * root.dpr - 0.001) / root.dpr
     readonly property real kickerLeft: Math.floor((root.cx - (root.placeWidth + root.dateWidth) / 2) * root.dpr + 1e-6) / root.dpr
     readonly property real kickerTop: root.clockTop + Math.round(-(root.kickerGap * root.k + root.kickerBase * root.kickerNow) * root.dpr) / root.dpr
@@ -632,6 +635,7 @@ Item {
             style: K.Tokens.type.clock_rest
             text: root.time
             color: root.digitsColour
+            // design-allow(font): a guard against dividing by no letters, not a spacing.
             font.letterSpacing: root.spread / Math.max(1, root.time.length)
         }
     }
@@ -656,6 +660,7 @@ Item {
         readonly property real tall: 2 * K.Tokens.space.s16 + K.Tokens.size.control_md
 
         x: Math.floor((root.width - K.Tokens.size.panel) / 2 * root.dpr) / root.dpr
+        // design-allow(size): `1 -` the share of the rise still to go, not a length.
         y: root.height - K.Tokens.size.gap - entry.tall + K.Look.snap((1 - root.n.reveal) * K.Tokens.space.s8, root.dpr)
         width: K.Tokens.size.panel
         height: entry.tall
@@ -747,7 +752,9 @@ Item {
         sourceComponent: Canvas {
             id: reader
 
+            // design-allow(size): the one pixel a canvas needs to read a picture, never drawn.
             width: 1
+            // design-allow(size): the one pixel a canvas needs to read a picture, never drawn.
             height: 1
             visible: false
             renderTarget: Canvas.Image
@@ -790,7 +797,7 @@ Item {
     component Words: Text {
         id: words
 
-        property real size: 16
+        property real size: K.Tokens.type.body.size
         property real foot: 0
         property QtObject style: K.Tokens.type.body
 
@@ -799,6 +806,7 @@ Item {
         transformOrigin: Item.TopLeft
         font.family: words.style.family
         font.weight: words.style.weight
+        // design-allow(font): Qt sets a font in whole pixels, never under one; the rest of the size is a scale.
         font.pixelSize: Math.max(1, Math.round(words.size))
         font.kerning: false
         font.hintingPreference: Font.PreferNoHinting
