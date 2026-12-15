@@ -36,6 +36,12 @@ Item {
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
 
+    // How a pass put off, or asked for from outside, lays the layout out. A layout being torn down
+    // can still be waiting in `Qt.callLater`, in `FrameQueue` or in its parent's pass with its
+    // functions gone, and even asking whether `relayout` is there makes Qt warn, while a signal's
+    // handler in a cleared context does nothing.
+    signal relayoutDue()
+
     // What the layout last arranged, to skip arranging again when nothing it reads has changed.
     // HAZARD: keep these in this object. Declared on the layout itself, they make Qt 6.11 evaluate
     // the bindings of the grids in the specimen's Repeater delegates with no context (`root` and
@@ -57,8 +63,6 @@ Item {
         property string kids: ""
         // Whether it waits in `FrameQueue` for its window's next frame.
         property bool queued: false
-        // Whether it is being destroyed, when its functions are gone: a view's row let go of.
-        property bool gone: false
     }
 
     // Places `kids`, sets their sizes, and the layout's implicit size.
@@ -105,7 +109,9 @@ Item {
 
     // Lays `kid` out at once when it is laid out at all, so its size is read fresh.
     function settle(kid: Item): void {
-        if (typeof kid.relayout === "function")
+        if (typeof kid.relayoutDue === "function")
+            kid.relayoutDue();
+        else if (typeof kid.relayout === "function")
             kid.relayout();
     }
 
@@ -150,7 +156,7 @@ Item {
         if (!root)
             return;
         root.laid.dirty = true;
-        Qt.callLater(root.relayout);
+        Qt.callLater(root.relayoutDue);
         K.FrameQueue.add(root, root.Window.window);
     }
 
@@ -195,12 +201,12 @@ Item {
         root.schedule();
     }
 
+    onRelayoutDue: root.relayout()
     onChildrenChanged: {
         if (root.laid.completed)
             root.track();
     }
     Component.onDestruction: {
-        root.laid.gone = true;
         for (const kid of root.watched)
             root.watch(kid, false);
     }
