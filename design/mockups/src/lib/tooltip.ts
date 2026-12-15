@@ -189,6 +189,12 @@ export interface FloatOptions {
   /** Shown whatever the pointer and the keyboard do: a sample of the card over its control. */
   readonly shown?: boolean;
   readonly shows?: TipShows;
+  /**
+   * The box the card keeps inside, by a selector its control is in (`.k-panel-page`): a card too
+   * wide to hang from either end of its control slides over until it fits, as the QML `Tooltip`'s
+   * `within` keeps it.
+   */
+  readonly within?: string;
 }
 
 /**
@@ -205,6 +211,7 @@ export function floatingTooltip(control: HTMLElement, tip: HTMLElement, options:
   tip.dataset.held = options.held ?? "start";
   tip.toggleAttribute("data-shown", options.shown ?? false);
   anchor.append(control, tip);
+  if (options.within) keepWithin(anchor, tip, options.within);
   if (options.shows === "pressed") {
     anchor.dataset.shows = "pressed";
     let gone = 0;
@@ -216,6 +223,30 @@ export function floatingTooltip(control: HTMLElement, tip: HTMLElement, options:
     });
   }
   return anchor;
+}
+
+/** Slides `tip` along until it is inside the box `within` names, each time it or that box resizes. */
+function keepWithin(anchor: HTMLElement, tip: HTMLElement, within: string): void {
+  let watched: Element | null = null;
+  const keep = new ResizeObserver(() => {
+    const room = anchor.closest(within);
+    if (!room) return;
+    if (room !== watched) {
+      watched = room;
+      keep.observe(room);
+    }
+    tip.style.removeProperty("left");
+    tip.style.removeProperty("right");
+    const bounds = room.getBoundingClientRect();
+    const card = tip.getBoundingClientRect();
+    const shift = card.left < bounds.left ? bounds.left - card.left : card.right > bounds.right ? bounds.right - card.right : 0;
+    if (shift === 0) return;
+    // In the anchor's own pixels, which a screen drawn scaled makes differ from the page's.
+    const ratio = anchor.offsetWidth / (anchor.getBoundingClientRect().width || 1);
+    tip.style.left = `${(card.left + shift - anchor.getBoundingClientRect().left) * ratio}px`;
+    tip.style.right = "auto";
+  });
+  keep.observe(tip);
 }
 
 /** How many terms are on the page: each one's anchor is named for its place. */
