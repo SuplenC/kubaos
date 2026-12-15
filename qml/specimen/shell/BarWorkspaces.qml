@@ -237,7 +237,7 @@ K.Section {
     }
 
     title: "Workspaces"
-    description: "The bar's workspaces in each mark, resting and with the pointer on the third; one urgent; one group, an unnamed one, three, one workspace and ten; one carried, lifted, snapped onto 2, taken by Desk, onto Desk's ghost and refused by a full Desk; the menu on workspace 3 and on Desk, each delete held, Move to group open, Move to screen open on the screen's own group and on Desk, and off with one screen; then the Command menu button resting, hovered, pressed and open."
+    description: "The bar's workspaces in each mark, resting and with the pointer on the third; one urgent; one group, an unnamed one, three, one workspace and ten; one carried, lifted, snapped onto 2, taken by Desk, onto Desk's ghost and refused by a full Desk; the menu on workspace 3 and on Desk, each delete held, Move to group open, Move to screen open on the screen's own group and on Desk, and off with one screen; Desk's name typed over; then the Command menu button resting, hovered, pressed and open."
 
     component Spaces: GlassStrip {
         property alias groups: spaces.groups
@@ -250,6 +250,7 @@ K.Section {
         property alias carryStill: spaces.carryStill
         property alias marked: spaces.marked
         property alias menuOpen: spaces.menuOpen
+        property alias renaming: spaces.renaming
         readonly property Item workspaces: spaces
 
         K.Workspaces {
@@ -423,6 +424,12 @@ K.Section {
                         }
                     }
                 }
+            }
+
+            // Rename chosen: Desk's name typed over in place, all of it selected.
+            Spaces {
+                groups: root.live
+                renaming: 1
             }
         }
 

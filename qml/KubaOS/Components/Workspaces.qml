@@ -39,8 +39,9 @@ import KubaOS.Components as K
 // A right click asks its owner for a menu (`menuAsked`), on a workspace or on a group's name or
 // `+`; the workspace whose menu is open (`marked`) takes a circle of `primary` at `opacity.tint`
 // behind its mark, fading over `short`. A borrowed group's name is typed over in place while
-// `renaming` is its block: Enter keeps a name that isn't blank (`renamed`), Esc or the keyboard
-// leaving puts the old one back; either ends it (`renameEnded`).
+// `renaming` is its block, all of it selected as a field's text is: Enter keeps a name that isn't
+// blank (`renamed`), Esc or the keyboard leaving puts the old one back; either ends it
+// (`renameEnded`).
 Item {
     id: root
 
@@ -1076,6 +1077,7 @@ Item {
                     y: input.y
                     width: input.positionToRectangle(input.selectionEnd).x - input.positionToRectangle(input.selectionStart).x
                     height: input.height
+                    radius: K.Tokens.radius.small
                     color: K.Look.alpha(K.Tokens.color.primary, K.Tokens.opacity.selection)
                 }
 
