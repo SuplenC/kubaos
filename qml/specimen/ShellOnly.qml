@@ -70,6 +70,9 @@ K.Page {
 
             S.SysmonSurfaces {
             }
+
+            S.CountersSurfaces {
+            }
         }
     }
 }
