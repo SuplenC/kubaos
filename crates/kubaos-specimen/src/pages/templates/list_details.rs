@@ -172,15 +172,16 @@ const LEAST: Window = (Size::AppMinWidth, Size::AppMinHeight);
 
 pub fn view<'a>(look: &Look) -> Element<'a, Message> {
     stack(look, Space::S32)
-        .push(setup(look, WINDOW, 0))
-        .push(setup(look, LEAST, 0))
-        .push(setup(look, LEAST, 1))
-        .push(setup(look, LEAST, 2))
+        .push(setup(look, WINDOW, 0, true))
+        .push(setup(look, LEAST, 0, true))
+        .push(setup(look, LEAST, 1, true))
+        .push(setup(look, LEAST, 2, true))
+        .push(setup(look, LEAST, 0, false))
         .into()
 }
 
-/// The setup in a window `window` big, its card `selected` picked.
-fn setup<'a>(look: &Look, window: Window, selected: usize) -> Element<'a, Message> {
+/// The setup in a window `window` big, its card `selected` picked, the machine `online` or not.
+fn setup<'a>(look: &Look, window: Window, selected: usize, online: bool) -> Element<'a, Message> {
     let (width, height) = (f32::from(window.0.px()), f32::from(window.1.px()));
     let steps = CARDS
         .iter()
@@ -196,7 +197,7 @@ fn setup<'a>(look: &Look, window: Window, selected: usize) -> Element<'a, Messag
         scrolling_list(steps, false),
         CARDS[selected].page(look),
     )
-    .status(chip(ChipKind::Neutral, "Online").icon(Icon::Wifi).view(look))
+    .status(status(look, online))
     .footer(
         button("Done for now")
             .kind(Kind::Tonal)
@@ -206,6 +207,22 @@ fn setup<'a>(look: &Look, window: Window, selected: usize) -> Element<'a, Messag
     )
     .keys(KEYS);
     widget::container(template).width(width).height(height).into()
+}
+
+/// Whether the machine is online: offline, what needs the internet is a line under the chip.
+fn status<'a>(look: &Look, online: bool) -> Element<'a, Message> {
+    if online {
+        return chip(ChipKind::Neutral, "Online").icon(Icon::Wifi).view(look);
+    }
+    stack(look, Space::S4)
+        .width(Extent::Fill)
+        .push(chip(ChipKind::Neutral, "Offline").icon(Icon::WifiOff).view(look))
+        .push(text(
+            "Drivers, fprintd and Bitwarden need the internet.",
+            Type::Small,
+            look.colors.on_surface_variant,
+        ))
+        .into()
 }
 
 impl Card {

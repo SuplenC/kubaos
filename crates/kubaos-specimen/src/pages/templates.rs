@@ -24,7 +24,7 @@ pub fn view<'a>(look: &Look) -> Element<'a, Message> {
         look,
         "ListDetail",
         Some(
-            "Kōbō's setup: what's left to do beside how to do it, at its window's size and at its least, where the keys give way to the cards; a card waiting on a reboot, and one to do.",
+            "Kōbō's setup: what's left to do beside how to do it, at its window's size and at its least, where the keys give way to the cards; a card waiting on a reboot, one to do, and the machine offline.",
         ),
         list_details::view(look),
     )
