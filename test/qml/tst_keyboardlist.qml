@@ -106,6 +106,7 @@ TestCase {
         const list = rows();
 
         mouseClick(list.itemAtIndex(1));
+        compare(list.currentIndex, 1);
         verify(!well().focused);
 
         keyClick(Qt.Key_Up);
