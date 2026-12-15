@@ -39,6 +39,7 @@ fn always() -> Vec<String> {
         .chain(crate::counters::ids())
         .chain(crate::shell::ids())
         .chain(crate::selected_text::ids())
+        .chain(crate::weather::ids())
         .chain(crate::power::ids())
         .chain(crate::proxy::ids())
         .map(str::to_owned)

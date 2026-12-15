@@ -19,6 +19,7 @@
 //! - "Power: what this stop does", the power stop's layers read live.
 //! - "Proxy status", the work network's parts and its tunnel read live.
 //! - The date answers, from the clock popup's engine.
+//! - "Home city…", the weather's home picked from a city search as it is typed: `weather`.
 //! - The monitor answers (`cpu`, `ram`, `battery`) and the process search, from the system monitor.
 //! - Which events of the files it watches are changes: `watched`.
 //!
@@ -54,6 +55,7 @@ pub mod toggles;
 pub mod updates;
 pub mod wallpapers;
 pub mod watched;
+pub mod weather;
 
 #[cfg(test)]
 mod fake;
