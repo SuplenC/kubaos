@@ -23,7 +23,7 @@ import { hang, screen, sheet } from "../../lib/sheet.ts";
 import { slider } from "../../lib/slider.ts";
 import { switchControl } from "../../lib/switch.ts";
 import { tabs } from "../../lib/tabs.ts";
-import { clamped, text } from "../../lib/text.ts";
+import { clamped, text, wrapped } from "../../lib/text.ts";
 import { tile, type TileOptions } from "../../lib/tile.ts";
 import { cubic, durationMs } from "../../lib/tokens.ts";
 import { floatingTooltip, tooltip } from "../../lib/tooltip.ts";
@@ -362,7 +362,7 @@ export function connectForm(form: Form): HTMLElement {
   // The status line keeps its room while empty, so a status arriving moves nothing.
   const status = document.createElement("span");
   status.className = "cc-status";
-  status.append(clamped(form.status ?? "", "small", form.failed ? "error" : "on_surface_variant"));
+  status.append(wrapped(form.status ?? "", "small", form.failed ? "error" : "on_surface_variant"));
   const cancel = button({ label: "Cancel", kind: "Text", ...(form.focus === "cancel" ? { pinned: "lit" as const } : {}) });
   const act = button({ label: form.action, kind: "Filled", disabled: form.ready === false, ...(form.focus === "action" && form.ready !== false ? { pinned: "lit" as const } : {}) });
   const actions = row("s8", "centre", cancel, fill(), act);
@@ -474,7 +474,7 @@ export function keyboardTab(options: KeyboardOptions = {}): HTMLElement {
     ...(options.onTake ? { onTake: options.onTake } : {}),
   });
   if (!options.problem) return box;
-  return stack("s12", "start", fillingHeight(filling(box)), declare(clamped(options.problem, "body", "error"), { variable: true }));
+  return stack("s12", "start", fillingHeight(filling(box)), declare(wrapped(options.problem, "body", "error"), { variable: true }));
 }
 
 export const MATCHES: readonly ListRowSpec[] = [
