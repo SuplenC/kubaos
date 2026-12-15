@@ -13,8 +13,9 @@ K.ClockPill {
 
     readonly property var kanjis: ["日", "月", "火", "水", "木", "金", "土"]
     readonly property var countdown: Time.barCountdown
-    // Home's weather while the settings put it on the bar, as its last reading has it however old,
-    // as the card's mockup shows it; none before home's first reading.
+    // Home's weather while the settings put it on the bar. Offline it stays, as the card's mockup
+    // has it: past an hour, a reading's weather now is its forecast for this hour, not what was
+    // measured when it was read. None before home's first reading.
     readonly property var home: Weather.bar && typeof Weather.home?.temperature === "number" ? Weather.home : null
     readonly property bool counting: root.countdown !== null && root.countdown.end > clock.date.getTime()
     // "Vacation in 12 d 4 h": to the minute, as the clock beside it.
