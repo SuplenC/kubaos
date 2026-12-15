@@ -37,16 +37,25 @@ fn a_missing_file_is_the_defaults_with_monday_first() {
 
 #[test]
 fn every_key_is_read() {
-    let text = "zones = [\"Asia/Tokyo\"]\nholidays = \"\"\nfirst_weekday = \"Sunday\"\nanalog = true\n\
-                bar_countdown = \"Trip\"\n[[countdowns]]\nname = \"Trip\"\nat = \"2026-12-19\"\n";
+    let text = "zones = [\"Asia/Tokyo\"]\nholidays = \"\"\nfirst_weekday = \"Sunday\"\n\
+                bar_countdown = \"Trip\"\nweather = false\nbar_weather = false\ntemperature = \"f\"\n\
+                wind_speed = \"mph\"\n[home_city]\nname = \"Berlin\"\nregion = \"State of Berlin\"\n\
+                country = \"Germany\"\nlatitude = 52.52437\nlongitude = 13.41053\nzone = \"Europe/Berlin\"\n\
+                [[countdowns]]\nname = \"Trip\"\nat = \"2026-12-19\"\n";
 
     let settings = Settings::parse(text).expect("parses");
 
     assert_eq!(settings.zones, ["Asia/Tokyo"]);
     assert_eq!(settings.holidays.as_deref(), Some(""));
     assert_eq!(settings.first_weekday, Weekday::Sunday);
-    assert!(settings.analog);
     assert_eq!(settings.bar_countdown, "Trip");
+    assert!(!settings.weather);
+    assert!(!settings.bar_weather);
+    assert_eq!(settings.temperature, Some(Temperature::Fahrenheit));
+    assert_eq!(settings.wind_speed, Some(WindSpeed::MilesPerHour));
+    let home = settings.home_city.as_ref().expect("a home city");
+    assert_eq!((home.name.as_str(), home.zone.as_str()), ("Berlin", "Europe/Berlin"));
+    assert!((home.latitude - 52.52437).abs() < 1e-9);
     assert_eq!(
         settings.countdowns,
         [Countdown {
@@ -54,6 +63,22 @@ fn every_key_is_read() {
             at: "2026-12-19".into()
         }]
     );
+}
+
+#[test]
+fn a_file_that_still_names_the_analog_face_reads_without_an_error() {
+    let settings = Settings::parse("analog = true\nfirst_weekday = \"sunday\"\n").expect("parses");
+
+    assert_eq!(settings.first_weekday, Weekday::Sunday);
+}
+
+#[test]
+fn the_weather_is_on_with_auto_units_and_the_zones_city_by_default() {
+    let settings = Settings::default();
+
+    assert!(settings.weather && settings.bar_weather);
+    assert_eq!(settings.home_city, None);
+    assert_eq!((settings.temperature, settings.wind_speed), (None, None));
 }
 
 #[test]
@@ -94,16 +119,6 @@ fn adding_a_zone_keeps_the_comments_and_skips_one_already_there() {
         "{text}"
     );
     assert_eq!(load(&path).zones, ["Asia/Tokyo", "America/New_York"]);
-}
-
-#[test]
-fn a_fifth_zone_is_refused() {
-    let (_dir, path) = file("zones = [\"UTC\", \"Asia/Tokyo\", \"Europe/London\", \"America/Denver\"]\n");
-
-    assert!(matches!(
-        add_zone(&path, "America/New_York"),
-        Err(SettingsError::TooManyZones)
-    ));
 }
 
 #[test]
@@ -151,12 +166,22 @@ fn the_plain_settings_take_their_values_and_refuse_others() {
 
     set(&path, "holidays", "DE", &countries).expect("a country");
     set(&path, "first-weekday", "sun", &countries).expect("a weekday");
-    set(&path, "analog", "toggle", &countries).expect("toggled");
+    set(&path, "weather", "toggle", &countries).expect("toggled");
+    set(&path, "bar-weather", "off", &countries).expect("off");
+    set(&path, "temperature", "°F", &countries).expect("a unit");
+    set(&path, "wind-speed", "m/s", &countries).expect("a unit");
 
     let settings = load(&path);
     assert_eq!(settings.holidays.as_deref(), Some("de"));
     assert_eq!(settings.first_weekday, Weekday::Sunday);
-    assert!(settings.analog);
+    assert!(!settings.weather);
+    assert!(!settings.bar_weather);
+    assert_eq!(settings.temperature, Some(Temperature::Fahrenheit));
+    assert_eq!(settings.wind_speed, Some(WindSpeed::MetresPerSecond));
+
+    set(&path, "temperature", "auto", &countries).expect("auto");
+    set(&path, "wind-speed", "auto", &countries).expect("auto");
+    assert_eq!((load(&path).temperature, load(&path).wind_speed), (None, None));
 
     set(&path, "holidays", "none", &countries).expect("none");
     assert_eq!(load(&path).holidays.as_deref(), Some(""));
@@ -165,7 +190,7 @@ fn the_plain_settings_take_their_values_and_refuse_others() {
         Err(SettingsError::NoCountry(..))
     ));
     assert!(matches!(
-        set(&path, "analog", "maybe", &countries),
+        set(&path, "weather", "maybe", &countries),
         Err(SettingsError::Value { .. })
     ));
     assert!(matches!(
@@ -249,4 +274,51 @@ fn the_time_format_and_date_order_are_set_and_given_back_to_the_locale() {
         set(&path, "date-order", "sideways", &countries),
         Err(SettingsError::Value { .. })
     ));
+}
+
+#[test]
+fn a_home_city_is_written_whole_and_auto_takes_it_out() {
+    let (_dir, path) = file(SEED);
+    let countries = Countries::bundled();
+    let berlin = HomeCity {
+        name: "Berlin".into(),
+        region: "New Hampshire".into(),
+        country: "United States".into(),
+        latitude: 44.46867,
+        longitude: -71.18508,
+        zone: "America/New_York".into(),
+    };
+
+    set_home_city(&path, &berlin).expect("set");
+    add_zone(&path, "Asia/Seoul").expect("a zone after the table");
+
+    let settings = load(&path);
+    assert_eq!(settings.home_city, Some(berlin));
+    assert_eq!(settings.zones, ["Asia/Tokyo", "Asia/Seoul"]);
+    assert!(fs::read_to_string(&path).expect("read").starts_with("# Extra clocks."));
+
+    set(&path, "home-city", "auto", &countries).expect("auto");
+    assert_eq!(load(&path).home_city, None);
+}
+
+#[test]
+fn eight_zones_fit_and_a_ninth_is_refused() {
+    let (_dir, path) = file("");
+    let names = [
+        "Asia/Tokyo",
+        "Asia/Seoul",
+        "Europe/London",
+        "Europe/Paris",
+        "America/New_York",
+        "America/Chicago",
+        "America/Denver",
+        "Australia/Sydney",
+    ];
+
+    for name in names {
+        add_zone(&path, name).expect("fits");
+    }
+
+    assert_eq!(load(&path).zones.len(), MAX_ZONES);
+    assert!(matches!(add_zone(&path, "Africa/Cairo"), Err(SettingsError::TooManyZones)));
 }
