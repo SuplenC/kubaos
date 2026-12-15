@@ -24,6 +24,8 @@ export interface GroupOptions {
   /** The keyboard on it: on its newest while stacked, on `current` opened. */
   readonly selected?: boolean;
   readonly current?: number;
+  /** Its newest card's text unfolded to the whole of it. */
+  readonly unfolded?: boolean;
   readonly popup?: boolean;
   /** What a dismiss on a card does: the card's index, or -1 for the whole stack. */
   readonly onDismiss?: (index: number) => void;
@@ -89,6 +91,7 @@ export function group(notes: readonly Note[], options: GroupOptions = {}): Group
       opens: k === 0 && count > 1,
       live: options.live ?? false,
       popup: options.popup ?? false,
+      unfolded: k === 0 && (options.unfolded ?? false),
       selected: (options.selected ?? false) && (open ? (options.current ?? 0) === k : k === 0),
       onExpand: () => setOpen(true),
       onDismiss: () => options.onDismiss?.(k === 0 && !open ? -1 : k),

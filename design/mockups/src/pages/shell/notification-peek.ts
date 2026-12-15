@@ -7,7 +7,7 @@ import { doesntApply, type Move, nonEmpty, page } from "../../site/page.ts";
 import type { Note } from "../../lib/notification-card.ts";
 import { group } from "../../lib/notification-group.ts";
 import { BUILD, SIGNAL, SLACK } from "../notifications.ts";
-import { cornerOnScreen, peekFooter, stackOf } from "./notification-parts.ts";
+import { cornerOnScreen, peekFooter, recedeBehind, stackOf } from "./notification-parts.ts";
 
 type Shown = "rest" | "lit" | "open";
 
@@ -16,8 +16,28 @@ const GROUPS: readonly (readonly Note[])[] = [SLACK, [BUILD], SIGNAL.map((each) 
 /** The peek under the bell: its groups, then its footer. */
 function peek(options: { groups?: readonly (readonly Note[])[]; more?: number; fan?: boolean; open?: boolean; live?: boolean } = {}): HTMLElement {
   const groups = options.groups ?? GROUPS;
-  const made = groups.map((notes, index) => group(notes, { live: options.live ?? false, fan: index === 0 && options.fan ? 1 : 0, open: index === 0 && (options.open ?? false) }));
-  return cornerOnScreen(stackOf(...made, peekFooter(options.more ?? 1)));
+  // Every other group and the footer sit back behind a group's preview, and go where it covers them.
+  let box: HTMLElement | null = null;
+  const made = groups.map((notes, index) => {
+    const element = group(notes, {
+      live: options.live ?? false,
+      fan: index === 0 && options.fan ? 1 : 0,
+      open: index === 0 && (options.open ?? false),
+      onRaise: (raised) => box && recedeBehind(box, raised ? element : null),
+    });
+    element.classList.add("k-notif-behind");
+    return element;
+  });
+  const footer = peekFooter(options.more ?? 1);
+  footer.classList.add("k-notif-behind");
+  box = stackOf(...made, footer);
+  const lifted = made[0];
+  if (options.fan && lifted) {
+    const still = box;
+    // A frame later, once the group has laid its cards out.
+    requestAnimationFrame(() => requestAnimationFrame(() => recedeBehind(still, lifted, true)));
+  }
+  return cornerOnScreen(box);
 }
 
 const ON = "the peek";
