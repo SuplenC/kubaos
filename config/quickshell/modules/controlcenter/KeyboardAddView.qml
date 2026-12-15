@@ -168,7 +168,8 @@ Item {
 
     // While there is nothing to list: why.
     K.EmptyState {
-        y: matchList.y + Math.max(0, (matchList.height - height) / 2)
+        // In the matches' place, under the search.
+        y: matchList.y
         width: view.width
         room: view.width
         visible: !matchList.visible
