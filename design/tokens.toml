@@ -2004,6 +2004,7 @@ info = { tabler = "info-circle" }
 key = { tabler = "key" }
 keyboard = { tabler = "keyboard" }
 keyboard_command_key = { tabler = "command" }
+keyboard_control_key = { tabler = "chevron-up" }
 keyboard_option_key = { tabler = "option" }
 lan = { tabler = "network" }
 language = { tabler = "world" }
