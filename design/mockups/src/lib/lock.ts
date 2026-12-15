@@ -35,7 +35,7 @@ import { field, fieldRoom } from "./field.ts";
 import { icon } from "./icon.ts";
 import { container, row } from "./layout.ts";
 import { capsuleExtents, clockPill, type ClockPillWords } from "./clock-pill.ts";
-import { probe, variant } from "./probe.ts";
+import { declare, probe, variant } from "./probe.ts";
 import { type Screen, screen } from "./sheet.ts";
 import { advance, text, type TypeStyle } from "./text.ts";
 import { length, number } from "./tokens.ts";
@@ -325,7 +325,9 @@ export function lock(options: LockOptions): Lock {
   windows.style.setProperty("--windows", String(Math.max(1, options.windows?.length ?? 1)));
   const dim = element.querySelector(".k-screen-dim")!;
 
-  const digits = text(time, "clock_rest");
+  // Boxed at `type.clock_rest` and drawn at the screen's share, the digits' box runs past a screen
+  // smaller than the 1080 tall one: it is held to itself.
+  const digits = declare(text(time, "clock_rest"), { overhangs: true });
   digits.classList.add("k-lock-digits");
   // The digits' colour is the CSS's: the picture's tint at rest, `on_surface` in the bar.
   digits.style.removeProperty("color");

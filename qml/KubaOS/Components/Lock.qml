@@ -508,6 +508,9 @@ Item {
             readonly property var probe: ({
                     role: "text",
                     over: true,
+                    // Boxed at the reference size, it runs past a screen smaller than the 1080
+                    // tall one: it is held to itself.
+                    overhangs: true,
                     content: root.time,
                     // What the words need at the size drawn; the spread between letters is the box's.
                     natural: {
