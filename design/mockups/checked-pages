@@ -15,6 +15,7 @@ card
 checkbox
 chip
 collapsible
+command-menu
 day-strip
 depth-picture
 description-list
@@ -35,11 +36,13 @@ icon-button
 icon-tile
 keycap
 list
+list-detail
 live-list
 log
 marquee
 media
 menu
+menu-actions
 menu-footer
 menu-form
 menu-views
