@@ -137,7 +137,7 @@ function autoEntries(counter) {
 
 // The history's groupings and sorts, as the command names them, and how their tabs read.
 const GROUPS = ["change", "day", "week", "month"];
-const GROUP_LABELS = ["Each change", "Day", "Week", "Month"];
+const GROUP_LABELS = ["All", "Day", "Week", "Month"];
 const SORTS = ["newest", "oldest", "highest"];
 
 function sortLabels(group) {

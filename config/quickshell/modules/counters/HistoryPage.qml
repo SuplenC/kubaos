@@ -4,7 +4,7 @@ import qs.services
 import "counters.js" as Logic
 
 // A counter's history, inside the counters' sheet: Back, its name and how many changes it has, the
-// grouping (Each change, Day, Week, Month) and the order (Newest, Oldest, Highest, or Most added
+// grouping (All, Day, Week, Month) and the order (Newest, Oldest, Highest, or Most added
 // when grouped), then its changes in a well, each with its time, what it was and the value after
 // it, or a group with how many changes it holds and how much they added. Past `mostRows` rows the
 // well scrolls. A counter never changed shows that it has no history yet. It opens with the
@@ -23,6 +23,7 @@ FocusScope {
     property int sort: 0
     // The rows the well shows before it scrolls.
     readonly property int mostRows: 8
+    readonly property bool scrolls: root.lines.length > root.mostRows
     // A row's day as the shell's short date writes it ("Wed 11 Nov"), and its time with no
     // leading zero ("9:14"), as the counters' rules write theirs.
     readonly property var formats: ({
@@ -117,14 +118,13 @@ FocusScope {
                 onActivated: root.back()
             }
 
-            K.Stack {
-                fill: true
+            K.Text {
+                // It takes what Back and the count leave.
+                readonly property bool fillWidth: true
 
-                K.Text {
-                    text: root.counter?.name ?? ""
-                    style: K.Tokens.type.body_strong
-                    maximumLines: 1
-                }
+                text: root.counter?.name ?? ""
+                style: K.Tokens.type.body_strong
+                maximumLines: 1
             }
 
             K.Text {
@@ -134,21 +134,27 @@ FocusScope {
             }
         }
 
-        K.Tabs {
-            labels: Logic.GROUP_LABELS
-            currentIndex: root.group
-            onPicked: index => {
-                root.group = index;
-                root.read();
-            }
-        }
+        // Group, then Sort.
+        K.Stack {
+            fill: true
+            gap: K.Tokens.space.s8
 
-        K.Tabs {
-            labels: Logic.sortLabels(Logic.GROUPS[root.group])
-            currentIndex: root.sort
-            onPicked: index => {
-                root.sort = index;
-                root.read();
+            K.Tabs {
+                labels: Logic.GROUP_LABELS
+                currentIndex: root.group
+                onPicked: index => {
+                    root.group = index;
+                    root.read();
+                }
+            }
+
+            K.Tabs {
+                labels: Logic.sortLabels(Logic.GROUPS[root.group])
+                currentIndex: root.sort
+                onPicked: index => {
+                    root.sort = index;
+                    root.read();
+                }
             }
         }
 
@@ -159,56 +165,82 @@ FocusScope {
             body: "Every +1, −1, set and reset shows here, with its time."
         }
 
-        K.ScrollingList {
-            visible: root.rows.length > 0
-            implicitHeight: Math.min(root.lines.length, root.mostRows) * (K.Tokens.size.row + K.Tokens.space.s4) - K.Tokens.space.s4 + inset * 2
+        // Up to `mostRows` rows lie in a well; past that they scroll in it. The one view moves
+        // between the two as the grouping changes.
+        K.List {
+            visible: root.rows.length > 0 && !root.scrolls
             focused: list.activeFocus
 
-            K.ListRows {
-                id: list
+            // The rows' room: a layout lays out no view of its own, so the view fills this.
+            Item {
+                id: plainRoom
 
-                width: parent.width
-                height: parent.height
-                topMargin: K.Tokens.space.s12
-                bottomMargin: K.Tokens.space.s12
-                highlightShown: list.activeFocus
-                model: root.lines
+                readonly property bool fillWidth: true
 
-                delegate: K.ListRow {
-                    id: line
+                implicitHeight: Math.max(0, root.lines.length * (K.Tokens.size.row + list.spacing) - list.spacing)
 
-                    required property var modelData
-                    required property int index
+                K.ListRows {
+                    id: list
 
-                    width: ListView.view.width
-                    title: line.modelData.title
-                    selected: ListView.isCurrentItem && ListView.view.highlightShown
-                    onActivated: ListView.view.currentIndex = line.index
+                    parent: root.scrolls ? scrolling.content : plainRoom
+                    anchors.fill: parent
+                    topMargin: root.scrolls ? scrolling.inset : 0
+                    bottomMargin: root.scrolls ? scrolling.inset : 0
+                    highlightShown: list.activeFocus
+                    model: root.lines
 
-                    K.Text {
-                        text: line.modelData.what
-                        style: K.Tokens.type.body
-                        color: line.muted
-                    }
+                    delegate: K.ListRow {
+                        id: line
 
-                    K.Row {
-                        align: "centre"
+                        required property var modelData
+                        required property int index
+
+                        width: ListView.view.width
+                        title: line.modelData.title
+                        selected: ListView.isCurrentItem && ListView.view.highlightShown
+                        onActivated: ListView.view.currentIndex = line.index
 
                         K.Text {
-                            visible: line.modelData.sign !== ""
-                            text: line.modelData.sign
-                            style: K.Tokens.type.mono_large
-                            color: line.main
+                            text: line.modelData.what
+                            style: K.Tokens.type.body
+                            color: line.muted
                         }
 
+                        // A change's value after it, alone; a group's sum after its sign.
                         K.RollingNumber {
+                            visible: line.modelData.sign === ""
                             value: line.modelData.value
                             widest: line.modelData.widest
                             color: line.main
                         }
+
+                        K.Row {
+                            visible: line.modelData.sign !== ""
+                            align: "centre"
+
+                            K.Text {
+                                text: line.modelData.sign
+                                style: K.Tokens.type.mono_large
+                                color: line.main
+                            }
+
+                            K.RollingNumber {
+                                value: line.modelData.value
+                                widest: line.modelData.widest
+                                color: line.main
+                            }
+                        }
                     }
                 }
             }
+        }
+
+        K.ScrollingList {
+            id: scrolling
+
+            visible: root.rows.length > 0 && root.scrolls
+            focused: list.activeFocus
+            implicitHeight: root.mostRows * (K.Tokens.size.row + K.Tokens.space.s4) - K.Tokens.space.s4 + inset * 2
         }
     }
 }
