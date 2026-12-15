@@ -140,7 +140,9 @@ K.Stack {
                 bars.itemAt(index)?.relayout();
         }
 
-        implicitHeight: root.counted && root.list.length === 0 && root.details === null ? table.height + none.height : Math.max(table.height, table.headHeight + bars.shown * K.Tokens.size.row_compact)
+        // As tall as the rows' room whatever the list holds, so the body holds still as the
+        // processes are counted and as the list grows or shrinks.
+        implicitHeight: root.counted && root.list.length === 0 && root.details === null ? table.height + none.height : Math.max(table.height, table.headHeight + root.slots * K.Tokens.size.row_compact)
 
         K.Table {
             id: table
@@ -162,9 +164,6 @@ K.Stack {
         // its number will be, on the row's line, as a `TableRow` lays its cells out.
         Repeater {
             id: bars
-
-            // How many placeholders take room: none once the processes are counted.
-            readonly property int shown: root.counted ? 0 : root.slots
 
             // All made once and those past the room hidden, so a room that changes as the panel
             // lays out makes and drops none.

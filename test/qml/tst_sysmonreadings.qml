@@ -88,11 +88,12 @@ TestCase {
     }
 
     // Where each row of the body's stacks is and how tall, depth first: what must not move. Rows
-    // only: what is in a row may change width, and a placeholder gives way to its text over it.
+    // only: what is in a row may change width, and a placeholder gives way to its text over it, as
+    // the processes' placeholders give way to the table's rows over them.
     function rows() {
         const out = [];
         const walk = it => {
-            if (!it.visible)
+            if (!it.visible || it.detailsAt !== undefined)
                 return;
             if (it.parent?.centred !== undefined && it.parent.columns === undefined) {
                 const at = it.mapToItem(body, 0, 0);
