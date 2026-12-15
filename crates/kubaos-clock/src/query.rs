@@ -342,7 +342,7 @@ fn range(w: &[&str], ctx: &Ctx) -> Option<Answer> {
 }
 
 /// The weekdays from `start` to `end`, both counted, that aren't holidays.
-fn working_days(start: Date, end: Date, holidays: &Holidays) -> i64 {
+pub(crate) fn working_days(start: Date, end: Date, holidays: &Holidays) -> i64 {
     let off: Vec<Date> = (start.year()..=end.year())
         .flat_map(|year| holidays.in_year(year))
         .map(|holiday| holiday.date)

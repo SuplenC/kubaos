@@ -107,6 +107,25 @@ fn a_days_details_say_how_far_it_is_and_the_zones_time_that_day() {
 }
 
 #[test]
+fn a_days_details_place_it_in_its_week_year_and_month() {
+    let today = day(date(2026, 10, 27), &now(), &pl(), &[]);
+    let last = day(date(2026, 10, 31), &now(), &pl(), &[]);
+
+    assert_eq!((today.week, today.day_of_year, today.days_in_year), (44, 300, 365));
+    // Wednesday 28 to Friday 30 October; Poland has no holiday among them.
+    assert_eq!(today.working_days_left, 3);
+    assert_eq!(last.working_days_left, 0);
+}
+
+#[test]
+fn a_holiday_is_no_working_day_left() {
+    let before = day(date(2026, 11, 9), &now(), &pl(), &[]);
+
+    // 10 to 30 November's weekdays, Independence Day on Wednesday the 11th left out.
+    assert_eq!(before.working_days_left, 14);
+}
+
+#[test]
 fn a_zone_on_another_day_is_marked() {
     let la = Zones::new().get("la").expect("Los Angeles");
     let late: Zoned = "2026-10-24T05:00:00[Europe/Warsaw]".parse().expect("zoned");

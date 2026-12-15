@@ -163,6 +163,13 @@ pub struct DayDetails {
     /// `in 62 days, a Friday · week 52 · day 359`.
     pub detail: String,
     pub holiday: Option<String>,
+    /// Its ISO week.
+    pub week: i8,
+    /// Its place in its year, from 1, and how many days its year has.
+    pub day_of_year: i16,
+    pub days_in_year: i16,
+    /// The weekdays after it to its month's end that aren't holidays.
+    pub working_days_left: i64,
     /// The extra clocks on that day, at the local time of day it is now.
     pub zones: Vec<ZoneTime>,
 }
@@ -206,10 +213,19 @@ pub fn day(date: Date, now: &Zoned, holidays: &Holidays, zones: &[Zone]) -> DayD
                 .collect()
         })
         .unwrap_or_default();
+    let working_days_left = date
+        .tomorrow()
+        .ok()
+        .filter(|next| next.month() == date.month())
+        .map_or(0, |next| query::working_days(next, date.last_of_month(), holidays));
     DayDetails {
         title: words::long_date(date),
         detail,
         holiday: holidays.on(date),
+        week: date.iso_week_date().week(),
+        day_of_year: date.day_of_year(),
+        days_in_year: date.days_in_year(),
+        working_days_left,
         zones: zone_times,
     }
 }
