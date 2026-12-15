@@ -21,7 +21,7 @@ K.Section {
             }))]
 
     title: "Notification surfaces"
-    description: "The notifications panel: New and Earlier with the keyboard on a group, all read, silenced, a card unfolded, a group previewed and opened, the keys' card, nothing, one, many and a card's menu. The bell's peek: three apps and more, nothing past it, a group previewed, a group opened. The popup stack: one, four apps, several from one app, one under the pointer, with the keyboard and opened, a critical one among them, and five apps."
+    description: "The notifications panel: New and Earlier with the keyboard on a group, all read, silenced, a card unfolded, a group previewed and opened, the keys' card, nothing, one, many and a card's menu. The bell's peek: three apps and more, nothing past it, a group previewed, a group opened, opened past its room and scrolled to its end. The popup stack: one, four apps, several from one app, one under the pointer, with the keyboard and opened, a critical one among them, and five apps."
 
     K.Flow {
         gap: K.Tokens.space.s24
@@ -141,6 +141,17 @@ K.Section {
             opened: true
         }
 
+        Peek {
+            opened: true
+            implicitHeight: K.Tokens.size.app_min_height
+        }
+
+        Peek {
+            opened: true
+            down: 1
+            implicitHeight: K.Tokens.size.app_min_height
+        }
+
         Popups {
             notes: [Notes.build]
             times: [0.6]
@@ -195,6 +206,8 @@ K.Section {
         property bool fanned: false
         // The first group opened in place.
         property bool opened: false
+        // How far down its groups are scrolled, a share of the way.
+        property real down: 0
         readonly property Item lifted: peek.fanned && peekGroups.count > 0 ? peekGroups.itemAt(0) : null
 
         // How much of a row from `top` down `height` shows behind the preview.
@@ -216,60 +229,77 @@ K.Section {
             id: peekBody
 
             implicitWidth: K.Tokens.size.panel
-            implicitHeight: peekStack.implicitHeight + K.Tokens.space.s16 * 2
+            implicitHeight: peekScroll.y + peekScroll.height + K.Tokens.space.s8 + peekFooter.height + K.Tokens.space.s16
 
-            Column {
-                id: peekStack
+            // Its groups, which scroll where an opened one leaves them taller than the room.
+            K.Scroll {
+                id: peekScroll
 
                 x: K.Tokens.space.s16
                 y: K.Tokens.space.s16
                 width: peekBody.implicitWidth - K.Tokens.space.s16 * 2
-                spacing: K.Tokens.space.s8
+                height: Math.min(peekScroll.natural, Math.max(0, peek.tallest - K.Tokens.space.s16 * 2 - K.Tokens.space.s8 - peekFooter.height))
+                roomAbove: K.Tokens.space.s16
+                startsCard: true
+                roomBelow: K.Tokens.space.s8
+                endsCard: true
+                fitsUncut: true
+                thumbOut: K.Tokens.space.s16
+                contentY: K.Look.snap(peek.down * peekScroll.travel, peek.dpr)
 
-                Repeater {
-                    id: peekGroups
+                Column {
+                    id: peekStack
 
-                    model: peek.groups
+                    width: peekScroll.width
+                    spacing: K.Tokens.space.s8
 
-                    delegate: NoteGroup {
-                        id: peekGroup
+                    Repeater {
+                        id: peekGroups
 
-                        required property var modelData
-                        required property int index
+                        model: peek.groups
 
-                        implicitWidth: peekStack.width
-                        z: armed ? 1 : 0
-                        items: modelData
-                        armed: peek.fanned && index === 0
-                        open: peek.opened && index === 0
-                        opacity: index > 0 ? peek.behind(peekGroup.y, peekGroup.height) : 1
+                        delegate: NoteGroup {
+                            id: peekGroup
+
+                            required property var modelData
+                            required property int index
+
+                            implicitWidth: peekStack.width
+                            z: armed ? 1 : 0
+                            items: modelData
+                            armed: peek.fanned && index === 0
+                            open: peek.opened && index === 0
+                            opacity: index > 0 ? peek.behind(peekGroup.y, peekGroup.height) : 1
+                        }
                     }
                 }
+            }
 
-                // +N more at its start, Mark all read and Clear at its end.
-                Item {
-                    id: peekFooter
+            // +N more at its start, Mark all read and Clear at its end.
+            Item {
+                id: peekFooter
 
-                    width: peekStack.width
-                    height: clear.height
-                    opacity: peek.behind(peekFooter.y, peekFooter.height)
+                x: peekScroll.x
+                y: peekScroll.y + peekScroll.height + K.Tokens.space.s8
+                width: peekScroll.width
+                height: clear.height
+                opacity: peek.behind(peekFooter.y - peekScroll.y + peekScroll.contentY, peekFooter.height)
 
-                    Quiet {
-                        visible: peek.more > 0
-                        text: `+${peek.more} more`
-                    }
+                Quiet {
+                    visible: peek.more > 0
+                    text: `+${peek.more} more`
+                }
 
-                    Quiet {
-                        x: clear.x - K.Tokens.space.s4 - width
-                        text: "Mark all read"
-                    }
+                Quiet {
+                    x: clear.x - K.Tokens.space.s4 - width
+                    text: "Mark all read"
+                }
 
-                    Quiet {
-                        id: clear
+                Quiet {
+                    id: clear
 
-                        x: parent.width - width
-                        text: "Clear"
-                    }
+                    x: parent.width - width
+                    text: "Clear"
                 }
             }
         }
