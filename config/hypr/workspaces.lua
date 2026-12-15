@@ -970,11 +970,11 @@ function M.carry(id, block, index, monitor_name)
   end)
 end
 
--- Move workspace `id`, the focused screen's shown one unless given, after the
--- last of the group of `block`: the bar menu's and the Command menu's "Move to
--- group".
-function M.move_to_group(block, id)
-  return on_monitor(nil, function(monitor)
+-- Move workspace `id`, a screen's shown one unless given, after the last of
+-- the group of `block`, the focused screen unless named: the bar menu's and the
+-- Command menu's "Move to group".
+function M.move_to_group(block, id, monitor_name)
+  return on_monitor(monitor_name, function(monitor)
     local from = workspace_or_shown(id, monitor)
     local moves = from and blocks_lib.carry(drawn_groups(monitor, block), from, block, math.huge)
     if moves then

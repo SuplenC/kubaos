@@ -9,11 +9,15 @@ QtObject {
     // Whether a window covers the whole screen.
     property bool fullscreen: false
     readonly property var screenLines: []
-    readonly property var blocks: [0]
+    readonly property var blocks: ({
+            "HEADLESS-1": 0
+        })
     readonly property var names: ({
             "1": "Desk"
         })
     property var staleIds: ({})
+    // The bar's workspace actions asked for, as the service dispatches them, the last one last.
+    property var asked: []
     // As the service works it out (`occupied.js`): each window's own workspace, pinned windows
     // left out.
     readonly property string occupiedIds: {
@@ -68,5 +72,38 @@ QtObject {
 
     function isStale(id: int): bool {
         return false;
+    }
+
+    function workspaces(call: string): void {
+        asked = [...asked, `dot.workspaces.${call}`];
+    }
+
+    function carry(monitor: var, id: int, block: int, index: int): void {
+        workspaces(`carry(${id}, ${block}, ${index}, "${monitor.name}")`);
+    }
+
+    function moveToGroup(monitor: var, id: int, block: int): void {
+        workspaces(`move_to_group(${block}, ${id}, "${monitor.name}")`);
+    }
+
+    function closeWindows(id: int): void {
+        workspaces(`close_windows(${id})`);
+    }
+
+    function deleteWorkspace(monitor: var, id: int): void {
+        workspaces(`delete_workspace(${id}, "${monitor.name}")`);
+    }
+
+    function deleteGroup(monitor: var, block: int): void {
+        workspaces(`delete_group(${block}, "${monitor.name}")`);
+    }
+
+    function moveGroupTo(block: int, target: string): void {
+        workspaces(`move_group_to_monitor(${block}, "${target}")`);
+    }
+
+    // The stand-in's screen is the laptop's panel; the named group is desk position 1's.
+    function positionOf(block: int): string {
+        return ["panel", "1"][block] ?? "";
     }
 }
