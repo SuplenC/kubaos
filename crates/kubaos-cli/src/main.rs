@@ -26,6 +26,7 @@
 //! - Project pins (`pin`, `unpin`, `pins`): `pin.rs`.
 //! - Switch jobs (`switch`, `job`): `job.rs`.
 //! - Updates (`update`, `upgrade`, `rollback`, `channel`): `update.rs`.
+//! - The workspace groups' names (`workspaces`): `workspaces.rs`.
 //! - The work itself: the `kubaos-core` crate.
 
 use std::fmt::Display;
@@ -55,6 +56,7 @@ mod setup;
 mod suite;
 mod swap;
 mod update;
+mod workspaces;
 
 #[derive(Parser)]
 #[command(name = "kubaos", version, about = "Installs and changes a KubaOS machine")]
@@ -165,6 +167,11 @@ enum Cmd {
     },
     /// The swap: how much is used, which files hold it and how far it can still grow.
     Swap,
+    /// The workspace groups: name one.
+    Workspaces {
+        #[command(subcommand)]
+        cmd: workspaces::WorkspacesCmd,
+    },
 }
 
 /// How a command prints its events: JSON lines for a front end to parse, or text for a human.
@@ -209,5 +216,6 @@ fn main() -> ExitCode {
         Cmd::Power { args } => power::main(&args),
         Cmd::Proxy { args } => proxy::main(&args),
         Cmd::Swap => swap::main(),
+        Cmd::Workspaces { cmd } => workspaces::main(cmd),
     }
 }

@@ -710,7 +710,7 @@ fn watch_drives(file: PathBuf, events: Sender<Event<Own>>) -> Option<Watcher> {
 fn read_desk(extension: &mut Extension<SystemBus, Programs>, events: Sender<Event<Own>>) -> Option<Watcher> {
     let files = DeskFiles {
         screens: desk::file()?,
-        groups: desk::groups::path(),
+        groups: kubaos_core::workspace_groups::path(),
     };
     extension.set_desk(files.read());
     watch_desk(files, events)
