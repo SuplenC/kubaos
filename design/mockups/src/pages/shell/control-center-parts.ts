@@ -184,9 +184,19 @@ export interface Sliders {
 export const POWER_STOPS = ["Super Saver", "Power Saver", "Balanced", "Performance", "Max Performance"] as const;
 export const POWER_ICONS = ["bedtime", "eco", "balance", "bolt", "rocket_launch"] as const;
 
-function volumeIcon(volume: number): string {
+/** The volume's symbol at a level from 0 to 1, as `Audio.qml` picks it. */
+export function volumeIcon(volume: number): string {
   return volume <= 0 ? "volume_off" : volume < 0.34 ? "volume_mute" : volume < 0.67 ? "volume_down" : "volume_up";
 }
+
+/** The brightness's symbol at a level from 0 to 1, as `Brightness.qml` picks it. */
+export function brightnessIcon(brightness: number): string {
+  return brightness < 0.34 ? "brightness_low" : brightness < 0.67 ? "brightness_medium" : "brightness_high";
+}
+
+// The slider's even thirds step its symbol at 1/3 and 2/3, where `brightnessIcon` steps at 0.34
+// and 0.67: the same symbol at every whole percent, which is all `brightnessctl` sets.
+const BRIGHTNESS_LEVELS = ["brightness_low", "brightness_medium", "brightness_high"] as const;
 
 /** Volume, brightness and the power stops, compact, `space.s8` apart. */
 export function sliders(options: Sliders = {}): HTMLElement {
@@ -195,10 +205,15 @@ export function sliders(options: Sliders = {}): HTMLElement {
   const pinned = options.pinned ? { pinned: options.pinned } : {};
   const parts = [
     slider({ icon: volumeIcon(volume), size: "Compact", value: volume, toggle: { icon: "volume_off", words: "Muted", label: "Mute", toggledLabel: "Unmute", on: options.muted ?? false }, ...pinned }),
-    ...(options.brightness === false ? [] : [slider({ icon: "brightness_medium", size: "Compact", value: options.brightness ?? 0.7 })]),
+    ...(options.brightness === false ? [] : [brightness(options.brightness ?? 0.7)]),
     slider({ icon: POWER_ICONS[power]!, icons: POWER_ICONS, size: "Compact", stops: POWER_STOPS.length, index: power, names: POWER_STOPS }),
   ];
   return stack("s8", "start", ...parts.map(filling));
+}
+
+/** The brightness's compact slider, its symbol stepping with the level as the shell's does. */
+function brightness(value: number): HTMLElement {
+  return slider({ icon: brightnessIcon(value), levels: BRIGHTNESS_LEVELS, size: "Compact", value });
 }
 
 // The radio wells.

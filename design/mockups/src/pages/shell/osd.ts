@@ -7,6 +7,7 @@ import { fill, filling, inset, row } from "../../lib/layout.ts";
 import { progressBar, setProgress } from "../../lib/progress.ts";
 import { advance, text } from "../../lib/text.ts";
 import { doesntApply, type Move, nonEmpty, page } from "../../site/page.ts";
+import { brightnessIcon, volumeIcon } from "./control-center-parts.ts";
 import { hung, live as liven } from "./screen-parts.ts";
 
 export type Kind = "volume" | "brightness";
@@ -21,8 +22,7 @@ export interface Level {
 /** The symbol for a level, as the services pick it. */
 function symbolOf(level: Level): string {
   const value = level.muted ? 0 : level.value;
-  if (level.kind === "brightness") return value < 0.34 ? "brightness_low" : value < 0.67 ? "brightness_medium" : "brightness_high";
-  return level.muted || value <= 0 ? "volume_off" : value < 0.34 ? "volume_mute" : value < 0.67 ? "volume_down" : "volume_up";
+  return level.kind === "brightness" ? brightnessIcon(value) : volumeIcon(value);
 }
 
 /**

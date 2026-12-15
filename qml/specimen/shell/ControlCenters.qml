@@ -1005,7 +1005,7 @@ K.Section {
 
     component Brightness: K.Slider {
         size: "Compact"
-        icon: "brightness_medium"
+        icon: value < 0.34 ? "brightness_low" : value < 0.67 ? "brightness_medium" : "brightness_high"
         value: 0.7
     }
 
