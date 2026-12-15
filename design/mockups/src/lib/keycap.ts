@@ -15,21 +15,43 @@
 
 import { milliseconds } from "../site/recipe.ts";
 import { settings } from "../site/settings.ts";
+import { icon } from "./icon.ts";
 import { row } from "./layout.ts";
 import { FIXED_HEIGHT, probe } from "./probe.ts";
 import { advance, centreFor, text, type TypeStyle, wrapped } from "./text.ts";
 import { cubic } from "./tokens.ts";
 
-/** `key`, as it is written on the keyboard (`Esc`, `K`, `↵`), on a keycap. */
+/**
+ * The keys whose signs the keycap's font has no glyph for, drawn as a symbol instead, so no key falls
+ * back to a font KubaOS doesn't ship.
+ */
+const DRAWN: Readonly<Record<string, string>> = {
+  "⌃": "keyboard_control_key",
+  "⌥": "keyboard_option_key",
+  "⌘": "keyboard_command_key",
+};
+
+/**
+ * `key`, as it is written on the keyboard (`Esc`, `K`, `↵`), on a keycap. A key whose sign the font
+ * lacks (`⌃`, `⌥`, `⌘`) is its symbol at the `keycap` type's icon size, centred on a square key.
+ */
 export function keycap(key: string): HTMLElement {
   const cap = document.createElement("span");
   cap.className = "k-keycap";
-  cap.style.setProperty("--natural", String(advance("keycap", key)));
-  const words = text(key, "keycap");
-  words.style.color = "var(--key-ink)";
-  const label = row(0, "start", words);
-  label.classList.add("k-keycap-label");
-  cap.append(label);
+  const symbol = DRAWN[key];
+  if (symbol) {
+    cap.dataset.symbol = "";
+    const drawn = icon(symbol, "var(--type-keycap-icon)", "var(--key-ink)");
+    drawn.classList.add("k-keycap-symbol");
+    cap.append(drawn);
+  } else {
+    cap.style.setProperty("--natural", String(advance("keycap", key)));
+    const words = text(key, "keycap");
+    words.style.color = "var(--key-ink)";
+    const label = row(0, "start", words);
+    label.classList.add("k-keycap-label");
+    cap.append(label);
+  }
   return probe(cap, { role: "component", name: "Keycap", variant: "", fixed: FIXED_HEIGHT });
 }
 

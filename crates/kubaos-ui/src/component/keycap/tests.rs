@@ -72,6 +72,30 @@ fn a_one_letter_keycap_is_square() {
 }
 
 #[test]
+fn only_the_signs_the_font_lacks_are_drawn_as_symbols() {
+    assert_eq!(super::drawn("⌃"), Some(crate::icon::Icon::KeyboardControlKey));
+    assert_eq!(super::drawn("⌥"), Some(crate::icon::Icon::KeyboardOptionKey));
+    assert_eq!(super::drawn("⌘"), Some(crate::icon::Icon::KeyboardCommandKey));
+    for written in ["⇧", "↵", "⌫", "⌦", "⇥", "↑", "↓", "←", "→", "K", "Ctrl"] {
+        assert_eq!(super::drawn(written), None, "{written}");
+    }
+}
+
+#[test]
+fn a_key_drawn_as_its_symbol_is_square_at_every_scale() {
+    for scale in Scale::SUPPORTED {
+        let look = Look::new(Mode::Dark, scale);
+
+        let cap = bounds(keycap(&look, "⌃"));
+
+        assert!(
+            (cap.width - 20.0).abs() < 1e-4 && (cap.height - 20.0).abs() < 1e-4,
+            "{scale:?}: {cap:?}"
+        );
+    }
+}
+
+#[test]
 fn a_longer_key_grows_the_keycap() {
     let look = Look::new(Mode::Dark, Scale::X1);
 

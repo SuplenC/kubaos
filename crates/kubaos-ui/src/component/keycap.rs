@@ -39,6 +39,8 @@ use iced::advanced::widget::Tree;
 use iced::widget::text::IntoFragment;
 
 use crate::fade;
+use crate::icon::Icon;
+use crate::icon::icon;
 use crate::layout::Gap;
 use crate::layout::Inset;
 use crate::layout::row;
@@ -58,6 +60,9 @@ use crate::tokens::Type;
 /// heavier bottom, the small radius, 4 either side of the key and never narrower than tall, so a
 /// one-letter key is square. It sits inline with body and caption text without making the line
 /// taller.
+///
+/// A key whose sign the font has no glyph for (`⌃`, `⌥`, `⌘`) is its symbol at the `keycap` type's
+/// icon size, centred on a square key, so no key falls back to a font KubaOS doesn't ship.
 pub fn keycap<'a, M: 'a>(look: &Look, key: impl IntoFragment<'a>) -> Element<'a, M> {
     toned_keycap(look, key, KeycapTone::Rest)
 }
@@ -83,17 +88,32 @@ pub(crate) fn toned_keycap<'a, M: 'a>(look: &Look, key: impl IntoFragment<'a>, t
         KeycapTone::Dimmed => Opacity::DisabledContent.value(),
         KeycapTone::Rest | KeycapTone::Lit => 1.0,
     };
-    let label = row(look, Gap::NONE)
-        .padding(Inset::x(Space::S4))
-        .push(text(key, Type::Keycap, ink));
+    let key = key.into_fragment();
+    let label: Element<'a, M> = match drawn(&key) {
+        Some(symbol) => icon(look, symbol, Type::Keycap.icon(), ink),
+        None => row(look, Gap::NONE)
+            .padding(Inset::x(Space::S4))
+            .push(text(key, Type::Keycap, ink))
+            .into(),
+    };
     let face = Element::new(Face {
-        content: label.into(),
+        content: label,
         scale: look.scale,
         fill: c.surface_container_highest,
         edge,
         opacity,
     });
     probe::component("Keycap", ["", "", ""], Fixed::HEIGHT, face)
+}
+
+/// The symbol drawn for `key`, a sign the keycap's font has no glyph for.
+fn drawn(key: &str) -> Option<Icon> {
+    match key {
+        "⌃" => Some(Icon::KeyboardControlKey),
+        "⌥" => Some(Icon::KeyboardOptionKey),
+        "⌘" => Some(Icon::KeyboardCommandKey),
+        _ => None,
+    }
 }
 
 /// The symbols that are a key each even when written together: the modifiers' and the arrows'
@@ -155,8 +175,8 @@ pub fn key_hints_in<'a, M: 'a>(look: &Look, hints: &[(&'a str, &'a str)], color:
     probe::component("KeyHints", ["", "", ""], Fixed::NONE, room::fitting(look, hints))
 }
 
-/// A keycap's face around its label: at least as wide as tall, the label centred across it on a
-/// whole device pixel, drawn over the edge and the fill.
+/// A keycap's face around its label: at least as wide as tall, the label centred across it and down
+/// it on whole device pixels, drawn over the edge and the fill.
 struct Face<'a, M> {
     content: Element<'a, M>,
     scale: Scale,
@@ -190,7 +210,8 @@ impl<M> Widget<M, Theme, Renderer> for Face<'_, M> {
         let inner = node.size();
         let width = self.scale.snap_up(inner.width).max(side);
         let x = self.scale.snap((width - inner.width) / 2.0);
-        layout::Node::with_children(IcedSize::new(width, side), vec![node.move_to(Point::new(x, 0.0))])
+        let y = self.scale.snap((side - inner.height) / 2.0);
+        layout::Node::with_children(IcedSize::new(width, side), vec![node.move_to(Point::new(x, y))])
     }
 
     fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {

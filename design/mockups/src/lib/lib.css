@@ -1605,6 +1605,18 @@
   margin-left: round(nearest, calc((max(var(--size-keycap), var(--inner)) - var(--inner)) / 2), 1px);
 }
 
+/* A key drawn as its symbol: the `keycap` type's icon centred on a square key, on whole device
+   pixels. */
+.k-keycap[data-symbol] {
+  width: var(--size-keycap);
+}
+
+.k-keycap-symbol {
+  position: absolute;
+  left: round(nearest, calc((var(--size-keycap) - var(--type-keycap-icon)) / 2), 1px);
+  top: round(nearest, calc((var(--size-keycap) - var(--type-keycap-icon)) / 2), 1px);
+}
+
 /* A KeyPrompt's key (`keyPrompt` in `lib/keycap.ts`): the keys to press now, each a large key in
    the primary's tube, glowing at night as a lit control does and not by day. Pressed (`--press`,
    0 to 1), its fill lifts to the highest container and its glow swells to `focus.pressed_glow`
