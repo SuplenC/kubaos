@@ -308,6 +308,10 @@ impl Server {
             "title": details.title,
             "detail": details.detail,
             "holiday": details.holiday,
+            "week": details.week,
+            "dayOfYear": details.day_of_year,
+            "daysInYear": details.days_in_year,
+            "workingDaysLeft": details.working_days_left,
             "zones": zones,
         } })
     }
