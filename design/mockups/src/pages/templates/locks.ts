@@ -64,7 +64,7 @@ export const FINGER_ERROR: Words = { short: "Finger not recognised", long: "Fing
 export const DATES: Words = { short: "Monday, 2 November", long: "Wednesday, 30 September" };
 
 /** The time, at its narrowest and its widest. */
-export const TIMES: Words = { short: "1:11", long: "23:58" };
+export const TIMES: Words = { short: "1:11", long: "23:58", translated: "23:58" };
 
 const KANJI: Record<string, string> = { Sunday: "日", Monday: "月", Tuesday: "火", Wednesday: "水", Thursday: "木", Friday: "金", Saturday: "土" };
 

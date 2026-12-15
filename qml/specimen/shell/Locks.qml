@@ -193,10 +193,6 @@ K.Section {
         }
 
         Screen {
-            time: Samples.translated("23:58")
-        }
-
-        Screen {
             date: Samples.translated("Wednesday, 30 September")
         }
 

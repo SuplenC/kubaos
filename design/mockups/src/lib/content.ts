@@ -7,6 +7,8 @@ import { settings } from "../site/settings.ts";
 export interface Words {
   readonly short: string;
   readonly long: string;
+  /** How it reads translated, where that isn't the English run on: a time reads the same. */
+  readonly translated?: string;
 }
 
 /** The same words at every length: a name, or what a sample shows on purpose. */
@@ -36,6 +38,11 @@ export function translated(english: string): string {
   return out;
 }
 
+/** `words` translated: as they say they read, else the longest run on. */
+export function translation(words: Words): string {
+  return words.translated ?? translated(words.long);
+}
+
 /** `words` at the length the toolbar asks for. */
 export function shown(words: Words): string {
   switch (settings().text) {
@@ -44,6 +51,6 @@ export function shown(words: Words): string {
     case "long":
       return words.long;
     case "translated":
-      return translated(words.long);
+      return translation(words);
   }
 }
