@@ -116,7 +116,9 @@ sysmon-swap-leave        sysmon         FrameShot   1000,0,600,1000   twins leav
 sysmon-swap-arrive       sysmon         FrameShot   1000,0,600,1000   twins arriving
 wallpaper                wallpaper      FrameShot   200,440,1200,560  wallpaper
 wallpaper-settings       wallpaper      FrameShot   200,440,1200,560  wallpaper settings
-powermenu                powermenu      FrameShot   560,640,480,360   powermenu
+powermenu                powermenu      FrameShot   400,640,800,360   powermenu
+powermenu-tip            powermenu      FrameShot   400,640,800,360   powermenu tip
+powermenu-held           powermenu      FrameShot   400,640,800,360   powermenu held
 osd                      osd            FrameShot   560,760,480,240   osd volume
 osd-brightness           osd            FrameShot   560,760,480,240   osd brightness
 notifications            notifications  FrameShot   1080,0,520,680    notifications

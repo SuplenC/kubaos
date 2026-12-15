@@ -45,6 +45,8 @@ import qs.modules.frame
 //           tooltip showing), bare (no GPU, battery or fan), scrolled (scrolled down to the processes, as a short screen shows them),
 //           process (a process's details, scrolled down to them), kill (its Kill asking first)
 //   wallpaper: settings
+//   powermenu: tip (the keyboard moved onto Shut down, its tooltip showing), held (Shut down held
+//              half way)
 //   osd: volume, brightness
 //   notifications: "" (two popups, folded, one with actions and one without), unfolded (the
 //                  one without actions unfolded), held (the stack held as the pointer on it holds
@@ -218,6 +220,8 @@ QtObject {
             driver.controlCenter(root);
         if (driver.panel === "sysmon" && ["scrolled", "process", "kill", "quotas"].includes(driver.state))
             sysmonPose.start();
+        if (driver.panel === "powermenu" && driver.state !== "")
+            powerPose.start();
         if (driver.panel === "counters" && driver.state !== "") {
             countersPose.start();
             countersCaret.start();
@@ -599,6 +603,27 @@ QtObject {
     property Timer fanPose: Timer {
         interval: 700
         onTriggered: driver.fanFirstGroup(driver.find(driver.window.contentItem, it => it.cards !== undefined && it.overhang !== undefined && it.has !== undefined))
+    }
+
+    // The power menu's keyboard moved onto Shut down, its tooltip showing, or the tile held half
+    // way: pinned pressed and half filled, as no hold runs on to act.
+    property Timer powerPose: Timer {
+        interval: 700
+        onTriggered: {
+            const menu = driver.find(driver.window.contentItem, it => it.keyHeld !== undefined && it.actions !== undefined);
+            if (!menu) {
+                console.warn("shot: no power menu found");
+                return;
+            }
+            menu.current = 4;
+            menu.keyed = driver.state === "tip";
+            if (driver.state !== "held")
+                return;
+            const tile = driver.find(menu, it => it.committed !== undefined && it.name === "Shut down");
+            tile.preview = "pressed";
+            tile.hold = 0.5;
+            menu.holding = 4;
+        }
     }
 
     // A day picked once the card shows: the third of home's week, or 1 November in the month.
