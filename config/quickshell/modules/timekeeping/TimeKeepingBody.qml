@@ -163,15 +163,12 @@ Item {
 
         // Past seven, seven rows' room, where they scroll.
         K.ScrollingList {
+            id: manyRoom
+
             visible: root.many
             flush: true
             implicitHeight: Keeping.MOST_ROWS * (K.Tokens.size.row_two_line + rowsView.spacing) - rowsView.spacing + K.Tokens.space.s12 * 2
             focused: rowsView.activeFocus && root.keyed
-
-            // Where the view goes, which must be the well's own child.
-            Item {
-                id: manyRoom
-            }
         }
 
         K.EmptyState {
@@ -185,7 +182,7 @@ Item {
     K.ListRows {
         id: rowsView
 
-        parent: root.many ? manyRoom.parent : fewRoom
+        parent: root.many ? manyRoom.content : fewRoom
         anchors.fill: parent
         highlightShown: rowsView.activeFocus && root.keyed
         model: ListModel {
