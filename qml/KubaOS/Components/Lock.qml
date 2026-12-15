@@ -283,6 +283,8 @@ Item {
     // The kicker scales with the clock as it is drawn now, never under `size.lock_date_least`.
     readonly property real kickerK: Math.max(root.k, K.Tokens.size.lock_date_least / root.kickerSize)
     readonly property real kickerNow: root.kickerSize * root.kickerK
+    // Its baseline's depth in its line, on whole device pixels as the mockup's text puts it.
+    readonly property real kickerFoot: Math.round(root.kickerBase * root.kickerNow * root.dpr) / root.dpr
     // Its line, on whole device pixels; its baseline stands where the rule puts it, whatever the line.
     readonly property real kickerLine: Math.round(K.Tokens.type.clock_date.line * root.kickerNow / K.Tokens.type.clock_date.size * root.dpr) / root.dpr
     // design-allow(size): a rounding slack, far under a device pixel, for a whole pixel that comes out a hair short.
@@ -618,7 +620,7 @@ Item {
 
             Haloed {
                 Words {
-                    foot: root.kickerBase * root.kickerNow
+                    foot: root.kickerFoot
                     size: root.kickerNow
                     style: K.Tokens.type.clock_place
                     text: root.place
@@ -631,7 +633,7 @@ Item {
 
                 Words {
                     x: root.placeWidth
-                    foot: root.kickerBase * root.kickerNow
+                    foot: root.kickerFoot
                     size: root.kickerNow
                     style: K.Tokens.type.clock_date
                     text: root.dateWords
