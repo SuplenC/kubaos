@@ -95,7 +95,7 @@ K.Section {
         Repeater {
             model: root.states
 
-            delegate: Notifications {
+            delegate: NotificationsPanel {
                 required property string modelData
 
                 shows: modelData
@@ -120,29 +120,29 @@ K.Section {
             count: 1
         }
 
-        Notifications {
-            count: 8
+        NotificationsPanel {
+            opened: [0]
         }
 
-        Notifications {
-            count: 8
+        NotificationsPanel {
+            opened: [0]
             down: 0.5
         }
 
-        Notifications {
-            count: 8
+        NotificationsPanel {
+            opened: [0]
             down: 1
         }
 
-        Notifications {
+        NotificationsPanel {
             down: 0.3
         }
 
-        Notifications {
+        NotificationsPanel {
             lit: true
         }
 
-        Notifications {
+        NotificationsPanel {
             lit: true
             signs: 0
         }
@@ -150,7 +150,7 @@ K.Section {
         Repeater {
             model: ["Notifications", root.longTitle, Samples.translated(root.longTitle)]
 
-            delegate: Notifications {
+            delegate: NotificationsPanel {
                 required property string modelData
 
                 title: modelData
@@ -160,7 +160,7 @@ K.Section {
         Repeater {
             model: ["Things that wanted you. Rude.", root.longStatus, Samples.translated(root.longStatus)]
 
-            delegate: Notifications {
+            delegate: NotificationsPanel {
                 required property string modelData
 
                 subtitle: modelData
@@ -188,64 +188,6 @@ K.Section {
         }
 
         Clock {
-        }
-    }
-
-    // A corner of a desktop, the panel's card open on it under its item, at rest.
-    component Corner: K.Desk {
-        id: corner
-
-        readonly property real dpr: corner.Window.window ? corner.Window.window.devicePixelRatio : 1
-
-        // How far the item that opened the card ends from the desktop's end, and its width: each
-        // panel's where its pill stands among the bar's in the mockup.
-        property real itemEnd: K.Tokens.size.gap
-        property real itemWidth: K.Tokens.size.control_lg
-        property alias panel: sheet.content
-        // The content mid-swap: how much of it shows, and how far it is slid, a share of the way.
-        property alias presence: sheet.presence
-        property real shift: 0
-        property alias contentWidth: sheet.contentWidth
-        property alias contentHeight: sheet.contentHeight
-        readonly property alias tallest: sheet.room
-
-        implicitWidth: K.Tokens.size.panel + K.Tokens.space.s64 + K.Tokens.space.s8
-        implicitHeight: K.Tokens.size.app_min_height
-
-        Rectangle {
-            parent: corner.glass
-            z: -1
-            anchors.fill: parent
-            color: K.Tokens.color.surface_container_highest
-        }
-
-        bar: K.Glass {
-            width: corner.width
-            height: K.Tokens.size.bar
-            radius: 0
-            flush: true
-
-            Item {
-                id: item
-
-                x: corner.width - corner.itemEnd - width
-                y: K.Look.centre(parent.height - height, corner.dpr)
-                width: corner.itemWidth
-                height: K.Tokens.size.bar_row
-            }
-        }
-
-        K.Sheet {
-            id: sheet
-
-            desk: corner
-            under: item
-            // Shown open, without the motion that opens it.
-            shown: true
-            progress: 1
-            takesFocus: false
-            animateSize: false
-            shift: corner.shift * sheet.travel
         }
     }
 
@@ -293,32 +235,6 @@ K.Section {
                     color: K.Tokens.color.primary
                 }
             ]
-        }
-    }
-
-    // A body still loading its rows, as skeletons.
-    component Loading: K.List {
-        id: waiting
-
-        // What a row holds, for the parts its skeleton stands in for.
-        required property var standsFor
-        property bool tile: false
-
-        Repeater {
-            model: 4
-
-            delegate: K.ListRow {
-                required property int index
-                readonly property var like: waiting.standsFor[index]
-
-                loading: true
-                share: 0.5 + 0.1 * index
-                title: like.title
-                subtitle: like.subtitle ?? ""
-                detail: like.detail ?? ""
-                icon: like.icon ?? ""
-                tile: waiting.tile
-            }
         }
     }
 
@@ -394,7 +310,7 @@ K.Section {
                 body: "No processes worth showing. Suspicious."
             }
 
-            Loading {
+            PanelLoading {
                 width: parent.width
                 visible: system.shows === "loading"
                 standsFor: root.processes
@@ -406,216 +322,6 @@ K.Section {
                 message: "kubaos-sysmon isn't running: the monitor needs it."
                 hint: "Start it again: systemctl --user start kubaos-sysmon."
             }
-        }
-    }
-
-    component Notifications: Corner {
-        id: notifications
-
-        itemEnd: K.Tokens.space.s64 + K.Tokens.space.s32 + K.Tokens.space.s8
-        itemWidth: K.Tokens.space.s24
-        property string shows: "rest"
-        property int count: 4
-        property string title: "Notifications"
-        property string subtitle: "5 new"
-        // How far down it is scrolled, as a share of the way.
-        property real down: 0
-        // Whether the keyboard is on Do not disturb, and how brightly its light burns.
-        property bool lit: false
-        property real signs: K.Look.signs
-
-        contentWidth: notificationsPage.implicitWidth
-        contentHeight: notificationsPage.implicitHeight
-
-        panel: [
-            K.PanelPage {
-                id: notificationsPage
-
-                anchors.fill: parent
-                title: notifications.title
-                subtitle: notifications.subtitle
-                tallest: notifications.tallest
-                least: notifications.tallest
-                contentY: K.Look.snap(notifications.down * notificationsPage.travel, notifications.dpr)
-                actions: [
-                    Item {
-                        implicitWidth: dnd.implicitWidth
-                        implicitHeight: dnd.implicitHeight
-
-                        Action {
-                            id: dnd
-
-                            icon: "dark_mode"
-                            label: "Do not disturb"
-                            explained: true
-                            focused: notifications.lit
-                            signs: notifications.signs
-                        }
-
-                        K.Tooltip {
-                            title: "Do not disturb"
-                            body: "Turns on by itself while you share your screen or a window is fullscreen"
-                            held: "end"
-                            within: notificationsPage
-                            shown: notifications.lit
-                        }
-                    },
-                    Action {
-                        icon: "clear_all"
-                        label: "Clear all"
-                    }
-                ]
-
-                // The panel's own list, which says nothing of itself, as the shell's is.
-                Column {
-                    id: sections
-
-                    width: parent.width
-                    visible: notifications.shows === "rest"
-                    spacing: K.Tokens.space.s8
-
-                    Repeater {
-                        model: [
-                            {
-                                label: "New"
-                            },
-                            {
-                                items: Notes.slack,
-                                open: notifications.count > 4
-                            },
-                            {
-                                items: [Notes.build]
-                            },
-                            {
-                                label: "Earlier"
-                            },
-                            {
-                                items: Notes.signal
-                            },
-                            {
-                                items: Notes.kubaos
-                            }
-                        ]
-
-                        delegate: Loader {
-                            id: entry
-
-                            required property var modelData
-                            required property int index
-
-                            width: sections.width
-                            sourceComponent: entry.modelData.label ? label : group
-
-                            Component {
-                                id: label
-
-                                Item {
-                                    implicitHeight: words.implicitHeight + (entry.index > 0 ? K.Tokens.space.s8 : 0)
-
-                                    K.Text {
-                                        id: words
-
-                                        y: parent.implicitHeight - height
-                                        text: entry.modelData.label
-                                        style: K.Tokens.type.label
-                                        color: K.Tokens.color.on_surface_variant
-                                    }
-                                }
-                            }
-
-                            Component {
-                                id: group
-
-                                Group {
-                                    items: entry.modelData.items
-                                    open: entry.modelData.open ?? false
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Nothing at all: one quiet line in the middle of the body's room.
-                Item {
-                    width: parent.width
-                    height: notifications.tallest - K.Tokens.size.control_sm * 4
-                    visible: notifications.shows === "empty"
-
-                    K.Text {
-                        x: K.Look.centre(parent.width - width, notifications.dpr)
-                        y: K.Look.centre(parent.height - height, notifications.dpr)
-                        text: "Nothing new."
-                        style: K.Tokens.type.body
-                        color: K.Tokens.color.on_surface_variant
-                    }
-                }
-
-                Loading {
-                    width: parent.width
-                    visible: notifications.shows === "loading"
-                    tile: true
-                    standsFor: [
-                        {
-                            title: "Screenshot saved",
-                            subtitle: "Pictures · now",
-                            icon: "screenshot_region"
-                        },
-                        {
-                            title: "kubaos-0.4.iso downloaded",
-                            subtitle: "Firefox · 2 min",
-                            icon: "download"
-                        },
-                        {
-                            title: "Battery at 20%",
-                            subtitle: "Plug in soon · 5 min",
-                            icon: "battery_1_bar"
-                        },
-                        {
-                            title: "Updates installed",
-                            subtitle: "Restart to finish · 12 min",
-                            icon: "system_update_alt"
-                        }
-                    ]
-                }
-
-                K.ErrorBlock {
-                    width: parent.width
-                    visible: notifications.shows === "error"
-                    message: "The notification daemon stopped answering."
-                    hint: "Restart the shell with Super+Shift+R."
-                }
-            },
-            K.IconButton {
-                parent: notificationsPage
-                z: 2
-                x: notificationsPage.width - K.Tokens.space.s16 - width
-                y: notificationsPage.height - K.Tokens.space.s16 - height
-                icon: "keyboard"
-                label: "Keys"
-                kind: "Tonal"
-                size: "Sm"
-                explained: true
-                activeFocusOnTab: false
-            }
-        ]
-    }
-
-    component Group: K.NotificationGroup {
-        id: group
-
-        delegate: K.NotificationCard {
-            required property int index
-            readonly property var note: group.items[index] ?? ({})
-
-            appName: note.app ?? ""
-            photo: note.photo ?? ""
-            when: note.when ?? ""
-            count: (group.standing[index] ?? []).length
-            unread: note.unread ?? false
-            summary: note.summary ?? ""
-            body: note.body ?? ""
-            mainAction: note.main ?? ""
-            otherActions: note.others ?? []
         }
     }
 
@@ -678,7 +384,7 @@ K.Section {
                 body: "Nothing in range. Very off-grid of you."
             }
 
-            Loading {
+            PanelLoading {
                 width: parent.width
                 visible: control.shows === "loading"
                 tile: true

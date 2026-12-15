@@ -55,6 +55,9 @@ K.Page {
 
             S.ListDetails {
             }
+
+            S.NotificationSurfaces {
+            }
         }
     }
 }
