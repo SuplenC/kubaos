@@ -282,6 +282,13 @@ TestCase {
         compare(screens("plus1"), ["Laptop", "External 1"]);
     }
 
+    function test_a_groups_menu_opens_under_its_name() {
+        menuOf("label1");
+        const name = slot("label1").mapToItem(pill.windowItem, 0, 0);
+
+        compare(pill.menuX, name.x);
+    }
+
     function test_a_name_typed_over_and_kept_is_renamed() {
         pill.renaming = 1;
         tryVerify(() => keys().includes("label1"));
