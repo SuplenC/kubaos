@@ -358,6 +358,113 @@ function M.group_step(groups, current, direction)
   return beside and beside.ids[1]
 end
 
+-- A group's workspaces as the bar draws them, its cells: `ids`, less the last
+-- when that is the empty one kept after the last with windows and `shown` is
+-- another, which the bar draws as the group's `+`. `occupied` is the set of
+-- ids with windows.
+function M.cells(ids, shown, occupied)
+  local count = #ids
+  if count > 1 and ids[count] ~= shown and not occupied[ids[count]] then
+    count = count - 1
+  end
+  return { table.unpack(ids, 1, count) }
+end
+
+-- The place a group of `block` grows into after its `cells`: the id after
+-- its last, else the lowest free one. Nil when all ten are its cells.
+local function next_place(block, cells)
+  local taken = {}
+  for _, id in ipairs(cells) do
+    taken[id] = true
+  end
+  return M.append_slot(block, taken)
+end
+
+-- Into `moves`, where the windows of each of `list` go when they stand on
+-- `places` in turn: only those that change place.
+local function place_onto(moves, list, places)
+  for index, id in ipairs(list) do
+    if places[index] ~= id then
+      moves[id] = places[index]
+    end
+  end
+end
+
+local function without(list, id)
+  local result = {}
+  for _, each in ipairs(list) do
+    if each ~= id then
+      result[#result + 1] = each
+    end
+  end
+  return result
+end
+
+local function find_group(groups, block)
+  for _, group in ipairs(groups) do
+    if group.block == block then
+      return group
+    end
+  end
+  return nil
+end
+
+local function holding(groups, id)
+  for _, group in ipairs(groups) do
+    for _, cell in ipairs(group.cells) do
+      if cell == id then
+        return group
+      end
+    end
+  end
+  return nil
+end
+
+-- Where each workspace's windows go when workspace `id` is carried to place
+-- `index` (1 the first) of the group of `block`: id -> id, for those that move.
+-- The numbers are places and stay; the windows move. In its own group the
+-- workspaces between slide a place over; into another group, those after it
+-- in its own shift down a place and those after its place in the other up a
+-- place, which grows one after its last. `groups` lists { block, cells } as
+-- the bar draws them (`cells`); an index past the last is the last. Nil when
+-- it can't go there: no such group, or the other group holds ten.
+function M.carry(groups, id, block, index)
+  local from, to = holding(groups, id), find_group(groups, block)
+  if not from or not to then
+    return nil
+  end
+  local moves = {}
+  if from == to then
+    local list = without(from.cells, id)
+    table.insert(list, math.max(1, math.min(index, #list + 1)), id)
+    place_onto(moves, list, from.cells)
+    return moves
+  end
+  local grown = next_place(block, to.cells)
+  if not grown then
+    return nil
+  end
+  place_onto(moves, without(from.cells, id), from.cells)
+  local list = { table.unpack(to.cells) }
+  table.insert(list, math.max(1, math.min(index, #list + 1)), id)
+  local places = { table.unpack(to.cells) }
+  places[#places + 1] = grown
+  table.sort(places)
+  place_onto(moves, list, places)
+  return moves
+end
+
+-- Where each workspace's windows go once workspace `id` is gone from its
+-- group: those after it shift down a place. `groups` as `carry` takes them.
+function M.close_up(groups, id)
+  local group = holding(groups, id)
+  local moves = {}
+  if group then
+    place_onto(moves, without(group.cells, id), group.cells)
+  end
+  return moves
+end
+
 -- The empty workspaces a block keeps on `connector`, into `result`: its first,
 -- so the swipe reaches it, and the one after its last with windows, where the
 -- swipe opens a new workspace. Nothing after a window on slot 10.
