@@ -233,7 +233,6 @@ impl Server {
                 "holidays": self.settings.holiday_country(&self.countries).unwrap_or_default(),
                 "firstWeekday": first.to_monday_one_offset(),
                 "firstWeekdayName": words::weekday_name(first),
-                "analog": self.settings.analog,
                 "barCountdown": self.settings.bar_countdown,
                 "timeFormat": self.settings.time_format.map_or("", TimeFormat::name),
                 "dateOrder": self.settings.date_order.map_or("", DateOrder::name),

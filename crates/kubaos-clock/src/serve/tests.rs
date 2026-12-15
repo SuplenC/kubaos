@@ -121,8 +121,8 @@ fn changes_land_in_the_file_and_the_state_comes_back() {
     );
     assert_eq!(state["countdowns"][0]["at"], "2026-12-19");
 
-    let state = ask(&mut server, r#"{"id":3,"op":"set","key":"analog","value":"on"}"#);
-    assert_eq!(state["settings"]["analog"], true);
+    let state = ask(&mut server, r#"{"id":3,"op":"set","key":"date-order","value":"month-day"}"#);
+    assert_eq!(state["settings"]["dateOrder"], "month-day");
 
     let state = ask(&mut server, r#"{"id":5,"op":"set","key":"time-format","value":"24h"}"#);
     assert_eq!(state["settings"]["timeFormat"], "24h");
@@ -162,11 +162,11 @@ fn a_refused_change_is_an_error_with_its_reason() {
 
 #[test]
 fn an_edit_by_hand_is_read_at_the_next_request() {
-    let (dir, mut server) = server("analog = false\n");
+    let (dir, mut server) = server("time_format = \"12h\"\n");
 
     fs::write(
         dir.path().join(settings::FILE),
-        "analog = true\nfirst_weekday = \"sunday\"\n",
+        "time_format = \"24h\"\nfirst_weekday = \"sunday\"\n",
     )
     .expect("edit");
     // The file's time may not move within the filesystem's resolution; a change of size is
@@ -180,7 +180,7 @@ fn an_edit_by_hand_is_read_at_the_next_request() {
 
     let state = ask(&mut server, r#"{"id":1,"op":"state"}"#);
 
-    assert_eq!(state["settings"]["analog"], true);
+    assert_eq!(state["settings"]["timeFormat"], "24h");
     assert_eq!(state["settings"]["firstWeekday"], 7);
 }
 
