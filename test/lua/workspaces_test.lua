@@ -330,7 +330,7 @@ test("the seed pins nothing, and its example, uncommented, reads", function()
 end)
 
 -- The groups files in test/fixtures/workspace-groups/`kind`, which the menu's
--- reader (crates/kotodama-kubaos/src/desk/groups/tests.rs) holds to the same
+-- reader (crates/kubaos-core/src/workspace_groups/tests.rs) holds to the same
 -- verdicts, as { name, text }.
 local function group_fixtures(kind)
   local dir = repo .. "/test/fixtures/workspace-groups/" .. kind
