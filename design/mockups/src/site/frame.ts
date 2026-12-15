@@ -172,8 +172,8 @@ function walk(element: Element, at: Walk, into: FrameNode[]): void {
     for (const child of element.children) walk(child, { ...at, space, clips, part, over: false }, children);
   }
   // A component nothing of is drawn (a tooltip whose card has faded out, a backdrop whose picture and
-  // dialog have) isn't drawn itself.
-  if (role.role === "component" && children.length === 0 && element.childElementCount > 0 && [...element.children].every(faded)) {
+  // dialog have, a bar's pill of which a narrow screen shows only the empty edge) isn't drawn itself.
+  if (role.role === "component" && children.length === 0 && element.childElementCount > 0 && [...element.children].every((child) => undrawn(child, clips))) {
     if (laidOut) into.push({ role: "box", unseen: "opacity", bounds, children: [] });
     return;
   }
@@ -230,10 +230,12 @@ function marked(node: Record<string, unknown>): boolean {
   return Object.keys(node).some((key) => key !== "role" && key !== "bounds" && key !== "children");
 }
 
-/** Whether `element` is at no opacity, or is only a box round what is. */
-function faded(element: Element): boolean {
-  if (Number(getComputedStyle(element).opacity) === 0) return true;
-  return element instanceof HTMLElement && element.dataset.probe === undefined && element.childElementCount > 0 && [...element.children].every(faded);
+/** Whether `element` is at no opacity or parked outside one of `clips`, or is only a box round what is. */
+function undrawn(element: Element, clips: readonly Clip[]): boolean {
+  const style = getComputedStyle(element);
+  if (Number(style.opacity) === 0) return true;
+  if (unseen(element, style, element.getBoundingClientRect(), clips, false, false) === "parked") return true;
+  return element instanceof HTMLElement && element.dataset.probe === undefined && element.childElementCount > 0 && [...element.children].every((child) => undrawn(child, clips));
 }
 
 /**
