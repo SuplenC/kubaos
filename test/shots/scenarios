@@ -112,6 +112,11 @@ counters-history-day     counters       FrameShot   750,0,600,720     counters h
 counters-history-week    counters       FrameShot   750,0,600,720     counters history-week
 counters-history-month   counters       FrameShot   750,0,600,720     counters history-month
 counters-history-empty   counters       FrameShot   750,0,600,720     counters history-empty
+timekeeping              timekeeping    FrameShot   650,0,600,840     timekeeping
+timekeeping-ringing      timekeeping    FrameShot   650,0,600,840     timekeeping ringing
+timekeeping-empty        timekeeping    FrameShot   650,0,600,840     timekeeping empty
+timekeeping-menu         timekeeping    FrameShot   650,0,600,840     timekeeping menu
+timekeeping-invalid      timekeeping    FrameShot   650,0,600,840     timekeeping invalid
 sysmon                   sysmon         FrameShot   1176,0,424,1000   sysmon
 sysmon-fine              sysmon         FrameShot   1176,0,424,1000   sysmon fine
 sysmon-critical          sysmon         FrameShot   1176,0,424,1000   sysmon critical

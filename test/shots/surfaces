@@ -43,6 +43,8 @@ powermenu           config/quickshell/modules/powermenu config/quickshell/module
 osd                 config/quickshell/modules/osd config/quickshell/modules/frame
 notifications       config/quickshell/modules/notifications config/quickshell/modules/frame config/quickshell/modules/bar
 counters            config/quickshell/modules/counters config/quickshell/modules/frame config/quickshell/modules/bar
+timekeeping         config/quickshell/modules/timekeeping config/quickshell/modules/frame config/quickshell/modules/bar
+bar+timekeeping     config/quickshell/modules/timekeeping/keeping.js
 lock                config/quickshell/modules/lock
 polkit              config/quickshell/modules/polkit
 menu                config/quickshell/modules/menu

@@ -9,7 +9,7 @@ import "fit.js" as Fit
 // (while the home is built from a KubaOS checkout), recording, Keep awake and a scheduled action,
 // the Proxy, the keyboard layout (with two or more) and the update marker, each while there is one,
 // and the focused window's title. The clock's time on the screen's exact centre. At the end what
-// opens a card: the counters, the tray, the system monitor, the bell and status.
+// opens a card: the timers and alarms, the counters, the tray, the system monitor, the bell and status.
 //
 // The layouts (`layout`) hold the same items: "bar", a band `size.bar` tall flush with the
 // screen's edges; "floating", one strip `size.bar_strip` tall, its ends round, `size.gap` from the
@@ -34,6 +34,7 @@ Item {
     // The items whose cards open under them, the ⋯ for one folded into it.
     readonly property alias clock: clock
     readonly property Item counters: countersPill.folded ? more : countersPill
+    readonly property Item timeKeeping: timeKeepingPill.folded ? more : timeKeepingPill
     readonly property Item sysmon: root.shown.rings ? rings : sysmonPill
     readonly property alias bell: bell
     readonly property alias status: status
@@ -43,6 +44,7 @@ Item {
     readonly property Item opened: ({
             clock: clock.openHalf,
             counters: root.counters,
+            timekeeping: root.timeKeeping,
             sysmon: root.sysmon,
             notifications: bell,
             controlcenter: status
@@ -88,7 +90,7 @@ Item {
                     quiet: item !== recording,
                     recording: item === recording
                 })),
-        apps: [countersPill, tray].filter(item => item.wanted).map(item => ({
+        apps: [timeKeepingPill, countersPill, tray].filter(item => item.wanted).map(item => ({
                     width: item.implicitWidth,
                     lone: item.lone,
                     quiet: true
@@ -103,7 +105,7 @@ Item {
         clock: (seal, date, weather, recording) => clock.extents(seal, date, weather, recording)
     })
     // The quiet items there are, which the ⋯ holds once they fold.
-    readonly property var quiet: [countersPill, update, preview, idle, proxy, keyboard].filter(item => item.wanted)
+    readonly property var quiet: [timeKeepingPill, countersPill, update, preview, idle, proxy, keyboard].filter(item => item.wanted)
 
     // How far down what is `height` tall starts, centred in the glass.
     function centred(height: real): real {
@@ -310,6 +312,12 @@ Item {
 
             Group {
                 id: apps
+
+                TimeKeepingPill {
+                    id: timeKeepingPill
+
+                    folded: root.shown.quiet
+                }
 
                 CountersPill {
                     id: countersPill

@@ -12,6 +12,7 @@ import qs.modules.notifications
 import qs.modules.osd
 import qs.modules.powermenu
 import qs.modules.sysmon
+import qs.modules.timekeeping
 import qs.modules.wallpaper
 
 // One monitor's desktop: the bar along its top and every panel, a card of glass floating under the
@@ -62,7 +63,7 @@ Scope {
         // Whether this window lies over a full-screen one: from when a panel or the bar is asked
         // for over it until both have gone.
         property bool raised: false
-        readonly property var panels: [controlCenter, notificationPanel, clockPopup, sysmonPanel, powerMenu, wallpaperPicker, countersSheet]
+        readonly property var panels: [controlCenter, notificationPanel, clockPopup, sysmonPanel, powerMenu, wallpaperPicker, countersSheet, timeKeepingSheet]
 
         // The bar over a full-screen window, for as long as the pointer stays on it.
         function peek(): void {
@@ -83,8 +84,10 @@ Scope {
         WlrLayershell.layer: root.fullscreen && (root.raised || root.modal) ? WlrLayer.Overlay : WlrLayer.Top
         // The panel holds the keyboard only while the pointer is on its
         // screen: an exclusive layer keeps Hyprland from focusing anything
-        // else, so holding it everywhere left the other screens dead.
-        WlrLayershell.keyboardFocus: modal && Hypr.focusedScreen === screen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        // else, so holding it everywhere left the other screens dead. One
+        // that opened by itself (a timer that rang) leaves it with the
+        // window in use until it is pressed.
+        WlrLayershell.keyboardFocus: modal && !Panels.quiet && Hypr.focusedScreen === screen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
         onModalChanged: {
             if (root.modal)
@@ -303,6 +306,14 @@ Scope {
                     desk: desk
                     under: bar.counters
                     shown: root.panel === "counters"
+                }
+
+                TimeKeepingSheet {
+                    id: timeKeepingSheet
+
+                    desk: desk
+                    under: bar.timeKeeping
+                    shown: root.panel === "timekeeping"
                 }
 
                 // Over the panels, so a popup dropping into the Notifications card is drawn on it.

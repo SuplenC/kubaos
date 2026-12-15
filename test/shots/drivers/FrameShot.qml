@@ -11,10 +11,10 @@ import qs.modules.frame
 //
 //   qml FrameShot.qml -- MODE OUT PANEL [STATE]
 //
-// PANEL is a name Panels opens (controlcenter, clock, sysmon, powermenu, wallpaper), or osd,
-// notifications (the popups, the peek or the panel), or bar (nothing open). STATE puts the panel
-// in a state, through the services and public properties only, so the driver works with any
-// version of the panel:
+// PANEL is a name Panels opens (controlcenter, clock, sysmon, powermenu, wallpaper,
+// timekeeping), or osd, notifications (the popups, the peek or the panel), or bar (nothing open).
+// STATE puts the panel in a state, through the services and public properties only, so the driver
+// works with any version of the panel:
 //   controlcenter: "" and wifi (the Wi-Fi tab),
 //                  wifi-form (a secured network's form, a password typed), wifi-error (the
 //                  same, the password turned down), wifi-leaving (a network gone out of range
@@ -73,6 +73,10 @@ import qs.modules.frame
 //             (Coffee named a long name, cut), translated (that name translated), hint (Coffee's +
 //             pressed with the pointer), many (twelve counters, scrolled half way), none (no
 //             counter: no pill, nothing opens)
+//   timekeeping: "" (a timer running, one paused, the stopwatch stopped with its laps, two alarms
+//                and two countdowns), ringing (Pasta ringing 12 s, the sheet opened by itself),
+//                empty (nothing kept), menu (Release's menu open under it), invalid ("lunch",
+//                Enter on it)
 //   bar: traymenu (the network item's menu open), dnd (the bell crossed out), nobell (no
 //        notification, so no bell), dnd-empty (no notification, the bell crossed out all the same),
 //        preview (the home a live preview of a branch), floating and islands (the other layouts),
@@ -175,6 +179,8 @@ QtObject {
 
     function openPanel(): void {
         const root = driver.window.contentItem;
+        if (driver.panel === "timekeeping")
+            driver.keepTime();
         if (driver.panel === "osd") {
             const osd = driver.find(root, it => it.armed !== undefined && typeof it.show === "function");
             if (!osd) {
@@ -266,6 +272,52 @@ QtObject {
         // A panel shot as it closes starts its wait once it has been told to close.
         if (!driver.state.endsWith("-closed") && driver.panel !== "twins")
             driver.capture.start();
+    }
+
+    // What the clock keeps for a time-keeping shot, before its sheet opens.
+    function keepTime(): void {
+        if (driver.state === "empty")
+            Time.things = [];
+        if (driver.state === "ringing") {
+            Time.things = Time.things.map(thing => thing.key === "timer:1" ? Object.assign({}, thing, {
+                        state: "ended",
+                        rang: Time.at - 12000,
+                        missed: false
+                    }) : thing);
+            Time.ringing = {
+                key: "timer:1",
+                since: Time.at - 12000,
+                soundUntil: Time.at + 168000
+            };
+            // It opened by itself: the keyboard stays with the window in use.
+            Panels.quiet = true;
+        }
+        if (driver.state !== "")
+            timeKeepingPose.start();
+    }
+
+    // The time-keeping sheet posed once it has opened, through what TimeKeepingSheet.qml exposes.
+    property Timer timeKeepingPose: Timer {
+        interval: 700
+        onTriggered: {
+            const root = driver.window.contentItem;
+            const sheet = driver.find(root, it => typeof it.makeTyped === "function");
+            if (!sheet) {
+                console.warn("shot: no time-keeping sheet found");
+                return;
+            }
+            if (driver.state === "menu") {
+                const index = sheet.rows.findIndex(entry => entry.key === "countdown:Release");
+                const row = sheet.rowAt(index);
+                const menu = driver.find(root, it => it.thing !== undefined && it.drawn !== undefined && typeof it.show === "function");
+                menu.show(row.thing, row.mapToItem(null, row.width / 2, row.height));
+            }
+            if (driver.state === "invalid") {
+                const box = driver.find(sheet, it => it.placeholder !== undefined && it.accepted !== undefined);
+                box.text = "lunch";
+                sheet.makeTyped();
+            }
+        }
     }
 
     // The pointer's `look` on a bar item, through the properties the specimen sets.
