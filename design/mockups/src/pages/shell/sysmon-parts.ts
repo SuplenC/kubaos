@@ -234,13 +234,7 @@ function details(process: Process, confirming: "term" | "kill" | undefined, live
     end.addEventListener("click", () => redraw(confirming === "term" ? undefined : "term"));
     kill.addEventListener("click", () => redraw(confirming === "kill" ? undefined : "kill"));
   }
-  const body = stack("s4", "start", filling(clamped(process.command, "mono", "on_surface_variant", 2)), filling(clamped(process.facts, "small", "on_surface_variant")), filling(actions));
-  body.classList.add("sm-details-body");
-  const box = document.createElement("span");
-  box.className = "sm-details";
-  box.append(body);
-  new ResizeObserver(() => box.style.setProperty("--natural", `${body.offsetHeight}px`)).observe(body);
-  return box;
+  return stack("s4", "start", filling(clamped(process.command, "mono", "on_surface_variant", 2)), filling(clamped(process.facts, "small", "on_surface_variant")), filling(actions));
 }
 
 /** The busiest processes: their heading with the order, the column heads, the rows, a row's details. */
@@ -264,6 +258,14 @@ export function processes(options: SysmonOptions = {}): HTMLElement {
       holder.replaceChildren(filling(table(COLUMNS, [])), clamped("No processes to show", "small", "on_surface_variant"));
       return;
     }
+    const found = shown[picked];
+    const process = found && options.command ? { ...found, command: options.command } : found;
+    const opened = process
+      ? details(process, confirming, live, (next) => {
+          confirming = next;
+          draw();
+        })
+      : undefined;
     const rows = table(
       COLUMNS,
       shown.map((each, index) => ({ cells: [each.name, each.cpu, each.memory], picked: index === picked })),
@@ -274,19 +276,9 @@ export function processes(options: SysmonOptions = {}): HTMLElement {
           confirming = undefined;
           draw();
         },
+        ...(opened ? { details: { at: picked, body: opened } } : {}),
       },
     );
-    const found = shown[picked];
-    const process = found && options.command ? { ...found, command: options.command } : found;
-    if (process) {
-      const under = rows.querySelectorAll(".k-table-row")[picked];
-      under?.after(
-        details(process, confirming, live, (next) => {
-          confirming = next;
-          draw();
-        }),
-      );
-    }
     holder.replaceChildren(filling(rows));
   }
 

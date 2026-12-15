@@ -18,8 +18,8 @@ function shot(options: SysmonOptions = {}, height = TALL): HTMLElement {
 const DETAILS: Move = {
   name: "Details open",
   what: "A click on a row: its details open under it, the rows below moving down.",
-  tracks: [{ part: "the details", on: "the row picked", target: ".sm-details", property: "--sm-open", from: 0, to: 1, duration: "medium", curve: "standard_decel" }],
-  reduced: [{ part: "the details", on: "the row picked", target: ".sm-details", property: "--sm-open", from: 0, to: 1, duration: "instant", curve: "linear" }],
+  tracks: [{ part: "the details", on: "the row picked", target: ".k-table-details", property: "--table-open", from: 0, to: 1, duration: "medium", curve: "standard_decel" }],
+  reduced: [{ part: "the details", on: "the row picked", target: ".k-table-details", property: "--table-open", from: 0, to: 1, duration: "instant", curve: "linear" }],
   back: "plays",
   sample: () => shot({ picked: 0 }),
 };
