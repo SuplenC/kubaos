@@ -153,7 +153,9 @@ fn a_day_past_the_air_qualitys_five_has_no_air() {
         .iter()
         .map(|day| &day["readings"]["air"])
         .collect();
-    assert!(air[..5].iter().all(|air| air.is_number()), "{air:?}");
+    // The fixture's first two days are the service's blank, all 0, so they have none either.
+    assert!(air[..2].iter().all(|air| air.is_null()), "{air:?}");
+    assert!(air[2..5].iter().all(|air| air.is_number()), "{air:?}");
     assert!(air[5..].iter().all(|air| air.is_null()), "{air:?}");
 }
 

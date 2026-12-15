@@ -119,5 +119,20 @@ fn the_air_quality_joins_each_place_by_its_order() {
 
     assert_eq!(forecast[0].air.len(), 120);
     assert_eq!(forecast[0].air[0].at, at("2026-12-14T23:00:00Z"));
-    assert_eq!(forecast[0].now.air, Some(0.0));
+    assert_eq!(forecast[0].air[0].index, Some(2.0));
+}
+
+#[test]
+fn an_air_quality_of_0_is_the_services_blank_and_reads_as_none() {
+    // The service's real answer for Berlin while its European run was missing: 0 now and for 70
+    // of the 120 hours, its particles at 0.0 too; 9 more hours it gave no index at all.
+    let mut forecast = vec![berlin()];
+
+    air(testing::AIR_BERLIN, &mut forecast).expect("reads");
+
+    let blank = forecast[0].air.iter().filter(|hour| hour.index.is_none()).count();
+    assert_eq!(forecast[0].now.air, None);
+    assert_eq!(forecast[0].air[1].index, None);
+    assert_eq!(blank, 79);
+    assert!(forecast[0].air.iter().all(|hour| hour.index != Some(0.0)));
 }
