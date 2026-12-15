@@ -1,6 +1,7 @@
-// Counters (#394): named counters kept in the bar. Its pill opens a sheet that grows down out of the
-// bar's corner as the bell's peek does, a row per counter; right-click a row for its menu, Auto reset
-// in its place; its history opens inside the sheet. Not built yet.
+// Counters (`config/quickshell/modules/counters/CountersSheet.qml`, `CounterRow.qml`,
+// `CounterMenu.qml`, `HistoryPage.qml`): named counters kept in the bar. Its pill opens a sheet that
+// grows down out of the bar's corner as the bell's peek does, a row per counter; right-click a row
+// for its menu, Auto reset in its place; its history opens inside the sheet.
 
 import type { Words } from "../../lib/content.ts";
 import { powerMoves } from "../../site/moves.ts";
@@ -168,7 +169,7 @@ export default page<Shown>({
   slug: "counters",
   title: "Counters",
   lede: "Named counters in the bar: a pill opens a sheet of rows, each counted with − and +.",
-  code: { unbuilt: "QML: not built yet" },
+  code: { qml: "CountersSheet" },
   from: nonEmpty(["pill", "list", "icon-button", "rolling-number", "prompt", "popover", "menu", "field", "tabs", "empty-state"]),
   stage: { live, hint: "pill opens it; right-click a row; + − F2 Shift+F2 Menu", daylight: true },
   variants: [
