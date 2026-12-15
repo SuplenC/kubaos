@@ -38,6 +38,9 @@ K.Page {
             S.WeatherSkies {
             }
 
+            S.ClockCards {
+            }
+
             S.DepthPictures {
             }
 
