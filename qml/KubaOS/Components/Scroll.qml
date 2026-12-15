@@ -7,7 +7,7 @@ import KubaOS.Components as K
 // `roomBelow`) when that is farther, with its content that far in: the content lines up with what
 // is around it, a resting control at its edge keeps its whole glow, and the window's own edge cuts
 // what passes it. A room of 0 is an edge, which nothing reaches past, and one that ends at a card's
-// foot (`endsCard`) is reached no further than that.
+// foot (`endsCard`) or starts at its top (`startsCard`) is reached no further than that.
 //
 // Under a panel's header it fades at its top once it is scrolled (`headFade`), over a footer band
 // at its foot while there is more below (`footFade`): a mask, `HeaderFade`'s.
@@ -26,6 +26,11 @@ Item {
     property real roomBelow: Tokens.focus.far
     // The room below ends at the foot of a card, which nothing reaches past, a glow neither.
     property bool endsCard: false
+    // The room above starts at the top of a card, which nothing reaches past.
+    property bool startsCard: false
+    // Content that fits its box is drawn uncut, past the room it reaches into, as on a card with no
+    // scroll: a stack of cards whose preview spreads past its end, the bell's peek.
+    property bool fitsUncut: false
     property bool headFade: false
     property bool footFade: false
     property alias contentY: flick.contentY
@@ -37,7 +42,7 @@ Item {
     readonly property real travel: Math.max(0, flick.contentHeight - flick.height)
     // How far past its box it reaches, at its sides, above and below.
     readonly property real reachSides: Tokens.focus.far
-    readonly property real reachAbove: root.reachInto(root.roomAbove)
+    readonly property real reachAbove: root.startsCard ? root.roomAbove : root.reachInto(root.roomAbove)
     readonly property real reachBelow: root.endsCard ? root.roomBelow : root.reachInto(root.roomBelow)
     // How far inside its box a control scrolled into view stops, clear of the fades.
     readonly property real clearAbove: root.headFade ? Tokens.space.s16 : 0
@@ -82,7 +87,7 @@ Item {
             height: root.height + root.reachAbove + root.reachBelow
             contentWidth: width
             contentHeight: body.implicitHeight + root.reachAbove + root.reachBelow
-            clip: true
+            clip: !root.fitsUncut || root.travel > 0
             boundsBehavior: Flickable.StopAtBounds
 
             Behavior on contentY {

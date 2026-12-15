@@ -8,7 +8,9 @@ import "feed.js" as Feed
 // panel) and two one-click actions on what it shows, Mark all read and Clear. Looking marks nothing
 // read; a click on a group opens it, a click on a card unfolds its text, its buttons run its
 // actions, and its × dismisses it. A group's preview floats past the groups' end (`overhang`),
-// which the card makes room for.
+// which the card makes room for. Where an opened group leaves them taller than the room under the
+// bar, the groups scroll, by the wheel and the thumb, and the footer stays under them; a group just
+// opened is brought into view.
 K.Sheet {
     id: root
 
@@ -31,7 +33,9 @@ K.Sheet {
     property var groupsOpen: ({})
     // The group whose preview shows, which may reach past the groups' end.
     property K.NotificationGroup lifted: null
-    readonly property real overhang: root.lifted ? Math.max(0, column.y + root.lifted.y + root.lifted.extent - body.implicitHeight + K.Tokens.space.s16) : 0
+    // The previewed group's top in the card's body, wherever its groups are scrolled.
+    readonly property real liftedTop: root.lifted ? scroll.y + root.lifted.y - scroll.contentY : 0
+    readonly property real overhang: root.lifted ? Math.max(0, root.liftedTop + root.lifted.extent - body.implicitHeight + K.Tokens.space.s16) : 0
     // How many groups are moving between two states, which the card's size follows frame by frame.
     property int settling: 0
 
@@ -62,95 +66,124 @@ K.Sheet {
     }
     Component.onCompleted: root.peek = root.now
 
+    // Scrolls the groups just enough to show `group`, its top where it is taller than their room.
+    function reveal(group: Item): void {
+        const top = group.y;
+        const bottom = top + group.height;
+        const to = scroll.contentY > top ? top : scroll.contentY + scroll.height < bottom ? Math.min(top, bottom - scroll.height) : scroll.contentY;
+        scroll.contentY = Math.max(0, Math.min(scroll.travel, to));
+    }
+
     // Its groups, `space.s8` apart and `space.s16` inside, so their corners run concentric with the
-    // card's.
+    // card's, then its footer, `space.s8` under them.
     Item {
         id: body
 
         width: root.contentWidth
-        implicitHeight: column.height + K.Tokens.space.s16 * 2
+        implicitHeight: scroll.y + scroll.height + K.Tokens.space.s8 + footer.height + K.Tokens.space.s16
 
         HoverHandler {
             id: hover
         }
 
-        Column {
-            id: column
+        // Scrolled, the groups stop at the card's top and at the footer, which stands where its
+        // foot would; groups that fit cut nothing, so a preview spreads past their end.
+        K.Scroll {
+            id: scroll
 
             x: K.Tokens.space.s16
             y: K.Tokens.space.s16
             width: body.width - K.Tokens.space.s16 * 2
-            spacing: K.Tokens.space.s8
+            height: Math.min(scroll.natural, Math.max(0, root.room - K.Tokens.space.s16 * 2 - K.Tokens.space.s8 - footer.height))
+            roomAbove: K.Tokens.space.s16
+            startsCard: true
+            roomBelow: K.Tokens.space.s8
+            endsCard: true
+            fitsUncut: true
+            thumbOut: K.Tokens.space.s16
 
-            Repeater {
-                // No cards while the peek is away, so a new notification makes none unseen.
-                model: root.active ? root.peek.stacks : []
+            Column {
+                id: column
 
-                delegate: K.NotificationGroup {
-                    id: group
+                width: scroll.width
+                spacing: K.Tokens.space.s8
 
-                    required property var modelData
+                Repeater {
+                    // No cards while the peek is away, so a new notification makes none unseen.
+                    model: root.active ? root.peek.stacks : []
 
-                    implicitWidth: column.width
-                    z: group.raised ? 1 : 0
-                    items: group.modelData.items
-                    open: root.groupsOpen[group.modelData.app] === true
-                    // Every other group sits back behind one's preview, and goes where it covers
-                    // them.
-                    opacity: root.lifted && root.lifted !== group ? Feed.behind(group.y, group.y + group.height, root.lifted.y, root.lifted.y + root.lifted.extent, root.lifted.recede, K.Tokens.opacity.recede) : 1
-                    onOpenRequested: open => root.setOpened(group.modelData.app, open)
-                    onRaisedChanged: {
-                        if (group.raised)
-                            root.lifted = group;
-                        else if (root.lifted === group)
-                            root.lifted = null;
-                    }
-                    onSettlingChanged: root.settling += group.settling ? 1 : -1
-                    Component.onDestruction: {
-                        if (group.settling)
-                            root.settling -= 1;
-                        if (root.lifted === group)
-                            root.lifted = null;
-                    }
+                    delegate: K.NotificationGroup {
+                        id: group
 
-                    delegate: NotificationCard {
-                        required property int index
+                        required property var modelData
 
-                        notification: group.items[index] ?? null
-                        items: group.standing[index] ?? []
-                        unfolded: root.unfolded !== null && root.unfolded === notification
-                        onUnfoldRequested: open => root.unfolded = open ? notification : null
+                        implicitWidth: column.width
+                        z: group.raised ? 1 : 0
+                        items: group.modelData.items
+                        open: root.groupsOpen[group.modelData.app] === true
+                        // Every other group sits back behind one's preview, and goes where it covers
+                        // them.
+                        opacity: root.lifted && root.lifted !== group ? Feed.behind(group.y, group.y + group.height, root.lifted.y, root.lifted.y + root.lifted.extent, root.lifted.recede, K.Tokens.opacity.recede) : 1
+                        onOpenRequested: open => root.setOpened(group.modelData.app, open)
+                        onRaisedChanged: {
+                            if (group.raised)
+                                root.lifted = group;
+                            else if (root.lifted === group)
+                                root.lifted = null;
+                        }
+                        onSettlingChanged: {
+                            root.settling += group.settling ? 1 : -1;
+                            if (!group.settling && group.isOpen)
+                                root.reveal(group);
+                        }
+                        Component.onDestruction: {
+                            if (group.settling)
+                                root.settling -= 1;
+                            if (root.lifted === group)
+                                root.lifted = null;
+                        }
+
+                        delegate: NotificationCard {
+                            required property int index
+
+                            notification: group.items[index] ?? null
+                            items: group.standing[index] ?? []
+                            unfolded: root.unfolded !== null && root.unfolded === notification
+                            onUnfoldRequested: open => root.unfolded = open ? notification : null
+                        }
                     }
                 }
             }
+        }
 
-            // +N more at its start, Mark all read and Clear at its end, `space.s4` apart.
-            Item {
-                id: footer
+        // +N more at its start, Mark all read and Clear at its end, `space.s4` apart.
+        Item {
+            id: footer
 
-                width: column.width
-                height: clear.height
-                opacity: root.lifted ? Feed.behind(footer.y, footer.y + footer.height, root.lifted.y, root.lifted.y + root.lifted.extent, root.lifted.recede, K.Tokens.opacity.recede) : 1
+            x: scroll.x
+            y: scroll.y + scroll.height + K.Tokens.space.s8
+            width: scroll.width
+            height: clear.height
+            opacity: root.lifted ? Feed.behind(footer.y, footer.y + footer.height, root.liftedTop, root.liftedTop + root.lifted.extent, root.lifted.recede, K.Tokens.opacity.recede) : 1
 
-                Quiet {
-                    visible: root.peek.more > 0
-                    text: `+${root.peek.more} more`
-                    onActivated: Panels.open("notifications")
-                }
+            Quiet {
+                visible: root.peek.more > 0
+                text: `+${root.peek.more} more`
+                onActivated: Panels.open("notifications")
+            }
 
-                Quiet {
-                    x: clear.x - K.Tokens.space.s4 - width
-                    text: Feed.MARK_ALL
-                    onActivated: Notifs.markRead(root.cards)
-                }
+            Quiet {
+                x: clear.x - K.Tokens.space.s4 - width
+                text: Feed.MARK_ALL
+                onActivated: Notifs.markRead(root.cards)
+            }
 
-                Quiet {
-                    id: clear
+            Quiet {
+                id: clear
 
-                    x: footer.width - width
-                    text: "Clear"
-                    onActivated: Notifs.dismissAll(root.cards)
-                }
+                x: footer.width - width
+                text: "Clear"
+                onActivated: Notifs.dismissAll(root.cards)
             }
         }
     }
