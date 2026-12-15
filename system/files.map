@@ -49,6 +49,7 @@ logind.conf.d/lid.conf                                  system/20-base.sh
 modprobe.d/kubaos-amdgpu.conf                           install_power_helper
 netplan/01-network-manager-all.yaml                     system/20-base.sh
 NetworkManager/conf.d/50-kubaos-connectivity.conf       install_connectivity_check
+NetworkManager/conf.d/50-kubaos-logging.conf            install_network_logging
 
 pam.d/qs-lock                                           system/50-hyprland.sh
 pam.d/qs-lock-fingerprint                               system/50-hyprland.sh
