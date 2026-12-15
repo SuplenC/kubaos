@@ -232,6 +232,22 @@ fn run_layouts() -> Result<(), Error> {
     Ok(())
 }
 
+/// Takes in what a watcher read again, which changes the Items.
+fn take(extension: &mut Extension<SystemBus, Programs>, own: Own) {
+    match own {
+        Own::Pending(pending) => extension.set_pending(pending),
+        Own::Keyboards(keyboards) => extension.set_keyboards(keyboards),
+        Own::WallpaperSets(sets) => extension.set_wallpaper_sets(sets),
+        Own::Drives(drives) => extension.set_drives(drives),
+        Own::Desk(desk) => extension.set_desk(desk),
+        Own::States(states) => extension.set_states(states),
+        Own::Counters(counters) => extension.set_counters(counters),
+        Own::Things(things) => extension.set_things(things),
+        Own::Apps(apps) => extension.set_apps(apps),
+        Own::Startup(_) | Own::AppJob(_) | Own::Reading(..) | Own::Cities(..) => {}
+    }
+}
+
 fn run() -> Result<(), Error> {
     let Connection {
         mut writer,
@@ -283,18 +299,7 @@ fn run() -> Result<(), Error> {
             }
             Event::Message(ToExtension::SelectedText { id, text }) => selected.read(&mut writer, id, text)?,
             Event::Own(own) => {
-                match own {
-                    Own::Pending(pending) => extension.set_pending(pending),
-                    Own::Keyboards(keyboards) => extension.set_keyboards(keyboards),
-                    Own::WallpaperSets(sets) => extension.set_wallpaper_sets(sets),
-                    Own::Drives(drives) => extension.set_drives(drives),
-                    Own::Desk(desk) => extension.set_desk(desk),
-                    Own::States(states) => extension.set_states(states),
-                    Own::Counters(counters) => extension.set_counters(counters),
-                    Own::Things(things) => extension.set_things(things),
-                    Own::Apps(apps) => extension.set_apps(apps),
-                    Own::Startup(_) | Own::AppJob(_) | Own::Reading(..) | Own::Cities(..) => {}
-                }
+                take(&mut extension, own);
                 if configured {
                     sent.publish(&mut writer, extension.items())?;
                 }
