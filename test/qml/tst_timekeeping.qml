@@ -97,6 +97,27 @@ TestCase {
         }, suite.formats), "+0:12");
     }
 
+    function test_a_snoozed_alarm_rings_under_its_snoozed_time() {
+        // Set for 14:20, snoozed ten minutes: it rings at 14:30, and the pill and the ringing block
+        // say 14:30, the time it rang.
+        const snoozedTo = suite.now - 2 * suite.minute;
+        const things = [alarm(1, 14 * 60 + 20, null, {
+                name: ""
+            })];
+        const ringing = {
+            key: "alarm:1",
+            since: snoozedTo
+        };
+
+        const parts = Keeping.pillParts(things, suite.now, ringing);
+
+        compare(Keeping.pillWords(parts[0], suite.now, ringing, suite.formats), "14:30 +2:00");
+        compare(Keeping.ringHead(things[0], snoozedTo, suite.now, suite.formats), {
+            title: "14:30",
+            subtitle: "Rang at 14:30"
+        });
+    }
+
     function test_nothing_counts_by_the_second_without_a_timer_stopwatch_or_ring() {
         verify(!Keeping.counts([alarm(1, 16 * 60, suite.now + suite.minute)], suite.now, null));
         verify(Keeping.counts([watch(true, 0)], suite.now, null));
