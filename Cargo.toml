@@ -7,7 +7,8 @@
 # automount for removable drives (`kubaos-automount`), the launch watcher
 # that opens apps where they were launched (`kubaos-launches`), the phone link
 # through KDE Connect (`kubaos-phone`), the date engine
-# behind the clock popup and the menu's date answers (`kubaos-clock`), and the
+# behind the clock popup and the menu's date answers (`kubaos-clock`), the weather
+# behind the clock card and the bar (`kubaos-weather`), and the
 # system monitor behind the bar's pill, its popup and the menu's `cpu`, `ram`
 # and `battery` answers (`kubaos-sysmon`), a wallpaper's cut-out and the lock
 # clock's place and tint on it (`kubaos-depth`), the idle settings, Keep awake and the
@@ -35,6 +36,7 @@ members = [
     "crates/kubaos-launches",
     "crates/kubaos-phone",
     "crates/kubaos-clock",
+    "crates/kubaos-weather",
     "crates/kubaos-sysmon",
     "crates/kubaos-depth",
     "crates/kubaos-user-layer",
@@ -66,6 +68,7 @@ kubaos-launches = { path = "crates/kubaos-launches" }
 kubaos-cursor = { path = "crates/kubaos-cursor" }
 kubaos-files = { path = "crates/kubaos-files" }
 kubaos-clock = { path = "crates/kubaos-clock" }
+kubaos-weather = { path = "crates/kubaos-weather" }
 kubaos-idle = { path = "crates/kubaos-idle" }
 kubaos-counters = { path = "crates/kubaos-counters" }
 kubaos-power = { path = "crates/kubaos-power" }

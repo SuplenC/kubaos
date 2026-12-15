@@ -1,0 +1,244 @@
+use std::fs;
+use std::io::Cursor;
+
+use super::*;
+use crate::fetch::AIR;
+use crate::fetch::FORECAST;
+use crate::fetch::SEARCH;
+use crate::schedule;
+use crate::testing;
+use crate::testing::FakeFetch;
+use crate::testing::at;
+
+/// Berlin, as the settings pick it.
+const HOME: &str = "[home_city]\nname = \"Berlin\"\ncountry = \"Germany\"\nlatitude = 52.52\n\
+                    longitude = 13.41\nzone = \"Europe/Berlin\"\n";
+
+/// 10:47 in Berlin, an hour after the fixtures were read.
+fn now() -> i64 {
+    at("2026-12-15T09:47:00Z")
+}
+
+struct Setup {
+    dir: tempfile::TempDir,
+    fetch: FakeFetch,
+}
+
+impl Setup {
+    fn new(settings: &str) -> Self {
+        let dir = tempfile::tempdir().expect("a folder");
+        fs::create_dir_all(dir.path().join("clock")).expect("a settings folder");
+        fs::write(dir.path().join("clock").join(settings::FILE), settings).expect("write the settings");
+        let fetch = FakeFetch::default();
+        fetch.answer(FORECAST, testing::BERLIN).answer(AIR, testing::AIR_BERLIN);
+        Setup { dir, fetch }
+    }
+
+    fn cache(&self) -> PathBuf {
+        self.dir.path().join("cache")
+    }
+
+    fn server(&self) -> Server {
+        let mut server = Server::new(
+            Some(self.dir.path().join("clock")),
+            Some(self.cache()),
+            Some("Europe/Berlin".into()),
+        );
+        server.handle(r#"{"op":"pace","pace":"watched"}"#, now());
+        server
+    }
+
+    fn settings(&self, text: &str) {
+        let path = self.dir.path().join("clock").join(settings::FILE);
+        fs::write(&path, text).expect("write the settings");
+        // A test's writes can share the file's time; the server reads it again on `reload`.
+    }
+}
+
+fn state(line: &str) -> Value {
+    serde_json::from_str(line).expect("a state")
+}
+
+#[test]
+fn the_first_reading_is_fetched_kept_and_told() {
+    let setup = Setup::new(HOME);
+    let mut server = setup.server();
+
+    let job = server.job(now()).expect("a fetch is due");
+    let told = server
+        .finished(job.run(&setup.fetch), now())
+        .expect("the state changed");
+
+    let told = state(&told);
+    assert_eq!(told["home"]["name"], "Berlin");
+    assert_eq!(told["reading"], "current");
+    assert_eq!(told["readAt"], now());
+    assert!(told["home"]["temperature"].is_number());
+    assert!(cache::reading(&setup.cache()).is_some());
+    assert_eq!(setup.fetch.asked().len(), 2);
+    assert!(server.job(now()).is_none());
+}
+
+#[test]
+fn a_fresh_cache_shows_at_once_and_waits_its_turn() {
+    let setup = Setup::new(HOME);
+    let mut first = setup.server();
+    let job = first.job(now()).expect("due");
+    first.finished(job.run(&setup.fetch), now());
+
+    let mut again = setup.server();
+    let told = state(&again.handle(r#"{"op":"state"}"#, now() + 60_000));
+
+    assert_eq!(told["home"]["name"], "Berlin");
+    assert!(again.job(now() + 60_000).is_none());
+    assert!(again.job(now() + schedule::WATCHED_EVERY).is_some());
+}
+
+#[test]
+fn with_the_weather_off_nothing_is_asked() {
+    let setup = Setup::new(&format!("weather = false\nzones = [\"Asia/Tokyo\"]\n{HOME}"));
+    let mut server = setup.server();
+
+    let told = state(&server.handle(r#"{"op":"state"}"#, now()));
+
+    assert!(server.job(now()).is_none());
+    assert_eq!(told["on"], false);
+    assert_eq!(told["home"], Value::Null);
+    assert_eq!(setup.fetch.asked(), [] as [String; 0]);
+}
+
+#[test]
+fn an_extra_clocks_city_is_looked_up_once_and_read_with_home() {
+    let setup = Setup::new(&format!("zones = [\"Asia/Tokyo\"]\n{HOME}"));
+    let mut berlin: Value = serde_json::from_slice(testing::BERLIN).expect("JSON");
+    let tokyo: Value = serde_json::from_slice::<Value>(testing::TWO_CITIES).expect("JSON")[0].clone();
+    berlin = json!([berlin, tokyo]);
+    setup.fetch.answer(FORECAST, berlin.to_string()).offline(AIR).answer(
+        SEARCH,
+        r#"{"results":[{"name":"Tokyo","latitude":35.6895,"longitude":139.69171,"timezone":"Asia/Tokyo","country":"Japan","admin1":"Tokyo"}]}"#,
+    );
+    let mut server = setup.server();
+
+    let job = server.job(now()).expect("due");
+    let told = state(&server.finished(job.run(&setup.fetch), now()).expect("changed"));
+
+    let asked = setup.fetch.asked();
+    assert!(
+        asked[0].starts_with(SEARCH) && asked[0].contains("name=Tokyo"),
+        "{asked:?}"
+    );
+    assert!(asked[1].contains("latitude=52.52000,35.68950"), "{asked:?}");
+    assert_eq!(told["cities"][0]["name"], "Tokyo");
+    assert_eq!(told["cities"][0]["zone"], "Asia/Tokyo");
+    assert_eq!(told["cities"][0]["country"], "Japan");
+    assert_eq!(told["cities"][0]["readings"]["air"], Value::Null);
+    assert_eq!(cache::lookups(&setup.cache()).len(), 1);
+}
+
+#[test]
+fn a_settings_change_while_a_fetch_runs_drops_its_answer_and_reads_the_new_places() {
+    let setup = Setup::new(HOME);
+    let mut server = setup.server();
+    let job = server.job(now()).expect("due");
+
+    setup.settings(&HOME.replace("13.41", "13.40"));
+    server.handle(r#"{"op":"reload"}"#, now());
+    let told = server.finished(job.run(&setup.fetch), now());
+
+    assert!(told.is_none_or(|told| state(&told)["home"].is_null()));
+    assert!(cache::reading(&setup.cache()).is_none());
+    let again = server.job(now()).expect("the new places are due at once");
+    assert!(again.points[0].same(Point {
+        latitude: 52.52,
+        longitude: 13.40
+    }));
+}
+
+#[test]
+fn an_api_error_or_no_network_stays_quiet_and_tries_again_later() {
+    let setup = Setup::new(HOME);
+    setup.fetch.answer(FORECAST, testing::ERROR);
+    let mut server = setup.server();
+
+    let job = server.job(now()).expect("due");
+    let outcome = job.run(&setup.fetch);
+    let problem = outcome.problem().expect("a problem");
+    let told = state(&server.finished(outcome, now()).expect("changed"));
+
+    assert!(problem.contains("Latitude must be in range"), "{problem}");
+    assert_eq!(told["reading"], "lost");
+    assert_eq!(told["home"]["name"], "Berlin");
+    assert!(server.job(now() + 59_000).is_none());
+
+    setup.fetch.offline(FORECAST);
+    let job = server.job(now() + 60_000).expect("tried again after a minute");
+    server.finished(job.run(&setup.fetch), now() + 60_000);
+    assert!(server.job(now() + 170_000).is_none());
+    assert!(server.job(now() + 180_000).is_some());
+}
+
+#[test]
+fn an_old_reading_ages_while_offline_and_is_lost_past_a_day() {
+    let setup = Setup::new(HOME);
+    let mut server = setup.server();
+    let job = server.job(now()).expect("due");
+    server.finished(job.run(&setup.fetch), now());
+    setup.fetch.offline(FORECAST);
+
+    let aged = state(&server.tick(now() + 2 * 3_600_000).expect("aged"));
+    let lost = state(&server.tick(now() + 25 * 3_600_000).expect("lost"));
+
+    assert_eq!(aged["reading"], "aged");
+    assert_eq!(lost["reading"], "lost");
+    assert_eq!(server.wake(now()), now() + LONGEST_WAIT);
+}
+
+#[test]
+fn a_damaged_cache_is_dropped_and_read_again() {
+    let setup = Setup::new(HOME);
+    fs::create_dir_all(setup.cache()).expect("a cache folder");
+    fs::write(setup.cache().join(cache::FORECAST_FILE), "not json").expect("damage it");
+
+    let mut server = setup.server();
+
+    assert!(!setup.cache().join(cache::FORECAST_FILE).exists());
+    assert!(server.job(now()).is_some());
+}
+
+#[test]
+fn nothing_is_read_until_the_shell_sets_a_pace() {
+    let setup = Setup::new(HOME);
+    let mut server = Server::new(
+        Some(setup.dir.path().join("clock")),
+        Some(setup.cache()),
+        Some("Europe/Berlin".into()),
+    );
+
+    assert!(server.job(now()).is_none());
+    server.handle(r#"{"op":"pace","pace":"paused"}"#, now());
+    assert!(server.job(now()).is_none());
+}
+
+#[test]
+fn a_line_that_does_not_read_is_answered_with_an_error() {
+    let setup = Setup::new(HOME);
+    let mut server = setup.server();
+
+    assert!(state(&server.handle("nope", now()))["error"].is_string());
+    assert!(state(&server.handle(r#"{"op":"dance"}"#, now()))["error"].is_string());
+    assert!(state(&server.handle(r#"{"op":"pace","pace":"fast"}"#, now()))["error"].is_string());
+}
+
+#[test]
+fn serve_tells_the_state_at_once_and_ends_with_its_input() {
+    let setup = Setup::new("weather = false\n");
+    let mut server = setup.server();
+    let fetch: Arc<dyn Fetch> = Arc::new(FakeFetch::default());
+    let mut output = Vec::new();
+
+    run(&mut server, &fetch, Cursor::new("{\"op\":\"state\"}\n"), &mut output).expect("served");
+
+    let lines: Vec<Value> = String::from_utf8(output).expect("utf-8").lines().map(state).collect();
+    assert!(!lines.is_empty());
+    assert_eq!(lines[0]["on"], false);
+}

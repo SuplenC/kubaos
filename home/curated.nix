@@ -55,6 +55,8 @@ rec {
   kubaos-clock = callCrate ../crates/kubaos-clock/package.nix;
   # The system monitor behind the bar's pill and its popup (home/sysmon.nix).
   kubaos-sysmon = callCrate ../crates/kubaos-sysmon/package.nix;
+  # The weather behind the clock card and the bar (home/weather.nix).
+  kubaos-weather = callCrate ../crates/kubaos-weather/package.nix;
   # The idle settings, Keep awake and the scheduled power actions (home/idle.nix).
   kubaos-idle = callCrate ../crates/kubaos-idle/package.nix;
   # The counters' command, their timed resets and the state the bar reads (home/counters.nix).
