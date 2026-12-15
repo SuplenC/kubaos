@@ -67,6 +67,8 @@ use crate::startup;
 use crate::states;
 use crate::states::States;
 use crate::suites;
+use crate::time_keeping;
+use crate::time_keeping::Things;
 use crate::toggles;
 use crate::toggles::Ran;
 use crate::toggles::Toggle;
@@ -89,6 +91,7 @@ pub struct Extension<B, R> {
     desk: Desk,
     drives: Drives,
     counters: CounterList,
+    things: Things,
     states: States,
     apps: Apps,
     app_jobs: AppJobs,
@@ -109,6 +112,7 @@ impl<B: Bus, R: Runner> Extension<B, R> {
             desk: Desk::default(),
             drives: Drives::default(),
             counters: CounterList::default(),
+            things: Things::default(),
             states: States::default(),
             apps: Apps::default(),
             app_jobs: AppJobs::default(),
@@ -169,6 +173,11 @@ impl<B: Bus, R: Runner> Extension<B, R> {
     /// Takes the counters, as their file now has them.
     pub fn set_counters(&mut self, counters: CounterList) {
         self.counters = counters;
+    }
+
+    /// Takes the things the clock keeps, as their file and its settings now have them.
+    pub fn set_things(&mut self, things: Things) {
+        self.things = things;
     }
 
     /// The self-filtering View `view` as `text` reads, when it is one of the Extension's.
@@ -268,6 +277,11 @@ impl<B: Bus, R: Runner> Extension<B, R> {
             .items()
             .into_iter()
             .filter(|item| !self.registry.hides(&item.id));
+        let things = self
+            .things
+            .items()
+            .into_iter()
+            .filter(|item| !self.registry.hides(&item.id));
         let shell = shell::items().into_iter().filter(|item| !self.registry.hides(&item.id));
         let selected_text = selected_text::items(self.states.get(states::SELECTED_TEXT))
             .into_iter()
@@ -287,6 +301,7 @@ impl<B: Bus, R: Runner> Extension<B, R> {
             .chain(toggles)
             .chain(idle)
             .chain(counters)
+            .chain(things)
             .chain(shell)
             .chain(selected_text)
             .chain(home_city)
@@ -352,6 +367,9 @@ impl<B: Bus, R: Runner> Extension<B, R> {
                 self.counters.run(&item.id, action, arguments, &self.runner)
             }
             counters::RESET_KIND => self.counters.choose(&item.id, action, arguments, &self.runner),
+            time_keeping::THING_KIND if !self.registry.hides(&item.id) => {
+                self.things.run(&item.id, action, &self.runner)
+            }
             shell::KIND if !self.registry.hides(&item.id) => {
                 let file = shell::path().ok_or("There's no home folder to keep the setting in")?;
                 shell::run(&item.id, action, &file)

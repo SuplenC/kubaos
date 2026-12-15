@@ -2,11 +2,12 @@
 //! config the Daemon sends makes the Items over, sending only the ones that changed, and so does
 //! each change the update check writes, each change to the keyboard layouts, to the wallpaper sets
 //! file, to Hyprland's screens file, to the drives file and to a file a state of the actions is
-//! read from, and to the counters' file; each config also reads the user folders and the states
-//! again; each run is answered with its outcome, after the View it pushes or pops. Each keystroke
-//! in a View that filters itself is answered with the View again, and the home city list again
-//! when the city search answers. Each Live query is answered at once, with a monitor answer,
-//! processes to stop, a date answer, or nothing. Each Selected text is answered
+//! read from, to the counters' file and to the time-keeping file; each config also reads the user
+//! folders, the states and the clock's things again; each run is answered with its outcome, after
+//! the View it pushes or pops. Each keystroke in a View that filters itself is answered with the
+//! View again, and the home city list again when the city search answers. Each Live query is
+//! answered at once, with a monitor answer, processes to stop, a timer, alarm or countdown read
+//! from it, a date answer, or nothing. Each Selected text is answered
 //! with "Show in Files" once the disk shows its path is there, or with nothing. The apps the
 //! startup Actions are offered on are sent at the start, at each config and at each change to an
 //! autostart entry or an app's desktop file. An app Job is sent as it starts, at each step and at
@@ -16,10 +17,10 @@
 //! # Owns
 //!
 //! - The loop, logging the config's problems, and turning what a run came to into messages.
-//! - Watching the update check's file, the counters' file, the keyboard settings and
-//!   `/etc/default/keyboard`, the wallpaper sets file, Hyprland's screens file, the drives file and
-//!   the states' files, the autostart folders and the apps' folders, and dpkg's database, the picks
-//!   and `packages.toml` for the Apps catalog.
+//! - Watching the update check's file, the counters' file, the time-keeping file, the keyboard
+//!   settings and `/etc/default/keyboard`, the wallpaper sets file, Hyprland's screens file, the
+//!   drives file and the states' files, the autostart folders and the apps' folders, and dpkg's
+//!   database, the picks and `packages.toml` for the Apps catalog.
 //!
 //! # Not here
 //!
@@ -51,6 +52,9 @@ use kotodama_kubaos::clock;
 use kotodama_kubaos::clock::Dates;
 use kotodama_kubaos::counters;
 use kotodama_kubaos::counters::CounterList;
+use kotodama_kubaos::time_keeping;
+use kotodama_kubaos::time_keeping::Readings;
+use kotodama_kubaos::time_keeping::Things;
 use kotodama_kubaos::desk;
 use kotodama_kubaos::desk::Desk;
 use kotodama_kubaos::drives;
@@ -116,6 +120,8 @@ enum Own {
     States(States),
     /// The counters' file changed.
     Counters(CounterList),
+    /// The time-keeping file or the clock's settings changed.
+    Things(Things),
     /// An autostart entry or an app's desktop file changed.
     Startup(StartupApps),
     /// dpkg's database, the picks or `packages.toml` changed: the apps of the Apps catalog.
@@ -128,18 +134,22 @@ enum Own {
     Cities(String, Answer),
 }
 
-/// What answers Live queries: the system monitor, then the dates.
+/// What answers Live queries: the system monitor, then a time-keeping reading, then the dates.
 struct Answers {
     dates: Dates,
+    readings: Readings,
     monitor: Monitor,
 }
 
 impl Answers {
     /// The kinds of the Items they answer with, whose Actions they run.
-    const KINDS: [&str; 3] = [clock::KIND, sysmon::KIND, sysmon::PROCESS_KIND];
+    const KINDS: [&str; 4] = [clock::KIND, time_keeping::KIND, sysmon::KIND, sysmon::PROCESS_KIND];
 
     fn live(&mut self, query: &str) -> Vec<LiveResult> {
         let mut results = self.monitor.live(query, serve::now_ms());
+        if results.is_empty() {
+            results.extend(self.readings.live(query, &Zoned::now()));
+        }
         if results.is_empty() {
             results.extend(self.dates.live(query, &Zoned::now()));
         }
@@ -149,6 +159,8 @@ impl Answers {
     fn run(&mut self, kind: &str, action: &str, id: &str) -> Outcome {
         let ran = if kind == clock::KIND {
             self.dates.run(action, id, &Zoned::now(), &Programs)
+        } else if kind == time_keeping::KIND {
+            self.readings.run(action, id, &Programs).map(|()| None)
         } else {
             self.monitor.run(kind, action, id, &Programs, processes::signal)
         };
@@ -229,6 +241,7 @@ fn run() -> Result<(), Error> {
     let mut extension = Extension::new(SystemBus, Programs);
     let mut answers = Answers {
         dates: Dates::new(clock_settings::dir()),
+        readings: Readings::new(clock_settings::dir(), kubaos_clock::keeping::path()),
         monitor: Monitor::new("/", serve::stream_file()),
     };
     let mut sent = SentItems::default();
@@ -278,6 +291,7 @@ fn run() -> Result<(), Error> {
                     Own::Desk(desk) => extension.set_desk(desk),
                     Own::States(states) => extension.set_states(states),
                     Own::Counters(counters) => extension.set_counters(counters),
+                    Own::Things(things) => extension.set_things(things),
                     Own::Apps(apps) => extension.set_apps(apps),
                     Own::Startup(_) | Own::AppJob(_) | Own::Reading(..) | Own::Cities(..) => {}
                 }
@@ -422,6 +436,7 @@ fn read_sources(
             let _ = searching.send(Event::Own(Own::Cities(words, found)));
         })),
     ));
+    extension.set_things(Things::read());
     let app_files = AppFiles::from_env();
     let apps = app_files.clone().and_then(|files| read_apps(files, events.clone()));
     let apps_watcher = app_files
@@ -553,16 +568,17 @@ fn watch_startup(dirs: AutostartDirs, events: Sender<Event<Own>>) -> Option<Watc
     Some(watcher)
 }
 
-/// Watches KubaOS's state folder `dir` for the update check's file and the counters' file, sending
-/// what both say on each change to either. Without a watch the update actions keep what the file
-/// said at start, and the counters' Items the counters of the start.
+/// Watches KubaOS's state folder `dir` for the update check's file, the counters' file and the
+/// time-keeping file, sending what each says on each change to any. Without a watch the update
+/// actions keep what the file said at start, and the counters' and the clock's things' Items those
+/// of the start.
 fn watch(dir: PathBuf, events: Sender<Event<Own>>) -> Option<Watcher> {
     // `kubaos-counters` makes the folder with its first counter; made here, it waits for that.
     let _ = std::fs::create_dir_all(&dir);
     // The events name the real path, behind any symlink on the way.
     let dir = dir.canonicalize().unwrap_or(dir);
     let file = dir.join(updates::FILE);
-    let changed = [file.clone(), dir.join(counters::FILE_NAME)];
+    let changed = [file.clone(), dir.join(counters::FILE_NAME), dir.join(kubaos_clock::keeping::FILE)];
     let watcher = Watcher::start(
         "watch",
         RecursiveMode::NonRecursive,
@@ -572,6 +588,7 @@ fn watch(dir: PathBuf, events: Sender<Event<Own>>) -> Option<Watcher> {
         move |_| {
             let _ = events.send(Event::Own(Own::Pending(Pending::read(&file))));
             let _ = events.send(Event::Own(Own::Counters(CounterList::read())));
+            let _ = events.send(Event::Own(Own::Things(Things::read())));
         },
     )
     .map_err(|err| kotodama_extension::log!("not watching the state folder: {}", watched::why(&err)))
@@ -745,6 +762,7 @@ fn watch_desk(files: DeskFiles, events: Sender<Event<Own>>) -> Option<Watcher> {
 fn read_again(extension: &mut Extension<SystemBus, Programs>, places: &Places, apps: Option<&AppsReader>) {
     extension.set_user_folders(UserFolders::from_env());
     extension.set_states(States::read(places));
+    extension.set_things(Things::read());
     if let Some(apps) = apps {
         apps.read();
     }
