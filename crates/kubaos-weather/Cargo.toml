@@ -1,0 +1,24 @@
+[package]
+name = "kubaos-weather"
+description = "KubaOS's weather: Open-Meteo's forecast, air quality and city search behind the clock card and the bar"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "kubaos-weather"
+path = "src/main.rs"
+
+[dependencies]
+kubaos-clock.workspace = true
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+kubaos-core = { workspace = true, features = ["sandbox"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

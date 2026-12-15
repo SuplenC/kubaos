@@ -92,6 +92,7 @@ let
       "kubaos-bluetooth"
       "kubaos-clock"
       "kubaos-sysmon"
+      "kubaos-weather"
       "kubaos-idle"
       "kubaos-counters"
       "kubaos-power"
