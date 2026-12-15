@@ -275,7 +275,7 @@ Item {
     readonly property real digitsHeight: root.cap * root.sizeNow
     readonly property real barTop: root.barShift + root.rowTop + root.barBase - root.cap * K.Tokens.type.body.size
     readonly property real cx: root.width / 2 + (root.barCx - root.width / 2) * root.flown
-    readonly property real clockLeft: Math.floor((root.cx - root.digitsWidth / 2) * root.dpr) / root.dpr
+    readonly property real clockLeft: Math.floor((root.cx - root.digitsWidth / 2) * root.dpr + 1e-6) / root.dpr
     readonly property real clockTop: Math.round((root.restTop + (root.barTop - root.restTop) * root.flown) * root.dpr) / root.dpr
     // The kicker scales with the clock as it is drawn now, never under `size.lock_date_least`.
     readonly property real kickerK: Math.max(root.k, K.Tokens.size.lock_date_least / root.kickerSize)
@@ -284,7 +284,7 @@ Item {
     readonly property real kickerLine: Math.floor(K.Tokens.type.clock_date.line * root.kickerNow / K.Tokens.type.clock_date.size * 64 * root.dpr) / (64 * root.dpr)
     readonly property real placeWidth: Math.ceil(root.placeAt20 * root.kickerNow / K.Tokens.type.clock_place.size * root.dpr - 0.001) / root.dpr
     readonly property real dateWidth: Math.ceil(root.dateAt20 * root.kickerNow / K.Tokens.type.clock_date.size * root.dpr - 0.001) / root.dpr
-    readonly property real kickerLeft: Math.floor((root.cx - (root.placeWidth + root.dateWidth) / 2) * root.dpr) / root.dpr
+    readonly property real kickerLeft: Math.floor((root.cx - (root.placeWidth + root.dateWidth) / 2) * root.dpr + 1e-6) / root.dpr
     readonly property real kickerTop: root.clockTop + Math.round(-(root.kickerGap * root.k + root.kickerBase * root.kickerNow) * root.dpr) / root.dpr
 
     // The digits' colour: the picture's tint at rest (`on_surface` until it has arrived), toward
@@ -489,8 +489,9 @@ Item {
                     role: "text",
                     over: true,
                     content: root.time,
+                    // What the words need at the size drawn; the spread between letters is the box's.
                     natural: {
-                        width: root.digitsRest * root.k + root.spread,
+                        width: root.digitsRest * root.k,
                         height: root.reference
                     }
                 })
