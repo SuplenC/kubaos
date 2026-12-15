@@ -9,8 +9,17 @@ import { doesntApply, type Easing, type Move, type NonEmpty, nonEmpty, page, typ
 import { onGlass } from "./bar-parts.ts";
 import { type Group, type Marks, SHOTS_GROUPS, workspaces as part, type WorkspacesOptions } from "./workspaces.ts";
 
-/** The workspaces on a piece of the bar's glass, as the bar holds them. */
-const workspaces = (options: WorkspacesOptions = {}) => onGlass(part(options));
+/**
+ * The workspaces on a piece of the bar's glass, as the bar holds them. A menu hangs under the
+ * glass, as it does under the bar, its start at the slot it opened on.
+ */
+function workspaces(options: WorkspacesOptions = {}): HTMLElement {
+  const made = part(options);
+  if (!made.classList.contains("shell-ws-room")) return onGlass(made);
+  made.prepend(onGlass(made.firstElementChild!));
+  made.style.setProperty("--ws-menu-inset", "var(--space-s12)");
+  return made;
+}
 
 /** The marks' choices, as the setting names them, and what each draws. */
 const FORMS: readonly { readonly name: string; readonly options: WorkspacesOptions }[] = [
