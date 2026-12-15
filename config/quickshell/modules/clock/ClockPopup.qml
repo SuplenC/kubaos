@@ -144,6 +144,9 @@ K.Sheet {
         onMoved: months => root.move(months)
         onPickedMonth: picked => root.showMonth(root.viewYear, picked, Math.sign(picked - root.viewMonth))
         onPickedDay: index => root.weatherDay = index
-        onOpenedSource: site => Quickshell.execDetached(["xdg-open", site])
+        onOpenedSource: site => {
+            Panels.close();
+            Quickshell.execDetached(["xdg-open", site]);
+        }
     }
 }
