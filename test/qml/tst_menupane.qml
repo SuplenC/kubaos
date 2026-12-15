@@ -28,6 +28,28 @@ TestCase {
         height: suite.height
     }
 
+    // A pane too short for its Actions.
+    K.ListDetailContent {
+        id: short
+
+        // design-allow(size): a test's fixture, not a design value.
+        y: 600
+        width: suite.width
+        // design-allow(size): a test's fixture, not a design value.
+        height: 320
+    }
+
+    // The Action lines drawn under `item`.
+    function actionLines(item: Item): var {
+        let found = [];
+        for (const child of item.children) {
+            if (child.objectName === "paneAction")
+                found.push(child);
+            found = found.concat(suite.actionLines(child));
+        }
+        return found;
+    }
+
     function entry(icon: string, extension: string, title: string): var {
         return {
             key: title,
@@ -44,6 +66,29 @@ TestCase {
 
     function cleanup() {
         pane.entry = null;
+        short.entry = null;
+    }
+
+    function test_actions_past_the_room_over_the_keys_are_left_out_whole() {
+        const many = suite.entry("", "apps", "Files");
+        many.actions = Array.from({
+                length: 12
+            }, (_, n) => ({
+                    title: `Action ${n + 1}`,
+                    group: n < 3 ? "" : n < 7 ? "kubaos" : "web",
+                    keys: []
+                }));
+        many.hints = "↵ Open";
+        short.entry = many;
+        waitForRendering(short);
+
+        const lines = suite.actionLines(short);
+        const shown = lines.filter(line => line.visible);
+        const keysTop = short.height - K.Tokens.size.keycap;
+        verify(shown.length > 0 && shown.length < lines.length, `${shown.length} of ${lines.length} shown`);
+        for (const line of shown)
+            verify(line.mapToItem(short, 0, line.height).y <= keysTop - K.Tokens.space.s16, `Action ${lines.indexOf(line) + 1} ends over the keys`);
+        compare(lines.findIndex(line => !line.visible), shown.length, "only the ones after the last that fits go");
     }
 
     function test_a_desktop_app_with_no_picture_shows_its_initial_on_the_lg_tile() {

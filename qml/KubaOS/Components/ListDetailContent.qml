@@ -132,12 +132,27 @@ Item {
     }
 
     // The Action panel as its key lists it: the row's own Actions, then the ones others offer under
-    // the name of each.
+    // the name of each. Those that don't fit whole 16 over the keys are left out, and every one
+    // after them, a group's name with its first Action.
     Item {
+        id: actionsRoom
+
+        readonly property real room: keys.y - K.Tokens.space.s16 - y
+        // Where each Action's line ends, under "Actions": its line, and over the first of a group
+        // its name 8 more under the one above, each 8 under the last.
+        readonly property var feet: {
+            const list = root.entry?.actions ?? [];
+            let foot = K.Tokens.type.label.line;
+            return list.map((action, index) => {
+                const heads = action.group !== "" && (index === 0 || list[index - 1].group !== action.group);
+                foot += K.Tokens.space.s8 + (heads ? K.Tokens.space.s8 + K.Tokens.type.label.line + K.Tokens.space.s8 : 0) + K.Tokens.type.body.line;
+                return foot;
+            });
+        }
+
         y: top.height + K.Tokens.space.s24
         width: root.width
-        height: Math.min(actions.height, keys.y - K.Tokens.space.s16 - y)
-        clip: true
+        height: actions.height
         visible: (root.entry?.actions ?? []).length > 0
 
         Column {
@@ -171,6 +186,8 @@ Item {
 
                     width: actions.width
                     spacing: K.Tokens.space.s8
+                    objectName: "paneAction"
+                    visible: (actionsRoom.feet[action.index] ?? 0) <= actionsRoom.room
 
                     // A group's name over its Actions, 8 more under the row above.
                     Item {

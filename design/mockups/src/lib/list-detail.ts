@@ -130,15 +130,37 @@ function paneContent(result: Result): HTMLElement {
     gap("s8"),
     text(result.kind, "label", "on_surface_variant"),
   );
-  const actions = result.actions.flatMap((action, index) => {
+  // Each Action's line, with the name of its group over the first of a group.
+  const actions = result.actions.map((action, index) => {
     const line = row("s8", "centre", filling(clamped(action.title, "body", index === 0 ? "on_surface" : "on_surface_variant")), ...(action.keys ? [row("s4", "centre", ...keys(action.keys).map(keycap))] : []));
     const heads = action.group !== undefined && action.group !== result.actions[index - 1]?.group;
     return heads ? [stack(0, "start", gap("s8"), text(action.group ?? "", "label", "on_surface_variant")), line] : [line];
   });
-  const list = stack("s8", "start", text("Actions", "label", "on_surface_variant"), ...actions.map(filling));
-  const content = stack(0, "start", filling(top), gap("s24"), filling(list), fillingHeight(document.createElement("span")), gap("s16"), keyHints(result.hints));
+  const list = stack("s8", "start", text("Actions", "label", "on_surface_variant"), ...actions.flat().map(filling));
+  // More Actions than the pane has room for 16 above the keys are left out whole, as a hint that
+  // doesn't fit the pane's width is.
+  const cut = document.createElement("span");
+  cut.className = "k-menu-pane-actions";
+  cut.append(filling(list));
+  keepActionsToRoom(cut, actions);
+  const content = stack(0, "start", filling(top), gap("s24"), filling(cut), fillingHeight(document.createElement("span")), gap("s16"), keyHints(result.hints, { room: "100%" }));
   content.classList.add("k-menu-pane-content");
   return content;
+}
+
+/**
+ * Leaves out each Action of `room` that would pass its foot, and every one after it, its group's
+ * name with it: all are laid out in the room, which shrinks to what is left over the keys, and
+ * those whose line ends past it go. Laid out again whenever the room changes size.
+ */
+function keepActionsToRoom(room: HTMLElement, actions: readonly (readonly HTMLElement[])[]): void {
+  const fit = () => {
+    for (const parts of actions) for (const part of parts) part.style.display = "";
+    const foot = room.getBoundingClientRect().bottom;
+    const past = actions.findIndex((parts) => (parts.at(-1)?.getBoundingClientRect().bottom ?? 0) > foot + 0.5);
+    if (past >= 0) for (const parts of actions.slice(past)) for (const part of parts) part.style.display = "none";
+  };
+  new ResizeObserver(fit).observe(room);
 }
 
 /**
