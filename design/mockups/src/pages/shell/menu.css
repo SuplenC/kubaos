@@ -11,6 +11,13 @@
   margin-inline: auto;
 }
 
+/* A form's scroll is cut at the footer's hairline, `space.s12` under the body, which its reach
+   below would pass; above and at its sides it reaches as far as it does. A clip path, as Chromium
+   drops an `overflow-clip-margin` given by `calc()`. */
+.m-form-scroll {
+  clip-path: inset(calc(-1 * var(--above)) calc(-1 * var(--focus-far)) calc(-1 * var(--space-s12)) calc(-1 * var(--focus-far)));
+}
+
 /* A progress View's room: the panel centred down the body. */
 .m-progress {
   justify-content: center;
