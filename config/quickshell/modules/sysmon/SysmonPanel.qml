@@ -70,23 +70,30 @@ K.Sheet {
         subtitleColor: root.tint(Sysmon.worstLevel, K.Tokens.color.on_surface_variant)
         tallest: root.room
         least: root.room
-        actions: K.IconButton {
-            id: btop
+        // The button and its card side by side, the card floating from the button's end.
+        actions: Item {
+            implicitWidth: btop.implicitWidth
+            implicitHeight: btop.implicitHeight
 
-            icon: "terminal"
-            label: "Open btop"
-            kind: "Text"
-            size: "Sm"
-            explained: true
-            onActivated: {
-                Panels.close();
-                Quickshell.execDetached(["ghostty", "--class=dot.float", "-e", "btop"]);
+            K.IconButton {
+                id: btop
+
+                icon: "terminal"
+                label: "Open btop"
+                kind: "Text"
+                size: "Sm"
+                explained: true
+                onActivated: {
+                    Panels.close();
+                    Quickshell.execDetached(["ghostty", "--class=dot.float", "-e", "btop"]);
+                }
             }
 
             // Below the button: the header leaves no room above it.
             K.Tooltip {
                 title: "Open btop"
                 body: "Every process and sensor, in a terminal."
+                held: "end"
                 within: page
                 shown: btop.pointerOver || btop.focused
             }
@@ -132,24 +139,31 @@ K.Sheet {
         }
     }
 
-    // Uptime, the kernel and the load, behind a button floating in the bottom right corner over
-    // the body.
-    K.IconButton {
-        id: about
-
+    // Uptime, the kernel and the load, behind a button floating in the bottom right corner of the
+    // page, over the body, its card above it.
+    Item {
+        parent: page
         z: 2
         x: page.width - K.Tokens.space.s16 - width
         y: page.height - K.Tokens.space.s16 - height
-        icon: "info"
-        label: "Uptime and kernel"
-        kind: "Tonal"
-        size: "Sm"
-        explained: true
-        activeFocusOnTab: false
+        width: about.implicitWidth
+        height: about.implicitHeight
+
+        K.IconButton {
+            id: about
+
+            icon: "info"
+            label: "Uptime and kernel"
+            kind: "Tonal"
+            size: "Sm"
+            explained: true
+            activeFocusOnTab: false
+        }
 
         K.Tooltip {
             title: root.s ? `Up ${Sysmon.duration(root.s.uptime)}` : "Uptime"
             body: root.s ? `Linux ${root.s.kernel}` : "Waiting for the monitor's first reading."
+            held: "end"
             within: page
             shown: about.pointerOver
 

@@ -1,6 +1,6 @@
 // The system monitor's processes (`config/quickshell/modules/sysmon/Processes.qml`,
-// `ProcessRow.qml`, `ProcessDetails.qml`): the busiest, by CPU or memory, as many rows as fit; a
-// row's details open under it, with End and Kill, each asking first.
+// `ProcessDetails.qml`): the busiest, by CPU or memory, in a table, as many rows as fit; a row's
+// details open under it, with End and Kill, each asking first.
 
 import { powerMoves } from "../../site/moves.ts";
 import { doesntApply, type Move, nonEmpty, page } from "../../site/page.ts";
