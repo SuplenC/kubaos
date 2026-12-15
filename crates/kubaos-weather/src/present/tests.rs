@@ -199,7 +199,9 @@ fn the_state_holds_home_and_the_cities_with_a_reading_and_its_age() {
     assert_eq!(fresh["cities"], json!([]));
     assert_eq!(fresh["reading"], "current");
     assert_eq!(fresh["readAt"], read_at);
-    assert_eq!(fresh["source"], "Open-Meteo");
+    assert_eq!(fresh["source"]["weather"], "Open-Meteo");
+    assert_eq!(fresh["source"]["air"], "CAMS");
+    assert_eq!(fresh["source"]["site"], "https://open-meteo.com");
     assert_eq!(fresh["units"], json!({ "temperature": "c", "wind": "km/h" }));
     assert_eq!(aged["reading"], "aged");
 }

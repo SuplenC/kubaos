@@ -26,6 +26,7 @@ import { icon } from "../../lib/icon.ts";
 import { container, equalShares, fill, filling, grid, row, stack } from "../../lib/layout.ts";
 import { hang, sheet, swapViews } from "../../lib/sheet.ts";
 import { dayStrip } from "../../lib/day-strip.ts";
+import { focusRing } from "../../lib/focus.ts";
 import { clamped, text } from "../../lib/text.ts";
 import { cubic, durationMs } from "../../lib/tokens.ts";
 import { type CardSky, carry, cityCard, cityRow, type HomeState, homeWeatherCard, MOST_CITIES, type WeatherCard, weatherBanner, type WeatherBannerOptions } from "../../lib/weather-card.ts";
@@ -292,12 +293,48 @@ function weatherView(options: ClockOptions, back: () => void): View & { readonly
       tiles = freshTiles;
     },
   });
-  const foot = row(0, "centre", text("Weather from Open-Meteo", "small", "on_surface_variant"), fill(), text(`Updated ${UPDATED}`, "small", "on_surface_variant"));
+  const updated = text(`Updated ${UPDATED}`, "small", "on_surface_variant");
+  updated.classList.add("ck-updated");
+  const foot = row(0, "centre", credit(), fill(), updated);
   rows.push(hours, tiles, week, filling(foot));
   const element = document.createElement("div");
   element.className = "ck-view";
   element.append(head, big.element, ...rows.slice(1));
   return { element, cards: [big], cardOf: () => null, rows, banner: big };
+}
+
+/** Where the weather's data comes from, which its licence asks the line to link to. */
+const SOURCE_SITE = "https://open-meteo.com";
+
+/**
+ * The weather view's credit to its sources, which their licences ask for beside the data: at rest
+ * the plain line it was, `small` in `on_surface_variant`, with no shape, symbol or underline.
+ * Under the pointer its words go to `on_surface`; with the keyboard it takes the focus ring, the
+ * view's last stop, and Enter or Space opens Open-Meteo's site, as a press does. Where it and
+ * "Updated" don't both fit, it ends in an ellipsis and "Updated" keeps its width.
+ */
+function credit(): HTMLElement {
+  const link = document.createElement("a");
+  link.className = "ck-credit";
+  link.href = SOURCE_SITE;
+  link.target = "_blank";
+  link.rel = "noopener";
+  link.setAttribute("aria-label", "Weather from Open-Meteo, air from CAMS: opens Open-Meteo's site");
+  const words = clamped("Weather from Open-Meteo, air from CAMS", "small", "on_surface_variant");
+  words.style.color = "var(--words)";
+  // The control reaches past the words by a control's padding, out of the layout's way, so the
+  // line stands where it was and the ring stands off its words.
+  const reach = document.createElement("span");
+  reach.className = "ck-credit-reach";
+  link.append(words, reach);
+  focusRing(reach, "control", "accent", false).dataset.pressable = "";
+  // A link opens on Enter alone; the line is pressed as a control is, so Space opens it too.
+  link.addEventListener("keydown", (event) => {
+    if (event.key !== " ") return;
+    event.preventDefault();
+    link.click();
+  });
+  return link;
 }
 
 /** The popup, and how its owner turns it. */

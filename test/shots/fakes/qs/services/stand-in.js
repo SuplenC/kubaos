@@ -253,7 +253,11 @@ function weather(shown) {
         home: shown === "no city" ? null : made.home,
         reading: shown === "aged" ? "aged" : shown === "no connection" ? "lost" : "current",
         readAt: shown === "aged" ? now.getTime() - 2 * 3600000 : at(0, 21, 40),
-        source: "Open-Meteo",
+        source: {
+            weather: "Open-Meteo",
+            air: "CAMS",
+            site: "https://open-meteo.com"
+        },
         cities: made.cities
     };
 }

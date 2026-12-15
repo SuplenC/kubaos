@@ -25,8 +25,9 @@ Singleton {
     readonly property string reading: state.reading ?? "current"
     // When the forecast was last read, in milliseconds since the epoch; 0 before the first.
     readonly property real readAt: state.readAt ?? 0
-    // Where the forecast comes from, its name as it writes it.
-    readonly property string source: state.source ?? ""
+    // Where the forecast comes from, credited beside it as its licence asks: `weather` and `air`,
+    // each source's name as it writes it, and `site`, the forecast's site to link.
+    readonly property var source: state.source ?? ({})
     // The other cities with a forecast.
     readonly property var cities: state.cities ?? []
     // The weather is on, and the bar's clock shows it.

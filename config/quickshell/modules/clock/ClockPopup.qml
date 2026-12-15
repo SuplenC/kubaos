@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import KubaOS.Components as K
 import qs.services
 import "words.js" as Words
@@ -143,5 +144,6 @@ K.Sheet {
         onMoved: months => root.move(months)
         onPickedMonth: picked => root.showMonth(root.viewYear, picked, Math.sign(picked - root.viewMonth))
         onPickedDay: index => root.weatherDay = index
+        onOpenedSource: site => Quickshell.execDetached(["xdg-open", site])
     }
 }
