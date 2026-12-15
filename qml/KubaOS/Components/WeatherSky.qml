@@ -149,13 +149,13 @@ Item {
             if (part.trim() === "")
                 continue;
             const ink = metrics.tightBoundingRect(part);
-            const left = x + K.Advances.of(style, shaped, before) + ink.x / K.Advances.precision;
-            const top = y + ink.y / K.Advances.precision;
+            const left = x + K.Advances.of(style, shaped, before) + ink.x / K.Advances.precisionOf(style);
+            const top = y + ink.y / K.Advances.precisionOf(style);
             boxes.push({
                 x: left,
                 y: top,
-                right: left + ink.width / K.Advances.precision,
-                bottom: top + ink.height / K.Advances.precision
+                right: left + ink.width / K.Advances.precisionOf(style),
+                bottom: top + ink.height / K.Advances.precisionOf(style)
             });
         }
         return boxes;
