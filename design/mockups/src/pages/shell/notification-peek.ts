@@ -46,7 +46,6 @@ function peek(options: PeekOptions = {}): HTMLElement {
     // Groups that fit cut nothing: a preview spreads, and the edges' shadow falls, past their end.
     fitsUncut: true,
     noGutter: true,
-    ...(options.down !== undefined ? { down: options.down } : {}),
   });
   const footer = peekFooter(options.more ?? 1);
   footer.classList.add("k-notif-behind");
@@ -74,7 +73,12 @@ function peek(options: PeekOptions = {}): HTMLElement {
   box.classList.add("k-notif-peek");
   // The scroll is as tall as its groups until the card reaches its room: their height is what only
   // layout knows, and the card's flex column shrinks the scroll below it.
-  new ResizeObserver(() => scroller.style.setProperty("--natural", `${column.offsetHeight}px`)).observe(column);
+  new ResizeObserver(() => {
+    scroller.style.setProperty("--natural", `${column.offsetHeight}px`);
+    // A sample scrolled part of the way is placed once the card has its height, which this sets.
+    const down = options.down;
+    if (down !== undefined) requestAnimationFrame(() => (view.scrollTop = Math.round((view.scrollHeight - view.clientHeight) * down)));
+  }).observe(column);
   const lifted = made[0];
   if (options.fan && lifted) {
     // A frame later, once the group has laid its cards out.
