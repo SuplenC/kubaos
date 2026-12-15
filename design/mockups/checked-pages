@@ -19,6 +19,12 @@ chip
 clock
 collapsible
 command-menu
+control-center
+control-center-bluetooth
+control-center-capture
+control-center-keyboard
+control-center-toggles
+control-center-wifi
 day-strip
 depth-picture
 description-list
