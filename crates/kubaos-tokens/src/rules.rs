@@ -530,9 +530,9 @@ fn check_ordered_pairs(tokens: &Tokens, found: &mut Vec<Violation>) {
     }
 }
 
-/// Hyprland blurs behind the shell's layer where it is more opaque than `opacity.frame_blur`. The
-/// layer draws the bar's and the cards' glass, at its floor at least, and their two shadows round
-/// it; the cut-off lies between the two, so only the glass is blurred.
+/// Hyprland blurs behind the shell's layers where they are more opaque than `opacity.frame_blur`.
+/// They draw the glass of the bar, the cards and the Command menu, at its floor at least, and its
+/// two shadows round it; the cut-off lies between the two, so only the glass is blurred.
 fn check_frame_blur(tokens: &Tokens, found: &mut Vec<Violation>) {
     let Some([cutoff, night, day, soft, contact]) = blur_parts(tokens, "frame_blur", found) else {
         return;
