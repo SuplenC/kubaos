@@ -1,6 +1,8 @@
 use std::time::Duration;
 use std::time::Instant;
 
+use iced::Rectangle;
+
 use super::CONTROL_BLURS;
 use super::ContentGlow;
 use super::Light;
@@ -218,4 +220,24 @@ fn a_thicker_line_glows_brighter() {
     assert!(brightest(2.0) > 0.0);
     assert!(brightest(4.0) > brightest(2.0));
     assert!(brightest(4.0) < glow(0.0));
+}
+
+#[test]
+fn a_line_lying_flat_glows_as_one_on_end_does_turned() {
+    let on_end = Rectangle {
+        x: 40.0,
+        y: 8.0,
+        width: 2.0,
+        height: 90.0,
+    };
+    let turned = |line: Rectangle| Rectangle {
+        x: line.y,
+        y: line.x,
+        width: line.height,
+        height: line.width,
+    };
+
+    for ring in line_glow(Scale::SUPPORTED[0], on_end.width, CONTROL_BLURS) {
+        assert_eq!(ring.around(turned(on_end)), turned(ring.around(on_end)));
+    }
 }
