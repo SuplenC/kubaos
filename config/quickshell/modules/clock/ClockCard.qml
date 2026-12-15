@@ -43,6 +43,8 @@ K.Container {
     signal pickedMonth(int month)
     // A day of the week picked in the weather view.
     signal pickedDay(int index)
+    // The weather's source line was pressed: open `site`, its site.
+    signal openedSource(string site)
 
     readonly property alias calendar: month
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
@@ -394,14 +396,63 @@ K.Container {
                     onPicked: index => root.pickedDay(index)
                 }
 
+                // The sources' credit and link, as their licences ask beside the data, says no more
+                // than the line beside it until the pointer or the keyboard is on it. It gives way
+                // to "Updated" when the two don't fit side by side.
                 K.Row {
                     fill: true
                     align: "centre"
+                    yields: credit
 
-                    K.Text {
-                        text: weatherView.told.source
-                        style: K.Tokens.type.small
-                        color: K.Tokens.color.on_surface_variant
+                    // As wide as its words; its control reaches past them by a control's padding
+                    // and gives it back, so the line stands where it was and the ring stands off.
+                    Item {
+                        id: credit
+
+                        property real room: Infinity
+
+                        implicitWidth: creditWords.implicitWidth
+                        implicitHeight: creditWords.implicitHeight
+
+                        K.Pressable {
+                            id: creditControl
+
+                            anchors.fill: parent
+                            anchors.topMargin: -K.Tokens.space.s4
+                            anchors.bottomMargin: -K.Tokens.space.s4
+                            anchors.leftMargin: -K.Tokens.space.s8
+                            anchors.rightMargin: -K.Tokens.space.s8
+                            Accessible.role: Accessible.Link
+                            Accessible.name: weatherView.told.sourceName
+                            onActivated: root.openedSource(weatherView.told.site)
+
+                            K.Text {
+                                id: creditWords
+
+                                x: K.Tokens.space.s8
+                                y: K.Tokens.space.s4
+                                room: credit.room
+                                maximumLines: 1
+                                text: weatherView.told.source
+                                style: K.Tokens.type.small
+                                color: creditControl.hovered ? K.Tokens.color.on_surface : K.Tokens.color.on_surface_variant
+
+                                Behavior on color {
+                                    ColorAnimation {
+                                        duration: K.Tokens.duration.short
+                                        easing.type: Easing.BezierSpline
+                                        easing.bezierCurve: K.Tokens.easing.standard
+                                    }
+                                }
+                            }
+
+                            K.FocusRing {
+                                shown: creditControl.focused
+                                controlRadius: K.Tokens.radius.control
+                                hot: true
+                                pressed: creditControl.keyDown
+                            }
+                        }
                     }
 
                     K.Fill {}

@@ -34,6 +34,10 @@ use crate::wmo::Hail;
 
 /// Where the forecast comes from, as it writes its name.
 pub const SOURCE: &str = "Open-Meteo";
+/// Where Open-Meteo's air quality comes from, which its licence asks to credit beside it.
+pub const AIR_SOURCE: &str = "CAMS";
+/// The forecast's site, which its licence asks to link beside its data.
+pub const SOURCE_SITE: &str = "https://open-meteo.com";
 
 /// A reading is current while it is younger than this: 2 hours, in ms.
 pub const CURRENT_FOR: i64 = 2 * HOUR;
@@ -145,7 +149,7 @@ pub fn state(inputs: &Inputs<'_>, now: i64) -> Value {
         "cities": cities,
         "reading": age.name(),
         "readAt": reading.map_or(0, |reading| reading.read_at),
-        "source": SOURCE,
+        "source": { "weather": SOURCE, "air": AIR_SOURCE, "site": SOURCE_SITE },
     })
 }
 

@@ -299,7 +299,9 @@ function weatherView(city, day, weather, how) {
             };
         }),
         day: day,
-        source: `Weather from ${weather.source}`,
+        source: `Weather from ${weather.source.weather}, air from ${weather.source.air}`,
+        sourceName: `Weather from ${weather.source.weather}, air from ${weather.source.air}: opens ${weather.source.weather}'s site`,
+        site: weather.source.site,
         updated: `Updated ${Qt.formatDateTime(new Date(weather.readAt), how.timeFormat)}`
     };
 }

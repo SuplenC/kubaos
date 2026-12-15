@@ -16,7 +16,7 @@ QtObject {
     readonly property var home: root.held.home
     readonly property string reading: root.held.reading
     readonly property real readAt: root.held.readAt
-    readonly property string source: root.held.source
+    readonly property var source: root.held.source
     readonly property var cities: root.held.cities
     readonly property bool on: true
     readonly property bool bar: true
