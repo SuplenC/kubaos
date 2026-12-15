@@ -10,7 +10,9 @@ import KubaOS.Components as K
 // glass and its light lie in its desk's layers (`Desk`), its content here.
 //
 // The item carries the bar's edge light while the card is open, and the card echoes it along its
-// top edge, between its corners.
+// top edge, between its corners. Moved to another part of the item while the card is open (`lit`:
+// the clock's other half), the light travels there, its leading edge over `medium` and its
+// trailing one over `long`, both on emphasized decelerate.
 //
 // Opening animates `progress` 0 -> 1 over `long` on emphasized decelerate: the card fades in as it
 // settles `space.s8` into place, its content riding with it; closing goes back over `medium` on
@@ -348,6 +350,53 @@ FocusScope {
         enabled: root.active && !root.leaving
 
         Settling {}
+    }
+
+    // Which way the light is travelling along the bar, to another part of its item: 1 to the
+    // right, -1 to the left.
+    property int lightWay: 0
+    readonly property bool lightTravels: root.settles && root.lit !== root.under
+
+    component Travel: NumberAnimation {
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Tokens.easing.emphasized_decel
+    }
+
+    Behavior on itemStart {
+        id: startTravel
+
+        enabled: root.lightTravels
+
+        Travel {
+            duration: root.lightWay < 0 ? Tokens.duration.medium : Tokens.duration.long
+        }
+    }
+
+    Behavior on itemEnd {
+        id: endTravel
+
+        enabled: root.lightTravels
+
+        Travel {
+            duration: root.lightWay > 0 ? Tokens.duration.medium : Tokens.duration.long
+        }
+    }
+
+    // Whichever edge is told first says the way, before its move starts.
+    Connections {
+        target: startTravel
+
+        function onTargetValueChanged(): void {
+            root.lightWay = Math.sign(startTravel.targetValue - root.itemStart);
+        }
+    }
+
+    Connections {
+        target: endTravel
+
+        function onTargetValueChanged(): void {
+            root.lightWay = Math.sign(endTravel.targetValue - root.itemEnd);
+        }
     }
 
     NumberAnimation {
