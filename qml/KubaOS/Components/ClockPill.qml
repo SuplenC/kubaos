@@ -44,6 +44,10 @@ Item {
     property bool interactive: true
     // A state shown whatever the pointer does, on the time's half: the specimen's view of them.
     property string preview: ""
+    // How much of the time shows, and of the seal, the date and the weather round it, 0 to 1: the
+    // lock's clock flies into the pill's time and out of it, and the rest comes and goes round it.
+    property real timeShown: 1
+    property real aroundShown: 1
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     readonly property bool hasWeather: root.weather && root.weatherSymbol !== "" && root.temperature !== ""
@@ -52,6 +56,8 @@ Item {
     readonly property alias weatherHalf: outside
     readonly property Item openHalf: root.open === "weather" && root.hasWeather ? outside : when
     readonly property real capsuleMiddle: when.x + parts.x + capsule.x + capsule.width / 2
+    // The time's words, for the lock's clock to land on and leave from.
+    readonly property alias timeWords: timeWords
     // How far the capsule has filled, 0 to 1: its fill, its room and the time's ink.
     property real filled: root.open !== "" || root.recording ? 1 : 0
     readonly property color plain: root.recording ? K.Tokens.color.on_error_container : K.Tokens.color.on_surface_variant
@@ -169,6 +175,7 @@ Item {
 
                 K.PillRoom {
                     shown: root.seal
+                    opacity: root.aroundShown
 
                     Rectangle {
                         id: disc
@@ -194,6 +201,7 @@ Item {
 
                 K.PillRoom {
                     shown: root.dateShown !== "none"
+                    opacity: root.aroundShown
 
                     K.PillWords {
                         text: root.dateShown === "full" ? root.date : root.day
@@ -222,10 +230,13 @@ Item {
                     }
 
                     K.Text {
+                        id: timeWords
+
                         x: K.Tokens.space.s8 * root.filled
                         y: K.Look.centre(parent.height - height, root.dpr)
                         width: root.slot
                         horizontalAlignment: Text.AlignHCenter
+                        opacity: root.timeShown
                         text: root.time
                         color: root.recording ? K.Tokens.color.on_error : K.Look.mix(K.Tokens.color.on_surface, K.Tokens.color.on_primary, root.filled)
                     }
@@ -239,6 +250,7 @@ Item {
             x: when.width + K.Tokens.space.s8
             width: sky.implicitWidth
             visible: root.hasWeather
+            opacity: root.aroundShown
             onActivated: root.activated("weather")
 
             K.Row {

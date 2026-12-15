@@ -30,6 +30,14 @@ FocusScope {
     // fingerprint reader is.
     property string trailing: ""
     property color trailingColor: Tokens.color.on_surface_variant
+    // How much of the leading and the trailing symbol shows, 0 to 1, and how far the trailing one
+    // stands from its place: an owner laying another symbol over one to turn it into that, or
+    // shaking one alone, as the lock does with its `lock` and its reader's `fingerprint`.
+    property real iconShown: 1
+    property real trailingShown: 1
+    property real trailingShift: 0
+    // How much of the placeholder shows, 0 to 1: the lock clears what it says as it unlocks.
+    property real placeholderShown: 1
     // Bullets instead of the value: a password.
     property bool secret: false
     // `Normal`, `Invalid`, `Locked` or `Disabled`.
@@ -149,12 +157,14 @@ FocusScope {
     }
 
     Mark {
+        opacity: root.iconShown
         name: root.icon
         color: root.disabled ? root.disabledContent : Tokens.color.on_surface_variant
     }
 
     Mark {
-        x: root.width - width
+        x: root.width - width + K.Look.snap(root.trailingShift, root.dpr)
+        opacity: root.trailingShown
         name: root.trailing
         color: root.disabled ? root.disabledContent : root.trailingColor
     }
@@ -281,6 +291,7 @@ FocusScope {
             width: room.width
             height: room.height
             visible: root.empty
+            opacity: root.placeholderShown
             text: root.placeholder
             elide: Text.ElideRight
             verticalAlignment: Text.AlignVCenter
