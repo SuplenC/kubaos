@@ -356,8 +356,6 @@ export function countersList(counters: readonly Counter[], options: ListOptions 
     if (options.down !== undefined) {
       const down = options.down;
       requestAnimationFrame(() => {
-        // Down the rows' own height: the glow round the last row's buttons reaches past them, and
-        // the pane counts it.
         pane!.scrollTop = Math.round((column.offsetHeight - pane!.clientHeight) * down);
         made.thumb();
       });

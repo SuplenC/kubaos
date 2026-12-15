@@ -226,7 +226,7 @@ Corner {
         topMargin: view.inset
         bottomMargin: view.inset
         contentHeight: column.implicitHeight
-        contentY: view.down * Math.max(0, view.contentHeight + view.inset * 2 - view.height) - view.inset
+        contentY: view.down * Math.max(0, view.contentHeight + view.topMargin + view.bottomMargin - view.height) - view.topMargin
 
         Column {
             id: column

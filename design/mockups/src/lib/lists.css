@@ -109,6 +109,12 @@
   padding: 0;
 }
 
+/* A flush well whose rows scroll runs on `space.s8` past its last row, as its own room: the reach of
+   a lit control's near glow, so a focused button on the last row keeps its glow whole at the end. */
+.k-list[data-flush][data-scrolls] > .k-list-pane > .k-list-rows {
+  padding-bottom: var(--space-s8);
+}
+
 .k-list-rows {
   position: relative;
   align-self: stretch;
