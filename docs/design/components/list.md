@@ -57,8 +57,6 @@ Rust `list::list_row(title)`; QML `ListRow`.
 
 **A lifted row** (`lifted`) is the one a drag carries, drawn at `opacity.subdued` (see the reordering above).
 
-*Not built yet: the control center's keyboard list keeps the row its toolbar acts on lit (`currentIndex`) when the pointer and the keys have left it; the mockup lights only the row under the pointer or the keys.*
-
 A row still being found (`loading`) keeps the place of the tiled two-line row that will take it: its tile and its two lines as `Skeleton`s, the lines as much of the words' room as `share` says, so rows one under another don't read as one block, and it takes no press. A Wi-Fi or Bluetooth scan with nothing found yet shows them. Rust `list::loading_row`; QML `loading`.
 
 **States:** resting, hovered (the pointer on it: the state layer, `on_surface` at `opacity.hover`, a faint shape at the row radius), pressed (`opacity.press`), selected (the keys on it: the secondary container, or the error colour when `danger`), checked, and loading.

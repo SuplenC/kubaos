@@ -9,9 +9,10 @@ import qs.services
 // well. Every change runs `kubaos keyboard`, the one writer of the layouts, which reloads
 // Hyprland; services/Keyboard.qml sees the reload and this list reads them again.
 //
-// A click on a row types with it and makes it the focused row the toolbar acts on. Dragging any
-// row reorders: past the drag threshold it follows the pointer, a drop line shows where it lands,
-// and the drop runs `kubaos keyboard move` once; dragged to the top, it is the default.
+// A click on a row types with it. The row the keys are on is lit, as in any list, and the toolbar's
+// ↑ ↓ and × act on it while the keys are in the list or on the toolbar. Dragging any row reorders:
+// past the drag threshold it follows the pointer, a drop line shows where it lands, and the drop
+// runs `kubaos keyboard move` once; dragged to the top, it is the default.
 // Keys in the list: ↑ ↓ (and Ctrl+j/k) move the focus, Enter types with the focused layout,
 // Alt+↑ ↓ or Shift+J/K move it, d makes it the default, x or Delete removes it. Tab goes on to
 // the toolbar.
@@ -43,10 +44,10 @@ Item {
     // The most a keymap holds (kubaos_core::keyboard::MAX_LAYOUTS).
     readonly property int maxLayouts: 4
 
-    // The rows the well is round: the layouts, or one while they are read.
-    readonly property int rows: Math.max(1, root.layouts.length)
-    // What the toolbar acts on: the focused layout.
-    readonly property int selected: list.currentIndex
+    // The keys in the well, on a row or on the toolbar: only then is a row lit, as in any list.
+    readonly property bool keysIn: list.activeFocus || accentsChip.focused || upButton.activeFocus || downButton.activeFocus || addButton.activeFocus || removeButton.activeFocus
+    // What the toolbar acts on: the row the keys are on, or none while they are elsewhere.
+    readonly property int selected: root.keysIn ? list.currentIndex : -1
     // The row being dragged, how far the pointer has taken it, and the place it lands on if
     // dropped now; -1 while no row is dragged.
     property int dragFrom: -1
@@ -302,9 +303,8 @@ Item {
             id: well
 
             width: root.width
-            // As tall as the layouts and the toolbar, so nothing hangs empty between them; the add
-            // view takes all the room, for its matches.
-            height: Math.max(0, root.adding ? pane.room : Math.min(pane.room, pane.around(root.rows)))
+            // All the room the tab has, the toolbar at its foot.
+            height: Math.max(0, pane.room)
             focused: list.activeFocus || (adder.item?.listFocused ?? false)
 
             // The layouts, down to the toolbar.
@@ -321,6 +321,7 @@ Item {
                 model: ScriptModel {
                     values: root.layouts
                 }
+                highlightShown: root.keysIn
                 onActivated: index => root.typeWith(index)
 
                 // Plain j/k are this handler's, so Shift+J/K can move a layout; the list's own
@@ -441,26 +442,35 @@ Item {
                 }
             }
 
-            // At the well's foot, its padding in from the edge, as the rows are.
+            // At the well's foot, its padding in from the edge, as the rows are. The well's own,
+            // not its rows': it stays put while they scroll above it.
             K.Row {
                 id: toolbar
 
+                parent: well
                 visible: !root.adding
-                y: well.height - K.Tokens.space.s12 - height
-                width: parent.width
-                room: parent.width
+                x: well.inset
+                y: well.height - well.inset - height
+                width: well.width - 2 * well.inset
+                room: width
                 fill: true
                 gap: K.Tokens.space.s4
                 align: "centre"
 
-                K.Chip {
-                    id: accentsChip
+                // The chip, and its tooltip beside it over the same room.
+                Item {
+                    implicitWidth: accentsChip.implicitWidth
+                    implicitHeight: accentsChip.implicitHeight
 
-                    text: "Mac accents"
-                    icon: "keyboard_option_key"
-                    kind: root.accents ? "Selected" : "Neutral"
-                    pressable: true
-                    onActivated: root.changeOnClick(["accents", root.accents ? "off" : "on"])
+                    K.Chip {
+                        id: accentsChip
+
+                        text: "Mac accents"
+                        icon: "keyboard_option_key"
+                        kind: root.accents ? "Selected" : "Neutral"
+                        pressable: true
+                        onActivated: root.changeOnClick(["accents", root.accents ? "off" : "on"])
+                    }
 
                     K.Tooltip {
                         title: "Mac accents on Left Alt"
@@ -485,21 +495,27 @@ Item {
                 }
 
                 K.IconButton {
+                    id: upButton
+
                     enabled: root.selected > 0
                     icon: "arrow_upward"
                     label: "Move up"
                     kind: "Text"
                     size: "Sm"
+                    hintAbove: true
                     onActivated: if (!root.settling)
                         root.move(root.selected, root.selected - 1)
                 }
 
                 K.IconButton {
+                    id: downButton
+
                     enabled: root.selected >= 0 && root.selected < root.layouts.length - 1
                     icon: "arrow_downward"
                     label: "Move down"
                     kind: "Text"
                     size: "Sm"
+                    hintAbove: true
                     onActivated: if (!root.settling)
                         root.move(root.selected, root.selected + 1)
                 }
@@ -513,15 +529,19 @@ Item {
                     label: root.layouts.length < root.maxLayouts ? "Add a language" : `${root.maxLayouts} is the most a keyboard holds`
                     kind: "Tonal"
                     size: "Sm"
+                    hintAbove: true
                     onActivated: root.startAdding()
                 }
 
                 K.IconButton {
+                    id: removeButton
+
                     enabled: root.selected >= 0 && root.layouts.length > 1
                     icon: "close"
                     label: "Remove"
                     kind: "Text"
                     size: "Sm"
+                    hintAbove: true
                     onActivated: root.changeOnClick(["remove", root.layouts[root.selected]])
                 }
             }
@@ -556,6 +576,7 @@ Item {
             room: root.width
             style: K.Tokens.type.body
             color: K.Tokens.color.error
+            maximumLines: 1
         }
     }
 }
