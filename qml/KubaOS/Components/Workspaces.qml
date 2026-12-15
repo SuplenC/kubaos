@@ -329,9 +329,10 @@ Item {
     // The zone of `box`, `scale.snap` of its sides centred in it, proposing `landing`.
     function zoneOf(box: var, landing: var): var {
         const share = Math.min(1, K.Tokens.scale.snap);
+        const aside = (box.w - box.w * share) / 2;
         return {
             landing,
-            x: box.x + box.w * (1 - share) / 2,
+            x: box.x + aside,
             y: (root.cell - root.cell * share) / 2,
             w: box.w * share,
             h: root.cell * share
@@ -735,7 +736,7 @@ Item {
     K.Raised {
         id: disc
 
-        property int number: 1
+        property int number: 0
         property real toX: 0
         property real toY: 0
         property real offX: 0
@@ -854,6 +855,7 @@ Item {
         // How much of its room it takes: all of it, or the share the pointer has opened.
         readonly property real room: entry.stays + (1 - entry.stays) * root.extras
         readonly property real wide: root.widthOf(entry.kind, entry.label, entry.number) * entry.present * entry.room
+        readonly property bool growing: entry.present < 1
         // How far its content stands from its place, in places, while it slides there.
         property real slid: 0
         readonly property bool sliding: entry.slid !== 0
@@ -870,7 +872,7 @@ Item {
             slider.start();
         }
 
-        width: entry.leaving ? Math.floor(entry.wide * root.dpr) / root.dpr : entry.present < 1 ? K.Look.snapUp(entry.wide, root.dpr) : K.Look.snap(entry.wide, root.dpr)
+        width: entry.leaving ? Math.floor(entry.wide * root.dpr) / root.dpr : entry.growing ? K.Look.snapUp(entry.wide, root.dpr) : K.Look.snap(entry.wide, root.dpr)
         height: root.cell
         // Its content slides out of its box, which shows it while it does.
         clip: !entry.sliding
