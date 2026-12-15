@@ -15,6 +15,10 @@ import KubaOS.Components as K
 //
 // Its thumb runs in the well's padding at the right, clear of the rows and of the corners, while
 // the rows are taller than the well.
+//
+// Flush (`flush`), it has no well, as a flush `List` has none: no fill, no edge and no padding,
+// its rows straight on the surface under it from edge to edge, for a surface that holds the list
+// alone (a sheet of counters). The thumb still runs `space.s4` in from its end, over the rows.
 Item {
     id: root
 
@@ -25,8 +29,14 @@ Item {
     property real signs: K.Look.signs
     // Its thumb shown as under the pointer, a sample's.
     property bool thumbLit: false
-    // The well's padding: the view's sides, and its scroll padding above and below.
-    readonly property int inset: K.Tokens.space.s12
+    // No well: the rows straight on the surface under it.
+    property bool flush: false
+    // The well's padding: the view's sides, and its scroll padding above and below. A flush list
+    // has none.
+    readonly property int inset: root.flush ? 0 : K.Tokens.space.s12
+    // The box what it holds lies in: a view that moves here from a `List` once its rows outgrow
+    // the room names it as its parent.
+    readonly property alias content: holder
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     readonly property bool fillWidth: true
@@ -38,7 +48,7 @@ Item {
     readonly property var probe: ({
             role: "component",
             name: "ScrollingList",
-            variant: "",
+            variant: root.flush ? "Flush" : "",
             fixed: {
                 width: false,
                 height: false
@@ -47,6 +57,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
+        visible: !root.flush
         radius: K.Tokens.radius.content
         color: K.Look.alpha(K.Tokens.color.surface_container_low, K.Tokens.opacity.well)
     }
@@ -111,6 +122,7 @@ Item {
     // The hairline over the rows, so a row scrolled to the edge never covers it.
     Rectangle {
         anchors.fill: parent
+        visible: !root.flush
         radius: K.Tokens.radius.content
         color: "transparent"
         border.width: K.Look.hairline(root.dpr)
@@ -120,6 +132,7 @@ Item {
     K.FocusRing {
         shown: root.focused
         signs: root.signs
-        controlRadius: K.Tokens.radius.content
+        // A flush list's edge is its rows', at their corners, as a flush `List`'s is.
+        controlRadius: root.flush ? K.Look.nested(K.Tokens.radius.content, K.Tokens.space.s8) : K.Tokens.radius.content
     }
 }
