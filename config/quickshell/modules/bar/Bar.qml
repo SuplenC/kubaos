@@ -291,7 +291,7 @@ Item {
             dateShown: root.shown.date
             weather: root.shown.weather
             recording: root.shown.merged && recording.wanted
-            open: root.panel === "clock" ? "clock" : ""
+            open: root.panel === "clock" ? Time.view : ""
         }
     }
 
