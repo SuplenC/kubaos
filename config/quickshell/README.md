@@ -131,10 +131,11 @@ modules/
   counters/             CountersSheet (the counters' pill's sheet, from the bar's corner): CounterRow,
                         CounterMenu (a row's menu, Auto reset in its place), HistoryPage,
                         counters.js (checks, the menu's entries, the history's rows)
-  timekeeping/          TimeKeepingSheet (the time-keeping pill's sheet, from the bar's corner): RingBlock
-                        (what rings, its actions; the lock may hold it too), ThingRow, LapsBlock,
-                        ThingMenu (a row's menu), keeping.js (the pill's parts, the groups, every
-                        line's words)
+  timekeeping/          TimeKeepingSheet (the time-keeping pill's sheet, from the bar's corner, on
+                        the services): TimeKeepingBody (what it holds, from what it is given, which
+                        the specimen draws), RingBlock (what rings, its actions; the lock may hold it
+                        too), ThingRow, LapsBlock, ThingMenu (a row's menu), keeping.js (the pill's
+                        parts, the groups, every line's words)
   osd/                  volume / brightness OSD
   lock/                 Lock (WlSessionLock), LockSurface, Auth (PAM)
   powermenu/            PowerMenu (the line, its facts and the tiles, its keys and holds),

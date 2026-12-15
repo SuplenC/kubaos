@@ -307,8 +307,10 @@ QtObject {
                 return;
             }
             if (driver.state === "menu") {
-                const index = sheet.rows.findIndex(entry => entry.key === "countdown:Release");
-                const row = sheet.rowAt(index);
+                const body = driver.find(sheet, it => typeof it.rowFor === "function");
+                const row = body.rowFor({
+                    key: "countdown:Release"
+                });
                 const menu = driver.find(root, it => it.thing !== undefined && it.drawn !== undefined && typeof it.show === "function");
                 menu.show(row.thing, row.mapToItem(null, row.width / 2, row.height));
             }
