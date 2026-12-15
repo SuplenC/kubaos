@@ -66,10 +66,11 @@ K.Sheet {
     }
     Component.onCompleted: root.peek = root.now
 
-    // Scrolls the groups just enough to show `group`, its top where it is taller than their room.
+    // Scrolls the groups just enough to show `group` clear of the foot fade, its top where it is
+    // taller than their room.
     function reveal(group: Item): void {
         const top = group.y;
-        const bottom = top + group.height;
+        const bottom = top + group.height + scroll.clearBelow;
         const to = scroll.contentY > top ? top : scroll.contentY + scroll.height < bottom ? Math.min(top, bottom - scroll.height) : scroll.contentY;
         scroll.contentY = Math.max(0, Math.min(scroll.travel, to));
     }
@@ -86,8 +87,9 @@ K.Sheet {
             id: hover
         }
 
-        // Scrolled, the groups stop at the card's top and at the footer, which stands where its
-        // foot would; groups that fit cut nothing, so a preview spreads past their end.
+        // Scrolled, the groups stop at the card's top and fade out above the footer, which stands
+        // where its foot would, on the same glass; groups that fit cut nothing, so a preview
+        // spreads past their end.
         K.Scroll {
             id: scroll
 
@@ -100,6 +102,7 @@ K.Sheet {
             roomBelow: K.Tokens.space.s8
             endsCard: true
             fitsUncut: true
+            footFade: true
             thumbOut: K.Tokens.space.s16
 
             Column {

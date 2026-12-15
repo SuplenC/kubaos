@@ -244,6 +244,7 @@ K.Section {
                 roomBelow: K.Tokens.space.s8
                 endsCard: true
                 fitsUncut: true
+                footFade: true
                 thumbOut: K.Tokens.space.s16
                 contentY: K.Look.snap(peek.down * peekScroll.travel, peek.dpr)
 
