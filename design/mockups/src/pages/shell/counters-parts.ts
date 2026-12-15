@@ -1,4 +1,4 @@
-// Counters (#394), as the shell is to draw them: the bar's pill, the sheet that grows down out of the
+// Counters, as the shell draws them: the bar's pill, the sheet that grows down out of the
 // bar's corner as the bell's peek does, a counter's row, its right-click menu with Auto reset in
 // place, and the history page inside the sheet. This file is no page. The data is the shots' day:
 // Thursday 12 November 2026, 14:32.
