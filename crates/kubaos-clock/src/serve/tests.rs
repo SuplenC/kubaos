@@ -121,7 +121,10 @@ fn changes_land_in_the_file_and_the_state_comes_back() {
     );
     assert_eq!(state["countdowns"][0]["at"], "2026-12-19");
 
-    let state = ask(&mut server, r#"{"id":3,"op":"set","key":"date-order","value":"month-day"}"#);
+    let state = ask(
+        &mut server,
+        r#"{"id":3,"op":"set","key":"date-order","value":"month-day"}"#,
+    );
     assert_eq!(state["settings"]["dateOrder"], "month-day");
 
     let state = ask(&mut server, r#"{"id":5,"op":"set","key":"time-format","value":"24h"}"#);

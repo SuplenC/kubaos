@@ -320,5 +320,8 @@ fn eight_zones_fit_and_a_ninth_is_refused() {
     }
 
     assert_eq!(load(&path).zones.len(), MAX_ZONES);
-    assert!(matches!(add_zone(&path, "Africa/Cairo"), Err(SettingsError::TooManyZones)));
+    assert!(matches!(
+        add_zone(&path, "Africa/Cairo"),
+        Err(SettingsError::TooManyZones)
+    ));
 }
