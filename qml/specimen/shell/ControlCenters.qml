@@ -1130,10 +1130,14 @@ K.Section {
             }
         }
 
-        // The lit row in view, as the keys that reach it leave it, once the rows are in.
+        // The lit row in view, as the keys that reach it leave it, once it and the rows are in.
         Connections {
             target: tab.list
             enabled: radio.current >= 0
+
+            function onCurrentItemChanged(): void {
+                tab.list.reveal();
+            }
 
             function onContentHeightChanged(): void {
                 tab.list.reveal();
