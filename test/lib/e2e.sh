@@ -139,7 +139,7 @@ c_tools() {
   return "$bad"
 }
 
-THEME_FILES=(colors.json wallpaper tmux.conf ghostty nvim.lua hypr.lua hyprlock.colors ohmyposh.toml
+THEME_FILES=(colors.json colors-night.json wallpaper tmux.conf ghostty nvim.lua hypr.lua hyprlock.colors ohmyposh.toml
   gtk.css qt6ct.colors fuzzel.ini foot.ini lazygit.yml lazydocker.yml yazi.toml btop.theme
   delta.gitconfig fzf atuin.toml eza.yml glow.json cursor.toml)
 M3_KEYS=(primary on_primary primary_container on_primary_container secondary on_secondary
@@ -181,6 +181,19 @@ c_theme() {
   after="$(stat -c %Y "$st/.stamp")"
   [[ $before == "$after" ]] || { echo "FAIL dot-theme apply re-ran with nothing changed: $out"; return 1; }
   echo "ok   dot-theme apply is a no-op when nothing changed"
+  local migration=("$REPO"/migrations/user/*-lock-night-scheme.sh)
+  rm -f "$st/colors-night.json"
+  out="$(zrun "KUBAOS_DIR='$REPO' bash -euo pipefail '${migration[0]}'" 2>&1)" ||
+    { echo "FAIL the lock-night-scheme migration"; printf '%s\n' "$out"; return 1; }
+  jq -e '.mode == "dark"' "$st/colors-night.json" >/dev/null ||
+    { echo "FAIL the lock-night-scheme migration left no night scheme"; printf '%s\n' "$out"; return 1; }
+  before="$(stat -c %Y "$st/colors-night.json")"
+  sleep 1
+  out="$(zrun "KUBAOS_DIR='$REPO' bash -euo pipefail '${migration[0]}'" 2>&1)" ||
+    { echo "FAIL the lock-night-scheme migration, run again"; printf '%s\n' "$out"; return 1; }
+  [[ $before == "$(stat -c %Y "$st/colors-night.json")" ]] ||
+    { echo "FAIL the lock-night-scheme migration rendered again with the night scheme there"; return 1; }
+  echo "ok   the lock-night-scheme migration renders a missing colors-night.json, and only then"
   local l
   for l in .config/eza/theme.yml .config/atuin/themes/matugen.toml .config/lazydocker/config.yml \
     .config/qt6ct/colors/matugen.conf .config/yazi/theme.toml .config/btop/themes/matugen.theme; do
