@@ -10,7 +10,8 @@ QtObject {
     property bool fullscreen: false
     readonly property var screenLines: []
     readonly property var blocks: ({
-            "HEADLESS-1": 0
+            "HEADLESS-1": 0,
+            "DP-1": 1
         })
     readonly property var names: ({
             "1": "Desk"
