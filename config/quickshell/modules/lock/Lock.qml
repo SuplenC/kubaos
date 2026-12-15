@@ -21,7 +21,7 @@ Scope {
     function release(): void {
         if (!root.opening)
             return;
-        release.stop();
+        held.stop();
         Session.unlock();
         root.opening = false;
     }
@@ -51,7 +51,7 @@ Scope {
                 return;
             root.byFinger = byFinger;
             root.opening = true;
-            release.restart();
+            held.restart();
         }
     }
 
@@ -61,13 +61,12 @@ Scope {
         locked: Session.locked
     }
 
-    // The longest opening: from `short` on, the clock's `long` flight into the bar, then the
-    // `short` the bar's clock takes to fill in round its time. A screen that ends its own first
-    // releases the session then; one that draws nothing (screens off) never holds it.
+    // The longest opening, its moves' own length: a screen that ends its own first releases the
+    // session then; one that draws nothing (screens off) never holds it.
     Timer {
-        id: release
+        id: held
 
-        interval: K.Tokens.duration.short + K.Tokens.duration.long + K.Tokens.duration.short
+        interval: K.LockMoves.longestOpening(K.Tokens.duration)
         onTriggered: root.release()
     }
 

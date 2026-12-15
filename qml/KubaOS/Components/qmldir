@@ -128,6 +128,7 @@ CityRow 1.0 CityRow.qml
 WeatherCarry 1.0 WeatherCarry.qml
 Keyed 1.0 keyed.js
 Keys 1.0 keys.js
+LockMoves 1.0 lockmoves.js
 ListRows 1.0 ListRows.qml
 ListHighlight 1.0 ListHighlight.qml
 ScrollingList 1.0 ScrollingList.qml

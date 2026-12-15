@@ -103,10 +103,10 @@ Item {
         root.play("locking");
     }
 
-    // Wakes it, `typed` landing in the field as its first character. A key while it goes back to
-    // rest wakes it again from where it is.
+    // Wakes it, `typed` landing in the field as its first character. A key while it locks or goes
+    // back to rest wakes it from where it is.
     function wake(typed: string): void {
-        if (root.opening || root.phase !== "rest" && root.playing !== "resting")
+        if (root.opening || !root.sleeping)
             return;
         field.text = typed;
         field.cursorPosition = typed.length;
@@ -161,6 +161,8 @@ Item {
 
     // Whether it is opening to the desktop: nothing else plays after.
     property bool opening: false
+    // Whether a key or a press wakes it: at rest, locking, or going back to rest.
+    readonly property bool sleeping: root.phase === "rest" || root.playing === "locking" || root.playing === "resting"
 
     // The numbers as they stand still in `phase`.
     function standing(phase: string): var {
@@ -321,7 +323,7 @@ Item {
             return;
         if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
             return;
-        if ((root.phase === "rest" || root.playing === "resting") && event.key !== Qt.Key_Tab && event.key !== Qt.Key_Escape) {
+        if (root.sleeping && event.key !== Qt.Key_Tab && event.key !== Qt.Key_Escape) {
             event.accepted = true;
             root.wake(event.text.length === 1 && event.text >= " " ? event.text : "");
         }
@@ -338,7 +340,7 @@ Item {
     TapHandler {
         enabled: root.live
         onTapped: {
-            if (root.phase === "rest")
+            if (root.sleeping)
                 root.wake("");
             else
                 root.keepAwake();
@@ -368,9 +370,12 @@ Item {
         property var numbers: ({})
 
         function ms(name: string): real {
-            return name === "instant" ? 0 : K.Tokens.duration[name];
+            return Moves.msOf(K.Tokens.duration, name);
         }
 
+        // A move cut short hands on the numbers the new one leaves alone: they go on to where
+        // they were going, on the same time, so a key while it locks wakes it from where it
+        // stands and the desktop's still still goes.
         function start(name: string): void {
             const now = root.n;
             const tracks = Moves.timed(Moves.tracksOf(name, K.Motion.reduced), player.ms);
@@ -380,6 +385,15 @@ Item {
                     continue;
                 started[each.p] = true;
                 each.from = now[each.p];
+            }
+            if (player.move !== "") {
+                for (const each of player.tracks) {
+                    if (!started[each.p] && each.end > player.elapsed)
+                        tracks.push(Object.assign({}, each, {
+                            start: each.start - player.elapsed,
+                            end: each.end - player.elapsed
+                        }));
+                }
             }
             player.from = Object.assign({}, now);
             // The numbers stand where they are before the move is named, so nothing reads it empty.
