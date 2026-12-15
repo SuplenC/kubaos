@@ -127,6 +127,7 @@ CityCard 1.0 CityCard.qml
 CityRow 1.0 CityRow.qml
 WeatherCarry 1.0 WeatherCarry.qml
 Keyed 1.0 keyed.js
+Blurs 1.0 blurs.js
 Keys 1.0 keys.js
 LockMoves 1.0 lockmoves.js
 ListRows 1.0 ListRows.qml
