@@ -4,7 +4,6 @@ import QtQuick
 QtObject {
     property bool active: true
     property string message: ""
-    property string fingerprintMessage: ""
     property string keyMessage: ""
     property string keyState: ""
     property bool keyEnrolled: true
@@ -12,13 +11,11 @@ QtObject {
     property bool busy: false
     property bool fingerprintActive: false
     readonly property bool keyAvailable: keyEnrolled && !keyBroken
-    readonly property string keyHint: keyState === "waiting" ? "Touch your security key" : keyState === "failed" ? "That key isn't yours. Try another, or type your password" : "Or use your security key"
-    readonly property bool keyHintIsError: keyState === "failed" || keyState === "blocked" || keyState === "pin"
     property string pendingPassword: ""
 
     signal succeeded(bool byFinger)
     signal failed
-    signal missed
+    signal missed(string words)
 
     function submit(text: string): void {
     }

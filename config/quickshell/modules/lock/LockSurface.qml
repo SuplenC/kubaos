@@ -105,11 +105,11 @@ WlSessionLockSurface {
 
         // The reader's or the key's miss wakes the screen the keyboard is on, the others staying
         // at rest; awake, the mark alone shakes.
-        function onMissed(): void {
+        function onMissed(words: string): void {
             if (lock.phase !== "awake" && !lock.Window.active)
                 return;
             root.miss = "unknown";
-            root.missWords = root.auth.keyState === "blocked" ? "Key locked, use your password" : "Finger not recognised";
+            root.missWords = words;
             lock.unknownFinger();
         }
     }
