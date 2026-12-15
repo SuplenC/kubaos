@@ -30,7 +30,8 @@ K.Sheet {
             twelve: Time.twelveHour,
             timeFormat: Time.timeFormat,
             dateFormat: Time.fullDateFormat,
-            dayFormat: Time.dayTitleFormat
+            dayFormat: Time.dayTitleFormat,
+            units: Weather.units
         })
     // The city whose weather the weather view shows, as `Weather` holds it, or null.
     readonly property var city: Time.whose === "home" ? Weather.home : Weather.of(Time.whose)

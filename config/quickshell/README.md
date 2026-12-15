@@ -204,7 +204,7 @@ The polkit agent is in-shell but turned off (`Settings.polkitAgent: false`), and
 | `kotodama`, `kotodamad` | the Command menu's Daemon and CLI | Nix (`home/menu.nix`) |
 | `brightnessctl` | setting brightness | apt |
 | `dot-theme` | applying a wallpaper | this repo |
-| `kubaos-clock`, `kubaos-sysmon` | the clock popup's dates, the system monitor's stream | this repo, Nix (`home/clock.nix`, `home/sysmon.nix`) |
+| `kubaos-clock`, `kubaos-sysmon`, `kubaos-weather` | the clock popup's dates, the system monitor's stream, the weather | this repo, Nix (`home/clock.nix`, `home/sysmon.nix`, `home/weather.nix`) |
 | `kubaos-idle` | stopping Keep awake, cancelling a scheduled action (the bar's marker) | this repo, Nix (`home/idle.nix`) |
 | `btop` | the system monitor's full picture | Nix (`home/cli.nix`) |
 | `dot-hypr-record`, `dot-hypr-screenshot` | recording indicator, capture buttons | this repo |

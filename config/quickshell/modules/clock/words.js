@@ -59,13 +59,39 @@ function symbol(weather, hour) {
     return (SYMBOLS[weather] ?? SYMBOLS.clear)[night ? 1 : 0];
 }
 
+// A reading the service has no value for: a station that didn't report it, the air quality past
+// the days it is forecast for.
+const NONE = "–";
+
 function number(value) {
-    return Qt.locale().toString(value, "f", 0).replace("-", "−");
+    return value === null || value === undefined ? NONE : Qt.locale().toString(value, "f", 0).replace("-", "−");
 }
 
-// A temperature as a card says it: "12°", "−2°".
-function degrees(value) {
-    return `${number(Math.round(value))}°`;
+// `readings` as the sky takes them: one the service has none of is left out, so the sky draws the
+// weather's usual in its place instead of reading the null as nothing (no visibility, thick fog).
+function sky(readings) {
+    const out = {};
+    for (const key in readings)
+        if (readings[key] !== null && readings[key] !== undefined)
+            out[key] = readings[key];
+    return out;
+}
+
+// A temperature, given in °C, as a card says it in `how.units`: "12°", "−2°".
+function degrees(value, how) {
+    if (value === null || value === undefined)
+        return `${NONE}°`;
+    const fahrenheit = how?.units?.temperature === "f";
+    return `${number(Math.round(fahrenheit ? value * 9 / 5 + 32 : value))}°`;
+}
+
+// A wind speed, given in m/s, in `how.units`: "14 km/h".
+function speed(value, how) {
+    const unit = how?.units?.wind ?? "km/h";
+    if (value === null || value === undefined)
+        return `${NONE} ${unit}`;
+    const factor = unit === "m/s" ? 1 : unit === "mph" ? 3600 / 1609.344 : 3.6;
+    return `${number(Math.round(value * factor))} ${unit}`;
 }
 
 // The time `ms` reads there, as a Date whose own fields are that place's: `offset` its seconds from
@@ -80,6 +106,8 @@ function hourOf(date) {
 
 // `minutes` after midnight as a clock reads them.
 function clockOf(minutes, how) {
+    if (minutes === null || minutes === undefined)
+        return NONE;
     return Qt.formatDateTime(new Date(2000, 0, 1, Math.floor(minutes / 60), minutes % 60), how.timeFormat);
 }
 
@@ -104,14 +132,14 @@ function homeCard(weather, how) {
     return {
         lacks: "",
         place: home.name,
-        temperature: degrees(home.temperature),
+        temperature: degrees(home.temperature, how),
         condition: condition(home.weather),
-        high: degrees(home.days[0].high),
-        low: degrees(home.days[0].low),
+        high: degrees(home.days[0].high, how),
+        low: degrees(home.days[0].low, how),
         age: weather.reading === "aged" ? age(weather.readAt, how) : "",
         hour: hourOf(there(how.now.getTime(), home.offset, how.here)),
         weather: home.weather,
-        readings: home.readings,
+        readings: sky(home.readings),
         seed: 3
     };
 }
@@ -125,11 +153,11 @@ function cityCards(clocks, weather, how) {
         return {
             city: clock.label,
             time: Qt.formatDateTime(local, how.timeFormat),
-            temperature: city ? degrees(city.temperature) : "",
+            temperature: city ? degrees(city.temperature, how) : "",
             offset: clock.relative,
             hour: hourOf(local),
             weather: city ? city.weather : "clear",
-            readings: city ? city.readings : ({}),
+            readings: city ? sky(city.readings) : ({}),
             seed: index * 5
         };
     });
@@ -169,7 +197,7 @@ function pickedDay(details, today, weather, how) {
         facts: facts,
         forecast: day ? {
             symbol: symbol(day.weather, 12),
-            line: `${degrees(day.high)} / ${degrees(day.low)} · ${condition(day.weather)}`
+            line: `${degrees(day.high, how)} / ${degrees(day.low, how)} · ${condition(day.weather)}`
         } : null
     };
 }
@@ -193,8 +221,8 @@ function hoursOf(city, day, how) {
         return {
             label: day === 0 && index === 0 ? "Now" : Qt.formatDateTime(local, how.twelve ? "h AP" : "HH"),
             symbol: symbol(hour.weather, local.getHours()),
-            temperature: degrees(hour.temperature),
-            rain: `${number(hour.rain)}%`
+            temperature: degrees(hour.temperature, how),
+            rain: hour.rain === null ? NONE : `${number(hour.rain)}%`
         };
     });
 }
@@ -203,29 +231,29 @@ function hoursOf(city, day, how) {
 function tilesOf(city, day, how) {
     const of = city.days[day];
     const r = of.readings;
-    const uv = r.uv <= 2 ? "low" : r.uv <= 5 ? "moderate" : r.uv <= 7 ? "high" : "very high";
-    const air = r.air <= 50 ? "good" : r.air <= 100 ? "fair" : "poor";
-    const from = COMPASS[Math.round(r.windFrom / 45) % 8];
+    const uv = r.uv === null ? "" : r.uv <= 2 ? ", low" : r.uv <= 5 ? ", moderate" : r.uv <= 7 ? ", high" : ", very high";
+    const air = r.air === null ? "" : r.air <= 50 ? ", good" : r.air <= 100 ? ", fair" : ", poor";
+    const from = r.windFrom === null ? "" : `, ${COMPASS[Math.round(r.windFrom / 45) % 8]}`;
     return [
         {
             symbol: "air",
-            value: `${number(Math.round(r.wind * 3.6))} km/h`,
-            name: `Wind, ${from}`
+            value: speed(r.wind, how),
+            name: `Wind${from}`
         },
         {
             symbol: "humidity",
-            value: `${number(Math.round(r.humidity))}%`,
+            value: `${number(r.humidity === null ? null : Math.round(r.humidity))}%`,
             name: "Humidity"
         },
         {
             symbol: "light_mode",
             value: number(r.uv),
-            name: `UV, ${uv}`
+            name: `UV${uv}`
         },
         {
             symbol: "eco",
             value: number(r.air),
-            name: `Air, ${air}`
+            name: `Air${air}`
         },
         {
             symbol: "sunrise",
@@ -249,13 +277,13 @@ function weatherView(city, day, weather, how) {
         banner: {
             hour: day === 0 ? hourOf(local) : 13,
             weather: of.weather,
-            readings: of.readings,
+            readings: sky(of.readings),
             seed: 7,
-            temperature: degrees(day === 0 ? city.temperature : of.high),
+            temperature: degrees(day === 0 ? city.temperature : of.high, how),
             condition: condition(of.weather),
-            feels: degrees(of.readings.feels),
-            high: degrees(of.high),
-            low: degrees(of.low)
+            feels: degrees(of.readings.feels, how),
+            high: degrees(of.high, how),
+            low: degrees(of.low, how)
         },
         warning: city.warning,
         noSource: city.warnings ? "" : `${city.country} has no official weather warnings we can read.`,
@@ -266,8 +294,8 @@ function weatherView(city, day, weather, how) {
             return {
                 name: index === 0 ? "Today" : Qt.locale().dayName(new Date(y, m - 1, d).getDay(), SHORT),
                 symbol: symbol(each.weather, 12),
-                high: degrees(each.high),
-                low: degrees(each.low)
+                high: degrees(each.high, how),
+                low: degrees(each.low, how)
             };
         }),
         day: day,
