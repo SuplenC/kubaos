@@ -1951,6 +1951,7 @@ account_circle = { tabler = "user-circle" }
 add = { tabler = "plus" }
 add_location_alt = { tabler = "map-pin-plus" }
 admin_panel_settings = { tabler = "shield-cog" }
+air = { drawn = "Three lines of wind, the upper two curling back" }
 alarm = { tabler = "alarm" }
 alarm_add = { tabler = "alarm-plus" }
 app_window = { tabler = "app-window" }
@@ -2007,6 +2008,7 @@ event = { tabler = "calendar-event" }
 expand_less = { tabler = "chevron-up" }
 expand_more = { tabler = "chevron-down" }
 fair_day = { drawn = "Tabler's sun, small, behind a small cloud's corner" }
+fair_night = { drawn = "A crescent moon behind a small cloud's corner" }
 fingerprint = { tabler = "fingerprint" }
 flag = { tabler = "flag" }
 foggy = { drawn = "The cloud, over lines of fog" }
@@ -2016,6 +2018,7 @@ hard_drive = { drawn = "A drive's case in server-2's proportions, its board belo
 headphones = { tabler = "headphones" }
 history = { tabler = "history" }
 hourglass_top = { tabler = "hourglass-high" }
+humidity = { drawn = "A drop of water" }
 info = { tabler = "info-circle" }
 key = { tabler = "key" }
 keyboard = { tabler = "keyboard" }
@@ -2053,6 +2056,7 @@ network_wifi_3_bar = { tabler = "wifi-2" }
 notifications = { tabler = "bell" }
 notifications_off = { tabler = "bell-off" }
 partly_cloudy_day = { drawn = "Tabler's sun, smaller, behind a cloud's corner" }
+partly_cloudy_night = { drawn = "A small crescent moon behind a cloud's corner" }
 passkey = { tabler = "key" }
 pause = { tabler = "player-pause" }
 person = { tabler = "user" }
@@ -2090,6 +2094,8 @@ star_filled = { drawn = "Tabler's star, filled, its outline kept so it is the ou
 stop = { tabler = "player-stop" }
 stopwatch = { drawn = "Tabler's alarm, its face 1 unit lower, a crown on top and a button each side in place of its bells" }
 storage = { tabler = "database" }
+sunrise = { drawn = "Half a sun on the horizon, an arrow rising over it" }
+sunset = { drawn = "Half a sun on the horizon, an arrow setting into it" }
 swap_vert = { tabler = "arrows-sort" }
 system_update_alt = { tabler = "download" }
 tallymarks = { tabler = "tallymarks" }
