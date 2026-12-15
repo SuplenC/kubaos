@@ -256,7 +256,7 @@ Item {
                     now: row.kind === "stopwatch" && root.frames ? root.frameNow : root.now
                     formats: root.formats
                     live: root.live
-                    lit: entry.ListView.isCurrentItem && (entry.ListView.view.highlightShown || root.menuFor?.key === row.thing.key)
+                    lit: (entry.ListView.isCurrentItem && entry.ListView.view.highlightShown) || root.menuFor?.key === row.thing.key
                     onPicked: {
                         rowsView.currentIndex = entry.index;
                         rowsView.forceActiveFocus();

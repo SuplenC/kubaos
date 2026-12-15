@@ -311,8 +311,8 @@ QtObject {
                 const row = body.rowFor({
                     key: "countdown:Release"
                 });
-                const menu = driver.find(root, it => it.thing !== undefined && it.drawn !== undefined && typeof it.show === "function");
-                menu.show(row.thing, row.mapToItem(null, row.width / 2, row.height));
+                // As a right click under the row's middle asks for it.
+                row.menuAsked(row.mapToItem(null, row.width / 2, row.height));
             }
             if (driver.state === "invalid") {
                 const box = driver.find(sheet, it => it.placeholder !== undefined && it.accepted !== undefined);
