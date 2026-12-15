@@ -4,7 +4,7 @@ Part of the closed set of components: [DESIGN.md, "Components"](../../DESIGN.md#
 
 ## `Lock`
 
-QML `Lock`, a template of the shell's alone: only the shell locks, so it is in `KubaOS.Components` only, with its section on the QML specimen's "Shell only" page. Its mockup page is the source of truth: Templates, Lock, in `design/mockups/`. *Not built yet: `modules/lock/LockSurface.qml` draws the lock as a column over a band of `opacity.backdrop`, with the clock in `clock` and the `size.password` field under it, in the light or dark scheme of the mode.*
+QML `Lock`, a template of the shell's alone: only the shell locks, so it is in `KubaOS.Components` only, with its section on the QML specimen's "Shell only" page. Its mockup page is the source of truth: Templates, Lock, in `design/mockups/`. The shell puts it on each screen's session-lock surface (`modules/lock/`), with PAM's answers and the wallpaper's depth files, and gives the tokens the wallpaper's night scheme while the session is locked (`colors-night.json`, `docs/CONTRACTS.md`).
 
 The lock screen. It has two phases, rest and awake, and always draws in the night scheme matugen derives from its wallpaper (`scheme-fidelity` in dark, as `dot-theme` makes it, with its derived roles), whatever the light or dark mode, so it looks the same in both.
 
@@ -43,5 +43,3 @@ Motion:
 - With reduce motion nothing pushes or slides, at rest or in any move: the lock holds the desktop's 1:1 picture with the city over it and no plate, and each move is a fade over `short`: locking fades the desktop out as the rest clock and its kicker fade in behind the city; waking fades the awake lock in (the field and the clock at its awake step, the blur and the dim over the picture and the city); going back to rest fades it out over `short` and the rest clock in behind the city over the next `short`; a finger not recognised wakes as waking does, the reader's mark already in `error`; unlocking fades the lock to the desktop; and neither the field nor the reader's mark shakes.
 
 Keys: at rest, any key on the screen with the pointer wakes it, a press too, and a finger the reader doesn't know, with its miss shown; a known finger unlocks it from rest. A key that types a character lands in the field as its first. Awake, Enter checks what is typed; Esc empties the field and goes back to rest; the field is the only stop for Tab; typing goes into the field whatever had the keyboard, and each key, press or touch keeps it awake for another `duration.lock_idle` (20 s), after which it goes back to rest. Waking lands the keyboard in the field; going to rest lands it on the lock, so the next key wakes it; unlocking gives it back to what had it before.
-
-*Not built yet: no QML draws the clock or its kicker from the screen's size, or stands it at the screen's share of its height; the proportional clock and its one place are the mockup's alone.*

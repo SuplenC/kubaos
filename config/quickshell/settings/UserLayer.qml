@@ -20,7 +20,8 @@ Singleton {
             clock: "desktop/clock",
             sysmon: "desktop/sysmon",
             network: "desktop/network",
-            workspaces: "desktop/workspaces"
+            workspaces: "desktop/workspaces",
+            wallpapers: "desktop/wallpapers"
         })
 
     // dir("clock"): the app's folder.

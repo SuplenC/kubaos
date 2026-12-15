@@ -57,8 +57,11 @@ Scope {
     readonly property bool keyAvailable: Settings.u2f && keyEnrolled && !keyBroken
     property string pendingPassword: ""
 
-    signal succeeded
+    // `byFinger`: the reader or the key unlocked, not the password.
+    signal succeeded(bool byFinger)
     signal failed
+    // The reader or the key didn't know the finger on it; `keyHint` says what the key wants.
+    signal missed
 
     // Locked state survives a config reload, so this can start out active.
     Component.onCompleted: startOthers()
@@ -120,9 +123,9 @@ Scope {
         }
         onCompleted: result => {
             if (result === PamResult.Success)
-                root.succeeded();
+                root.succeeded(false);
             else
-                root.fail(result === PamResult.Failed ? "Wrong password. Fat fingers? Try again." : `Authentication error: ${PamResult.toString(result)}`);
+                root.fail(result === PamResult.Failed ? "Wrong password" : `Authentication error: ${PamResult.toString(result)}`);
         }
     }
 
@@ -133,8 +136,9 @@ Scope {
         onPamMessage: root.fingerprintMessage = message
         onCompleted: result => {
             if (result === PamResult.Success) {
-                root.succeeded();
+                root.succeeded(true);
             } else if (result === PamResult.Failed || result === PamResult.MaxTries) {
+                root.missed();
                 retry.restart();
             } else {
                 // No reader or no enrolled finger: stay password-only.
@@ -172,7 +176,7 @@ Scope {
             root.keyMessage = "";
             if (result === PamResult.Success) {
                 root.keyState = "";
-                root.succeeded();
+                root.succeeded(true);
             } else if (root.keyState === "pin") {
                 // Stays until the next lock; the password works.
             } else if (result === PamResult.Failed || result === PamResult.MaxTries) {
@@ -181,6 +185,7 @@ Scope {
                     // timeout); a blocked fingerprint fails at once.
                     root.keyQuickFails = Date.now() - root.keyCueAt < 1500 ? root.keyQuickFails + 1 : 0;
                     root.keyState = root.keyQuickFails >= 2 ? "blocked" : "failed";
+                    root.missed();
                 } else if (root.keyState !== "blocked") {
                     // No cue: no enrolled key plugged in.
                     root.keyState = "";
