@@ -210,7 +210,7 @@ K.Sheet {
             visible: root.scrolls
             flush: true
             focused: scrolledList.activeFocus && root.keyed
-            implicitHeight: root.mostRows * K.Tokens.size.row_two_line + (root.mostRows - 1) * K.Tokens.space.s4 + K.Tokens.space.s12 * 2
+            implicitHeight: root.mostRows * (K.Tokens.size.row_two_line + K.Tokens.space.s4) - K.Tokens.space.s4 + K.Tokens.space.s12 * 2
 
             K.ListRows {
                 id: scrolledList

@@ -80,7 +80,7 @@ Corner {
 
                 visible: card.scrolls
                 flush: true
-                implicitHeight: card.mostRows * K.Tokens.size.row_two_line + (card.mostRows - 1) * K.Tokens.space.s4 + K.Tokens.space.s12 * 2
+                implicitHeight: card.mostRows * (K.Tokens.size.row_two_line + K.Tokens.space.s4) - K.Tokens.space.s4 + K.Tokens.space.s12 * 2
 
                 Rows {
                     down: card.down
