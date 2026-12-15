@@ -16,9 +16,11 @@
 //! # Not here
 //!
 //! - Where each group goes, and reading the file in the session: `parse_groups` and `positions` in
-//!   `config/hypr/workspace_blocks.lua`. Telling Hyprland of an edit: [`crate::desk`] after each
-//!   one, and the bar for hand edits (`config/quickshell/services/Hypr.qml`).
-//! - The menu's Items: [`crate::desk`].
+//!   `config/hypr/workspace_blocks.lua`. Telling Hyprland of an edit: the Command menu's desk Items
+//!   after each one (`crates/kotodama-kubaos`, `desk.rs`), and the bar for every edit, its own and
+//!   by hand (`config/quickshell/services/Hypr.qml`).
+//! - The menu's Items: `crates/kotodama-kubaos`, `desk.rs`; `kubaos workspaces name`, which the bar
+//!   renames a group with: `crates/kubaos-cli`.
 
 use std::collections::BTreeMap;
 use std::fs;

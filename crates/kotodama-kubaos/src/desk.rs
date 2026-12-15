@@ -17,9 +17,7 @@
 //!
 //! - Writing the screens file, its format, and which group goes where: `config/hypr/workspaces.lua`
 //!   and `config/hypr/workspace_blocks.lua`.
-//! - Reading and editing the groups file: [`groups`].
-
-pub mod groups;
+//! - Reading and editing the groups file: `kubaos_core::workspace_groups`.
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -35,8 +33,9 @@ use kotodama_protocol::Argument;
 use kotodama_protocol::Item;
 use kotodama_protocol::ItemKind;
 use kotodama_protocol::NamespacedKind;
+use kubaos_core::workspace_groups as groups;
+use kubaos_core::workspace_groups::Group;
 
-use crate::desk::groups::Group;
 use crate::run::Runner;
 use crate::toggles::Ran;
 use crate::updates;
