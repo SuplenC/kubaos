@@ -2335,4 +2335,14 @@ test("moving a group to another screen joins each of its workspaces to that scre
   same(world:shown_on("DP-1"), 12, "the first that moved shown")
 end)
 
+test("moving a group to the screen whose own group it is moves nothing", function()
+  local world, module, windows = three()
+  run(module.focus(2))
+
+  run(module.move_group_to_monitor(0, "eDP-1"))
+
+  same({ windows[1].workspace.id, windows[2].workspace.id, windows[3].workspace.id }, { 1, 2, 3 }, "where they were")
+  same(world:shown_on("eDP-1"), 2, "still shown")
+end)
+
 os.exit(failed == 0 and 0 or 1, true)

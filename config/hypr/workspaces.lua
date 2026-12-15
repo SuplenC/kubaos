@@ -1065,11 +1065,17 @@ end
 -- focused screen shows unless given, to screen `target`: each of its
 -- workspaces joins that screen's block as `move_to_monitor` moves one
 -- (`send_to`), and that screen shows the first that moved.
+-- The group of `target` itself, already its own, stays as it is.
 function M.move_group_to_monitor(block, target_name)
   return on_monitor(nil, function(monitor)
     local which = group_or_shown(block, monitor)
     local target = hl.get_monitor(target_name)
     if not which or not target then
+      return
+    end
+    -- Already that screen's own group: nothing moves and nothing is focused.
+    local _, by_connector = mapping()
+    if by_connector[target.name] == which then
       return
     end
     local pinned, leaving = pinned_counts(), {}
