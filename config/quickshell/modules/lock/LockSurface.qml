@@ -94,7 +94,10 @@ WlSessionLockSurface {
     Connections {
         target: root.auth
 
+        // Only the awake screen took the password, so only its field says it was wrong.
         function onFailed(): void {
+            if (lock.phase !== "awake")
+                return;
             root.miss = "error";
             root.missWords = root.auth.message;
             lock.wrong();

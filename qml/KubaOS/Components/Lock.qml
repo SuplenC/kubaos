@@ -254,7 +254,12 @@ Item {
     readonly property real rowTop: Math.floor((K.Tokens.size.bar - K.Tokens.size.bar_row) / 2 * root.dpr) / root.dpr
     // Where the bar's time is: its middle across, and its baseline under the band's top.
     readonly property real barCx: pill.x + pill.capsuleMiddle
-    property real barBase: 0
+    readonly property real barBase: {
+        const style = K.Tokens.type.body;
+        const ascent = K.Advances.ascent(style);
+        const height = ascent + K.Advances.descent(style);
+        return pill.timeTop + Math.round(((style.line - height) / 2 + ascent) * root.dpr) / root.dpr;
+    }
 
     // How far along its one flight the clock stands, rest (0) to the bar's time (1): waking takes it
     // `scale.clock_awake` of the way, unlocking the rest from there.
@@ -274,7 +279,8 @@ Item {
     // The kicker scales with the clock as it is drawn now, never under `size.lock_date_least`.
     readonly property real kickerK: Math.max(root.k, K.Tokens.size.lock_date_least / root.kickerSize)
     readonly property real kickerNow: root.kickerSize * root.kickerK
-    readonly property real kickerLine: K.Tokens.type.clock_date.line * root.kickerNow / K.Tokens.type.clock_date.size
+    // Its line, in the 64ths of a device pixel a text engine lays lines out in.
+    readonly property real kickerLine: Math.floor(K.Tokens.type.clock_date.line * root.kickerNow / K.Tokens.type.clock_date.size * 64 * root.dpr) / (64 * root.dpr)
     readonly property real placeWidth: K.Look.snapUp(root.placeAt20 * root.kickerNow / K.Tokens.type.clock_place.size, root.dpr)
     readonly property real dateWidth: K.Look.snapUp(root.dateAt20 * root.kickerNow / K.Tokens.type.clock_date.size, root.dpr)
     readonly property real kickerLeft: Math.floor((root.cx - (root.placeWidth + root.dateWidth) / 2) * root.dpr) / root.dpr
@@ -300,15 +306,6 @@ Item {
 
     clip: true
     focus: root.live
-
-    // The bar time's baseline under the band's top, read off the pill's layout and its font.
-    function readBar(): void {
-        const style = K.Tokens.type.body;
-        const ascent = K.Advances.ascent(style);
-        const height = ascent + K.Advances.descent(style);
-        const inside = Math.round(((style.line - height) / 2 + ascent) * root.dpr) / root.dpr;
-        root.barBase = pill.timeWords.mapToItem(pill, 0, 0).y + inside;
-    }
 
     onActiveFocusChanged: {
         if (root.activeFocus && root.live && root.phase === "awake" && root.playing !== "resting")
@@ -493,14 +490,16 @@ Item {
                     content: root.time,
                     natural: {
                         width: root.digitsRest * root.k + root.spread,
-                        height: root.sizeNow
+                        height: root.reference
                     }
                 })
 
+            // Laid out at the reference size and drawn at the clock's own: its box is the words'
+            // at `type.clock_rest`, from the digits' left and their cap top.
             x: root.clockLeft
             y: root.clockTop
-            width: root.digitsWidth
-            height: root.digitsHeight
+            width: K.Look.snapUp(K.Advances.of(K.Tokens.type.clock_rest, false, root.time), root.dpr)
+            height: root.reference
             visible: root.n.clock > 0
         }
     }
@@ -547,8 +546,6 @@ Item {
             periods: root.periods
             timeShown: root.n.barTime
             aroundShown: root.n.around
-            onWidthChanged: Qt.callLater(root.readBar)
-            Component.onCompleted: Qt.callLater(root.readBar)
         }
     }
 
@@ -781,7 +778,6 @@ Item {
     }
 
     onPictureChanged: root.tint = ""
-    onTimeChanged: Qt.callLater(root.readBar)
 
     // Words of the clock drawn at any size, a fraction of a pixel too, its baseline on `foot`: Qt
     // sets a font in whole pixels, and the rest of the size is a scale.

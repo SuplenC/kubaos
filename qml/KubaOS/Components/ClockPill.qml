@@ -56,8 +56,8 @@ Item {
     readonly property alias weatherHalf: outside
     readonly property Item openHalf: root.open === "weather" && root.hasWeather ? outside : when
     readonly property real capsuleMiddle: when.x + parts.x + capsule.x + capsule.width / 2
-    // The time's words, for the lock's clock to land on and leave from.
-    readonly property alias timeWords: timeWords
+    // The time's line, its top under the pill's, for the lock's clock to land on and leave from.
+    readonly property real timeTop: when.y + parts.y + capsule.y + timeWords.y
     // How far the capsule has filled, 0 to 1: its fill, its room and the time's ink.
     property real filled: root.open !== "" || root.recording ? 1 : 0
     readonly property color plain: root.recording ? K.Tokens.color.on_error_container : K.Tokens.color.on_surface_variant

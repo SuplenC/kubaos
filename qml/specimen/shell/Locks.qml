@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import KubaOS.Components as K
+import "../sections/samples.js" as Samples
 
 // The "Shell only" page's lock screens: the Lock page's samples
 // (`design/mockups/src/pages/templates/lock.ts`, `locks.ts`), with its words and its wallpapers,
@@ -11,7 +12,7 @@ K.Section {
     id: root
 
     title: "Lock"
-    description: "The lock screen at rest and awake on a cut-out, a dark sky and a picture with no depth; a 12-hour clock; the desktop's still locking and unlocking play on; the field checking, after a wrong password and after an unknown finger; the longest date, the narrowest and widest times and the longest misses; and no picture yet."
+    description: "The lock screen at rest and awake on a cut-out, a dark sky and a picture with no depth; a 12-hour clock; the desktop's still locking and unlocking play on; the field checking, after a wrong password and after an unknown finger; the longest date, the narrowest and widest times and the longest misses, in English and in the stand-in translation; and no picture yet."
 
     // A screen of the page's samples: a 16:10 panel, 1536 by 960 logical pixels.
     // design-allow(size): a sample's room, as the page's.
@@ -189,6 +190,31 @@ K.Section {
             phase: "awake"
             moment: "unknown"
             error: "Finger not recognised, try again"
+        }
+
+        Screen {
+            time: Samples.translated("23:58")
+        }
+
+        Screen {
+            date: Samples.translated("Wednesday, 30 September")
+        }
+
+        Screen {
+            phase: "awake"
+            date: Samples.translated("Wednesday, 30 September")
+        }
+
+        Screen {
+            phase: "awake"
+            moment: "error"
+            error: Samples.translated("Wrong password, try again")
+        }
+
+        Screen {
+            phase: "awake"
+            moment: "unknown"
+            error: Samples.translated("Finger not recognised, try again")
         }
 
         Screen {
