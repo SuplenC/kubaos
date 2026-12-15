@@ -213,7 +213,7 @@ pub struct Settings {
     /// A country code for the holidays, `""` for none, or `None` for the locale's country.
     pub holidays: Option<String>,
     pub first_weekday: Weekday,
-    /// The countdown shown next to the bar's clock, by name; `""` for none.
+    /// The countdown pinned to the time-keeping pill in the bar, by name; `""` for none.
     pub bar_countdown: String,
     pub countdowns: Vec<Countdown>,
     /// `None` for the locale's.

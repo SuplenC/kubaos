@@ -1,5 +1,5 @@
 //! KubaOS's date engine, offline: date search and maths, the month calendar with holidays, world
-//! clocks and countdowns. The clock popup reaches it through `kubaos-clock serve`, a long-lived
+//! clocks and countdowns, and the timers, alarms and stopwatch it keeps. The clock popup reaches it through `kubaos-clock serve`, a long-lived
 //! process speaking a line of JSON each way; the Command menu's KubaOS Extension links it.
 //!
 //! ```text
@@ -14,12 +14,15 @@
 //! - Reading queries ([`query`]) and what repeats ([`recurrence`]), the calendar's months and days
 //!   ([`calendar`]), holidays ([`holidays`]), zone names ([`zones`]), and the settings in the user
 //!   layer ([`settings`]).
+//! - Reading the words that make a timer, an alarm, a countdown or the stopwatch ([`reading`]), and
+//!   keeping them, what rings and what was missed, in the state folder ([`keeping`]).
 //! - The popup's protocol ([`serve`]).
 //!
 //! # Not here
 //!
-//! - The popup itself: `config/quickshell/modules/clock/`. The menu's answers and Items:
-//!   `crates/kotodama-kubaos/src/clock.rs` and `config/kotodama/kubaos.toml`.
+//! - The popup itself: `config/quickshell/modules/clock/`; the time-keeping pill and its sheet:
+//!   `config/quickshell/modules/timekeeping/`. The menu's answers and Items:
+//!   `crates/kotodama-kubaos/src/clock.rs`, `time_keeping.rs` and `config/kotodama/kubaos.toml`.
 
 pub mod calendar;
 pub mod holidays;
