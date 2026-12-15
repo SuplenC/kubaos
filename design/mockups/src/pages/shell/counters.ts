@@ -26,6 +26,7 @@ import {
   MANY,
   rowAlone,
   sheetBox,
+  TALLER,
 } from "./counters-parts.ts";
 
 type Shown = "rest" | "lit" | "pressed" | "open" | "disabled" | "empty" | "error";
@@ -39,11 +40,11 @@ const AT = { x: "calc(var(--space-s64) * 2)", y: "calc(var(--size-bar) + var(--s
 /** The sheet holding the list, `options` on it. */
 const listed = (counters: readonly Counter[] = COUNTERS, options: Parameters<typeof countersList>[1] = {}) => sheetBox(listPage(countersList(counters, options).element));
 
-const onList = screen((counters: readonly Counter[] = COUNTERS, options: Parameters<typeof countersList>[1] = {}) => countersOnScreen({ content: listed(counters, options) }));
+const onList = screen((counters: readonly Counter[] = COUNTERS, options: Parameters<typeof countersList>[1] = {}, height?: string) => countersOnScreen({ content: listed(counters, options), ...(height ? { height } : {}) }));
 
 const withMenu = screen((card: HTMLElement, row = 1) => countersOnScreen({ content: listed(COUNTERS, { menuOpen: row }), over: { card, ...AT } }));
 
-const withHistory = screen((counter: Counter, options: Parameters<typeof historyPage>[1] = {}) => countersOnScreen({ content: sheetBox(historyPage(counter, options)), height: "calc(var(--size-app_min_height) + var(--space-s64) * 3)" }));
+const withHistory = screen((counter: Counter, options: Parameters<typeof historyPage>[1] = {}) => countersOnScreen({ content: sheetBox(historyPage(counter, options)), height: TALLER }));
 
 /** The list with a prompt for Coffee's name or value under it, `typed` in it, the keyboard in it. */
 const withAsk = screen((what: Editing, options: { typed?: string; invalid?: boolean; counters?: readonly Counter[] } = {}) =>
@@ -221,7 +222,7 @@ export default page<Shown>({
     counts: [
       { name: "None", for: "the pill is gone", sample: () => countersOnScreen({ content: null, none: true }) },
       { name: "One", for: "one row; the sheet as tall as it", sample: () => onList([COUNTERS[3]!]) },
-      { name: "Twelve", for: "eight show; the list scrolls", sample: () => onList(MANY, { down: 0.5 }) },
+      { name: "Twelve", for: "eight show; the list scrolls", sample: () => onList(MANY, { down: 0.5 }, TALLER) },
     ],
   },
   motion: {

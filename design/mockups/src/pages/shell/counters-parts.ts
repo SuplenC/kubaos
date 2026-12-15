@@ -346,7 +346,9 @@ export function countersList(counters: readonly Counter[], options: ListOptions 
     if (options.down !== undefined) {
       const down = options.down;
       requestAnimationFrame(() => {
-        pane!.scrollTop = Math.round((pane!.scrollHeight - pane!.clientHeight) * down);
+        // Down the rows' own height: the glow round the last row's buttons reaches past them, and
+        // the pane counts it.
+        pane!.scrollTop = Math.round((column.offsetHeight - pane!.clientHeight) * down);
         made.thumb();
       });
     }
@@ -678,8 +680,6 @@ export function historyPage(counter: Counter, options: HistoryOptions = {}): HTM
   if (options.onBack) backButton.addEventListener("click", options.onBack);
   const head = row("s8", "centre", backButton, filling(clamped(counter.name, "body_strong")), text(`${log.length} ${log.length === 1 ? "change" : "changes"}`, "small", "on_surface_variant"));
   head.classList.add("ct-head");
-  const page = document.createElement("span");
-  page.className = "ct-history";
   const body = document.createElement("span");
   body.className = "ct-history-body";
 
@@ -737,7 +737,8 @@ export function historyPage(counter: Counter, options: HistoryOptions = {}): HTM
   }
   draw();
   const controls = stack("s8", "start", filling(groupWell), filling(sortWell));
-  page.append(filling(head), filling(controls), filling(body));
+  const page = stack("s8", "start", filling(head), filling(controls), filling(body));
+  page.classList.add("ct-history");
   return page;
 }
 
@@ -789,6 +790,8 @@ export function sheetBox(...content: Element[]): HTMLElement {
 /** The screen's corner the sheet is drawn in, and its height. */
 export const CORNER = "calc(var(--size-panel) + var(--space-s64) * 3)";
 export const TALL = "calc(var(--size-app_min_height) + var(--space-s64))";
+/** A screen tall enough for the history, or for eight rows and the foot under them. */
+export const TALLER = "calc(var(--size-app_min_height) + var(--space-s64) * 3)";
 
 export interface ScreenOptions {
   readonly content?: HTMLElement | null;
