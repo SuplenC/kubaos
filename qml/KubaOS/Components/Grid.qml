@@ -7,7 +7,7 @@ import KubaOS.Components as K
 // take their share of `weights`.
 //
 // A row is as tall as its tallest child, and a child that has `fillHeight` is stretched to it, so
-// cards side by side end together.
+// cards side by side end together. Its padding is inside its box, around the columns.
 K.Layout {
     id: root
 
@@ -62,7 +62,7 @@ K.Layout {
     function arrange(kids: list<Item>): void {
         const dpr = root.dpr;
         const snapUp = v => K.Look.snapUp(v, dpr);
-        const spans = root.spans(root.width);
+        const spans = root.spans(root.width - root.leftPadding - root.rightPadding);
         const rows = [];
         for (let first = 0; first < kids.length; first += spans.length)
             rows.push(kids.slice(first, first + spans.length));
@@ -70,15 +70,15 @@ K.Layout {
             const span = spans[column];
             root.fit(kid, span.width, span.width);
             kid.height = snapUp(kid.implicitHeight);
-            kid.x = span.x;
+            kid.x = root.leftPadding + span.x;
             return Math.max(tallest, kid.height);
         }, 0)));
         const gaps = root.gap * Math.max(rows.length - 1, 0);
         const tallest = Math.max(0, ...needed);
         const own = root.uniformRows ? needed.map(() => tallest) : needed;
-        const share = K.Look.snap(Math.max(root.height - gaps, 0) / Math.max(rows.length, 1), dpr);
+        const share = K.Look.snap(Math.max(root.height - root.topPadding - root.bottomPadding - gaps, 0) / Math.max(rows.length, 1), dpr);
         const heights = root.fillHeight ? own.map(() => share) : own;
-        let y = 0;
+        let y = root.topPadding;
         rows.forEach((cells, row) => {
             const height = heights[row];
             for (const kid of cells) {
@@ -90,7 +90,7 @@ K.Layout {
         });
         root.implicitWidth = 0;
         // What its rows need, whatever height it is given: sharing that out must not ask for it.
-        root.implicitHeight = own.reduce((sum, height) => sum + height, 0) + gaps;
+        root.implicitHeight = root.topPadding + own.reduce((sum, height) => sum + height, 0) + gaps + root.bottomPadding;
     }
 
     onHeightChanged: {
