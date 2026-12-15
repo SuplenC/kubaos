@@ -120,8 +120,8 @@ TestCase {
 
         compare(lock.field.text, "");
         compare(lock.playing, "wrong");
-        lock.seek(1);
-        verify(lock.n.jolt !== 0 || lock.playing === "wrong");
+        lock.seek(K.Tokens.duration.micro / 2);
+        verify(lock.n.jolt > 0, "the field jolts aside");
         suite.playOut();
         compare(lock.phase, "awake");
         compare(lock.n.jolt, 0);
@@ -186,7 +186,7 @@ TestCase {
         compare(lock.field.text, "m");
     }
 
-    function test_unlocking_is_bounded_and_ends_on_the_desktop() {
+    function test_unlocking_ends_on_the_desktop() {
         lock.wake("");
         suite.playOut();
 
@@ -194,10 +194,46 @@ TestCase {
 
         compare(lock.playing, "unlocking");
         verify(lock.opening);
-        const length = 1e5;
-        lock.seek(length);
+        suite.playOut();
         compare(lock.phase, "desktop");
         compare(finished.signalArguments[finished.count - 1][0], "unlocking");
+    }
+
+    function test_each_opening_ends_by_the_time_the_shell_lets_the_session_go_data() {
+        const each = [];
+        for (const reduced of [false, true]) {
+            each.push({
+                tag: `unlocking${reduced ? ", reduced" : ""}`,
+                reduced: reduced,
+                from: "awake",
+                finger: false
+            });
+            each.push({
+                tag: `knownAwake${reduced ? ", reduced" : ""}`,
+                reduced: reduced,
+                from: "awake",
+                finger: true
+            });
+            each.push({
+                tag: `touching${reduced ? ", reduced" : ""}`,
+                reduced: reduced,
+                from: "rest",
+                finger: true
+            });
+        }
+        return each;
+    }
+
+    function test_each_opening_ends_by_the_time_the_shell_lets_the_session_go(data) {
+        K.Motion.reduced = data.reduced;
+        lock.phase = data.from;
+
+        lock.unlock(data.finger);
+        verify(lock.playing !== "");
+        lock.seek(K.LockMoves.longestOpening(K.Tokens.duration));
+
+        compare(lock.playing, "");
+        compare(lock.phase, "desktop");
     }
 
     function test_nothing_but_opening_plays_once_it_opens() {
@@ -230,6 +266,50 @@ TestCase {
         compare(lock.playing, "locking");
         suite.playOut();
         compare(lock.phase, "rest");
+    }
+
+    function test_a_key_while_it_locks_wakes_it_from_where_it_stands_data() {
+        return [
+            {
+                tag: "moving",
+                reduced: false
+            },
+            {
+                tag: "reduced",
+                reduced: true
+            }
+        ];
+    }
+
+    function test_a_key_while_it_locks_wakes_it_from_where_it_stands(data) {
+        K.Motion.reduced = data.reduced;
+        lock.lockIn(false);
+        lock.seek(K.Tokens.duration.short / 2);
+        const windows = lock.n.windows;
+
+        keyClick(Qt.Key_M);
+        keyClick(Qt.Key_O);
+
+        compare(lock.playing, "waking");
+        compare(lock.n.windows, windows, "it wakes from where the numbers stand");
+        compare(lock.field.text, "mo");
+        suite.playOut();
+        compare(lock.phase, "awake");
+        compare(lock.n.windows, 0);
+        compare(lock.n.barred, 0);
+        compare(lock.n.push, 1);
+        compare(lock.field.text, "mo");
+    }
+
+    function test_a_press_while_it_locks_wakes_it() {
+        lock.lockIn(false);
+        lock.seek(K.Tokens.duration.short / 2);
+
+        mouseClick(lock);
+
+        compare(lock.playing, "waking");
+        suite.playOut();
+        compare(lock.phase, "awake");
     }
 
     function test_locking_still_goes_straight_to_rest() {

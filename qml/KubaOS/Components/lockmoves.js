@@ -184,6 +184,18 @@ function endsIn(name) {
     return MOVES[name] ? MOVES[name].ends : "";
 }
 
+// A duration's milliseconds, by its token's name in `durations` (`Tokens.duration`).
+function msOf(durations, name) {
+    return name === "instant" ? 0 : durations[name];
+}
+
+// The longest any opening to the desktop takes, with reduce motion or without: as long as the
+// shell holds the session locked after the right password or finger, at most.
+function longestOpening(durations) {
+    const ms = name => msOf(durations, name);
+    return Math.max(...["unlocking", "knownAwake", "touching"].map(name => Math.max(length(timed(tracksOf(name, false), ms)), length(timed(tracksOf(name, true), ms)))));
+}
+
 // `y` of a cubic Bézier curve through (0, 0), (x1, y1), (x2, y2) and (1, 1) where its `x` is `x`,
 // as CSS's `cubic-bezier()` eases.
 function eased(curve, x) {
