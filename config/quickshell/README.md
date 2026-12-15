@@ -61,10 +61,10 @@ Quickshell hot-reloads on save. `~/.config/quickshell` is a read-only copy (`hom
 | `qs ipc call controlcenter bluetooth` | The control center on its Bluetooth tab, searching for devices |
 | `qs ipc call controlcenter keyboard` | The control center on its Keyboard tab |
 | `qs ipc call recorder toggle` / `stop` | Record the focused monitor / stop any recording or replay (`dot-hypr-record`) |
-| `qs ipc call clock toggle` / `settings` | The clock popup under the bar's clock / on its settings page |
-| `qs ipc call clock search <text>` | The clock popup with a date search typed in |
+| `qs ipc call clock toggle` / `weather` | The clock card under the bar's clock / on home's weather |
+| `qs ipc call clock search <text>` | The clock card with the day a date search lands on picked |
 | `qs ipc call clock timer <duration>` / `alarm <time>` / `stopwatch` | Start a timer, set an alarm, start or stop the stopwatch |
-| `qs ipc call clock status` | The engine, timer, stopwatch, alarms and whether the popup is open (JSON) |
+| `qs ipc call clock status` | The engine, timer, stopwatch, alarms and whether the card is open (JSON) |
 | `qs ipc call sysmon toggle` / `open` | The system monitor's panel, out of the right edge |
 | `qs ipc call sysmon process <pid>` | The panel on a process's details, with End and Kill |
 | `qs ipc call sysmon pill <on\|off\|toggle>` | The bar's monitor pill, remembered in `sysmon.toml` |
@@ -131,8 +131,8 @@ modules/
   osd/                  volume / brightness OSD
   lock/                 Lock (WlSessionLock), LockSurface, Auth (PAM)
   powermenu/            PowerMenu
-  clock/                ClockPopup (the bar clock's popup), the month on K.Calendar (month and year views),
-                        AnalogFace, Tools (timer, stopwatch, alarms), ClockSettings
+  clock/                ClockPopup (the bar clock's card, on the services), ClockCard (its clock and
+                        weather views, from words.js), words.js (the words both views say)
   sysmon/               SysmonPanel (the monitor pill's side panel), Section (a reading's card),
                         Processes, ProcessRow and ProcessDetails (the busiest, details, End and
                         Kill), panel.js (its subtitle and rows)

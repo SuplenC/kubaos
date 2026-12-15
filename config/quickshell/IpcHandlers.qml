@@ -111,16 +111,20 @@ Scope {
         target: "clock"
 
         function toggle(): void {
-            Panels.toggle("clock");
+            if (Panels.current === "clock")
+                Panels.close();
+            else
+                Time.openOn("clock", "home");
         }
 
-        function settings(): void {
-            Time.show("settings", "");
+        // The card on home's weather.
+        function weather(): void {
+            Time.openOn("weather", "home");
         }
 
-        // The popup with `text` in its date search.
+        // The card with the day `text` lands on picked: `next friday`, `days until christmas`.
         function search(text: string): void {
-            Time.show("", text);
+            Time.search(text);
         }
 
         // Starts a timer (25m, 1h30m, 90 seconds); a notification says
@@ -144,10 +148,10 @@ Scope {
             });
         }
 
-        // Starts or stops the stopwatch, with the popup open on it.
+        // Starts or stops the stopwatch; a notification says how long it has run.
         function stopwatch(): void {
             Time.toggleStopwatch();
-            Time.show("stopwatch", "");
+            Time.notify("Stopwatch", Time.stopwatchRunning ? "Running" : `Stopped at ${Time.face(Time.stopwatchElapsed(Date.now()), true)}`);
         }
 
         // JSON: whether the engine runs, today, the zones, countdowns,
