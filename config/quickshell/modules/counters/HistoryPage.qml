@@ -227,29 +227,15 @@ FocusScope {
                 color: line.muted
             }
 
-            // A change's value after it, alone; a group's sum after its sign.
+            // A change's value after it; a group's sum with its sign, a mark in the box beside the
+            // figures, so "+5" among two-figure sums sits whole at the box's end.
             K.RollingNumber {
-                visible: line.modelData.sign === ""
+                id: number
+
                 value: line.modelData.value
                 widest: line.modelData.widest
+                format: line.modelData.sign === "" ? null : count => line.modelData.sign + number.counted(count)
                 color: line.main
-            }
-
-            K.Row {
-                visible: line.modelData.sign !== ""
-                align: "centre"
-
-                K.Text {
-                    text: line.modelData.sign
-                    style: K.Tokens.type.mono_large
-                    color: line.main
-                }
-
-                K.RollingNumber {
-                    value: line.modelData.value
-                    widest: line.modelData.widest
-                    color: line.main
-                }
             }
         }
     }

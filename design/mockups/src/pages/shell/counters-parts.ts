@@ -70,7 +70,7 @@ function logOf(count: number, value: number, cap?: number): Change[] {
 export const COUNTERS: readonly Counter[] = [
   { name: "Coffee", value: 3, rule: "every day at 9:00", log: logOf(64, 3) },
   { name: "Glasses of water", value: 7, cap: 8, log: logOf(40, 7, 8) },
-  { name: "Push-ups", value: 120, rule: "every Monday at 0:00", log: logOf(80, 120) },
+  { name: "Push-ups", value: 120, rule: "every Monday at 0:00", log: logOf(90, 120) },
   { name: "Counter", value: 0, log: [] },
 ];
 
@@ -711,7 +711,7 @@ export function historyPage(counter: Counter, options: HistoryOptions = {}): HTM
       return;
     }
     const lines = historyLines(log, group, sort);
-    const widest = "0".repeat(Math.max(...lines.map((each) => each.value.replace(/\D/g, "").length)) + (group === "change" ? 0 : 1));
+    const widest = (group === "change" ? "" : "+") + "0".repeat(Math.max(...lines.map((each) => each.value.replace(/\D/g, "").length)));
     const rows = lines.map((line) => {
       const made = listRow({ title: line.title });
       made.classList.add("ct-line");
@@ -742,12 +742,12 @@ export function historyPage(counter: Counter, options: HistoryOptions = {}): HTM
   return page;
 }
 
-/** A value or a group's sum still, in a box as wide as `widest`: "+12" in "+00". */
+/** A value or a group's sum still, in a box as wide as `widest`: "+12" in "+00", the sign a mark in
+ *  the box beside the figures, so "+5" among two-figure sums reads "+5", held to the box's end. */
 function rollingStill(words: string, widest: string): HTMLElement {
-  const sign = words.startsWith("+") ? "+" : "";
-  const shown = rollingNumber({ value: Number(words.replace(/\D/g, "")), widest: widest.slice(sign ? 1 : 0) || "0" });
-  if (!sign) return shown.element;
-  return row(0, "centre", text("+", "mono_large"), shown.element);
+  const value = Number(words.replace(/\D/g, ""));
+  if (!words.startsWith("+")) return rollingNumber({ value, widest }).element;
+  return rollingNumber({ value, widest, format: (each) => `+${each}` }).element;
 }
 
 /** The list page's foot: a divider, then New counter, a row of its own, flush as the counters' are,

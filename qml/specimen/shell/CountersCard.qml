@@ -255,28 +255,14 @@ Corner {
             color: line.muted
         }
 
+        // A group's sum with its sign, a mark in the box beside the figures.
         K.RollingNumber {
-            visible: line.modelData.sign === ""
+            id: number
+
             value: line.modelData.value
             widest: line.modelData.widest
+            format: line.modelData.sign === "" ? null : count => line.modelData.sign + number.counted(count)
             color: line.main
-        }
-
-        K.Row {
-            visible: line.modelData.sign !== ""
-            align: "centre"
-
-            K.Text {
-                text: line.modelData.sign
-                style: K.Tokens.type.mono_large
-                color: line.main
-            }
-
-            K.RollingNumber {
-                value: line.modelData.value
-                widest: line.modelData.widest
-                color: line.main
-            }
         }
     }
 }

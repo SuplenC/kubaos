@@ -51,7 +51,7 @@ const COUNTERS = [
         name: "Push-ups",
         value: 120,
         rule: "every Monday at 0:00",
-        log: logOf(80, 120)
+        log: logOf(90, 120)
     },
     {
         name: "Counter",
@@ -157,7 +157,7 @@ function historyLines(log, group, sort) {
     const sorted = lines.sort(order);
     const most = Math.max(1, ...sorted.map(line => String(line.value).length));
     return sorted.map(line => Object.assign(line, {
-                widest: "0".repeat(most)
+                widest: (sorted[0]?.sign ?? "") + "0".repeat(most)
             }));
 }
 
