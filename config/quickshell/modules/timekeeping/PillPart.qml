@@ -15,6 +15,8 @@ Loader {
     required property var formats
     // The pill it stands in, whose press its capsule shows.
     required property K.Pill pill
+    // Whether the time moves, a running timer's ring gliding down; held, it stays at its share.
+    property bool live: true
 
     readonly property var thing: root.part.thing
     readonly property string words: Keeping.pillWords(root.part, root.now, root.ringing, root.formats)
@@ -64,7 +66,7 @@ Loader {
                 visible: root.thing.kind === "timer"
                 size: "pill"
                 share: root.thing.kind === "timer" ? Keeping.timerLeft(root.thing, root.now) / Math.max(1, root.thing.total) : 0
-                total: root.thing.kind === "timer" ? root.thing.total : 0
+                total: root.live && root.thing.kind === "timer" ? root.thing.total : 0
             }
 
             K.Icon {
