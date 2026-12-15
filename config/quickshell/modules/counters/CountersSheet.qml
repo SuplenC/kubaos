@@ -21,6 +21,7 @@ K.Sheet {
     property string page: "list"
     // The counters' rows past which the list scrolls.
     readonly property int mostRows: 8
+    readonly property bool scrolls: Counters.list.length > root.mostRows
     // What the prompt asks for: "name", "value" or "new"; the counter it changes for the first two.
     property string asking: ""
     property var askedFor: null
@@ -143,22 +144,29 @@ K.Sheet {
         fill: true
         gap: K.Tokens.space.s8
 
+        // Up to `mostRows` counters lie flush on the sheet; past that they scroll, flush still, the
+        // ninth row showing under the eighth that there are more. The one view moves between the
+        // two, so the keyboard's row and the rolling values stay as a counter is added or removed.
         K.List {
+            visible: !root.scrolls
             flush: true
             focused: list.activeFocus && root.keyed
 
             // The rows' room: a layout lays out no view of its own, as it takes one for a Repeater
             // (it has `itemAt`), so the view fills this.
             Item {
+                id: plainRoom
+
                 readonly property bool fillWidth: true
 
-                implicitHeight: Math.max(0, Math.min(list.count, root.mostRows) * (K.Tokens.size.row_two_line + list.spacing) - list.spacing)
+                implicitHeight: Math.max(0, list.count * (K.Tokens.size.row_two_line + list.spacing) - list.spacing)
 
                 K.ListRows {
                     id: list
 
                     readonly property string widest: Logic.widest(Counters.list)
 
+                    parent: root.scrolls ? scrolling.content : plainRoom
                     anchors.fill: parent
                     highlightShown: list.activeFocus && (root.keyed || root.clicked)
                     // Kept by id, so a counter that changes keeps its row and its value rolls.
@@ -218,22 +226,37 @@ K.Sheet {
             }
         }
 
-        K.Divider {}
+        K.ScrollingList {
+            id: scrolling
 
-        K.List {
+            visible: root.scrolls
             flush: true
-            focused: newRow.activeFocus && root.keyed
+            focused: list.activeFocus && root.keyed
+            implicitHeight: root.mostRows * K.Tokens.size.row_two_line + (root.mostRows - 1) * K.Tokens.space.s4 + K.Tokens.space.s12 * 2
+        }
 
-            K.ListRow {
-                id: newRow
+        // The foot: a divider, then New counter, flush as the counters are.
+        K.Stack {
+            fill: true
+            gap: K.Tokens.space.s8
 
-                title: "New counter"
-                icon: "add"
-                selected: newRow.activeFocus && root.keyed
-                Keys.onPressed: root.keyed = true
-                activeFocusOnTab: true
-                KeyNavigation.backtab: list
-                onActivated: root.askNew()
+            K.Divider {}
+
+            K.List {
+                flush: true
+                focused: newRow.activeFocus && root.keyed
+
+                K.ListRow {
+                    id: newRow
+
+                    title: "New counter"
+                    icon: "add"
+                    selected: newRow.activeFocus && root.keyed
+                    Keys.onPressed: root.keyed = true
+                    activeFocusOnTab: true
+                    KeyNavigation.backtab: list
+                    onActivated: root.askNew()
+                }
             }
         }
     }
