@@ -2,6 +2,13 @@
    `lib/description.ts` and `lib/scroll.ts`. Every length is a token in the page's own CSS pixels,
    which are device pixels, as in `lib.css`. */
 
+/* How far a table row's details are open, 0 shut to 1 open. */
+@property --table-open {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
 /* How much of its room a live row has, 0 while it arrives or leaves, and how far a moved row
    still is from its new place, 1 to 0, in its own distance (`--from-y`). */
 @property --grow {
@@ -531,6 +538,19 @@
 
 .k-table-row.k-control[data-current][data-pointer] {
   --hover: 1;
+}
+
+/* A row's details under it (`details` in `lib/table.ts`), opening to their height. */
+.k-table-details {
+  height: calc(var(--table-open) * var(--natural, 0px));
+  overflow: clip;
+}
+
+.k-table-details-body {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-s8) var(--space-s12) var(--space-s12);
 }
 
 /* A description list (`lib/description.ts`): labels a quarter of the width and values the rest,

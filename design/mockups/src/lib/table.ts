@@ -12,6 +12,8 @@
 // white-hot. The pointer moving onto a row puts the keyboard on it, but quietly (`data-pointer`):
 // the state layer's faint shape, no tube. The picked row is `secondary_container`, its
 // words `on_secondary_container`, and lit it keeps its tube on that, as a Tonal button does.
+//
+// A row may open its details under it (`details`), the rows below moving down as they open.
 
 import "./lists.css";
 import { focusRing } from "./focus.ts";
@@ -78,6 +80,21 @@ export interface TableOptions {
   readonly pinned?: TablePinned;
   /** Picking a row: the owner draws it picked. */
   readonly onPick?: (index: number) => void;
+  /** What a row holds beyond its cells, open under it, the rows below moved down: a process's details. */
+  readonly details?: { readonly at: number; readonly body: HTMLElement };
+}
+
+/**
+ * A row's details under it: `body` `space.s8` under the row and `space.s12` in from its sides and
+ * foot, as the row's words are, opening to its height (`--table-open`, 0 shut to 1 open).
+ */
+function detailsUnder(body: HTMLElement): HTMLElement {
+  body.classList.add("k-table-details-body");
+  const box = document.createElement("span");
+  box.className = "k-table-details";
+  box.append(body);
+  new ResizeObserver(() => box.style.setProperty("--natural", `${body.offsetHeight}px`)).observe(body);
+  return box;
 }
 
 export function table(columns: readonly Column[], rows: readonly TableRowSpec[], options: TableOptions = {}): HTMLElement {
@@ -91,6 +108,7 @@ export function table(columns: readonly Column[], rows: readonly TableRowSpec[],
   header.append(...columns.map((column) => cell(column.title, column, true)));
   const items = rows.map((spec, index) => tableRow(columns, spec, index === options.current ? options.pinned : undefined));
   box.append(header, ...items);
+  if (options.details) items[options.details.at]?.after(detailsUnder(options.details.body));
   let current = options.current ?? -1;
   items[current]?.setAttribute("data-current", "");
 
