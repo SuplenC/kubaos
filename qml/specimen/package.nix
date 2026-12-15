@@ -42,6 +42,13 @@ let
       ../../config/quickshell/modules/clock/ClockCard.qml
       ../../config/quickshell/modules/clock/words.js
       ../../test/shots/fakes/qs/services/stand-in.js
+      # The time-keeping pill's parts and the sheet's inside, which the Time-keeping section draws.
+      ../../config/quickshell/modules/timekeeping/PillPart.qml
+      ../../config/quickshell/modules/timekeeping/TimeKeepingBody.qml
+      ../../config/quickshell/modules/timekeeping/RingBlock.qml
+      ../../config/quickshell/modules/timekeeping/ThingRow.qml
+      ../../config/quickshell/modules/timekeeping/LapsBlock.qml
+      ../../config/quickshell/modules/timekeeping/keeping.js
       # The icons the Dialogs section's callers show.
       ../../crates/kubaos-kobo/assets/logo/kubaos-mark.svg
       # The picture the notifications' samples carry, and the Backdrops section's, with Kōbō's sign.

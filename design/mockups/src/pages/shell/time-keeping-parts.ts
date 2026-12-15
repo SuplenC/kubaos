@@ -762,7 +762,7 @@ export function typeBox(options: BoxOptions = {}): HTMLElement {
   let line: HTMLElement | null = null;
   let chips: HTMLElement | null = null;
   function say(): void {
-    const fresh = note(invalid ? `Can't read that. ${TRY}` : noteFor(typed, now), invalid);
+    const fresh = filling(note(invalid ? `Can't read that. ${TRY}` : noteFor(typed, now), invalid));
     if (line) line.replaceWith(fresh);
     else holder.append(fresh);
     line = fresh;

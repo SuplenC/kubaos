@@ -44,7 +44,8 @@ osd                 config/quickshell/modules/osd config/quickshell/modules/fram
 notifications       config/quickshell/modules/notifications config/quickshell/modules/frame config/quickshell/modules/bar
 counters            config/quickshell/modules/counters config/quickshell/modules/frame config/quickshell/modules/bar
 timekeeping         config/quickshell/modules/timekeeping config/quickshell/modules/frame config/quickshell/modules/bar
-bar+timekeeping     config/quickshell/modules/timekeeping/keeping.js
+bar+timekeeping+specimen/qml config/quickshell/modules/timekeeping/keeping.js config/quickshell/modules/timekeeping/PillPart.qml
+timekeeping+specimen/qml config/quickshell/modules/timekeeping/TimeKeepingBody.qml config/quickshell/modules/timekeeping/RingBlock.qml config/quickshell/modules/timekeeping/ThingRow.qml config/quickshell/modules/timekeeping/LapsBlock.qml
 lock                config/quickshell/modules/lock
 polkit              config/quickshell/modules/polkit
 menu                config/quickshell/modules/menu
