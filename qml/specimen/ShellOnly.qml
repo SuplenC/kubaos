@@ -47,6 +47,9 @@ K.Page {
             S.DepthPictures {
             }
 
+            S.Locks {
+            }
+
             S.NotificationCards {
             }
 
