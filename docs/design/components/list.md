@@ -69,7 +69,7 @@ A list a scan updates while it shows, which never jumps (`DESIGN.md`, "Motion"),
 
 The row under the pointer is held still: the list scrolls with the rooms above it, or, where it can't scroll that far or the row itself would move or leave, the update waits until the pointer leaves the row. It is held still only for what arrives from elsewhere: a change the person's own press caused shows at once, whichever row the pointer is on. The update that takes away the row last pressed, or moves it to another place or under another label, is that press's answer: its × or Delete forgot it, or its network connected and goes to the top. The keyboard holds nothing: an update shows at once, and the keyboard stays on its row wherever that goes. A list as tall as its rows scrolls nothing of its own, so it holds no row still. In Rust `Live::update` takes the row under the pointer as `Pointed`, the app names the row a press took with `Live::press`, and `Live::release` plays what waited; in QML the list knows both (`LiveRow`'s `pointed`, `LiveList`'s `press`).
 
-*Not built yet: the mockup and `kubaos-ui` have no drawer.*
+*Not built yet: `kubaos-ui`'s live list has no drawer. The mockup draws one on the List page and in the control center's Bluetooth tab, where Show and Hide open and close it.*
 
 ## `EmptyList`
 
