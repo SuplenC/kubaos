@@ -445,9 +445,11 @@ export function setupWindow(options: SetupOptions): HTMLElement {
   const { box: list } = scrolled("ScrollingList", rows, { height: "100%" });
   list.tabIndex = 0;
   const online = options.online ?? true;
+  // Offline, what needs the internet is a line under the chip, so the chip stays as short as the
+  // online one and never passes the side.
   const status = online
     ? chip({ label: "Online", kind: "Neutral", icon: "wifi" })
-    : chip({ label: "Offline: drivers, fprintd and Bitwarden need the internet", kind: "Neutral", icon: "wifi_off" });
+    : filling(stack("s4", "start", chip({ label: "Offline", kind: "Neutral", icon: "wifi_off" }), wrapped("Drivers, fprintd and Bitwarden need the internet.", "small", "on_surface_variant")));
   const hints: readonly KeyHint[] = [
     ["↑ ↓", "pick a card"],
     ["Tab", "next control"],
