@@ -51,7 +51,9 @@
 // the group's alone, under its name. The deletes are held. Delete group closes every window in the
 // group: the screen's own group keeps one empty workspace and never goes; a borrowed group goes
 // whole, its rule, name and workspaces shrinking out, until its own screen is connected again.
-// Move to group and Move to screen open their lists in place, Back first, as every submenu.
+// Move to group and Move to screen open their lists in place, Back first, as every submenu: the
+// other groups, and the screens less the one a screen's own group belongs to (a borrowed group may
+// go to the screen it is shown on, joining its own group). With nothing to list, either is off.
 //
 // It isn't the library's `Pill`: its cells glide every frame. It has no part in `src/lib/` yet.
 
@@ -101,11 +103,15 @@ export interface DragPin {
   readonly over?: number;
 }
 
-/** A still of the menu open: on `workspace`, or on `group`'s name, its delete held `holding` of the way. */
+/**
+ * A still of the menu open: on `workspace`, or on `group`'s name, its delete held `holding` of the
+ * way, or its Move to group or Move to screen list open (`list`).
+ */
 export interface MenuPin {
   readonly workspace?: number;
   readonly group?: number;
   readonly holding?: number;
+  readonly list?: "group" | "screen";
 }
 
 /**
@@ -136,6 +142,8 @@ export interface WorkspacesOptions {
   readonly pointer?: number;
   readonly drag?: DragPin;
   readonly menu?: MenuPin;
+  /** The screens plugged in, this pill's first: the Overview's two stand-ins unless given. */
+  readonly screens?: readonly string[];
 }
 
 /**
@@ -766,6 +774,13 @@ export function workspaces(options: WorkspacesOptions = {}): HTMLElement {
     return result;
   }
 
+  /**
+   * A still's disc is drawn in its pill, at the pill's own pixels, so the picture of a still, a
+   * move's sample among them, shows it on its place wherever the page puts the pill. Only a live
+   * drag lifts it into the top layer, where nothing the pill is drawn in cuts it.
+   */
+  const inPill = options.drag !== undefined;
+
   /** The disc's place: where it is drawn from, and the offset still easing out of it. */
   let base: Point = { x: 0, y: 0 };
   let easings: Animation[] = [];
@@ -776,6 +791,7 @@ export function workspaces(options: WorkspacesOptions = {}): HTMLElement {
    * taken out of the zoom the pill is drawn at.
    */
   function client(point: Point): Point {
+    if (inPill) return point;
     const box = element.getBoundingClientRect();
     const unzoom = element.offsetWidth / Math.max(1, box.width);
     return { x: box.left * unzoom + point.x, y: box.top * unzoom + point.y };
@@ -809,14 +825,18 @@ export function workspaces(options: WorkspacesOptions = {}): HTMLElement {
     disc.className += " shell-ws-disc";
     const roll = numeral(slotOf(id), numberStyle(kanji), "on_surface");
     disc.append(roll.element);
-    // In the top layer, the disc is never cut by the pill or by any box the pill is drawn in; it
-    // stays in the pill's tree, so it is drawn in the pill's own tokens.
+    // In the top layer while dragged live, the disc is never cut by the pill or by any box the
+    // pill is drawn in; it stays in the pill's tree, so it is drawn in the pill's own tokens.
     // It floats over the page, out of the pill's box, as a select's open list does: a plain box,
     // held to its own boxes rather than the pill's.
     probe(disc, { role: "box" }, { floats: true });
+    if (inPill) {
+      disc.dataset.still = "";
+      element.append(disc);
+      return { disc, roll };
+    }
     disc.popover = "manual";
     element.append(disc);
-    // A still's pill may not be on the page yet: its disc shows once it is (`onPage`).
     if (element.isConnected) disc.showPopover();
     return { disc, roll };
   }
@@ -943,7 +963,7 @@ export function workspaces(options: WorkspacesOptions = {}): HTMLElement {
    * The menu of a workspace (`workspace`, its windows' key) or of a group (`block`): the
    * workspace's actions, then its group's. `still` draws it pinned, its delete held `holding` of the way.
    */
-  function openMenu(on: { workspace: string } | { block: number }, anchor: HTMLElement, still?: { readonly holding?: number }): void {
+  function openMenu(on: { workspace: string } | { block: number }, anchor: HTMLElement, still?: { readonly holding?: number; readonly list?: "group" | "screen" }): void {
     if (!room) return;
     closeMenu();
     const band = "workspace" in on ? bandOf(on.workspace)! : bands.find((each) => each.block === on.block)!;
@@ -960,10 +980,15 @@ export function workspaces(options: WorkspacesOptions = {}): HTMLElement {
         "separator",
       );
     }
+    // A screen's own group goes to any other screen; a borrowed one to any, this one too, where it
+    // joins this screen's own group.
+    const screens = options.screens ?? SCREENS;
+    const targets = band.borrowed ? screens : screens.slice(1);
+    const toScreen = () => sub(targets.map((name) => ({ spec: { label: name }, act: () => {} })));
     rows.push(
       { heading: "workspace" in on ? "This group" : groupName(band) },
       { spec: { label: "Rename", disabled: !band.borrowed || band.name === "" }, act: () => rename(band.block) },
-      { spec: { label: "Move to screen", submenu: true }, act: () => sub(SCREENS.map((name) => ({ spec: { label: name }, act: () => {} }))) },
+      { spec: { label: "Move to screen", submenu: true, disabled: targets.length === 0 }, act: toScreen },
       { spec: { label: "Delete group", held: true }, act: () => deleteGroup(band) },
     );
     const showRows = (list: readonly Row[], back: (() => void) | null) => {
@@ -1003,6 +1028,10 @@ export function workspaces(options: WorkspacesOptions = {}): HTMLElement {
     const main = () => showRows(rows, null);
     const sub = (list: readonly Row[]) => showRows([{ spec: { label: "Back", icon: "arrow_back" }, act: main }, "separator", ...list], main);
     main();
+    // A still of a list open: its row taken, as a click on it does.
+    const opens = still?.list === "group" ? "Move to group" : still?.list === "screen" ? "Move to screen" : null;
+    const opener = rows.find((row) => row !== "separator" && "spec" in row && row.spec.label === opens);
+    if (opener && opener !== "separator" && "act" in opener) opener.act();
     if (!still) document.addEventListener("pointerdown", outside, true);
   }
 
@@ -1154,17 +1183,8 @@ export function workspaces(options: WorkspacesOptions = {}): HTMLElement {
         const span = over === undefined ? undefined : spansOf(entries).get(over);
         return span ? { x: span.x + span.w / 2, y: span.y + span.h / 2 } : { x: holeCentre().x + off, y: holeCentre().y + off };
       };
-      onPage(() => {
-        if (!held.disc.matches(":popover-open")) held.disc.showPopover();
-        discTo(held.disc, held.anchor!());
-        // The disc is drawn in the viewport's pixels: as the page scrolls it keeps to the hole.
-        const follow = () => {
-          if (!element.isConnected || carry !== held) return removeEventListener("scroll", follow, true);
-          discTo(held.disc, held.anchor!());
-        };
-        addEventListener("scroll", follow, { capture: true, passive: true });
-        addEventListener("resize", follow, { passive: true });
-      });
+      // A still's pill may not be laid out yet: its disc stands on its place once it is.
+      onPage(() => discTo(held.disc, held.anchor!()));
     }
   }
   if (!room) return made;
@@ -1176,7 +1196,7 @@ export function workspaces(options: WorkspacesOptions = {}): HTMLElement {
     const band = open.group !== undefined ? bands.find((each) => each.block === open.group) : null;
     const anchorKey = key ? `${key}@${bandOf(key)?.block}` : band?.name && band.borrowed ? `label${band.block}` : `${band?.spaces.at(-1)?.key}@${band?.block}`;
     const anchor = content.querySelector<HTMLElement>(`.shell-ws-slot[data-key="${anchorKey}"]`);
-    if (anchor) openMenu(key ? { workspace: key } : { block: band!.block }, anchor, open.holding !== undefined ? { holding: open.holding } : {});
+    if (anchor) openMenu(key ? { workspace: key } : { block: band!.block }, anchor, { ...(open.holding !== undefined ? { holding: open.holding } : {}), ...(open.list ? { list: open.list } : {}) });
   }
   return room;
 }
