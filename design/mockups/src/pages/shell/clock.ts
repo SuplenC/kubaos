@@ -141,7 +141,7 @@ export default page<Shown>({
   measures: {
     samples: nonEmpty([{ name: "The popup", for: "padding, rows, gaps", sample: () => shot() }]),
     measures: [
-      { part: "Above and below the body", token: "space-s20" },
+      { part: "Above and below the body", token: "space-s16" },
       { part: "Its width", token: "size-column" },
       { part: "Between rows", token: "space-s16" },
       { part: "Time to home's card", token: "space-s20" },
