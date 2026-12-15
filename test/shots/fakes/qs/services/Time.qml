@@ -22,7 +22,6 @@ QtObject {
             settings: {
                 holidays: "pl",
                 firstWeekday: 1,
-                analog: false,
                 barCountdown: "Vacation"
             },
             country: "Poland",

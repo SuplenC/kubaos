@@ -13,7 +13,8 @@ K.ClockPill {
 
     readonly property var kanjis: ["日", "月", "火", "水", "木", "金", "土"]
     readonly property var countdown: Time.barCountdown
-    readonly property var home: Weather.home
+    // Home's weather, while the settings put it on the bar and a reading is fresh enough to show.
+    readonly property var home: Weather.bar && Weather.reading !== "lost" ? Weather.home : null
     readonly property bool counting: root.countdown !== null && root.countdown.end > clock.date.getTime()
     // "Vacation in 12 d 4 h": to the minute, as the clock beside it.
     readonly property string remaining: {
@@ -31,8 +32,11 @@ K.ClockPill {
     day: Qt.formatDateTime(clock.date, "ddd d")
     time: Qt.formatDateTime(clock.date, Time.timeFormat)
     whole: [Qt.formatDateTime(clock.date, Time.fullDateFormat), root.remaining].filter(Boolean).join("  ·  ")
-    weatherSymbol: root.home ? Words.symbol(root.home.weather, clock.date.getHours() + clock.date.getMinutes() / 60) : ""
-    temperature: root.home ? Words.degrees(root.home.temperature) : ""
+    // By home's own hour, which differs from the machine's while home is a city in another zone.
+    weatherSymbol: root.home ? Words.symbol(root.home.weather, Words.hourOf(Words.there(clock.date.getTime(), root.home.offset, Time.state.here?.offset ?? 0))) : ""
+    temperature: root.home ? Words.degrees(root.home.temperature, {
+            units: Weather.units
+        }) : ""
     twelve: Time.twelveHour
     periods: Time.twelveHour ? [Qt.locale().amText, Qt.locale().pmText] : []
     onActivated: view => Time.press(view)

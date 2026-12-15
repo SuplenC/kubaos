@@ -18,6 +18,12 @@ QtObject {
     readonly property real readAt: root.held.readAt
     readonly property string source: root.held.source
     readonly property var cities: root.held.cities
+    readonly property bool on: true
+    readonly property bool bar: true
+    readonly property var units: ({
+            temperature: "c",
+            wind: "km/h"
+        })
 
     function of(zone: string): var {
         return root.cities.find(city => city.zone === zone) ?? null;
