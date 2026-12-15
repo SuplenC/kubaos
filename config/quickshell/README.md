@@ -49,7 +49,7 @@ Quickshell hot-reloads on save. `~/.config/quickshell` is a read-only copy (`hom
 |---|---|
 | `qs ipc call session lock` | Lock screen |
 | `qs ipc call session locked` | `true` while locked |
-| `qs ipc call powermenu toggle` | Lock / suspend / log out / reboot / shut down |
+| `qs ipc call powermenu toggle` | Lock / suspend / log out / restart / shut down |
 | `qs ipc call wallpaper toggle` | Wallpaper picker |
 | `qs ipc call wallpaper settings` | Wallpaper picker on its Settings tab (Motion) |
 | `qs ipc call wallpaper animate <always\|ac\|never>` | Wallpaper motion, remembered across restarts |
@@ -93,7 +93,7 @@ services/               singletons, no UI
   Panels                which panel is open, and on which screen
   MenuRequests          `kotodama toggle` / `open` an embedded KotodamaSearch got, handed on to the Command menu
   Session               lock state (kept across a shell restart in $XDG_RUNTIME_DIR/kubaos-session-lock),
-                        suspend/logout/reboot/poweroff
+                        suspend/logout/reboot/poweroff, the uptime (/proc/uptime) the power menu shows
   Recorder              screen recording state ($XDG_RUNTIME_DIR/dot-record.json, watched), dot-hypr-record calls
   Idle                  Keep awake and the scheduled action ($XDG_RUNTIME_DIR/kubaos-keep-awake.json,
                         kubaos-scheduled.json, watched), kubaos-idle calls
@@ -130,7 +130,8 @@ modules/
                         counters.js (checks, the menu's entries, the history's rows)
   osd/                  volume / brightness OSD
   lock/                 Lock (WlSessionLock), LockSurface, Auth (PAM)
-  powermenu/            PowerMenu
+  powermenu/            PowerMenu (the line, its facts and the tiles, its keys and holds),
+                        PowerTile (one action: symbol, name, tooltip, held fill)
   clock/                ClockPopup (the bar clock's card, on the services), ClockCard (its clock and
                         weather views, from words.js), words.js (the words both views say)
   sysmon/               SysmonPanel (the monitor pill's side panel), Section (a reading's card),
@@ -163,7 +164,7 @@ Every panel works without a mouse. Esc closes it.
 - Notifications panel: ↑↓ (j/k) move, through an opened group's cards too, Enter or Space unfolds a cut-off card to its whole text (or opens a group), Shift+Enter runs its main action, → (l) opens a group and ← (h) closes it, Delete dismisses a card (a closed group's whole), D turns Do not disturb on or off, Esc folds an unfolded card, then closes an opened group, then the panel.
 - Clock popup (click the bar's clock): type a date or date maths to search, Enter copies the answer, Ctrl+Enter copies it as ISO. With nothing typed, Left/Right or the wheel change month and T goes to today; clicking the month name opens the year view. Esc leaves the settings page or the year view, then closes.
 - System monitor (click the bar's monitor pill, right-click it to hide it): click a process for its details, then End or Kill and confirm; the info button in the bottom right corner shows uptime, the kernel and the load. Esc closes.
-- Power menu: h/j/k/l, arrows or Tab, then Enter.
+- Power menu: ← → or Tab along the tiles, Enter or Space; L and S lock and suspend at once, O, R and D log out, restart and shut down held.
 - Wallpaper picker: h/j/k/l or arrows move (the desktop previews the selection), Tab switches folder, S opens Settings, Enter applies, Esc goes back to the current wallpaper.
 - Wallpaper settings (the picker's last tab): Tab/Shift+Tab or Up/Down between rows, Left/Right change a value (Shift: 10 steps), Home/End to the ends, Space toggles, Enter activates or edits a colour, Delete resets to the default, Esc back to the wallpapers.
 - Lock screen: type the password and press Enter. Esc clears the field.
@@ -207,7 +208,7 @@ The polkit agent is in-shell but turned off (`Settings.polkitAgent: false`), and
 | `kubaos-idle` | stopping Keep awake, cancelling a scheduled action (the bar's marker) | this repo, Nix (`home/idle.nix`) |
 | `btop` | the system monitor's full picture | Nix (`home/cli.nix`) |
 | `dot-hypr-record`, `dot-hypr-screenshot` | recording indicator, capture buttons | this repo |
-| `dot-session leave` (then `systemctl`, `loginctl`) | power menu: log out, reboot, shut down | this repo |
+| `dot-session leave` (then `systemctl`, `loginctl`) | power menu: log out, restart, shut down | this repo |
 | `systemctl` | power menu: suspend | system |
 | NetworkManager, BlueZ, PipeWire, UPower, power-profiles-daemon | services over D-Bus | apt |
 | Fonts: Geist, Geist Mono, M PLUS 1 (the icons are KubaOS Symbols, SVGs in `KubaOS.Components`) | UI, machine text and keycaps, Japanese accents | Nix (`home/desktop.nix`) |

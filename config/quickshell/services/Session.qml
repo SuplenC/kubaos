@@ -4,12 +4,14 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Lock state and power actions.
+// Lock state, power actions, and how long the machine has been up.
 Singleton {
     id: root
 
     // Survives config hot-reloads so editing the shell never drops the lock.
     readonly property bool locked: persisted.locked
+    // Seconds since boot, as last read (`readUptime`): the power menu reads it as it opens.
+    property real uptime: 0
 
     onLockedChanged: lockFile.setText(locked ? "locked\n" : "")
 
@@ -44,6 +46,18 @@ Singleton {
 
     function poweroff(): void {
         Quickshell.execDetached(["dot-session", "leave", "poweroff"]);
+    }
+
+    function readUptime(): void {
+        uptimeFile.reload();
+    }
+
+    FileView {
+        id: uptimeFile
+
+        path: "/proc/uptime"
+        printErrors: false
+        onLoaded: root.uptime = Number(uptimeFile.text().split(" ")[0]) || 0
     }
 
     PersistentProperties {
