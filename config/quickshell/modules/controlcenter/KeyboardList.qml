@@ -9,8 +9,9 @@ import qs.services
 // well. Every change runs `kubaos keyboard`, the one writer of the layouts, which reloads
 // Hyprland; services/Keyboard.qml sees the reload and this list reads them again.
 //
-// A click on a row types with it. The row the keys are on is lit, as in any list, and the toolbar's
-// ↑ ↓ and × act on it while the keys are in the list or on the toolbar. Dragging any row reorders:
+// A click on a row types with it and puts the keys on it, as in any list: the row the keys are on
+// is lit, and the toolbar's ↑ ↓ and × act on it while the keys are in the list or on the toolbar.
+// Nothing is lit until a row is pressed or the keys come in. Dragging any row reorders:
 // past the drag threshold it follows the pointer, a drop line shows where it lands, and the drop
 // runs `kubaos keyboard move` once; dragged to the top, it is the default.
 // Keys in the list: ↑ ↓ (and Ctrl+j/k) move the focus, Enter types with the focused layout,
@@ -48,6 +49,9 @@ Item {
     readonly property bool keysIn: list.activeFocus || accentsChip.focused || upButton.activeFocus || downButton.activeFocus || addButton.activeFocus || removeButton.activeFocus
     // What the toolbar acts on: the row the keys are on, or none while they are elsewhere.
     readonly property int selected: root.keysIn ? list.currentIndex : -1
+    // The keys were put on the row by a press, not by a key: the row shows as the pointer's, quiet,
+    // and the well's edge stays dark, as a press draws no focus tube. A key in the list ends it.
+    property bool pointed: false
     // The row being dragged, how far the pointer has taken it, and the place it lands on if
     // dropped now; -1 while no row is dragged.
     property int dragFrom: -1
@@ -109,6 +113,15 @@ Item {
     function typeWith(index: int): void {
         if (!busy && typing === "")
             Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", String(index)]);
+    }
+
+    // A row pressed or dropped takes the keys, so the toolbar acts on it as on a row the keys
+    // reached; with them already in the list, the well's edge stays as it was.
+    function point(): void {
+        if (list.activeFocus)
+            return;
+        pointed = true;
+        list.forceActiveFocus(Qt.MouseFocusReason);
     }
 
     function startAdding(): void {
@@ -248,6 +261,9 @@ Item {
         Process {
             id: proc
 
+            // Found by name while it runs, by what checks the change asked for.
+            objectName: "change"
+
             property int code: -1
             property bool streamed: false
 
@@ -305,7 +321,7 @@ Item {
             width: root.width
             // All the room the tab has, the toolbar at its foot.
             height: Math.max(0, pane.room)
-            focused: list.activeFocus || (adder.item?.listFocused ?? false)
+            focused: (list.activeFocus && !root.pointed) || (adder.item?.listFocused ?? false)
 
             // The layouts, down to the toolbar.
             K.ListRows {
@@ -323,11 +339,14 @@ Item {
                 }
                 highlightShown: root.keysIn
                 onActivated: index => root.typeWith(index)
+                onActiveFocusChanged: if (!activeFocus)
+                    root.pointed = false
 
                 // Plain j/k are this handler's, so Shift+J/K can move a layout; the list's own
                 // still takes the arrows, Ctrl+j/k and Enter.
                 vimKeys: false
                 Keys.onPressed: event => {
+                    root.pointed = false;
                     const i = currentIndex;
                     const shift = event.modifiers & Qt.ShiftModifier;
                     const alt = event.modifiers & Qt.AltModifier;
@@ -366,12 +385,14 @@ Item {
                     subtitle: row.modelData
                     checkable: true
                     checked: root.typing !== "" ? root.typing === row.modelData : Keyboard.active === row.index
-                    selected: row.dragged || (ListView.isCurrentItem && ListView.view.highlightShown)
+                    selected: row.dragged || (ListView.isCurrentItem && ListView.view.highlightShown && !root.pointed)
+                    pointed: ListView.isCurrentItem && ListView.view.highlightShown && root.pointed
                     // The row it passes over shows through, as the place it leaves.
                     lifted: row.dragged
                     Accessible.name: row.index === 0 ? `${row.title}, the default` : row.title
                     onActivated: {
                         ListView.view.currentIndex = row.index;
+                        root.point();
                         root.typeWith(row.index);
                     }
 
@@ -415,6 +436,7 @@ Item {
                                 root.dropAt = -1;
                                 root.dragOffset = 0;
                                 root.move(from, to);
+                                root.point();
                             }
                             // A drag taken away mid-way (the layouts changed under it) lands nowhere.
                             onCanceled: {
