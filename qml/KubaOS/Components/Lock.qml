@@ -758,12 +758,19 @@ Item {
             height: 1
             visible: false
             renderTarget: Canvas.Image
-            onAvailableChanged: {
-                if (reader.available)
-                    reader.loadImage(root.picture);
+            // Reads the picture once the canvas can: a canvas made once the window is up is
+            // available from the start and never says so, and a picture the screen already shows
+            // is loaded at once, with no word of it either; one still loading says when it is.
+            function read(): void {
+                if (!reader.available)
+                    return;
+                reader.loadImage(root.picture);
+                reader.tintFrom();
             }
-            onImageLoaded: {
-                const image = reader.getContext("2d").createImageData(root.picture);
+
+            function tintFrom(): void {
+                // As words: given a url, the canvas makes no image of it.
+                const image = reader.getContext("2d").createImageData(root.picture.toString());
                 if (!image || image.width === 0)
                     return;
                 const scale = Math.max(root.width / image.width, root.height / image.height);
@@ -787,6 +794,10 @@ Item {
                 reader.unloadImage(root.picture);
                 root.tint = made;
             }
+
+            Component.onCompleted: reader.read()
+            onAvailableChanged: reader.read()
+            onImageLoaded: reader.tintFrom()
         }
     }
 
