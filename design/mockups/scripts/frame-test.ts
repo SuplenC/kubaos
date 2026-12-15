@@ -163,6 +163,20 @@ const CASES: Case[] = [
     },
   },
   {
+    name: "a component a cut leaves only the empty edge of is left out, and one it leaves more of is kept",
+    html: `<div style="position: relative; overflow: hidden; width: 200px; height: 80px">
+      <div style="position: absolute; width: 400px">
+        <span ${BOX} style="display: block; margin-left: 190px; width: 60px; height: 20px"><span style="display: block; padding-left: 12px"><span ${TEXT} style="display: block; width: 40px">Past</span></span></span>
+        <span ${BOX} style="display: block; margin-left: 190px; width: 60px; height: 20px"><span style="display: block; padding-left: 4px"><span ${TEXT} style="display: block; width: 40px">Cut</span></span></span>
+      </div>
+    </div>`,
+    check: (root) => {
+      const boxes = all(root, "Box");
+      const texts = all(root, "text").length;
+      return boxes.length === 1 && boxes[0]!.children.length === 1 ? null : `${boxes.length} boxes are reported, ${texts} texts`;
+    },
+  },
+  {
     name: "a box scaled to nothing is left out, and one scaled to a little is still a picture",
     html: `<span ${BOX} style="display: block; scale: 0; width: 40px; height: 40px"></span>
     <span ${BOX} style="display: block; scale: 0.5; width: 40px; height: 40px"></span>`,
