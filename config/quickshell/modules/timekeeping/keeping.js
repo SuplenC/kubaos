@@ -314,12 +314,12 @@ function valueOf(thing, now) {
     return "";
 }
 
-// The ringing block's head: what rings by name, and when it rang or how it repeats.
+// The ringing block's head: what rings by name, and when it rang or how it repeats. An alarm with
+// no name is called by the time it rang, `since`: its snoozed time after a snooze.
 function ringHead(thing, since, now, formats) {
     if (thing.kind === "alarm") {
-        const at = thing.snoozed ?? minutesOn(thing.at, since);
         return {
-            title: thing.name || clock(at, formats),
+            title: thing.name || clock(since, formats),
             subtitle: thing.repeat || `Rang at ${clock(since, formats)}`
         };
     }
@@ -329,12 +329,13 @@ function ringHead(thing, since, now, formats) {
     };
 }
 
-// The words in the pill: a thing in full, or the ringing one in its capsule, an alarm its time first.
+// The words in the pill: a thing in full, or the ringing one in its capsule, an alarm the time it
+// rang first (its snoozed time after a snooze).
 function pillWords(part, now, ringing, formats) {
     const thing = part.thing;
     if (part.ringing) {
         const since = sinceWords(now - ringing.since);
-        return thing.kind === "alarm" ? `${clock(minutesOn(thing.at, ringing.since), formats)} ${since}` : since;
+        return thing.kind === "alarm" ? `${clock(ringing.since, formats)} ${since}` : since;
     }
     switch (thing.kind) {
     case "timer":
