@@ -4,7 +4,7 @@ Part of the closed set of components: [DESIGN.md, "Components"](../../DESIGN.md#
 
 ## `PopupStack`
 
-QML `PopupStack`, the shell's alone. Its mockup page is the source of truth: Shell surfaces, PopupStack, in `design/mockups/`. It isn't a `Toast`: a toast says in one line what just happened in its window; the popup stack shows notifications. *Not built yet: the shell's files are still named `Popups.qml`, `ToastList.qml`, `PopupHold.qml` and `PopupsBelow.qml`; they become `PopupStack` with the build's move to the library.*
+QML `PopupStack`, the shell's alone. Its mockup page is the source of truth: Shell surfaces, PopupStack, in `design/mockups/`. It isn't a `Toast`: a toast says in one line what just happened in its window; the popup stack shows notifications. The shell's `Toasts.qml` stands it under the bell and feeds it.
 
 New notifications as toasts under the bell: one `NotificationPopup` per app, each on its own glass (`docs/DESIGN.md`, "Opacities"), two lines, `size.panel` (392) wide, `space.s4` apart, newest first, the column `size.gap` under the bar and clamped `size.gap` from the screen's edge as a card is. With a card open at the bell's end, they stand beside it, `size.gap` from it toward the middle, once it has its width. A critical one is today's full `NotificationCard` among them, with no timer: it stays until it is acted on or dismissed. On the screen with the keyboard only; with no popup to show, the bell's peek takes the same place while the bar asks for it. No popup carries the unread dot: the bell in the bar does, while anything is unread.
 
@@ -18,4 +18,6 @@ New notifications as toasts under the bell: one `NotificationPopup` per app, eac
 
 **Keys.** Tab reaches each popup, newest first, and a critical card; Enter opens or folds a popup, Delete dismisses, Esc folds. It never takes the keyboard by itself: a popup arriving leaves it where it was. A right click opens a card's menu over a modal panel of its own.
 
-*Not built yet: the shell's stack is one `Sheet` at the screen's right under the bar, its popups `space.s8` in from its edges, each arriving sliding in `space.s64` from the right; while an open panel covers the corner the popups wait, critical ones showing under it on a card of their own. The shell's stack shows today's full cards, one `NotificationGroup` per app, and holds them all on one countdown each with the pointer anywhere on the stack; it has no two-line popup, no timer held while open, no slide up when time runs out, and its cards carry the unread dot.*
+With no room beside an open card for the column, the popups wait, their time held, until the card goes.
+
+*Not built yet: the shell's layer takes the keyboard only while a panel is open, so Tab doesn't reach the popups; and a click outside an opened popup, on a window, doesn't fold it, as the layer sees no click there.*

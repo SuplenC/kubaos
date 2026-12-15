@@ -21,7 +21,7 @@ One notification, the same card in the `PopupStack`, the bell's peek and the not
 
 ## `NotificationPopup`
 
-QML `NotificationPopup`. Its mockup page is the source of truth: Molecules, NotificationPopup, in `design/mockups/`. *Not built yet: the shell's popups still show full cards, until the `PopupStack` is built.*
+QML `NotificationPopup`. Its mockup page is the source of truth: Molecules, NotificationPopup, in `design/mockups/`.
 
 A new notification in the `PopupStack`, two lines and quiet: its own part rather than a card's variant, since it has its own states, keys and motion, and opens into the `NotificationCard` it stands for. On the shell's glass at the card's corner, as wide as the stack holds it, `space.s8` in from its top, its foot and its far corner and `space.s12` from the near one: a `Sm` `IconTile` with the app's symbol (never the notification's image), or for several from one app their count in the symbol's place (`body_strong`, 99+ past 99); `space.s12` after it, the title in `label` over one line of the body in `small` and `on_surface_variant`, each on one line; and at its end the app and the time in `small`. It has no unread dot. Its time left is a `stroke.thin` hairline in `primary` at its foot, which its stack runs and holds.
 

@@ -21,7 +21,7 @@ Tokyo at night. Nothing is drawn round the screen: the bar lies along its top on
   | Power menu | Above the middle of the bottom edge |
   | Wallpaper picker | Above the middle of the bottom edge, the bar away |
   | OSD | Small card above the middle of the bottom edge |
-  | Notification popups and the bell's peek | Under the bar at the right, the peek under the bell. While a panel reaching into that corner is open (control center, notifications panel, system monitor, counters, or the clock popup or wallpaper picker on a narrow screen), they wait and come back when it closes; a critical one shows on a card under the panel, or waits too if the panel reaches the bottom |
+  | Notification popups and the bell's peek | Under the bell, clamped from the screen's edges; the peek is a card of its own under the bell. While a card is open where the popups stand, they stand beside it toward the middle, and wait, their time held, while there is no room beside it. Opening the notifications panel takes them |
   | Clock popup | Under the bar's clock |
 
 - **Density:** sized for Full HD at scale 1 (the laptop runs at 1.5, see `config/hypr/monitors.lua`): a 40 px bar (`size.bar`) with its items in a row 28 tall (`size.bar_row`), 14 px body text.
@@ -124,7 +124,7 @@ modules/
   controlcenter/        ControlCenter, QuickToggles (K.Tile), CaptureRow, Sliders, Wi-Fi/Bluetooth lists in a K.ScrollingList, Audio lists in a Well,
                         KeyboardList + KeyboardAddView (its search, a KotodamaSearch in the layouts app),
                         ScanPulse (when a radio's tab scans for what is in range)
-  notifications/        NotificationPanel, Popups (corner, and the bell's Peek), PopupsBelow (critical, under a panel), ToastList, PopupHold (what a stack of popups keeps while the pointer is on it), NotificationCard (a notification on the library's `NotificationCard`, its actions run and its time out hiding it; one app's several are the library's `NotificationGroup`), feed.js (groups, New and Earlier, the peek, a card's buttons), ToastProbe (tests)
+  notifications/        NotificationPanel (on the library's `PanelPage`), Toasts (the popups, on the library's `PopupStack`, under the bell or beside an open card), NotificationPopup (one app's popups on the library's `NotificationPopup`, its actions run), Peek (the bell's peek), NotificationCard (a notification on the library's `NotificationCard`, its actions run and its time out hiding it; one app's several are the library's `NotificationGroup`), feed.js (the popups' groups, New and Earlier, the peek, a card's buttons, its words and its time), ToastProbe (tests)
   counters/             CountersSheet (the counters' pill's sheet, from the bar's corner): CounterRow,
                         CounterMenu (a row's menu, Auto reset in its place), HistoryPage,
                         counters.js (checks, the menu's entries, the history's rows)
