@@ -261,6 +261,8 @@ class Sky implements WeatherSky {
   private paused = false;
   private disposed = false;
   private targets: readonly Element[] = [];
+  /** The named words' lines, in its canvas's pixels from its top left, which the cloud dims behind. */
+  private words: DOMRect[] = [];
   private atmos: AtmosphereController | null = null;
   private atmosKey = "";
   private loading = 0;
@@ -456,7 +458,7 @@ class Sky implements WeatherSky {
     if (this.disposed || !this.into || this.canvas.width < 2) return;
     const shown = this.move?.visible();
     const view = shown ? { width: Math.min(this.canvas.width, Math.round(shown.width * this.ratio)), height: Math.min(this.canvas.height, Math.round(shown.height * this.ratio)) } : undefined;
-    this.painter.paint(this.into, this.now, this.time, this.drift, this.flash * this.now.thunder, this.canvas.width, this.canvas.height, view);
+    this.painter.paint(this.into, this.now, this.time, this.drift, this.flash * this.now.thunder, this.canvas.width, this.canvas.height, view, this.move ? [] : this.words);
   }
 
   /** Device pixels to a CSS pixel of its own box, at most two: the page's box is zoomed. */
@@ -540,6 +542,38 @@ class Sky implements WeatherSky {
   }
 
   /**
+   * The box of each line of the named words' ink, in its canvas's pixels, drawn again at once: its
+   * left edge and baseline from the layout, its ink's extent from the font's own metrics.
+   */
+  private lines(): void {
+    const words: DOMRect[] = [];
+    const base = this.element.getBoundingClientRect();
+    // The page's box is zoomed to the display's ratio: rectangles are in the viewport's pixels.
+    const zoom = base.width / Math.max(1, this.element.offsetWidth) || 1;
+    for (const element of ink ? this.targets : []) {
+      const walk = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walk.nextNode() as Text | null; node; node = walk.nextNode() as Text | null) {
+        const holder = node.parentElement;
+        if (!holder || !node.data.trim()) continue;
+        const style = getComputedStyle(holder);
+        ink!.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const r = range.getBoundingClientRect();
+        if (r.width === 0) continue;
+        const m = ink!.measureText(node.data);
+        const left = (r.left - base.left) / zoom - m.actualBoundingBoxLeft;
+        const top = (r.top - base.top) / zoom + m.fontBoundingBoxAscent - m.actualBoundingBoxAscent;
+        const width = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+        const height = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+        words.push(new DOMRect(left * this.ratio, top * this.ratio, width * this.ratio, height * this.ratio));
+      }
+    }
+    this.words = words;
+    this.draw();
+  }
+
+  /**
    * One invisible box per big figure, and per smaller word, sized to its ink, for what falls to
    * land on. The library collides with an element's whole box, and a text box reaches well above
    * the ink: so each box takes its left edge and line from the layout (a Range over the
@@ -547,6 +581,7 @@ class Sky implements WeatherSky {
    * never nested, and none is wider than one word.
    */
   private fit(): void {
+    this.lines();
     this.hits.replaceChildren();
     if (!ink || this.still) return;
     const base = this.element.getBoundingClientRect();

@@ -5,12 +5,16 @@
 // precipitation's library, which takes contexts of its own, never pushes the oldest out.
 //
 // What falls is not drawn here: the precipitation's library draws it, so it can land on the text.
+//
+// Behind the words its owner names, bright cloud and fog dim a little (`behindWords`): the cloud
+// reads a little greyer there, so the white words keep their contrast on a bright day's cloud.
 
 const VERTEX = `attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
 
 const FRAGMENT = `precision highp float;
 uniform vec2 uRes; uniform vec4 uView; uniform float uT, uCover, uFog, uFlash, uStars, uDrift, uSunUp, uMoonUp, uHaze, uGlare, uHalo, uSmog;
-uniform vec3 uTop, uBot, uLit, uShade, uSunCol; uniform vec2 uSun, uMoon;
+uniform vec3 uTop, uBot, uLit, uShade, uSunCol; uniform vec2 uSun, uMoon; uniform vec4 uWords[4];
+float cloudy;
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f);
   return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
@@ -58,13 +62,32 @@ vec3 scene(vec2 p){
   col = mix(col, vec3(.86, .7, .48) * (l * .9 + .08), uSmog * smoothstep(.75, 0., y) * .7);
   float fog = uFog * (.55 + .45 * fbm3(p * 1.2 + vec2(uT * .02, 0.))) * mix(1., .55, y);
   col = mix(col, mix(uShade, uLit, .7), clamp(fog, 0., 1.));
+  cloudy = clamp(max(max(far.x * .8, near.x * .95), fog), 0., 1.);
   col += uFlash * (.25 + .75 * near.x) * vec3(.75, .82, 1.) * (.4 + .6 * fbm3(p * 2. + 5.));
   return col;
+}
+// How near q is to the words, 1 on a line's box and falling away outside it over a reach that
+// grows with the line, so no edge shows; each box is a line's, its corners in pixels, none empty.
+float nearWords(vec2 q){
+  float clear = 1.;
+  for (int i = 0; i < 4; i++){
+    vec4 r = uWords[i];
+    if (r.z <= r.x) continue;
+    vec2 hs = .5 * (r.zw - r.xy);
+    float d = length(max(abs(q - .5 * (r.xy + r.zw)) - hs, 0.)) / (hs.y * 2.4);
+    clear *= 1. - exp(-d * d);
+  }
+  return 1. - clear;
+}
+// The sky behind the words: bright cloud or fog there dims by up to a fifth, the more the brighter.
+vec3 behindWords(vec3 col, vec2 q){
+  float bright = smoothstep(.55, .9, dot(col, vec3(.2126, .7152, .0722)));
+  return col * (1. - .2 * nearWords(q) * cloudy * bright);
 }
 void main(){
   // The sky is laid out on the part of the canvas in view: a box changing size is the same sky.
   vec2 p = (gl_FragCoord.xy - uView.xy - .5 * uView.zw) / uView.w;
-  vec3 col = scene(p);
+  vec3 col = behindWords(scene(p), gl_FragCoord.xy);
   // A dither under one step of 8 bits, so the dark gradients never band.
   col += (hash(gl_FragCoord.xy + fract(uT)) - .5) / 255.;
   gl_FragColor = vec4(col, 1.);
@@ -93,7 +116,7 @@ export interface SkyFrame {
   readonly smog: number;
 }
 
-const NAMES = ["uRes", "uView", "uT", "uCover", "uFog", "uFlash", "uStars", "uDrift", "uSunUp", "uMoonUp", "uHaze", "uGlare", "uHalo", "uSmog", "uTop", "uBot", "uLit", "uShade", "uSunCol", "uSun", "uMoon"] as const;
+const NAMES = ["uWords", "uRes", "uView", "uT", "uCover", "uFog", "uFlash", "uStars", "uDrift", "uSunUp", "uMoonUp", "uHaze", "uGlare", "uHalo", "uSmog", "uTop", "uBot", "uLit", "uShade", "uSunCol", "uSun", "uMoon"] as const;
 
 /** The context every sky draws in, its program and its uniforms. */
 class Painter {
@@ -134,8 +157,9 @@ class Painter {
    * Draws `frame` at `time` seconds, with the lightning at `flash` and the clouds `drift` along, in
    * `width` × `height` device pixels, and copies it into `into`. The sky is laid out on `view`, the
    * part of those pixels in view from their top left, in device pixels; all of them unless given.
+   * Bright cloud dims a little behind `words`, up to four lines' boxes in those pixels.
    */
-  paint(into: CanvasRenderingContext2D, frame: SkyFrame, time: number, drift: number, flash: number, width: number, height: number, view?: { readonly width: number; readonly height: number }): void {
+  paint(into: CanvasRenderingContext2D, frame: SkyFrame, time: number, drift: number, flash: number, width: number, height: number, view?: { readonly width: number; readonly height: number }, words: readonly DOMRect[] = []): void {
     const gl = this.gl;
     if (!gl) return;
     // The canvas only grows, so skies of different sizes drawn one after another never reallocate it.
@@ -169,6 +193,10 @@ class Painter {
     gl.uniform3fv(this.at.get("uSunCol") ?? null, encoded(frame.sun));
     gl.uniform2fv(this.at.get("uSun") ?? null, frame.sunAt);
     gl.uniform2fv(this.at.get("uMoon") ?? null, frame.moonAt);
+    // The words' boxes in the canvas's pixels, counted up from its bottom; an empty one is none.
+    const boxes = new Float32Array(16);
+    words.slice(0, 4).forEach((box, i) => boxes.set([box.left, height - box.bottom, box.right, height - box.top], i * 4));
+    gl.uniform4fv(this.at.get("uWords") ?? null, boxes);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     // The frame sits in the canvas's bottom-left corner: WebGL counts rows from the bottom.
     into.drawImage(this.canvas, 0, this.canvas.height - height, width, height, 0, 0, width, height);
