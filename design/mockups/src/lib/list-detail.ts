@@ -282,6 +282,8 @@ export function commandMenu(options: MenuOptions, measures: MenuMeasures): HTMLE
   foot.classList.add("k-menu-footer");
   const panel = glass(document.createElement("span"));
   panel.classList.add("k-command");
+  // A whole surface, drawn as it is laid out wherever it is shown.
+  panel.dataset.whole = "";
   panel.tabIndex = 0;
   workedOut(panel, "size-column").style.width = px(measures.width);
   const head = options.head ?? search;
