@@ -76,7 +76,7 @@ const withStop = screen((options: { typed?: string; invalid?: boolean } = {}) =>
 const withNew = screen((options: { typed?: string; invalid?: boolean } = {}) =>
   countersOnScreen({
     prompt: {
-      card: askNew({ pinned: "lit", ...(options.typed !== undefined ? { typed: options.typed } : {}), ...(options.invalid ? { invalid: true } : {}) }),
+      card: askNew(COUNTERS, { pinned: "lit", ...(options.typed !== undefined ? { typed: options.typed } : {}), ...(options.invalid ? { invalid: true } : {}) }),
       anchor: ".ct-create",
     },
   }),
@@ -177,9 +177,9 @@ export default page<Shown>({
     { name: "At its stop", for: "8 of 8: + turns into a reset", sample: () => onList(STOPPED) },
     { name: "Its menu", for: "right-click: the row stays lit under it", sample: () => withMenu(counterMenu(COUNTERS[1]!, { current: 0 })) },
     { name: "Holding Remove", for: "the sweep part-way; letting go runs it back", sample: () => withMenu(counterMenu(COUNTERS[1]!, { current: 5, holding: 0.45 })) },
-    { name: "Auto reset, read", for: "what it read and the next reset", sample: () => withMenu(autoMenu(COUNTERS[0]!, { typed: "every day at 9", fieldLit: true })) },
-    { name: "Auto reset, unread", for: "typing: the phrases it reads", sample: () => withMenu(autoMenu(COUNTERS[0]!, { typed: "whenever I feel like it", fieldLit: true })) },
-    { name: "Auto reset, can't read", for: "Enter on it: `Invalid`, the reason", sample: () => withMenu(autoMenu(COUNTERS[0]!, { typed: "whenever I feel like it", fieldLit: true, invalid: true })) },
+    { name: "Auto reset, read", for: "what it read and the next reset", sample: () => withMenu(autoMenu(COUNTERS[1]!, { typed: "every day at 9", fieldLit: true })) },
+    { name: "Auto reset, unread", for: "typing: the phrases it reads", sample: () => withMenu(autoMenu(COUNTERS[1]!, { typed: "whenever I feel like it", fieldLit: true })) },
+    { name: "Auto reset, can't read", for: "Enter on it: `Invalid`, the reason", sample: () => withMenu(autoMenu(COUNTERS[1]!, { typed: "whenever I feel like it", fieldLit: true, invalid: true })) },
     { name: "Auto reset, empty", for: "the phrases it reads", sample: () => withMenu(autoMenu(COUNTERS[3]!, { typed: "", fieldLit: true })) },
     { name: "When it reaches, asked", for: "the item taken: a Prompt under N", sample: () => withStop() },
     { name: "When it reaches, can't take", for: "0 or not a number: `Invalid`", sample: () => withStop({ typed: "0", invalid: true }) },
