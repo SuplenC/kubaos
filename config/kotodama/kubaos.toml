@@ -1469,7 +1469,7 @@ run = ["qs", "ipc", "call", "clock", "weather"]
 
 [extensions.kubaos.actions.clock-settings]
 title = "Calendar settings"
-subtitle = "Holidays, first weekday, time and date format, extra clocks, the bar's countdown and the weather"
+subtitle = "Holidays, first weekday, time and date format, extra clocks, the pinned countdown, the snooze and the weather"
 icon = "preferences-system-time"
 keywords = ["clock settings", "calendar", "time zones", "holidays", "first day of week"]
 run = ["kotodama", "open", "--query", "date & time"]

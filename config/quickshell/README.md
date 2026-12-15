@@ -90,7 +90,8 @@ services/               singletons, no UI
   Wallpapers            current wallpaper, picker preview, folder listing (stills, videos, posters), `dot-theme set`
   Motion                when moving wallpapers may decode: always / on AC / never (persisted), lock, idle, fullscreen
   Hypr                  focused screen, each screen's block of workspaces, workspace switching
-  Panels                which panel is open, and on which screen
+  Panels                which panel is open, on which screen, and whether it opened by itself
+                        (`quiet`: it leaves the keyboard where it was)
   MenuRequests          `kotodama toggle` / `open` an embedded KotodamaSearch got, handed on to the Command menu
   Session               lock state (kept across a shell restart in $XDG_RUNTIME_DIR/kubaos-session-lock),
                         suspend/logout/reboot/poweroff, the uptime (/proc/uptime) the power menu shows
@@ -99,8 +100,10 @@ services/               singletons, no UI
                         kubaos-scheduled.json, watched), kubaos-idle calls
   Counters              the counters ($XDG_RUNTIME_DIR/kubaos-counters.json, watched), kubaos-counters
                         calls: every change, what a rule reads as, a counter's history
-  Time                  the clock engine (`kubaos-clock serve`, line JSON), clock.toml (watched),
-                        the timer, stopwatch and alarms
+  Time                  the clock engine (`kubaos-clock serve`, line JSON), clock.toml and
+                        time-keeping.json (watched), the timers, alarms, stopwatch and countdowns
+                        it keeps, what rings and its sound, the clock's tick (each second only
+                        while something that counts shows: `watch`)
   Sysmon                the system monitor's stream (`kubaos-sysmon serve`, line JSON, paced by
                         the panel and the lock), the graphs' last minute, sysmon.toml (watched),
                         alerts as notifications, the readings' colour steps (sysmon.js)
@@ -113,9 +116,9 @@ modules/
                         TopEdge (the pointer's way to the bar over a full-screen window)
   bar/                  Bar, fit.js (what it gives up as it narrows), Workspaces, ActiveWindow, Clock, Status,
                         Bell; Group and Rule (its groups and the hairline between two); BarItem, QuietItem
-                        (one that folds into the ⋯, MoreItem): Tray, CountersPill, IdleIndicator,
-                        KeyboardLayout, PreviewIndicator, ProxyIndicator, UpdateIndicator; SysmonPill and
-                        its compact SysmonRings, RecordingIndicator
+                        (one that folds into the ⋯, MoreItem): Tray, TimeKeepingPill, CountersPill,
+                        IdleIndicator, KeyboardLayout, PreviewIndicator, ProxyIndicator, UpdateIndicator;
+                        SysmonPill and its compact SysmonRings, RecordingIndicator
   menu/                 Menu: the Command menu on KotodamaSearch, the library's ListDetail filled:
                         its keys, its Results and Views, its motion. ResultRow, ActionPanel (a
                         K.Popover holding a K.Menu), FormView, DetailView, IntroCard, Label (the
@@ -128,6 +131,10 @@ modules/
   counters/             CountersSheet (the counters' pill's sheet, from the bar's corner): CounterRow,
                         CounterMenu (a row's menu, Auto reset in its place), HistoryPage,
                         counters.js (checks, the menu's entries, the history's rows)
+  timekeeping/          TimeKeepingSheet (the time-keeping pill's sheet, from the bar's corner): RingBlock
+                        (what rings, its actions; the lock may hold it too), ThingRow, LapsBlock,
+                        ThingMenu (a row's menu), keeping.js (the pill's parts, the groups, every
+                        line's words)
   osd/                  volume / brightness OSD
   lock/                 Lock (WlSessionLock), LockSurface, Auth (PAM)
   powermenu/            PowerMenu (the line, its facts and the tiles, its keys and holds),
