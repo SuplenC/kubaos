@@ -29,7 +29,7 @@ K.Sheet {
     takesFocus: false
     animateSize: false
     shown: visibleNow && Hypr.focusedScreen === screen
-    // A narrow strip, as wide as the side column the power menu takes.
+    // A narrow strip, a rail wide.
     contentWidth: K.Tokens.size.rail
     contentHeight: row.implicitHeight
 
@@ -88,11 +88,11 @@ K.Sheet {
             value: root.value
         }
 
-        // As wide as "100", the number right-aligned in it, so the bar keeps one length and the
-        // number never runs past the panel.
+        // As wide as "100", the number at its end, so the bar keeps one length and the number never
+        // runs past the card.
         Item {
-            implicitWidth: widest.implicitWidth
-            implicitHeight: percent.implicitHeight
+            implicitWidth: K.Look.snapUp(widest.implicitWidth, root.dpr)
+            implicitHeight: room.implicitHeight
 
             K.Text {
                 id: widest
@@ -102,13 +102,19 @@ K.Sheet {
                 style: K.Tokens.type.body_strong
             }
 
-            K.Text {
-                id: percent
+            K.Row {
+                id: room
 
-                x: parent.width - percent.width
-                text: `${Math.round(root.value * 100)}`
-                style: K.Tokens.type.body_strong
-                color: K.Tokens.color.on_surface
+                width: parent.width
+
+                K.Fill {
+                }
+
+                K.Text {
+                    text: `${Math.round(root.value * 100)}`
+                    style: K.Tokens.type.body_strong
+                    color: K.Tokens.color.on_surface
+                }
             }
         }
     }

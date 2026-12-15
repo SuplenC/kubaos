@@ -56,6 +56,9 @@ K.Page {
             S.PanelPages {
             }
 
+            S.Osds {
+            }
+
             S.ListDetails {
             }
 
