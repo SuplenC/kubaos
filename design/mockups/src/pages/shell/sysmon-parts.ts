@@ -103,7 +103,7 @@ export function worst(options: SysmonOptions): Level {
  * A line that ticks, in `style`: its words over a placeholder `share` of the room wide, one or the
  * other shown. The two hold one box, so the words arriving move nothing.
  */
-function waiting(words: string, style: "mono" | "mono_large", color: string, waits: boolean, share: number, end = false): HTMLElement {
+function waiting(words: string, style: "body" | "mono" | "mono_large", color: string, waits: boolean, share: number, end = false): HTMLElement {
   const box = document.createElement("span");
   box.className = "sm-wait";
   box.toggleAttribute("data-waiting", waits);
@@ -205,7 +205,7 @@ function placeholderRow(index: number): HTMLElement {
   const shares = [0.7, 0.45, 0.6, 0.35, 0.55];
   const bones = COLUMNS.map((column, at) => {
     const share = column.numeric ? shares[(index + at + 2) % shares.length]! + 0.3 : shares[(index + at) % shares.length]!;
-    return waiting("", column.numeric ? "mono_large" : "mono", "on_surface", true, share, column.numeric);
+    return waiting("", column.numeric ? "mono_large" : "body", "on_surface", true, share, column.numeric);
   });
   const shape = splitColumns(
     COLUMNS.map((column) => column.weight),
@@ -313,10 +313,8 @@ export function sysmon(options: SysmonOptions = {}): HTMLElement {
   const body = stack("s16", "start", ...[...problems, readings(options), processes(options)].map(filling));
   body.classList.add("sm-body");
   const level = worst(options);
-  const page = panelPage({ title: "System", subtitle: mood(level), actions: [btopTip], body, ...(options.down !== undefined ? { down: options.down } : {}) });
+  const page = panelPage({ title: "System", subtitle: mood(level), subtitleColor: tint(level, "on_surface_variant"), actions: [btopTip], body, ...(options.down !== undefined ? { down: options.down } : {}) });
   page.element.classList.add("sm-panel");
-  const line = page.element.querySelectorAll<HTMLElement>(".k-panel-header .k-text")[1];
-  if (line) line.style.color = `var(--color-${tint(level, "on_surface_variant")})`;
   const about = iconButton({ icon: "info", label: "Uptime and kernel", kind: "Tonal", size: "Sm", hint: false, ...(options.tip === "about" ? { pinned: "lit" as const } : {}) });
   about.tabIndex = -1;
   const load = clamped("Load 1.02  0.88  0.75", "mono", "on_surface_variant");

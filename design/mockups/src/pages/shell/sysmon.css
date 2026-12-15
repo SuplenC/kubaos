@@ -45,7 +45,7 @@
 }
 
 .sm-wait > .sm-bone {
-  width: calc(var(--share) * 100%);
+  width: round(nearest, calc(var(--share) * 100%), 1px);
 }
 
 .sm-wait[data-end] > * {
@@ -59,7 +59,7 @@
 
 /* In a card's head the placeholder takes its share of the head's width. */
 .k-row > .sm-wait[data-waiting] {
-  flex: 0 0 calc(var(--share) * 100%);
+  flex: 0 0 round(nearest, calc(var(--share) * 100%), 1px);
 }
 
 .k-row > .sm-wait > .sm-bone {
