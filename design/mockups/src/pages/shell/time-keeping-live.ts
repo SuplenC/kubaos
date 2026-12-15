@@ -4,6 +4,7 @@
 // taking the keyboard. The sound is only described: the site plays none. This file is no page.
 
 import { button } from "../../lib/button.ts";
+import { tick as turn } from "../../lib/figure.ts";
 import { divider, filling, row, stack } from "../../lib/layout.ts";
 import { floatUnder } from "../../lib/prompt.ts";
 import { hang, screen, sheet } from "../../lib/sheet.ts";
@@ -239,11 +240,11 @@ export function liveTimeKeeping(options: LiveOptions = {}): HTMLElement {
       return;
     }
     // The same things: only their figures turn, in place.
-    const shown = [...pill.element.querySelectorAll(".tk-figures")];
-    const next = fresh.flatMap((each) => [...(each.classList.contains("tk-figures") ? [each] : each.querySelectorAll(".tk-figures"))]);
+    const shown = [...pill.element.querySelectorAll<HTMLElement>(".k-figure")];
+    const next = fresh.flatMap((each) => [...(each.classList.contains("k-figure") ? [each] : each.querySelectorAll(".k-figure"))]);
     shown.forEach((each, index) => {
       const words = next[index]?.textContent;
-      if (words !== undefined && words !== null && each.textContent !== words) each.textContent = words;
+      if (words !== undefined && words !== null && each.textContent !== words) turn(each, "button_small", words);
     });
   }
 
@@ -286,13 +287,13 @@ export function liveTimeKeeping(options: LiveOptions = {}): HTMLElement {
     const t = now();
     for (const each of listSlot.querySelectorAll<HTMLElement>("[data-thing]")) {
       const thing = find(Number(each.dataset.thing));
-      const value = each.querySelector(".tk-value");
+      const value = each.querySelector<HTMLElement>(".tk-value");
       if (!thing || !value) continue;
       const words = thing.kind === "timer" ? leftWords(timerLeft(thing, t)) : thing.kind === "countdown" ? countdownWords(thing, t) : thing.kind === "stopwatch" ? watchWords(watchTime(thing, t)) : null;
-      if (words !== null && value.textContent !== words) value.textContent = words;
+      if (words !== null && value.textContent !== words) turn(value, "mono_large", words);
     }
-    const since = ringSlot.querySelector(".tk-since");
-    if (since && ringing) since.textContent = sinceWords(t - ringing.since);
+    const since = ringSlot.querySelector<HTMLElement>(".tk-since");
+    if (since && ringing) turn(since, "hero_number", sinceWords(t - ringing.since));
   }
 
   /** What has come due since the last tick: timers at zero, alarms at their time, countdowns passing. */
@@ -336,9 +337,9 @@ export function liveTimeKeeping(options: LiveOptions = {}): HTMLElement {
         framing = false;
         return;
       }
-      const value = listSlot.querySelector(`[data-thing="${running.id}"] .tk-value`);
+      const value = listSlot.querySelector<HTMLElement>(`[data-thing="${running.id}"] .tk-value`);
       const words = watchWords(watchTime(running, now()));
-      if (value && value.textContent !== words) value.textContent = words;
+      if (value && value.textContent !== words) turn(value, "mono_large", words);
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
