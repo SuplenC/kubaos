@@ -165,21 +165,24 @@ export function capsuleExtents(pill: HTMLElement): { readonly before: number; re
 /**
  * How far the capsule's middle is off the pill's, as the margins that would put it in the middle of
  * a box its owner centres: the side of the capsule with less beside it takes the difference. A
- * width worked out from the layout, which the CSS can't read.
+ * width worked out from the layout, which the CSS can't read. On a bar island of its own the island
+ * takes them, so the island hugs the pill and the capsule still stands on the middle.
  */
 function centreCapsule(pill: HTMLElement): void {
   new ResizeObserver(() => {
     const zoom = pill.getBoundingClientRect().width / Math.max(1, pill.offsetWidth) || 1;
     const { before, after } = capsuleExtents(pill);
     const spare = Math.round((before - after) / zoom);
-    const was = [pill.style.getPropertyValue("--capsule-before"), pill.style.getPropertyValue("--capsule-after")];
+    const island = pill.parentElement?.classList.contains("k-bar-island") ? pill.parentElement : null;
+    const host = island ?? pill;
+    const was = [host.style.getPropertyValue("--capsule-before"), host.style.getPropertyValue("--capsule-after")];
     const now = [`${Math.max(0, -spare)}px`, `${Math.max(0, spare)}px`];
     if (was[0] === now[0] && was[1] === now[1]) return;
-    pill.style.setProperty("--capsule-before", now[0]!);
-    pill.style.setProperty("--capsule-after", now[1]!);
+    host.style.setProperty("--capsule-before", now[0]!);
+    host.style.setProperty("--capsule-after", now[1]!);
     // An owner that turns these into margins centres the pill again with them, not round the
     // margins it had before.
-    forgetCentring(pill);
-    if (pill.parentElement) centreOnPixels(pill.parentElement);
+    forgetCentring(host);
+    if (host.parentElement) centreOnPixels(host.parentElement);
   }).observe(pill);
 }
