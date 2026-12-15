@@ -176,7 +176,7 @@ K.Pressable {
         anchors.fill: parent
         visible: root.plain
         radius: K.Look.nested(Tokens.radius.control, Tokens.space.s4)
-        color: K.Look.alpha(root.litFill, root.litFill.a * root.lit)
+        color: K.Look.alpha(root.litFill, root.lit)
 
         K.StateLayer {
             radius: parent.radius

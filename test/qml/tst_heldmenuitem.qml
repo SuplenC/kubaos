@@ -55,10 +55,30 @@ TestCase {
     }
 
     function init() {
+        item.highlighted = false;
         item.keyHolding = false;
         item.hold = 0;
         taken.clear();
         picked.clear();
+    }
+
+    // Lit, it lies on the error at `opacity.tint`, once: the sweep has that room to show.
+    function test_lit_it_lies_on_the_error_at_tint() {
+        mouseMove(suite, suite.width - 1, suite.height - 1);
+        const end = Qt.point(item.width - K.Tokens.space.s4, item.height / 2);
+        const under = grabImage(item).pixel(end.x, end.y);
+        item.highlighted = true;
+        tryVerify(() => item.lit === 1);
+        wait(K.Tokens.duration.short);
+        const lit = grabImage(item).pixel(end.x, end.y);
+        item.highlighted = false;
+        const error = K.Tokens.color.error;
+        const tint = K.Tokens.opacity.tint;
+        // A channel's step, as a grab rounds it.
+        const step = 2 / 255;
+        fuzzyCompare(lit.r, under.r + (error.r - under.r) * tint, step);
+        fuzzyCompare(lit.g, under.g + (error.g - under.g) * tint, step);
+        fuzzyCompare(lit.b, under.b + (error.b - under.b) * tint, step);
     }
 
     function test_a_click_never_takes_it() {
