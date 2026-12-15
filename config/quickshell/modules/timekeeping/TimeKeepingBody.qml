@@ -9,7 +9,8 @@ import "keeping.js" as Keeping
 // Paused (`ThingRow.qml`), or the empty state. Past seven rows the list scrolls. What a press or a
 // key asks for goes out as a signal; the sheet does it.
 //
-// Keys on the list: ↑ ↓ (j k) move round the rows; Space or Enter turns an alarm on or off; F2
+// Keys on the list: ↑ ↓ (j k) move round the rows; Space or Enter does a row's main thing (turns an
+// alarm on or off, pauses, resumes or restarts a timer, starts or pauses the stopwatch); F2
 // renames; Menu or Shift+F10 opens the row's menu under it.
 Item {
     id: root
@@ -199,7 +200,7 @@ Item {
             if (!row || event.modifiers & (Qt.ControlModifier | Qt.AltModifier))
                 return;
             const shift = event.modifiers & Qt.ShiftModifier;
-            if (event.key === Qt.Key_Space && row.kind === "alarm")
+            if (event.key === Qt.Key_Space && row.main !== "")
                 row.activate();
             else if (event.key === Qt.Key_F2 && row.kind !== "stopwatch")
                 root.renameAsked(row.thing, row.nameAnchor);
@@ -248,8 +249,8 @@ Item {
                     id: row
 
                     function activate(): void {
-                        if (row.kind === "alarm")
-                            root.kept(row.thing.on ? "off" : "on", row.thing.key, "");
+                        if (row.main !== "")
+                            root.kept(row.main, row.thing.key, "");
                     }
 
                     thing: entry.modelData.thing
