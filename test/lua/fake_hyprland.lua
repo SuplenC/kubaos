@@ -491,6 +491,11 @@ function F:apply(action)
       self:focus_workspace(id)
     end
     self:cleanup()
+  elseif kind == "window.close" then
+    local window = self:window_record((args.window:gsub("^address:", "")))
+    if window then
+      self:close_window(window)
+    end
   else
     error("the fake has no dispatcher " .. kind)
   end
@@ -507,7 +512,7 @@ function F:api()
     dsp = {
       focus = dsp("focus"),
       workspace = { move = dsp("workspace.move"), change_id = dsp("workspace.change_id") },
-      window = { move = dsp("window.move") },
+      window = { move = dsp("window.move"), close = dsp("window.close") },
     },
     workspace_rule = function(options) return world:workspace_rule(options) end,
     timer = function(callback, options) return world:timer(callback, options) end,
