@@ -973,9 +973,9 @@ power_restart_held = 0.65
 neon_hum_floor = 0.97
 neon_blink_low = 0.35
 neon_blink_half = 0.50
-# Where Hyprland starts blurring behind the layer the bar and the cards are drawn in (its
-# `ignore_alpha`): only their glass, which is never under `glass_floor`. The layer also draws the
-# glass's two shadows, which cover up to 0.67 together; a cut-off under that blurs a ragged band of
+# Where Hyprland starts blurring behind the layers the bar, the cards and the Command menu are drawn
+# in (its `ignore_alpha`): only their glass, which is never under `glass_floor`. Each layer also
+# draws the glass's two shadows, which cover up to 0.67 together; a cut-off under that blurs a ragged band of
 # the desktop round the glass.
 frame_blur = 0.70
 # The same where a layer dims the whole screen under its glass (polkit's prompt): only the dialog's

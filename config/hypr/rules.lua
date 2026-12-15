@@ -135,7 +135,7 @@ hl.layer_rule({
   ignore_alpha = tokens.opacity.dim_blur,
   no_anim = true,
 })
--- The Command menu (config/quickshell/modules/menu/Menu.qml), the shell's glass: blur what shows
--- through it, which covers 0.73 at its floor (`opacity.glass_floor`), but not through its shadow
--- round it, 0.54 at its darkest. It animates its own opening and closing.
-hl.layer_rule({ match = { namespace = "^kotodama$" }, blur = true, ignore_alpha = 0.6, no_anim = true })
+-- The Command menu (config/quickshell/modules/menu/Menu.qml) is the same glass with the same two
+-- shadows, so the bar's cut-off holds for it too: blur its glass, not its shadows. It animates its
+-- own opening and closing.
+hl.layer_rule({ match = { namespace = "^kotodama$" }, blur = true, ignore_alpha = tokens.opacity.frame_blur, no_anim = true })
