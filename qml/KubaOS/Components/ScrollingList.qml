@@ -19,6 +19,9 @@ import KubaOS.Components as K
 // Flush (`flush`), it has no well, as a flush `List` has none: no fill, no edge and no padding,
 // its rows straight on the surface under it from edge to edge, for a surface that holds the list
 // alone (a sheet of counters). The thumb still runs `space.s4` in from its end, over the rows.
+// Its rows scroll on `space.s8` past the last one, its own room (`roomBelow`, the view's
+// `bottomMargin`): the reach of a lit control's near glow, so a focused button on the last row
+// keeps its glow whole at the end, where the list has no edge to cut it at.
 Item {
     id: root
 
@@ -34,6 +37,8 @@ Item {
     // The well's padding: the view's sides, and its scroll padding above and below. A flush list
     // has none.
     readonly property int inset: root.flush ? 0 : K.Tokens.space.s12
+    // How far a flush list's rows scroll past the last one.
+    readonly property int roomBelow: K.Tokens.space.s8
     // The box what it holds lies in: a view that moves here from a `List` once its rows outgrow
     // the room names it as its parent.
     readonly property alias content: holder
@@ -54,6 +59,14 @@ Item {
                 height: false
             }
         })
+
+    Binding {
+        when: root.flush && root.scrolled !== null
+        target: root.scrolled
+        property: "bottomMargin"
+        value: root.roomBelow
+        restoreMode: Binding.RestoreBindingOrValue
+    }
 
     Rectangle {
         anchors.fill: parent
