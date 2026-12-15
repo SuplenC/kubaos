@@ -71,9 +71,11 @@ BarItem {
                 })))]
     // The ⋯'s list: the apps, then the bar's own items.
     readonly property var list: {
+        const faint = root.faintApps;
         const apps = SystemTray.items.values.map(item => ({
                     text: item.title || item.tooltipTitle || item.id,
                     picture: item.icon,
+                    lifted: faint.includes(item),
                     submenu: item.hasMenu
                 }));
         const items = (root.listed ?? []).map(item => ({
@@ -86,6 +88,8 @@ BarItem {
                 }
             ] : []), ...items];
     }
+    // The apps whose icons the bar draws in the content colour, which the ⋯'s list draws so too.
+    property var faintApps: []
     // How many entries come before the app's own: the way back and its separator.
     readonly property int lead: root.submenu ? 2 : 0
 
@@ -339,6 +343,9 @@ BarItem {
                 id: reader
 
                 property bool faint: false
+
+                Component.onDestruction: root.faintApps = root.faintApps.filter(app => app !== entry.modelData)
+                onFaintChanged: root.faintApps = reader.faint ? [...root.faintApps, entry.modelData] : root.faintApps.filter(app => app !== entry.modelData)
                 // The icon whose pixels are loaded, unloaded when the next one arrives, so an app
                 // that changes its icon often doesn't fill the cache.
                 property url loaded: ""

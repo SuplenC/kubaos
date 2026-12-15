@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import KubaOS.Components as K
 
 // One item of a menu, or the hairline between two groups: `kubaos-ui`'s `menu::menu_item` and
@@ -24,6 +25,9 @@ K.Pressable {
     property string icon: ""
     // An app's own icon in the symbol's place, kept whole.
     property url picture: ""
+    // The picture is drawn in the item's ink, in its own shape: an app's grey icon that would vanish
+    // into the popover, as the bar's tray draws it.
+    property bool lifted: false
     // The label's initial in the symbol's place: an app with no icon.
     property bool initial: false
     // It opens a submenu.
@@ -232,6 +236,7 @@ K.Pressable {
         trailing: root.trailing
         icon: root.icon
         picture: root.picture
+        lifted: root.lifted
         initial: root.initial
         submenu: root.submenu
         lit: root.highlighted && root.enabled && !root.dangerous
@@ -271,6 +276,7 @@ K.Pressable {
                 trailing: root.trailing
                 icon: root.icon
                 picture: root.picture
+        lifted: root.lifted
                 initial: root.initial
                 submenu: root.submenu
                 lit: root.highlighted && root.enabled && !root.dangerous
@@ -296,6 +302,7 @@ K.Pressable {
         property string trailing
         property string icon
         property url picture
+        property bool lifted
         property bool initial
         property bool submenu
         property bool lit
@@ -324,12 +331,42 @@ K.Pressable {
             implicitHeight: Tokens.icon.s16
 
             Image {
+                id: drawing
+
                 anchors.fill: parent
                 source: content.picture
                 sourceSize: Qt.size(Tokens.icon.s16 * content.dpr, Tokens.icon.s16 * content.dpr)
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
                 mipmap: true
+                visible: !content.lifted
+                // A texture for the ink to take its shape from, only while it is lifted.
+                layer.enabled: content.lifted
+            }
+
+            // The ink exactly, in the picture's shape: a colourising effect keeps the drawing's own
+            // lightness, so it can't land on the colour.
+            Loader {
+                anchors.fill: parent
+                active: content.lifted
+
+                sourceComponent: MultiEffect {
+                    source: ink
+                    maskEnabled: true
+                    maskSource: drawing
+                    maskThresholdMin: 0.5
+                    maskSpreadAtMin: 1
+
+                    Rectangle {
+                        id: ink
+
+                        width: drawing.width
+                        height: drawing.height
+                        visible: false
+                        layer.enabled: true
+                        color: content.ink
+                    }
+                }
             }
         }
 
