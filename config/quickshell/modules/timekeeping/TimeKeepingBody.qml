@@ -165,7 +165,7 @@ Item {
         K.ScrollingList {
             visible: root.many
             flush: true
-            implicitHeight: Keeping.MOST_ROWS * K.Tokens.size.row_two_line + (Keeping.MOST_ROWS - 1) * rowsView.spacing + K.Tokens.space.s12 * 2
+            implicitHeight: Keeping.MOST_ROWS * (K.Tokens.size.row_two_line + rowsView.spacing) - rowsView.spacing + K.Tokens.space.s12 * 2
             focused: rowsView.activeFocus && root.keyed
 
             // Where the view goes, which must be the well's own child.
