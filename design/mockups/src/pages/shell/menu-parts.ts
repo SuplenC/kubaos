@@ -468,12 +468,13 @@ function formField(spec: FieldSpec, lit: boolean): HTMLElement {
 /**
  * A form View: its fields in a column `size.column` wide at most, centred, `space.s16` apart, and
  * the submit button, Filled, at the end `space.s24` under them. Past the body it scrolls, reaching
- * into the gaps round it, under the header fade.
+ * into the gaps round it, under the header fade, and is cut at the footer's hairline.
  */
 export function formView(fields: readonly FieldSpec[], submit: string, lit = 0, down?: number): HTMLElement {
   const column = stack("s24", "start", filling(stack("s16", "start", ...fields.map((each, index) => filling(formField(each, index === lit))))), filling(row(0, "centre", fill(), button({ label: submit, kind: "Filled" }))));
   column.classList.add("m-form");
   const { box } = scroll(column, { height: "100%", above: "s12", below: "s12", fade: "s12", ...(down !== undefined ? { down, fadePinned: down > 0 } : {}) });
+  box.classList.add("m-form-scroll");
   return fillingHeight(box);
 }
 
