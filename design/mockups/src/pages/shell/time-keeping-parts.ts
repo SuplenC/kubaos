@@ -830,10 +830,12 @@ export function ringBlock(thing: Thing, since: number, options: { locked?: boole
   }
   const stop = press(button({ label: "Stop", icon: "stop", kind: "Filled", size: "Sm" }), actions.onStop);
   const buttons = row("s8", "centre", ...quiet, fill(), stop);
-  const block = stack("s12", "start", filling(head), time, filling(buttons));
-  block.classList.add("tk-ringing");
-  block.dataset.thing = String(thing.id);
-  return block;
+  // The block's stack `space.s8` in from the sheet's edges, its room no part of its own.
+  const room = document.createElement("span");
+  room.className = "k-block tk-ringing";
+  room.dataset.thing = String(thing.id);
+  room.append(filling(stack("s12", "start", filling(head), time, filling(buttons))));
+  return room;
 }
 
 // ---------------------------------------------------------------- the sheet --
