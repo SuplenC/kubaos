@@ -2090,6 +2090,7 @@ dependencies = [
  "kubaos-proxy",
  "kubaos-sysmon",
  "kubaos-user-layer",
+ "kubaos-weather",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",

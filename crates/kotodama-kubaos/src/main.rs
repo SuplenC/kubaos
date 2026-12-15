@@ -4,8 +4,9 @@
 //! file, to Hyprland's screens file, to the drives file and to a file a state of the actions is
 //! read from, and to the counters' file; each config also reads the user folders and the states
 //! again; each run is answered with its outcome, after the View it pushes or pops. Each keystroke
-//! in a View that filters itself is answered with the View again, and each Live query at once, with
-//! a monitor answer, processes to stop, a date answer, or nothing. Each Selected text is answered
+//! in a View that filters itself is answered with the View again, and the home city list again
+//! when the city search answers. Each Live query is answered at once, with a monitor answer,
+//! processes to stop, a date answer, or nothing. Each Selected text is answered
 //! with "Show in Files" once the disk shows its path is there, or with nothing. The apps the
 //! startup Actions are offered on are sent at the start, at each config and at each change to an
 //! autostart entry or an app's desktop file. An app Job is sent as it starts, at each step and at
@@ -27,6 +28,7 @@
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
@@ -71,6 +73,9 @@ use kotodama_kubaos::updates::Pending;
 use kotodama_kubaos::wallpapers;
 use kotodama_kubaos::wallpapers::WallpaperSets;
 use kotodama_kubaos::watched;
+use kotodama_kubaos::weather::Answer;
+use kotodama_kubaos::weather::HomeCities;
+use kotodama_kubaos::weather::Searcher;
 use kotodama_protocol::Clipboard;
 use kotodama_protocol::Error;
 use kotodama_protocol::FromExtension;
@@ -85,6 +90,8 @@ use kubaos_core::keyboard;
 use kubaos_core::keyboard::settings as keyboard_settings;
 use kubaos_sysmon::processes;
 use kubaos_sysmon::serve;
+use kubaos_weather::fetch::Curl;
+use kubaos_weather::fetch::Fetch;
 
 /// How long the update check's folder stays quiet before its file is read:
 /// the check writes it through a temporary file and a rename.
@@ -117,6 +124,8 @@ enum Own {
     AppJob(Heard),
     /// What the disk showed of the Selected text of this id: the Reading, if anything was there.
     Reading(u64, Option<Reading>),
+    /// What the city search found for these words.
+    Cities(String, Answer),
 }
 
 /// What answers Live queries: the system monitor, then the dates.
@@ -254,6 +263,11 @@ fn run() -> Result<(), Error> {
             Event::Own(Own::Startup(apps)) => startup.send(&mut writer, apps)?,
             Event::Own(Own::AppJob(heard)) => job_heard(&mut extension, &mut writer, heard, unwatched_apps.as_ref())?,
             Event::Own(Own::Reading(id, reading)) => answer(&mut writer, id, reading)?,
+            Event::Own(Own::Cities(words, found)) => {
+                if let Some(view) = extension.found_cities(&words, found) {
+                    writer.send(&FromExtension::UpdateView(view))?;
+                }
+            }
             Event::Message(ToExtension::SelectedText { id, text }) => selected.read(&mut writer, id, text)?,
             Event::Own(own) => {
                 match own {
@@ -265,7 +279,7 @@ fn run() -> Result<(), Error> {
                     Own::States(states) => extension.set_states(states),
                     Own::Counters(counters) => extension.set_counters(counters),
                     Own::Apps(apps) => extension.set_apps(apps),
-                    Own::Startup(_) | Own::AppJob(_) | Own::Reading(..) => {}
+                    Own::Startup(_) | Own::AppJob(_) | Own::Reading(..) | Own::Cities(..) => {}
                 }
                 if configured {
                     sent.publish(&mut writer, extension.items())?;
@@ -399,6 +413,15 @@ fn read_sources(
     let desk_watcher = read_desk(extension, events.clone());
     let (places, states_watcher) = read_states(extension, events.clone());
     extension.set_counters(CounterList::read());
+    let searching = events.clone();
+    let fetch: Arc<dyn Fetch> = Arc::new(Curl::system());
+    extension.set_home_cities(HomeCities::new(
+        clock_settings::dir().map(|dir| dir.join(clock_settings::FILE)),
+        HomeCities::system_zone(),
+        Some(Searcher::start(fetch, move |words, found| {
+            let _ = searching.send(Event::Own(Own::Cities(words, found)));
+        })),
+    ));
     let app_files = AppFiles::from_env();
     let apps = app_files.clone().and_then(|files| read_apps(files, events.clone()));
     let apps_watcher = app_files

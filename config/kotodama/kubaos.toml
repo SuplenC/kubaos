@@ -1478,7 +1478,10 @@ shown_when = { state = "packages.cast", is = true }
 # ~/.config/kubaos/desktop/clock/clock.toml through `kubaos-clock`, which the card
 # reads at its next request; a notification says why when one is refused. The
 # card has no settings page: "Calendar settings" opens the menu again on the
-# settings Items, which share the keyword "date & time".
+# settings Items, which share the keyword "date & time". The weather's settings
+# live in the same file and reach the card and the bar through
+# `kubaos-weather serve`, which watches it; "Home city…", which searches as you
+# type, comes from the Extension itself.
 
 [extensions.kubaos.actions.clock-open]
 title = "Open calendar"
@@ -1496,7 +1499,7 @@ run = ["qs", "ipc", "call", "clock", "weather"]
 
 [extensions.kubaos.actions.clock-settings]
 title = "Calendar settings"
-subtitle = "Holidays, first weekday, time and date format, extra clocks and the bar's countdown"
+subtitle = "Holidays, first weekday, time and date format, extra clocks, the bar's countdown and the weather"
 icon = "preferences-system-time"
 keywords = ["clock settings", "calendar", "time zones", "holidays", "first day of week"]
 run = ["kotodama", "open", "--query", "date & time"]
@@ -1530,7 +1533,7 @@ arguments = [{ name = "name", placeholder = "Vacation, or none" }]
 
 [extensions.kubaos.actions.clock-add-zone]
 title = "Add time zone"
-subtitle = "An extra city in the clock card, up to four: Tokyo, New York, America/Chicago"
+subtitle = "An extra city in the clock card, up to eight: Tokyo, New York, America/Chicago"
 icon = "preferences-system-time"
 keywords = ["time zone", "world clock", "clock", "city", "date & time"]
 names = ["add-zone"]
@@ -1579,6 +1582,54 @@ icon = "x-office-calendar"
 keywords = ["clock", "date format", "day first", "month first", "date & time"]
 run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "date-order", "{order}"]
 arguments = [{ name = "order", placeholder = "day-month, month-day or locale" }]
+
+[extensions.kubaos.actions.clock-weather-on]
+title = "Turn the weather on"
+subtitle = "Home's and the extra cities' weather in the clock card and the bar, from Open-Meteo"
+icon = "weather-few-clouds"
+keywords = ["weather", "forecast", "clock", "date & time"]
+run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "weather", "on"]
+shown_when = { state = "clock.weather", is = false }
+
+[extensions.kubaos.actions.clock-weather-off]
+title = "Turn the weather off"
+subtitle = "No weather in the clock card or the bar, and nothing asked of Open-Meteo"
+icon = "weather-few-clouds"
+keywords = ["weather", "forecast", "clock", "privacy", "date & time"]
+run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "weather", "off"]
+shown_when = { state = "clock.weather", is = true }
+
+[extensions.kubaos.actions.clock-bar-weather-on]
+title = "Show the weather in the bar"
+subtitle = "Home's weather and temperature beside the bar's clock"
+icon = "weather-few-clouds"
+keywords = ["weather", "bar", "temperature", "clock", "date & time"]
+run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "bar-weather", "on"]
+shown_when = [{ state = "clock.weather", is = true }, { state = "clock.bar-weather", is = false }]
+
+[extensions.kubaos.actions.clock-bar-weather-off]
+title = "Hide the weather in the bar"
+subtitle = "The bar's clock alone; the clock card keeps the weather"
+icon = "weather-few-clouds"
+keywords = ["weather", "bar", "temperature", "clock", "date & time"]
+run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "bar-weather", "off"]
+shown_when = [{ state = "clock.weather", is = true }, { state = "clock.bar-weather", is = true }]
+
+[extensions.kubaos.actions.clock-temperature]
+title = "Temperature unit"
+subtitle = "How the clock card and the bar write temperatures: c, f, or auto for the locale's"
+icon = "weather-few-clouds"
+keywords = ["weather", "temperature", "celsius", "fahrenheit", "units", "date & time"]
+run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "temperature", "{unit}"]
+arguments = [{ name = "unit", placeholder = "auto, c or f" }]
+
+[extensions.kubaos.actions.clock-wind-speed]
+title = "Wind speed unit"
+subtitle = "How the clock card writes wind speeds: km/h, m/s, mph, or auto for the locale's"
+icon = "weather-few-clouds"
+keywords = ["weather", "wind", "km/h", "mph", "units", "date & time"]
+run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "wind-speed", "{unit}"]
+arguments = [{ name = "unit", placeholder = "auto, km/h, m/s or mph" }]
 
 [extensions.kubaos.actions.clock-timer]
 title = "Start timer"

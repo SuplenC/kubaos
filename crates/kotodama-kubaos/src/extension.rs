@@ -9,7 +9,8 @@
 //! - Sending a run to the registry, a toggle, an audio device, a keyboard Item, a wallpaper set, a
 //!   user folder, a desk position, a drive, a Suite, an app of the Apps catalog, an idle setting or
 //!   Keep awake, a shell setting, a setting of the Selected text or its Reading, a counter, the
-//!   power stop's status, the CPU scheduler's or the Proxy's, or an app's start on login.
+//!   power stop's status, the CPU scheduler's or the Proxy's, an app's start on login, or the
+//!   weather's home city.
 //!
 //! # Not here
 //!
@@ -20,7 +21,8 @@
 //!   their Jobs: [`crate::apps`]. The idle settings: [`crate::idle`]. The counters:
 //!   [`crate::counters`]. The shell's settings: [`crate::shell`]. The Selected text's:
 //!   [`crate::selected_text`]. The power stop's status and the CPU scheduler's: [`crate::power`].
-//!   The Proxy's status: [`crate::proxy`]. The startup apps: [`crate::startup`].
+//!   The Proxy's status: [`crate::proxy`]. The startup apps: [`crate::startup`]. The home city:
+//!   [`crate::weather`].
 //! - The protocol loop and sending messages: `main.rs`.
 
 use std::collections::BTreeMap;
@@ -71,6 +73,9 @@ use crate::toggles::Toggle;
 use crate::updates::Pending;
 use crate::wallpapers;
 use crate::wallpapers::WallpaperSets;
+use crate::weather;
+use crate::weather::Answer;
+use crate::weather::HomeCities;
 
 /// The Extension's state: the registry its config holds, and what it runs
 /// things with.
@@ -87,6 +92,7 @@ pub struct Extension<B, R> {
     states: States,
     apps: Apps,
     app_jobs: AppJobs,
+    home_cities: HomeCities,
     bus: B,
     runner: R,
 }
@@ -106,6 +112,7 @@ impl<B: Bus, R: Runner> Extension<B, R> {
             states: States::default(),
             apps: Apps::default(),
             app_jobs: AppJobs::default(),
+            home_cities: HomeCities::default(),
             bus,
             runner,
         }
@@ -123,6 +130,7 @@ impl<B: Bus, R: Runner> Extension<B, R> {
             .chain(selected_text::ids())
             .chain(power::ids())
             .chain(proxy::ids())
+            .chain(weather::ids())
             .map(str::to_owned)
             .chain(suites::ids())
             .chain(self.apps.ids())
@@ -164,8 +172,21 @@ impl<B: Bus, R: Runner> Extension<B, R> {
     }
 
     /// The self-filtering View `view` as `text` reads, when it is one of the Extension's.
-    pub fn filter_view(&self, view: &str, text: &str) -> Option<View> {
-        self.counters.filter(view, text)
+    pub fn filter_view(&mut self, view: &str, text: &str) -> Option<View> {
+        self.counters
+            .filter(view, text)
+            .or_else(|| self.home_cities.filter(view, text))
+    }
+
+    /// Takes the home cities' settings, time zone and searcher.
+    pub fn set_home_cities(&mut self, home_cities: HomeCities) {
+        self.home_cities = home_cities;
+    }
+
+    /// Takes the city search's `answer` for `words`: the home city list again, when it still
+    /// reads them.
+    pub fn found_cities(&mut self, words: &str, answer: Answer) -> Option<View> {
+        self.home_cities.found(words, answer)
     }
 
     /// Takes the desk positions, as Hyprland's screens file now lists them.
@@ -195,7 +216,8 @@ impl<B: Bus, R: Runner> Extension<B, R> {
     }
 
     /// The Items to index: the actions the states show, the toggles, the idle settings, the
-    /// counters, the shell's, the Selected text's as its state shows them, the power stop's, the
+    /// counters, the shell's, the Selected text's as its state shows them, the home city, the power
+    /// stop's, the
     /// CPU scheduler's and the Proxy's status, the Suites, the apps, the keyboard Items, the
     /// wallpaper sets, the user folders, the desk positions and the drives `hide` leaves in,
     /// the update actions as the update check has them.
@@ -250,6 +272,7 @@ impl<B: Bus, R: Runner> Extension<B, R> {
         let selected_text = selected_text::items(self.states.get(states::SELECTED_TEXT))
             .into_iter()
             .filter(|item| !self.registry.hides(&item.id));
+        let home_city = std::iter::once(self.home_cities.item()).filter(|item| !self.registry.hides(&item.id));
         let power = [
             power::item(),
             power::scheduler_item(),
@@ -266,6 +289,7 @@ impl<B: Bus, R: Runner> Extension<B, R> {
             .chain(counters)
             .chain(shell)
             .chain(selected_text)
+            .chain(home_city)
             .chain(power)
             .chain(suites)
             .chain(apps)
@@ -364,6 +388,8 @@ impl<B: Bus, R: Runner> Extension<B, R> {
             proxy::KIND if action == proxy::SHOW && !self.registry.hides(&item.id) => {
                 Ok(Ran::Push(proxy::view(&proxy::now())))
             }
+            weather::KIND if action == weather::PICK && !self.registry.hides(&item.id) => Ok(self.home_cities.open()),
+            weather::CHOICE_KIND => self.home_cities.choose(&item.id, action),
             "file" | "folder" if item.id == show::READING => show::run(action, &item.kind, &self.runner),
             _ if startup::is_action(action) => startup::run(action, &item.kind, &self.runner),
             _ => Err(unknown()),

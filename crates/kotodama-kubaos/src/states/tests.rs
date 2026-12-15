@@ -228,6 +228,26 @@ fn the_mac_accents_are_the_keyboard_settings_and_unknown_when_they_do_not_read()
 }
 
 #[test]
+fn the_weather_and_the_bars_are_the_clock_settings_and_unknown_when_they_do_not_read() {
+    let machine = Machine::new();
+
+    let missing = machine.read();
+    machine.write("config/kubaos/desktop/clock/clock.toml", "bar_weather = false\n");
+    let bar_off = machine.read();
+    machine.write("config/kubaos/desktop/clock/clock.toml", "weather = 3\n");
+    let broken = machine.read();
+
+    assert_eq!(missing.get(WEATHER), Some(&on(true)));
+    assert_eq!(missing.get(BAR_WEATHER), Some(&on(true)));
+    assert_eq!(bar_off.get(WEATHER), Some(&on(true)));
+    assert_eq!(bar_off.get(BAR_WEATHER), Some(&on(false)));
+    assert_eq!(broken.get(WEATHER), None);
+    assert_eq!(broken.get(BAR_WEATHER), None);
+    assert_eq!(values(WEATHER), Some(Values::Bool));
+    assert_eq!(values(BAR_WEATHER), Some(Values::Bool));
+}
+
+#[test]
 fn keep_awake_is_its_state_files_active_and_unknown_when_it_does_not_read() {
     let machine = Machine::new();
 
@@ -546,6 +566,8 @@ fn without_a_config_home_or_runtime_dir_their_states_are_unknown() {
         ECHO_CANCELLATION,
         TAKEOVER,
         SELECTED_TEXT,
+        WEATHER,
+        BAR_WEATHER,
         "kubaos.suites.test",
     ] {
         assert_eq!(states.get(name), None, "{name}");
@@ -577,6 +599,7 @@ fn every_file_a_state_is_read_from_is_watched() {
         "config/kubaos/desktop/audio/echo-cancellation",
         "config/kubaos/desktop/audio/takeover",
         "config/kubaos/desktop/power/power.toml",
+        "config/kubaos/desktop/clock/clock.toml",
         "config/kubaos/home/kubaos.d/nixpkgs.toml",
         "config/kubaos/home/kubaos.d/held.toml",
         "config/kubaos/home/kubaos.d/suites/test.toml",
