@@ -197,15 +197,15 @@ Item {
         }
     }
 
-    // A blur of `radius` logical pixels, its edges held so a blurred picture still reaches the
-    // box's. MultiEffect's radius takes two deviations and its multiplier doubles it, as `Glass`
-    // measured against CSS's blur.
+    // A blur of `radius` logical pixels, a Gaussian's deviation as CSS's `blur()` takes it, as near
+    // as MultiEffect comes to it (`blurs.js`), its edges held so a blurred picture still reaches
+    // the box's.
     component Blurred: MultiEffect {
         property real radius: 0
 
         blurEnabled: true
         blur: 1
-        blurMax: Math.ceil(2 * radius)
+        blurMax: K.Blurs.maxFor(radius)
         blurMultiplier: 1
         autoPaddingEnabled: false
     }
