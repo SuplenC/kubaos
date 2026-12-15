@@ -49,8 +49,8 @@ Window {
     //
     // `moved` is how far the item's floating ancestor has moved aside from where it is held (a
     // hint's bubble moved into the box that cuts its control), taken back off: it is read where it
-    // is held, as iced reports it.
-    function node(item: Item, into: var, moved: real, dip: var): void {
+    // is held, as iced reports it. `part` is whether a component holds the item.
+    function node(item: Item, into: var, moved: real, dip: var, part: bool): void {
         // Clear, it is drawn nowhere: a busy dialog's buttons, which iced doesn't report.
         if (!item.visible || item.opacity === 0)
             return;
@@ -58,7 +58,7 @@ Window {
         // iced reports its overlay.
         if (item.overlay === true) {
             if (item.floated)
-                window.node(item.floated, into, item.floated.moved ?? 0, null);
+                window.node(item.floated, into, item.floated.moved ?? 0, null, part);
             return;
         }
         // A part drawn smaller than it is laid out (a pressed pill's content) is read as it is laid
@@ -78,7 +78,7 @@ Window {
             const rows = item.parent?.contentItem === item && typeof item.parent.itemAtIndex === "function";
             const kids = rows ? Array.from(item.children).sort((one, other) => one.y - other.y) : item.children;
             for (const child of kids)
-                window.node(child, into, moved, inside);
+                window.node(child, into, moved, inside, part);
             return;
         }
         // A layout whose children a view places (a scrolling list's rows) says where it is itself.
@@ -90,9 +90,12 @@ Window {
             width: box.width,
             height: box.height
         };
+        // What a part's scroll cut to nothing holds is drawn nowhere, as the site reads it: a list's
+        // well with no room left on a short screen.
+        const shut = part && role.role === "scroll" && Math.min(box.width, box.height) < 1 / 64;
         let children = [];
-        for (const child of item.children)
-            window.node(child, children, moved, inside);
+        for (const child of shut ? [] : item.children)
+            window.node(child, children, moved, inside, part || role.role === "component");
         // A layout drawn the other way round (a stacked `ButtonBar`'s line) lists its children in
         // the order they are drawn, as the toolkits' columns hold them.
         if (item.drawnReversed === true)
@@ -114,7 +117,7 @@ Window {
     // check needs.
     function frame(): var {
         const roots = [];
-        window.node(window.reported, roots, 0, null);
+        window.node(window.reported, roots, 0, null, false);
         if (roots.length !== 1) {
             console.error(`the page has ${roots.length} roots, not one`);
             return null;
