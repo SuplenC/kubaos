@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pam
 import qs.settings
+import "keymiss.js" as KeyMiss
 
 // PAM for the lock screen. Conversations run side by side and any one unlocks:
 //   qs-lock              password, started on Enter
@@ -26,7 +27,8 @@ Scope {
     // What the key half is doing:
     //   ""         no key plugged in (or nothing tried yet)
     //   "waiting"  cue received: put a finger on the sensor
-    //   "failed"   it was waiting, then failed: wrong finger or timeout
+    //   "failed"   it was waiting, then failed: wrong finger
+    //   "timedOut" nobody touched it while it waited; it asks again
     //   "blocked"  fails right after the cue, twice: the Bio wants its PIN
     //              (3 bad scans), which only sudo/polkit can take
     //   "pin"      pam_u2f asked for a PIN (a key enrolled with --pin)
@@ -61,11 +63,11 @@ Scope {
     // pam_u2f asks for something only when a key wants its PIN, which a lock screen can't take:
     // a miss, and no more tries until the next lock; the password works.
     function wantsPin(): void {
-        key.abort();
-        if (keyState === "pin")
-            return;
+        const told = keyState === "pin";
         keyState = "pin";
-        miss("pin");
+        key.abort();
+        if (!told)
+            miss("pin");
     }
 
     // Locked state survives a config reload, so this can start out active.
@@ -178,17 +180,17 @@ Scope {
                 // Stays until the next lock; the password works.
             } else if (result === PamResult.Failed || result === PamResult.MaxTries) {
                 if (root.keyState === "waiting") {
-                    // A scan fails after the finger was on the sensor (or a
-                    // timeout); a blocked fingerprint fails at once.
-                    root.keyQuickFails = Date.now() - root.keyCueAt < 1500 ? root.keyQuickFails + 1 : 0;
-                    root.keyState = root.keyQuickFails >= 2 ? "blocked" : "failed";
-                    root.miss(root.keyState === "blocked" ? "blocked" : "finger");
+                    const now = KeyMiss.after(Date.now() - root.keyCueAt, root.keyQuickFails);
+                    root.keyQuickFails = now.quickFails;
+                    root.keyState = now.state;
+                    if (now.miss !== "")
+                        root.miss(now.miss);
                 } else if (root.keyState !== "blocked") {
                     // No cue: no enrolled key plugged in.
                     root.keyState = "";
                     root.keyQuickFails = 0;
                 }
-                keyRetry.interval = root.keyState === "blocked" ? 15000 : root.keyState === "failed" ? 2500 : 4000;
+                keyRetry.interval = root.keyState === "blocked" ? 15000 : root.keyState === "" ? 4000 : 2500;
                 keyRetry.restart();
             } else {
                 // Module or PAM file missing: hide the hint, don't spin.
