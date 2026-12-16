@@ -135,19 +135,19 @@ Item {
     // A wrong password: the field shakes, empties and turns Invalid.
     function wrong(): void {
         field.text = "";
-        if (!root.opening && root.phase === "awake")
+        if (!root.opening && root.phase === "awake" && root.playing !== "resting")
             root.play("wrong");
     }
 
-    // A finger the reader doesn't know: at rest it wakes with the miss shown, awake the mark alone
-    // shakes.
+    // A finger the reader doesn't know: at rest or on its way there it wakes with the miss shown,
+    // awake the mark alone shakes.
     function unknownFinger(): void {
         if (root.opening)
             return;
-        const resting = root.phase === "rest" || root.playing === "resting";
-        if (resting)
+        const asleep = root.sleeping;
+        if (asleep)
             root.toField();
-        root.play(resting ? "missing" : "missingAwake");
+        root.play(asleep ? "missing" : "missingAwake");
     }
 
     // The right password or a known finger: it opens to the desktop, its clock flying into the bar.
@@ -156,13 +156,16 @@ Item {
             return;
         idle.stop();
         root.opening = true;
-        root.play(root.phase === "rest" ? "touching" : byFinger ? "knownAwake" : "unlocking");
+        const awake = root.phase === "awake" || root.rousing;
+        root.play(!awake ? "touching" : byFinger ? "knownAwake" : "unlocking");
     }
 
     // Whether it is opening to the desktop: nothing else plays after.
     property bool opening: false
     // Whether a key or a press wakes it: at rest, locking, or going back to rest.
-    readonly property bool sleeping: root.phase === "rest" || root.playing === "locking" || root.playing === "resting"
+    readonly property bool sleeping: (root.phase === "rest" && !root.rousing) || root.playing === "locking" || root.playing === "resting"
+    // Whether it is on its way from rest to awake.
+    readonly property bool rousing: root.playing === "waking" || root.playing === "missing"
 
     // The numbers as they stand still in `phase`.
     function standing(phase: string): var {
