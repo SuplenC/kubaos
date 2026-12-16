@@ -2,7 +2,11 @@
 # Rust's toolchain and cargo tools are the Rust Suite's (suites/rust.nix).
 { pkgs, ... }:
 {
-  home.packages = [ pkgs.hyperfine ];
+  home.packages = [
+    pkgs.hyperfine
+    # protoc, which build scripts that generate code from .proto files run.
+    pkgs.protobuf
+  ];
 
   home.sessionPath = [ "$HOME/.local/bin" ];
 }
