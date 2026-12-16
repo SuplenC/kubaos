@@ -391,7 +391,7 @@ function live(unfreeOff: boolean): HTMLElement {
     running = [...running, job];
     draw(true);
     window.setTimeout(() => {
-      const done: Job = { ...job, state: "succeeded", progress: 1, message: "Done" };
+      const done: Job = { ...job, state: "succeeded", message: "Done" };
       running = running.map((each) => (each === job ? done : each));
       setHave(pkg.name, "you");
       draw(true);
@@ -439,7 +439,10 @@ function live(unfreeOff: boolean): HTMLElement {
     });
     room.replaceChildren(shown);
     lastDrawn = shown;
-    if (focus) (at === "view" ? viewField : rootField).focus();
+    // The Action panel holds the keyboard while it is open: the filter rests.
+    const holder = actionsAt !== null ? shown.querySelector<HTMLElement>(".m-actions .k-menu") : null;
+    if (holder) holder.focus();
+    else if (focus) (at === "view" ? viewField : rootField).focus();
   };
 
   // Caught on the way down, before the menu hands the keys to its list.
@@ -585,7 +588,7 @@ export default page<Shown>({
         {
           name: "Job done",
           for: "the row reads Installed",
-          sample: () => view({ typed: OPENED, current: rowOf(OPENED, "protobuf"), packages: having("protobuf", "you"), jobs: [{ title: "Installing protobuf", state: "succeeded", progress: 1, message: "Done" }] }),
+          sample: () => view({ typed: OPENED, current: rowOf(OPENED, "protobuf"), packages: having("protobuf", "you"), jobs: [{ title: "Installing protobuf", state: "succeeded", progress: -1, message: "Done" }] }),
         },
         { name: "Remove asks", for: "↵ again, in the red confirm line", sample: () => view({ typed: "chat", current: rowOf("chat", "discord"), confirming: true }) },
       ]),
