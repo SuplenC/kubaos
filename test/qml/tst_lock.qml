@@ -152,6 +152,45 @@ TestCase {
         compare(lock.n.jolt, 0);
     }
 
+    function test_an_unknown_finger_while_it_locks_wakes_it_with_the_miss() {
+        lock.lockIn(false);
+        lock.seek(K.Tokens.duration.short / 2);
+
+        lock.moment = "unknown";
+        lock.unknownFinger();
+
+        compare(lock.playing, "missing");
+        verify(lock.field.activeFocus);
+        suite.playOut();
+        compare(lock.phase, "awake");
+        compare(lock.n.windows, 0);
+    }
+
+    function test_a_press_while_it_wakes_keeps_what_is_typed() {
+        keyClick(Qt.Key_K);
+        lock.seek(50);
+
+        mouseClick(lock);
+
+        compare(lock.playing, "waking");
+        compare(lock.field.text, "k");
+    }
+
+    function test_a_wrong_password_as_it_goes_back_to_rest_leaves_it_going() {
+        lock.wake("x");
+        suite.playOut();
+        lock.rest();
+        lock.seek(50);
+
+        lock.wrong();
+
+        compare(lock.playing, "resting");
+        suite.playOut();
+        compare(lock.phase, "rest");
+        keyClick(Qt.Key_N);
+        compare(lock.field.text, "n");
+    }
+
     function test_left_alone_awake_it_goes_back_to_rest_and_empties() {
         lock.wake("q");
         suite.playOut();
@@ -255,6 +294,32 @@ TestCase {
         lock.unlock(true);
 
         compare(lock.playing, "touching");
+        suite.playOut();
+        compare(lock.phase, "desktop");
+    }
+
+    function test_an_unlock_while_it_moves_opens_from_where_it_is_going_data() {
+        return [
+            {
+                tag: "waking",
+                from: () => lock.wake(""),
+                plays: "knownAwake"
+            },
+            {
+                tag: "locking",
+                from: () => lock.lockIn(false),
+                plays: "touching"
+            }
+        ];
+    }
+
+    function test_an_unlock_while_it_moves_opens_from_where_it_is_going(data) {
+        data.from();
+        lock.seek(50);
+
+        lock.unlock(true);
+
+        compare(lock.playing, data.plays);
         suite.playOut();
         compare(lock.phase, "desktop");
     }
