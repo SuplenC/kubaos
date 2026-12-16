@@ -127,6 +127,7 @@ What KubaOS ships, draws on or is designed around.
 | mise | The language toolchains of the Suites | Jeff Dickey | MIT | [mise.jdx.dev](https://mise.jdx.dev) |
 | Oh My Posh | The prompt (`config/ohmyposh/`) | Jan De Dobbeleer | MIT | [ohmyposh.dev](https://ohmyposh.dev) |
 | Oh My Zsh | Zsh's git plugin and completions | Planet Argon and the Oh My Zsh contributors | MIT | [ohmyz.sh](https://ohmyz.sh/) |
+| Protocol Buffers (`protoc`) | The compiler that build scripts run to generate code from `.proto` files | Google LLC | BSD-3-Clause | [github.com/protocolbuffers/protobuf](https://github.com/protocolbuffers/protobuf) |
 | ripgrep | `grep`, for the shell and Neovim | Andrew Gallant | Unlicense, MIT | [github.com/BurntSushi/ripgrep](https://github.com/BurntSushi/ripgrep) |
 | tealdeer | `tldr` pages | Danilo Bargen and contributors | Apache-2.0, MIT | [github.com/tealdeer-rs/tealdeer](https://github.com/tealdeer-rs/tealdeer) |
 | tmux | The terminal multiplexer (`config/tmux/`) | Nicholas Marriott | BSD-3-Clause | [tmux.github.io](https://tmux.github.io/) |
