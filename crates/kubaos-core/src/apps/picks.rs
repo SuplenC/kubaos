@@ -157,8 +157,10 @@ impl Picks {
 }
 
 /// The picks a run of `kubaos app` asks for, written to the file one app at a time as the engine
-/// completes its install or forgets its journals, so the file never says more than the machine
-/// has: an app the run hasn't finished keeps the pick it had.
+/// changes the app, each before the journal that follows it: a pick never claims more than the
+/// journals show but where the app is going. An install is picked as it completes, a removal
+/// drops its pick as it starts, and a setup switch takes the new setup as it starts; an app the
+/// run hasn't changed keeps the pick it had.
 #[derive(Debug)]
 pub struct Picking {
     path: PathBuf,
@@ -199,14 +201,18 @@ impl Picking {
         self.handled.contains(id)
     }
 
-    /// The app `id`'s install is complete: it has the pick the run asks for, when the run asks
-    /// for one.
+    /// This run installed or removed `id`.
+    pub fn done(&mut self, id: &str) {
+        self.handled.insert(id.to_owned());
+    }
+
+    /// The app `id` is going where the run asks for it: it has the pick the run asks for, when
+    /// the run asks for one.
     ///
     /// # Errors
     ///
     /// [`PicksError::Write`] when the file can't be written.
-    pub fn stood(&mut self, id: &str) -> Result<(), PicksError> {
-        self.handled.insert(id.to_owned());
+    pub fn toward(&mut self, id: &str) -> Result<(), PicksError> {
         if !self.asked.has(id) {
             return Ok(());
         }
@@ -214,20 +220,29 @@ impl Picking {
         self.give(id, &asked)
     }
 
-    /// The app `id`'s journals are gone: a removal asked for drops its pick, and an install
-    /// taken back, as the app that needed it failed, leaves it the pick it had before the run.
+    /// The app `id` is going away: a removal asked for drops its pick, and an install taken
+    /// back, as the app that needed it failed, leaves it the pick it had before the run.
     ///
     /// # Errors
     ///
     /// [`PicksError::Write`] when the file can't be written.
-    pub fn went(&mut self, id: &str) -> Result<(), PicksError> {
-        self.handled.insert(id.to_owned());
+    pub fn away(&mut self, id: &str) -> Result<(), PicksError> {
         let from = if self.asked.has(id) {
             self.before.clone()
         } else {
             Picks::default()
         };
         self.give(id, &from)
+    }
+
+    /// The app `id`'s change was taken back: it has the pick it had before the run.
+    ///
+    /// # Errors
+    ///
+    /// [`PicksError::Write`] when the file can't be written.
+    pub fn back(&mut self, id: &str) -> Result<(), PicksError> {
+        let before = self.before.clone();
+        self.give(id, &before)
     }
 
     /// Gives the app `id` the pick `from` has for it, writing the file when that changes it.

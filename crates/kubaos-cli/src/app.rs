@@ -371,7 +371,7 @@ fn table(status: &Status) -> String {
                 "",
                 "",
                 "",
-                rolled_back_line(rolled)
+                rolled_back_line(&app.id, rolled)
             );
         }
     }
@@ -507,12 +507,12 @@ fn show(id: &str, json: bool) -> ExitCode {
 }
 
 /// The line under an app in `kubaos app status` whose last removal was rolled back.
-fn rolled_back_line(rolled: &journal::RolledBack) -> String {
+fn rolled_back_line(id: &str, rolled: &journal::RolledBack) -> String {
     if rolled.whole {
         format!("its last removal was rolled back: {}", rolled.why)
     } else {
         format!(
-            "its last removal was rolled back in part, kubaos update finishes it: {}",
+            "its last removal was rolled back in part ({}): kubaos app add {id} finishes it, kubaos app remove {id} removes it",
             rolled.why
         )
     }
@@ -562,10 +562,13 @@ fn show_text(shown: &Showing) -> String {
         );
     }
     if let Some(rolled) = &shown.removal_rolled_back {
+        let id = shown.about.id;
         let said = if rolled.whole {
-            "Its last removal was rolled back, so it's all still here."
+            "Its last removal was rolled back, so it's all still here.".to_owned()
         } else {
-            "Its last removal was rolled back only in part: some steps aren't back yet, and kubaos update puts them back."
+            format!(
+                "Its last removal was rolled back only in part: some steps aren't back yet. kubaos app add {id} puts them back, kubaos app remove {id} tries the removal again."
+            )
         };
         let _ = writeln!(out, "{said} What stopped it: {}", rolled.why);
     }

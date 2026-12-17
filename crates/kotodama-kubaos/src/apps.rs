@@ -46,6 +46,7 @@ use kotodama_protocol::ItemKind;
 use kotodama_protocol::Job;
 use kotodama_protocol::JobState;
 use kotodama_protocol::NamespacedKind;
+use kubaos_core::apps::AppState;
 use kubaos_core::apps::Catalog;
 use kubaos_core::apps::CatalogError;
 use kubaos_core::apps::Picks;
@@ -741,12 +742,21 @@ impl Running {
 
 /// "Install Google Chrome", for an app that isn't on the machine: its summary, and its tags among
 /// its keywords.
+/// The subtitles of an unfinished app's Items: a stopped install or removal left it part done.
+const UNFINISHED_INSTALL: &str = "Unfinished: an install or removal was stopped part way; this finishes the install";
+const UNFINISHED_REMOVE: &str = "Unfinished: an install or removal was stopped part way; this takes what it left";
+
 fn install_item(app: &AppStatus) -> Item {
     let title = format!("Install {}", app.name);
+    let subtitle = if app.state == AppState::Unfinished {
+        UNFINISHED_INSTALL.to_owned()
+    } else {
+        app.summary.clone()
+    };
     item(
         format!("{INSTALL_PREFIX}{}", app.id),
         title.clone(),
-        app.summary.clone(),
+        subtitle,
         app,
         &install_words(app),
         Action::new(INSTALL, title),
@@ -769,6 +779,7 @@ fn setup_item(standing: &Standing, setup: &SetupInfo) -> Item {
     let title = format!("Install {}", setup.name);
     let subtitle = match standing.installed_setup() {
         Some(installed) => format!("Replaces {}: {}", installed.name, app.summary),
+        None if app.state == AppState::Unfinished => UNFINISHED_INSTALL.to_owned(),
         None => app.summary.clone(),
     };
     item(
@@ -788,6 +799,7 @@ fn remove_item(standing: &Standing) -> Item {
     let title = format!("Remove {}", app.name);
     let version = app.version.as_deref();
     let subtitle = match (standing.installed_setup(), version) {
+        _ if app.state == AppState::Unfinished => UNFINISHED_REMOVE.to_owned(),
         (Some(setup), Some(version)) => format!("Installed: {}, version {version}", setup.name),
         (Some(setup), None) => format!("Installed: {}", setup.name),
         (None, Some(version)) => format!("Installed, version {version}"),

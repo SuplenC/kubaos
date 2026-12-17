@@ -207,9 +207,9 @@ impl Engine<'_> {
     /// order, each through [`Engine::install`] and reported by an [`AppEvent`], holding the run
     /// lock from the plan to the last of them; `picks` are the picks the run asks for. A required
     /// app the machine has with no journal is taken in first, owned when it was picked before the
-    /// run. As each required app stands, one `picks` hasn't records the apps of the plan that
-    /// require it, so a run stopped before they stand leaves it with what brought it; a record
-    /// that can't be written is a warning, as the app stands. A failure takes back what this
+    /// run. A required app `picks` hasn't records the apps of the plan that require it in the
+    /// write that says it stands ([`Engine::install_bringing`]), so a run stopped before they
+    /// stand leaves it with what brought it. A failure takes back what this
     /// install did: the required apps it installed, newest first, the records it added to those
     /// that were there, and the app's own steps. An app the machine has in another setup is
     /// checked ready to leave it before anything runs, and once it stands in `setup`, the apps it
@@ -238,31 +238,31 @@ impl Engine<'_> {
                 of,
             }));
             let dependency = planned.id != id;
+            // A required app the user hasn't picked records the apps that require it in the same
+            // write that says it stands.
+            let by: &[String] = if dependency && !picks.has(&planned.id) {
+                &planned.required_by
+            } else {
+                &[]
+            };
             let mut there = false;
+            let mut added = Vec::new();
             let done = if dependency {
                 let (had, had_setup) = self.had(&planned.id, picks);
                 self.adopt(&planned.id, had, had_setup.as_deref())
-                    .and_then(|_| self.complete(&planned.id))
-                    .map(|complete| there = complete)
+                    .and_then(|_| self.unbrought(&planned.id, by))
+                    .map(|(complete, unbrought)| (there, added) = (complete, unbrought))
             } else {
                 Ok(())
             };
-            let done = done.and_then(|()| self.install(&planned.id, planned.setup.as_deref()));
+            let done = done.and_then(|()| self.install_bringing(&planned.id, planned.setup.as_deref(), by));
             match done {
                 Ok(finished) => {
                     if dependency && !there {
                         brought.push(planned.id.clone());
                     }
-                    if dependency && !picks.has(&planned.id) {
-                        match self.bring(&planned.id, &planned.required_by) {
-                            Ok(added) if there => recorded.push((planned.id.clone(), added)),
-                            Ok(_) => {}
-                            Err(e) => self.warn(format!(
-                                "{} stays when the apps that need it go: {}",
-                                planned.name,
-                                crate::update::event::chain(&e)
-                            )),
-                        }
+                    if there && !added.is_empty() {
+                        recorded.push((planned.id.clone(), added));
                     }
                     ran.push(Ran {
                         id: planned.id.clone(),
@@ -359,24 +359,6 @@ impl Engine<'_> {
         ran
     }
 
-    /// Records in the app `id`'s journal that `by` brought it. Returns the apps it added.
-    fn bring(&self, id: &str, by: &[String]) -> Result<Vec<String>, JournalError> {
-        let Some(mut journal) = Journal::read(self.user.journals(), id)? else {
-            return Ok(Vec::new());
-        };
-        let added: Vec<String> = by
-            .iter()
-            .filter(|app| !journal.brought_by.contains(app))
-            .cloned()
-            .collect();
-        if added.is_empty() {
-            return Ok(added);
-        }
-        journal.brought_by.extend(added.iter().cloned());
-        journal.save(self.user.journals())?;
-        Ok(added)
-    }
-
     /// Takes out of each app's journal of `recorded` the apps a failed install recorded bringing
     /// it; one that can't be written is a warning.
     fn unbring(&mut self, recorded: &[(String, Vec<String>)]) {
@@ -411,11 +393,16 @@ impl Engine<'_> {
         }
     }
 
-    /// Whether the app `id`'s install is complete.
-    fn complete(&self, id: &str) -> Result<bool, EngineError> {
-        Ok(Journal::read(self.user.journals(), id)
-            .map_err(EngineError::Journal)?
-            .is_some_and(|j| j.complete))
+    /// Whether the app `id`'s install is complete, and which of the apps `by` its journal
+    /// doesn't record as bringing it.
+    fn unbrought(&self, id: &str, by: &[String]) -> Result<(bool, Vec<String>), EngineError> {
+        let journal = Journal::read(self.user.journals(), id).map_err(EngineError::Journal)?;
+        let lacks = by
+            .iter()
+            .filter(|app| journal.as_ref().is_none_or(|j| !j.brought_by.contains(app)))
+            .cloned()
+            .collect();
+        Ok((journal.is_some_and(|j| j.complete), lacks))
     }
 
     /// Removes the app `id`, then each app it brought that no installed app requires any more

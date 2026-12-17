@@ -6,13 +6,15 @@
 //! `kubaos app` starts it through pkexec, one polkit prompt a run, and an update through sudo,
 //! which the update holds already. An update opens no window, so a step such as pairing is a
 //! note for the user. An app is installed with the apps it requires, first, and removed with
-//! those it brought that nothing needs any more; neither is in the picks. The engine writes each
-//! app's pick as its journal says it stands or is gone, and a required app's record of what
-//! brought it as it stands, so however a run stops the picks name only apps the machine has
-//! whole and every app it has is picked or brought: only the app in hand can be on the machine
-//! unpicked, its journal saying how far it got. An app the machine has with no journal,
-//! installed before KubaOS kept journals, is taken in first, owned when it was picked before the
-//! run: KubaOS put it there.
+//! those it brought that nothing needs any more; neither is in the picks. The engine moves each
+//! app's pick just before its journal follows: an install is picked as it completes, with a
+//! required app's record of what brought it in the same write, a removal drops its pick as it
+//! starts, and a switch takes the new setup as it starts. However a run stops, a pick never
+//! claims more than the journals show but where the app was going: the app in hand is left part
+//! done, finished by the next update when it is picked, and otherwise a warning each update and
+//! `unfinished` in the status. An app the machine has with no journal, installed before KubaOS
+//! kept journals, is taken in first, owned when it was picked before the run: KubaOS put it
+//! there.
 //!
 //! # Owns
 //!
@@ -314,7 +316,9 @@ impl<M: Machine> Updater<'_, M> {
     /// window. An app a picked setup no longer requires, and nothing else needs, goes, listed
     /// removed. Then the key of each vendor repository the apps set up that nears its expiry is
     /// fetched again, in the same root session, which a run with none due never starts. No picks
-    /// start no phase. A failure is a warning: the next update tries again.
+    /// start no phase. A failure is a warning: the next update tries again. An app a stopped
+    /// install or removal left part done that the update won't finish is a warning each update,
+    /// picks or not, naming what finishes it and what takes it.
     pub(super) fn reconcile_apps(&mut self) -> AppChanges {
         let picks = match Picks::read(&self.user.app_picks()) {
             Ok(picks) => picks,
@@ -323,6 +327,7 @@ impl<M: Machine> Updater<'_, M> {
                 return AppChanges::default();
             }
         };
+        self.warn_unfinished(&picks);
         if picks.iter().next().is_none() {
             return AppChanges::default();
         }
@@ -410,6 +415,24 @@ impl<M: Machine> Updater<'_, M> {
         }
         self.j.phase_end_optional(ok);
         changes
+    }
+
+    /// Warns of each app a stopped install or removal left part done that no update finishes,
+    /// with `picks`, naming what finishes it and what takes it.
+    fn warn_unfinished(&mut self, picks: &Picks) {
+        match status::unfinished(&self.user.app_journals(), &self.sys.app_journals(), picks) {
+            Ok(unfinished) => {
+                for id in unfinished {
+                    self.j.warn(format!(
+                        "{id} was stopped part way through its install or removal, and nothing finishes it: kubaos app add {id} does, kubaos app remove {id} takes what it left"
+                    ));
+                }
+            }
+            Err(e) => self.j.warn(format!(
+                "the apps a stopped run left part done can't be told: {}",
+                chain(&e)
+            )),
+        }
     }
 
     /// The apps of `catalog` an update installs for `picks`, each with its setup and whether its

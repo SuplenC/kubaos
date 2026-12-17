@@ -5,9 +5,12 @@
 //! journal names, and its journals own something; one they own nothing of is found: on the
 //! machine, KubaOS's to leave. An app with no journal whose own packages dpkg has, at a version
 //! its action takes as the app's (installed by hand, or before KubaOS kept journals), is
-//! installed when it is picked, as taking it in will make it KubaOS's, and found when not. That is
-//! two small files an app at most and the one dpkg query the caller made, with no check run, so a
-//! status read stays cheap; a version is its first package's.
+//! installed when it is picked, as taking it in will make it KubaOS's, and found when not. An app
+//! whose journals record a step though its install isn't complete was stopped part way through
+//! an install or a removal: the next update finishes it when it is picked or a picked app brought
+//! it, and otherwise it is unfinished, for the user to finish or remove. That is the user journal
+//! of each app, root's folder of journals read once, and the one dpkg query the caller made, with
+//! no check run, so a status read stays cheap; a version is its first package's.
 //!
 //! # Owns
 //!
@@ -18,6 +21,7 @@
 //!
 //! - Installing and removing: `engine.rs`. The journal's format: `journal.rs`.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use serde::Serialize;
@@ -43,12 +47,17 @@ pub enum AppState {
     Installed,
     /// On the machine, put there by other means: KubaOS owns nothing of it and leaves it.
     Found,
-    /// Picked, and not installed: the next update installs it.
+    /// Picked, or left part done where a picked app brought it, and not installed: the next update
+    /// installs it.
     Missing,
     /// Neither picked nor installed.
     Available,
     /// A step of it has nothing for this machine's architecture, and it isn't installed.
     Unavailable,
+    /// Part done, as a stopped install or removal left it, and neither picked nor brought by a
+    /// picked app, so no update finishes it: `kubaos app add` does, and `kubaos app remove` takes
+    /// what it left.
+    Unfinished,
 }
 
 impl AppState {
@@ -60,6 +69,7 @@ impl AppState {
             Self::Missing => "missing",
             Self::Available => "available",
             Self::Unavailable => "unavailable",
+            Self::Unfinished => "unfinished",
         }
     }
 
@@ -68,9 +78,9 @@ impl AppState {
         matches!(self, Self::Installed | Self::Found)
     }
 
-    /// Whether a removal would undo something: the app is KubaOS's.
+    /// Whether a removal would undo something: the app is KubaOS's, whole or part done.
     pub fn is_removable(self) -> bool {
-        self == Self::Installed
+        matches!(self, Self::Installed | Self::Unfinished)
     }
 }
 
@@ -183,6 +193,7 @@ impl Status {
         dpkg: Option<&Dpkg>,
     ) -> Result<Self, JournalError> {
         let arch = platform.arch;
+        let root_recorded = recorded(root_journals)?;
         let mut apps = Vec::new();
         for app in catalog.apps() {
             let journal = Journal::read(journals, &app.id)?;
@@ -201,9 +212,12 @@ impl Status {
                 Some(_) => Journal::read(root_journals, &app.id)?.is_some_and(|root| root.owns_anything()),
                 None => false,
             };
+            let part = part_done(journal.as_ref(), root_recorded.contains(&app.id));
             let state = match installed {
                 Some(_) if owns => AppState::Installed,
                 Some(_) => AppState::Found,
+                None if part && finished_by_update(journal.as_ref(), picks, &app.id) => AppState::Missing,
+                None if part => AppState::Unfinished,
                 None if journal.is_none() && dpkg.is_some_and(|dpkg| has_packages(app, arch, dpkg)) => {
                     if picked {
                         AppState::Installed
@@ -313,6 +327,49 @@ pub fn listing<'a>(catalog: &'a Catalog, picks: &'a Picks) -> Vec<Listed<'a>> {
             arches: catalog.arches(app),
         })
         .collect()
+}
+
+/// The apps a stopped install or removal left part done that no update finishes, by id, sorted:
+/// [`AppState::Unfinished`]'s, read from the journals in `journals` and root's in
+/// `root_journals` with `picks`.
+///
+/// # Errors
+///
+/// [`JournalError`] for a folder or a journal that is there and can't be read.
+pub fn unfinished(journals: &Path, root_journals: &Path, picks: &Picks) -> Result<Vec<String>, JournalError> {
+    let users = Journal::all(journals)?;
+    let root_recorded = recorded(root_journals)?;
+    let mut ids: BTreeSet<&str> = users.iter().map(|j| j.app.as_str()).collect();
+    ids.extend(root_recorded.iter().map(String::as_str));
+    Ok(ids
+        .into_iter()
+        .filter(|id| {
+            let journal = users.iter().find(|j| j.app == *id);
+            part_done(journal, root_recorded.contains(*id)) && !finished_by_update(journal, picks, id)
+        })
+        .map(str::to_owned)
+        .collect())
+}
+
+/// The apps whose journal in `root_journals` records a step.
+fn recorded(root_journals: &Path) -> Result<BTreeSet<String>, JournalError> {
+    Ok(Journal::all(root_journals)?
+        .into_iter()
+        .filter(|j| !j.entries.is_empty())
+        .map(|j| j.app)
+        .collect())
+}
+
+/// Whether an app with the user journal `journal`, whose root journal records a step when
+/// `root_recorded`, is part done: a journal records a step, and the install isn't complete.
+fn part_done(journal: Option<&Journal>, root_recorded: bool) -> bool {
+    journal.is_none_or(|j| !j.complete) && (root_recorded || journal.is_some_and(|j| !j.entries.is_empty()))
+}
+
+/// Whether the next update finishes the app `id`, with the user journal `journal`: it is picked,
+/// or a picked app brought it, and so installs it on its way.
+fn finished_by_update(journal: Option<&Journal>, picks: &Picks, id: &str) -> bool {
+    picks.has(id) || journal.is_some_and(|j| j.brought_by.iter().any(|by| picks.has(by)))
 }
 
 /// The picked ids `catalog` doesn't have, sorted.

@@ -47,6 +47,7 @@ use super::journal::Owners;
 use super::journal::State;
 use super::picks::Picking;
 use super::picks::Picks;
+use super::picks::PicksError;
 use super::release::Asset;
 use super::release::Newest;
 use super::release::ReleaseError;
@@ -123,6 +124,8 @@ pub enum StepError {
 pub enum EngineError {
     #[error(transparent)]
     Folder(FolderError),
+    #[error("writing the picks")]
+    Picks(#[source] PicksError),
     #[error(transparent)]
     Release(Box<StepError>),
     #[error(transparent)]
@@ -152,7 +155,7 @@ pub enum EngineError {
         source: Box<StepError>,
     },
     #[error(
-        "{name}: it couldn't be undone, and rolling the removal back left steps undone: the warnings name them, and kubaos update does them again"
+        "{name}: it couldn't be undone, and rolling the removal back left steps undone: the warnings name them; kubaos app add does them again, kubaos app remove tries the removal again"
     )]
     RemovalHalfRolledBack {
         name: String,
@@ -1738,6 +1741,17 @@ fn carry(old: Option<&Entry>, look: &perform::Look) -> (Vec<Claim>, Option<Box<E
     (claims, replaced)
 }
 
+/// Records in `journal` that the apps `by` brought its app; whether that added one.
+fn bring(journal: &mut Journal, by: &[String]) -> bool {
+    let had = journal.brought_by.len();
+    for app in by {
+        if !journal.brought_by.contains(app) {
+            journal.brought_by.push(app.clone());
+        }
+    }
+    journal.brought_by.len() > had
+}
+
 /// Installs and removes apps of folders, reporting each step.
 pub struct Engine<'a> {
     user: Keeper<'a>,
@@ -1895,6 +1909,42 @@ impl<'a> Engine<'a> {
         }
     }
 
+    /// Gives the app `id` the pick the run asks for, with the picks kept.
+    fn pick_toward(&mut self, id: &str) -> Result<(), EngineError> {
+        self.picking
+            .as_mut()
+            .map_or(Ok(()), |p| p.toward(id))
+            .map_err(EngineError::Picks)
+    }
+
+    /// Drops the app `id`'s pick as it goes, with the picks kept: [`Picking::away`].
+    fn pick_away(&mut self, id: &str) -> Result<(), EngineError> {
+        self.picking
+            .as_mut()
+            .map_or(Ok(()), |p| p.away(id))
+            .map_err(EngineError::Picks)
+    }
+
+    /// Gives the app `id` back the pick it had before the run, with the picks kept, as a change
+    /// to it was taken back; one that can't be written is a warning, as the change already
+    /// failed.
+    fn pick_back(&mut self, id: &str) {
+        if let Some(Err(e)) = self.picking.as_mut().map(|p| p.back(id)) {
+            self.warn(format!(
+                "{}'s pick couldn't be put back: {}; kubaos app add {id} or kubaos app remove {id} sets it",
+                self.name_of(id),
+                chain(&e)
+            ));
+        }
+    }
+
+    /// This run installed or removed the app `id`, with the picks kept.
+    fn pick_done(&mut self, id: &str) {
+        if let Some(picking) = &mut self.picking {
+            picking.done(id);
+        }
+    }
+
     /// Runs `go` holding the run lock, or under the lock this run holds already.
     fn locked<T>(&mut self, go: impl FnOnce(&mut Self) -> Result<T, EngineError>) -> Result<T, EngineError> {
         if self.locked {
@@ -1909,9 +1959,13 @@ impl<'a> Engine<'a> {
     /// Installs the app `id` in `setup`, from where its journals left it: every step is checked,
     /// a step done before is reported done, a step not done (stopped during, or undone since) is
     /// done, a step a release changed is updated in place, and a failure undoes what the install
-    /// did. An app the machine has in another setup first loses that setup's own steps. With the
-    /// picks kept ([`Engine::keep_picks`]), the app has the pick the run asks for once its journal
-    /// says it is complete, and a pick that can't be written is a warning.
+    /// did. An app the machine has in another setup first loses that setup's own steps.
+    ///
+    /// With the picks kept ([`Engine::keep_picks`]), the pick moves before the journal follows
+    /// it: a switch's new setup as the old setup's steps start to go, and the pick the run asks
+    /// for just before the journal says the install is complete. A run stopped during the steps
+    /// leaves a new app unpicked and incomplete; a failure gives the app back the pick it had
+    /// before the run.
     ///
     /// # Errors
     ///
@@ -1919,22 +1973,29 @@ impl<'a> Engine<'a> {
     /// is as it was before the install began, but for the steps of an installed app this run
     /// updated, which stay updated.
     pub fn install(&mut self, id: &str, setup: Option<&str>) -> Result<Finished, EngineError> {
+        self.install_bringing(id, setup, &[])
+    }
+
+    /// [`Engine::install`], recording that the apps `by` brought the app in the same write that
+    /// says its install is complete, so it is never complete and unclaimed.
+    pub(super) fn install_bringing(
+        &mut self,
+        id: &str,
+        setup: Option<&str>,
+        by: &[String],
+    ) -> Result<Finished, EngineError> {
         self.locked(|engine| {
-            let finished = engine.install_locked(id, setup)?;
-            if !finished.held
-                && let Some(Err(e)) = engine.picking.as_mut().map(|p| p.stood(id))
-            {
-                engine.warn(format!(
-                    "{} is installed but isn't picked: {}; kubaos app add {id} picks it",
-                    engine.name_of(id),
-                    chain(&e)
-                ));
+            let done = engine.install_locked(id, setup, by);
+            match &done {
+                Ok(finished) if !finished.held => engine.pick_done(id),
+                Ok(_) => {}
+                Err(_) => engine.pick_back(id),
             }
-            Ok(finished)
+            done
         })
     }
 
-    fn install_locked(&mut self, id: &str, setup: Option<&str>) -> Result<Finished, EngineError> {
+    fn install_locked(&mut self, id: &str, setup: Option<&str>, by: &[String]) -> Result<Finished, EngineError> {
         let folder = Folder::load(&self.user.catalog, id).map_err(EngineError::Folder)?;
         folder.pick(setup).map_err(EngineError::Folder)?;
         let steps: Vec<Action> = folder
@@ -1949,13 +2010,13 @@ impl<'a> Engine<'a> {
             journaled,
         }) = self.begin(&folder, id, setup)?
         else {
-            return Ok(Finished {
-                held: true,
-                ..Finished::default()
-            });
+            return self.held(id, by);
         };
         let mut finished = Finished::default();
         if switching {
+            // The pick says where the app is going before the old setup's steps go, so a run
+            // stopped during the switch leaves the next update to finish it.
+            self.pick_toward(id)?;
             finished.switch |= self.switch_away(id, &folder)?;
         }
         let total = steps.len();
@@ -2029,14 +2090,38 @@ impl<'a> Engine<'a> {
         if undid {
             finished.switch |= self.check_again(id, setup, &steps)?;
         }
+        self.completed(id, setup, by)?;
+        Ok(finished)
+    }
+
+    /// The app `id` was taken in and left as it is ([`Engine::begin`]): it stands for the apps
+    /// `by` that need it all the same, which its journal records.
+    fn held(&mut self, id: &str, by: &[String]) -> Result<Finished, EngineError> {
+        if let Some(mut journal) = Journal::read(self.user.journals(), id).map_err(EngineError::Journal)?
+            && bring(&mut journal, by)
+        {
+            journal.save(self.user.journals()).map_err(EngineError::Journal)?;
+        }
+        Ok(Finished {
+            held: true,
+            ..Finished::default()
+        })
+    }
+
+    /// The app `id`'s steps stand in `setup`: its pick, then its journal saying it is complete
+    /// and that the apps `by` brought it. Stopped between the two, the app is picked and not yet
+    /// complete, which the next update finishes, rather than complete and unclaimed.
+    fn completed(&mut self, id: &str, setup: Option<&str>, by: &[String]) -> Result<(), EngineError> {
+        self.pick_toward(id)?;
         let mut journal = Journal::read(self.user.journals(), id)
             .map_err(EngineError::Journal)?
             .unwrap_or_else(|| Journal::new(id, setup));
         journal.setup = setup.map(str::to_owned);
         journal.complete = true;
+        bring(&mut journal, by);
         journal.save(self.user.journals()).map_err(EngineError::Journal)?;
         self.forget_rollback(id);
-        Ok(finished)
+        Ok(())
     }
 
     /// What an install starts from: whether it switches setups and whether the app was complete,
@@ -2184,30 +2269,33 @@ impl<'a> Engine<'a> {
     /// [`Finished::left`] says; with nothing run and no root asked for, unless root has a record
     /// of what it found, which only root can forget.
     ///
+    /// With the picks kept ([`Engine::keep_picks`]), the app's pick goes before its journal says
+    /// it is going ([`Picking::away`]), once nothing refuses the removal, so a run stopped during
+    /// it leaves the app unpicked and part removed, never picked for the next update to put back.
+    /// A removal rolled back whole gives the pick back before the journal says the app is
+    /// complete again, and so does any other failure; one rolled back in part leaves the app
+    /// unpicked and part done.
+    ///
     /// # Errors
     ///
-    /// [`EngineError`]. A removal is all or nothing, as an install is: a step that couldn't be
-    /// undone stops it, and the steps it undid are done again, that step's with them, oldest
-    /// first, as the current folder has them and with no window, so the app is as it was
-    /// ([`EngineError::RemovalRolledBack`]; a mark beside the user journal records it, which
-    /// [`journal::rolled_back`] reads). A step done again makes anew what it makes: a `run` runs
-    /// its `do` again. One that can't be done again is a warning, the rest still go, and the app
-    /// is left incomplete for the next update to finish ([`EngineError::RemovalHalfRolledBack`]).
-    ///
-    /// With the picks kept ([`Engine::keep_picks`]), the app drops its pick once its journals are
-    /// gone, or has the one it had before the run when the run asked for it, as a failed install
-    /// takes it back; a pick that can't be written is a warning.
+    /// [`EngineError`], [`EngineError::Picks`] before anything is undone. A removal is all or
+    /// nothing, as an install is: a step that couldn't be undone stops it, and the steps it undid
+    /// are done again, that step's with them, oldest first, as the current folder has them and
+    /// with no window, so the app is as it was ([`EngineError::RemovalRolledBack`]; a mark beside
+    /// the user journal records it, which [`journal::rolled_back`] reads). A step done again
+    /// makes anew what it makes: a `run` runs its `do` again. One that can't be done again is a
+    /// warning, the rest still go, and the app is left incomplete and unpicked, which `kubaos app
+    /// add` finishes and `kubaos app remove` takes ([`EngineError::RemovalHalfRolledBack`]).
     pub fn remove(&mut self, id: &str) -> Result<Finished, EngineError> {
         self.locked(|engine| {
-            let finished = engine.remove_locked(id)?;
-            if let Some(Err(e)) = engine.picking.as_mut().map(|p| p.went(id)) {
-                engine.warn(format!(
-                    "{} is removed but still picked: {}; kubaos app remove {id} drops the pick",
-                    engine.name_of(id),
-                    chain(&e)
-                ));
+            let done = engine.remove_locked(id);
+            match &done {
+                Ok(_) => engine.pick_done(id),
+                // Part done, the app stays unpicked for the user to finish or remove.
+                Err(EngineError::RemovalHalfRolledBack { .. }) => {}
+                Err(_) => engine.pick_back(id),
             }
-            Ok(finished)
+            done
         })
     }
 
@@ -2215,6 +2303,7 @@ impl<'a> Engine<'a> {
         let user_journal = Journal::read(self.user.journals(), id).map_err(EngineError::Journal)?;
         let root_journal = Journal::read(&self.root_journals, id).map_err(EngineError::Journal)?;
         if user_journal.is_none() && root_journal.is_none() {
+            self.pick_away(id)?;
             self.forget_rollback(id);
             return Ok(Finished::default());
         }
@@ -2226,6 +2315,7 @@ impl<'a> Engine<'a> {
         // forget it: an app with one goes through root, though nothing is undone.
         let root_records = root_journal.as_ref().is_some_and(|j| !j.entries.is_empty());
         if !owns && !root_records {
+            self.pick_away(id)?;
             Journal::forget(self.user.journals(), id).map_err(EngineError::Journal)?;
             self.forget_rollback(id);
             return Ok(Finished {
@@ -2258,6 +2348,9 @@ impl<'a> Engine<'a> {
         // saved with no steps and incomplete, as it is here for an app of root's steps alone, it
         // goes.
         let header = user_journal.clone();
+        // The pick goes before the journal says the app is going, so a run stopped during the
+        // removal leaves it unpicked, for the next update to leave rather than put back.
+        self.pick_away(id)?;
         if let Some(mut journal) = user_journal {
             journal.complete = false;
             journal.save(self.user.journals()).map_err(EngineError::Journal)?;
@@ -2380,6 +2473,10 @@ impl<'a> Engine<'a> {
                 };
                 self.report(id, undoable.step, back.total, &undoable.name, state);
             }
+        }
+        // Back whole, the app gets its pick back before its journal says it is complete again.
+        if whole {
+            self.pick_back(id);
         }
         let header = Journal::read(self.user.journals(), id).and_then(|journal| {
             let mut journal = journal.unwrap_or_else(|| Journal::new(id, back.setup));

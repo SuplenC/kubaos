@@ -164,6 +164,30 @@ fn each_app_offers_only_the_half_that_applies() {
 }
 
 #[test]
+fn an_unfinished_app_offers_to_finish_its_install_and_to_remove_what_it_left() {
+    let mut apps = apps(&[]);
+    let claude = apps.apps.iter_mut().find(|s| s.app.id == "claude-code").unwrap();
+    claude.app.state = AppState::Unfinished;
+
+    assert_eq!(
+        ids(&apps),
+        [
+            "app-remove:claude-code",
+            "app-install:claude-code",
+            "app-install:google-chrome"
+        ]
+    );
+    assert_eq!(
+        item(&apps, "app-install:claude-code").subtitle.as_deref(),
+        Some("Unfinished: an install or removal was stopped part way; this finishes the install")
+    );
+    assert_eq!(
+        item(&apps, "app-remove:claude-code").subtitle.as_deref(),
+        Some("Unfinished: an install or removal was stopped part way; this takes what it left")
+    );
+}
+
+#[test]
 fn an_apt_app_built_for_one_architecture_has_no_item_on_another() {
     let arm = apps_on("arm64", &[]);
 

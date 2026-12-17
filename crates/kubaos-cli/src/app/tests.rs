@@ -321,8 +321,8 @@ fn show_says_a_rolled_back_removal_left_everything_only_when_it_did() {
     );
     assert!(
         part.contains(
-            "\nIts last removal was rolled back only in part: some steps aren't back yet, and kubaos update puts \
-             them back. What stopped it: Install Desk: apt is busy\n"
+            "\nIts last removal was rolled back only in part: some steps aren't back yet. kubaos app add desk puts \
+             them back, kubaos app remove desk tries the removal again. What stopped it: Install Desk: apt is busy\n"
         ),
         "{part}"
     );
@@ -330,8 +330,8 @@ fn show_says_a_rolled_back_removal_left_everything_only_when_it_did() {
 }
 
 #[test]
-fn the_status_says_a_rollback_in_part_is_for_the_next_update_to_finish() {
-    let mut desk = app("desk", "Desk", true, AppState::Missing, None);
+fn the_status_says_a_rollback_in_part_is_finished_by_adding_the_app_and_taken_by_removing_it() {
+    let mut desk = app("desk", "Desk", false, AppState::Unfinished, None);
     desk.removal_rolled_back = Some(RolledBack {
         whole: false,
         why: "Install Desk: apt is busy".into(),
@@ -344,7 +344,8 @@ fn the_status_says_a_rollback_in_part_is_for_the_next_update_to_finish() {
 
     assert!(
         table(&status).contains(
-            "  its last removal was rolled back in part, kubaos update finishes it: Install Desk: apt is busy\n"
+            "  its last removal was rolled back in part (Install Desk: apt is busy): kubaos app add desk finishes it, \
+             kubaos app remove desk removes it\n"
         ),
         "{}",
         table(&status)
