@@ -33,11 +33,11 @@ says = "Android Studio is open: quit it, then try again"
 name = "Download Android Studio"
 kind = "download"
 to = "~/.local/share/android-studio"
-version = "2026.2.2.9"
+version = "2026.2.3.6"
 unpack = "tar-gz"
 strip = 1
 self_updates = true
-amd64 = { url = "https://dl.google.com/dl/android/studio/ide-zips/2026.2.2.9/android-studio-rabbit2-patch1-linux.tar.gz", sha256 = "11ecbf0e6dc0f04a1353f797e45bf239a3ff1a82221539b1b8cdd7eab0d8d8ea" }
+amd64 = { url = "https://dl.google.com/dl/android/studio/ide-zips/2026.2.3.6/android-studio-rabbit3-linux.tar.gz", sha256 = "bf835cefceb7caaa38666d89b67b6b2502cd75e33f0d7e1c39a33b5f349f0889" }
 
 [[action]]
 name = "Put Android Studio in the Command menu"
