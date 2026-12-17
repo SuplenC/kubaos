@@ -1785,6 +1785,10 @@ impl Drop for Held<'_, '_> {
 
 /// What a finished install or removal leaves for its caller to do.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Each is a thing the caller does or lists on its own: a switch, and what a removal or an install did instead of what was asked."
+)]
 pub struct Finished {
     /// The User flake's `packages.toml` changed: a switch installs or removes its names.
     pub switch: bool,
@@ -1793,6 +1797,9 @@ pub struct Finished {
     pub left: bool,
     /// An install removed it: it was there only for the setup the app the run installed left.
     pub removed: bool,
+    /// An install left the app as it is: it was taken in, and its vendor can't say the release
+    /// root's half of it needs to be recorded.
+    pub held: bool,
 }
 
 /// Where an install starts from.
@@ -1899,7 +1906,10 @@ impl<'a> Engine<'a> {
             journaled,
         }) = self.begin(&folder, id, setup)?
         else {
-            return Ok(Finished::default());
+            return Ok(Finished {
+                held: true,
+                ..Finished::default()
+            });
         };
         let mut finished = Finished::default();
         if switching {

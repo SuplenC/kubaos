@@ -192,22 +192,27 @@ impl<M: Machine> Updater<'_, M> {
         }
 
         let apps = self.phase(Phase::Apps, |u| {
-            let done = u.run_changes(&catalog, (&before, &picks), ids, &chosen, change);
-            if done.is_err() && changed {
-                // The picks go back to what the machine has: an app whose removal was rolled
-                // back is there and stays picked, and one removed before the failure stays out.
-                // An app whose vendor couldn't say what it installed was left as it was, picked.
-                let untold = matches!(&done, Err(UpdateError::App { source, .. })
-                    if matches!(**source, EngineError::Unreachable { .. }));
-                let mut back = before.clone();
-                if change == Change::Remove && !untold {
-                    for id in ids {
-                        if !u.has_journal(id) {
-                            back.remove(id);
+            let mut went = Vec::new();
+            let done = u.run_changes(&catalog, (&before, &picks), (ids, &chosen), change, &mut went);
+            if changed {
+                // Each app's pick follows what the run did to it, so the picks say what the
+                // machine has: one whose change went through keeps its new pick, and one refused,
+                // failed and rolled back, left as it is or not reached keeps the one it had.
+                let mut now = before.clone();
+                for id in ids.iter().filter(|id| went.contains(id)) {
+                    match picks.setup(id) {
+                        Some(setup) => now.add_setup(id, setup),
+                        None if picks.has(id) => {
+                            now.add(id);
+                        }
+                        None => {
+                            now.remove(id);
                         }
                     }
                 }
-                back.write(&path).map_err(UpdateError::Picks)?;
+                if now != picks {
+                    now.write(&path).map_err(UpdateError::Picks)?;
+                }
             }
             done
         })?;
@@ -238,26 +243,22 @@ impl<M: Machine> Updater<'_, M> {
         Ok(())
     }
 
-    /// Whether either side has a journal of the app `id`: it is on the machine, or partly.
-    fn has_journal(&self, id: &str) -> bool {
-        [self.user.app_journals(), self.sys.app_journals()]
-            .iter()
-            .any(|dir| !matches!(Journal::read(dir, id), Ok(None)))
-    }
-
     /// Installs, removes or configures each app of `ids`, in its `chosen` setup, through pkexec,
     /// taking in first an app the machine has with no journal (owned when the picks `before` the
     /// run have it). An install brings the apps it requires and a removal takes those it brought,
     /// each listed with it: `after` is the picks the run leaves, which say which apps the user
     /// picked. An app already as asked is listed too: the summary says what the machine has after
     /// the run, so a caller acting on a stale reading still learns the app is there or gone.
+    /// Runs `change` on each of `ids` in its `chosen` setup, in order, stopping at the first that
+    /// fails; `went` gets each id whose change went through, an install that left its app as it
+    /// is not among them.
     fn run_changes(
         &mut self,
         catalog: &Catalog,
         (before, after): (&Picks, &Picks),
-        ids: &[String],
-        chosen: &[Option<String>],
+        (ids, chosen): (&[String], &[Option<String>]),
         change: Change,
+        went: &mut Vec<String>,
     ) -> Result<AppChanges, UpdateError> {
         let mut changes = AppChanges::default();
         // A step that opens a window, pairing, waits for a session that has a display: over SSH
@@ -286,7 +287,10 @@ impl<M: Machine> Updater<'_, M> {
                             .map_err(|source| app_error(format!("configuring {}", app.name), source))?,
                     ],
                 };
-                for ran in ran {
+                if !ran.iter().any(|r| r.id == *id && r.finished.held) {
+                    went.push(id.clone());
+                }
+                for ran in ran.into_iter().filter(|r| !r.finished.held) {
                     switch |= ran.finished.switch;
                     let list = match change {
                         Change::Add if ran.finished.removed => &mut changes.removed,

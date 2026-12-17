@@ -2070,3 +2070,71 @@ fn an_update_leaves_a_picked_app_whose_vendor_is_down_for_the_next_one_with_one_
     assert_eq!(apps, Some(crate::update::event::Outcome::Done));
     assert_eq!(user_journal(&w, "desk"), None);
 }
+
+#[test]
+fn removing_two_apps_where_one_vendor_is_down_takes_the_other_out_of_the_picks() {
+    let w = world();
+    let mut m = fake(&w, &["desk"]);
+    w.updater(&mut m).add_apps(&names(&["agent"]), None).unwrap();
+    let mut picks = Picks::read(&w.user.app_picks()).unwrap();
+    picks.add("desk");
+    picks.write(&w.user.app_picks()).unwrap();
+    desk_feed_down(&m);
+
+    let removed = w.updater(&mut m).remove_apps(&names(&["agent", "desk"]));
+
+    assert!(removed.is_err(), "{removed:?}");
+    assert!(!has(&m, "agent"));
+    assert_eq!(user_journal(&w, "agent"), None);
+    assert_eq!(picked(&w), names(&["desk"]));
+    assert!(has(&m, "desk"));
+}
+
+#[test]
+fn adding_two_apps_where_one_fails_keeps_the_other_picked() {
+    let w = world();
+    let mut m = fake(&w, &[]);
+    desk_feed_down(&m);
+
+    let added = w.updater(&mut m).add_apps(&names(&["agent", "desk"]), None);
+
+    assert!(added.is_err(), "{added:?}");
+    assert!(has(&m, "agent"));
+    assert!(!has(&m, "desk"));
+    assert_eq!(picked(&w), names(&["agent"]));
+}
+
+#[test]
+fn switching_the_setup_of_an_app_half_taken_in_whose_vendor_is_down_leaves_it_and_its_pick() {
+    let w = world();
+    let mut picks = Picks::default();
+    picks.add_setup("lab", "desktop");
+    picks.write(&w.user.app_picks()).unwrap();
+    let mut m = fake(&w, &["lab"]);
+    w.updater(&mut m).adopt_apps().unwrap();
+    assert!(user_journal(&w, "lab").unwrap().root_adoption.is_some());
+    assert_eq!(root_journal(&w, "lab"), None);
+    host(&m).state.borrow_mut().releases.remove(&github("vendor/lab").key());
+    let before = host(&m).snapshot();
+    let mut events = Vec::new();
+
+    let added = w
+        .reporting(&mut m, &mut events)
+        .add_apps(&names(&["lab"]), Some("service"));
+
+    assert!(added.is_ok(), "{added:?}");
+    assert!(
+        summary(&events).apps.installed.is_empty(),
+        "{:?}",
+        summary(&events).apps
+    );
+    let picks = Picks::read(&w.user.app_picks()).unwrap();
+    assert_eq!(picks.setup("lab"), Some("desktop"));
+    assert_eq!(user_journal(&w, "lab").unwrap().setup.as_deref(), Some("desktop"));
+    assert_eq!(host(&m).snapshot(), before);
+    assert!(
+        warnings(&events).iter().any(|w| w.starts_with("Lab ")),
+        "{:?}",
+        warnings(&events)
+    );
+}
