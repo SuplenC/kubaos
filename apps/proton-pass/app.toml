@@ -29,5 +29,5 @@ Your vaults live in your Proton account, and this machine's sign-in and settings
 name = "Install Proton Pass"
 kind = "deb"
 package = "proton-pass"
-version = "1.43.1"
-amd64 = { url = "https://proton.me/download/pass/linux/proton-pass_1.43.1_amd64.deb", sha256 = "f223898aa65d4dadef8db209fe8dbe03120960edd1402620aeb32aa3591d7062" }
+version = "1.45.0"
+amd64 = { url = "https://proton.me/download/pass/linux/proton-pass_1.45.0_amd64.deb", sha256 = "537dcdde7c046a733f1aebd1b556697ed1757f5e0292b443d74832377932987d" }
