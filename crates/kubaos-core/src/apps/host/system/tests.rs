@@ -279,3 +279,49 @@ fn a_variable_dkms_configuration_sets_empty_reads_as_unset() {
     assert_eq!(String::from_utf8_lossy(&out.stdout), "\0");
     assert_eq!(dkms_certificate("", ""), Path::new("/var/lib/shim-signed/mok/MOK.der"));
 }
+
+/// A `curl` in `bin` that answers every request with `answer`, saved where `-o` says, and writes
+/// each argument it was given on a line of `asked`.
+fn answering_curl(bin: &Path, asked: &Path, answer: &str) {
+    sandbox::program(
+        &bin.join("curl"),
+        &format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$@\" >> '{asked}'\nwhile [ $# -gt 0 ]; do\n  \
+             [ \"$1\" = -o ] && printf '{answer}' > \"$2\"\n  shift\ndone\nprintf 200\n",
+            asked = asked.display()
+        ),
+    );
+}
+
+#[test]
+fn a_feeds_answer_and_a_releases_file_are_bounded_in_size_and_time() {
+    let dir = sandbox::tempdir().unwrap();
+    let sandbox = Sandbox::new(&dir.path().join("sandbox"), &dir.path().join("home"), "kuba");
+    let asked = dir.path().join("asked");
+    answering_curl(
+        &sandbox.bin(),
+        &asked,
+        "HTTP/2 200\\r\\nlast-modified: Wed, 16 Dec 2026 09:45:38 GMT\\r\\n",
+    );
+    let mut host = SystemHost::new("kuba", "/home/kuba", "/usr/share/kubaos")
+        .as_root()
+        .with_path(sandbox.bin());
+    let release: crate::apps::release::Release =
+        toml::from_str("url = \"https://example.com/download/\"\ndigest = \"none\"\n").unwrap();
+
+    let newest = host.newest(&release, &["tool"]).unwrap();
+    let feed = fs::read_to_string(&asked).unwrap();
+    fs::remove_file(&asked).unwrap();
+    host.fetch(&newest.assets["tool"].url, None, &dir.path().join("tool"))
+        .unwrap();
+    let download = fs::read_to_string(&asked).unwrap();
+
+    let has = |asked: &str, flag: &str, value: &str| asked.contains(&format!("\n{flag}\n{value}\n"));
+    assert!(has(&feed, "--max-filesize", "32M"), "{feed}");
+    assert!(has(&feed, "--max-time", "300"), "{feed}");
+    assert!(has(&feed, "--max-redirs", "10"), "{feed}");
+    assert!(has(&download, "--max-filesize", "16G"), "{download}");
+    assert!(has(&download, "--speed-limit", "1024"), "{download}");
+    assert!(has(&download, "--speed-time", "120"), "{download}");
+    assert!(has(&download, "--connect-timeout", "30"), "{download}");
+}

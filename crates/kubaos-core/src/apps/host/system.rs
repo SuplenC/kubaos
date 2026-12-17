@@ -267,6 +267,25 @@ struct CurlWeb<'h> {
 /// <https://curl.se/docs/manpage.html#EXIT>
 const CURL_DOWN: [i32; 8] = [5, 6, 7, 28, 35, 52, 55, 56];
 
+/// curl's bounds on a feed's answer, read whole into memory as root: a feed is a page of text,
+/// GitHub's longest a few megabytes, so one past these is a server gone wrong.
+const FEED_BOUNDS: [&str; 6] = ["--max-filesize", "32M", "--max-redirs", "10", "--max-time", "300"];
+
+/// curl's bounds on a release's file, as root: larger than any app's download, and a transfer
+/// stalled below 1 KiB/s for two minutes is given up rather than holding the run for hours.
+const DOWNLOAD_BOUNDS: [&str; 10] = [
+    "--max-filesize",
+    "16G",
+    "--max-redirs",
+    "10",
+    "--connect-timeout",
+    "30",
+    "--speed-limit",
+    "1024",
+    "--speed-time",
+    "120",
+];
+
 impl CurlWeb<'_> {
     /// curl's answer to `url`, with `args` before it: the body, or the headers with `--head`; a
     /// status of 5xx or 429 is a server that is down.
@@ -286,7 +305,8 @@ impl CurlWeb<'_> {
                 "--connect-timeout",
                 "30",
             ])
-            .args(["--max-time", "300", "--write-out", "%{http_code}", "-o"])
+            .args(FEED_BOUNDS)
+            .args(["--write-out", "%{http_code}", "-o"])
             .arg(body.path())
             .args(args)
             .arg(url)
@@ -517,7 +537,9 @@ impl Host for SystemHost {
     fn fetch(&mut self, url: &str, digest: Option<&Digest>, to: &Path) -> Result<(), HostError> {
         Self::out(
             self.command("curl")
-                .args(["-fsSL", "--proto", "=https", "--tlsv1.2", "--retry", "2", "-o"])
+                .args(["-fsSL", "--proto", "=https", "--tlsv1.2", "--retry", "2"])
+                .args(DOWNLOAD_BOUNDS)
+                .arg("-o")
                 .arg(to)
                 .arg(url),
         )?;
