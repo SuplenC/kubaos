@@ -36,12 +36,12 @@ says = "JetBrains Toolbox is running: quit it from its tray icon, then try again
 name = "Download JetBrains Toolbox"
 kind = "download"
 to = "~/.local/share/JetBrains/Toolbox/bin"
-version = "3.9.1.89198"
+version = "3.10.1.90348"
 unpack = "tar-gz"
 strip = 2
 self_updates = true
-amd64 = { url = "https://download.jetbrains.com/toolbox/jetbrains-toolbox-3.9.1.89198.tar.gz", sha256 = "43add3c33c9b86ee560adc8579261e8e26465a101b281720937c6d1d4967b3e4" }
-arm64 = { url = "https://download.jetbrains.com/toolbox/jetbrains-toolbox-3.9.1.89198-arm64.tar.gz", sha256 = "090c11b7c44053bda95adbb4b9d4d09fde09fe91145ebca681290b2c156a9cab" }
+amd64 = { url = "https://download.jetbrains.com/toolbox/jetbrains-toolbox-3.10.1.90348.tar.gz", sha256 = "dfeb91f2ac63c2aa660fc0cf8d6a815006a978b3ad2ea43473f5a89ce0d6f734" }
+arm64 = { url = "https://download.jetbrains.com/toolbox/jetbrains-toolbox-3.10.1.90348-arm64.tar.gz", sha256 = "7577c9deebd4380edd8bfd5efe6e7f15d3a846e40e276612b54e2e6d8bbdb64e" }
 
 # Toolbox makes its menu entry and its start-at-login entry as it first starts; nothing else can,
 # as it names the paths it updates itself to.
