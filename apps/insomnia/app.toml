@@ -23,5 +23,5 @@ and they're all there."""
 name = "Install Insomnia"
 kind = "deb"
 package = "insomnia"
-version = "13.4.0"
-amd64 = { url = "https://github.com/Kong/insomnia/releases/download/core%4013.4.0/Insomnia.Core-13.4.0.deb", sha256 = "b566d3d6b5a59d4baf0e705f156889f5bcbcfc9822930dcb5b5a180b8e5e9d4d" }
+version = "13.5.0"
+amd64 = { url = "https://github.com/Kong/insomnia/releases/download/core%4013.5.0/Insomnia.Core-13.5.0.deb", sha256 = "943c77075cd43635468938769718af1ca39595755f5de004d7035542234ce452" }
