@@ -209,5 +209,7 @@ for id in "${ids[@]}"; do
     run gh pr create --base main --head "$branch" --title "$title" --body "$body"
   fi
   run git switch -q --detach "$start"
-  ((DRY_RUN)) && git checkout -q -- "$file"
+  if ((DRY_RUN)); then
+    git checkout -q -- "$file"
+  fi
 done
