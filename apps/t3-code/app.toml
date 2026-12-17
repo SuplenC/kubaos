@@ -29,10 +29,10 @@ icon = "t3-code.svg"
 name = "Install T3 Code"
 kind = "deb"
 package = "t3code"
-version = "0.1.9"
+version = "0.1.16"
 self_updates = true
-amd64 = { url = "https://github.com/pingdotgg/t3code/releases/download/v0.1.9/T3-Code-0.1.9-amd64.deb", sha256 = "418c7825f73107b7b5ba3babae5e3b485801dc22d9dc0d518af632f7906cbdd1" }
-arm64 = { url = "https://github.com/pingdotgg/t3code/releases/download/v0.1.9/T3-Code-0.1.9-arm64.deb", sha256 = "7959976b4d7fc4443c9fb770128774d4e86f14db01044be36901e488908f3bb4" }
+amd64 = { url = "https://github.com/pingdotgg/t3code/releases/download/v0.1.16/T3-Code-0.1.16-amd64.deb", sha256 = "fc49ad36be5d7d101bf8ef78ef0bb34ac64593d3222f21379a828e0f43a278ba" }
+arm64 = { url = "https://github.com/pingdotgg/t3code/releases/download/v0.1.16/T3-Code-0.1.16-arm64.deb", sha256 = "8d07e211d4c777689455994c23e0ec146b27d56ab443ed2c314d9d7436922492" }
 
 [setup.desktop]
 name = "T3 Code"
@@ -55,12 +55,12 @@ says = "T3 Code is open: quit it, then try again"
 name = "Download the t3 runtime"
 kind = "download"
 to = "~/.t3/runtime/versions/@VERSION@"
-version = "0.1.9"
+version = "0.1.16"
 unpack = "tar-gz"
 strip = 1
 self_updates = true
-amd64 = { url = "https://github.com/pingdotgg/t3code/releases/download/v0.1.9/t3-0.1.9-linux-x64.tar.gz", sha256 = "0141025335da334759cecd8db3483e09772f3600ca03674698524e7d94291362" }
-arm64 = { url = "https://github.com/pingdotgg/t3code/releases/download/v0.1.9/t3-0.1.9-linux-arm64.tar.gz", sha256 = "52023bc5728a4dee4de361ad6fef7c236f1efb2742ff25e29d5c55e2fb662eea" }
+amd64 = { url = "https://github.com/pingdotgg/t3code/releases/download/v0.1.16/t3-0.1.16-linux-x64.tar.gz", sha256 = "f1ba7ef3a640126cfdffd328e2ddbc3d634aa251189889f10b2242a481d413ca" }
+arm64 = { url = "https://github.com/pingdotgg/t3code/releases/download/v0.1.16/t3-0.1.16-linux-arm64.tar.gz", sha256 = "44663d582c950774ef9fb1507349d96102dd3e71f5b728a88e20acf67b447c04" }
 
 # The runtime the download unpacked, which `t3 update` replaces later: the launchers, `t3`, point
 # at whichever is newest.
