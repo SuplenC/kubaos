@@ -27,9 +27,9 @@ icon = "bitwarden"
 name = "Install Bitwarden"
 kind = "deb"
 package = "bitwarden"
-version = "2026.11.0"
+version = "2026.11.1"
 self_updates = true
-amd64 = { url = "https://github.com/bitwarden/clients/releases/download/desktop-v2026.11.0/oss-Bitwarden-2026.11.0-amd64.deb", sha256 = "ab9e0fda0fed3787517c1919966271831f888cfbee711adeaf3e1afb57eb4a8f" }
+amd64 = { url = "https://github.com/bitwarden/clients/releases/download/desktop-v2026.11.1/oss-Bitwarden-2026.11.1-amd64.deb", sha256 = "88702df2638fd9f2c63790f54a257cec3e28ce12896f3803a4321837fb1a024e" }
 
 # Its SSH agent (~/.bitwarden-ssh-agent.sock) answers only while the app runs.
 [[action]]
