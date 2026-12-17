@@ -6,6 +6,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use super::World;
+use super::ai::SERVED;
 use super::ai::run;
 use super::ai::shipped;
 use super::ai::world;
@@ -96,7 +97,6 @@ fn security_world(id: &str) -> World {
             );
         }
     }
-    serve_the_debs(&world, id);
     let script = match id {
         "1password" => Some("./ungroup"),
         "proton-vpn" => Some("./kill-switch-off"),
@@ -110,20 +110,6 @@ fn security_world(id: &str) -> World {
         world.write_app(id, &ours);
     }
     world
-}
-
-/// The app `id`'s .debs as the fake machine downloads them, at the pins the folder has.
-fn serve_the_debs(world: &World, id: &str) {
-    let catalog = Catalog::load(&world.catalog).unwrap();
-    for action in &catalog.get(id).unwrap().actions {
-        if let Kind::Deb { package, version, .. } = &action.kind {
-            let pin = action.download("amd64").unwrap();
-            world.host.state.borrow_mut().downloads.insert(
-                pin.url.clone(),
-                (pin.sha256.clone(), format!("deb {package} {version}").into_bytes()),
-            );
-        }
-    }
 }
 
 /// Each of the installed `id`'s steps there on the fake machine: its packages, units, group and
@@ -141,7 +127,7 @@ fn in_place(world: &World, id: &str) {
                 }
             }
             Kind::Nix { packages, .. } => assert!(packages.iter().all(|p| state.nix.contains(p)), "{id}"),
-            Kind::Deb { package, version, .. } => assert_eq!(&state.dpkg[package], version, "{id}"),
+            Kind::Deb { package, .. } => assert_eq!(state.dpkg[package], SERVED, "{id}"),
             Kind::Unit {
                 unit, enable, start, ..
             } => {

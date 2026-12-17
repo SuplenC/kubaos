@@ -241,39 +241,41 @@ fn a_configure_step_writes_only_the_apps_own_folder_of_the_user_layer_as_the_use
     }
 }
 
-/// A download of `version` to `to`, as an action.
-fn download(to: &str, version: &str) -> String {
+/// The app's release, on GitHub.
+const RELEASE: &str = "[release]\ngithub = \"sketch/sketch\"\ntag = \"v*\"\ndigest = \"github\"\n";
+
+/// A download of the release's file to `to`, as an action.
+fn download(to: &str) -> String {
     format!(
-        "[[action]]\nname = \"Download\"\nkind = \"download\"\nto = \"{to}\"\nversion = \"{version}\"\n\
-         unpack = \"tar-gz\"\namd64 = {{ url = \"https://x.example/a\", sha256 = \"{}\" }}\n",
-        "a".repeat(64)
+        "[[action]]\nname = \"Download\"\nkind = \"download\"\nto = \"{to}\"\n\
+         unpack = \"tar-gz\"\namd64 = {{ file = \"sketch-@VERSION@.tar.gz\" }}\n"
     )
 }
 
 #[test]
 fn a_zstd_tarball_comes_after_an_apt_step_installing_zstd_in_the_same_install() {
-    let zst = download("~/.v/@VERSION@", "1.0").replace("tar-gz", "tar-zst");
+    let zst = download("~/.v/@VERSION@").replace("tar-gz", "tar-zst");
     let zstd = "[[action]]\nname = \"Install zstd\"\nkind = \"apt\"\npackages = [\"zstd\"]\n";
     let setup = |id: &str, actions: &str| format!("\n[setup.{id}]\nname = \"{id}\"\nsummary = \"{id}\"\n{actions}");
     let in_setup = |text: &str, id: &str| text.replace("[[action]]", &format!("[[setup.{id}.action]]"));
 
-    let first = format!("{ABOUT}{zstd}{zst}");
-    let after = format!("{ABOUT}{zst}{zstd}");
-    let without = format!("{ABOUT}{zst}");
+    let first = format!("{ABOUT}{RELEASE}{zstd}{zst}");
+    let after = format!("{ABOUT}{RELEASE}{zst}{zstd}");
+    let without = format!("{ABOUT}{RELEASE}{zst}");
     // One setup installs zstd, the other doesn't: each install is checked on its own.
     let one_setup = format!(
-        "{ABOUT}{}{}",
+        "{ABOUT}{RELEASE}{}{}",
         setup("a", &in_setup(&format!("{zstd}{zst}"), "a")),
         setup("b", &in_setup(&zst, "b"))
     );
     let app_wide = format!(
-        "{ABOUT}{zstd}{}{}",
+        "{ABOUT}{RELEASE}{zstd}{}{}",
         setup("a", &in_setup(&zst, "a")),
         setup("b", &in_setup(&zst, "b"))
     );
 
-    assert_eq!(folder_version(&first).as_deref(), Some("1.0"));
-    assert_eq!(folder_version(&app_wide).as_deref(), Some("1.0"));
+    assert!(parses(&first));
+    assert!(parses(&app_wide));
     for refused in [after, without, one_setup] {
         let result = Folder::parse("sketch", Path::new("/catalog/sketch"), &refused);
         assert!(matches!(result, Err(FolderError::ZstdFirst { .. })), "{result:?}");
@@ -281,31 +283,40 @@ fn a_zstd_tarball_comes_after_an_apt_step_installing_zstd_in_the_same_install() 
 }
 
 #[test]
-fn an_apps_downloads_are_of_one_version_whatever_the_setup() {
-    let two = format!(
-        "{ABOUT}{}\n[setup.a]\nname = \"A\"\nsummary = \"a\"\n[[setup.a.action]]\n{}\n[setup.b]\nname = \"B\"\nsummary = \"b\"\n",
-        download("~/.v/@VERSION@", "1.0"),
-        download("~/.v/@VERSION@/gpu", "1.1").trim_start_matches("[[action]]\n"),
+fn an_apps_downloads_take_their_files_from_its_one_release() {
+    let in_setup = format!(
+        "{ABOUT}{RELEASE}{ACTION}[setup.a]\nname = \"A\"\nsummary = \"a\"\n{}\n[setup.b]\nname = \"B\"\nsummary = \"b\"\n",
+        download("~/.v/@VERSION@/gpu").replace("[[action]]", "[[setup.a.action]]"),
     );
+    let parse = |text: &str| Folder::parse("sketch", Path::new("/catalog/sketch"), text);
+    let address = "[release]\nurl = \"https://sketch.example/download/\"\ndigest = \"none\"\n";
 
-    let result = Folder::parse("sketch", Path::new("/catalog/sketch"), &two);
-
-    assert!(
-        matches!(result, Err(FolderError::DownloadVersions { .. })),
-        "{result:?}"
-    );
+    assert!(parses(&in_setup));
+    assert!(matches!(
+        parse(&format!("{ABOUT}{}", download("~/.v/@VERSION@"))),
+        Err(FolderError::NoRelease)
+    ));
+    assert!(matches!(
+        parse(&format!("{ABOUT}{RELEASE}{ACTION}")),
+        Err(FolderError::StrayRelease)
+    ));
+    // An address serves the newest under one name, so its files name no version.
+    assert!(matches!(
+        parse(&format!("{ABOUT}{address}{}", download("~/.v/@VERSION@"))),
+        Err(FolderError::ReleaseFile { .. })
+    ));
 }
 
 #[test]
 fn a_step_inside_a_downloads_folder_comes_after_the_download() {
     let before = format!(
-        "{ABOUT}[[action]]\nname = \"Link\"\nkind = \"symlink\"\nto = \"~/.v/@VERSION@/bin/x\"\ntarget = \"x\"\n{}",
-        download("~/.v/@VERSION@", "1.0")
+        "{ABOUT}{RELEASE}[[action]]\nname = \"Link\"\nkind = \"symlink\"\nto = \"~/.v/@VERSION@/bin/x\"\ntarget = \"x\"\n{}",
+        download("~/.v/@VERSION@")
     );
     let after = format!(
-        "{ABOUT}{}{}",
-        download("~/.v/@VERSION@", "1.0"),
-        download("~/.v/@VERSION@/gpu", "1.0").replacen("name = \"Download\"", "name = \"Download its GPU part\"", 1)
+        "{ABOUT}{RELEASE}{}{}",
+        download("~/.v/@VERSION@"),
+        download("~/.v/@VERSION@/gpu").replacen("name = \"Download\"", "name = \"Download its GPU part\"", 1)
     );
 
     let refused = Folder::parse("sketch", Path::new("/catalog/sketch"), &before);
@@ -314,14 +325,13 @@ fn a_step_inside_a_downloads_folder_comes_after_the_download() {
         matches!(refused, Err(FolderError::InsideDownload { .. })),
         "{refused:?}"
     );
-    assert_eq!(folder_version(&after).as_deref(), Some("1.0"));
+    assert!(parses(&after));
 }
 
-fn folder_version(text: &str) -> Option<String> {
-    Folder::parse("sketch", Path::new("/catalog/sketch"), text)
-        .unwrap()
-        .version()
-        .map(str::to_owned)
+fn parses(text: &str) -> bool {
+    let parsed = Folder::parse("sketch", Path::new("/catalog/sketch"), text);
+    assert!(parsed.is_ok(), "{parsed:?}");
+    true
 }
 
 #[test]

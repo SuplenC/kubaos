@@ -9,11 +9,13 @@ use super::Engine;
 use super::EngineError;
 use super::Keeper;
 use crate::apps::action::Side;
+use crate::apps::folder::Folder;
 use crate::apps::host::fake::FakeHost;
 use crate::apps::host::fake::FakeRoot;
 use crate::apps::host::fake::Unit;
 use crate::apps::journal;
 use crate::apps::journal::Journal;
+use crate::apps::release::Release;
 use crate::apps::root::Reply;
 use crate::sandbox::Sandbox;
 use crate::unfree::Unfree;
@@ -90,13 +92,17 @@ description = "An app the tests install."
 description_from = "https://example.com/fixture"
 icon = "fixture"
 
+[release]
+github = "vendor/tool"
+tag = "v*"
+digest = "github"
+
 [[action]]
 name = "Download the tool"
 kind = "download"
 to = "~/.vendor/versions/@VERSION@/tool"
-version = "1.2"
 unpack = "file"
-amd64 = { url = "https://example.com/tool-1.2", sha256 = "1111111111111111111111111111111111111111111111111111111111111111" }
+amd64 = { file = "tool-@VERSION@" }
 
 [[action]]
 name = "Install the tool"
@@ -213,10 +219,9 @@ impl World {
                 ..Unit::default()
             },
         );
-        host.state.borrow_mut().downloads.insert(
-            "https://example.com/tool-1.2".to_owned(),
-            ("1".repeat(64), b"#!/bin/sh\n".to_vec()),
-        );
+        host.state
+            .borrow_mut()
+            .serve(&github("vendor/tool"), "1.2", "tool-@VERSION@", b"#!/bin/sh\n".to_vec());
         Self {
             user_journals: dir.path().join("user-journals"),
             root_journals: dir.path().join("root-journals"),
@@ -768,7 +773,53 @@ fn app(actions: &str) -> String {
     )
 }
 
+/// A GitHub repository's releases, tagged `v<version>`, as `[release]` names them.
+fn github(repo: &str) -> Release {
+    toml::from_str(&format!("github = \"{repo}\"\ntag = \"v*\"\ndigest = \"github\"\n")).unwrap()
+}
+
+/// The `[release]` of [`github`]`(repo)`, for an app's text.
+fn release_table(repo: &str) -> String {
+    format!("\n[release]\ngithub = \"{repo}\"\ntag = \"v*\"\ndigest = \"github\"\n")
+}
+
 impl World {
+    /// Serves `bytes` as `file` of the newest release of the app `id`, which is `version`, as its
+    /// vendor publishes a new one. Returns the file's URL.
+    fn serve(&self, id: &str, version: &str, file: &str, bytes: impl Into<Vec<u8>>) -> String {
+        let release = Folder::load(&self.catalog, id).unwrap().release.unwrap();
+        self.host
+            .state
+            .borrow_mut()
+            .serve(&release, version, file, bytes.into())
+    }
+
+    /// Serves the app `id`'s newest release, `version`: each file its steps name for amd64, a
+    /// `.deb` as `deb <package> <version>`, any other as `contents` gives it for the file's name
+    /// in the release. Returns the files' URLs.
+    fn serve_release(&self, id: &str, version: &str, contents: impl Fn(&str) -> Vec<u8>) -> Vec<String> {
+        let folder = Folder::load(&self.catalog, id).unwrap();
+        let release = folder.release.clone().unwrap();
+        let mut urls = Vec::new();
+        for action in folder.all_actions() {
+            let Some(file) = action.download("amd64").and_then(|d| d.file.as_ref()) else {
+                continue;
+            };
+            let bytes = match &action.kind {
+                crate::apps::action::Kind::Deb { package, .. } => format!("deb {package} {version}").into_bytes(),
+                _ => contents(file),
+            };
+            urls.push(self.host.state.borrow_mut().serve(&release, version, file, bytes));
+        }
+        urls
+    }
+
+    /// The app `id`'s vendor's feed down: its newest release can't be found.
+    fn feed_down(&self, id: &str) {
+        let release = Folder::load(&self.catalog, id).unwrap().release.unwrap();
+        self.host.state.borrow_mut().releases.remove(&release.key());
+    }
+
     /// The app `id`'s folder given `text`, as a release changes it.
     fn write_app(&self, id: &str, text: &str) {
         fs::write(self.catalog.join(id).join("app.toml"), text).unwrap();
@@ -935,16 +986,15 @@ fn a_run_checks_a_settled_step_and_does_it_again_when_its_check_fails() {
     assert!(events.steps().iter().all(|(_, state)| *state == ActionState::Done));
 }
 
-/// A vendor's `.deb` at `version`, then its service kept off, as Docker's are.
-fn deb_app(version: &str) -> String {
+/// A vendor's `.deb` of its newest release, then its service kept off, as Docker's are.
+fn deb_app() -> String {
     app(&format!(
-        r#"
+        r#"{}
 [[action]]
 name = "Install the app"
 kind = "deb"
 package = "vendor-app"
-version = "{version}"
-amd64 = {{ url = "https://example.com/vendor-app-{version}.deb", sha256 = "{sha}" }}
+amd64 = {{ file = "vendor-app-@VERSION@.deb" }}
 
 [[action]]
 name = "Keep its service off"
@@ -953,31 +1003,37 @@ unit = "vendor-app.service"
 scope = "system"
 enable = false
 "#,
-        sha = version.chars().next().unwrap().to_string().repeat(64),
+        release_table("vendor/app")
     ))
 }
 
+/// Serves the vendor app's `.deb` of `version` as its newest release. Returns its URL.
+fn serve_deb(world: &World, version: &str) -> String {
+    world.serve(
+        "vendor-app",
+        version,
+        "vendor-app-@VERSION@.deb",
+        format!("deb vendor-app {version}"),
+    )
+}
+
 #[test]
-fn a_release_that_bumps_a_deb_pin_upgrades_it_in_place_and_checks_the_steps_after_it() {
-    let world = World::new(&[("vendor-app", &deb_app("1.0"))]);
-    {
-        let mut state = world.host.state.borrow_mut();
-        for version in ["1.0", "2.0"] {
-            let sha = version[..1].repeat(64);
-            let deb = format!("deb vendor-app {version}").into_bytes();
-            state
-                .downloads
-                .insert(format!("https://example.com/vendor-app-{version}.deb"), (sha, deb));
-        }
-        let unit = Unit {
-            exists: true,
-            enabled: true,
-            ..Unit::default()
-        };
-        state.units.insert("system:vendor-app.service".to_owned(), unit);
-    }
+fn a_newer_release_of_a_deb_upgrades_it_in_place_and_checks_the_steps_after_it() {
+    let world = World::new(&[("vendor-app", &deb_app())]);
+    serve_deb(&world, "1.0");
+    let unit = Unit {
+        exists: true,
+        enabled: true,
+        ..Unit::default()
+    };
+    world
+        .host
+        .state
+        .borrow_mut()
+        .units
+        .insert("system:vendor-app.service".to_owned(), unit);
     world.install("vendor-app", true).0.unwrap();
-    world.write_app("vendor-app", &deb_app("2.0"));
+    let url = serve_deb(&world, "2.0");
     // The new version's package enables its service again, as Docker's does.
     world
         .host
@@ -997,9 +1053,9 @@ fn a_release_that_bumps_a_deb_pin_upgrades_it_in_place_and_checks_the_steps_afte
     assert_eq!(
         state.log[from..],
         [
-            "fetch https://example.com/vendor-app-2.0.deb",
-            "deb install vendor-app 2.0",
-            "enable vendor-app.service false"
+            format!("fetch {url}"),
+            "deb install vendor-app 2.0".to_owned(),
+            "enable vendor-app.service false".to_owned()
         ]
     );
     drop(state);
@@ -1007,40 +1063,65 @@ fn a_release_that_bumps_a_deb_pin_upgrades_it_in_place_and_checks_the_steps_afte
     assert!(root.entries[0].claims.iter().all(|c| c.owned), "{root:?}");
 }
 
+#[test]
+fn an_install_whose_vendor_names_no_newest_release_fails_before_anything_changes() {
+    let world = World::new(&[("vendor-app", &deb_app())]);
+    let before = world.host.snapshot();
+
+    let (result, events) = world.install("vendor-app", true);
+
+    assert!(matches!(result, Err(EngineError::Release(_))), "{result:?}");
+    assert!(events.steps().is_empty(), "{:?}", events.0);
+    assert_eq!(world.host.snapshot(), before);
+    assert!(world.journals("vendor-app").0.is_none());
+}
+
+#[test]
+fn an_update_whose_vendor_is_down_keeps_the_installed_release_and_says_so() {
+    let world = World::new(&[("vendor-app", &deb_app())]);
+    serve_deb(&world, "1.0");
+    world.install("vendor-app", true).0.unwrap();
+    world.feed_down("vendor-app");
+    let from = world.host.state.borrow().log.len();
+
+    let (result, events) = world.install("vendor-app", true);
+
+    result.unwrap();
+    assert_eq!(world.host.state.borrow().dpkg["vendor-app"], "1.0");
+    assert!(world.log_since(from).is_empty(), "{:?}", world.log_since(from));
+    assert!(
+        events
+            .0
+            .iter()
+            .any(|e| matches!(e, UpdateEvent::Note { text } if text.starts_with("Test stays at 1.0: "))),
+        "{:?}",
+        events.0
+    );
+}
+
 /// A download to a folder named for its version.
-fn runtime_app(version: &str) -> String {
+fn runtime_app() -> String {
     app(&format!(
-        r#"
+        r#"{}
 [[action]]
 name = "Download the runtime"
 kind = "download"
 to = "~/.vendor/versions/@VERSION@/tool"
-version = "{version}"
 unpack = "file"
-amd64 = {{ url = "https://example.com/tool-{version}", sha256 = "{sha}" }}
+amd64 = {{ file = "tool-@VERSION@" }}
 "#,
-        sha = version[2..3].repeat(64),
+        release_table("vendor/runtime")
     ))
 }
 
 #[test]
 fn a_new_download_version_replaces_the_old_one_and_goes_whole_with_the_app() {
-    let world = World::new(&[("runtime", &runtime_app("1.1"))]);
-    {
-        let mut state = world.host.state.borrow_mut();
-        state.downloads.insert(
-            "https://example.com/tool-1.1".to_owned(),
-            ("1".repeat(64), b"one".to_vec()),
-        );
-        state.downloads.insert(
-            "https://example.com/tool-1.3".to_owned(),
-            ("3".repeat(64), b"three".to_vec()),
-        );
-    }
+    let world = World::new(&[("runtime", &runtime_app())]);
+    world.serve("runtime", "1.1", "tool-@VERSION@", "one");
     let before = world.host.snapshot();
     let versions = world.host_home().join(".vendor/versions");
     world.install("runtime", true).0.unwrap();
-    world.write_app("runtime", &runtime_app("1.3"));
+    world.serve("runtime", "1.3", "tool-@VERSION@", "three");
 
     world.install("runtime", true).0.unwrap();
 
@@ -1316,16 +1397,18 @@ fn a_tarball_unpacks_owned_by_whoever_unpacks_it_and_writable_by_no_one_else() {
         );
         return;
     }
-    let tarball = app(r#"
+    let tarball = app(&format!(
+        r#"{}
 [[action]]
 name = "Download the runtime"
 kind = "download"
 to = "~/.vendor/runtime"
-version = "1.0"
 unpack = "tar-gz"
 strip = 1
-amd64 = { url = "https://example.com/runtime.tar.gz", sha256 = "4444444444444444444444444444444444444444444444444444444444444444" }
-"#);
+amd64 = {{ file = "runtime.tar.gz" }}
+"#,
+        release_table("vendor/runtime")
+    ));
     let world = World::new(&[("runtime", &tarball)]);
     let src = tempfile::tempdir().unwrap();
     fs::create_dir_all(src.path().join("pkg/bin")).unwrap();
@@ -1345,10 +1428,7 @@ amd64 = { url = "https://example.com/runtime.tar.gz", sha256 = "4444444444444444
         ],
     );
     assert!(made.status.success());
-    world.host.state.borrow_mut().downloads.insert(
-        "https://example.com/runtime.tar.gz".to_owned(),
-        ("4".repeat(64), fs::read(&archive).unwrap()),
-    );
+    world.serve("runtime", "1.0", "runtime.tar.gz", fs::read(&archive).unwrap());
     let before = world.host.snapshot();
 
     world.install("runtime", true).0.unwrap();
@@ -1577,12 +1657,16 @@ fn a_step_left_doing_is_finished_by_the_next_run_and_the_rest_is_kept() {
 #[test]
 fn every_kind_of_the_user_side_and_a_deb_go_whole_with_the_app() {
     let kinds = app(r#"
+[release]
+github = "sketch/sketch"
+tag = "v*"
+digest = "github"
+
 [[action]]
 name = "Install the app"
 kind = "deb"
 package = "sketch"
-version = "1.0"
-amd64 = { url = "https://example.com/sketch.deb", sha256 = "5555555555555555555555555555555555555555555555555555555555555555" }
+amd64 = { file = "sketch.deb" }
 
 [[action]]
 name = "Add its tools"
@@ -1613,12 +1697,9 @@ icon = "sketch.svg"
 "#);
     let world = World::new(&[("sketch", &kinds)]);
     world.folder_file("sketch", "sketch.svg", "<svg/>\n");
+    world.serve("sketch", "1.0", "sketch.deb", "deb sketch 1.0");
     {
         let mut state = world.host.state.borrow_mut();
-        state.downloads.insert(
-            "https://example.com/sketch.deb".to_owned(),
-            ("5".repeat(64), b"deb sketch 1.0".to_vec()),
-        );
         state.nix.insert("fd".to_owned());
         let unit = Unit {
             exists: true,
@@ -1857,26 +1938,34 @@ fn a_web_apps_window_is_named_as_chrome_names_an_app_window_on_wayland() {
     }
 }
 
-/// A download to a path without its version, `unpack` as given, pinned to `version`.
-fn fixed_download(version: &str, unpack: &str) -> String {
-    let sha = version.replace('.', "").repeat(32);
+/// A download to a path without its version, `unpack` as given.
+fn fixed_download(unpack: &str) -> String {
     let zstd = if unpack == "tar-zst" {
         "[[action]]\nname = \"Install zstd\"\nkind = \"apt\"\npackages = [\"zstd\"]\n"
     } else {
         ""
     };
     app(&format!(
-        r#"
+        r#"{}
 {zstd}
 [[action]]
 name = "Download the tool"
 kind = "download"
 to = "~/.vendor/tool"
-version = "{version}"
 unpack = "{unpack}"
-amd64 = {{ url = "https://example.com/tool-{version}", sha256 = "{sha}" }}
-"#
+amd64 = {{ file = "tool-@VERSION@" }}
+"#,
+        release_table("vendor/tool")
     ))
+}
+
+/// Serves `tool <version>` as the tool's newest release, packed as `unpack`. Returns its URL.
+fn serve_tool(world: &World, version: &str, unpack: &str) -> String {
+    let bytes = match unpack {
+        "file" => format!("tool {version}").into_bytes(),
+        _ => packed(&format!("tool {version}"), unpack),
+    };
+    world.serve("tool", version, "tool-@VERSION@", bytes)
 }
 
 /// A gzipped tarball holding `bin/tool` with `text`.
@@ -1911,29 +2000,17 @@ fn packed(text: &str, unpack: &str) -> Vec<u8> {
 }
 
 #[test]
-fn a_release_that_bumps_a_download_at_the_same_path_downloads_it_again() {
+fn a_newer_release_of_a_download_at_the_same_path_downloads_it_again() {
     for unpack in ["file", "tar-gz", "tar-zst", "tar-xz"] {
-        let world = World::new(&[("tool", &fixed_download("1.1", unpack))]);
-        for version in ["1.1", "1.3"] {
-            let bytes = match unpack {
-                "file" => format!("tool {version}").into_bytes(),
-                _ => packed(&format!("tool {version}"), unpack),
-            };
-            let sha = version.replace('.', "").repeat(32);
-            world
-                .host
-                .state
-                .borrow_mut()
-                .downloads
-                .insert(format!("https://example.com/tool-{version}"), (sha, bytes));
-        }
+        let world = World::new(&[("tool", &fixed_download(unpack))]);
+        serve_tool(&world, "1.1", unpack);
         let tool = match unpack {
             "file" => world.host_home().join(".vendor/tool"),
             _ => world.host_home().join(".vendor/tool/bin/tool"),
         };
         let before = world.host.snapshot();
         world.install("tool", true).0.unwrap();
-        world.write_app("tool", &fixed_download("1.3", unpack));
+        serve_tool(&world, "1.3", unpack);
 
         world.install("tool", true).0.unwrap();
 
@@ -1951,26 +2028,38 @@ fn a_release_that_bumps_a_download_at_the_same_path_downloads_it_again() {
 }
 
 #[test]
-fn a_self_updating_download_its_updater_rewrites_in_place_is_never_downloaded_over() {
-    let self_updating =
-        |version: &str| fixed_download(version, "file").replace("unpack =", "self_updates = true\nunpack =");
-    let world = World::new(&[("tool", &self_updating("1.1"))]);
-    for version in ["1.1", "1.3"] {
-        let sha = version.replace('.', "").repeat(32);
-        world.host.state.borrow_mut().downloads.insert(
-            format!("https://example.com/tool-{version}"),
-            (sha, format!("tool {version}").into_bytes()),
+fn a_download_with_no_digest_moves_on_to_a_newer_release_by_its_version() {
+    let tool = fixed_download("file").replace(
+        &release_table("vendor/tool"),
+        "\n[release]\nurl = \"https://vendor.example/download/\"\ndigest = \"none\"\n",
+    );
+    let tool = tool.replace("tool-@VERSION@", "tool");
+    let world = World::new(&[("tool", &tool)]);
+    for version in ["20261001.120000", "20261217.094538"] {
+        world.serve("tool", version, "tool", format!("tool {version}"));
+        world.install("tool", true).0.unwrap();
+
+        assert_eq!(
+            fs::read_to_string(world.host_home().join(".vendor/tool")).unwrap(),
+            format!("tool {version}")
         );
     }
+}
+
+#[test]
+fn a_self_updating_download_its_updater_rewrites_in_place_is_never_downloaded_over() {
+    let self_updating = fixed_download("file").replace("unpack =", "self_updates = true\nunpack =");
+    let world = World::new(&[("tool", &self_updating)]);
+    serve_tool(&world, "1.1", "file");
     world.install("tool", true).0.unwrap();
     let tool = world.host_home().join(".vendor/tool");
     fs::write(&tool, "tool 2.0, from its own updater").unwrap();
-    world.write_app("tool", &self_updating("1.3"));
+    let newer = serve_tool(&world, "1.3", "file");
 
     world.install("tool", true).0.unwrap();
 
     assert_eq!(fs::read_to_string(&tool).unwrap(), "tool 2.0, from its own updater");
-    let fetched = world.host.state.borrow().log.iter().any(|l| l.ends_with("tool-1.3"));
+    let fetched = world.host.state.borrow().log.iter().any(|l| l.ends_with(&newer));
     assert!(!fetched);
     world.remove("tool").0.unwrap();
     assert!(!tool.exists());
@@ -1981,13 +2070,10 @@ fn a_record_that_words_the_same_download_differently_is_rewritten_while_the_app_
     let open_check = "[[ready]]\ncheck = [\"test\", \"!\", \"-e\", \"@HOME@/tool-open\"]\nsays = \"Tool is running\"\n";
     let tool = format!(
         "{}{open_check}",
-        fixed_download("1.1", "file").replace("unpack =", "self_updates = true\nunpack =")
+        fixed_download("file").replace("unpack =", "self_updates = true\nunpack =")
     );
     let world = World::new(&[("tool", &tool)]);
-    world.host.state.borrow_mut().downloads.insert(
-        "https://example.com/tool-1.1".to_owned(),
-        ("11".repeat(32), b"tool 1.1".to_vec()),
-    );
+    serve_tool(&world, "1.1", "file");
     world.install("tool", true).0.unwrap();
     // A journal from before the record said the updater rewrites the download in place.
     let mut journal = world.journals("tool").0.unwrap();
@@ -2014,33 +2100,17 @@ fn a_record_that_words_the_same_download_differently_is_rewritten_while_the_app_
 }
 
 #[test]
-fn a_self_updating_download_of_a_folder_its_version_is_part_of_is_downloaded_again_when_its_pin_changes() {
+fn a_self_updating_download_of_a_folder_its_version_is_part_of_is_downloaded_again_when_its_vendor_rebuilds_it() {
     // `tool-@VERSION@` names the version in a folder of its own, not in place: a new build of
     // the same version replaces the old one, as for any download.
-    let pinned = |url: &str, sha: &str| {
-        fixed_download("1.1", "file")
-            .replace(
-                "to = \"~/.vendor/tool\"",
-                "to = \"~/.vendor/tool-@VERSION@\"\nself_updates = true",
-            )
-            .replace("https://example.com/tool-1.1", url)
-            .replace(&"11".repeat(32), sha)
-    };
-    let (first, second) = ("a".repeat(64), "b".repeat(64));
-    let world = World::new(&[("tool", &pinned("https://example.com/tool-1.1", &first))]);
-    for (url, sha, text) in [
-        ("https://example.com/tool-1.1", &first, "tool 1.1"),
-        ("https://example.com/tool-1.1-rebuilt", &second, "tool 1.1, rebuilt"),
-    ] {
-        world
-            .host
-            .state
-            .borrow_mut()
-            .downloads
-            .insert(url.to_owned(), (sha.clone(), text.as_bytes().to_vec()));
-    }
+    let versioned = fixed_download("file").replace(
+        "to = \"~/.vendor/tool\"",
+        "to = \"~/.vendor/tool-@VERSION@\"\nself_updates = true",
+    );
+    let world = World::new(&[("tool", &versioned)]);
+    world.serve("tool", "1.1", "tool-@VERSION@", "tool 1.1");
     world.install("tool", true).0.unwrap();
-    world.write_app("tool", &pinned("https://example.com/tool-1.1-rebuilt", &second));
+    world.serve("tool", "1.1", "tool-@VERSION@", "tool 1.1, rebuilt");
 
     world.install("tool", true).0.unwrap();
 
@@ -2050,22 +2120,11 @@ fn a_self_updating_download_of_a_folder_its_version_is_part_of_is_downloaded_aga
 
 #[test]
 fn a_download_a_run_stopped_during_is_downloaded_again() {
-    let world = World::new(&[("tool", &fixed_download("1.1", "file"))]);
-    for version in ["1.1", "1.3"] {
-        let sha = version.replace('.', "").repeat(32);
-        world.host.state.borrow_mut().downloads.insert(
-            format!("https://example.com/tool-{version}"),
-            (sha, format!("tool {version}").into_bytes()),
-        );
-    }
+    let world = World::new(&[("tool", &fixed_download("file"))]);
+    serve_tool(&world, "1.1", "file");
     world.install("tool", true).0.unwrap();
-    world.write_app("tool", &fixed_download("1.3", "file"));
-    world
-        .host
-        .state
-        .borrow_mut()
-        .fail
-        .insert("fetch:https://example.com/tool-1.3".to_owned());
+    let newer = serve_tool(&world, "1.3", "file");
+    world.host.state.borrow_mut().fail.insert(format!("fetch:{newer}"));
     world.install("tool", true).0.unwrap_err();
     world.host.state.borrow_mut().fail.clear();
     let journal = world.journals("tool").0.unwrap();
@@ -2357,21 +2416,12 @@ fn a_pulled_in_package_another_app_installs_passes_to_it() {
 
 #[test]
 fn a_release_that_turns_an_unpacked_download_into_a_file_at_the_same_path_replaces_the_folder() {
-    let world = World::new(&[("tool", &fixed_download("1.1", "tar-gz"))]);
-    {
-        let mut state = world.host.state.borrow_mut();
-        state.downloads.insert(
-            "https://example.com/tool-1.1".to_owned(),
-            ("11".repeat(32), tarball("tool 1.1")),
-        );
-        state.downloads.insert(
-            "https://example.com/tool-1.3".to_owned(),
-            ("13".repeat(32), b"tool 1.3".to_vec()),
-        );
-    }
+    let world = World::new(&[("tool", &fixed_download("tar-gz"))]);
+    serve_tool(&world, "1.1", "tar-gz");
     let before = world.host.snapshot();
     world.install("tool", true).0.unwrap();
-    world.write_app("tool", &fixed_download("1.3", "file"));
+    world.write_app("tool", &fixed_download("file"));
+    serve_tool(&world, "1.3", "file");
 
     world.install("tool", true).0.unwrap();
 
@@ -2385,19 +2435,14 @@ fn a_release_that_turns_an_unpacked_download_into_a_file_at_the_same_path_replac
 
 #[test]
 fn a_folder_a_stopped_run_left_aside_goes_with_the_next_download() {
-    let world = World::new(&[("tool", &fixed_download("1.1", "tar-gz"))]);
-    for version in ["1.1", "1.3"] {
-        world.host.state.borrow_mut().downloads.insert(
-            format!("https://example.com/tool-{version}"),
-            (version.replace('.', "").repeat(32), tarball(&format!("tool {version}"))),
-        );
-    }
+    let world = World::new(&[("tool", &fixed_download("tar-gz"))]);
+    serve_tool(&world, "1.1", "tar-gz");
     let before = world.host.snapshot();
     world.install("tool", true).0.unwrap();
     // The run stopped after moving the old folder aside and before moving the new one in.
     let vendor = world.host_home().join(".vendor");
     fs::rename(vendor.join("tool"), vendor.join(".tool.old")).unwrap();
-    world.write_app("tool", &fixed_download("1.3", "tar-gz"));
+    serve_tool(&world, "1.3", "tar-gz");
 
     world.install("tool", true).0.unwrap();
 
@@ -2452,29 +2497,25 @@ fn a_json_setting_in_a_new_table_keeps_the_files_crlf_line_endings() {
 }
 
 /// A runtime its vendor's updater moves on, in a folder named for its version.
-fn self_updating_runtime(version: &str) -> String {
+fn self_updating_runtime() -> String {
     app(&format!(
-        r#"
+        r#"{}
 [[action]]
 name = "Download the runtime"
 kind = "download"
 to = "~/.vendor/versions/@VERSION@"
-version = "{version}"
 unpack = "tar-gz"
 self_updates = true
-amd64 = {{ url = "https://example.com/tool-{version}", sha256 = "{sha}" }}
+amd64 = {{ file = "tool-@VERSION@" }}
 "#,
-        sha = version.replace('.', "").repeat(32),
+        release_table("vendor/runtime")
     ))
 }
 
 #[test]
 fn a_self_updating_download_its_vendor_moved_on_is_not_downloaded_again() {
-    let world = World::new(&[("runtime", &self_updating_runtime("1.1"))]);
-    world.host.state.borrow_mut().downloads.insert(
-        "https://example.com/tool-1.1".to_owned(),
-        ("11".repeat(32), tarball("tool 1.1")),
-    );
+    let world = World::new(&[("runtime", &self_updating_runtime())]);
+    world.serve("runtime", "1.1", "tool-@VERSION@", tarball("tool 1.1"));
     world.install("runtime", true).0.unwrap();
     let versions = world.host_home().join(".vendor/versions");
     fs::rename(versions.join("1.1"), versions.join("1.10")).unwrap();

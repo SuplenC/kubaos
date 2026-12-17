@@ -6,6 +6,7 @@ use super::super::Engine;
 use super::super::EngineError;
 use super::super::Keeper;
 use super::World;
+use super::ai::SERVED;
 use super::ai::run;
 use super::ai::shipped;
 use super::ai::world;
@@ -140,8 +141,8 @@ fn xpadneo_tarball(world: &World) -> Vec<u8> {
     fs::read(archive).unwrap()
 }
 
-/// The shipped game `id`'s world, its `.deb`s and downloads served at the pins its folder names
-/// for amd64.
+/// The shipped game `id`'s world, its newest release's `.deb`s and downloads served for amd64,
+/// and the source its `dkms` step pins.
 fn served(id: &str) -> World {
     let world = world(id);
     world.host.sandbox().stub("sunshine", SUNSHINE_CREDS);
@@ -162,20 +163,11 @@ fn served(id: &str) -> World {
             state.downloads.insert(url.clone(), (sha256.clone(), tarball));
             state.kernels.insert(KERNEL.to_owned());
             state.mok = Some(MOK.to_owned());
-            continue;
         }
-        let body = match &action.kind {
-            Kind::Deb { package, version, .. } => format!("deb {package} {version}").into_bytes(),
-            Kind::Download { .. } => minecraft_tarball(&world),
-            _ => continue,
-        };
-        let pin = action.download("amd64").unwrap();
-        world
-            .host
-            .state
-            .borrow_mut()
-            .downloads
-            .insert(pin.url.clone(), (pin.sha256.clone(), body));
+    }
+    if catalog.get(id).unwrap().release.is_some() {
+        let tarball = minecraft_tarball(&world);
+        world.serve_release(id, SERVED, |_| tarball.clone());
     }
     world
 }
@@ -191,10 +183,10 @@ fn in_place(world: &World, app: &Folder) {
     for action in &app.actions {
         match &action.kind {
             Kind::Apt { packages, .. } => assert!(packages.iter().all(|p| state.dpkg.contains_key(p)), "{id}"),
-            Kind::Deb { package, version, .. } => assert_eq!(&state.dpkg[package], version, "{id}"),
+            Kind::Deb { package, .. } => assert_eq!(state.dpkg[package], SERVED, "{id}"),
             Kind::Nix { packages, .. } => assert!(packages.iter().all(|p| state.nix.contains(p)), "{id}"),
-            Kind::Download { version, .. } => {
-                let folder = home_or_system(&format!("~/.local/opt/minecraft-launcher/{version}"));
+            Kind::Download { .. } => {
+                let folder = home_or_system(&format!("~/.local/opt/minecraft-launcher/{SERVED}"));
                 assert!(
                     folder.join("minecraft-launcher").is_file(),
                     "{id}: {}",
@@ -295,7 +287,7 @@ fn the_minecraft_launcher_runs_from_its_versions_folder_and_its_removal_keeps_th
 
     run(&world, |e| e.add(MINECRAFT, None, &picks(MINECRAFT))).unwrap();
 
-    let program = home.join(".local/opt/minecraft-launcher/2.1.3/minecraft-launcher");
+    let program = home.join(format!(".local/opt/minecraft-launcher/{SERVED}/minecraft-launcher"));
     assert!(program.is_file(), "the tarball's folder is the version's");
     let entry = fs::read_to_string(home.join(".local/share/applications/minecraft-launcher.desktop")).unwrap();
     assert!(

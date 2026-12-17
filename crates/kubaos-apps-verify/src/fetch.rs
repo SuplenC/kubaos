@@ -3,8 +3,9 @@
 //!
 //! # Owns
 //!
-//! - Reading a URL whole ([`get`]), hashing one as it streams ([`sha256`]), a URL's final status
-//!   ([`status`]) and GitHub's API, with `GITHUB_TOKEN` when it is set ([`github`]).
+//! - Reading a URL whole ([`get`]), hashing one as it streams and saving it on the way ([`sha256`],
+//!   [`hashed`]), a URL's final status ([`status`]) and `Last-Modified` time ([`modified`]), and
+//!   GitHub's API, with `GITHUB_TOKEN` when it is set ([`github`]).
 //! - Telling an outage from a wrong answer ([`Class`]), the tries and time a fetch gets before an
 //!   outage is reported ([`Retry`]), and the hosts found out of reach this run.
 //!
@@ -16,9 +17,11 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::env;
 use std::fmt::Write as _;
+use std::fs::File;
 use std::io;
 use std::io::Read as _;
 use std::io::Write as _;
+use std::path::Path;
 use std::process::Child;
 use std::process::Command;
 use std::process::ExitStatus;
@@ -32,6 +35,7 @@ use std::time::Instant;
 
 use sha2::Digest as _;
 use sha2::Sha256;
+use sha2::Sha512;
 
 /// How long one try of a transfer may take, in seconds: a vendor's `.deb` runs to a few hundred MB.
 /// A try after the first gets what is left of [`Retry::budget`] instead.
@@ -189,6 +193,10 @@ pub enum Cause {
     /// The run's time for fetching was spent before this fetch could start.
     #[error("the run's time for fetching was spent; not tried")]
     Late,
+    #[error("it names no Last-Modified time")]
+    NoModified,
+    #[error("saving the download")]
+    Save(#[source] io::Error),
 }
 
 impl Cause {
@@ -390,7 +398,58 @@ pub fn get(url: &str) -> Result<Vec<u8>, FetchError> {
 ///
 /// [`FetchError`] when curl can't run or the server answers with an error on the last try.
 pub fn sha256(url: &str) -> Result<String, FetchError> {
+    hashed(url, Hash::Sha256, None)
+}
+
+/// What a download is hashed with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hash {
+    Sha256,
+    Sha512,
+}
+
+/// A hash being worked out, of either kind.
+enum Hasher {
+    Sha256(Sha256),
+    Sha512(Sha512),
+}
+
+impl Hasher {
+    fn new(hash: Hash) -> Self {
+        match hash {
+            Hash::Sha256 => Self::Sha256(Sha256::new()),
+            Hash::Sha512 => Self::Sha512(Sha512::new()),
+        }
+    }
+
+    fn update(&mut self, bytes: &[u8]) {
+        match self {
+            Self::Sha256(hasher) => hasher.update(bytes),
+            Self::Sha512(hasher) => hasher.update(bytes),
+        }
+    }
+
+    fn finish(self) -> String {
+        match self {
+            Self::Sha256(hasher) => hex(&hasher.finalize()),
+            Self::Sha512(hasher) => hex(&hasher.finalize()),
+        }
+    }
+}
+
+/// The `hash` of what `url` serves, as lowercase hex, hashed as it arrives, and saved to `to` when
+/// it is given: written over on each try, so it holds the last try's bytes.
+///
+/// # Errors
+///
+/// [`FetchError`] when curl can't run, the server answers with an error on the last try, or `to`
+/// can't be written.
+pub fn hashed(url: &str, hash: Hash, to: Option<&Path>) -> Result<String, FetchError> {
     tried(url, MAX_TIME, |max_time| {
+        let mut file = match to {
+            Some(path) => Some(File::create(path).map_err(Cause::Save)?),
+            None => None,
+        };
         let mut child = failing_curl(max_time)
             .arg("--")
             .arg(url)
@@ -398,19 +457,57 @@ pub fn sha256(url: &str) -> Result<String, FetchError> {
             .stderr(Stdio::piped())
             .spawn()
             .map_err(Cause::Spawn)?;
-        let mut hasher = Sha256::new();
+        let mut hasher = Hasher::new(hash);
         let mut stdout = child.stdout.take().expect("curl's stdout is piped");
         let mut buffer = vec![0; 1 << 16];
+        let mut unsaved = None;
         let failed = loop {
             match stdout.read(&mut buffer) {
                 Ok(0) => break None,
-                Ok(read) => hasher.update(&buffer[..read]),
+                Ok(read) => {
+                    hasher.update(&buffer[..read]);
+                    if let Some(Err(e)) = file.as_mut().map(|file| file.write_all(&buffer[..read])) {
+                        unsaved = Some(e);
+                        break Some(io::Error::other("the download couldn't be saved"));
+                    }
+                }
                 Err(e) => break Some(e),
             }
         };
         drop(stdout);
-        succeeded(reaped(child, failed)?)?;
-        Ok(hex(&hasher.finalize()))
+        let reaped = reaped(child, failed);
+        if let Some(e) = unsaved {
+            return Err(Cause::Save(e));
+        }
+        succeeded(reaped?)?;
+        Ok(hasher.finish())
+    })
+}
+
+/// The `Last-Modified` time `url` answers a `HEAD` with, after its redirects, as the server writes
+/// it.
+///
+/// # Errors
+///
+/// [`FetchError`] when curl can't run or the server answers with an error on the last try; a
+/// server that names no time is [`Cause::NoModified`].
+pub fn modified(url: &str) -> Result<String, FetchError> {
+    tried(url, STATUS_MAX_TIME, |max_time| {
+        let output = failing_curl(max_time)
+            .arg("--head")
+            .arg("--")
+            .arg(url)
+            .output()
+            .map_err(Cause::Spawn)?;
+        let headers = String::from_utf8_lossy(&succeeded(output)?).into_owned();
+        // The last response's, after the redirects' own headers.
+        headers
+            .lines()
+            .filter_map(|line| line.split_once(':'))
+            .filter(|(name, _)| name.trim().eq_ignore_ascii_case("last-modified"))
+            .map(|(_, value)| value.trim().to_owned())
+            .next_back()
+            .ok_or(Cause::NoModified)
     })
 }
 
@@ -471,7 +568,7 @@ pub fn status(url: &str) -> Result<Answer, FetchError> {
 ///
 /// [`FetchError`] when curl can't run, GitHub answers with an error, or the answer isn't JSON.
 pub fn github(path: &str) -> Result<serde_json::Value, FetchError> {
-    // The bump asks for one repository's releases once for each architecture of a pin.
+    // The check asks for one repository's releases once for each architecture of an app.
     static ANSWERS: Mutex<BTreeMap<String, serde_json::Value>> = Mutex::new(BTreeMap::new());
     if let Some(known) = ANSWERS.lock().expect("GitHub answers mutex poisoned").get(path) {
         return Ok(known.clone());

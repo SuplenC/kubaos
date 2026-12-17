@@ -25,18 +25,25 @@ Nothing stays."""
     )
 }
 
-/// A `download` action of two architectures, each at `url` followed by its architecture.
+/// A `download` action of two architectures, `tool-amd64` and `tool-arm64` of the release at the
+/// address `url`, and `file` for each architecture's name.
 fn download(url: &str) -> String {
-    let sha256 = "0".repeat(64);
+    download_of(url, "tool")
+}
+
+fn download_of(url: &str, file: &str) -> String {
     app_toml(&format!(
-        r#"[[action]]
+        r#"[release]
+url = "{url}"
+digest = "none"
+
+[[action]]
 name = "Download the tool"
 kind = "download"
 to = "/usr/local/bin/tool"
-version = "1.0"
 unpack = "file"
-amd64 = {{ url = "{url}amd64", sha256 = "{sha256}" }}
-arm64 = {{ url = "{url}arm64", sha256 = "{sha256}" }}
+amd64 = {{ file = "{file}-amd64" }}
+arm64 = {{ file = "{file}-arm64" }}
 "#
     ))
 }
@@ -94,25 +101,36 @@ fn rows(root: &Path, base: &str) -> Vec<check::Row> {
 
 /// An HTTPS URL on loopback whose TLS handshake fails, an outage, at once.
 fn tls_down(stub: &Stub) -> String {
-    stub.url("/tool-").replacen("http://", "https://", 1)
+    stub.url("/").replacen("http://", "https://", 1)
 }
 
 #[test]
 fn an_outage_on_a_download_the_branch_changed_is_an_error() {
     let stub = Stub::always(Reply::Body(Vec::new()));
-    let (root, base) = checkout(
-        &download("https://example.com/old/tool-"),
-        &download(&tls_down(&stub)),
-        "",
-    );
+    let (root, base) = checkout(&download("https://example.com/old/"), &download(&tls_down(&stub)), "");
 
     let rows = rows(root.path(), &base);
 
-    let sha256: Vec<_> = rows.iter().filter(|row| row.check == "sha256").collect();
-    assert_eq!(sha256.len(), 2);
-    for row in sha256 {
+    let release: Vec<_> = rows.iter().filter(|row| row.check == "release").collect();
+    assert_eq!(release.len(), 2);
+    for row in release {
         assert_eq!(row.outcome, Outcome::Error, "{}", row.detail);
-        assert!(row.detail.contains("this branch changes the pin"), "{}", row.detail);
+        assert!(row.detail.contains("this branch changes it"), "{}", row.detail);
+    }
+}
+
+#[test]
+fn an_outage_on_a_release_whose_file_the_branch_renamed_is_an_error() {
+    let stub = Stub::always(Reply::Body(Vec::new()));
+    let url = tls_down(&stub);
+    let (root, base) = checkout(&download(&url), &download_of(&url, "renamed"), "");
+
+    let rows = rows(root.path(), &base);
+
+    let release: Vec<_> = rows.iter().filter(|row| row.check == "release").collect();
+    assert_eq!(release.len(), 2);
+    for row in release {
+        assert_eq!(row.outcome, Outcome::Error, "{}", row.detail);
     }
 }
 
@@ -124,8 +142,8 @@ fn an_outage_on_a_download_the_branch_kept_is_a_warning() {
 
     let rows = rows(root.path(), &base);
 
-    assert!(rows.iter().any(|row| row.check == "sha256"));
-    for row in rows.iter().filter(|row| row.check == "sha256") {
+    assert!(rows.iter().any(|row| row.check == "release"));
+    for row in rows.iter().filter(|row| row.check == "release") {
         assert_eq!(row.outcome, Outcome::Warning, "{}", row.detail);
     }
 }
@@ -162,14 +180,34 @@ fn a_kept_package_from_a_kept_repository_that_is_down_only_warns() {
 
 #[test]
 fn an_app_new_on_the_branch_or_a_base_that_cant_be_read_counts_as_changed() {
-    let app = download("https://example.com/a/tool-");
+    let app = download("https://example.com/a/");
     let (root, base) = checkout(&app, &app, "");
     let kept = Changed::read(root.path(), &base, &Manifest::default());
     let unreadable = Changed::read(root.path(), "no-such-commit", &Manifest::default());
     let catalog = Catalog::load(&root.path().join(CATALOG)).unwrap();
-    let kind = &catalog.get("tool").unwrap().actions[0].kind;
+    let tool = catalog.get("tool").unwrap();
+    let kind = &tool.actions[0].kind;
+    let release = tool.release.as_ref();
 
     assert!(!kept.action("tool", kind));
     assert!(kept.action("another", kind));
     assert!(unreadable.action("tool", kind));
+    assert!(!kept.release("tool", release));
+    assert!(kept.release("another", release));
+    assert!(unreadable.release("tool", release));
+}
+
+#[test]
+fn a_release_found_elsewhere_counts_as_changed() {
+    let (root, base) = checkout(
+        &download("https://example.com/a/"),
+        &download("https://example.com/b/"),
+        "",
+    );
+    let changed = Changed::read(root.path(), &base, &Manifest::default());
+    let catalog = Catalog::load(&root.path().join(CATALOG)).unwrap();
+    let tool = catalog.get("tool").unwrap();
+
+    assert!(changed.release("tool", tool.release.as_ref()));
+    assert!(!changed.action("tool", &tool.actions[0].kind));
 }

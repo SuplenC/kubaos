@@ -5,6 +5,7 @@ use std::process::Stdio;
 
 use super::super::EngineError;
 use super::World;
+use super::ai::SERVED;
 use super::ai::run;
 use super::ai::shipped;
 use super::ai::world;
@@ -33,16 +34,16 @@ fn picks(id: &str) -> Picks {
     picks
 }
 
-/// Each download of the app served at its pin, as the fake machine downloads it.
+/// The app's newest release, each of its downloads as the fake machine downloads it.
 fn serve_the_downloads(world: &World, id: &str) {
-    let catalog = Catalog::load(&world.catalog).unwrap();
-    for action in &catalog.get(id).unwrap().actions {
-        if let Some(pin) = action.download("amd64") {
-            world.host.state.borrow_mut().downloads.insert(
-                pin.url.clone(),
-                (pin.sha256.clone(), format!("{id} release").into_bytes()),
-            );
-        }
+    if Catalog::load(&world.catalog)
+        .unwrap()
+        .get(id)
+        .unwrap()
+        .release
+        .is_some()
+    {
+        world.serve_release(id, SERVED, |_| format!("{id} release").into_bytes());
     }
 }
 
@@ -214,18 +215,11 @@ fn blender_tarball(world: &World) -> Vec<u8> {
     fs::read(archive).unwrap()
 }
 
-/// The shipped Blender's world, its release served at the URL and sha256 its folder pins.
+/// The shipped Blender's world, its newest release 5.3.0.
 fn blender_world() -> World {
     let world = world(BLENDER);
-    let catalog = Catalog::load(&world.catalog).unwrap();
-    let pin = catalog.get(BLENDER).unwrap().actions[0].download("amd64").unwrap();
     let tarball = blender_tarball(&world);
-    world
-        .host
-        .state
-        .borrow_mut()
-        .downloads
-        .insert(pin.url.clone(), (pin.sha256.clone(), tarball));
+    world.serve_release(BLENDER, "5.3.0", |_| tarball.clone());
     world
 }
 

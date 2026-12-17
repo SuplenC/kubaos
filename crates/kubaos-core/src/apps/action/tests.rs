@@ -7,6 +7,9 @@ use super::Side;
 use super::Stage;
 use super::Words;
 use super::version_matches;
+use crate::apps::release::Asset;
+use crate::apps::release::Digest;
+use crate::apps::release::Newest;
 
 fn action(text: &str) -> Result<Action, ActionError> {
     let table: toml::Table = toml::from_str(text).unwrap();
@@ -21,6 +24,7 @@ fn a_journaled_run_of_a_program_under_the_home_reads_back() {
         home: "/home/kuba".into(),
         arch: "amd64".to_owned(),
         version: None,
+        release: None,
     };
     let run = action(
         "name = \"Start\"\nkind = \"run\"\ndo = [\"@HOME@/.local/bin/t3\", \"service\", \"install\"]\ncheck = [\"true\"]\nundo = [\"true\"]\n",
@@ -35,54 +39,118 @@ fn a_journaled_run_of_a_program_under_the_home_reads_back() {
     assert_eq!(read, run);
 }
 
-#[test]
-fn a_self_updating_download_goes_to_a_folder_named_for_its_version_or_one_its_updater_rewrites() {
-    let download = |to: &str| {
-        action(&format!(
-            "name = \"Get\"\nkind = \"download\"\nto = \"{to}\"\nversion = \"1.0\"\nunpack = \"tar-gz\"\nself_updates = true\n\
-             amd64 = {{ url = \"https://example.com/t\", sha256 = \"{sha}\" }}\n",
-            sha = "a".repeat(64)
-        ))
-    };
+/// A release of `version` with `t.tar.gz`, as a run finds it.
+fn release(version: &str) -> Newest {
+    Newest {
+        version: version.to_owned(),
+        assets: [(
+            "t.tar.gz".to_owned(),
+            Asset {
+                url: format!("https://example.com/{version}/t.tar.gz"),
+                digest: Some(Digest::Sha256("a".repeat(64))),
+            },
+        )]
+        .into(),
+    }
+}
 
-    assert!(download("~/.vendor/versions/@VERSION@").is_ok());
-    assert!(download("~/.local/share/vendor/bin").is_ok());
+fn words_with(user: &str, release: Option<Newest>) -> Words {
+    Words {
+        user: user.to_owned(),
+        home: format!("/home/{user}").into(),
+        arch: "amd64".to_owned(),
+        version: None,
+        release: None,
+    }
+    .with_release(release)
+}
+
+fn download(to: &str, rest: &str) -> Result<Action, ActionError> {
+    action(&format!(
+        "name = \"Get\"\nkind = \"download\"\nto = \"{to}\"\nunpack = \"tar-gz\"\n{rest}amd64 = {{ file = \"t.tar.gz\" }}\n"
+    ))
 }
 
 #[test]
-fn a_download_its_updater_rewrites_in_place_names_no_version_but_through_version() {
-    let download = |to: &str, self_updates: bool| {
-        action(&format!(
-            "name = \"Get\"\nkind = \"download\"\nto = \"{to}\"\nversion = \"1.0\"\nunpack = \"tar-gz\"\n\
-             self_updates = {self_updates}\namd64 = {{ url = \"https://example.com/t\", sha256 = \"{sha}\" }}\n",
-            sha = "a".repeat(64)
-        ))
-    };
+fn a_self_updating_download_goes_to_a_folder_named_for_its_version_or_one_its_updater_rewrites() {
+    assert!(download("~/.vendor/versions/@VERSION@", "self_updates = true\n").is_ok());
+    assert!(download("~/.local/share/vendor/bin", "self_updates = true\n").is_ok());
+}
 
-    assert!(download("~/.vendor/tool-@VERSION@", true).is_ok());
-    assert!(download("~/.vendor/tool-1.0", false).is_ok());
+#[test]
+fn a_download_takes_its_version_url_and_digest_from_the_release_as_it_runs() {
+    let resolved = download("/opt/tool/@VERSION@", "")
+        .unwrap()
+        .resolve(&words_with("kuba", Some(release("2.1"))), Path::new("/nowhere"))
+        .unwrap();
+
+    let Kind::Download { to, version, .. } = &resolved.kind else {
+        panic!("not a download");
+    };
+    let got = resolved.download("amd64").unwrap();
+    assert_eq!((to.as_str(), version.as_str()), ("/opt/tool/2.1", "2.1"));
+    assert_eq!(got.url, "https://example.com/2.1/t.tar.gz");
+    assert_eq!(got.sha256.as_deref(), Some("a".repeat(64).as_str()));
+    assert_eq!(
+        got.file.as_deref(),
+        Some("t.tar.gz"),
+        "the journal keeps the file it names"
+    );
+}
+
+#[test]
+fn a_download_resolved_with_no_release_or_one_without_its_file_is_refused() {
+    let get = download("/opt/tool/@VERSION@", "").unwrap();
+    let mut other = release("2.1");
+    other.assets.clear();
+
     assert!(matches!(
-        download("~/.vendor/tool-1.0", true),
-        Err(ActionError::SelfUpdatesNamesVersion { .. })
+        get.resolve(&words_with("kuba", None), Path::new("/nowhere")),
+        Err(ActionError::NoRelease)
+    ));
+    assert!(matches!(
+        get.resolve(&words_with("kuba", Some(other)), Path::new("/nowhere")),
+        Err(ActionError::NotInRelease { .. })
     ));
 }
 
 #[test]
-fn a_user_naming_the_version_leaves_a_download_rewritten_in_place() {
-    let words = Words {
-        user: "dev1.0".to_owned(),
-        home: "/home/dev1.0".into(),
-        arch: "amd64".to_owned(),
-        version: None,
-    };
-    let resolve = |to: &str| {
-        action(&format!(
-            "name = \"Get\"\nkind = \"download\"\nto = \"{to}\"\nversion = \"1.0\"\nunpack = \"tar-gz\"\n\
-             self_updates = true\namd64 = {{ url = \"https://example.com/t\", sha256 = \"{sha}\" }}\n",
-            sha = "a".repeat(64)
-        ))
+fn a_journals_resolved_download_reads_back_and_resolves_to_itself() {
+    let resolved = download("/opt/tool/@VERSION@", "")
         .unwrap()
-        .resolve(&words, Path::new("/nowhere"))
+        .resolve(&words_with("kuba", Some(release("2.1"))), Path::new("/nowhere"))
+        .unwrap();
+    let read: Action = toml::from_str(&toml::to_string(&resolved).unwrap()).unwrap();
+
+    assert_eq!(read, resolved);
+    assert_eq!(
+        read.resolve(&words_with("kuba", Some(release("3.0"))), Path::new("/nowhere"))
+            .unwrap(),
+        resolved,
+        "a journal's action stays the release it installed"
+    );
+}
+
+#[test]
+fn a_folder_pinning_what_the_release_gives_is_refused() {
+    let sha = "a".repeat(64);
+    let pinned = action(&format!(
+        "name = \"Get\"\nkind = \"download\"\nto = \"/opt/t\"\nunpack = \"tar-gz\"\n\
+         amd64 = {{ file = \"t.tar.gz\", url = \"https://example.com/t\", sha256 = \"{sha}\" }}\n"
+    ));
+    let versioned = download("/opt/t", "version = \"1.0\"\n");
+
+    assert!(matches!(pinned, Err(ActionError::PinnedInFolder)), "{pinned:?}");
+    assert!(versioned.is_err(), "{versioned:?}");
+}
+
+#[test]
+fn a_user_naming_the_version_leaves_a_download_rewritten_in_place() {
+    let words = words_with("dev1.0", Some(release("1.0")));
+    let resolve = |to: &str| {
+        download(to, "self_updates = true\n")
+            .unwrap()
+            .resolve(&words, Path::new("/nowhere"))
     };
     let in_place = |action: &Action| matches!(action.kind, Kind::Download { in_place: true, .. });
 
@@ -97,11 +165,7 @@ fn a_user_naming_the_version_leaves_a_download_rewritten_in_place() {
 
 #[test]
 fn a_folder_setting_what_only_a_journal_records_is_refused() {
-    let result = action(&format!(
-        "name = \"Get\"\nkind = \"download\"\nto = \"~/.vendor/tool-@VERSION@\"\nversion = \"1.0\"\n\
-         unpack = \"tar-gz\"\nin_place = true\namd64 = {{ url = \"https://example.com/t\", sha256 = \"{sha}\" }}\n",
-        sha = "a".repeat(64)
-    ));
+    let result = download("~/.vendor/tool-@VERSION@", "in_place = true\n");
 
     assert!(
         matches!(result, Err(ActionError::JournalOnly { key: "in_place" })),
@@ -119,6 +183,7 @@ fn an_apt_actions_packages_of_one_architecture_join_its_own_on_that_architecture
             home: "/home/kuba".into(),
             arch: arch.to_owned(),
             version: None,
+            release: None,
         };
         let resolved = action(text).unwrap().resolve(&words, Path::new("/nowhere")).unwrap();
         let Kind::Apt {
@@ -219,6 +284,7 @@ fn resolving_fills_in_the_words_and_reads_a_template() {
         home: Path::new("/home/kuba").to_path_buf(),
         arch: "amd64".to_owned(),
         version: None,
+        release: None,
     };
     let file = action(
         "name = \"X\"\nkind = \"file\"\nto = \"/etc/systemd/system/x.service\"\nfrom = \"unit.in\"\ntemplate = true\n",
@@ -304,6 +370,7 @@ fn resolving_a_run_records_the_scripts_it_names() {
         home: Path::new("/home/kuba").to_path_buf(),
         arch: "amd64".to_owned(),
         version: None,
+        release: None,
     };
     let run =
         action("name = \"X\"\nkind = \"run\"\ndo = [\"./pair\"]\ncheck = [\"true\"]\nundo = [\"true\"]\n").unwrap();
@@ -542,6 +609,7 @@ fn resolving_a_dkms_module_reads_its_conf_with_its_own_version() {
         home: "/home/kuba".into(),
         arch: "amd64".to_owned(),
         version: Some("9".to_owned()),
+        release: None,
     };
     let text = format!(
         "name = \"X\"\nkind = \"dkms\"\nmodule = \"m\"\nversion = \"1.2\"\nurl = \"https://example.com/m.tar.gz\"\n\
@@ -566,6 +634,7 @@ fn a_template_that_is_not_text_is_refused() {
         home: Path::new("/home/kuba").to_path_buf(),
         arch: "amd64".to_owned(),
         version: None,
+        release: None,
     };
     let file =
         action("name = \"X\"\nkind = \"file\"\nto = \"~/.local/share/x.png\"\nfrom = \"icon.in\"\ntemplate = true\n")

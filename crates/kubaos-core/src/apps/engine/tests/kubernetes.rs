@@ -5,6 +5,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use super::World;
+use super::ai::SERVED;
 use super::ai::run;
 use super::ai::shipped;
 use crate::apps::Catalog;
@@ -86,27 +87,22 @@ fn docker_as_packaged(world: &World) {
     }
 }
 
-/// Each download and `.deb` of the app served at its pin, as the fake machine downloads it: a
+/// The app's newest release, each `.deb` and download of it as the fake machine downloads it: a
 /// tarball as its release lays it out, the program in a folder of the platform's name.
 fn serve(world: &World, id: &str) {
     let catalog = Catalog::load(&world.catalog).unwrap();
     for action in &catalog.get(id).unwrap().actions {
-        let Some(pin) = action.download("amd64") else {
+        let Some(file) = action.download("amd64").and_then(|d| d.file.as_ref()) else {
             continue;
         };
         let bytes = match &action.kind {
-            Kind::Deb { package, version, .. } => format!("deb {package} {version}").into_bytes(),
+            Kind::Deb { package, .. } => format!("deb {package} {SERVED}").into_bytes(),
             Kind::Download {
                 unpack: Unpack::TarGz, ..
             } => tarball(world, &format!("linux-amd64/{id}")),
             _ => format!("{id} release").into_bytes(),
         };
-        world
-            .host
-            .state
-            .borrow_mut()
-            .downloads
-            .insert(pin.url.clone(), (pin.sha256.clone(), bytes));
+        world.serve(id, SERVED, file, bytes);
     }
 }
 
@@ -154,15 +150,7 @@ fn every_kubernetes_tool_installs_on_the_fake_machine_and_its_removal_leaves_it_
         expected.push(app.name.as_str());
         assert_eq!(names, expected, "{id}");
         // The version a download's folder and the link to it are filled in with.
-        let pinned = app
-            .actions
-            .iter()
-            .find_map(|action| match &action.kind {
-                Kind::Download { version, .. } => Some(version.as_str()),
-                _ => None,
-            })
-            .unwrap_or_default();
-        let filled = |path: &str| path.replace("@VERSION@", pinned);
+        let filled = |path: &str| path.replace("@VERSION@", SERVED);
         {
             let state = world.host.state.borrow();
             for action in &app.actions {
@@ -171,7 +159,7 @@ fn every_kubernetes_tool_installs_on_the_fake_machine_and_its_removal_leaves_it_
                         assert!(packages.iter().all(|p| state.dpkg.contains_key(p)), "{id}");
                         assert_eq!(repo, &None, "{id}: from Ubuntu's archive");
                     }
-                    Kind::Deb { package, version, .. } => assert_eq!(&state.dpkg[package], version, "{id}"),
+                    Kind::Deb { package, .. } => assert_eq!(state.dpkg[package], SERVED, "{id}"),
                     Kind::Nix { packages, .. } => assert!(packages.iter().all(|p| state.nix.contains(p)), "{id}"),
                     Kind::Download { to, .. } => assert!(world.system_path(&filled(to)).exists(), "{id}: {to}"),
                     Kind::Symlink { to, target } => {

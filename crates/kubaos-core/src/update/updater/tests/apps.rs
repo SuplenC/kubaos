@@ -21,6 +21,7 @@ use crate::apps::host::fake::FakeHost;
 use crate::apps::journal::Adoption;
 use crate::apps::journal::Journal;
 use crate::apps::journal::State;
+use crate::apps::release::Release;
 use crate::sandbox;
 use crate::update::UpdateError;
 use crate::update::event::AppChanges;
@@ -47,17 +48,21 @@ repo = "vendor"
 packages = ["agent"]
 "#;
 
-/// A pinned `.deb`, and a file of its own as root.
+/// A vendor's `.deb` of its newest release, and a file of its own as root.
 const DESK: &str = r#"
 name = "Desk"
 summary = "A desktop app"
+
+[release]
+github = "vendor/desk"
+tag = "v*"
+digest = "github"
 
 [[action]]
 name = "Install Desk"
 kind = "deb"
 package = "desk"
-version = "1.0"
-amd64 = { url = "https://example.com/desk-amd64.deb", sha256 = "418c7825f73107b7b5ba3babae5e3b485801dc22d9dc0d518af632f7906cbdd1" }
+amd64 = { file = "desk-amd64.deb" }
 
 [[action]]
 name = "Start it at login"
@@ -72,13 +77,17 @@ const LAB: &str = r#"
 name = "Lab"
 summary = "An app for agents"
 
+[release]
+github = "vendor/lab"
+tag = "v*"
+digest = "github"
+
 [[action]]
 name = "Install Lab"
 kind = "deb"
 package = "lab"
-version = "2.0"
 self_updates = true
-amd64 = { url = "https://example.com/lab-amd64.deb", sha256 = "1111111111111111111111111111111111111111111111111111111111111111" }
+amd64 = { file = "lab-amd64.deb" }
 
 [setup.desktop]
 name = "Lab"
@@ -173,7 +182,13 @@ fn put(path: &Path, text: &str) {
     fs::write(path, text).unwrap();
 }
 
-/// A machine with the apt packages `installed`, the downloads of desk and lab, and no picks.
+/// A GitHub repository's releases, tagged `v<version>`, as `[release]` names them.
+fn github(repo: &str) -> Release {
+    toml::from_str(&format!("github = \"{repo}\"\ntag = \"v*\"\ndigest = \"github\"\n")).unwrap()
+}
+
+/// A machine with the apt packages `installed`, the newest releases of desk (1.0) and lab (2.0),
+/// and no picks.
 fn fake(w: &World, installed: &[&str]) -> Fake {
     let host = FakeHost::new(&w.tmp.path().join("machine"));
     {
@@ -181,17 +196,13 @@ fn fake(w: &World, installed: &[&str]) -> Fake {
         for p in installed {
             state.dpkg.insert((*p).to_owned(), "1.0".to_owned());
         }
-        state.downloads.insert(
-            "https://example.com/desk-amd64.deb".to_owned(),
-            (
-                "418c7825f73107b7b5ba3babae5e3b485801dc22d9dc0d518af632f7906cbdd1".to_owned(),
-                b"deb desk 1.0".to_vec(),
-            ),
+        state.serve(
+            &github("vendor/desk"),
+            "1.0",
+            "desk-amd64.deb",
+            b"deb desk 1.0".to_vec(),
         );
-        state.downloads.insert(
-            "https://example.com/lab-amd64.deb".to_owned(),
-            ("1".repeat(64), b"deb lab 2.0".to_vec()),
-        );
+        state.serve(&github("vendor/lab"), "2.0", "lab-amd64.deb", b"deb lab 2.0".to_vec());
     }
     let mut m = Fake::new();
     m.apps = Some(FakeApps {
@@ -949,12 +960,23 @@ fn with_app(w: &World, id: &str) -> PathBuf {
     to
 }
 
-/// T3 Code's service as KubaOS set it up, after `t3 update` moved the runtime from the pinned
-/// 0.1.9 on to 0.2.0 and removed 0.1.9; lingering on, which the older mark says was off.
+/// T3 Code's service as KubaOS set it up, after `t3 update` moved the runtime from 0.1.9, the
+/// newest release T3 still publishes, on to 0.2.0 and removed 0.1.9; lingering on, which the
+/// older mark says was off.
 /// Its `t3` answers that nothing paired and uninstalls itself, and the sandbox's `systemctl` says
 /// the service is enabled while its unit is there.
 fn t3_service_after_t3_update(w: &World) -> Fake {
     let m = fake(w, &["t3code"]);
+    let t3 = github("pingdotgg/t3code");
+    for (file, bytes) in [
+        ("T3-Code-@VERSION@-amd64.deb", "deb t3code 0.1.9"),
+        ("t3-@VERSION@-linux-x64.tar.gz", "a runtime"),
+    ] {
+        host(&m)
+            .state
+            .borrow_mut()
+            .serve(&t3, "0.1.9", file, bytes.as_bytes().to_vec());
+    }
     let home = host(&m).home().to_path_buf();
     let runtime = home.join(".t3/runtime/versions/0.2.0");
     script(
@@ -989,7 +1011,7 @@ esac"#,
 }
 
 #[test]
-fn a_picked_t3_service_whose_pinned_runtime_t3_removed_is_taken_in_as_the_service_and_removed() {
+fn a_picked_t3_service_whose_installed_runtime_t3_removed_is_taken_in_as_the_service_and_removed() {
     // Regression: the service was taken in as the desktop app, and the linger mark lost.
     let w = world();
     with_app(&w, "t3-code");
@@ -1761,23 +1783,16 @@ fn a_slack_installed_by_hand_is_set_up_from_kubaos_repository_and_its_global_key
 }
 
 #[test]
-fn zen_is_its_pinned_appimage_with_an_entry_that_runs_it_and_its_profile_stays() {
+fn zen_is_its_newest_appimage_with_an_entry_that_runs_it_and_its_profile_stays() {
     let w = world();
-    let folder = with_app(&w, "zen-browser");
-    let app: toml::Table = toml::from_str(&fs::read_to_string(folder.join("app.toml")).unwrap()).unwrap();
-    let download = app["action"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|a| a["kind"].as_str() == Some("download"))
-        .unwrap();
-    let pin = |key: &str| download["amd64"][key].as_str().unwrap().to_owned();
+    with_app(&w, "zen-browser");
     let mut m = fake(&w, &[]);
-    host(&m)
-        .state
-        .borrow_mut()
-        .downloads
-        .insert(pin("url"), (pin("sha256"), b"an AppImage".to_vec()));
+    host(&m).state.borrow_mut().serve(
+        &toml::from_str("github = \"zen-browser/desktop\"\ntag = \"*\"\ndigest = \"github\"\n").unwrap(),
+        "1.26b",
+        "zen-x86_64.AppImage",
+        b"an AppImage".to_vec(),
+    );
     let home = host(&m).home().to_path_buf();
     let appimage = home.join(".local/opt/zen-browser/zen.AppImage");
     let entry = home.join(".local/share/applications/zen.desktop");

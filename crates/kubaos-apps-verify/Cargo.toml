@@ -1,6 +1,6 @@
 [package]
 name = "kubaos-apps-verify"
-description = "Checks the Apps catalog's pins against their upstreams: keys, repositories, downloads, versions and web apps"
+description = "Checks the Apps catalog against its upstreams: keys, repositories, newest releases and their digests, versions and web apps"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

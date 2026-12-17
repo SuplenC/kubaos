@@ -4,6 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use super::World;
+use super::ai::SERVED;
 use super::ai::run;
 use super::ai::shipped;
 use super::ai::world;
@@ -32,20 +33,17 @@ const APPS: [&str; 14] = [
 
 const LOGSEQ: &str = "logseq";
 
-/// The shipped app `id`'s world, each of its downloads served at the URL and sha256 its folder
-/// pins for amd64, with `body` as what it downloads.
+/// The shipped app `id`'s world, its newest release's downloads `body` for amd64.
 fn served(id: &str, body: &[u8]) -> World {
     let world = world(id);
-    let catalog = Catalog::load(&world.catalog).unwrap();
-    for action in catalog.get(id).unwrap().all_actions() {
-        if let Kind::Download { amd64: Some(pin), .. } = &action.kind {
-            world
-                .host
-                .state
-                .borrow_mut()
-                .downloads
-                .insert(pin.url.clone(), (pin.sha256.clone(), body.to_vec()));
-        }
+    if Catalog::load(&world.catalog)
+        .unwrap()
+        .get(id)
+        .unwrap()
+        .release
+        .is_some()
+    {
+        world.serve_release(id, SERVED, |_| body.to_vec());
     }
     world
 }
@@ -186,7 +184,7 @@ fn logseqs_menu_entry_runs_the_appimage_it_downloaded() {
 }
 
 #[test]
-fn a_release_bumping_logseqs_pin_never_downloads_over_the_logseq_that_updated_itself() {
+fn a_newer_logseq_release_never_downloads_over_the_logseq_that_updated_itself() {
     let world = served(LOGSEQ, b"#!/bin/sh\n# Logseq 2.0.2\n");
     let mut picks = Picks::default();
     picks.add(LOGSEQ);
@@ -194,30 +192,8 @@ fn a_release_bumping_logseqs_pin_never_downloads_over_the_logseq_that_updated_it
     let appimage = world.host_home().join(".local/opt/logseq/Logseq.AppImage");
     // electron-updater writes the new release over the AppImage it runs from.
     fs::write(&appimage, "#!/bin/sh\n# Logseq 2.1.0, from its own updater\n").unwrap();
-    let text = fs::read_to_string(world.catalog.join(LOGSEQ).join("app.toml")).unwrap();
-    let catalog = Catalog::load(&world.catalog).unwrap();
-    let pin = catalog
-        .get(LOGSEQ)
-        .unwrap()
-        .all_actions()
-        .find_map(|a| match &a.kind {
-            Kind::Download { amd64, .. } => amd64.clone(),
-            _ => None,
-        })
-        .unwrap();
-    let bumped_url = "https://github.com/logseq/logseq/releases/download/2.0.3/Logseq-linux-x86_64-2.0.3.AppImage";
-    let bumped_sha = "c".repeat(64);
-    world.write_app(
-        LOGSEQ,
-        &text
-            .replace("version = \"2.0.2\"", "version = \"2.0.3\"")
-            .replace(&pin.url, bumped_url)
-            .replace(&pin.sha256, &bumped_sha),
-    );
-    world.host.state.borrow_mut().downloads.insert(
-        bumped_url.to_owned(),
-        (bumped_sha, b"#!/bin/sh\n# Logseq 2.0.3\n".to_vec()),
-    );
+    // Logseq publishes a release after the one the install took.
+    let newer = world.serve_release(LOGSEQ, "2.0.3", |_| b"#!/bin/sh\n# Logseq 2.0.3\n".to_vec());
 
     run(&world, |e| e.add(LOGSEQ, None, &picks)).unwrap();
 
@@ -225,6 +201,12 @@ fn a_release_bumping_logseqs_pin_never_downloads_over_the_logseq_that_updated_it
         fs::read_to_string(&appimage).unwrap(),
         "#!/bin/sh\n# Logseq 2.1.0, from its own updater\n"
     );
-    let fetched = world.host.state.borrow().log.iter().any(|l| l.ends_with(bumped_url));
-    assert!(!fetched, "the bumped pin is never downloaded");
+    let fetched = world
+        .host
+        .state
+        .borrow()
+        .log
+        .iter()
+        .any(|l| newer.iter().any(|url| l.ends_with(url)));
+    assert!(!fetched, "the newer release is never downloaded over it");
 }

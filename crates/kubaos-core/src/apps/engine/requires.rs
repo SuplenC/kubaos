@@ -152,10 +152,10 @@ impl Engine<'_> {
         })
     }
 
-    /// The version `folder`'s source offers this machine: its first own package's, a pinned
-    /// `.deb`'s or download's version (the installed one, for a `.deb` that updates itself), an
-    /// `apt` package's installed version, else the one apt would install. None for a nixpkgs
-    /// package, or an app with no package.
+    /// The version `folder`'s source offers this machine: its first own package's, the newest
+    /// release of a `.deb` or a download (the installed version, for a `.deb` that updates
+    /// itself), an `apt` package's installed version, else the one apt would install. None for a
+    /// nixpkgs package, or an app with no package.
     fn offered(&mut self, folder: &Folder) -> Result<Option<String>, EngineError> {
         let asked = |e: HostError| EngineError::Step {
             name: format!("Asking which version of {} this machine gets", folder.name),
@@ -165,19 +165,19 @@ impl Engine<'_> {
             let host = self.user.host();
             match &action.kind {
                 Kind::Deb {
-                    package,
-                    version,
-                    self_updates,
-                    ..
+                    package, self_updates, ..
                 } => {
                     let installed = if *self_updates {
                         host.version(package).map_err(asked)?
                     } else {
                         None
                     };
-                    return Ok(Some(installed.unwrap_or_else(|| version.clone())));
+                    if installed.is_some() {
+                        return Ok(installed);
+                    }
+                    return self.released(folder);
                 }
-                Kind::Download { version, .. } => return Ok(Some(version.clone())),
+                Kind::Download { .. } => return self.released(folder),
                 Kind::Apt { packages, .. } => {
                     let Some(first) = packages.first() else {
                         continue;
@@ -192,6 +192,15 @@ impl Engine<'_> {
             }
         }
         Ok(None)
+    }
+
+    /// The version of `folder`'s release this run installs.
+    fn released(&mut self, folder: &Folder) -> Result<Option<String>, EngineError> {
+        let release = self
+            .user
+            .release(folder)
+            .map_err(|e| EngineError::Release(Box::new(e)))?;
+        Ok(release.map(|r| r.version))
     }
 
     /// Installs the app `id` in `setup` with every app it requires, those first, in the plan's
@@ -536,7 +545,10 @@ impl Engine<'_> {
         let steps = folder.steps(setup).map_err(EngineError::Folder)?;
         let of = steps.len();
         let root = self.journal(Side::Root, id)?;
-        let words = self.user.words().with_version(folder.version());
+        // The configure stage reads no download, so it never asks a vendor: an app is held to
+        // the release it has.
+        let release = self.user.hold_recorded(&folder);
+        let words = self.user.words().with_release(release);
         // An entry that stays recorded after the last step until the removal changes nothing the
         // configure stage reads.
         let names: Vec<&str> = steps.iter().map(|a| a.name.as_str()).collect();

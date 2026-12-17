@@ -1,5 +1,5 @@
 //! The real machine: apt, dpkg, systemctl, loginctl, the group tools and curl, run as whoever
-//! this process is, for the user it acts for.
+//! this process is, for the user it acts for; curl reads release feeds too.
 //!
 //! # Owns
 //!
@@ -38,6 +38,13 @@ use super::UnitState;
 use super::untar_args;
 use crate::apps::action::RUN_PATH;
 use crate::apps::action::Scope;
+use crate::apps::release;
+use crate::apps::release::Digest;
+use crate::apps::release::Newest;
+use crate::apps::release::Release;
+use crate::apps::release::ReleaseError;
+use crate::apps::release::Web;
+use crate::apps::release::WebError;
 use crate::apps::version::compare;
 use crate::apt::Manifest;
 use crate::apt::manifest::MANIFEST;
@@ -250,6 +257,102 @@ impl SystemHost {
     }
 }
 
+/// The web through curl, over https alone, as the machine's side reads a release feed.
+struct CurlWeb<'h> {
+    host: &'h SystemHost,
+}
+
+/// curl's exit codes for a server that is down or out of reach rather than one that answered: a
+/// name that doesn't resolve, a refused or broken connection, a timeout, a failed TLS handshake.
+/// <https://curl.se/docs/manpage.html#EXIT>
+const CURL_DOWN: [i32; 8] = [5, 6, 7, 28, 35, 52, 55, 56];
+
+impl CurlWeb<'_> {
+    /// curl's answer to `url`, with `args` before it: the body, or the headers with `--head`; a
+    /// status of 5xx or 429 is a server that is down.
+    fn ask(&self, url: &str, args: &[&str]) -> Result<Vec<u8>, WebError> {
+        let body =
+            tempfile::NamedTempFile::new().map_err(|e| WebError::answered(url, format!("a temporary file: {e}")))?;
+        let output = self
+            .host
+            .command("curl")
+            .args([
+                "-sSL",
+                "--proto",
+                "=https",
+                "--tlsv1.2",
+                "--retry",
+                "2",
+                "--connect-timeout",
+                "30",
+            ])
+            .args(["--max-time", "300", "--write-out", "%{http_code}", "-o"])
+            .arg(body.path())
+            .args(args)
+            .arg(url)
+            .output()
+            .map_err(|e| WebError::answered(url, format!("starting curl: {e}")))?;
+        let status: u16 = String::from_utf8_lossy(&output.stdout).trim().parse().unwrap_or(0);
+        if !output.status.success() {
+            let said = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+            let down = output.status.code().is_some_and(|code| CURL_DOWN.contains(&code));
+            return Err(WebError {
+                url: url.to_owned(),
+                why: said,
+                down,
+            });
+        }
+        match status {
+            200..=299 => fs::read(body.path()).map_err(|e| WebError::answered(url, format!("reading its answer: {e}"))),
+            429 | 500..=599 => Err(WebError::down(url, format!("HTTP {status}"))),
+            // GitHub answers its rate limit with 403.
+            403 if url.starts_with(GITHUB_API) => Err(WebError::down(url, "HTTP 403, GitHub's rate limit")),
+            _ => Err(WebError::answered(url, format!("HTTP {status}"))),
+        }
+    }
+}
+
+/// GitHub's REST API.
+const GITHUB_API: &str = "https://api.github.com/";
+
+impl Web for CurlWeb<'_> {
+    fn get(&mut self, url: &str) -> Result<Vec<u8>, WebError> {
+        self.ask(url, &[])
+    }
+
+    fn github(&mut self, path: &str) -> Result<serde_json::Value, WebError> {
+        let url = format!("{GITHUB_API}{path}");
+        let body = self.ask(
+            &url,
+            &[
+                "-H",
+                "Accept: application/vnd.github+json",
+                "-H",
+                "X-GitHub-Api-Version: 2022-11-28",
+            ],
+        )?;
+        serde_json::from_slice(&body).map_err(|e| WebError::answered(&url, format!("not JSON: {e}")))
+    }
+
+    fn modified(&mut self, url: &str) -> Result<String, WebError> {
+        let headers = self.ask(url, &["--head"])?;
+        last_modified(&String::from_utf8_lossy(&headers))
+            .ok_or_else(|| WebError::answered(url, "it says no Last-Modified"))
+    }
+}
+
+/// The `Last-Modified` of the last answer in `headers`, curl's `--head` output over every
+/// redirect.
+fn last_modified(headers: &str) -> Option<String> {
+    let last = headers.rsplit("HTTP/").next()?;
+    last.lines().find_map(|line| {
+        let (name, value) = line.split_once(':')?;
+        name.trim()
+            .eq_ignore_ascii_case("last-modified")
+            .then(|| value.trim().to_owned())
+    })
+}
+
 impl Host for SystemHost {
     fn user(&self) -> &str {
         &self.user
@@ -411,23 +514,30 @@ impl Host for SystemHost {
         Ok(important(&String::from_utf8_lossy(&output.stdout), &self.arch))
     }
 
-    fn fetch(&mut self, url: &str, sha256: &str, to: &Path) -> Result<(), HostError> {
+    fn fetch(&mut self, url: &str, digest: Option<&Digest>, to: &Path) -> Result<(), HostError> {
         Self::out(
             self.command("curl")
                 .args(["-fsSL", "--proto", "=https", "--tlsv1.2", "--retry", "2", "-o"])
                 .arg(to)
                 .arg(url),
         )?;
-        let sum = Self::out(self.command("sha256sum").arg(to))?;
-        if sum.split_whitespace().next() == Some(sha256) {
+        let Some(digest) = digest else {
+            return Ok(());
+        };
+        let sum = Self::out(self.command(digest.program()).arg(to))?;
+        if sum.split_whitespace().next() == Some(digest.hex()) {
             Ok(())
         } else {
             let _ = fs::remove_file(to);
-            Err(HostError::Sha256 {
+            Err(HostError::Digest {
                 url: url.to_owned(),
-                sha256: sha256.to_owned(),
+                digest: digest.to_string(),
             })
         }
+    }
+
+    fn newest(&mut self, release: &Release, files: &[&str]) -> Result<Newest, ReleaseError> {
+        release::newest(release, files, &mut CurlWeb { host: self })
     }
 
     fn nix_list(&mut self) -> Result<BTreeSet<String>, HostError> {

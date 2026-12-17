@@ -5,8 +5,9 @@
 //!
 //! - [`Folder`], [`FolderSetup`], [`Ready`], [`Category`], [`Requirement`], [`Source`], and what a
 //!   valid folder is: what the app is (its category, tags, summary and description), the apps it
-//!   requires, where its install takes it from, and an install's list of steps: the install stage's
-//!   actions, the app's then its setup's, then the configure stage's, in the same order.
+//!   requires, where its install takes it from and where its downloads' newest release is found,
+//!   and an install's list of steps: the install stage's actions, the app's then its setup's, then
+//!   the configure stage's, in the same order.
 //!
 //! # Not here
 //!
@@ -22,6 +23,7 @@ use std::path::PathBuf;
 use serde::Deserialize;
 use serde::Serialize;
 
+use super::action::ARCHES;
 use super::action::Action;
 use super::action::ActionError;
 use super::action::Kind;
@@ -32,6 +34,7 @@ use super::action::Unpack;
 use super::action::is_argv;
 use super::action::is_icon_name;
 use super::action::is_theme_icon;
+use super::release::Release;
 use crate::apps::Platform;
 use crate::unfree::Unfree;
 
@@ -133,8 +136,14 @@ pub enum FolderError {
     InvalidRequirement(String),
     #[error("{0:?} is not a version: digits, letters and `.+~-:`, starting with a digit")]
     InvalidVersion(String),
-    #[error("an app's downloads are of one version, which a release moves together: {versions} aren't")]
-    DownloadVersions { versions: String },
+    #[error("its `deb` and `download` actions take their files from the app's `[release]`, which it lacks")]
+    NoRelease,
+    #[error("it has a `[release]`, and no `deb` or `download` action takes a file from it")]
+    StrayRelease,
+    #[error(
+        "{file:?} is not a file its release can have: an address's files name no `@VERSION@`, and only a release that lists its files matches a `*`"
+    )]
+    ReleaseFile { file: String },
     #[error(
         "{name}: a step whose path is in a download's folder comes after the download, which unpacks the folder whole"
     )]
@@ -222,9 +231,10 @@ pub enum Source {
     Archive,
     /// The user's nixpkgs, through the User flake.
     Nixpkgs,
-    /// A vendor's `.deb`, pinned by its sha256.
+    /// A vendor's `.deb`, its newest release's, held to its vendor's digest.
     Deb,
-    /// A vendor's download, an `AppImage` or an archive, pinned by its sha256.
+    /// A vendor's download, an `AppImage` or an archive, its newest release's, held to its
+    /// vendor's digest.
     Download,
     /// A kernel module's source, pinned by its sha256, which DKMS builds for each kernel.
     Dkms,
@@ -321,6 +331,9 @@ pub struct Folder {
     pub requires: Vec<Requirement>,
     /// What a removal leaves on purpose, said as it ends: the user's own data.
     pub keeps: Option<String>,
+    /// Where the newest release of its `deb` and `download` actions' files is found; none for an
+    /// app with neither.
+    pub release: Option<Release>,
     /// What every setup's install does first, in each stage.
     pub actions: Vec<Action>,
     /// Sorted by id; none for an app with one way only.
@@ -357,6 +370,7 @@ struct File {
     #[serde(default)]
     requires: Vec<Requirement>,
     keeps: Option<String>,
+    release: Option<Release>,
     #[serde(default)]
     action: Vec<toml::Table>,
     #[serde(default)]
@@ -435,6 +449,7 @@ impl Folder {
             ready: file.ready,
             requires: file.requires,
             keeps: file.keeps,
+            release: file.release,
             actions: shared,
             setups,
         };
@@ -626,25 +641,27 @@ impl Folder {
         Ok(())
     }
 
-    /// Checks the downloads: every one of the app's, in any setup, of one version, which the other
-    /// actions' `@VERSION@` names; and, in each install, a step whose path is in a download's
-    /// folder after that download, as the download unpacks its folder whole, over whatever a step
-    /// before it put there, and an `apt` step installing `zstd` before a zstd tarball, which tar
-    /// unpacks through it.
+    /// Checks the downloads: every `deb` and `download` of the app's, in any setup, a file of its
+    /// one release, which the other actions' `@VERSION@` names the version of; and, in each
+    /// install, a step whose path is in a download's folder after that download, as the
+    /// download unpacks its folder whole, over whatever a step before it put there, and an
+    /// `apt` step installing `zstd` before a zstd tarball, which tar unpacks through it.
     fn check_downloads(&self) -> Result<(), FolderError> {
-        let mut versions: Vec<&str> = self
+        let files: Vec<&str> = ARCHES.iter().flat_map(|arch| self.files(arch)).collect();
+        let takes = self
             .all_actions()
-            .filter_map(|a| match &a.kind {
-                Kind::Download { version, .. } => Some(version.as_str()),
-                _ => None,
-            })
-            .collect();
-        versions.sort_unstable();
-        versions.dedup();
-        if versions.len() > 1 {
-            return Err(FolderError::DownloadVersions {
-                versions: versions.join(", "),
-            });
+            .any(|a| matches!(a.kind, Kind::Deb { .. } | Kind::Download { .. }));
+        match &self.release {
+            None if takes => return Err(FolderError::NoRelease),
+            Some(_) if !takes => return Err(FolderError::StrayRelease),
+            Some(release) => {
+                if let Some(file) = files.iter().find(|file| !release.takes_file(file)) {
+                    return Err(FolderError::ReleaseFile {
+                        file: (*file).to_owned(),
+                    });
+                }
+            }
+            None => {}
         }
         let setups: Vec<Option<&str>> = if self.setups.is_empty() {
             vec![None]
@@ -727,13 +744,16 @@ impl Folder {
         Ok(())
     }
 
-    /// The version of the app's downloads, which `@VERSION@` names in its other actions; none for
-    /// an app without one.
-    pub fn version(&self) -> Option<&str> {
-        self.all_actions().find_map(|a| match &a.kind {
-            Kind::Download { version, .. } => Some(version.as_str()),
-            _ => None,
-        })
+    /// The files of its release its `deb` and `download` actions name for `arch`, in every setup,
+    /// each once, in the order the actions name them.
+    pub fn files(&self, arch: &str) -> Vec<&str> {
+        let mut files: Vec<&str> = Vec::new();
+        for file in self.all_actions().filter_map(|a| a.download(arch)?.file.as_deref()) {
+            if !files.contains(&file) {
+                files.push(file);
+            }
+        }
+        files
     }
 
     /// Whether a configure step stays in the app's own folder of the user layer, as the user:

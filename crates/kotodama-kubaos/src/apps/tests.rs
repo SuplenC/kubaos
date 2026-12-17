@@ -60,12 +60,16 @@ name = "Odd"
 summary = "Only for another machine"
 tags = ["odd"]
 
+[release]
+github = "odd/odd"
+tag = "v*"
+digest = "github"
+
 [[action]]
 name = "Install Odd"
 kind = "deb"
 package = "odd"
-version = "1.0"
-arm64 = { url = "https://example.com/odd-1.0-arm64.deb", sha256 = "418c7825f73107b7b5ba3babae5e3b485801dc22d9dc0d518af632f7906cbdd1" }
+arm64 = { file = "odd-@VERSION@-arm64.deb" }
 "#;
 
 /// The catalog of the tests: Chrome, Claude Code and Odd.
@@ -787,13 +791,17 @@ name = "Lab"
 summary = "An app for agents"
 tags = ["agents"]
 
+[release]
+github = "lab/lab"
+tag = "v*"
+digest = "github"
+
 [[action]]
 name = "Install Lab"
 kind = "deb"
 package = "lab"
-version = "2.0"
 self_updates = true
-amd64 = { url = "https://example.com/lab-amd64.deb", sha256 = "418c7825f73107b7b5ba3babae5e3b485801dc22d9dc0d518af632f7906cbdd1" }
+amd64 = { file = "lab-amd64.deb" }
 
 [setup.desktop]
 name = "Lab"

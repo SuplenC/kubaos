@@ -30,6 +30,9 @@ use serde::Deserialize;
 use serde::Serialize;
 
 use super::folder::is_app_id;
+use super::release::Digest;
+use super::release::Newest;
+use super::release::is_file_name;
 use crate::apt::manifest::is_package_name;
 use crate::packages::validate_name;
 
@@ -37,7 +40,7 @@ use crate::packages::validate_name;
 /// base's or a package's.
 pub const SYSTEM_PREFIXES: [&str; 3] = ["/etc/", "/opt/", "/usr/local/"];
 
-/// The architectures a pinned download may be for, as `dpkg --print-architecture` names them.
+/// The architectures a download may be for, as `dpkg --print-architecture` names them.
 pub const ARCHES: [&str; 2] = ["amd64", "arm64"];
 
 /// The architectures dpkg may install packages of beside the machine's own, as `dpkg
@@ -52,12 +55,41 @@ pub struct ArchPackages {
     pub packages: Vec<String>,
 }
 
-/// One pinned download: an https URL and the sha256 of what it serves.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// One architecture's file of an app's release. A folder names the `file` alone; the run that
+/// resolves the action fills in where the newest release has it and the digest its vendor
+/// publishes, which the journal records.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Download {
+    /// The file's name in the release, `@VERSION@` the app's version and `*` any run of
+    /// characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    /// Where the release has it, over https.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub url: String,
-    pub sha256: String,
+    /// The vendor's digest of it, one of the two; neither for a vendor that publishes none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha512: Option<String>,
+}
+
+impl Download {
+    /// The digest the download is held to, when its vendor publishes one.
+    pub fn digest(&self) -> Option<Digest> {
+        match (&self.sha256, &self.sha512) {
+            (Some(hex), _) => Some(Digest::Sha256(hex.clone())),
+            (None, Some(hex)) => Some(Digest::Sha512(hex.clone())),
+            (None, None) => None,
+        }
+    }
+
+    /// Whether only a journal writes it so: with its URL or a digest, which a folder leaves to the
+    /// release.
+    fn resolved(&self) -> bool {
+        !self.url.is_empty() || self.sha256.is_some() || self.sha512.is_some()
+    }
 }
 
 /// The browser a `web_app` opens in: its `--app` windows are the app windows.
@@ -100,8 +132,24 @@ pub enum ActionError {
     InvalidPath { value: String },
     #[error("{value:?} is not an https:// URL with a sha256 of 64 lowercase hex digits")]
     InvalidDownload { value: String },
-    #[error("a download needs a download for amd64 or arm64")]
+    #[error(
+        "{value:?} is not a file of a release: a name with no folder, `@VERSION@` the version and `*` any run of characters"
+    )]
+    InvalidFile { value: String },
+    #[error(
+        "{value:?} is not where a release has a file: an https:// URL, with a sha256 or sha512 of lowercase hex digits or no digest"
+    )]
+    InvalidAsset { value: String },
+    #[error("a download names its file in the app's release for amd64 or arm64")]
     NoDownload,
+    #[error(
+        "a download names its file in the app's release, `file`; its version, URL and digest are the release's, which a run reads"
+    )]
+    PinnedInFolder,
+    #[error("the app's newest release has no {file}")]
+    NotInRelease { file: String },
+    #[error("the app has no release to take its downloads from")]
+    NoRelease,
     #[error("a file is `from` a file in the app's folder or `text`, one of them")]
     FileSource,
     #[error("{value:?} is not a file in the app's folder")]
@@ -160,8 +208,6 @@ pub enum ActionError {
     InvalidStage { value: String },
     #[error("it names @VERSION@, and the app has no download whose version it would be")]
     NoVersion,
-    #[error("a download its updater rewrites in place names no version: {value:?} names its own without `@VERSION@`")]
-    SelfUpdatesNamesVersion { value: String },
 }
 
 /// One step of an install: its name and what it does.
@@ -227,9 +273,12 @@ pub enum Kind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         arm64: Option<ArchPackages>,
     },
-    /// A vendor's `.deb`, pinned to its sha256 for each architecture.
+    /// A vendor's `.deb`, the newest release's, held to its vendor's digest, for each
+    /// architecture.
     Deb {
         package: String,
+        /// The version the release has, as dpkg names it: the journal's own, which a run fills in.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
         version: String,
         #[serde(default)]
         self_updates: bool,
@@ -249,15 +298,17 @@ pub enum Kind {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         unfree: bool,
     },
-    /// A pinned download, unpacked to a path.
+    /// A file of the app's newest release, held to its vendor's digest, unpacked to a path.
     Download {
         to: String,
+        /// The version the release has: the journal's own, which a run fills in.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
         version: String,
         unpack: Unpack,
         #[serde(default)]
         strip: u32,
         /// A vendor's updater moves it on: the same path in a newer version's folder stands for
-        /// the pin, which the updater may have removed.
+        /// the version the step installed, which the updater may have removed.
         #[serde(default)]
         self_updates: bool,
         /// A self-updating `to` naming no `@VERSION@`, which the vendor's updater rewrites in
@@ -446,7 +497,8 @@ pub enum Side {
 }
 
 /// The words an action's strings take: `@USER@`, `@HOME@`, `@ARCH@`, and `@VERSION@`, the version
-/// of a download, or of the app's downloads in the app's other actions.
+/// of the app's release, which its downloads are of; and that release's files, which its `deb` and
+/// `download` actions take.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Words {
     pub user: String,
@@ -455,6 +507,8 @@ pub struct Words {
     /// The version of the app's downloads, which every download of an app shares; none for an
     /// app without one.
     pub version: Option<String>,
+    /// The app's release as this run takes it: the newest, or the one its journal records.
+    pub release: Option<Newest>,
 }
 
 impl Words {
@@ -470,10 +524,11 @@ impl Words {
         out
     }
 
-    /// The same, for an app whose downloads are of `version`.
+    /// The same, for an app whose downloads are `release`'s.
     #[must_use]
-    pub fn with_version(mut self, version: Option<&str>) -> Self {
-        self.version = version.map(str::to_owned);
+    pub fn with_release(mut self, release: Option<Newest>) -> Self {
+        self.version = release.as_ref().map(|r| r.version.clone());
+        self.release = release;
         self
     }
 
@@ -522,15 +577,16 @@ impl Action {
                 }
                 Ok(())
             }
-            // A look tells a `to` its updater rewrites in place from one of its version's folder
-            // by `@VERSION@`, so one naming no `@VERSION@` names no version either.
-            Kind::Download {
-                to,
-                version,
-                self_updates: true,
-                ..
-            } if !to.contains("@VERSION@") && to.contains(version.as_str()) => {
-                Err(ActionError::SelfUpdatesNamesVersion { value: to.clone() })
+            Kind::Deb { version, .. } | Kind::Download { version, .. } => {
+                let pinned = !version.is_empty()
+                    || ARCHES
+                        .iter()
+                        .filter_map(|arch| self.download(arch))
+                        .any(|d| d.file.is_none() || d.resolved());
+                if pinned {
+                    return Err(ActionError::PinnedInFolder);
+                }
+                Ok(())
             }
             _ => Ok(()),
         }
@@ -650,7 +706,7 @@ impl Action {
         }
     }
 
-    /// The pinned download for `arch`, of a `.deb` or a download.
+    /// The file for `arch`, of a `.deb` or a download.
     pub fn download(&self, arch: &str) -> Option<&Download> {
         let (Kind::Deb { amd64, arm64, .. } | Kind::Download { amd64, arm64, .. }) = &self.kind else {
             return None;
@@ -688,7 +744,8 @@ impl Action {
         let fill = |text: &str, version: Option<&str>| words.fill(text, version);
         let kind = match &self.kind {
             Kind::Apt { .. } => resolve_apt(&words.arch, &self.kind),
-            Kind::Download { .. } => resolve_download(words, &self.kind),
+            Kind::Deb { .. } => resolve_release(words, &self.kind)?,
+            Kind::Download { .. } => resolve_download(words, &resolve_release(words, &self.kind)?),
             Kind::File { .. } => resolve_file(words, folder, &self.kind)?,
             Kind::Symlink { to, target } => {
                 let target = fill(target, None);
@@ -877,24 +934,82 @@ impl Action {
         if found.is_empty() {
             return Err(ActionError::NoDownload);
         }
-        found.into_iter().try_for_each(check_pin)
+        found.into_iter().try_for_each(check_download)
     }
 }
 
-/// Whether a pinned download is an https URL with a sha256 of 64 lowercase hex digits.
-fn check_pin(download: &Download) -> Result<(), ActionError> {
-    let url = is_https(&download.url);
-    let sha = download.sha256.len() == 64
-        && download
-            .sha256
-            .chars()
-            .all(|c| c.is_ascii_digit() || matches!(c, 'a'..='f'));
-    if url && sha {
+/// Whether one architecture's file is a release file's name, and where the release has it, when a
+/// run filled that in, an https URL with a well-formed digest or none.
+fn check_download(download: &Download) -> Result<(), ActionError> {
+    if let Some(file) = &download.file
+        && !is_file_name(file)
+    {
+        return Err(ActionError::InvalidFile { value: file.clone() });
+    }
+    if download.file.is_none() && download.url.is_empty() {
+        return Err(ActionError::NoDownload);
+    }
+    let hex = |text: &Option<String>, len: usize| {
+        text.as_ref()
+            .is_none_or(|hex| hex.len() == len && hex.chars().all(|c| c.is_ascii_digit() || matches!(c, 'a'..='f')))
+    };
+    let url = download.url.is_empty() || is_https(&download.url);
+    let one = !(download.sha256.is_some() && download.sha512.is_some());
+    if url && one && hex(&download.sha256, 64) && hex(&download.sha512, 128) {
         Ok(())
     } else {
-        Err(ActionError::InvalidDownload {
+        Err(ActionError::InvalidAsset {
             value: download.url.clone(),
         })
+    }
+}
+
+/// A `deb` or `download` as it runs: the release's version, and this machine's file where the
+/// release has it, with its digest. A journal's action, already resolved, stays as it is.
+fn resolve_release(words: &Words, kind: &Kind) -> Result<Kind, ActionError> {
+    let mut kind = kind.clone();
+    let (Kind::Deb {
+        version, amd64, arm64, ..
+    }
+    | Kind::Download {
+        version, amd64, arm64, ..
+    }) = &mut kind
+    else {
+        return Ok(kind);
+    };
+    let own = match words.arch.as_str() {
+        "amd64" => amd64.as_mut(),
+        "arm64" => arm64.as_mut(),
+        _ => None,
+    };
+    let Some(download) = own.filter(|d| !d.resolved()) else {
+        return Ok(kind);
+    };
+    let Some(file) = download.file.clone() else {
+        return Ok(kind);
+    };
+    let release = words.release.as_ref().ok_or(ActionError::NoRelease)?;
+    let asset = release
+        .assets
+        .get(&file)
+        .ok_or_else(|| ActionError::NotInRelease { file: file.clone() })?;
+    version.clone_from(&release.version);
+    download.url.clone_from(&asset.url);
+    match &asset.digest {
+        Some(Digest::Sha256(hex)) => download.sha256 = Some(hex.clone()),
+        Some(Digest::Sha512(hex)) => download.sha512 = Some(hex.clone()),
+        None => {}
+    }
+    Ok(kind)
+}
+
+/// Whether a DKMS source's pin is an https URL with a sha256 of 64 lowercase hex digits.
+fn check_pin(url: &str, sha256: &str) -> Result<(), ActionError> {
+    let sha = sha256.len() == 64 && sha256.chars().all(|c| c.is_ascii_digit() || matches!(c, 'a'..='f'));
+    if is_https(url) && sha {
+        Ok(())
+    } else {
+        Err(ActionError::InvalidDownload { value: url.to_owned() })
     }
 }
 
@@ -930,10 +1045,7 @@ fn check_dkms(kind: &Kind) -> Result<(), ActionError> {
     if !version_ok {
         return Err(ActionError::InvalidModuleVersion { value: version.clone() });
     }
-    check_pin(&Download {
-        url: url.clone(),
-        sha256: sha256.clone(),
-    })?;
+    check_pin(url, sha256)?;
     if let Some(folder) = folder
         && !is_folder_path(folder)
     {

@@ -58,11 +58,15 @@ fn only_a_loopback_host_counts_as_this_machine() {
     }
 }
 
-const HELM_KEYS: &[u8] = include_bytes!("../../keys/helm.asc");
-const HELM_SUMS: &[u8] = include_bytes!("../bump/source/fixtures/helm-v4.3.2-linux-amd64.tar.gz.sha256sum");
-const HELM_SIGNATURE: &[u8] = include_bytes!("../bump/source/fixtures/helm-v4.3.2-linux-amd64.tar.gz.sha256sum.asc");
+// The Helm key and a checksum file it signed, and one another key signed: kubaos-core's, which
+// checks Helm's releases with them.
+const HELM_KEYS: &[u8] = include_bytes!("../../../kubaos-core/src/apps/release/helm.asc");
+const HELM_SUMS: &[u8] =
+    include_bytes!("../../../kubaos-core/src/apps/release/fixtures/helm-v4.3.2-linux-amd64.tar.gz.sha256sum");
+const HELM_SIGNATURE: &[u8] =
+    include_bytes!("../../../kubaos-core/src/apps/release/fixtures/helm-v4.3.2-linux-amd64.tar.gz.sha256sum.asc");
 const OTHER_SIGNATURE: &[u8] =
-    include_bytes!("../bump/source/fixtures/helm-v4.3.2-linux-amd64.tar.gz.sha256sum.other.asc");
+    include_bytes!("../../../kubaos-core/src/apps/release/fixtures/helm-v4.3.2-linux-amd64.tar.gz.sha256sum.other.asc");
 
 /// The sha256 of `b"served"`.
 const SERVED: &str = "8fe88bf015b53b37b5fa84dc726cd93aacca97f601185be11f5fb74fa3d77802";

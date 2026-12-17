@@ -6,6 +6,7 @@ use std::fs;
 use std::path::Path;
 
 use super::World;
+use super::ai::SERVED;
 use super::ai::run;
 use super::ai::shipped;
 use super::ai::world;
@@ -141,22 +142,11 @@ fn pulumi_tarball() -> Vec<u8> {
     fs::read(archive).unwrap()
 }
 
-/// The shipped Pulumi's world, its release served at the URL and sha256 its folder pins, and the
-/// version that pin is.
+/// The shipped Pulumi's world, its newest release a Pulumi archive, and the version it is.
 fn pulumi_world() -> (World, String) {
     let world = world(PULUMI);
-    let catalog = Catalog::load(&world.catalog).unwrap();
-    let Kind::Download { amd64, version, .. } = &catalog.get(PULUMI).unwrap().actions[0].kind else {
-        panic!("Pulumi's first step is its download");
-    };
-    let pin = amd64.as_ref().unwrap();
-    world
-        .host
-        .state
-        .borrow_mut()
-        .downloads
-        .insert(pin.url.clone(), (pin.sha256.clone(), pulumi_tarball()));
-    (world, version.clone())
+    world.serve_release(PULUMI, SERVED, |_| pulumi_tarball());
+    (world, SERVED.to_owned())
 }
 
 #[test]

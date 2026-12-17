@@ -44,7 +44,8 @@ pub(crate) fn prepare(command: &mut Command) -> &mut Command {
 #[cfg(test)]
 pub(crate) mod testing {
     //! The test thread's sandbox, made the first time the code under test starts a program, with
-    //! git and `ssh-keygen` linked in for the fixture repositories' git.
+    //! git and `ssh-keygen` linked in for the fixture repositories' git, and gpg for a release's
+    //! signed checksums.
 
     use std::cell::RefCell;
     use std::ffi::OsString;
@@ -73,6 +74,7 @@ pub(crate) mod testing {
                 let sandbox = Sandbox::new(&dir.path().join("sandbox"), &home, "tester");
                 sandbox.link("git");
                 sandbox.link("ssh-keygen");
+                sandbox.link("gpg");
                 Thread {
                     _dir: dir,
                     sandbox,

@@ -8,7 +8,7 @@
 //!
 //! - [`Host`], [`HostError`], [`UnitState`], [`AptPlan`], [`AptSimulation`], [`Downgrade`],
 //!   [`Removal`], [`Known`], [`DkmsStatus`], [`DkmsInstall`], [`Mok`] and [`SecureBoot`]. The real
-//!   machine: [`SystemHost`].
+//!   machine: [`SystemHost`], which reads release feeds with curl too.
 //!
 //! # Not here
 //!
@@ -27,6 +27,10 @@ use std::path::PathBuf;
 
 pub use self::system::SystemHost;
 use super::action::Scope;
+use super::release::Digest;
+use super::release::Newest;
+use super::release::Release;
+use super::release::ReleaseError;
 use crate::unfree::Unfree;
 
 /// What the machine refused.
@@ -46,8 +50,8 @@ pub enum HostError {
         code: Option<i32>,
         stderr: String,
     },
-    #[error("{url} is not the download its action pins (sha256 {sha256})")]
-    Sha256 { url: String, sha256: String },
+    #[error("{url} is not the file its vendor publishes ({digest})")]
+    Digest { url: String, digest: String },
     #[error("{}", path.display())]
     Io {
         path: PathBuf,
@@ -362,12 +366,20 @@ pub trait Host {
     /// When dpkg can't be asked.
     fn important(&mut self, packages: &[String]) -> Result<BTreeSet<String>, HostError>;
 
-    /// `url` downloaded to `to`, kept only when its sha256 is `sha256`.
+    /// `url` downloaded to `to`, over https, kept only when it has `digest`, when there is one.
     ///
     /// # Errors
     ///
-    /// [`HostError::Sha256`] for another download, else the download that failed.
-    fn fetch(&mut self, url: &str, sha256: &str, to: &Path) -> Result<(), HostError>;
+    /// [`HostError::Digest`] for another file, else the download that failed.
+    fn fetch(&mut self, url: &str, digest: Option<&Digest>, to: &Path) -> Result<(), HostError>;
+
+    /// The newest release of `release`, with each of `files` in it, read from its feed.
+    ///
+    /// # Errors
+    ///
+    /// [`ReleaseError`] when the feed can't be read, or its newest release has no file of those
+    /// or no digest for one where `release` says it comes from.
+    fn newest(&mut self, release: &Release, files: &[&str]) -> Result<Newest, ReleaseError>;
 
     /// The tarball `archive`, compressed with `compression`, unpacked into the folder `into`, its
     /// first `strip` folders left out, owned by whoever unpacks it, with no mode of the archive's.

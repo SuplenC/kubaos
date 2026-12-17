@@ -31,6 +31,14 @@ use crate::apps::action::Scope;
 use crate::apps::action::Side;
 use crate::apps::engine::Keeper;
 use crate::apps::engine::Undone;
+use crate::apps::release::Asset;
+use crate::apps::release::Digest;
+use crate::apps::release::DigestFrom;
+use crate::apps::release::Newest;
+use crate::apps::release::Release;
+use crate::apps::release::ReleaseError;
+use crate::apps::release::WebError;
+use crate::apps::release::file_name;
 use crate::apps::root::Reply;
 use crate::apps::root::Request;
 use crate::apps::root::RootError;
@@ -101,9 +109,11 @@ pub struct State {
     /// its sources file. Setting one up writes the file and its keyrings, and it is ready by
     /// [`Repo::in_place`] on the machine's files; the rest are ready once in `repos`.
     pub repo_files: BTreeMap<String, (Repo, String)>,
-    /// A download's URL to its sha256 and its bytes. A `.deb`'s bytes are `deb <package>
+    /// A download's URL to its digest's hex and its bytes. A `.deb`'s bytes are `deb <package>
     /// <version>`.
     pub downloads: BTreeMap<String, (String, Vec<u8>)>,
+    /// Each release's newest, by [`Release::key`]; a release missing here has its feed down.
+    pub releases: BTreeMap<String, Newest>,
     pub nix: BTreeSet<String>,
     /// Whether the user's nixpkgs takes unfree packages.
     pub unfree: Unfree,
@@ -167,6 +177,32 @@ pub struct State {
 }
 
 impl State {
+    /// Serves `bytes` as `file` (as an action names it) of the newest release of `release`,
+    /// which is `version`, held to a digest of them; a release of another version before is
+    /// replaced. Returns the file's URL.
+    pub fn serve(&mut self, release: &Release, version: &str, file: &str, bytes: Vec<u8>) -> String {
+        let key = release.key();
+        let name = file_name(file, version);
+        let url = format!("https://releases.test/{}/{version}/{name}", key.replace(':', "/"));
+        let digest = fake_sha256(&bytes);
+        let newest = self.releases.entry(key).or_default();
+        if newest.version != version {
+            *newest = Newest {
+                version: version.to_owned(),
+                assets: BTreeMap::new(),
+            };
+        }
+        newest.assets.insert(
+            file.to_owned(),
+            Asset {
+                url: url.clone(),
+                digest: (release.digest != DigestFrom::None).then(|| Digest::Sha256(digest.clone())),
+            },
+        );
+        self.downloads.insert(url.clone(), (digest, bytes));
+        url
+    }
+
     /// Refuses, as apt does, a package of an architecture dpkg doesn't take: apt has no list of
     /// it, so it can't locate the package.
     fn knows(&self, packages: &[String]) -> Result<(), HostError> {
@@ -330,6 +366,9 @@ impl FakeHost {
             .collect();
         let state = State {
             units,
+            // What the vendors publish is theirs, not the machine's.
+            downloads: BTreeMap::new(),
+            releases: BTreeMap::new(),
             log: Vec::new(),
             repos: BTreeSet::new(),
             repo_files: BTreeMap::new(),
@@ -691,7 +730,25 @@ impl Host for FakeHost {
             .collect())
     }
 
-    fn fetch(&mut self, url: &str, sha256: &str, to: &Path) -> Result<(), HostError> {
+    fn newest(&mut self, release: &Release, files: &[&str]) -> Result<Newest, ReleaseError> {
+        let key = release.key();
+        let newest = self
+            .state
+            .borrow()
+            .releases
+            .get(&key)
+            .cloned()
+            .ok_or_else(|| ReleaseError::Fetch(WebError::down(&key, "HTTP 503")))?;
+        if let Some(file) = files.iter().find(|file| !newest.assets.contains_key(**file)) {
+            return Err(ReleaseError::NoFile {
+                version: newest.version.clone(),
+                file: (*file).to_owned(),
+            });
+        }
+        Ok(newest)
+    }
+
+    fn fetch(&mut self, url: &str, digest: Option<&Digest>, to: &Path) -> Result<(), HostError> {
         self.fails(&format!("fetch:{url}"))?;
         let (sha, bytes) = self
             .state
@@ -704,10 +761,12 @@ impl Host for FakeHost {
                 code: Some(22),
                 stderr: "404".to_owned(),
             })?;
-        if sha != sha256 {
-            return Err(HostError::Sha256 {
+        if let Some(digest) = digest
+            && sha != digest.hex()
+        {
+            return Err(HostError::Digest {
                 url: url.to_owned(),
-                sha256: sha256.to_owned(),
+                digest: digest.to_string(),
             });
         }
         fs::write(to, bytes).map_err(HostError::io(to))?;
@@ -1007,3 +1066,14 @@ impl Host for FakeHost {
 
 #[cfg(test)]
 mod tests;
+
+/// A digest of `bytes` shaped as a sha256 is, 64 hex digits, which the fake machine's downloads
+/// are held to: it tells their contents apart, as a test needs, without a sha256.
+pub fn fake_sha256(bytes: &[u8]) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("{hash:016x}").repeat(4)
+}

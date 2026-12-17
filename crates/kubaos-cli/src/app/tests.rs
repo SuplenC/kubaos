@@ -159,6 +159,11 @@ description = "A design board."
 description_from = "kubaos"
 icon = "fixture"
 
+[release]
+github = "board/board"
+tag = "v*"
+digest = "github"
+
 [setup.web]
 name = "Board"
 summary = "board.example in a window"
@@ -181,9 +186,8 @@ requires = ["editor"]
 name = "Install it"
 kind = "download"
 to = "~/.local/share/board"
-version = "1.0"
 unpack = "tar-gz"
-arm64 = { url = "https://board.example/board-arm64.tar.gz", sha256 = "0000000000000000000000000000000000000000000000000000000000000000" }
+arm64 = { file = "board-arm64.tar.gz" }
 "#;
 
 /// The fixture catalog, Browser picked and Board picked in its web setup.
@@ -228,7 +232,7 @@ fn the_markdown_table_has_a_row_an_app_in_category_order() {
          | --- | --- | --- | --- | --- | --- | --- |\n\
          | Browser (`browser`) | Browsers | — | — | Goes on the web \\| fast | apt repo (`vendor`) | amd64 |\n\
          | Board (`board`) | Development | `local`, `web` | local: `editor`; web: `browser` | Draws boxes \
-         | local: pinned download; web: web app | amd64, arm64 |\n\
+         | local: vendor's newest download; web: web app | amd64, arm64 |\n\
          | Editor (`editor`) | Development | — | — | Edits text | Ubuntu archive, nixpkgs | amd64, arm64 |\n"
     );
 }

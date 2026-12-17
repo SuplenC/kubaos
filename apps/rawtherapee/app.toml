@@ -1,7 +1,7 @@
-# RawTherapee from the AppImage of its GitHub release, pinned to the sha256 GitHub publishes for
-# the asset. RawTherapee keeps no apt repository, and Ubuntu 26.04 and nixpkgs are a release
-# behind, while a raw developer's releases are what bring new cameras. The AppImage can't update
-# itself, so a release of KubaOS moves the pin on. Its runtime is the older one, which mounts it
+# RawTherapee from the AppImage of its newest GitHub release, held to GitHub's digest of the
+# asset. RawTherapee keeps no apt repository, and Ubuntu 26.04 and nixpkgs are a release behind,
+# while a raw developer's releases are what bring new cameras. The AppImage can't update itself,
+# so kubaos update moves it on to each release. Its runtime is the older one, which mounts it
 # through FUSE 2's library with the fusermount FUSE 3 ships. The desktop entry is ours, not the
 # AppImage's: its Exec runs the AppImage and its Icon is Colloid's.
 # https://github.com/RawTherapee/RawTherapee/releases
@@ -26,6 +26,11 @@ Your settings and processing profiles stay in ~/.config/RawTherapee, and its thu
 ~/.cache/RawTherapee: install RawTherapee again and they're all there. Each photo's edits are \
 also in the .pp3 file beside it."""
 
+[release]
+github = "RawTherapee/RawTherapee"
+tag = "*"
+digest = "github"
+
 [[action]]
 name = "Install FUSE, which the AppImage mounts itself with"
 kind = "apt"
@@ -35,10 +40,9 @@ packages = ["fuse3", "libfuse2t64"]
 name = "Download RawTherapee"
 kind = "download"
 to = "~/.local/opt/rawtherapee/RawTherapee.AppImage"
-version = "5.13"
 unpack = "file"
-amd64 = { url = "https://github.com/RawTherapee/RawTherapee/releases/download/5.13/RawTherapee_5.13_x86_64_release.AppImage", sha256 = "746a3509a234804c3a5f66649006ac29ac67f193a8559d2297357949a890b097" }
-arm64 = { url = "https://github.com/RawTherapee/RawTherapee/releases/download/5.13/RawTherapee_5.13_arm64_release.AppImage", sha256 = "9e424633272a49bb47afe4bf065604858acf9de77c4d80e0f6557024492e2b55" }
+amd64 = { file = "RawTherapee_@VERSION@_x86_64_release.AppImage" }
+arm64 = { file = "RawTherapee_@VERSION@_arm64_release.AppImage" }
 
 [[action]]
 name = "Put RawTherapee in the Command menu"

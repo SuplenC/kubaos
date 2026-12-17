@@ -1,10 +1,10 @@
-# Android Studio from Google's tarball, pinned to the sha256 Google publishes beside it on the
-# download page. Google keeps no apt repository and Ubuntu doesn't package it; nixpkgs' Android
+# Android Studio from Google's newest tarball, held to the sha256 Google's list of Studio releases
+# gives for it. Google keeps no apt repository and Ubuntu doesn't package it; nixpkgs' Android
 # Studio is a year behind and can't update itself. It builds for amd64 only. Studio updates itself
 # in place, patching the folder it runs from: the download unpacks it to a folder of the user's,
-# and is `self_updates`: done while it is there, a new pin reaches new installs only and never puts
-# an older Studio over the one it updated to. The desktop entry is ours, named as the one Studio
-# would make, so the two are one file.
+# and is `self_updates`: done while it is there, a newer release reaches new installs only and never
+# puts an older Studio over the one it updated to. The desktop entry is ours, named as the one
+# Studio would make, so the two are one file.
 # https://developer.android.com/studio
 name = "Android Studio"
 category = "development"
@@ -24,6 +24,10 @@ Your projects stay in ~/AndroidStudioProjects, the Android SDK and its emulator 
 ~/Android/Sdk, your virtual devices in ~/.android, and Studio's settings in ~/.config/Google and \
 ~/.local/share/Google: install Android Studio again and it finds them all."""
 
+[release]
+feed = "android-studio"
+digest = "feed"
+
 # HAZARD: Studio runs from the folder a removal takes.
 [[ready]]
 check = ["./closed"]
@@ -33,11 +37,10 @@ says = "Android Studio is open: quit it, then try again"
 name = "Download Android Studio"
 kind = "download"
 to = "~/.local/share/android-studio"
-version = "2026.2.3.6"
 unpack = "tar-gz"
 strip = 1
 self_updates = true
-amd64 = { url = "https://dl.google.com/dl/android/studio/ide-zips/2026.2.3.6/android-studio-rabbit3-linux.tar.gz", sha256 = "bf835cefceb7caaa38666d89b67b6b2502cd75e33f0d7e1c39a33b5f349f0889" }
+amd64 = { file = "android-studio-*-linux.tar.gz" }
 
 [[action]]
 name = "Put Android Studio in the Command menu"

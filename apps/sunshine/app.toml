@@ -1,5 +1,5 @@
-# Sunshine from the .deb of its GitHub release built for Ubuntu 26.04, pinned to the sha256 GitHub
-# publishes for each asset. LizardByte keeps no apt repository and Ubuntu doesn't package it.
+# Sunshine from the .deb of its newest GitHub release built for Ubuntu 26.04, held to GitHub's
+# digest of each asset. LizardByte keeps no apt repository and Ubuntu doesn't package it.
 # nixpkgs has the same release, but a stream host needs what a Nix build can't have here: NVIDIA's
 # encoder, the machine's VA-API drivers whatever the GPU, and capabilities on its program. The
 # package's postinst gives /usr/bin/sunshine CAP_SYS_ADMIN and CAP_SYS_NICE as permitted
@@ -7,8 +7,8 @@
 # loads uhid, and its udev rules (/usr/lib/udev/rules.d/60-sunshine.rules) hand the logged-in user
 # /dev/uinput and /dev/uhid, for the mouse, keyboard and gamepads a stream sends, for as long as the
 # package is installed, Sunshine running or not: any program of the user's can type, move the
-# pointer and act as a gamepad. The .deb doesn't update itself, so a release of KubaOS moves the pin
-# on; it writes no source of its own. Nothing starts it at login: its menu entry starts its user
+# pointer and act as a gamepad. The .deb doesn't update itself, so kubaos update moves it on to each
+# release; it writes no source of its own. Nothing starts it at login: its menu entry starts its user
 # service, app-dev.lizardbyte.app.Sunshine.service, which serves until you stop it or log out. While
 # it runs, its streaming ports (47984, 47989 and 48010 over TCP, 47998 to 48000 and 48002 over UDP)
 # listen on every network the machine is on, and a stream goes only to a client paired with the PIN
@@ -48,6 +48,12 @@ Your paired clients, apps and settings stay in ~/.config/sunshine: install Sunsh
 your clients are still paired. The sign-in KubaOS set goes, with its password in \
 ~/.config/kubaos/sunshine/password; one you set or changed yourself stays."""
 
+[release]
+github = "LizardByte/Sunshine"
+tag = "v*"
+version = "*-1+ubuntu26.04"
+digest = "github"
+
 # HAZARD: Sunshine runs /usr/bin/sunshine, which a removal takes, and keeps the uinput devices
 # its streams made while it runs.
 [[ready]]
@@ -58,9 +64,8 @@ says = "Sunshine is running: quit it from its tray icon, then try again"
 name = "Install Sunshine"
 kind = "deb"
 package = "sunshine"
-version = "2026.914.233613-1+ubuntu26.04"
-amd64 = { url = "https://github.com/LizardByte/Sunshine/releases/download/v2026.914.233613/sunshine_2026.914.233613-1+ubuntu26.04_amd64.deb", sha256 = "b8a8ceeeb2b3f30a18a994ad268c94e0c91170f33a864c7aad31eed927ad7d47" }
-arm64 = { url = "https://github.com/LizardByte/Sunshine/releases/download/v2026.914.233613/sunshine_2026.914.233613-1+ubuntu26.04_arm64.deb", sha256 = "174fa9123362c93eac164554a0651ecab17d64d9525fccd9974964fceec553af" }
+amd64 = { file = "sunshine_@VERSION@_amd64.deb" }
+arm64 = { file = "sunshine_@VERSION@_arm64.deb" }
 
 [[action]]
 name = "Keep Sunshine's web page to this machine"
