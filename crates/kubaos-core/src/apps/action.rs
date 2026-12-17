@@ -148,6 +148,8 @@ pub enum ActionError {
     PinnedInFolder,
     #[error("the app's newest release has no {file}")]
     NotInRelease { file: String },
+    #[error("its vendor can't say where {file} is, and no journal records it")]
+    NotRecorded { file: String },
     #[error("the app has no release to take its downloads from")]
     NoRelease,
     #[error("a file is `from` a file in the app's folder or `text`, one of them")]
@@ -724,6 +726,20 @@ impl Action {
             Kind::Apt { arch: Some(only), .. } | Kind::Nix { arch: Some(only), .. } => only == arch,
             Kind::Deb { .. } | Kind::Download { .. } => self.download(arch).is_some(),
             _ => true,
+        }
+    }
+
+    /// Whether it needs the app's release to run on a machine of `arch`: a `.deb` or a download
+    /// of the release's file, a template, whose text may name the version, and any other naming
+    /// `@VERSION@`.
+    pub fn takes_release(&self, arch: &str) -> bool {
+        if self.download(arch).is_some_and(|d| d.file.is_some() && !d.resolved()) {
+            return true;
+        }
+        match &self.kind {
+            Kind::Deb { .. } | Kind::Download { .. } => false,
+            Kind::File { template: true, .. } => true,
+            _ => serde_json::to_string(&self.kind).is_ok_and(|text| text.contains("@VERSION@")),
         }
     }
 

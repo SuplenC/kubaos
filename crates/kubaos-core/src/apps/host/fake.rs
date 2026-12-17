@@ -30,6 +30,7 @@ use super::untar_args;
 use crate::apps::action::Scope;
 use crate::apps::action::Side;
 use crate::apps::engine::Keeper;
+use crate::apps::engine::Taken;
 use crate::apps::engine::Undone;
 use crate::apps::release::Asset;
 use crate::apps::release::Digest;
@@ -65,6 +66,9 @@ pub struct FakeRoot {
     /// What root's keeper undid in the run, kept between requests as the helper's one keeper
     /// keeps it.
     pub undone: Vec<Undone>,
+    /// The releases root's keeper took in the run, kept between requests as the helper's one
+    /// keeper keeps them.
+    pub taken: Taken,
 }
 
 impl RootSide for FakeRoot {
@@ -89,10 +93,13 @@ impl RootSide for FakeRoot {
 impl FakeRoot {
     pub fn serve(&mut self, line: &str) -> Reply {
         let keeper = Keeper::new(&mut self.host, Side::Root, &self.catalog, &self.journals)
-            .with_undone(std::mem::take(&mut self.undone));
+            .with_undone(std::mem::take(&mut self.undone))
+            .with_taken(std::mem::take(&mut self.taken));
         let mut server = Server::new(keeper, &self.catalog, self.owner);
         let reply = server.handle(line);
-        self.undone = server.into_keeper().take_undone();
+        let mut keeper = server.into_keeper();
+        self.undone = keeper.take_undone();
+        self.taken = keeper.take_taken();
         reply
     }
 }
@@ -114,6 +121,11 @@ pub struct State {
     pub downloads: BTreeMap<String, (String, Vec<u8>)>,
     /// Each release's newest, by [`Release::key`]; a release missing here has its feed down.
     pub releases: BTreeMap<String, Newest>,
+    /// Each feed asked, by [`Release::key`], in order.
+    pub feeds_asked: Vec<String>,
+    /// The number of feed requests answered before every feed is down, as when GitHub starts
+    /// answering with its rate limit.
+    pub feeds_answer: Option<usize>,
     pub nix: BTreeSet<String>,
     /// Whether the user's nixpkgs takes unfree packages.
     pub unfree: Unfree,
@@ -369,6 +381,8 @@ impl FakeHost {
             // What the vendors publish is theirs, not the machine's.
             downloads: BTreeMap::new(),
             releases: BTreeMap::new(),
+            feeds_asked: Vec::new(),
+            feeds_answer: None,
             log: Vec::new(),
             repos: BTreeSet::new(),
             repo_files: BTreeMap::new(),
@@ -732,13 +746,17 @@ impl Host for FakeHost {
 
     fn newest(&mut self, release: &Release, files: &[&str]) -> Result<Newest, ReleaseError> {
         let key = release.key();
-        let newest = self
-            .state
-            .borrow()
+        let mut state = self.state.borrow_mut();
+        let answered = state.feeds_asked.len();
+        state.feeds_asked.push(key.clone());
+        let limited = state.feeds_answer.is_some_and(|answer| answered >= answer);
+        let newest = state
             .releases
             .get(&key)
+            .filter(|_| !limited)
             .cloned()
             .ok_or_else(|| ReleaseError::Fetch(WebError::down(&key, "HTTP 503")))?;
+        drop(state);
         if let Some(file) = files.iter().find(|file| !newest.assets.contains_key(**file)) {
             return Err(ReleaseError::NoFile {
                 version: newest.version.clone(),

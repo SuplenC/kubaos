@@ -249,6 +249,7 @@ impl World {
             requests: Vec::new(),
             calls: std::rc::Rc::default(),
             undone: Vec::new(),
+            taken: crate::apps::engine::Taken::default(),
         }
     }
 
@@ -2569,6 +2570,7 @@ mod communication;
 mod devtools;
 mod dkms;
 mod editors;
+mod feeds;
 mod games;
 mod graphics;
 mod iac;
