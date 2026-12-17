@@ -2138,3 +2138,86 @@ fn switching_the_setup_of_an_app_half_taken_in_whose_vendor_is_down_leaves_it_an
         warnings(&events)
     );
 }
+
+#[test]
+fn adding_an_app_another_listed_app_requires_keeps_its_pick_when_a_later_one_fails() {
+    let w = world_with_kit();
+    let mut m = fake(&w, &[]);
+    desk_feed_down(&m);
+
+    let added = w.updater(&mut m).add_apps(&names(&["kit", "desk", "agent"]), None);
+
+    assert!(added.is_err(), "{added:?}");
+    assert!(has(&m, "agent") && !has(&m, "desk"));
+    assert_eq!(picked(&w), names(&["agent", "kit"]));
+}
+
+#[test]
+fn removing_an_app_another_listed_app_brought_drops_its_pick_when_a_later_one_is_refused() {
+    let w = world_with_kit();
+    let mut m = fake(&w, &["desk"]);
+    w.updater(&mut m).add_apps(&names(&["kit"]), None).unwrap();
+    assert_eq!(user_journal(&w, "agent").unwrap().brought_by, ["kit"]);
+    let mut picks = Picks::read(&w.user.app_picks()).unwrap();
+    picks.add("agent");
+    picks.add("desk");
+    picks.write(&w.user.app_picks()).unwrap();
+    desk_feed_down(&m);
+
+    let removed = w.updater(&mut m).remove_apps(&names(&["kit", "desk", "agent"]));
+
+    assert!(removed.is_err(), "{removed:?}");
+    assert!(!has(&m, "agent"));
+    assert_eq!((user_journal(&w, "kit"), user_journal(&w, "agent")), (None, None));
+    assert_eq!(picked(&w), names(&["desk"]));
+}
+
+/// A world with Probe, an app whose one step copies the picks, as they are on disk while it
+/// runs, to `seen` in the test's directory: on its install and on its removal.
+fn world_with_probe() -> (World, PathBuf) {
+    let w = world();
+    let probe = w.sys.catalog().join("probe");
+    put(
+        &probe.join("app.toml"),
+        &format!(
+            "{ABOUT}name = \"Probe\"\nsummary = \"Sees the picks\"\n\n[[action]]\nname = \"Install Probe\"\nkind = \"apt\"\nrepo = \"vendor\"\npackages = [\"probe\"]\n\n[[action]]\nname = \"See the picks\"\nkind = \"run\"\ndo = [\"./see\"]\ncheck = [\"./seen\"]\nundo = [\"./unsee\"]\n"
+        ),
+    );
+    let seen = w.tmp.path().join("seen");
+    let picks = w.user.app_picks();
+    let marker = w.tmp.path().join("probe-there");
+    let (picks, seen_at, marker) = (picks.display(), seen.display(), marker.display());
+    script(
+        &probe.join("see"),
+        &format!("cp '{picks}' '{seen_at}' && touch '{marker}'"),
+    );
+    script(&probe.join("seen"), &format!("[ -e '{marker}' ]"));
+    script(
+        &probe.join("unsee"),
+        &format!("cp '{picks}' '{seen_at}' && rm -f '{marker}'"),
+    );
+    lock_down(&probe);
+    (w, seen)
+}
+
+#[test]
+fn the_picks_on_disk_are_never_more_than_the_app_in_hand_ahead_of_the_machine() {
+    let (w, seen) = world_with_probe();
+    let mut m = fake(&w, &[]);
+
+    w.updater(&mut m)
+        .add_apps(&names(&["probe", "agent", "desk"]), None)
+        .unwrap();
+
+    let during: Vec<String> = Picks::read(&seen).unwrap().iter().map(str::to_owned).collect();
+    assert_eq!(during, names(&["probe"]), "the picks while Probe installed");
+    assert_eq!(picked(&w), names(&["agent", "desk", "probe"]));
+
+    w.updater(&mut m)
+        .remove_apps(&names(&["probe", "agent", "desk"]))
+        .unwrap();
+
+    let during: Vec<String> = Picks::read(&seen).unwrap().iter().map(str::to_owned).collect();
+    assert_eq!(during, names(&["agent", "desk"]), "the picks while Probe went");
+    assert!(picked(&w).is_empty());
+}

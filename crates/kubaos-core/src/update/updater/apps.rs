@@ -6,10 +6,11 @@
 //! `kubaos app` starts it through pkexec, one polkit prompt a run, and an update through sudo,
 //! which the update holds already. An update opens no window, so a step such as pairing is a
 //! note for the user. An app is installed with the apps it requires, first, and removed with
-//! those it brought that nothing needs any more; neither is in the picks. An add or a remove that
-//! fails puts the picks back. An app the machine has
-//! with no journal, installed before KubaOS kept journals, is taken in first, owned when it is
-//! picked: KubaOS put it there.
+//! those it brought that nothing needs any more; neither is in the picks. Each app's pick is
+//! written as the run reaches it, and put back when its change doesn't go through, so the picks
+//! are never more than the app in hand ahead of the machine, however the run stops. An app the
+//! machine has with no journal, installed before KubaOS kept journals, is taken in first, owned
+//! when it is picked: KubaOS put it there.
 //!
 //! # Owns
 //!
@@ -20,6 +21,7 @@
 //! - Installing, removing and taking in: `apps::engine`. Where each app stands: `apps::status`.
 
 use std::ffi::OsString;
+use std::path::PathBuf;
 
 use super::UpdateError;
 use super::Updater;
@@ -51,6 +53,39 @@ use crate::update::firmware::Firmware;
 use crate::update::machine::AppsHost;
 use crate::update::machine::Cmd;
 use crate::update::machine::Machine;
+
+/// The picks a run of `kubaos app` changes, written app by app as the machine follows them.
+struct Picking {
+    path: PathBuf,
+    /// As they were before the run.
+    before: Picks,
+    /// As the run asks for them.
+    after: Picks,
+    /// As they are written.
+    now: Picks,
+}
+
+impl Picking {
+    /// Gives the app `id` its pick as the run asks for it (`asked`), else as it was before the
+    /// run, writing the picks when that changes them.
+    fn pick(&mut self, id: &str, asked: bool) -> Result<(), UpdateError> {
+        let from = if asked { &self.after } else { &self.before };
+        let mut now = self.now.clone();
+        now.remove(id);
+        match from.setup(id) {
+            Some(setup) => now.add_setup(id, setup),
+            None if from.has(id) => {
+                now.add(id);
+            }
+            None => {}
+        }
+        if now != self.now {
+            now.write(&self.path).map_err(UpdateError::Picks)?;
+            self.now = now;
+        }
+        Ok(())
+    }
+}
 
 /// How the root helper gets root.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -100,8 +135,9 @@ impl<M: Machine> Updater<'_, M> {
     /// [`UpdateError::NoApp`] for an id the catalog doesn't have, [`UpdateError::NoSetup`] or
     /// [`UpdateError::UnknownSetup`] for an app with setups without that one,
     /// [`UpdateError::SetupWithout`] for a setup named for apps without setups,
-    /// [`UpdateError::Unavailable`] for one with nothing for this machine, else the step that
-    /// failed. The picks are as they were.
+    /// [`UpdateError::Unavailable`] for one with nothing for this machine, before any pick
+    /// changes; else the step that failed, each app this run installed picked and the rest as
+    /// they were.
     pub fn add_apps(&mut self, ids: &[String], setup: Option<&str>) -> Result<(), UpdateError> {
         self.begin(Command::App);
         let result = self.try_change_apps(ids, Change::Add, setup);
@@ -112,8 +148,8 @@ impl<M: Machine> Updater<'_, M> {
     ///
     /// # Errors
     ///
-    /// [`UpdateError::NoApp`] for an id the catalog doesn't have, else the step that failed. The
-    /// picks are as they were.
+    /// [`UpdateError::NoApp`] for an id the catalog doesn't have, before any pick changes; else
+    /// the step that failed, each app this run removed out of the picks and the rest as they were.
     pub fn remove_apps(&mut self, ids: &[String]) -> Result<(), UpdateError> {
         self.begin(Command::App);
         let result = self.try_change_apps(ids, Change::Remove, None);
@@ -173,48 +209,27 @@ impl<M: Machine> Updater<'_, M> {
         let chosen = chosen_setups(&catalog, ids, change, setup, self.platform())?;
         let path = self.user.app_picks();
         let before = Picks::read(&path).map_err(UpdateError::Picks)?;
-        let mut picks = before.clone();
+        let mut after = before.clone();
         for (id, setup) in ids.iter().zip(&chosen) {
             match (change, setup) {
-                (Change::Add, Some(setup)) => picks.add_setup(id, setup),
+                (Change::Add, Some(setup)) => after.add_setup(id, setup),
                 (Change::Add, None) => {
-                    picks.add(id);
+                    after.add(id);
                 }
                 (Change::Remove, _) => {
-                    picks.remove(id);
+                    after.remove(id);
                 }
                 (Change::Configure, _) => {}
             }
         }
-        let changed = picks != before;
-        if changed {
-            picks.write(&path).map_err(UpdateError::Picks)?;
-        }
-
+        let mut picking = Picking {
+            path,
+            now: before.clone(),
+            before,
+            after,
+        };
         let apps = self.phase(Phase::Apps, |u| {
-            let mut went = Vec::new();
-            let done = u.run_changes(&catalog, (&before, &picks), (ids, &chosen), change, &mut went);
-            if changed {
-                // Each app's pick follows what the run did to it, so the picks say what the
-                // machine has: one whose change went through keeps its new pick, and one refused,
-                // failed and rolled back, left as it is or not reached keeps the one it had.
-                let mut now = before.clone();
-                for id in ids.iter().filter(|id| went.contains(id)) {
-                    match picks.setup(id) {
-                        Some(setup) => now.add_setup(id, setup),
-                        None if picks.has(id) => {
-                            now.add(id);
-                        }
-                        None => {
-                            now.remove(id);
-                        }
-                    }
-                }
-                if now != picks {
-                    now.write(&path).map_err(UpdateError::Picks)?;
-                }
-            }
-            done
+            u.run_changes(&catalog, &mut picking, (ids, &chosen), change)
         })?;
         let summary = Summary {
             command: Command::App,
@@ -243,22 +258,21 @@ impl<M: Machine> Updater<'_, M> {
         Ok(())
     }
 
-    /// Installs, removes or configures each app of `ids`, in its `chosen` setup, through pkexec,
-    /// taking in first an app the machine has with no journal (owned when the picks `before` the
-    /// run have it). An install brings the apps it requires and a removal takes those it brought,
-    /// each listed with it: `after` is the picks the run leaves, which say which apps the user
-    /// picked. An app already as asked is listed too: the summary says what the machine has after
-    /// the run, so a caller acting on a stale reading still learns the app is there or gone.
-    /// Runs `change` on each of `ids` in its `chosen` setup, in order, stopping at the first that
-    /// fails; `went` gets each id whose change went through, an install that left its app as it
-    /// is not among them.
+    /// Installs, removes or configures each app of `ids`, in its `chosen` setup, in order,
+    /// through pkexec, stopping at the first that fails. An app the machine has with no journal
+    /// is taken in first, owned when the picks before the run have it. An install brings the apps
+    /// it requires and a removal takes those it brought, each listed with it; the picks the run
+    /// asks for say which apps the user picked. Each app's pick moves to the one asked for as its
+    /// turn starts, back when its change fails or an install leaves it as it is, and to the one
+    /// asked for when another app's turn installs or removes it as asked. An app already as asked
+    /// is listed too: the summary says what the machine has after the run, so a caller acting on a
+    /// stale reading still learns the app is there or gone.
     fn run_changes(
         &mut self,
         catalog: &Catalog,
-        (before, after): (&Picks, &Picks),
+        picking: &mut Picking,
         (ids, chosen): (&[String], &[Option<String>]),
         change: Change,
-        went: &mut Vec<String>,
     ) -> Result<AppChanges, UpdateError> {
         let mut changes = AppChanges::default();
         // A step that opens a window, pairing, waits for a session that has a display: over SSH
@@ -271,24 +285,43 @@ impl<M: Machine> Updater<'_, M> {
                     continue;
                 };
                 let name = name_in(app, setup.as_deref());
-                engine
+                picking.pick(id, true)?;
+                let (before, after) = (&picking.before, &picking.after);
+                let ran = engine
                     .adopt(id, before.has(id), before.setup(id))
-                    .map_err(|source| app_error(format!("taking in {}", app.name), source))?;
-                let ran = match change {
-                    Change::Add => engine
-                        .add(id, setup.as_deref(), after)
-                        .map_err(|source| app_error(format!("installing {name}"), source))?,
-                    Change::Remove => engine
-                        .remove_with(id, after)
-                        .map_err(|source| app_error(format!("removing {}", app.name), source))?,
-                    Change::Configure => vec![
-                        engine
+                    .map_err(|source| app_error(format!("taking in {}", app.name), source))
+                    .and_then(|_| match change {
+                        Change::Add => engine
+                            .add(id, setup.as_deref(), after)
+                            .map_err(|source| app_error(format!("installing {name}"), source)),
+                        Change::Remove => engine
+                            .remove_with(id, after)
+                            .map_err(|source| app_error(format!("removing {}", app.name), source)),
+                        Change::Configure => engine
                             .configure(id)
-                            .map_err(|source| app_error(format!("configuring {}", app.name), source))?,
-                    ],
+                            .map(|ran| vec![ran])
+                            .map_err(|source| app_error(format!("configuring {}", app.name), source)),
+                    });
+                let ran = match ran {
+                    Ok(ran) => ran,
+                    Err(e) => {
+                        if let Err(back) = picking.pick(id, false) {
+                            engine.warn(format!("{}'s pick stays as asked: {}", app.name, chain(&back)));
+                        }
+                        return Err(e);
+                    }
                 };
-                if !ran.iter().any(|r| r.id == *id && r.finished.held) {
-                    went.push(id.clone());
+                for r in &ran {
+                    // An install's turn can remove an app, one a setup it left brought: that goes
+                    // the other way to an install asked for.
+                    let other_way = change == Change::Add && r.finished.removed;
+                    let as_asked = !r.finished.held && !other_way;
+                    if as_asked && ids.contains(&r.id) {
+                        picking.pick(&r.id, true)?;
+                    }
+                }
+                if ran.iter().any(|r| r.id == *id && r.finished.held) {
+                    picking.pick(id, false)?;
                 }
                 for ran in ran.into_iter().filter(|r| !r.finished.held) {
                     switch |= ran.finished.switch;
