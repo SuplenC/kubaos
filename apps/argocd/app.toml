@@ -21,7 +21,7 @@ they're there."""
 name = "Download the Argo CD CLI"
 kind = "download"
 to = "/usr/local/bin/argocd"
-version = "3.6.2"
+version = "3.6.7"
 unpack = "file"
-amd64 = { url = "https://github.com/argoproj/argo-cd/releases/download/v3.6.2/argocd-linux-amd64", sha256 = "80cc51ce8eb39d5601d54fd14225ed15a04ccf4baa3427f5c1e72a4e342aa0b2" }
-arm64 = { url = "https://github.com/argoproj/argo-cd/releases/download/v3.6.2/argocd-linux-arm64", sha256 = "578e87773bfb0fe5047250f16f914d0362fbfce0b5b2b7ed7204776925dcdff9" }
+amd64 = { url = "https://github.com/argoproj/argo-cd/releases/download/v3.6.7/argocd-linux-amd64", sha256 = "ba0626c66c1edb9f2e0b19ed3bae641c9994c915abb586e3ff226a58bd19034b" }
+arm64 = { url = "https://github.com/argoproj/argo-cd/releases/download/v3.6.7/argocd-linux-arm64", sha256 = "073bd0bb7efd6c3d095aeed40b251e59146cec8cb29b75131a343c9679864bc4" }
