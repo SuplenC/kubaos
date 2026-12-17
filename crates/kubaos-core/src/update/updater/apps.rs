@@ -148,11 +148,14 @@ impl<M: Machine> Updater<'_, M> {
         let mut taken = Vec::new();
         self.with_engine(Root::Polkit, false, |engine| {
             for app in catalog.apps() {
-                if let Some(adopted) = engine
-                    .adopt(&app.id, picks.has(&app.id), picks.setup(&app.id))
-                    .map_err(|source| app_error(format!("taking in {}", app.name), source))?
-                {
-                    taken.push(name_in(app, adopted.setup.as_deref()).to_owned());
+                match engine.adopt(&app.id, picks.has(&app.id), picks.setup(&app.id)) {
+                    Ok(Some(adopted)) => taken.push(name_in(app, adopted.setup.as_deref()).to_owned()),
+                    Ok(None) => {}
+                    // One app whose vendor can't say is left for a later run; the rest go on.
+                    Err(e @ EngineError::Unreachable { .. }) => {
+                        engine.warn(format!("{} wasn't taken in: {e}", app.name));
+                    }
+                    Err(source) => return Err(app_error(format!("taking in {}", app.name), source)),
                 }
             }
             Ok(())
@@ -193,8 +196,11 @@ impl<M: Machine> Updater<'_, M> {
             if done.is_err() && changed {
                 // The picks go back to what the machine has: an app whose removal was rolled
                 // back is there and stays picked, and one removed before the failure stays out.
+                // An app whose vendor couldn't say what it installed was left as it was, picked.
+                let untold = matches!(&done, Err(UpdateError::App { source, .. })
+                    if matches!(**source, EngineError::Unreachable { .. }));
                 let mut back = before.clone();
-                if change == Change::Remove {
+                if change == Change::Remove && !untold {
                     for id in ids {
                         if !u.has_journal(id) {
                             back.remove(id);
@@ -352,8 +358,16 @@ impl<M: Machine> Updater<'_, M> {
         let ran = self.with_engine(Root::Sudo, false, |engine| {
             for (app, setup, complete) in &wanted {
                 let name = name_in(app, setup.as_deref()).to_owned();
-                let done = engine
-                    .adopt(&app.id, true, setup.as_deref())
+                let adopted = match engine.adopt(&app.id, true, setup.as_deref()) {
+                    // There, but its vendor can't say what of it is: installing it over what it
+                    // has would fail the same way, so it waits for the next update.
+                    Err(e @ EngineError::Unreachable { .. }) => {
+                        engine.warn(format!("{} wasn't taken in: {e}", app.name));
+                        continue;
+                    }
+                    adopted => adopted,
+                };
+                let done = adopted
                     .and_then(|adopted| {
                         let was = *complete || adopted.is_some();
                         engine.add(&app.id, setup.as_deref(), &picks).map(|f| (f, was))

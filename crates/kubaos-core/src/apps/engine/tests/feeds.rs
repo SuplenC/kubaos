@@ -179,7 +179,7 @@ fn taking_in_an_app_with_nothing_for_this_architecture_asks_no_vendor() {
 }
 
 #[test]
-fn an_app_whose_vendor_is_down_is_left_for_a_later_run_to_take_in_with_a_warning() {
+fn an_app_there_whose_vendor_is_down_is_untold_and_one_not_there_asks_nothing() {
     let runtime = app(&format!(
         "{}\n[[action]]\nname = \"Download the runtime\"\nkind = \"download\"\n\
          to = \"~/.vendor/versions/@VERSION@/tool\"\nunpack = \"file\"\namd64 = {{ file = \"tool-@VERSION@\" }}\n",
@@ -194,18 +194,14 @@ fn an_app_whose_vendor_is_down_is_left_for_a_later_run_to_take_in_with_a_warning
     let mut events = Events::default();
 
     let taken = with_engine(&world, &mut events, |e| {
-        Ok((e.adopt("runtime", true, None)?, e.adopt("vendor-app", false, None)?))
+        let runtime = e.adopt("runtime", true, None);
+        Ok((runtime, e.adopt("vendor-app", false, None)?))
     })
     .unwrap();
 
-    assert_eq!(taken, (None, None));
-    assert!(
-        events.0.iter().any(
-            |e| matches!(e, UpdateEvent::Warning { text } if text.starts_with("Test wasn't taken in, as it can't be told"))
-        ),
-        "{:?}",
-        events.0
-    );
+    assert!(matches!(taken.0, Err(EngineError::Unreachable { .. })), "{:?}", taken.0);
+    assert_eq!(taken.1, None);
+    assert!(world.journals("runtime").0.is_none());
 }
 
 #[test]
@@ -383,10 +379,9 @@ fn an_app_whose_vendor_is_down_isnt_taken_in_and_is_taken_in_whole_once_it_answe
     world.feed_down("tool-app");
     let mut events = Events::default();
 
-    let taken = with_engine(&world, &mut events, |e| e.adopt("tool-app", true, None)).unwrap();
+    let taken = with_engine(&world, &mut events, |e| e.adopt("tool-app", true, None));
 
-    assert!(taken.is_none());
-    assert!(warned(&events, "Test wasn't taken in"), "{:?}", events.0);
+    assert!(matches!(taken, Err(EngineError::Unreachable { .. })), "{taken:?}");
     assert_eq!(world.journals("tool-app"), (None, None));
     world.serve("tool-app", "1.0", "tool-@VERSION@", "one");
     taken_in(&world, "tool-app");
@@ -430,4 +425,85 @@ fn an_installed_app_that_gains_its_first_download_while_its_vendor_is_down_fails
 
     assert!(matches!(result, Err(EngineError::Release(_))), "{result:?}");
     assert_eq!(world.host.snapshot(), installed);
+}
+
+/// The vendor app of [`deb_app`] in two setups: alone, or with its user service lingering.
+fn deb_app_in_setups() -> String {
+    format!(
+        "{}\n[setup.plain]\nname = \"Plain\"\nsummary = \"The app alone\"\n\n\
+         [setup.service]\nname = \"Service\"\nsummary = \"With a service\"\n\n\
+         [[setup.service.action]]\nname = \"Keep its service running\"\nkind = \"linger\"\n",
+        deb_app()
+    )
+}
+
+#[test]
+fn a_setup_switch_of_an_app_taken_in_whose_vendor_is_down_leaves_it_as_it_is_without_root() {
+    let world = World::new(&[("vendor-app", &deb_app_in_setups())]);
+    serve_deb(&world, "1.0");
+    world
+        .run(&mut world.root(), &mut Events::default(), true, |e| {
+            e.install("vendor-app", Some("plain"))
+        })
+        .unwrap();
+    Journal::forget(&world.user_journals, "vendor-app").unwrap();
+    Journal::forget(&world.root_journals, "vendor-app").unwrap();
+    let taken = with_engine(&world, &mut Events::default(), |e| {
+        e.adopt("vendor-app", true, Some("plain"))
+    });
+    assert!(taken.unwrap().is_some(), "not taken in");
+    world.feed_down("vendor-app");
+    let before = (world.host.snapshot(), world.journals("vendor-app"));
+    let mut root = world.root();
+    let mut events = Events::default();
+
+    world
+        .run(&mut root, &mut events, true, |e| {
+            e.install("vendor-app", Some("service"))
+        })
+        .unwrap();
+
+    assert!(!root.started, "root was asked for");
+    assert!(warned(&events, "Test is left as it is"), "{:?}", events.0);
+    assert_eq!((world.host.snapshot(), world.journals("vendor-app")), before);
+}
+
+#[test]
+fn root_finding_no_release_where_the_user_did_leaves_an_app_taken_in_as_it_is_or_refuses_its_removal() {
+    let world = World::new(&[("vendor-app", &deb_app())]);
+    serve_deb(&world, "1.0");
+    world.install("vendor-app", true).0.unwrap();
+    taken_in(&world, "vendor-app");
+    let before = (world.host.snapshot(), world.journals("vendor-app"));
+    // Each run's first request, the user's, is answered, and root's finds GitHub's rate limit.
+    let limit = |world: &World| {
+        let mut state = world.host.state.borrow_mut();
+        state.feeds_answer = Some(state.feeds_asked.len() + 1);
+    };
+
+    limit(&world);
+    let (updated, events) = world.install("vendor-app", true);
+    limit(&world);
+    let (removed, _) = world.remove("vendor-app");
+
+    updated.unwrap();
+    assert!(warned(&events, "Test is left as it is"), "{:?}", events.0);
+    assert!(matches!(removed, Err(EngineError::Unreachable { .. })), "{removed:?}");
+    assert_eq!((world.host.snapshot(), world.journals("vendor-app")), before);
+}
+
+#[test]
+fn an_app_whose_root_half_root_recorded_is_removed_while_its_vendor_is_down() {
+    let world = World::new(&[("vendor-app", &deb_app())]);
+    serve_deb(&world, "1.0");
+    world.install("vendor-app", true).0.unwrap();
+    // Root recorded its half, and the user's journal wasn't written after: its mark stays.
+    let mut user = world.journals("vendor-app").0.unwrap();
+    user.root_adoption = Some(crate::apps::journal::Adoption::Owned);
+    user.save(&world.user_journals).unwrap();
+    world.feed_down("vendor-app");
+
+    world.remove("vendor-app").0.unwrap();
+
+    assert!(!world.host.state.borrow().dpkg.contains_key("vendor-app"));
 }

@@ -2013,3 +2013,60 @@ fn vivaldi_rewriting_its_sources_file_with_its_one_key_leaves_the_next_update_no
     assert_eq!(host(&m).state.borrow().log[log..], [] as [String; 0]);
     assert_eq!(host(&m).snapshot(), before);
 }
+
+/// Desk's vendor down: its newest release can't be found.
+fn desk_feed_down(m: &Fake) {
+    host(m).state.borrow_mut().releases.remove(&github("vendor/desk").key());
+}
+
+#[test]
+fn removing_a_picked_app_with_no_journal_whose_vendor_is_down_changes_nothing_and_keeps_it_picked() {
+    let w = world();
+    let mut picks = Picks::default();
+    picks.add("desk");
+    picks.write(&w.user.app_picks()).unwrap();
+    let mut m = fake(&w, &["desk"]);
+    desk_feed_down(&m);
+    let before = host(&m).snapshot();
+
+    let removed = w.updater(&mut m).remove_apps(&names(&["desk"]));
+
+    let Err(UpdateError::App { source, .. }) = &removed else {
+        panic!("not refused: {removed:?}");
+    };
+    assert!(
+        source.to_string().starts_with("Desk's vendor can't be reached"),
+        "{source}"
+    );
+    assert_eq!(picked(&w), names(&["desk"]));
+    assert!(has(&m, "desk"));
+    assert_eq!(host(&m).snapshot(), before);
+    assert_eq!((user_journal(&w, "desk"), root_journal(&w, "desk")), (None, None));
+}
+
+#[test]
+fn an_update_leaves_a_picked_app_whose_vendor_is_down_for_the_next_one_with_one_warning() {
+    let w = world();
+    let mut picks = Picks::default();
+    picks.add("desk");
+    picks.write(&w.user.app_picks()).unwrap();
+    let mut m = fake(&w, &["desk"]);
+    desk_feed_down(&m);
+    let mut events = Vec::new();
+
+    w.reporting(&mut m, &mut events).update(yes()).unwrap();
+
+    let desk: Vec<&str> = warnings(&events).into_iter().filter(|w| w.contains("Desk")).collect();
+    assert_eq!(desk.len(), 1, "{desk:?}");
+    assert!(desk[0].starts_with("Desk wasn't taken in: "), "{desk:?}");
+    let apps = events.iter().find_map(|e| match e {
+        crate::update::event::UpdateEvent::PhaseFinished {
+            phase: Phase::Apps,
+            outcome,
+            ..
+        } => Some(*outcome),
+        _ => None,
+    });
+    assert_eq!(apps, Some(crate::update::event::Outcome::Done));
+    assert_eq!(user_journal(&w, "desk"), None);
+}

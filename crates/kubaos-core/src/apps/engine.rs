@@ -1396,6 +1396,15 @@ pub struct Taken {
     kept: BTreeMap<String, String>,
 }
 
+/// The refusal of the app of `folder`, there but not taken in, as its vendor can't say its newest
+/// release and so what the machine has of it: the caller says what it means for its run.
+fn untold(folder: &Folder, why: &StepError) -> EngineError {
+    EngineError::Unreachable {
+        app: folder.name.clone(),
+        why: crate::update::event::chain(why),
+    }
+}
+
 /// What tells whether an app with no journal is on the machine, for [`Engine::adopt`]: its
 /// checks, run from the user's side, its release asked for once a check needs it, after every
 /// check that doesn't, so an app the machine doesn't have asks its vendor nothing.
@@ -1981,15 +1990,11 @@ impl<'a> Engine<'a> {
     /// with its ready checks passed when something will change, root started when a step needs
     /// it, and root's half of an adopted app recorded. Returns the steps either journal has.
     /// Readies the install of the app of `folder` in `setup`, or none for an app taken in whose
-    /// root half can't be recorded in this run ([`Engine::root_half_untold`]), which stays as it
-    /// is, with a warning, so the rest of an update goes on.
+    /// root half can't be recorded in this run ([`Engine::root_half_untold`]), left as it is with
+    /// a warning, so the rest of an update goes on.
     fn begin(&mut self, folder: &Folder, id: &str, setup: Option<&str>) -> Result<Option<Begun>, EngineError> {
-        if let Some(why) = self.root_half_untold(folder, id, setup)? {
-            self.warn(format!(
-                "{} is left as it is: its vendor can't be reached, so KubaOS can't tell what it installed; \
-                 the next run takes it in once it answers ({why})",
-                folder.name
-            ));
+        if let Some(why) = self.root_half_untold(folder, id)? {
+            self.left_as_it_is(folder, &why);
             return Ok(None);
         }
         // First, so an install whose vendor can't name its newest release changes nothing and
@@ -2046,7 +2051,15 @@ impl<'a> Engine<'a> {
             self.start_root()?;
         }
         if adopting {
-            self.adopt_root(id)?;
+            // Root's own request for the release may fail where the user's went through: the two
+            // share GitHub's limit.
+            match self.adopt_root(id) {
+                Err(EngineError::Unreachable { why, .. }) => {
+                    self.left_as_it_is(folder, &why);
+                    return Ok(None);
+                }
+                done => done?,
+            }
         }
         // Root started for an app earlier in the run checks this one's root steps too, so it is
         // asked before any of them goes out, and finds its release before any step runs.
@@ -2159,7 +2172,7 @@ impl<'a> Engine<'a> {
             .and_then(|j| j.setup.clone());
         let folder = Folder::load(&self.user.catalog, id).ok();
         if let Some(folder) = &folder {
-            if let Some(why) = self.root_half_untold(folder, id, setup.as_deref())? {
+            if let Some(why) = self.root_half_untold(folder, id)? {
                 return Err(EngineError::Unreachable {
                     app: folder.name.clone(),
                     why,
@@ -2381,7 +2394,10 @@ impl<'a> Engine<'a> {
         let packages: Vec<&Action> = shared.iter().copied().filter(|a| puts_it_there(&a.kind)).collect();
         let anchor = if packages.is_empty() { &shared } else { &packages };
         if !presence.there(anchor, &mut self.user)? {
-            return Ok(presence.unreachable.take().and_then(|e| self.untold(&folder, &e)));
+            return match presence.unreachable.take() {
+                Some(e) => Err(untold(&folder, &e)),
+                None => Ok(None),
+            };
         }
         let picked = picked.filter(|setup| owned && folder.setup(setup).is_some());
         let setup = if let Some(picked) = picked {
@@ -2399,7 +2415,7 @@ impl<'a> Engine<'a> {
                     break;
                 }
                 if let Some(e) = presence.unreachable.take() {
-                    return Ok(self.untold(&folder, &e));
+                    return Err(untold(&folder, &e));
                 }
             }
             match found.or_else(|| {
@@ -2424,11 +2440,11 @@ impl<'a> Engine<'a> {
             .iter()
             .any(|a| a.takes_release(&arch));
         if takes_release && let Err(e) = self.user.release(&folder) {
-            return Ok(self.untold(&folder, &e));
+            return Err(untold(&folder, &e));
         }
         match self.user.adopt(id, setup.as_deref(), owned) {
             Ok(_) => {}
-            Err(e @ StepError::Release { .. }) => return Ok(self.untold(&folder, &e)),
+            Err(e @ StepError::Release { .. }) => return Err(untold(&folder, &e)),
             Err(source) => {
                 return Err(EngineError::Step {
                     name: format!("Taking in {}", folder.name),
@@ -2451,26 +2467,27 @@ impl<'a> Engine<'a> {
         Ok(Some(Adopted { setup }))
     }
 
-    /// Why root's half of the app of `folder` in `setup`, taken in on the user's side and not yet
-    /// recorded by root, can't be recorded now: one of root's steps needs the release, and its
-    /// vendor can't say it, while root keeps no journal of the app to fall back on. None when it
-    /// can, or when root's half is recorded already.
-    fn root_half_untold(
-        &mut self,
-        folder: &Folder,
-        id: &str,
-        setup: Option<&str>,
-    ) -> Result<Option<String>, EngineError> {
-        let half = Journal::read(self.user.journals(), id)
+    /// Why root's half of the app of `folder`, taken in on the user's side and not yet recorded
+    /// by root, can't be recorded now: one of root's steps, in the setup the app was taken in,
+    /// needs the release, and its vendor can't say it, while root keeps no journal of the app to
+    /// fall back on. None when it can, or when root has a journal of the app.
+    fn root_half_untold(&mut self, folder: &Folder, id: &str) -> Result<Option<String>, EngineError> {
+        let Some(journal) = Journal::read(self.user.journals(), id).map_err(EngineError::Journal)? else {
+            return Ok(None);
+        };
+        let recorded = Journal::read(&self.root_journals, id)
             .map_err(EngineError::Journal)?
-            .is_some_and(|j| j.root_adoption.is_some() && j.setup.as_deref() == setup);
+            .is_some();
+        if journal.root_adoption.is_none() || recorded {
+            return Ok(None);
+        }
         let arch = self.user.words().arch;
         let root_takes = folder
-            .steps(setup)
+            .steps(journal.setup.as_deref())
             .map_err(EngineError::Folder)?
             .iter()
             .any(|a| a.side() == Side::Root && a.takes_release(&arch));
-        if !half || !root_takes {
+        if !root_takes {
             return Ok(None);
         }
         Ok(match self.user.release(folder) {
@@ -2480,16 +2497,14 @@ impl<'a> Engine<'a> {
         })
     }
 
-    /// Leaves the app of `folder` for a later run to take in, as its vendor can't say its newest
-    /// release and so whether the machine has it: a warning, not a failure, so the other apps
-    /// are still taken in.
-    fn untold(&mut self, folder: &Folder, why: &StepError) -> Option<Adopted> {
+    /// Says that the app of `folder`, taken in, is left as it is in this run, as its vendor can't
+    /// say `why` and root's half of it can't be recorded.
+    fn left_as_it_is(&mut self, folder: &Folder, why: &str) {
         self.warn(format!(
-            "{} wasn't taken in, as it can't be told whether it is there: {}",
-            folder.name,
-            crate::update::event::chain(why)
+            "{} is left as it is: its vendor can't be reached, so KubaOS can't tell what it installed; \
+             the next run takes it in once it answers ({why})",
+            folder.name
         ));
-        None
     }
 
     /// Has root record its steps of the app `id`, taken in on the user's side only so far,
@@ -2513,7 +2528,11 @@ impl<'a> Engine<'a> {
         };
         match self.root.call(&request) {
             Ok(Reply::Ready) => {}
-            Ok(Reply::Failed { why }) => return Err(failed(why)),
+            Ok(Reply::Failed { why, unreachable: true }) => {
+                let app = Folder::load(&self.user.catalog, id).map_or_else(|_| id.to_owned(), |f| f.name);
+                return Err(EngineError::Unreachable { app, why });
+            }
+            Ok(Reply::Failed { why, .. }) => return Err(failed(why)),
             Ok(Reply::Refused { why, .. }) => return Err(failed(why.join("; "))),
             Ok(Reply::Step { .. }) => return Err(failed("the root helper answered out of turn".to_owned())),
             Err(e) => return Err(EngineError::Root(e)),
@@ -2567,7 +2586,7 @@ impl<'a> Engine<'a> {
                     refused.why.extend(why);
                     refused.yours |= yours;
                 }
-                Ok(Reply::Failed { why }) => {
+                Ok(Reply::Failed { why, .. }) => {
                     return Err(refuse(Refusals {
                         why: vec![why],
                         yours: false,
@@ -2597,7 +2616,7 @@ impl<'a> Engine<'a> {
                 }
                 Ok(outcome)
             }
-            Ok(Reply::Failed { why }) => Err(StepError::RootFailed { why }),
+            Ok(Reply::Failed { why, .. }) => Err(StepError::RootFailed { why }),
             Ok(Reply::Refused { why, .. }) => Err(StepError::RootRefused { why }),
             Ok(Reply::Ready) => Err(StepError::RootOutOfTurn),
             Err(e) => Err(StepError::RootLost(e)),
@@ -2893,7 +2912,7 @@ impl<'a> Engine<'a> {
             };
             let why = match self.root.call(&request) {
                 Ok(Reply::Ready) => continue,
-                Ok(Reply::Failed { why }) => why,
+                Ok(Reply::Failed { why, .. }) => why,
                 Ok(Reply::Refused { why, .. }) => why.join("; "),
                 Ok(Reply::Step { .. }) => "the root helper answered out of turn".to_owned(),
                 Err(e) => return Err(EngineError::Root(e)),
