@@ -34,10 +34,10 @@ says = "Blender is open: quit it, then try again"
 name = "Download Blender"
 kind = "download"
 to = "~/.local/opt/blender/@VERSION@"
-version = "5.3.0"
+version = "5.3.1"
 unpack = "tar-xz"
 strip = 1
-amd64 = { url = "https://download.blender.org/release/Blender5.3/blender-5.3.0-linux-x64.tar.xz", sha256 = "dacb8264197a3f7fda6001285a5a506fc97ee943881261c2c3bd63c882f22e05" }
+amd64 = { url = "https://download.blender.org/release/Blender5.3/blender-5.3.1-linux-x64.tar.xz", sha256 = "32949925325bb85ee4273ea4c05841aa7abad81c5549c1543409f6824bc182fe" }
 
 # The launcher, not the program: it puts Blender's own libraries first on LD_LIBRARY_PATH, so one
 # set by a shell (a Nix dev shell, Steam) can't load incompatible ones into it.
