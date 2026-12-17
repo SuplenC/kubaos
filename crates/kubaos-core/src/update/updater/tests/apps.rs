@@ -2555,3 +2555,153 @@ fn a_setup_switch_stopped_part_way_is_picked_in_the_new_setup_and_finished_by_th
     assert!(journal.complete);
     assert_eq!(journal.setup.as_deref(), Some("b"));
 }
+
+/// Pp: an app whose setup `a` requires Yy and whose setup `b` requires nothing.
+const PP: &str = r#"
+name = "Pp"
+summary = "An app with two ways"
+
+[[action]]
+name = "Install Pp"
+kind = "apt"
+repo = "vendor"
+packages = ["pp"]
+
+[setup.a]
+name = "Pp A"
+summary = "The way that needs Yy"
+requires = ["yy"]
+
+[setup.b]
+name = "Pp B"
+summary = "The way on its own"
+"#;
+
+#[test]
+fn an_app_a_setup_switch_left_whose_removal_was_stopped_is_unfinished_whatever_brought_it() {
+    let yy = apt_app_running("yy", &[]);
+    let w = world_with(
+        &[("pp", PP), ("yy", &yy)],
+        &[
+            ("yy/do", "touch \"$HOME/yy\""),
+            ("yy/check", "[ -e \"$HOME/yy\" ]"),
+            ("yy/undo", "rm -f \"$HOME/yy\""),
+        ],
+    );
+    let mut m = fake(&w, &[]);
+    w.updater(&mut m).add_apps(&names(&["pp"]), Some("a")).unwrap();
+    assert_eq!(user_journal(&w, "yy").unwrap().brought_by, ["pp"]);
+
+    stopped_at(&mut m, "apt-remove:yy", |m| {
+        w.updater(m).add_apps(&names(&["pp"]), Some("b"))
+    });
+
+    assert!(has(&m, "yy"));
+    // Its user steps undone and Pp no longer what brought it, only root's half is left.
+    assert_eq!(user_journal(&w, "yy"), None);
+    assert!(root_journal(&w, "yy").is_some_and(|j| !j.entries.is_empty()));
+    assert_eq!(state_of(&w, &mut m, "yy"), AppState::Unfinished);
+    // Pp, picked in a setup that doesn't need Yy, finishes nothing even were it still recorded.
+    let mut recorded = Journal::new("yy", None);
+    recorded.brought_by.push("pp".to_owned());
+    recorded.save(&w.user.app_journals()).unwrap();
+    assert_eq!(state_of(&w, &mut m, "yy"), AppState::Unfinished);
+    let mut events = Vec::new();
+    w.reporting(&mut m, &mut events).update(yes()).unwrap();
+    assert_eq!(unfinished_warnings(&events, "yy").len(), 1, "{:?}", warnings(&events));
+    assert!(
+        has(&m, "yy") && !user_journal(&w, "yy").unwrap().complete,
+        "the update changed Yy"
+    );
+    assert!(root_journal(&w, "yy").is_some_and(|j| !j.entries.is_empty()));
+
+    w.updater(&mut m).remove_apps(&names(&["yy"])).unwrap();
+
+    assert!(!has(&m, "yy"));
+    assert_eq!(state_of(&w, &mut m, "yy"), AppState::Available);
+}
+
+#[test]
+fn an_app_left_part_done_whose_picked_requirer_needs_it_is_missing_and_finished_by_the_next_update() {
+    let w = world_with_kit();
+    let mut m = fake(&w, &[]);
+    w.updater(&mut m).add_apps(&names(&["kit"]), None).unwrap();
+    let mut agent = user_journal(&w, "agent").unwrap();
+    agent.complete = false;
+    agent.save(&w.user.app_journals()).unwrap();
+
+    assert_eq!(state_of(&w, &mut m, "agent"), AppState::Missing);
+    let mut events = Vec::new();
+    w.reporting(&mut m, &mut events).update(yes()).unwrap();
+
+    assert!(
+        unfinished_warnings(&events, "agent").is_empty(),
+        "{:?}",
+        warnings(&events)
+    );
+    assert!(user_journal(&w, "agent").unwrap().complete);
+}
+
+#[test]
+fn an_install_whose_pick_cant_be_written_is_undone() {
+    let w = world_with_zz(false);
+    let mut m = fake(&w, &[]);
+    // A folder where the picks' temporary file goes: the write fails, even as root.
+    let mut blocked = w.user.app_picks().into_os_string();
+    blocked.push(format!(".tmp-{}", std::process::id()));
+    fs::create_dir_all(&blocked).unwrap();
+
+    let added = w.updater(&mut m).add_apps(&names(&["zz"]), None);
+
+    let err = added.unwrap_err();
+    assert!(
+        chain(&err).contains("the picks couldn't be written, so nothing changed"),
+        "{}",
+        chain(&err)
+    );
+    assert!(!has(&m, "zz") && !host(&m).home().join("zz").exists());
+    assert_eq!((user_journal(&w, "zz"), root_journal(&w, "zz")), (None, None));
+    assert!(picked(&w).is_empty());
+    assert_eq!(state_of(&w, &mut m, "zz"), AppState::Available);
+}
+
+#[test]
+fn a_part_done_app_the_catalog_dropped_warns_that_nothing_can_take_it_and_where_its_journals_are() {
+    let w = world_with_zz(true);
+    let mut m = fake(&w, &[]);
+    stopped_at(&mut m, "apt:zz", |m| w.updater(m).add_apps(&names(&["zz"]), None));
+    let folder = w.sys.catalog().join("zz");
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::remove_dir_all(&folder).unwrap();
+    let mut events = Vec::new();
+
+    w.reporting(&mut m, &mut events).update(yes()).unwrap();
+
+    let warned = unfinished_warnings(&events, "zz");
+    assert_eq!(warned.len(), 1, "{:?}", warnings(&events));
+    assert!(warned[0].contains("catalog no longer has it"), "{warned:?}");
+    assert!(
+        warned[0].contains(&w.user.app_journals().join("zz").display().to_string()),
+        "{warned:?}"
+    );
+    assert!(!warned[0].contains("kubaos app add"), "{warned:?}");
+}
+
+#[test]
+fn an_unreadable_root_journal_of_an_app_the_catalog_lacks_leaves_the_status_to_the_others() {
+    let w = world();
+    let mut m = fake(&w, &[]);
+    put(&w.sys.app_journals().join("gone/journal.toml"), "not a journal");
+
+    let status = w.updater(&mut m).app_status();
+
+    assert!(status.is_ok(), "{status:?}");
+    let mut events = Vec::new();
+    w.reporting(&mut m, &mut events).update(yes()).unwrap();
+    let warned: Vec<&str> = warnings(&events).into_iter().filter(|w| w.contains("gone")).collect();
+    assert_eq!(warned.len(), 1, "{:?}", warnings(&events));
+    assert!(
+        warned[0].starts_with("an app a stopped run may have left part done can't be told"),
+        "{warned:?}"
+    );
+}

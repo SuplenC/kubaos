@@ -327,17 +327,20 @@ impl<M: Machine> Updater<'_, M> {
                 return AppChanges::default();
             }
         };
-        self.warn_unfinished(&picks);
-        if picks.iter().next().is_none() {
-            return AppChanges::default();
-        }
+        let picked = picks.iter().next().is_some();
         let catalog = match Catalog::load(&self.sys.catalog()) {
             Ok(catalog) => catalog,
             Err(e) => {
-                self.j.warn(format!("no apps installed: {}", chain(&e)));
+                if picked {
+                    self.j.warn(format!("no apps installed: {}", chain(&e)));
+                }
                 return AppChanges::default();
             }
         };
+        self.warn_unfinished(&picks, &catalog);
+        if !picked {
+            return AppChanges::default();
+        }
         let wanted = self.picked_apps(&catalog, &picks);
         if wanted.is_empty() {
             return AppChanges::default();
@@ -417,21 +420,32 @@ impl<M: Machine> Updater<'_, M> {
         changes
     }
 
-    /// Warns of each app a stopped install or removal left part done that no update finishes,
-    /// with `picks`, naming what finishes it and what takes it.
-    fn warn_unfinished(&mut self, picks: &Picks) {
-        match status::unfinished(&self.user.app_journals(), &self.sys.app_journals(), picks) {
-            Ok(unfinished) => {
-                for id in unfinished {
-                    self.j.warn(format!(
-                        "{id} was stopped part way through its install or removal, and nothing finishes it: kubaos app add {id} does, kubaos app remove {id} takes what it left"
-                    ));
+    /// Warns of each app a stopped install or removal left part done that no update for `picks`
+    /// finishes, naming what finishes it and what takes it, or, for an app `catalog` no longer
+    /// has, which nothing can, where its journals are.
+    fn warn_unfinished(&mut self, picks: &Picks, catalog: &Catalog) {
+        let (journals, root_journals) = (self.user.app_journals(), self.sys.app_journals());
+        for leftover in status::unfinished(&journals, &root_journals, picks, catalog) {
+            let text = match leftover {
+                Ok(left) if left.in_catalog => {
+                    let id = &left.id;
+                    let setup = left.setup.map(|s| format!(" --setup {s}")).unwrap_or_default();
+                    format!(
+                        "{id} was stopped part way through its install or removal, and nothing finishes it: kubaos app add {id}{setup} does, kubaos app remove {id} takes what it left"
+                    )
                 }
-            }
-            Err(e) => self.j.warn(format!(
-                "the apps a stopped run left part done can't be told: {}",
-                chain(&e)
-            )),
+                Ok(left) => format!(
+                    "{id} was stopped part way through its install or removal, and this release's catalog no longer has it, so KubaOS can neither finish nor remove it: {} and {} record what it did",
+                    journals.join(&left.id).display(),
+                    root_journals.join(&left.id).display(),
+                    id = left.id,
+                ),
+                Err(e) => format!(
+                    "an app a stopped run may have left part done can't be told: {}",
+                    chain(&e)
+                ),
+            };
+            self.j.warn(text);
         }
     }
 

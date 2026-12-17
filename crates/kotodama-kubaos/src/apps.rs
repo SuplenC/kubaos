@@ -740,12 +740,12 @@ impl Running {
     }
 }
 
-/// "Install Google Chrome", for an app that isn't on the machine: its summary, and its tags among
-/// its keywords.
 /// The subtitles of an unfinished app's Items: a stopped install or removal left it part done.
 const UNFINISHED_INSTALL: &str = "Unfinished: an install or removal was stopped part way; this finishes the install";
 const UNFINISHED_REMOVE: &str = "Unfinished: an install or removal was stopped part way; this takes what it left";
 
+/// "Install Google Chrome", for an app that isn't on the machine: its summary, and its tags among
+/// its keywords; for an unfinished app, that it finishes the install.
 fn install_item(app: &AppStatus) -> Item {
     let title = format!("Install {}", app.name);
     let subtitle = if app.state == AppState::Unfinished {

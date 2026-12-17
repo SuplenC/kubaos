@@ -124,7 +124,7 @@ pub enum StepError {
 pub enum EngineError {
     #[error(transparent)]
     Folder(FolderError),
-    #[error("writing the picks")]
+    #[error("the picks couldn't be written, so nothing changed")]
     Picks(#[source] PicksError),
     #[error(transparent)]
     Release(Box<StepError>),
@@ -2090,7 +2090,16 @@ impl<'a> Engine<'a> {
         if undid {
             finished.switch |= self.check_again(id, setup, &steps)?;
         }
-        self.completed(id, setup, by)?;
+        if let Err(e) = self.completed(id, setup, by) {
+            // Nothing says the app stands, so what the install did goes, as after a failed step.
+            let rollback = if was_complete {
+                this_run
+            } else {
+                self.undoables(id, &steps)?
+            };
+            self.undo_all(id, total, rollback, !was_complete);
+            return Err(e);
+        }
         Ok(finished)
     }
 

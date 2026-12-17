@@ -305,8 +305,9 @@ impl Engine<'_> {
     /// Lets go of the apps in `left`, which the setup the app `id` left required: each forgets
     /// that `id` brought it, and one that nothing with a journal brought besides, no installed app
     /// requires and `picks` hasn't goes, through [`Engine::remove_with`], each reported removed.
-    /// One that can't be removed is a warning, and keeps `id` as what brought it, so the app's
-    /// own removal takes it.
+    /// It forgets `id` before its removal starts, so one stopped part way is no app's; one that
+    /// can't be removed is a warning, and as it was, it keeps `id` as what brought it, so the
+    /// app's own removal takes it, while one rolled back in part stays no app's.
     fn leave(&mut self, id: &str, left: &[String], picks: &Picks) -> Vec<Ran> {
         let mut ran = Vec::new();
         for gone in left {
@@ -340,6 +341,17 @@ impl Engine<'_> {
                 }
                 continue;
             }
+            // No longer what brought it before it starts to go, so a removal stopped part way
+            // leaves it to no app that doesn't need it.
+            journal.brought_by.retain(|by| by != id);
+            if let Err(e) = journal.save(self.user.journals()) {
+                self.warn(format!(
+                    "{} stays when the apps that need it go: {}",
+                    self.name_of(gone),
+                    crate::update::event::chain(&e)
+                ));
+                continue;
+            }
             match self.remove_with(gone, picks) {
                 Ok(removed) => ran.extend(removed.into_iter().map(|r| Ran {
                     finished: Finished {
@@ -348,15 +360,41 @@ impl Engine<'_> {
                     },
                     ..r
                 })),
-                Err(e) => self.warn(format!(
-                    "{} was there only for {}, and couldn't be removed: {}; kubaos app remove {gone} tries again",
-                    self.name_of(gone),
-                    self.name_of(id),
-                    crate::update::event::chain(&e)
-                )),
+                Err(e) => {
+                    // As it was, it is still what `id` brought; left part done, it is no app's.
+                    if !matches!(e, EngineError::RemovalHalfRolledBack { .. }) {
+                        self.rebring(gone, id);
+                    }
+                    self.warn(format!(
+                        "{} was there only for {}, and couldn't be removed: {}; kubaos app remove {gone} tries again",
+                        self.name_of(gone),
+                        self.name_of(id),
+                        crate::update::event::chain(&e)
+                    ));
+                }
             }
         }
         ran
+    }
+
+    /// Records again that the app `by` brought the app `id`, whose removal failed and left it as
+    /// it was; one that can't be written is a warning.
+    fn rebring(&mut self, id: &str, by: &str) {
+        let brought = Journal::read(self.user.journals(), id).and_then(|journal| match journal {
+            Some(mut journal) if !journal.brought_by.iter().any(|b| b == by) => {
+                journal.brought_by.push(by.to_owned());
+                journal.save(self.user.journals())
+            }
+            _ => Ok(()),
+        });
+        if let Err(e) = brought {
+            self.warn(format!(
+                "{} no longer counts {} as needing it: {}",
+                self.name_of(id),
+                self.name_of(by),
+                crate::update::event::chain(&e)
+            ));
+        }
     }
 
     /// Takes out of each app's journal of `recorded` the apps a failed install recorded bringing

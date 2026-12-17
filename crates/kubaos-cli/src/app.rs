@@ -371,7 +371,7 @@ fn table(status: &Status) -> String {
                 "",
                 "",
                 "",
-                rolled_back_line(&app.id, rolled)
+                rolled_back_line(&app.id, app.part_done_in.as_deref(), rolled)
             );
         }
     }
@@ -507,15 +507,21 @@ fn show(id: &str, json: bool) -> ExitCode {
 }
 
 /// The line under an app in `kubaos app status` whose last removal was rolled back.
-fn rolled_back_line(id: &str, rolled: &journal::RolledBack) -> String {
+fn rolled_back_line(id: &str, setup: Option<&str>, rolled: &journal::RolledBack) -> String {
     if rolled.whole {
         format!("its last removal was rolled back: {}", rolled.why)
     } else {
         format!(
-            "its last removal was rolled back in part ({}): kubaos app add {id} finishes it, kubaos app remove {id} removes it",
-            rolled.why
+            "its last removal was rolled back in part ({}): kubaos app add {} finishes it, kubaos app remove {id} removes it",
+            rolled.why,
+            add_args(id, setup)
         )
     }
+}
+
+/// `kubaos app add`'s arguments for the app `id` in `setup`.
+fn add_args(id: &str, setup: Option<&str>) -> String {
+    setup.map_or_else(|| id.to_owned(), |setup| format!("{id} --setup {setup}"))
 }
 
 /// An app as `kubaos app show` prints it.
@@ -567,7 +573,8 @@ fn show_text(shown: &Showing) -> String {
             "Its last removal was rolled back, so it's all still here.".to_owned()
         } else {
             format!(
-                "Its last removal was rolled back only in part: some steps aren't back yet. kubaos app add {id} puts them back, kubaos app remove {id} tries the removal again."
+                "Its last removal was rolled back only in part: some steps aren't back yet. kubaos app add {} puts them back, kubaos app remove {id} tries the removal again.",
+                add_args(id, shown.setup.as_deref())
             )
         };
         let _ = writeln!(out, "{said} What stopped it: {}", rolled.why);

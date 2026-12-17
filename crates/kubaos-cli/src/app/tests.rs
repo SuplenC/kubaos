@@ -30,6 +30,7 @@ fn app(id: &str, name: &str, picked: bool, state: AppState, version: Option<&str
         state,
         version: version.map(str::to_owned),
         setup: None,
+        part_done_in: None,
         setups: Vec::new(),
         configurable: false,
         removal_rolled_back: None,
@@ -332,6 +333,7 @@ fn show_says_a_rolled_back_removal_left_everything_only_when_it_did() {
 #[test]
 fn the_status_says_a_rollback_in_part_is_finished_by_adding_the_app_and_taken_by_removing_it() {
     let mut desk = app("desk", "Desk", false, AppState::Unfinished, None);
+    desk.part_done_in = Some("studio".into());
     desk.removal_rolled_back = Some(RolledBack {
         whole: false,
         why: "Install Desk: apt is busy".into(),
@@ -344,8 +346,8 @@ fn the_status_says_a_rollback_in_part_is_finished_by_adding_the_app_and_taken_by
 
     assert!(
         table(&status).contains(
-            "  its last removal was rolled back in part (Install Desk: apt is busy): kubaos app add desk finishes it, \
-             kubaos app remove desk removes it\n"
+            "  its last removal was rolled back in part (Install Desk: apt is busy): kubaos app add desk --setup \
+             studio finishes it, kubaos app remove desk removes it\n"
         ),
         "{}",
         table(&status)
