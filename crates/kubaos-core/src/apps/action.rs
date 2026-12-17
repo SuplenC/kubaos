@@ -148,7 +148,7 @@ pub enum ActionError {
     PinnedInFolder,
     #[error("the app's newest release has no {file}")]
     NotInRelease { file: String },
-    #[error("its vendor can't say where {file} is, and no journal records it")]
+    #[error("the release its journals record has no {file}")]
     NotRecorded { file: String },
     #[error("the app has no release to take its downloads from")]
     NoRelease,

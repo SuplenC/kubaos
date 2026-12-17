@@ -246,3 +246,112 @@ fn an_update_that_finds_nothing_new_asks_the_vendor_once_and_a_new_release_once_
 
     assert_eq!((unchanged, moved), (1, 2));
 }
+
+/// An app of a GitHub release whose root step needs none of it, an `apt` package, beside the
+/// user's download of it, as Logseq's and Zen's are; the download first with `download_first`.
+fn apt_beside_download(download_first: bool) -> String {
+    let apt = "[[action]]\nname = \"Install zstd\"\nkind = \"apt\"\npackages = [\"zstd\"]\n";
+    let download = "[[action]]\nname = \"Download the tool\"\nkind = \"download\"\nto = \"~/.local/opt/tool/tool\"\n\
+                    unpack = \"file\"\namd64 = { file = \"tool-@VERSION@\" }\n";
+    let (first, second) = if download_first {
+        (download, apt)
+    } else {
+        (apt, download)
+    };
+    app(&format!("{}\n{first}\n{second}", release_table("vendor/tool-app")))
+}
+
+/// An app of one root `apt` step, which starts root in a run.
+fn plain() -> String {
+    app("[[action]]\nname = \"Install the editor\"\nkind = \"apt\"\npackages = [\"editor\"]\n")
+}
+
+#[test]
+fn root_never_asks_for_a_release_its_own_steps_dont_take() {
+    let world = World::new(&[("plain", &plain()), ("tool-app", &apt_beside_download(false))]);
+    world.serve("tool-app", "1.0", "tool-@VERSION@", "one");
+    world.install("tool-app", true).0.unwrap();
+    assert_eq!(
+        world.host.state.borrow().feeds_asked.len(),
+        1,
+        "a fresh install asks once"
+    );
+    world.feed_down("tool-app");
+    let mut events = Events::default();
+
+    with_engine(&world, &mut events, |e| {
+        e.install("plain", None)?;
+        e.install("tool-app", None)
+    })
+    .unwrap();
+
+    assert!(stays_at(&events, "1.0"), "{:?}", events.0);
+    let tool = world.host_home().join(".local/opt/tool/tool");
+    assert_eq!(fs::read_to_string(tool).unwrap(), "one");
+}
+
+#[test]
+fn a_new_release_reaches_the_users_side_though_root_started_earlier_could_ask_no_vendor() {
+    let world = World::new(&[("plain", &plain()), ("tool-app", &apt_beside_download(true))]);
+    world.serve("tool-app", "1.0", "tool-@VERSION@", "one");
+    world.install("tool-app", true).0.unwrap();
+    world.serve("tool-app", "2.0", "tool-@VERSION@", "two");
+    // The user's side is answered, and every request after it finds GitHub's rate limit.
+    let asked = world.host.state.borrow().feeds_asked.len();
+    world.host.state.borrow_mut().feeds_answer = Some(asked + 1);
+
+    with_engine(&world, &mut Events::default(), |e| {
+        e.install("plain", None)?;
+        e.install("tool-app", None)
+    })
+    .unwrap();
+
+    let tool = world.host_home().join(".local/opt/tool/tool");
+    assert_eq!(fs::read_to_string(tool).unwrap(), "two");
+    assert_eq!(world.host.state.borrow().feeds_asked.len(), asked + 1);
+}
+
+/// The vendor app of [`deb_app`] installed at 1.0 before KubaOS kept journals, and taken in,
+/// owned: root's half waits for the next run that starts root.
+fn deb_app_taken_in() -> World {
+    let world = World::new(&[("vendor-app", &deb_app())]);
+    serve_deb(&world, "1.0");
+    world.install("vendor-app", true).0.unwrap();
+    Journal::forget(&world.user_journals, "vendor-app").unwrap();
+    Journal::forget(&world.root_journals, "vendor-app").unwrap();
+    let taken = with_engine(&world, &mut Events::default(), |e| e.adopt("vendor-app", true, None)).unwrap();
+    assert!(taken.is_some(), "not taken in");
+    world
+}
+
+#[test]
+fn an_app_taken_in_is_removed_whole_while_its_vendor_is_down() {
+    let world = deb_app_taken_in();
+    world.feed_down("vendor-app");
+
+    world.remove("vendor-app").0.unwrap();
+
+    assert!(!world.host.state.borrow().dpkg.contains_key("vendor-app"));
+    assert_eq!(world.journals("vendor-app"), (None, None));
+}
+
+#[test]
+fn an_app_taken_in_whose_vendor_is_down_stays_as_it_is_in_an_update() {
+    let world = deb_app_taken_in();
+    world.feed_down("vendor-app");
+    let before = world.host.snapshot();
+
+    let (result, events) = world.install("vendor-app", true);
+
+    result.unwrap();
+    assert_eq!(world.host.snapshot(), before);
+    assert_eq!(world.host.state.borrow().dpkg["vendor-app"], "1.0");
+    assert!(
+        events
+            .0
+            .iter()
+            .any(|e| matches!(e, UpdateEvent::Note { text } if text.starts_with("Test stays as it is: "))),
+        "{:?}",
+        events.0
+    );
+}

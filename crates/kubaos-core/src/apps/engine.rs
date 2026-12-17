@@ -372,6 +372,7 @@ impl<'h> Keeper<'h> {
         folder.release.as_ref()?;
         let recorded = self.recorded_release(folder)?;
         self.releases.insert(folder.id.clone(), recorded.clone());
+        self.kept.insert(folder.id.clone());
         Some(recorded)
     }
 
@@ -403,7 +404,12 @@ impl<'h> Keeper<'h> {
                 let (Kind::Deb { version, .. } | Kind::Download { version, .. }) = &entry.action.kind else {
                     continue;
                 };
-                if version.is_empty() {
+                // A `.deb` taken in by its package alone while its vendor was down records no
+                // file to keep.
+                let downloaded = ["amd64", "arm64"]
+                    .into_iter()
+                    .any(|arch| entry.action.download(arch).is_some_and(|d| !d.url.is_empty()));
+                if version.is_empty() || !downloaded {
                     continue;
                 }
                 let release = recorded.get_or_insert_with(|| Newest {
@@ -437,10 +443,22 @@ impl<'h> Keeper<'h> {
         recorded
     }
 
-    /// This side's steps of the app `id` in `setup`, by number, resolved for this machine.
+    /// This side's steps of the app `id` in `setup`, by number, resolved for this machine. The
+    /// vendor is asked only when one of them takes the release: root's `apt` step beside the
+    /// user's download never waits on a feed.
     fn steps(&mut self, id: &str, setup: Option<&str>) -> Result<(Folder, Vec<(usize, Action)>), StepError> {
         let folder = Folder::load(&self.catalog, id).map_err(StepError::Folder)?;
-        let words = self.words_for(&folder)?;
+        let arch = self.host.arch().to_owned();
+        let takes_release = folder
+            .steps(setup)
+            .map_err(StepError::Folder)?
+            .iter()
+            .any(|action| action.side() == self.side && action.takes_release(&arch));
+        let words = if takes_release {
+            self.words_for(&folder)?
+        } else {
+            self.words()
+        };
         let kept = self.kept.contains(id);
         let steps = folder
             .steps(setup)
@@ -711,6 +729,47 @@ impl<'h> Keeper<'h> {
         }
     }
 
+    /// This side's steps of the app `id` in `setup` as they resolve while its vendor can't say its
+    /// release, for taking in what the machine has: a `.deb` found by its package alone, at the
+    /// version the machine has, and every step that needs no release. A step that needs the
+    /// release otherwise is left out, for the next run to record or do.
+    fn found_steps(&mut self, id: &str, setup: Option<&str>) -> Result<Vec<(usize, Action)>, StepError> {
+        let folder = Folder::load(&self.catalog, id).map_err(StepError::Folder)?;
+        let words = self.words();
+        let mut found = Vec::new();
+        for (i, action) in folder.steps(setup).map_err(StepError::Folder)?.into_iter().enumerate() {
+            if action.side() != self.side {
+                continue;
+            }
+            let resolved = if let Kind::Deb { package, .. } = &action.kind {
+                let have = self
+                    .host
+                    .version(package)
+                    .map_err(|e| StepError::Perform(PerformError::Host(e)))?;
+                let Some(have) = have else {
+                    continue;
+                };
+                let mut found = action.clone();
+                if let Kind::Deb { version, .. } = &mut found.kind {
+                    *version = have;
+                }
+                found
+            } else if action.takes_release(&words.arch) {
+                continue;
+            } else {
+                action.resolve(&words, &folder.dir).map_err(|e| {
+                    StepError::Folder(FolderError::Action {
+                        setup: setup.map(str::to_owned),
+                        position: i + 1,
+                        source: e,
+                    })
+                })?
+            };
+            found.push((i + 1, resolved));
+        }
+        Ok(found)
+    }
+
     /// Records the steps of this side of the app `id` in `setup` that check done, without
     /// running anything else, for an app the machine had before it had a journal. With `owned`
     /// (KubaOS put the app there), a step owns what its undo can take back as a machine without
@@ -728,7 +787,11 @@ impl<'h> Keeper<'h> {
     ///
     /// The step that couldn't be resolved or checked, or the journal that couldn't be written.
     pub fn adopt(&mut self, id: &str, setup: Option<&str>, owned: bool) -> Result<usize, StepError> {
-        let (_, steps) = self.steps(id, setup)?;
+        let steps = match self.steps(id, setup) {
+            Ok((_, steps)) => steps,
+            Err(StepError::Release { .. }) => self.found_steps(id, setup)?,
+            Err(e) => return Err(e),
+        };
         let mut journal = self.journal_in(id, setup)?.unwrap_or_else(|| Journal::new(id, setup));
         let mark = self.journals.join(format!("{id}{LINGER_MARK}"));
         let lingered_off = owned && mark.is_file();
@@ -1872,11 +1935,14 @@ impl<'a> Engine<'a> {
             .into_iter()
             .cloned()
             .collect();
-        let Begun {
+        let Some(Begun {
             switching,
             was_complete,
             journaled,
-        } = self.begin(&folder, id, setup)?;
+        }) = self.begin(&folder, id, setup)?
+        else {
+            return Ok(Finished::default());
+        };
         let mut finished = Finished::default();
         if switching {
             finished.switch |= self.switch_away(id, &folder)?;
@@ -1965,12 +2031,24 @@ impl<'a> Engine<'a> {
     /// What an install starts from: whether it switches setups and whether the app was complete,
     /// with its ready checks passed when something will change, root started when a step needs
     /// it, and root's half of an adopted app recorded. Returns the steps either journal has.
-    fn begin(&mut self, folder: &Folder, id: &str, setup: Option<&str>) -> Result<Begun, EngineError> {
+    /// Readies the install of the app of `folder` in `setup`: none when the app is installed in
+    /// that setup, its vendor can't say its newest release and no journal records one (an app
+    /// taken in whose root half isn't recorded yet), which stays as it is, with a note.
+    fn begin(&mut self, folder: &Folder, id: &str, setup: Option<&str>) -> Result<Option<Begun>, EngineError> {
         // First, so an install whose vendor can't name its newest release changes nothing and
         // asks for no password.
-        self.user
-            .release(folder)
-            .map_err(|e| EngineError::Release(Box::new(e)))?;
+        if let Err(e) = self.user.release(folder) {
+            let installed = Journal::read(self.user.journals(), id)
+                .map_err(EngineError::Journal)?
+                .is_some_and(|j| j.complete && j.setup.as_deref() == setup);
+            if !installed {
+                return Err(EngineError::Release(Box::new(e)));
+            }
+            self.sink.event(&UpdateEvent::Note {
+                text: format!("{} stays as it is: {}", folder.name, crate::update::event::chain(&e)),
+            });
+            return Ok(None);
+        }
         // A release kept as the journals record it is said now, whether or not a step runs.
         self.user_notes();
         let user_journal = self.journal(Side::User, id)?;
@@ -2022,12 +2100,15 @@ impl<'a> Engine<'a> {
         if adopting {
             self.adopt_root(id)?;
         }
-        self.preflight(id, setup, needs_root)?;
-        Ok(Begun {
+        // Root started for an app earlier in the run checks this one's root steps too, so it is
+        // asked before any of them goes out, and finds its release before any step runs.
+        let root_steps = all.iter().any(|a| a.side() == Side::Root);
+        self.preflight(id, setup, needs_root || (self.root_started && root_steps))?;
+        Ok(Some(Begun {
             switching,
             was_complete,
             journaled,
-        })
+        }))
     }
 
     /// Whether a step of `side` of the install isn't settled: its journal doesn't record it as
