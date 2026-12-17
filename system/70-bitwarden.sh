@@ -19,10 +19,10 @@
 # months behind the server. The official standalone binary exists for amd64
 # and arm64, starts as fast, and 2026.10 can unlock through the desktop app.
 #
-# Updating: the bw CLI waits for a bump here, and Bitwarden desktop's new
-# series for one in apps/bitwarden/app.toml (kubaos update moves the app within
-# its series itself). kubaos update lists both (this script's
-# --check-updates), with the new versions and sha256s to paste.
+# Updating: the bw CLI waits for a bump here; kubaos update lists a new one
+# (this script's --check-updates), with the new version and sha256s to paste.
+# Bitwarden desktop comes from the Apps catalog, which installs its newest
+# release, and kubaos update moves it on to each new one itself.
 set -euo pipefail
 # shellcheck source=system/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -66,7 +66,7 @@ Usage: $0 [--dry-run] [--no-cli] [--no-u2f] [--remove-u2f] [--check-updates]
   --remove-u2f      take the security-key lines out of /etc/pam.d/{sudo,sudo-i,polkit-1}
                     and remove the polkit drop-in (keeps $U2F_MAPPINGS); leaves it
                     out from now on too
-  --check-updates   only report newer CLI and desktop releases on GitHub, change nothing
+  --check-updates   only report a newer CLI release on GitHub, change nothing
 
 kubaos packages enable u2f turns the security key back on.
 
@@ -87,7 +87,7 @@ while (($#)); do
   shift
 done
 
-# latest_tag PREFIX: newest release tag starting with PREFIX (cli-v, desktop-v).
+# latest_tag PREFIX: newest release tag starting with PREFIX (cli-v).
 # The repo releases web, browser, desktop and CLI from one tag list, so page
 # through the newest 100 rather than asking for /releases/latest.
 latest_tag() {
@@ -105,9 +105,8 @@ if ((CHECK_ONLY)); then
   step "Bitwarden releases on GitHub"
   command -v jq >/dev/null || die "jq not found: it comes from home-manager, run system/60-nix.sh first"
   cli="$(latest_tag cli-v)" || die "can't reach the GitHub API (offline? rate-limited?)"
-  desk="$(latest_tag desktop-v)" || die "can't reach the GitHub API (offline? rate-limited?)"
-  cli="${cli#cli-v}" desk="${desk#desktop-v}"
-  if [[ -z "$cli" || -z "$desk" ]]; then
+  cli="${cli#cli-v}"
+  if [[ -z "$cli" ]]; then
     warn "couldn't read the release list (rate-limited?)"
     exit 0
   fi
@@ -118,15 +117,6 @@ if ((CHECK_ONLY)); then
     info "BW_CLI_VERSION=\"$cli\""
     info "BW_CLI_SHA256_AMD64=\"$(asset_sha256 "cli-v$cli" "bw-linux-$cli.zip")\""
     info "BW_CLI_SHA256_ARM64=\"$(asset_sha256 "cli-v$cli" "bw-linux-arm64-$cli.zip")\""
-  fi
-  # The deb action's version: the one `version = "…"` line of the app's folder.
-  pinned="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$DOTFILES_DIR/apps/bitwarden/app.toml" | head -n 1)"
-  if [[ "$desk" == "$pinned" ]]; then
-    ok "Bitwarden desktop $pinned is the latest"
-  else
-    warn "Bitwarden desktop $desk is out (pinned: $pinned). New pins for apps/bitwarden/app.toml:"
-    info "version = \"$desk\""
-    info "amd64 = { url = \"$RELEASES/desktop-v$desk/oss-Bitwarden-$desk-amd64.deb\", sha256 = \"$(asset_sha256 "desktop-v$desk" "oss-Bitwarden-$desk-amd64.deb")\" }"
   fi
   info "Release notes: https://github.com/bitwarden/clients/releases"
   exit 0

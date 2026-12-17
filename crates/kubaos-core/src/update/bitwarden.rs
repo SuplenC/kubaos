@@ -1,9 +1,9 @@
 //! Bitwarden desktop's releases on GitHub, as the update's Bitwarden phase reads them: which one
 //! to move to, and whether a download is the one GitHub published.
 //!
-//! The Apps catalog installs one pinned `.deb` (`apps/bitwarden/app.toml`); an update moves it on
-//! to the newest release of the same major series (the year, as Bitwarden numbers them:
-//! `2026.10.1`). A new series waits for a KubaOS release that pins it.
+//! The Apps catalog installs the newest release's `.deb` (`apps/bitwarden/app.toml`); an update
+//! moves it on to the newest release, whatever year Bitwarden numbers it with (`2026.10.1`), as
+//! every catalog download follows its vendor's newest release.
 //!
 //! # Owns
 //!
@@ -56,15 +56,6 @@ fn deb_names(version: &Version) -> [String; 2] {
     [format!("oss-{deb}"), deb]
 }
 
-/// What an update does with Bitwarden.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Choice {
-    /// The newest release of the installed series, when it is newer than the installed one.
-    pub update: Option<Release>,
-    /// The newest release of a later series, which waits for a KubaOS release.
-    pub waiting: Option<Version>,
-}
-
 /// GitHub's release list could not be read.
 #[derive(Debug, thiserror::Error)]
 #[error("reading GitHub's list of Bitwarden releases")]
@@ -115,21 +106,13 @@ pub fn parse_releases(json: &str) -> Result<Vec<Release>, ReleasesError> {
         .collect())
 }
 
-/// The release to move to from `installed`: the newest of its major series that is newer, and
-/// the newest of a later series, which waits.
-pub fn choose(installed: &Version, releases: &[Release]) -> Choice {
-    let update = releases
+/// The release to move to from `installed`: the newest, when it is newer.
+pub fn choose(installed: &Version, releases: &[Release]) -> Option<Release> {
+    releases
         .iter()
-        .filter(|release| release.version.major == installed.major && release.version > *installed)
+        .filter(|release| release.version > *installed)
         .max_by(|a, b| a.version.cmp(&b.version))
-        .cloned();
-    let waiting = releases
-        .iter()
-        .map(|release| &release.version)
-        .filter(|version| version.major > installed.major)
-        .max()
-        .cloned();
-    Choice { update, waiting }
+        .cloned()
 }
 
 /// The installed version from `dpkg-query -W -f '${Version}' bitwarden`; none when it isn't one.

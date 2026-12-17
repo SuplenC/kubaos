@@ -8,10 +8,11 @@
 //! migrations; the picked apps of the catalog the machine lacks; `nix flake update` of the user
 //! flake; relinking what `system/` took from KubaOS's
 //! nixpkgs; the switch; the Suites' tools moved to their newest patch releases; the Bitwarden
-//! check; Bitwarden desktop and the Nix daemon moved on within their series, each a phase whose
-//! failure is only a warning; the user migrations; firmware through fwupd; and the new release
-//! record. Packages first, then migrations, which are written against the new packages. Firmware
-//! comes last: it never stops an update, and the question it may ask comes once the rest is done.
+//! check; Bitwarden desktop moved on to its newest release and the Nix daemon within its series,
+//! each a phase whose failure is only a warning; the user migrations; firmware through fwupd; and
+//! the new release record. Packages first, then migrations, which are written against the new
+//! packages. Firmware comes last: it never stops an update, and the question it may ask comes once
+//! the rest is done.
 //!
 //! Each stage is a [`Phase`] of the progress stream (`event.rs`). Programs run with their output
 //! captured: every line goes to the run's log and to the stream, never to the terminal directly.
@@ -1515,8 +1516,7 @@ impl<'a, M: Machine> Updater<'a, M> {
         ))
     }
 
-    /// Reports newer releases of the bw CLI, a pinned download, not an apt package. Bitwarden
-    /// desktop has a phase of its own, so the script's line about it is left out.
+    /// Reports newer releases of the bw CLI, a pinned download, not an apt package.
     fn check_bitwarden(&mut self) {
         let script = self.sys.checkout().join("system/70-bitwarden.sh");
         if !script.is_file() {
@@ -1645,9 +1645,6 @@ fn count(n: usize, what: &str) -> String {
 /// "bw CLI 2025.2.0 is out (pinned: 2025.1.0)".
 fn bitwarden_news(line: &str) -> Option<String> {
     let text = line.trim().strip_prefix("!!")?.trim();
-    if text.starts_with("Bitwarden desktop") {
-        return None;
-    }
     let text = text.split(". New pins").next().unwrap_or(text);
     Some(format!("Bitwarden: {text}"))
 }
