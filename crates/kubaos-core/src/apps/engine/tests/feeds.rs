@@ -311,47 +311,123 @@ fn a_new_release_reaches_the_users_side_though_root_started_earlier_could_ask_no
     assert_eq!(world.host.state.borrow().feeds_asked.len(), asked + 1);
 }
 
-/// The vendor app of [`deb_app`] installed at 1.0 before KubaOS kept journals, and taken in,
-/// owned: root's half waits for the next run that starts root.
-fn deb_app_taken_in() -> World {
-    let world = World::new(&[("vendor-app", &deb_app())]);
-    serve_deb(&world, "1.0");
-    world.install("vendor-app", true).0.unwrap();
-    Journal::forget(&world.user_journals, "vendor-app").unwrap();
-    Journal::forget(&world.root_journals, "vendor-app").unwrap();
-    let taken = with_engine(&world, &mut Events::default(), |e| e.adopt("vendor-app", true, None)).unwrap();
+/// `world`'s app `id`, installed, taken in again as if it was there before KubaOS kept journals,
+/// owned, with its vendor answering: root's half waits for the next run that starts root.
+fn taken_in(world: &World, id: &str) {
+    Journal::forget(&world.user_journals, id).unwrap();
+    Journal::forget(&world.root_journals, id).unwrap();
+    let taken = with_engine(world, &mut Events::default(), |e| e.adopt(id, true, None)).unwrap();
     assert!(taken.is_some(), "not taken in");
-    world
+    assert!(world.journals(id).0.unwrap().root_adoption.is_some());
+}
+
+/// Whether `events` hold a warning that starts with `text`.
+fn warned(events: &Events, text: &str) -> bool {
+    events
+        .0
+        .iter()
+        .any(|e| matches!(e, UpdateEvent::Warning { text: said } if said.starts_with(text)))
+}
+
+/// An app of one root download of its release, as argocd's and kind's are.
+fn root_download() -> String {
+    app(&format!(
+        "{}\n[[action]]\nname = \"Download the tool\"\nkind = \"download\"\nto = \"/usr/local/bin/tool\"\n\
+         unpack = \"file\"\namd64 = {{ file = \"tool-@VERSION@\" }}\n",
+        release_table("vendor/tool-app")
+    ))
+}
+
+/// The vendor app of [`deb_app`] with the user's download of the same release beside its root
+/// `.deb`, as T3 Code's service setup has.
+fn deb_beside_download() -> String {
+    format!(
+        "{}\n[[action]]\nname = \"Download the runtime\"\nkind = \"download\"\nto = \"~/.local/opt/vendor/runtime\"\n\
+         unpack = \"file\"\namd64 = {{ file = \"runtime-@VERSION@\" }}\n",
+        deb_app()
+    )
 }
 
 #[test]
-fn an_app_taken_in_is_removed_whole_while_its_vendor_is_down() {
-    let world = deb_app_taken_in();
-    world.feed_down("vendor-app");
+fn an_app_taken_in_whose_root_half_needs_its_vendor_isnt_removed_while_the_vendor_is_down() {
+    let world = World::new(&[("tool-app", &root_download())]);
+    world.serve("tool-app", "1.0", "tool-@VERSION@", "one");
+    world.install("tool-app", true).0.unwrap();
+    taken_in(&world, "tool-app");
+    world.feed_down("tool-app");
+    let before = (world.host.snapshot(), world.journals("tool-app"));
 
-    world.remove("vendor-app").0.unwrap();
+    let (result, _) = world.remove("tool-app");
 
-    assert!(!world.host.state.borrow().dpkg.contains_key("vendor-app"));
-    assert_eq!(world.journals("vendor-app"), (None, None));
+    let Err(e @ EngineError::Unreachable { .. }) = result else {
+        panic!("not refused: {result:?}");
+    };
+    assert!(
+        e.to_string()
+            .ends_with("so KubaOS can't tell what it installed; try again when it answers"),
+        "{e}"
+    );
+    assert_eq!((world.host.snapshot(), world.journals("tool-app")), before);
+    world.serve("tool-app", "1.0", "tool-@VERSION@", "one");
+    world.remove("tool-app").0.unwrap();
+    assert!(!world.system_path("/usr/local/bin/tool").exists());
 }
 
 #[test]
-fn an_app_taken_in_whose_vendor_is_down_stays_as_it_is_in_an_update() {
-    let world = deb_app_taken_in();
+fn an_app_whose_vendor_is_down_isnt_taken_in_and_is_taken_in_whole_once_it_answers() {
+    let world = World::new(&[("tool-app", &apt_beside_download(false))]);
+    world.serve("tool-app", "1.0", "tool-@VERSION@", "one");
+    world.install("tool-app", true).0.unwrap();
+    Journal::forget(&world.user_journals, "tool-app").unwrap();
+    Journal::forget(&world.root_journals, "tool-app").unwrap();
+    world.feed_down("tool-app");
+    let mut events = Events::default();
+
+    let taken = with_engine(&world, &mut events, |e| e.adopt("tool-app", true, None)).unwrap();
+
+    assert!(taken.is_none());
+    assert!(warned(&events, "Test wasn't taken in"), "{:?}", events.0);
+    assert_eq!(world.journals("tool-app"), (None, None));
+    world.serve("tool-app", "1.0", "tool-@VERSION@", "one");
+    taken_in(&world, "tool-app");
+    world.remove("tool-app").0.unwrap();
+    assert!(!world.host_home().join(".local/opt/tool/tool").exists());
+}
+
+#[test]
+fn an_app_taken_in_whose_root_half_needs_its_vendor_is_left_as_it_is_by_an_update_while_it_is_down() {
+    let world = World::new(&[("vendor-app", &deb_beside_download())]);
+    serve_deb(&world, "1.0");
+    world.serve("vendor-app", "1.0", "runtime-@VERSION@", "rt");
+    world.install("vendor-app", true).0.unwrap();
+    taken_in(&world, "vendor-app");
     world.feed_down("vendor-app");
-    let before = world.host.snapshot();
+    let before = (world.host.snapshot(), world.journals("vendor-app"));
 
     let (result, events) = world.install("vendor-app", true);
 
     result.unwrap();
-    assert_eq!(world.host.snapshot(), before);
-    assert_eq!(world.host.state.borrow().dpkg["vendor-app"], "1.0");
     assert!(
-        events
-            .0
-            .iter()
-            .any(|e| matches!(e, UpdateEvent::Note { text } if text.starts_with("Test stays as it is: "))),
+        warned(&events, "Test is left as it is: its vendor can't be reached"),
         "{:?}",
         events.0
     );
+    assert_eq!((world.host.snapshot(), world.journals("vendor-app")), before);
+    serve_deb(&world, "1.0");
+    world.serve("vendor-app", "1.0", "runtime-@VERSION@", "rt");
+    world.install("vendor-app", true).0.unwrap();
+    assert!(world.journals("vendor-app").0.unwrap().root_adoption.is_none());
+}
+
+#[test]
+fn an_installed_app_that_gains_its_first_download_while_its_vendor_is_down_fails() {
+    let world = World::new(&[("tool-app", &plain())]);
+    world.install("tool-app", true).0.unwrap();
+    world.write_app("tool-app", &apt_beside_download(false));
+    let installed = world.host.snapshot();
+
+    let (result, _) = world.install("tool-app", true);
+
+    assert!(matches!(result, Err(EngineError::Release(_))), "{result:?}");
+    assert_eq!(world.host.snapshot(), installed);
 }

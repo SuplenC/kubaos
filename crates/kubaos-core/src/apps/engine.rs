@@ -172,6 +172,10 @@ pub enum EngineError {
     NothingToConfigure { app: String },
     #[error("{app} changed with this release: kubaos update brings it up to date, then configure it")]
     Outdated { app: String },
+    #[error(
+        "{app}'s vendor can't be reached ({why}), so KubaOS can't tell what it installed; try again when it answers"
+    )]
+    Unreachable { app: String, why: String },
 }
 
 /// What stands in the way of one side's steps of an install, found before anything runs.
@@ -203,9 +207,9 @@ pub struct Keeper<'h> {
     /// The release each app's downloads take in this run, by app id: looked up once, so every
     /// step of a run takes the same one.
     releases: BTreeMap<String, Newest>,
-    /// The apps whose vendor couldn't say in this run, which keep the release their journals
-    /// record.
-    kept: BTreeSet<String>,
+    /// The apps that keep the release their journals record in this run, with why: their vendor
+    /// couldn't say, or a configure stage asks none.
+    kept: BTreeMap<String, String>,
 }
 
 /// A step a removal undid, as its entry was, and the claims its undo handed to other apps.
@@ -249,7 +253,7 @@ impl<'h> Keeper<'h> {
             other_journals: None,
             notes: Vec::new(),
             releases: BTreeMap::new(),
-            kept: BTreeSet::new(),
+            kept: BTreeMap::new(),
         }
     }
 
@@ -352,13 +356,10 @@ impl<'h> Keeper<'h> {
                         source,
                     });
                 };
-                self.notes.push(format!(
-                    "{} stays at {}: {}",
-                    folder.name,
-                    recorded.version,
-                    crate::update::event::chain(&source)
-                ));
-                self.kept.insert(folder.id.clone());
+                let why = crate::update::event::chain(&source);
+                self.notes
+                    .push(format!("{} stays at {}: {why}", folder.name, recorded.version));
+                self.kept.insert(folder.id.clone(), why);
                 recorded
             }
         };
@@ -372,7 +373,8 @@ impl<'h> Keeper<'h> {
         folder.release.as_ref()?;
         let recorded = self.recorded_release(folder)?;
         self.releases.insert(folder.id.clone(), recorded.clone());
-        self.kept.insert(folder.id.clone());
+        self.kept
+            .insert(folder.id.clone(), "a configure stage asks no vendor".to_owned());
         Some(recorded)
     }
 
@@ -404,12 +406,7 @@ impl<'h> Keeper<'h> {
                 let (Kind::Deb { version, .. } | Kind::Download { version, .. }) = &entry.action.kind else {
                     continue;
                 };
-                // A `.deb` taken in by its package alone while its vendor was down records no
-                // file to keep.
-                let downloaded = ["amd64", "arm64"]
-                    .into_iter()
-                    .any(|arch| entry.action.download(arch).is_some_and(|d| !d.url.is_empty()));
-                if version.is_empty() || !downloaded {
+                if version.is_empty() {
                     continue;
                 }
                 let release = recorded.get_or_insert_with(|| Newest {
@@ -449,9 +446,8 @@ impl<'h> Keeper<'h> {
     fn steps(&mut self, id: &str, setup: Option<&str>) -> Result<(Folder, Vec<(usize, Action)>), StepError> {
         let folder = Folder::load(&self.catalog, id).map_err(StepError::Folder)?;
         let arch = self.host.arch().to_owned();
-        let takes_release = folder
-            .steps(setup)
-            .map_err(StepError::Folder)?
+        let all = folder.steps(setup).map_err(StepError::Folder)?;
+        let takes_release = all
             .iter()
             .any(|action| action.side() == self.side && action.takes_release(&arch));
         let words = if takes_release {
@@ -459,10 +455,8 @@ impl<'h> Keeper<'h> {
         } else {
             self.words()
         };
-        let kept = self.kept.contains(id);
-        let steps = folder
-            .steps(setup)
-            .map_err(StepError::Folder)?
+        let kept = self.kept.contains_key(id);
+        let steps = all
             .into_iter()
             .enumerate()
             .filter(|(_, action)| action.side() == self.side)
@@ -729,47 +723,6 @@ impl<'h> Keeper<'h> {
         }
     }
 
-    /// This side's steps of the app `id` in `setup` as they resolve while its vendor can't say its
-    /// release, for taking in what the machine has: a `.deb` found by its package alone, at the
-    /// version the machine has, and every step that needs no release. A step that needs the
-    /// release otherwise is left out, for the next run to record or do.
-    fn found_steps(&mut self, id: &str, setup: Option<&str>) -> Result<Vec<(usize, Action)>, StepError> {
-        let folder = Folder::load(&self.catalog, id).map_err(StepError::Folder)?;
-        let words = self.words();
-        let mut found = Vec::new();
-        for (i, action) in folder.steps(setup).map_err(StepError::Folder)?.into_iter().enumerate() {
-            if action.side() != self.side {
-                continue;
-            }
-            let resolved = if let Kind::Deb { package, .. } = &action.kind {
-                let have = self
-                    .host
-                    .version(package)
-                    .map_err(|e| StepError::Perform(PerformError::Host(e)))?;
-                let Some(have) = have else {
-                    continue;
-                };
-                let mut found = action.clone();
-                if let Kind::Deb { version, .. } = &mut found.kind {
-                    *version = have;
-                }
-                found
-            } else if action.takes_release(&words.arch) {
-                continue;
-            } else {
-                action.resolve(&words, &folder.dir).map_err(|e| {
-                    StepError::Folder(FolderError::Action {
-                        setup: setup.map(str::to_owned),
-                        position: i + 1,
-                        source: e,
-                    })
-                })?
-            };
-            found.push((i + 1, resolved));
-        }
-        Ok(found)
-    }
-
     /// Records the steps of this side of the app `id` in `setup` that check done, without
     /// running anything else, for an app the machine had before it had a journal. With `owned`
     /// (KubaOS put the app there), a step owns what its undo can take back as a machine without
@@ -787,11 +740,7 @@ impl<'h> Keeper<'h> {
     ///
     /// The step that couldn't be resolved or checked, or the journal that couldn't be written.
     pub fn adopt(&mut self, id: &str, setup: Option<&str>, owned: bool) -> Result<usize, StepError> {
-        let steps = match self.steps(id, setup) {
-            Ok((_, steps)) => steps,
-            Err(StepError::Release { .. }) => self.found_steps(id, setup)?,
-            Err(e) => return Err(e),
-        };
+        let (_, steps) = self.steps(id, setup)?;
         let mut journal = self.journal_in(id, setup)?.unwrap_or_else(|| Journal::new(id, setup));
         let mark = self.journals.join(format!("{id}{LINGER_MARK}"));
         let lingered_off = owned && mark.is_file();
@@ -1444,7 +1393,7 @@ fn parts(entry: &Entry) -> impl Iterator<Item = &Entry> {
 #[derive(Clone, Debug, Default)]
 pub struct Taken {
     releases: BTreeMap<String, Newest>,
-    kept: BTreeSet<String>,
+    kept: BTreeMap<String, String>,
 }
 
 /// What tells whether an app with no journal is on the machine, for [`Engine::adopt`]: its
@@ -2031,24 +1980,23 @@ impl<'a> Engine<'a> {
     /// What an install starts from: whether it switches setups and whether the app was complete,
     /// with its ready checks passed when something will change, root started when a step needs
     /// it, and root's half of an adopted app recorded. Returns the steps either journal has.
-    /// Readies the install of the app of `folder` in `setup`: none when the app is installed in
-    /// that setup, its vendor can't say its newest release and no journal records one (an app
-    /// taken in whose root half isn't recorded yet), which stays as it is, with a note.
+    /// Readies the install of the app of `folder` in `setup`, or none for an app taken in whose
+    /// root half can't be recorded in this run ([`Engine::root_half_untold`]), which stays as it
+    /// is, with a warning, so the rest of an update goes on.
     fn begin(&mut self, folder: &Folder, id: &str, setup: Option<&str>) -> Result<Option<Begun>, EngineError> {
-        // First, so an install whose vendor can't name its newest release changes nothing and
-        // asks for no password.
-        if let Err(e) = self.user.release(folder) {
-            let installed = Journal::read(self.user.journals(), id)
-                .map_err(EngineError::Journal)?
-                .is_some_and(|j| j.complete && j.setup.as_deref() == setup);
-            if !installed {
-                return Err(EngineError::Release(Box::new(e)));
-            }
-            self.sink.event(&UpdateEvent::Note {
-                text: format!("{} stays as it is: {}", folder.name, crate::update::event::chain(&e)),
-            });
+        if let Some(why) = self.root_half_untold(folder, id, setup)? {
+            self.warn(format!(
+                "{} is left as it is: its vendor can't be reached, so KubaOS can't tell what it installed; \
+                 the next run takes it in once it answers ({why})",
+                folder.name
+            ));
             return Ok(None);
         }
+        // First, so an install whose vendor can't name its newest release changes nothing and
+        // asks for no password.
+        self.user
+            .release(folder)
+            .map_err(|e| EngineError::Release(Box::new(e)))?;
         // A release kept as the journals record it is said now, whether or not a step runs.
         self.user_notes();
         let user_journal = self.journal(Side::User, id)?;
@@ -2211,6 +2159,12 @@ impl<'a> Engine<'a> {
             .and_then(|j| j.setup.clone());
         let folder = Folder::load(&self.user.catalog, id).ok();
         if let Some(folder) = &folder {
+            if let Some(why) = self.root_half_untold(folder, id, setup.as_deref())? {
+                return Err(EngineError::Unreachable {
+                    app: folder.name.clone(),
+                    why,
+                });
+            }
             self.ready(folder, setup.as_deref())?;
         }
         if user_journal.as_ref().is_some_and(|j| j.root_adoption.is_some()) {
@@ -2461,6 +2415,17 @@ impl<'a> Engine<'a> {
         } else {
             None
         };
+        // Taken in whole or not at all: a step of either side that needs the release, which its
+        // vendor can't say, would be left out of the record and so behind on the app's removal.
+        let arch = self.user.words().arch;
+        let takes_release = folder
+            .steps(setup.as_deref())
+            .map_err(EngineError::Folder)?
+            .iter()
+            .any(|a| a.takes_release(&arch));
+        if takes_release && let Err(e) = self.user.release(&folder) {
+            return Ok(self.untold(&folder, &e));
+        }
         match self.user.adopt(id, setup.as_deref(), owned) {
             Ok(_) => {}
             Err(e @ StepError::Release { .. }) => return Ok(self.untold(&folder, &e)),
@@ -2484,6 +2449,35 @@ impl<'a> Engine<'a> {
         journal.root_adoption = has_root.then_some(if owned { Adoption::Owned } else { Adoption::Found });
         journal.save(self.user.journals()).map_err(EngineError::Journal)?;
         Ok(Some(Adopted { setup }))
+    }
+
+    /// Why root's half of the app of `folder` in `setup`, taken in on the user's side and not yet
+    /// recorded by root, can't be recorded now: one of root's steps needs the release, and its
+    /// vendor can't say it, while root keeps no journal of the app to fall back on. None when it
+    /// can, or when root's half is recorded already.
+    fn root_half_untold(
+        &mut self,
+        folder: &Folder,
+        id: &str,
+        setup: Option<&str>,
+    ) -> Result<Option<String>, EngineError> {
+        let half = Journal::read(self.user.journals(), id)
+            .map_err(EngineError::Journal)?
+            .is_some_and(|j| j.root_adoption.is_some() && j.setup.as_deref() == setup);
+        let arch = self.user.words().arch;
+        let root_takes = folder
+            .steps(setup)
+            .map_err(EngineError::Folder)?
+            .iter()
+            .any(|a| a.side() == Side::Root && a.takes_release(&arch));
+        if !half || !root_takes {
+            return Ok(None);
+        }
+        Ok(match self.user.release(folder) {
+            Err(why) => Some(crate::update::event::chain(&why)),
+            // Kept as the user's journal records it: the vendor didn't answer this run.
+            Ok(_) => self.user.kept.get(id).cloned(),
+        })
     }
 
     /// Leaves the app of `folder` for a later run to take in, as its vendor can't say its newest
