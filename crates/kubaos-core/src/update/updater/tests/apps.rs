@@ -2201,23 +2201,171 @@ fn world_with_probe() -> (World, PathBuf) {
 }
 
 #[test]
-fn the_picks_on_disk_are_never_more_than_the_app_in_hand_ahead_of_the_machine() {
+fn each_apps_pick_is_written_as_it_stands_or_goes_and_not_before() {
     let (w, seen) = world_with_probe();
     let mut m = fake(&w, &[]);
 
     w.updater(&mut m)
-        .add_apps(&names(&["probe", "agent", "desk"]), None)
+        .add_apps(&names(&["agent", "probe", "desk"]), None)
         .unwrap();
 
     let during: Vec<String> = Picks::read(&seen).unwrap().iter().map(str::to_owned).collect();
-    assert_eq!(during, names(&["probe"]), "the picks while Probe installed");
+    assert_eq!(during, names(&["agent"]), "the picks while Probe installed");
     assert_eq!(picked(&w), names(&["agent", "desk", "probe"]));
 
     w.updater(&mut m)
-        .remove_apps(&names(&["probe", "agent", "desk"]))
+        .remove_apps(&names(&["agent", "probe", "desk"]))
         .unwrap();
 
     let during: Vec<String> = Picks::read(&seen).unwrap().iter().map(str::to_owned).collect();
-    assert_eq!(during, names(&["agent", "desk"]), "the picks while Probe went");
+    assert_eq!(during, names(&["desk", "probe"]), "the picks while Probe went");
     assert!(picked(&w).is_empty());
+}
+
+/// [`world`] with the apps `apps`, each an id and its `app.toml` after [`ABOUT`], and the
+/// scripts `scripts`, each a path in the catalog and its body.
+fn world_with(apps: &[(&str, &str)], scripts: &[(&str, &str)]) -> World {
+    let w = world();
+    for (id, text) in apps {
+        put(&w.sys.catalog().join(id).join("app.toml"), &format!("{ABOUT}{text}"));
+    }
+    for (path, body) in scripts {
+        script(&w.sys.catalog().join(path), body);
+    }
+    for (id, _) in apps {
+        lock_down(&w.sys.catalog().join(id));
+    }
+    w
+}
+
+/// An app of an apt package, requiring `requires`, with a `run` step of the scripts `id/do`,
+/// `id/check` and `id/undo`.
+fn apt_app_running(id: &str, requires: &[&str]) -> String {
+    format!(
+        "name = \"{id}\"\nsummary = \"An app\"\nrequires = {requires:?}\n\n[[action]]\nname = \"Install {id}\"\nkind = \"apt\"\nrepo = \"vendor\"\npackages = [\"{id}\"]\n\n[[action]]\nname = \"Run {id}\"\nkind = \"run\"\ndo = [\"./do\"]\ncheck = [\"./check\"]\nundo = [\"./undo\"]\n"
+    )
+}
+
+#[test]
+fn an_app_another_listed_app_required_is_done_and_keeps_its_pick_when_a_later_one_undoes_it() {
+    // Zed's `do` works once; Mm's undoes what Zed's did.
+    let (rr, mm, zed) = (
+        apt_app_running("rr", &["zed"]),
+        apt_app_running("mm", &[]),
+        apt_app_running("zed", &[]),
+    );
+    let w = world_with(
+        &[("rr", &rr), ("mm", &mm), ("zed", &zed)],
+        &[
+            ("rr/do", "touch \"$HOME/rr\""),
+            ("rr/check", "[ -e \"$HOME/rr\" ]"),
+            ("rr/undo", "rm -f \"$HOME/rr\""),
+            ("mm/do", "rm -f \"$HOME/zed\" && touch \"$HOME/mm\""),
+            ("mm/check", "[ -e \"$HOME/mm\" ]"),
+            ("mm/undo", "rm -f \"$HOME/mm\""),
+            (
+                "zed/do",
+                "[ ! -e \"$HOME/zed-once\" ] && touch \"$HOME/zed\" \"$HOME/zed-once\"",
+            ),
+            ("zed/check", "[ -e \"$HOME/zed\" ]"),
+            ("zed/undo", "rm -f \"$HOME/zed\""),
+        ],
+    );
+    let mut m = fake(&w, &[]);
+
+    w.updater(&mut m).add_apps(&names(&["rr", "mm", "zed"]), None).unwrap();
+
+    assert_eq!(picked(&w), names(&["mm", "rr", "zed"]));
+    assert!(user_journal(&w, "zed").unwrap().complete);
+    w.updater(&mut m).remove_apps(&names(&["rr"])).unwrap();
+    assert!(has(&m, "zed"), "Zed is picked, so it stays");
+    assert_eq!(picked(&w), names(&["mm", "zed"]));
+}
+
+/// Hub: an apt app that requires Agent.
+const HUB: &str = r#"
+name = "Hub"
+summary = "Agent's hub"
+requires = ["agent"]
+
+[[action]]
+name = "Install Hub"
+kind = "apt"
+repo = "vendor"
+packages = ["hub"]
+"#;
+
+#[test]
+fn a_run_stopped_during_an_app_leaves_what_it_required_picked_or_brought() {
+    for listed in [true, false] {
+        let w = world_with(&[("hub", HUB)], &[]);
+        let mut m = fake(&w, &[]);
+        host(&m).state.borrow_mut().stop.insert("apt:hub".to_owned());
+        let ids = if listed {
+            names(&["hub", "agent"])
+        } else {
+            names(&["hub"])
+        };
+
+        let stopped = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| w.updater(&mut m).add_apps(&ids, None)));
+
+        assert!(stopped.is_err(), "the run wasn't stopped");
+        assert!(has(&m, "agent") && !has(&m, "hub"));
+        let agent = user_journal(&w, "agent").unwrap();
+        assert!(agent.complete);
+        if listed {
+            assert_eq!(picked(&w), names(&["agent"]));
+            assert!(agent.brought_by.is_empty(), "{agent:?}");
+        } else {
+            assert!(picked(&w).is_empty());
+            assert_eq!(agent.brought_by, ["hub"]);
+        }
+    }
+}
+
+#[test]
+fn removing_an_app_and_a_found_app_it_brought_leaves_the_found_one_on_the_machine() {
+    let w = world_with_kit();
+    let mut m = fake(&w, &["agent"]);
+    w.updater(&mut m).add_apps(&names(&["kit"]), None).unwrap();
+    let agent = user_journal(&w, "agent").unwrap();
+    assert_eq!(
+        (agent.brought_by.as_slice(), agent.owns_anything()),
+        (["kit".to_owned()].as_slice(), false)
+    );
+    let mut picks = Picks::read(&w.user.app_picks()).unwrap();
+    picks.add("agent");
+    picks.write(&w.user.app_picks()).unwrap();
+    let mut events = Vec::new();
+
+    w.reporting(&mut m, &mut events)
+        .remove_apps(&names(&["kit", "agent"]))
+        .unwrap();
+
+    assert!(has(&m, "agent"), "Agent's package was the user's");
+    assert!(picked(&w).is_empty());
+    assert_eq!((user_journal(&w, "kit"), user_journal(&w, "agent")), (None, None));
+    assert_eq!(summary(&events).apps.left, names(&["Agent"]));
+}
+
+#[test]
+fn an_app_a_failed_install_takes_back_has_the_pick_it_had_before_the_run() {
+    for picked_before in [true, false] {
+        let w = world_with(&[("hub", HUB)], &[]);
+        let mut m = fake(&w, &[]);
+        if picked_before {
+            let mut picks = Picks::default();
+            picks.add("agent");
+            picks.write(&w.user.app_picks()).unwrap();
+        }
+        host(&m).state.borrow_mut().fail.insert("apt:hub".to_owned());
+
+        let added = w.updater(&mut m).add_apps(&names(&["hub", "agent"]), None);
+
+        assert!(added.is_err(), "{added:?}");
+        assert!(!has(&m, "agent") && !has(&m, "hub"));
+        assert_eq!(user_journal(&w, "agent"), None);
+        let had: &[&str] = if picked_before { &["agent"] } else { &[] };
+        assert_eq!(picked(&w), names(had));
+    }
 }

@@ -177,6 +177,9 @@ pub struct State {
     pub package_units: BTreeMap<String, BTreeMap<String, Unit>>,
     /// Operations that fail: `enable:<unit>`, `apt:<package>`, `fetch:<url>`, `groupdel:<group>`.
     pub fail: BTreeSet<String>,
+    /// Operations the run is stopped at, as a kill would stop it: the fake panics, as `fail`
+    /// names them.
+    pub stop: BTreeSet<String>,
     /// The machine is arm64's, not amd64's.
     pub arm64: bool,
     /// Vendor repositories whose key nears its expiry, until a setup of the repository fetches
@@ -387,6 +390,7 @@ impl FakeHost {
             repos: BTreeSet::new(),
             repo_files: BTreeMap::new(),
             fail: BTreeSet::new(),
+            stop: BTreeSet::new(),
             conflicts: BTreeMap::new(),
             depends: BTreeMap::new(),
             preinst_groups: BTreeMap::new(),
@@ -414,6 +418,8 @@ impl FakeHost {
     }
 
     fn fails(&self, op: &str) -> Result<(), HostError> {
+        let stopped = self.state.borrow().stop.contains(op);
+        assert!(!stopped, "the run is stopped at {op}");
         if self.state.borrow().fail.contains(op) {
             return Err(HostError::Failed {
                 command: op.to_owned(),

@@ -45,6 +45,8 @@ use super::journal::Journal;
 use super::journal::JournalError;
 use super::journal::Owners;
 use super::journal::State;
+use super::picks::Picking;
+use super::picks::Picks;
 use super::release::Asset;
 use super::release::Newest;
 use super::release::ReleaseError;
@@ -56,6 +58,7 @@ use crate::update::event::ActionEvent;
 use crate::update::event::ActionState;
 use crate::update::event::Sink;
 use crate::update::event::UpdateEvent;
+use crate::update::event::chain;
 
 /// What happened to one step.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1747,6 +1750,9 @@ pub struct Engine<'a> {
     /// Whether this run holds the lock already: a run of more than one app holds it from its plan
     /// to its last app, and each app's install or removal in it goes on under it.
     locked: bool,
+    /// The picks `kubaos app` asks for, written as each app stands or goes; none in an update,
+    /// which reads the picks and changes none.
+    picking: Option<Picking>,
 }
 
 impl std::fmt::Debug for Engine<'_> {
@@ -1863,6 +1869,29 @@ impl<'a> Engine<'a> {
             windows,
             root_started: false,
             locked: false,
+            picking: None,
+        }
+    }
+
+    /// Writes the picks `picking` asks for as this run's installs complete and its removals end,
+    /// each app's at the moment its journals say it stands or is gone.
+    pub fn keep_picks(&mut self, picking: Picking) {
+        self.picking = Some(picking);
+    }
+
+    /// Whether this run installed or removed the app `id` already, as an app another required or
+    /// brought, for the picks [`Engine::keep_picks`] keeps.
+    pub fn handled(&self, id: &str) -> bool {
+        self.picking.as_ref().is_some_and(|p| p.handled(id))
+    }
+
+    /// Whether the app `id` was picked, and in which setup, for taking it in: as the file has it
+    /// when the picks are kept, which an app this run hasn't installed keeps from before the run,
+    /// else as `picks` has it.
+    fn had(&self, id: &str, picks: &Picks) -> (bool, Option<String>) {
+        match &self.picking {
+            Some(picking) => (picking.had(id), picking.had_setup(id).map(str::to_owned)),
+            None => (picks.has(id), picks.setup(id).map(str::to_owned)),
         }
     }
 
@@ -1880,7 +1909,9 @@ impl<'a> Engine<'a> {
     /// Installs the app `id` in `setup`, from where its journals left it: every step is checked,
     /// a step done before is reported done, a step not done (stopped during, or undone since) is
     /// done, a step a release changed is updated in place, and a failure undoes what the install
-    /// did. An app the machine has in another setup first loses that setup's own steps.
+    /// did. An app the machine has in another setup first loses that setup's own steps. With the
+    /// picks kept ([`Engine::keep_picks`]), the app has the pick the run asks for once its journal
+    /// says it is complete, and a pick that can't be written is a warning.
     ///
     /// # Errors
     ///
@@ -1888,7 +1919,19 @@ impl<'a> Engine<'a> {
     /// is as it was before the install began, but for the steps of an installed app this run
     /// updated, which stay updated.
     pub fn install(&mut self, id: &str, setup: Option<&str>) -> Result<Finished, EngineError> {
-        self.locked(|engine| engine.install_locked(id, setup))
+        self.locked(|engine| {
+            let finished = engine.install_locked(id, setup)?;
+            if !finished.held
+                && let Some(Err(e)) = engine.picking.as_mut().map(|p| p.stood(id))
+            {
+                engine.warn(format!(
+                    "{} is installed but isn't picked: {}; kubaos app add {id} picks it",
+                    engine.name_of(id),
+                    chain(&e)
+                ));
+            }
+            Ok(finished)
+        })
     }
 
     fn install_locked(&mut self, id: &str, setup: Option<&str>) -> Result<Finished, EngineError> {
@@ -2150,8 +2193,22 @@ impl<'a> Engine<'a> {
     /// [`journal::rolled_back`] reads). A step done again makes anew what it makes: a `run` runs
     /// its `do` again. One that can't be done again is a warning, the rest still go, and the app
     /// is left incomplete for the next update to finish ([`EngineError::RemovalHalfRolledBack`]).
+    ///
+    /// With the picks kept ([`Engine::keep_picks`]), the app drops its pick once its journals are
+    /// gone, or has the one it had before the run when the run asked for it, as a failed install
+    /// takes it back; a pick that can't be written is a warning.
     pub fn remove(&mut self, id: &str) -> Result<Finished, EngineError> {
-        self.locked(|engine| engine.remove_locked(id))
+        self.locked(|engine| {
+            let finished = engine.remove_locked(id)?;
+            if let Some(Err(e)) = engine.picking.as_mut().map(|p| p.went(id)) {
+                engine.warn(format!(
+                    "{} is removed but still picked: {}; kubaos app remove {id} drops the pick",
+                    engine.name_of(id),
+                    chain(&e)
+                ));
+            }
+            Ok(finished)
+        })
     }
 
     fn remove_locked(&mut self, id: &str) -> Result<Finished, EngineError> {
