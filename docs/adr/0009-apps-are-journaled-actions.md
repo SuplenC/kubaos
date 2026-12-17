@@ -1,6 +1,6 @@
 # 9. An app is a folder of typed actions with inverses, journaled
 
-Status: accepted (2026-11-16). Kuba's decisions in #435 (part of #93). Amends ADR 0008: an app is a folder of actions instead of a source plus hooks, and whether it is installed is read from its journal.
+Status: accepted (2026-11-16). Kuba's decisions in #435 (part of #93). Amends ADR 0008: an app is a folder of actions instead of a source plus hooks, and whether it is installed is read from its journal. Amended by ADR 0010: a `deb`'s and a `download`'s version, URL and digest are found as the install runs and recorded in the journal, not pinned in the folder.
 
 ## Context
 

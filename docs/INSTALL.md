@@ -99,13 +99,12 @@ and, when one is out, Upgrade to <codename>. The bar shows a marker while
 an update waits. `docs/USING.md` ("Updating") says what each step does and
 how to go back further.
 
-Each update moves Bitwarden desktop to the newest release of its series and
-Nix to the newest patch release of its minor by itself (`docs/USING.md`,
-"Updating"). It reports a newer bw CLI and a new Bitwarden desktop series
+Each update moves Bitwarden desktop and the Apps catalog's other downloads to
+their vendors' newest releases, and Nix to the newest patch release of its
+minor, by itself (`docs/USING.md`, "Updating"). It reports a newer bw CLI
 (`system/70-bitwarden.sh --check-updates`) with the new version and sha256
-lines: paste the CLI's into `70-bitwarden.sh` and the desktop app's into
-`apps/bitwarden/app.toml` on the dev machine, and release them. A new Nix minor
-is a bump of `system/60-nix.sh`'s pin.
+lines: paste them into `70-bitwarden.sh` on the dev machine, and release it. A
+new Nix minor is a bump of `system/60-nix.sh`'s pin.
 
 ## Troubleshooting
 
