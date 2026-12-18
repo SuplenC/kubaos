@@ -160,7 +160,7 @@ A Bluetooth headset has two modes. **Calls** (HFP) makes its microphone work, an
 
 ## Mirroring the screen
 
-"Mirror screen to a TV" in the Command menu opens GNOME Network Displays, which lists the screens nearby that take a cast: Chromecast and Google TV, a meeting-room box that speaks Chromecast, and TVs with Miracast (Screen Mirroring, Screen Share), over Wi-Fi Direct or over the network. Pick one, then pick the monitor or window to send in the screen-sharing dialog; the sound goes along. Stop it from the same window. A screen that speaks only AirPlay doesn't show: no open-source sender speaks AirPlay's screen mirroring.
+"Mirror screen to a TV" in the Command menu opens GNOME Network Displays, which lists the screens nearby that take a cast: Chromecast and Google TV, a meeting-room box that speaks Chromecast, and TVs with Miracast (Screen Mirroring, Screen Share), over Wi-Fi Direct or over the network. Pick one, then pick the monitor or window to send in the screen-sharing dialog. Stop it from the same window. A screen that speaks only AirPlay doesn't show: no open-source sender speaks AirPlay's screen mirroring.
 
 It comes with the `cast` package group, on unless you turn it off ("Remove screen mirroring", or `kubaos packages disable cast`). The screens are found through Avahi (`systemctl status avahi-daemon`); a screen on another network, or behind a network that blocks mDNS between devices, doesn't show.
 
