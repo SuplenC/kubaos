@@ -20,7 +20,8 @@ terminal = ["ghostty", "-e"]
 # Desktop ids to leave out, on top of the entries that set NoDisplay or
 # Hidden themselves. The KubaOS Extension's "Files" and "Yazi" stand in for
 # Nautilus's entry and kubaos-files, yazi's (home/files.nix); display-im7.q16
-# is ImageMagick's viewer, there for the right-click image actions.
+# is ImageMagick's viewer, there for the right-click image actions; GNOME
+# Network Displays is "Mirror screen to a TV".
 hidden = [
   "qt5ct",
   "qt6ct",
@@ -29,6 +30,7 @@ hidden = [
   "kubaos-files",
   "org.gnome.Nautilus",
   "display-im7.q16",
+  "org.gnome.NetworkDisplays",
 ]
 # Display names by desktop id, for entries with clumsy names.
 names = { nvim = "Neovim" }
@@ -960,6 +962,18 @@ keywords = ["screen capture", "print screen"]
 run = ["dot-hypr-screenshot", "window"]
 delay_ms = 400
 
+# Screen mirroring (the `cast` package group, system/packages.toml): GNOME
+# Network Displays lists the Chromecast and Miracast screens nearby, and the
+# portal asks which monitor or window to send.
+
+[extensions.kubaos.actions.cast]
+title = "Mirror screen to a TV"
+subtitle = "Send the screen to a Chromecast or Miracast screen nearby"
+icon = "org.gnome.NetworkDisplays"
+keywords = ["cast", "screen mirroring", "screencast", "chromecast", "miracast", "airplay", "tv", "projector", "share screen", "network displays"]
+run = ["gnome-network-displays"]
+shown_when = { state = "packages.cast", is = true }
+
 [extensions.kubaos.actions.color-picker]
 title = "Color picker"
 subtitle = "Pick a color off the screen; copied"
@@ -1431,6 +1445,25 @@ run = ["kubaos", "packages", "disable", "tuxedo"]
 terminal = true
 confirm = true
 shown_when = { state = "packages.tuxedo", is = true }
+
+[extensions.kubaos.actions.packages-cast-on]
+title = "Install screen mirroring"
+subtitle = "GNOME Network Displays and Avahi, to cast the screen to a TV"
+icon = "list-add"
+keywords = ["cast", "chromecast", "miracast", "screen mirroring", "tv", "enable"]
+run = ["kubaos", "packages", "enable", "cast"]
+terminal = true
+shown_when = { state = "packages.cast", is = false }
+
+[extensions.kubaos.actions.packages-cast-off]
+title = "Remove screen mirroring"
+subtitle = "GNOME Network Displays and Avahi go, and no update brings them back"
+icon = "list-remove"
+keywords = ["cast", "chromecast", "miracast", "disable"]
+run = ["kubaos", "packages", "disable", "cast"]
+terminal = true
+confirm = true
+shown_when = { state = "packages.cast", is = true }
 
 # The clock popup (crates/kubaos-clock, config/quickshell/modules/clock/).
 # Date queries such as `days until christmas` get an answer in the top row

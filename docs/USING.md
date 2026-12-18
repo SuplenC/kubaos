@@ -158,6 +158,12 @@ A Bluetooth headset has two modes. **Calls** (HFP) makes its microphone work, an
 
 `dot-audio` does the same from a terminal: `dot-audio headset calls|music|toggle|status`, `dot-audio noise|echo|takeover on|off|status`. The switches are flag files in `~/.config/kubaos/desktop/audio`. When one misbehaves: `systemctl --user status kubaos-noise-suppression kubaos-echo-cancellation`, and `journalctl --user -u wireplumber` for the takeover.
 
+## Mirroring the screen
+
+"Mirror screen to a TV" in the Command menu opens GNOME Network Displays, which lists the screens nearby that take a cast: Chromecast and Google TV, a meeting-room box that speaks Chromecast, and TVs with Miracast (Screen Mirroring, Screen Share), over Wi-Fi Direct or over the network. Pick one, then pick the monitor or window to send in the screen-sharing dialog; the sound goes along. Stop it from the same window. A screen that speaks only AirPlay doesn't show: no open-source sender speaks AirPlay's screen mirroring.
+
+It comes with the `cast` package group, on unless you turn it off ("Remove screen mirroring", or `kubaos packages disable cast`). The screens are found through Avahi (`systemctl status avahi-daemon`); a screen on another network, or behind a network that blocks mDNS between devices, doesn't show.
+
 ## Your phone
 
 The phone link shares the clipboard and files between the laptop and your phone (iPhone, iPad or Android) through KDE Connect. It is off until you set it up: until then nothing on the laptop listens for phones or announces itself on the network.
@@ -406,7 +412,7 @@ kubaos packages enable piv       # turn an optional group on: install it, and ke
 kubaos packages disable u2f      # turn it off: remove what KubaOS installed for it, and leave it out
 ```
 
-The optional groups are `u2f` (on unless you say otherwise), `piv` and `tuxedo` (off until you turn them on; first-boot setup turns `tuxedo` on). The `docker` and `chrome` groups are the Apps catalog's: they install nothing, and `kubaos packages enable docker` says to use `kubaos app add docker`. What you chose at install (`system/75-yubikey.sh --piv`, `system/70-bitwarden.sh --no-u2f`) is kept in `/etc/kubaos/apt-groups`, so no update brings back what you left out. `disable u2f` takes the security key out of sudo, polkit and the lock screen before its packages go. On a machine installed before the record, `disable` names the packages it leaves because KubaOS didn't install them, with the `sudo apt remove` for them. The Command menu has all of it: "KubaOS apt packages", and "Install PIV smart card support", "Remove PIV smart card support" and the like for each group.
+The optional groups are `u2f` and `cast` (on unless you say otherwise), `piv` and `tuxedo` (off until you turn them on; first-boot setup turns `tuxedo` on). The `docker` and `chrome` groups are the Apps catalog's: they install nothing, and `kubaos packages enable docker` says to use `kubaos app add docker`. What you chose at install (`system/75-yubikey.sh --piv`, `system/70-bitwarden.sh --no-u2f`) is kept in `/etc/kubaos/apt-groups`, so no update brings back what you left out. `disable u2f` takes the security key out of sudo, polkit and the lock screen before its packages go. On a machine installed before the record, `disable` names the packages it leaves because KubaOS didn't install them, with the `sudo apt remove` for them. The Command menu has all of it: "KubaOS apt packages", and "Install PIV smart card support", "Remove PIV smart card support", "Install screen mirroring" and the like for each group.
 
 The running desktop follows every switch (`kubaos update`, `kubaos rollback`, a `home-manager switch` of your own) without a new login, and only where the defaults changed: Hyprland reloads, Quickshell restarts (after you unlock, if the screen is locked), hypridle restarts if it was running, Ghostty and tmux reload their config. With no desktop running, a switch from a tty or over ssh leaves that for the next login. New Neovim, lazygit and other terminal app settings apply the next time you start them. The details are in [`docs/CONTRACTS.md`](CONTRACTS.md), "The running session after a switch".
 
