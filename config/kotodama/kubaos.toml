@@ -964,14 +964,15 @@ delay_ms = 400
 
 # Screen mirroring (the `cast` package group, system/packages.toml): GNOME
 # Network Displays lists the Chromecast and Miracast screens nearby, and the
-# portal asks which monitor or window to send.
+# portal asks which monitor or window to send. scripts/dot-cast runs it and
+# keeps the Wi-Fi on a Miracast screen's channel while it casts.
 
 [extensions.kubaos.actions.cast]
 title = "Mirror screen to a TV"
 subtitle = "Send the screen to a Chromecast or Miracast screen nearby"
 icon = "org.gnome.NetworkDisplays"
 keywords = ["cast", "screen mirroring", "screencast", "chromecast", "miracast", "airplay", "tv", "projector", "share screen", "network displays"]
-run = ["gnome-network-displays"]
+run = ["dot-cast"]
 shown_when = { state = "packages.cast", is = true }
 
 [extensions.kubaos.actions.color-picker]

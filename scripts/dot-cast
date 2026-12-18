@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+# Screen mirroring with Wi-Fi kept on one channel.
+#
+#   dot-cast          open GNOME Network Displays and follow its casts
+#   dot-cast sync     one pass of the rule below, then exit
+#   dot-cast --dry-run [sync]   say what would change, change nothing
+#
+# A Miracast screen sets up its own Wi-Fi Direct link and picks its channel.
+# The card has one radio: while the Wi-Fi network is on another channel, it
+# hops between the two, and the stream stalls within seconds. Rule: while a
+# Wi-Fi Direct link is up on another channel than the Wi-Fi's, the Wi-Fi moves
+# to the strongest access point of the same network on the link's channel;
+# once no link is up, the Wi-Fi goes back to the access point NetworkManager
+# picks. A network with no access point on that channel is left alone.
+# Chromecast casts go over the network itself and have no such link.
+#
+# The move asks NetworkManager for that access point for this activation only
+# (`nmcli connection up ... ap BSSID`), so the saved network never changes. A
+# flag file holds the connection moved, so only a move of its own is undone.
+set -euo pipefail
+
+state_dir="${XDG_RUNTIME_DIR:-/tmp}/kubaos/cast"
+moved="$state_dir/moved"
+lock="$state_dir/lock"
+dry_run=0
+
+usage() {
+  sed -n '2,19s/^# \{0,1\}//p' "$0"
+}
+
+log() { printf 'dot-cast: %s\n' "$*" >&2; }
+
+run() {
+  if ((dry_run)); then
+    printf 'would run: %s\n' "$*"
+  else
+    "$@"
+  fi
+}
+
+# The frequency in MHz of `iw dev IFACE info`'s channel line; empty while the
+# interface is on no channel.
+iface_freq() {
+  iw dev "$1" info 2>/dev/null | sed -n 's/^[[:space:]]*channel [0-9]* (\([0-9]*\) MHz).*/\1/p'
+}
+
+# "<interface> <type>" a line, from `iw dev`.
+interfaces() {
+  iw dev | awk '$1 == "Interface" { name = $2 } $1 == "type" && name != "" { print name, $2; name = "" }'
+}
+
+# The frequency of the first Wi-Fi Direct link that is up.
+link_freq() {
+  local name type freq
+  while read -r name type; do
+    [[ $type == P2P-client || $type == P2P-GO ]] || continue
+    freq="$(iface_freq "$name")"
+    if [[ -n $freq ]]; then
+      printf '%s\n' "$freq"
+      return
+    fi
+  done < <(interfaces)
+}
+
+wifi_iface() {
+  interfaces | awk '$2 == "managed" { print $1; exit }'
+}
+
+# The UUID of the connection active on IFACE.
+active_uuid() {
+  nmcli -t -f UUID,DEVICE connection show --active | awk -F: -v dev="$1" '$2 == dev { print $1; exit }'
+}
+
+# The BSSID of the strongest access point of IFACE's network on FREQ, from the
+# last scan. nmcli -t escapes the colons inside a field as `\:`.
+same_network_bssid() {
+  local iface=$1 freq=$2
+  nmcli -t -f ACTIVE,SSID,BSSID,FREQ,SIGNAL device wifi list ifname "$iface" --rescan no |
+    awk -v freq="$freq" '
+      {
+        gsub(/\\:/, "\001")
+        split($0, f, ":")
+        for (i in f) gsub("\001", ":", f[i])
+        mhz = f[4]; sub(/ MHz$/, "", mhz)
+        rows[NR] = f[2] "\t" f[3] "\t" mhz "\t" f[5]
+        if (f[1] == "yes") ssid = f[2]
+      }
+      END {
+        if (ssid == "") exit
+        best = -1
+        for (r in rows) {
+          split(rows[r], c, "\t")
+          if (c[1] == ssid && c[3] == freq && c[4] + 0 > best) { best = c[4] + 0; bssid = c[2] }
+        }
+        if (bssid != "") print bssid
+      }'
+}
+
+move_to() {
+  local iface=$1 freq=$2 uuid bssid
+  uuid="$(active_uuid "$iface")"
+  if [[ -z $uuid ]]; then
+    log "$iface has no active connection; Wi-Fi left as it is"
+    return
+  fi
+  bssid="$(same_network_bssid "$iface" "$freq")"
+  if [[ -z $bssid ]]; then
+    log "no access point of this network on $freq MHz; Wi-Fi left as it is"
+    return
+  fi
+  log "Wi-Fi Direct link on $freq MHz: moving $iface to $bssid"
+  run nmcli connection up uuid "$uuid" ifname "$iface" ap "$bssid" >/dev/null
+  if ((!dry_run)); then
+    mkdir -p "$state_dir"
+    printf '%s\n' "$uuid" >"$moved"
+  fi
+}
+
+move_back() {
+  local uuid
+  uuid="$(<"$moved")"
+  log "no Wi-Fi Direct link: moving Wi-Fi back"
+  ((dry_run)) || rm -f "$moved"
+  run nmcli connection up uuid "$uuid" >/dev/null || log "couldn't bring the Wi-Fi back; NetworkManager reconnects by itself"
+}
+
+sync() {
+  local freq iface
+  freq="$(link_freq)"
+  if [[ -z $freq ]]; then
+    [[ -f $moved ]] && move_back
+    return 0
+  fi
+  [[ -f $moved ]] && return 0
+  iface="$(wifi_iface)"
+  [[ -n $iface ]] || return 0
+  [[ "$(iface_freq "$iface")" == "$freq" ]] && return 0
+  move_to "$iface" "$freq"
+}
+
+# Follows the links while Network Displays runs. A link coming up or going
+# away is a link event; the timeout is the fallback for a channel that shows
+# a moment after its link event.
+follow() {
+  local app monitor
+  gnome-network-displays &
+  app=$!
+  exec {monitor}< <(exec ip -o monitor link)
+  # HAZARD: the trap must move the Wi-Fi back. Without it a cast ended by
+  # closing the window leaves the laptop on the screen's channel.
+  trap 'kill "$app" 2>/dev/null; sync || true' EXIT
+  trap 'exit 0' INT TERM
+  while kill -0 "$app" 2>/dev/null; do
+    read -r -t 5 -u "$monitor" _ || true
+    sync || true
+  done
+}
+
+args=()
+for arg in "$@"; do
+  case $arg in
+    -n | --dry-run) dry_run=1 ;;
+    -h | --help) usage; exit 0 ;;
+    *) args+=("$arg") ;;
+  esac
+done
+
+case "${args[0]:-}" in
+  sync) sync ;;
+  "")
+    mkdir -p "$state_dir"
+    exec {held}>"$lock"
+    # A second start while one follows: Network Displays raises its window.
+    if ! flock -n "$held"; then
+      exec gnome-network-displays
+    fi
+    follow
+    ;;
+  *) usage >&2; exit 2 ;;
+esac

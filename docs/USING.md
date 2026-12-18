@@ -162,6 +162,8 @@ A Bluetooth headset has two modes. **Calls** (HFP) makes its microphone work, an
 
 "Mirror screen to a TV" in the Command menu opens GNOME Network Displays, which lists the screens nearby that take a cast: Chromecast and Google TV, a meeting-room box that speaks Chromecast, and TVs with Miracast (Screen Mirroring, Screen Share), over Wi-Fi Direct or over the network. Pick one, then pick the monitor or window to send in the screen-sharing dialog. Stop it from the same window. A screen that speaks only AirPlay doesn't show: no open-source sender speaks AirPlay's screen mirroring.
 
+A Miracast screen links to the laptop over Wi-Fi Direct, on a channel it picks. The Wi-Fi card has one radio, so with your Wi-Fi on another channel it hops between the two, and the picture freezes within seconds. While such a link is up, KubaOS moves your Wi-Fi to an access point of the same network on the screen's channel (often the same router's 2.4 GHz band), so the radio stays on one channel; once the cast ends it moves back. You stay online throughout, a little slower on 2.4 GHz. A network with no access point on that channel is left alone, and the cast may then freeze; a cable, or a screen on Chromecast, avoids that. `journalctl --user -t dot-cast` shows each move, and `dot-cast sync` runs the check once.
+
 It comes with the `cast` package group, on unless you turn it off ("Remove screen mirroring", or `kubaos packages disable cast`). The screens are found through Avahi (`systemctl status avahi-daemon`); a screen on another network, or behind a network that blocks mDNS between devices, doesn't show.
 
 ## Your phone

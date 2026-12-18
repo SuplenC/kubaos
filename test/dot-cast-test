@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# test/dot-cast-test: `scripts/dot-cast sync` with `iw` and `nmcli` stubbed
+# and a PATH of the stubs and the few tools it needs, so nothing reaches the
+# machine's Wi-Fi. Needs bash, coreutils, sed and awk.
+#
+#   test/dot-cast-test REPO
+#
+# Prints an ok or FAIL line per test and exits 1 when any fails.
+# shellcheck disable=SC2329 # The tests are called by name from the list at the end.
+set -euo pipefail
+shopt -s inherit_errexit
+# Each check in a test ends with `|| return 1`: the tests run as an `if`
+# condition, where set -e stops nothing.
+
+REPO="${1:?usage: test/dot-cast-test REPO}"
+CAST="$REPO/scripts/dot-cast"
+SCRATCH="$(mktemp -d)"
+trap 'rm -rf "$SCRATCH"' EXIT
+failed=0
+
+# `iw dev` for the Wi-Fi on $1 MHz and a Wi-Fi Direct link on $2 MHz (empty:
+# the link's interface is on no channel).
+iw_state() {
+  printf '%s\n' "$1" >"$T/wifi-freq"
+  printf '%s\n' "$2" >"$T/link-freq"
+}
+
+# A runtime dir, the scan of the office network and stubs that log to $T/log.
+setup() {
+  T="$(mktemp -d "$SCRATCH/XXXXXX")"
+  mkdir -p "$T/stubs" "$T/run"
+  local tool
+  for tool in bash awk sed mkdir rm cat; do
+    ln -s "$(command -v "$tool")" "$T/stubs/$tool"
+  done
+  cat >"$T/scan" <<'SCAN'
+no:Alias Wifi Mobile:F6\:9F\:C2\:6A\:76\:2A:5200 MHz:80
+no:Alias Wifi:F0\:9F\:C2\:6A\:76\:2B:2412 MHz:79
+no:Alias Wifi:D8\:B3\:70\:DF\:88\:1D:2412 MHz:32
+yes:Alias Wifi:F0\:9F\:C2\:6A\:76\:2A:5200 MHz:63
+no:Neighbour:AA\:BB\:CC\:DD\:EE\:FF:2437 MHz:90
+SCAN
+  cat >"$T/stubs/iw" <<STUB
+#!/usr/bin/env bash
+if [[ \$* == dev ]]; then
+  printf 'phy#0\n\tInterface p2p-wlp99s0-1\n\t\ttype P2P-client\n\tInterface wlp99s0\n\t\ttype managed\n'
+  exit 0
+fi
+case \$2 in
+  wlp99s0) freq="\$(<"$T/wifi-freq")" ;;
+  p2p-wlp99s0-1) freq="\$(<"$T/link-freq")" ;;
+esac
+printf 'Interface %s\n\ttype x\n' "\$2"
+[[ -n \$freq ]] && printf '\tchannel 1 (%s MHz), width: 20 MHz\n' "\$freq"
+exit 0
+STUB
+  cat >"$T/stubs/nmcli" <<STUB
+#!/usr/bin/env bash
+case "\$*" in
+  *"connection show --active"*) printf 'uuid-office:wlp99s0\nuuid-docker:docker0\n' ;;
+  *"device wifi list"*) cat "$T/scan" ;;
+  *) printf 'nmcli %s\n' "\$*" >>"$T/log" ;;
+esac
+STUB
+  chmod +x "$T/stubs/iw" "$T/stubs/nmcli"
+  : >"$T/log"
+}
+
+sync_cast() {
+  PATH="$T/stubs" XDG_RUNTIME_DIR="$T/run" "$BASH" "$CAST" sync "$@" 2>/dev/null
+}
+
+check_log() {
+  local want=$1 got
+  got="$(<"$T/log")"
+  [[ $got == "$want" ]] || { printf '  log: %q\n  want: %q\n' "$got" "$want"; return 1; }
+}
+
+test_link_on_another_channel_moves_to_the_strongest_ap_there() {
+  setup
+  iw_state 5200 2412
+  sync_cast
+  check_log "nmcli connection up uuid uuid-office ifname wlp99s0 ap F0:9F:C2:6A:76:2B" || return 1
+  [[ "$(<"$T/run/kubaos/cast/moved")" == uuid-office ]] || return 1
+}
+
+test_a_moved_wifi_is_not_moved_again() {
+  setup
+  iw_state 5200 2412
+  sync_cast
+  : >"$T/log"
+  iw_state 2412 2412
+  sync_cast
+  check_log "" || return 1
+}
+
+test_link_gone_moves_back_once() {
+  setup
+  iw_state 5200 2412
+  sync_cast
+  : >"$T/log"
+  iw_state 2412 ""
+  sync_cast
+  sync_cast
+  check_log "nmcli connection up uuid uuid-office" || return 1
+  [[ ! -e $T/run/kubaos/cast/moved ]] || return 1
+}
+
+test_link_on_the_same_channel_leaves_wifi_alone() {
+  setup
+  iw_state 2412 2412
+  sync_cast
+  check_log "" || return 1
+  [[ ! -e $T/run/kubaos/cast/moved ]] || return 1
+}
+
+test_no_ap_of_the_network_on_the_channel_leaves_wifi_alone() {
+  setup
+  iw_state 5200 2437
+  sync_cast
+  check_log "" || return 1
+}
+
+test_no_link_and_no_move_changes_nothing() {
+  setup
+  iw_state 5200 ""
+  sync_cast
+  check_log "" || return 1
+}
+
+test_dry_run_changes_nothing() {
+  setup
+  iw_state 5200 2412
+  sync_cast --dry-run >/dev/null
+  check_log "" || return 1
+  [[ ! -e $T/run/kubaos/cast/moved ]] || return 1
+}
+
+for t in \
+  test_link_on_another_channel_moves_to_the_strongest_ap_there \
+  test_a_moved_wifi_is_not_moved_again \
+  test_link_gone_moves_back_once \
+  test_link_on_the_same_channel_leaves_wifi_alone \
+  test_no_ap_of_the_network_on_the_channel_leaves_wifi_alone \
+  test_no_link_and_no_move_changes_nothing \
+  test_dry_run_changes_nothing; do
+  if "$t"; then
+    echo "ok   $t"
+  else
+    echo "FAIL $t"
+    failed=1
+  fi
+done
+exit "$failed"
