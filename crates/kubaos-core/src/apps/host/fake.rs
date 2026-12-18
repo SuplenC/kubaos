@@ -30,7 +30,16 @@ use super::untar_args;
 use crate::apps::action::Scope;
 use crate::apps::action::Side;
 use crate::apps::engine::Keeper;
+use crate::apps::engine::Taken;
 use crate::apps::engine::Undone;
+use crate::apps::release::Asset;
+use crate::apps::release::Digest;
+use crate::apps::release::DigestFrom;
+use crate::apps::release::Newest;
+use crate::apps::release::Release;
+use crate::apps::release::ReleaseError;
+use crate::apps::release::WebError;
+use crate::apps::release::file_name;
 use crate::apps::root::Reply;
 use crate::apps::root::Request;
 use crate::apps::root::RootError;
@@ -57,6 +66,9 @@ pub struct FakeRoot {
     /// What root's keeper undid in the run, kept between requests as the helper's one keeper
     /// keeps it.
     pub undone: Vec<Undone>,
+    /// The releases root's keeper took in the run, kept between requests as the helper's one
+    /// keeper keeps them.
+    pub taken: Taken,
 }
 
 impl RootSide for FakeRoot {
@@ -81,10 +93,13 @@ impl RootSide for FakeRoot {
 impl FakeRoot {
     pub fn serve(&mut self, line: &str) -> Reply {
         let keeper = Keeper::new(&mut self.host, Side::Root, &self.catalog, &self.journals)
-            .with_undone(std::mem::take(&mut self.undone));
+            .with_undone(std::mem::take(&mut self.undone))
+            .with_taken(std::mem::take(&mut self.taken));
         let mut server = Server::new(keeper, &self.catalog, self.owner);
         let reply = server.handle(line);
-        self.undone = server.into_keeper().take_undone();
+        let mut keeper = server.into_keeper();
+        self.undone = keeper.take_undone();
+        self.taken = keeper.take_taken();
         reply
     }
 }
@@ -101,9 +116,16 @@ pub struct State {
     /// its sources file. Setting one up writes the file and its keyrings, and it is ready by
     /// [`Repo::in_place`] on the machine's files; the rest are ready once in `repos`.
     pub repo_files: BTreeMap<String, (Repo, String)>,
-    /// A download's URL to its sha256 and its bytes. A `.deb`'s bytes are `deb <package>
+    /// A download's URL to its digest's hex and its bytes. A `.deb`'s bytes are `deb <package>
     /// <version>`.
     pub downloads: BTreeMap<String, (String, Vec<u8>)>,
+    /// Each release's newest, by [`Release::key`]; a release missing here has its feed down.
+    pub releases: BTreeMap<String, Newest>,
+    /// Each feed asked, by [`Release::key`], in order.
+    pub feeds_asked: Vec<String>,
+    /// The number of feed requests answered before every feed is down, as when GitHub starts
+    /// answering with its rate limit.
+    pub feeds_answer: Option<usize>,
     pub nix: BTreeSet<String>,
     /// Whether the user's nixpkgs takes unfree packages.
     pub unfree: Unfree,
@@ -155,6 +177,9 @@ pub struct State {
     pub package_units: BTreeMap<String, BTreeMap<String, Unit>>,
     /// Operations that fail: `enable:<unit>`, `apt:<package>`, `fetch:<url>`, `groupdel:<group>`.
     pub fail: BTreeSet<String>,
+    /// Operations the run is stopped at, as a kill would stop it: the fake panics, as `fail`
+    /// names them.
+    pub stop: BTreeSet<String>,
     /// The machine is arm64's, not amd64's.
     pub arm64: bool,
     /// Vendor repositories whose key nears its expiry, until a setup of the repository fetches
@@ -167,6 +192,32 @@ pub struct State {
 }
 
 impl State {
+    /// Serves `bytes` as `file` (as an action names it) of the newest release of `release`,
+    /// which is `version`, held to a digest of them; a release of another version before is
+    /// replaced. Returns the file's URL.
+    pub fn serve(&mut self, release: &Release, version: &str, file: &str, bytes: Vec<u8>) -> String {
+        let key = release.key();
+        let name = file_name(file, version);
+        let url = format!("https://releases.test/{}/{version}/{name}", key.replace(':', "/"));
+        let digest = fake_sha256(&bytes);
+        let newest = self.releases.entry(key).or_default();
+        if newest.version != version {
+            *newest = Newest {
+                version: version.to_owned(),
+                assets: BTreeMap::new(),
+            };
+        }
+        newest.assets.insert(
+            file.to_owned(),
+            Asset {
+                url: url.clone(),
+                digest: (release.digest != DigestFrom::None).then(|| Digest::Sha256(digest.clone())),
+            },
+        );
+        self.downloads.insert(url.clone(), (digest, bytes));
+        url
+    }
+
     /// Refuses, as apt does, a package of an architecture dpkg doesn't take: apt has no list of
     /// it, so it can't locate the package.
     fn knows(&self, packages: &[String]) -> Result<(), HostError> {
@@ -330,10 +381,16 @@ impl FakeHost {
             .collect();
         let state = State {
             units,
+            // What the vendors publish is theirs, not the machine's.
+            downloads: BTreeMap::new(),
+            releases: BTreeMap::new(),
+            feeds_asked: Vec::new(),
+            feeds_answer: None,
             log: Vec::new(),
             repos: BTreeSet::new(),
             repo_files: BTreeMap::new(),
             fail: BTreeSet::new(),
+            stop: BTreeSet::new(),
             conflicts: BTreeMap::new(),
             depends: BTreeMap::new(),
             preinst_groups: BTreeMap::new(),
@@ -361,6 +418,8 @@ impl FakeHost {
     }
 
     fn fails(&self, op: &str) -> Result<(), HostError> {
+        let stopped = self.state.borrow().stop.contains(op);
+        assert!(!stopped, "the run is stopped at {op}");
         if self.state.borrow().fail.contains(op) {
             return Err(HostError::Failed {
                 command: op.to_owned(),
@@ -691,7 +750,29 @@ impl Host for FakeHost {
             .collect())
     }
 
-    fn fetch(&mut self, url: &str, sha256: &str, to: &Path) -> Result<(), HostError> {
+    fn newest(&mut self, release: &Release, files: &[&str]) -> Result<Newest, ReleaseError> {
+        let key = release.key();
+        let mut state = self.state.borrow_mut();
+        let answered = state.feeds_asked.len();
+        state.feeds_asked.push(key.clone());
+        let limited = state.feeds_answer.is_some_and(|answer| answered >= answer);
+        let newest = state
+            .releases
+            .get(&key)
+            .filter(|_| !limited)
+            .cloned()
+            .ok_or_else(|| ReleaseError::Fetch(WebError::down(&key, "HTTP 503")))?;
+        drop(state);
+        if let Some(file) = files.iter().find(|file| !newest.assets.contains_key(**file)) {
+            return Err(ReleaseError::NoFile {
+                version: newest.version.clone(),
+                file: (*file).to_owned(),
+            });
+        }
+        Ok(newest)
+    }
+
+    fn fetch(&mut self, url: &str, digest: Option<&Digest>, to: &Path) -> Result<(), HostError> {
         self.fails(&format!("fetch:{url}"))?;
         let (sha, bytes) = self
             .state
@@ -704,10 +785,12 @@ impl Host for FakeHost {
                 code: Some(22),
                 stderr: "404".to_owned(),
             })?;
-        if sha != sha256 {
-            return Err(HostError::Sha256 {
+        if let Some(digest) = digest
+            && sha != digest.hex()
+        {
+            return Err(HostError::Digest {
                 url: url.to_owned(),
-                sha256: sha256.to_owned(),
+                digest: digest.to_string(),
             });
         }
         fs::write(to, bytes).map_err(HostError::io(to))?;
@@ -1007,3 +1090,14 @@ impl Host for FakeHost {
 
 #[cfg(test)]
 mod tests;
+
+/// A digest of `bytes` shaped as a sha256 is, 64 hex digits, which the fake machine's downloads
+/// are held to: it tells their contents apart, as a test needs, without a sha256.
+pub fn fake_sha256(bytes: &[u8]) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("{hash:016x}").repeat(4)
+}

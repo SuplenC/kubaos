@@ -1,7 +1,7 @@
-# Insomnia from the .deb of its GitHub release, pinned to the sha256 GitHub publishes for the
-# asset. Kong keeps no apt repository for it any more and Ubuntu doesn't package it; nixpkgs'
+# Insomnia from the .deb of its newest GitHub release (a `core@` tag), held to GitHub's digest of
+# the asset. Kong keeps no apt repository for it any more and Ubuntu doesn't package it; nixpkgs'
 # Insomnia is a major version behind. It builds for amd64 only. The .deb doesn't update itself, so
-# a release of KubaOS moves the pin on; its package writes no source of its own.
+# kubaos update moves it on to each release; its package writes no source of its own.
 # https://github.com/Kong/insomnia/releases
 name = "Insomnia"
 category = "development"
@@ -19,9 +19,13 @@ keeps = """\
 Your collections, environments and settings stay in ~/.config/Insomnia: install Insomnia again \
 and they're all there."""
 
+[release]
+github = "Kong/insomnia"
+tag = "core@*"
+digest = "github"
+
 [[action]]
 name = "Install Insomnia"
 kind = "deb"
 package = "insomnia"
-version = "13.5.0"
-amd64 = { url = "https://github.com/Kong/insomnia/releases/download/core%4013.5.0/Insomnia.Core-13.5.0.deb", sha256 = "943c77075cd43635468938769718af1ca39595755f5de004d7035542234ce452" }
+amd64 = { file = "Insomnia.Core-@VERSION@.deb" }

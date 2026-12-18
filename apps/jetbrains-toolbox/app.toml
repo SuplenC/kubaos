@@ -1,12 +1,12 @@
-# JetBrains Toolbox from the tarball of its release, pinned to the sha256 JetBrains publishes beside
-# it. JetBrains keeps no apt repository and Ubuntu doesn't package it; nixpkgs' starts it with its
-# updater turned off and is releases behind. Toolbox keeps itself in
-# ~/.local/share/JetBrains/Toolbox/bin, copying itself there on its first start when it runs from
-# anywhere else, and updates itself there: the download unpacks it straight there, so it runs
-# where it lives and its own entries point at a path that stays. It updates itself in place there,
-# so the download is `self_updates`: done while it is there, a new pin reaches new installs only and
-# never puts an older Toolbox over the one it updated to. Its menu entry and its start-at-login
-# entry are its own, made as it first starts.
+# JetBrains Toolbox from the tarball of its newest release, held to the sha256 JetBrains publishes
+# beside it, which JetBrains' release API links. JetBrains keeps no apt repository and Ubuntu
+# doesn't package it; nixpkgs' starts it with its updater turned off and is releases behind.
+# Toolbox keeps itself in ~/.local/share/JetBrains/Toolbox/bin, copying itself there on its first
+# start when it runs from anywhere else, and updates itself there: the download unpacks it
+# straight there, so it runs where it lives and its own entries point at a path that stays. It
+# updates itself in place there, so the download is `self_updates`: done while it is there, a
+# newer release reaches new installs only and never puts an older Toolbox over the one it updated
+# to. Its menu entry and its start-at-login entry are its own, made as it first starts.
 # https://www.jetbrains.com/help/toolbox-app/installation.html
 name = "JetBrains Toolbox"
 category = "development"
@@ -27,6 +27,10 @@ Your IDEs stay in ~/.local/share/JetBrains/Toolbox/apps, with their launchers an
 their settings in ~/.config/JetBrains and ~/.local/share/JetBrains, and Toolbox's settings in \
 ~/.local/share/JetBrains/Toolbox: install Toolbox again and it finds them all."""
 
+[release]
+feed = "jetbrains-toolbox"
+digest = "feed"
+
 # HAZARD: Toolbox runs from the folder a removal takes, and writes its entries back as it quits.
 [[ready]]
 check = ["./closed"]
@@ -36,12 +40,11 @@ says = "JetBrains Toolbox is running: quit it from its tray icon, then try again
 name = "Download JetBrains Toolbox"
 kind = "download"
 to = "~/.local/share/JetBrains/Toolbox/bin"
-version = "3.10.1.90348"
 unpack = "tar-gz"
 strip = 2
 self_updates = true
-amd64 = { url = "https://download.jetbrains.com/toolbox/jetbrains-toolbox-3.10.1.90348.tar.gz", sha256 = "dfeb91f2ac63c2aa660fc0cf8d6a815006a978b3ad2ea43473f5a89ce0d6f734" }
-arm64 = { url = "https://download.jetbrains.com/toolbox/jetbrains-toolbox-3.10.1.90348-arm64.tar.gz", sha256 = "7577c9deebd4380edd8bfd5efe6e7f15d3a846e40e276612b54e2e6d8bbdb64e" }
+amd64 = { file = "jetbrains-toolbox-@VERSION@.tar.gz" }
+arm64 = { file = "jetbrains-toolbox-@VERSION@-arm64.tar.gz" }
 
 # Toolbox makes its menu entry and its start-at-login entry as it first starts; nothing else can,
 # as it names the paths it updates itself to.

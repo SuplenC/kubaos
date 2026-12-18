@@ -24,10 +24,10 @@ const DEB: &str = "Bitwarden-2026.12.0-amd64.deb";
 fn releases() -> String {
     format!(
         r#"[
-  {{"tag_name": "desktop-v2027.1.0", "draft": false, "prerelease": false,
-    "assets": [{{"name": "Bitwarden-2027.1.0-amd64.deb", "digest": "sha256:{}"}}]}},
   {{"tag_name": "desktop-v2026.12.0", "draft": false, "prerelease": false,
-    "assets": [{{"name": "{DEB}", "digest": "sha256:{DIGEST}"}}]}}
+    "assets": [{{"name": "{DEB}", "digest": "sha256:{DIGEST}"}}]}},
+  {{"tag_name": "desktop-v2026.11.0", "draft": false, "prerelease": false,
+    "assets": [{{"name": "Bitwarden-2026.11.0-amd64.deb", "digest": "sha256:{}"}}]}}
 ]"#,
         "a".repeat(64)
     )
@@ -54,7 +54,7 @@ fn finished(events: &[UpdateEvent], phase: Phase) -> Outcome {
 }
 
 #[test]
-fn bitwarden_moves_to_the_newest_release_of_its_series_from_a_checked_download() {
+fn bitwarden_moves_to_its_newest_release_from_a_checked_download() {
     let w = World::new(Channel::Edge, true);
     let mut m = with_bitwarden(DIGEST);
     let mut events = Vec::new();
@@ -73,7 +73,7 @@ fn bitwarden_moves_to_the_newest_release_of_its_series_from_a_checked_download()
     assert_eq!(ran[home + 1], Phase::Bitwarden);
     assert_eq!(finished(&events, Phase::Bitwarden), Outcome::Done);
     assert!(
-        notes(&events).contains(&"Bitwarden 2027.1.0 is out, a new series: it comes with a KubaOS release"),
+        !notes(&events).iter().any(|note| note.contains("a new series")),
         "{:?}",
         notes(&events)
     );
@@ -85,7 +85,7 @@ fn bitwarden_moves_to_the_newest_release_of_its_series_from_a_checked_download()
                 from: "2026.10.1".into(),
                 to: "2026.12.0".into(),
             },
-            waiting: Some("2027.1.0".into()),
+            waiting: None,
         }]
     );
 }

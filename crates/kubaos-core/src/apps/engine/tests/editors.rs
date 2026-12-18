@@ -6,6 +6,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use super::super::EngineError;
+use super::ai::SERVED;
 use super::ai::run;
 use super::ai::shipped;
 use super::ai::world;
@@ -150,21 +151,11 @@ fn toolbox_tarball() -> Vec<u8> {
     fs::read(archive).unwrap()
 }
 
-/// The shipped Toolbox's world, its release served at the URL and sha256 its folder pins, and
-/// `setsid` starting what it is given, as the real one does in the background.
+/// The shipped Toolbox's world, its newest release a Toolbox tarball, and `setsid` starting what
+/// it is given, as the real one does in the background.
 fn toolbox_world() -> super::World {
     let world = world(TOOLBOX);
-    let catalog = Catalog::load(&world.catalog).unwrap();
-    let Kind::Download { amd64, .. } = &catalog.get(TOOLBOX).unwrap().actions[0].kind else {
-        panic!("Toolbox's first step is its download");
-    };
-    let pin = amd64.as_ref().unwrap();
-    world
-        .host
-        .state
-        .borrow_mut()
-        .downloads
-        .insert(pin.url.clone(), (pin.sha256.clone(), toolbox_tarball()));
+    world.serve_release(TOOLBOX, SERVED, |_| toolbox_tarball());
     world.host.sandbox().stub("setsid", "[ \"$1\" = -f ] && shift\n\"$@\"");
     world
 }
@@ -234,7 +225,7 @@ fn toolbox_running_is_left_alone_until_it_is_quit() {
 }
 
 #[test]
-fn a_release_bumping_toolboxs_pin_never_downloads_over_the_toolbox_that_updated_itself() {
+fn a_newer_toolbox_release_never_downloads_over_the_toolbox_that_updated_itself() {
     let world = toolbox_world();
     let mut picks = Picks::default();
     picks.add(TOOLBOX);
@@ -243,28 +234,8 @@ fn a_release_bumping_toolboxs_pin_never_downloads_over_the_toolbox_that_updated_
         .host_home()
         .join(".local/share/JetBrains/Toolbox/bin/jetbrains-toolbox");
     fs::write(&program, "#!/bin/sh\n# Toolbox 4.0, from its own updater\n").unwrap();
-    // A later release of KubaOS pins an older Toolbox than the one it updated itself to.
-    let bumped_url = "https://download.jetbrains.com/toolbox/jetbrains-toolbox-3.10.0.1.tar.gz";
-    let bumped_sha = "c".repeat(64);
-    let text = fs::read_to_string(world.catalog.join(TOOLBOX).join("app.toml")).unwrap();
-    let catalog = Catalog::load(&world.catalog).unwrap();
-    let Kind::Download { version, amd64, .. } = &catalog.get(TOOLBOX).unwrap().actions[0].kind else {
-        panic!("Toolbox's first step is its download");
-    };
-    let pin = amd64.as_ref().unwrap();
-    world.write_app(
-        TOOLBOX,
-        &text
-            .replace(&format!("version = \"{version}\""), "version = \"3.10.0.1\"")
-            .replace(&pin.url, bumped_url)
-            .replace(&pin.sha256, &bumped_sha),
-    );
-    world
-        .host
-        .state
-        .borrow_mut()
-        .downloads
-        .insert(bumped_url.to_owned(), (bumped_sha, toolbox_tarball()));
+    // JetBrains publishes a newer Toolbox than the install took.
+    let newer = world.serve_release(TOOLBOX, "3.10.0.1", |_| toolbox_tarball());
 
     run(&world, |e| e.add(TOOLBOX, None, &picks)).unwrap();
 
@@ -272,6 +243,12 @@ fn a_release_bumping_toolboxs_pin_never_downloads_over_the_toolbox_that_updated_
         fs::read_to_string(&program).unwrap(),
         "#!/bin/sh\n# Toolbox 4.0, from its own updater\n"
     );
-    let fetched = world.host.state.borrow().log.iter().any(|l| l.ends_with(bumped_url));
-    assert!(!fetched, "the bumped pin is never downloaded");
+    let fetched = world
+        .host
+        .state
+        .borrow()
+        .log
+        .iter()
+        .any(|l| newer.iter().any(|url| l.ends_with(url)));
+    assert!(!fetched, "the newer release is never downloaded over it");
 }

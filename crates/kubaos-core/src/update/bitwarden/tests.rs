@@ -89,40 +89,32 @@ fn text_that_is_no_release_list_is_an_error() {
 }
 
 #[test]
-fn the_update_is_the_newest_newer_release_of_the_same_series() {
+fn the_update_is_the_newest_newer_release() {
     let releases = [release("2026.11.0"), release("2026.12.0"), release("2026.10.1")];
 
-    let choice = choose(&v("2026.10.1"), &releases);
-
-    assert_eq!(choice.update.unwrap().version, v("2026.12.0"));
-    assert_eq!(choice.waiting, None);
+    assert_eq!(choose(&v("2026.10.1"), &releases).unwrap().version, v("2026.12.0"));
 }
 
 #[test]
-fn a_new_series_is_never_the_update_and_waits() {
+fn a_release_numbered_with_a_new_year_is_an_update_like_any() {
     let releases = [release("2027.1.0"), release("2027.2.0"), release("2026.10.1")];
 
-    let choice = choose(&v("2026.10.1"), &releases);
-
-    assert_eq!(choice.update, None);
-    assert_eq!(choice.waiting, Some(v("2027.2.0")));
+    assert_eq!(choose(&v("2026.10.1"), &releases).unwrap().version, v("2027.2.0"));
 }
 
 #[test]
 fn nothing_older_or_equal_is_an_update() {
     let releases = [release("2026.9.0"), release("2026.10.1")];
 
-    assert_eq!(choose(&v("2026.10.1"), &releases).update, None);
+    assert_eq!(choose(&v("2026.10.1"), &releases), None);
 }
 
 #[test]
-fn a_prerelease_is_never_chosen() {
+fn a_prerelease_or_a_draft_is_never_chosen() {
     let releases = parse_releases(RELEASES).unwrap();
 
-    let choice = choose(&v("2026.12.0"), &releases);
-
-    assert_eq!(choice.update, None);
-    assert_eq!(choice.waiting, Some(v("2027.1.0")));
+    assert_eq!(choose(&v("2026.12.0"), &releases).unwrap().version, v("2027.1.0"));
+    assert_eq!(choose(&v("2027.1.0"), &releases), None);
 }
 
 #[test]

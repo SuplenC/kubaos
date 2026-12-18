@@ -1,9 +1,9 @@
-# Proton Pass from the .deb Proton publishes, pinned to its sha256, which matched the package
-# after its sha512 matched the one Proton lists for the release in its updater's manifest (over
-# HTTPS; Proton signs no .deb of Pass). Proton keeps no apt repository for it and builds no arm64
-# .deb; nixpkgs' Proton Pass is releases behind, and Proton refuses a client that's too old. The
-# package has no maintainer scripts, so it adds no source or key. Pass doesn't update itself on
-# Linux, where its updater stops as it starts, so a new pin brings each release.
+# Proton Pass from the newest .deb Proton publishes, held to the sha512 Proton lists for the
+# release in its updater's manifest (over HTTPS; Proton signs no .deb of Pass). Proton keeps no
+# apt repository for it and builds no arm64 .deb; nixpkgs' Proton Pass is releases behind, and
+# Proton refuses a client that's too old. The package has no maintainer scripts, so it adds no
+# source or key. Pass doesn't update itself on Linux, where its updater stops as it starts, so
+# kubaos update brings each release.
 # https://proton.me/download/PassDesktop/linux/x64/version.json
 name = "Proton Pass"
 category = "security"
@@ -25,9 +25,12 @@ keeps = """\
 Your vaults live in your Proton account, and this machine's sign-in and settings stay in \
 ~/.config/Proton Pass: install Proton Pass again and it's still signed in."""
 
+[release]
+feed = "proton-pass"
+digest = "feed"
+
 [[action]]
 name = "Install Proton Pass"
 kind = "deb"
 package = "proton-pass"
-version = "1.45.0"
-amd64 = { url = "https://proton.me/download/pass/linux/proton-pass_1.45.0_amd64.deb", sha256 = "537dcdde7c046a733f1aebd1b556697ed1757f5e0292b443d74832377932987d" }
+amd64 = { file = "proton-pass_@VERSION@_amd64.deb" }

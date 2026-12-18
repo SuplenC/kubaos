@@ -1,11 +1,10 @@
-# Pulumi from the archive of its GitHub release, pinned to the sha256 the release's checksums file
-# publishes (and GitHub's own digest of the asset). Ubuntu doesn't package it and Pulumi keeps no
-# apt repository. nixpkgs' pulumi, built from source, is a year behind, and its pulumi-bin bundles
-# every cloud's provider, gigabytes the binary cache doesn't hold. The archive holds the CLI and
-# its language hosts, which the CLI looks for beside its own program, the link resolved, so only
-# pulumi goes on PATH; each version lands in a folder of its own. Pulumi fetches the providers a
-# program uses itself, into ~/.pulumi/plugins.
-# https://github.com/pulumi/pulumi/releases/tag/v3.277.0
+# Pulumi from the archive of its newest GitHub release, held to GitHub's digest of the asset.
+# Ubuntu doesn't package it and Pulumi keeps no apt repository. nixpkgs' pulumi, built from source,
+# is a year behind, and its pulumi-bin bundles every cloud's provider, gigabytes the binary cache
+# doesn't hold. The archive holds the CLI and its language hosts, which the CLI looks for beside
+# its own program, the link resolved, so only pulumi goes on PATH; each version lands in a folder
+# of its own. Pulumi fetches the providers a program uses itself, into ~/.pulumi/plugins.
+# https://github.com/pulumi/pulumi/releases
 name = "Pulumi"
 category = "devops"
 tags = ["infrastructure as code", "iac", "provisioning", "cloud", "typescript", "python", "go", "cli"]
@@ -23,15 +22,19 @@ keeps = """\
 Your sign-in, stacks' local state and the providers Pulumi fetched stay in ~/.pulumi: install \
 Pulumi again and it's all there."""
 
+[release]
+github = "pulumi/pulumi"
+tag = "v*"
+digest = "github"
+
 [[action]]
 name = "Download Pulumi"
 kind = "download"
 to = "/opt/pulumi/@VERSION@"
-version = "3.281.0"
 unpack = "tar-gz"
 strip = 1
-amd64 = { url = "https://github.com/pulumi/pulumi/releases/download/v3.281.0/pulumi-v3.281.0-linux-x64.tar.gz", sha256 = "8518ab4ea43bc32825b4c618d80657e201258e16c32f98b745b51cf8ef28a8da" }
-arm64 = { url = "https://github.com/pulumi/pulumi/releases/download/v3.281.0/pulumi-v3.281.0-linux-arm64.tar.gz", sha256 = "255b8ea450ec9c66f57b70b5fd4c53c07a41a9b0ec9ee88c32748a3a8f36d567" }
+amd64 = { file = "pulumi-v@VERSION@-linux-x64.tar.gz" }
+arm64 = { file = "pulumi-v@VERSION@-linux-arm64.tar.gz" }
 
 [[action]]
 name = "Put pulumi on your PATH"

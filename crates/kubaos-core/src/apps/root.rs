@@ -107,6 +107,9 @@ pub enum Reply {
     },
     Failed {
         why: String,
+        /// The app's vendor couldn't say its release, and root has no record of one.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        unreachable: bool,
     },
 }
 
@@ -431,6 +434,9 @@ fn answer(e: &StepError) -> Reply {
             why: vec![chain(e)],
             yours: false,
         },
-        _ => Reply::Failed { why: chain(e) },
+        _ => Reply::Failed {
+            why: chain(e),
+            unreachable: matches!(e, StepError::Release { .. }),
+        },
     }
 }

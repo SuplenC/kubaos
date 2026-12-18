@@ -26,6 +26,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 
 use super::Action;
+use super::Download;
 use super::Kind;
 use super::Scope;
 use super::Unpack;
@@ -50,6 +51,7 @@ use crate::apps::journal::Claim;
 use crate::apps::journal::JournalError;
 use crate::apps::journal::Prior;
 use crate::apps::journal::write_new;
+use crate::apps::release::Digest;
 use crate::unfree::Unfree;
 
 /// The mode a file gets without a `mode`.
@@ -154,13 +156,19 @@ pub enum Recorded<'a> {
     Found,
 }
 
-/// Whether the download `had` put there is the one `want` pins for `arch`: the same bytes,
-/// unpacked the same way.
+/// Whether the download `had` put there is the one `want` takes for `arch`: the same release and
+/// the same bytes, unpacked the same way. The version counts for a vendor that publishes no
+/// digest, whose bytes only their release tells apart.
 fn same_download(had: &Action, want: &Action, arch: &str) -> bool {
     let pin = |action: &Action| match &action.kind {
-        Kind::Download { unpack, strip, .. } => {
-            Some((action.download(arch).map(|d| d.sha256.clone()), *unpack, *strip))
-        }
+        Kind::Download {
+            version, unpack, strip, ..
+        } => Some((
+            version.clone(),
+            action.download(arch).map(Download::digest),
+            *unpack,
+            *strip,
+        )),
         _ => None,
     };
     pin(had).is_some() && pin(had) == pin(want)
@@ -168,7 +176,7 @@ fn same_download(had: &Action, want: &Action, arch: &str) -> bool {
 
 /// Whether `path`, a download's place in the folder named `version`, is there in a folder of a
 /// newer version beside it: where a vendor's updater put the version it moved on to, after
-/// removing the one the pin downloaded.
+/// removing the one KubaOS downloaded.
 fn newer_version_there(host: &dyn Host, path: &Path, version: &str) -> bool {
     let Some(folder) = path
         .ancestors()
@@ -431,8 +439,8 @@ pub fn there(action: &Action, look: &Look) -> bool {
 }
 
 /// What `action` finds on the machine, whose step's journal entry says `recorded` of its path.
-/// A download is done when its path is there and holds what the action pins: a release that
-/// changes the pin of a download at the same path downloads it again.
+/// A download is done when its path is there and holds the release the action takes: a newer
+/// release of a download at the same path downloads it again.
 ///
 /// # Errors
 ///
@@ -774,7 +782,8 @@ fn place_dkms_source(action: &Action, host: &mut dyn Host) -> Result<(), Perform
     make_parents(&path)?;
     let result = (|| {
         write_new(&file, b"").map_err(PerformError::io(&file))?;
-        host.fetch(url, sha256, &file).map_err(PerformError::Host)?;
+        host.fetch(url, Some(&Digest::Sha256(sha256.clone())), &file)
+            .map_err(PerformError::Host)?;
         fs::create_dir(&stage).map_err(PerformError::io(&stage))?;
         host.untar(&file, &stage, Compression::Gzip, *strip)
             .map_err(PerformError::Host)?;
@@ -933,7 +942,7 @@ pub fn apply(
             })?;
             let path = host.place(&logical(host, to));
             make_parents(&path)?;
-            download_to(host, &download.url, &download.sha256, &path, *unpack, *strip)
+            download_to(host, &download.url, download.digest().as_ref(), &path, *unpack, *strip)
         }
         Kind::File {
             to, text, mode, binary, ..
@@ -1022,7 +1031,7 @@ fn apply_deb(
     // apt reads a local .deb as its own _apt user.
     fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o755)).map_err(PerformError::io(dir.path()))?;
     let deb = dir.path().join("app.deb");
-    host.fetch(&download.url, &download.sha256, &deb)
+    host.fetch(&download.url, download.digest().as_ref(), &deb)
         .map_err(PerformError::Host)?;
     fs::set_permissions(&deb, fs::Permissions::from_mode(0o644)).map_err(PerformError::io(&deb))?;
     let simulated = host.apt_simulate(AptPlan::Deb(&deb)).map_err(PerformError::Host)?;
@@ -1597,13 +1606,13 @@ fn staging(path: &Path) -> PathBuf {
 }
 
 /// Downloads into a staging path beside `path`, checks it and moves it into place, so `path` is
-/// there whole or not at all; one already there (an older pin's) is replaced. What a tarball
+/// there whole or not at all; one already there (an older release's) is replaced. What a tarball
 /// holds is unpacked as the one who unpacks it owns it, and no one else may write it, whatever
 /// the archive or the umask says.
 fn download_to(
     host: &mut dyn Host,
     url: &str,
-    sha256: &str,
+    digest: Option<&Digest>,
     path: &Path,
     unpack: Unpack,
     strip: u32,
@@ -1613,12 +1622,12 @@ fn download_to(
     remove_path(&stage)?;
     let result = (|| {
         write_new(&file, b"").map_err(PerformError::io(&file))?;
-        host.fetch(url, sha256, &file).map_err(PerformError::Host)?;
+        host.fetch(url, digest, &file).map_err(PerformError::Host)?;
         match unpack {
             Unpack::File => {
                 fs::set_permissions(&file, fs::Permissions::from_mode(DOWNLOAD_FILE_MODE))
                     .map_err(PerformError::io(&file))?;
-                // An older pin may have unpacked a folder here, which a file can't be renamed over.
+                // An older release may have unpacked a folder here, which a file can't be renamed over.
                 if path.symlink_metadata().is_ok_and(|m| m.is_dir()) {
                     replace_with(&file, path)
                 } else {

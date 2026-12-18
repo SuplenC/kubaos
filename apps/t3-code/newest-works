@@ -1,0 +1,44 @@
+#!/bin/sh
+# newest-works DOWNLOADS VERSION: whether the t3 runtime of T3's newest release still works with
+# what this folder drives: the archive unpacks as `install-t3` takes it, `t3` says the release's
+# version, and it still has each command the steps run. The daily Apps check runs it against the
+# newest release, in a home of its own, never the machine's.
+set -eu
+downloads="${1:?usage: newest-works DOWNLOADS VERSION}"
+version="${2:?usage: newest-works DOWNLOADS VERSION}"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/runtime" "$work/home"
+case "$(uname -m)" in
+  aarch64) archive="t3-$version-linux-arm64.tar.gz" ;;
+  *) archive="t3-$version-linux-x64.tar.gz" ;;
+esac
+tar -xzf "$downloads/$archive" -C "$work/runtime" --strip-components 1
+
+t3() {
+  env -i HOME="$work/home" PATH=/usr/bin:/bin "$work/runtime/t3" "$@"
+}
+
+said="$(t3 --version)"
+[ "$said" = "t3 v$version" ] || {
+  echo "t3 --version says \"$said\", not t3 v$version" >&2
+  exit 1
+}
+
+# `t3 <command> --help` lists its subcommands under SUBCOMMANDS, and exits 1 even so.
+has() {
+  parent="$1"
+  shift
+  # shellcheck disable=SC2086 # the parent's words are the command line's
+  listed="$(t3 $parent --help 2>/dev/null | awk '/^SUBCOMMANDS/ { on = 1; next } on && NF { print $1 }')" || true
+  for command in "$@"; do
+    printf '%s\n' "$listed" | grep -qx "$command" || {
+      echo "t3 $parent has no $command any more" >&2
+      exit 1
+    }
+  done
+}
+
+has "" install uninstall service auth update
+has service install uninstall status
+has auth pairing session

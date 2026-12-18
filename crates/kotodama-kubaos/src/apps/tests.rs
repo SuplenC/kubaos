@@ -60,12 +60,16 @@ name = "Odd"
 summary = "Only for another machine"
 tags = ["odd"]
 
+[release]
+github = "odd/odd"
+tag = "v*"
+digest = "github"
+
 [[action]]
 name = "Install Odd"
 kind = "deb"
 package = "odd"
-version = "1.0"
-arm64 = { url = "https://example.com/odd-1.0-arm64.deb", sha256 = "418c7825f73107b7b5ba3babae5e3b485801dc22d9dc0d518af632f7906cbdd1" }
+arm64 = { file = "odd-@VERSION@-arm64.deb" }
 "#;
 
 /// The catalog of the tests: Chrome, Claude Code and Odd.
@@ -157,6 +161,30 @@ fn each_app_offers_only_the_half_that_applies() {
 
     assert_eq!(ids(&none), ["app-install:claude-code", "app-install:google-chrome"]);
     assert_eq!(ids(&chrome), ["app-install:claude-code", "app-remove:google-chrome"]);
+}
+
+#[test]
+fn an_unfinished_app_offers_to_finish_its_install_and_to_remove_what_it_left() {
+    let mut apps = apps(&[]);
+    let claude = apps.apps.iter_mut().find(|s| s.app.id == "claude-code").unwrap();
+    claude.app.state = AppState::Unfinished;
+
+    assert_eq!(
+        ids(&apps),
+        [
+            "app-remove:claude-code",
+            "app-install:claude-code",
+            "app-install:google-chrome"
+        ]
+    );
+    assert_eq!(
+        item(&apps, "app-install:claude-code").subtitle.as_deref(),
+        Some("Unfinished: an install or removal was stopped part way; this finishes the install")
+    );
+    assert_eq!(
+        item(&apps, "app-remove:claude-code").subtitle.as_deref(),
+        Some("Unfinished: an install or removal was stopped part way; this takes what it left")
+    );
 }
 
 #[test]
@@ -787,13 +815,17 @@ name = "Lab"
 summary = "An app for agents"
 tags = ["agents"]
 
+[release]
+github = "lab/lab"
+tag = "v*"
+digest = "github"
+
 [[action]]
 name = "Install Lab"
 kind = "deb"
 package = "lab"
-version = "2.0"
 self_updates = true
-amd64 = { url = "https://example.com/lab-amd64.deb", sha256 = "418c7825f73107b7b5ba3babae5e3b485801dc22d9dc0d518af632f7906cbdd1" }
+amd64 = { file = "lab-amd64.deb" }
 
 [setup.desktop]
 name = "Lab"

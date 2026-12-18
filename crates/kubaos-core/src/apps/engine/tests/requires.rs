@@ -655,3 +655,43 @@ fn another_run_cant_take_the_lock_between_the_apps_of_an_install() {
         "the lock outlived the run"
     );
 }
+
+#[test]
+fn the_configure_stage_never_asks_a_vendor_for_its_newest_release() {
+    let theme = super::app(&format!(
+        r#"{}
+[[action]]
+name = "Download the tool"
+kind = "download"
+to = "~/.vendor/tool"
+unpack = "file"
+amd64 = {{ file = "tool-@VERSION@" }}
+
+[[action]]
+name = "Write KubaOS's defaults"
+stage = "configure"
+kind = "file"
+to = "~/.config/kubaos/tool/defaults"
+template = true
+text = "tool @VERSION@\n"
+"#,
+        super::release_table("vendor/tool")
+    ));
+    let world = World::new(&[("tool", &theme)]);
+    world.serve("tool", "1.1", "tool-@VERSION@", "tool 1.1");
+    world.install("tool", true).0.unwrap();
+    world.feed_down("tool");
+    let defaults = world.host_home().join(".config/kubaos/tool/defaults");
+    fs::write(&defaults, "changed\n").unwrap();
+    let mut events = Events::default();
+
+    let (configured, _) = world.with(&mut events, |e| e.configure("tool"));
+
+    configured.unwrap();
+    assert_eq!(fs::read_to_string(&defaults).unwrap(), "tool 1.1\n");
+    assert!(
+        !events.0.iter().any(|e| matches!(e, UpdateEvent::Note { .. })),
+        "{:?}",
+        events.0
+    );
+}

@@ -17,6 +17,7 @@ use crate::apps::action::Kind;
 use crate::apps::action::Side;
 use crate::apps::action::is_svg_icon;
 use crate::apps::catalog::CATALOG;
+use crate::apps::folder::Folder;
 use crate::apps::picks::Picks;
 use crate::unfree::Unfree;
 
@@ -77,8 +78,14 @@ pub(super) fn world(id: &str) -> World {
         let mode = if executable { 0o755 } else { 0o644 };
         fs::set_permissions(&to, fs::Permissions::from_mode(mode)).unwrap();
     }
+    if Folder::load(&world.catalog, id).unwrap().release.is_some() {
+        world.serve_release(id, SERVED, |file| file.as_bytes().to_vec());
+    }
     world
 }
+
+/// The version [`world`] serves an app's newest release as.
+pub(super) const SERVED: &str = "1.0";
 
 pub(super) fn run(
     world: &World,
@@ -239,13 +246,11 @@ fn cursors_sources_file_is_the_one_its_package_writes_word_for_word() {
     assert_eq!(fs::read_to_string(ours).unwrap(), postinst);
 }
 
-/// Ollama's shipped folder on a fake machine whose release serves stand-ins for its archives at
-/// their pins: the program and a CPU library, and AMD's library for its graphics cards under
+/// Ollama's shipped folder on a fake machine whose newest release serves stand-ins for its
+/// archives: the program and a CPU library, and AMD's library for its graphics cards under
 /// `lib/ollama/rocm_v7_2`.
 fn ollama() -> World {
     let world = world("ollama");
-    let catalog = Catalog::load(&world.catalog).unwrap();
-    let app = catalog.get("ollama").unwrap();
     let archives = [
         (
             "ollama-linux-amd64.tar.zst",
@@ -260,18 +265,7 @@ fn ollama() -> World {
         ),
     ];
     for (name, files) in archives {
-        let download = app
-            .all_actions()
-            .filter_map(|a| a.download("amd64"))
-            .find(|d| d.url.ends_with(&format!("/{name}")))
-            .unwrap();
-        let bytes = zstd_tarball(&world, &files);
-        world
-            .host
-            .state
-            .borrow_mut()
-            .downloads
-            .insert(download.url.clone(), (download.sha256.clone(), bytes));
+        world.serve("ollama", SERVED, name, zstd_tarball(&world, &files));
     }
     world
 }
@@ -312,7 +306,7 @@ fn picked(setup: &str) -> Picks {
     picks
 }
 
-const ROCM: &str = "/opt/ollama/0.40.16/lib/ollama/rocm_v7_2/libggml-hip.so";
+const ROCM: &str = "/opt/ollama/1.0/lib/ollama/rocm_v7_2/libggml-hip.so";
 
 #[test]
 fn ollama_installs_in_each_setup_as_a_service_on_this_machine_and_goes_whole() {
@@ -322,16 +316,16 @@ fn ollama_installs_in_each_setup_as_a_service_on_this_machine_and_goes_whole() {
 
         run(&world, |e| e.add("ollama", Some(setup), &picked(setup))).unwrap_or_else(|e| panic!("{setup}: {e}"));
 
-        let program = world.system_path("/opt/ollama/0.40.16/bin/ollama");
+        let program = world.system_path("/opt/ollama/1.0/bin/ollama");
         assert_eq!(fs::read_to_string(&program).unwrap(), "bin/ollama", "{setup}");
         assert_eq!(
             fs::read_link(world.system_path("/usr/local/bin/ollama")).unwrap(),
-            Path::new("/opt/ollama/0.40.16/bin/ollama"),
+            Path::new("/opt/ollama/1.0/bin/ollama"),
             "{setup}"
         );
         let unit = fs::read_to_string(world.system_path("/etc/systemd/system/ollama.service")).unwrap();
         for line in [
-            "ExecStart=/opt/ollama/0.40.16/bin/ollama serve",
+            "ExecStart=/opt/ollama/1.0/bin/ollama serve",
             "DynamicUser=yes",
             "ExecStartPre=-+/usr/bin/nvidia-modprobe -u -c=0",
             "StateDirectory=ollama",
@@ -373,7 +367,7 @@ fn switching_ollama_to_amd_and_back_downloads_and_removes_rocm_alone() {
     assert!(!world.system_path(ROCM).exists());
     assert!(
         world
-            .system_path("/opt/ollama/0.40.16/lib/ollama/libggml-base.so")
+            .system_path("/opt/ollama/1.0/lib/ollama/libggml-base.so")
             .is_file()
     );
     assert!(world.host.state.borrow().units["system:ollama.service"].active);

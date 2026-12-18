@@ -21,6 +21,7 @@ use crate::apps::host::fake::FakeHost;
 use crate::apps::journal::Adoption;
 use crate::apps::journal::Journal;
 use crate::apps::journal::State;
+use crate::apps::release::Release;
 use crate::sandbox;
 use crate::update::UpdateError;
 use crate::update::event::AppChanges;
@@ -47,17 +48,21 @@ repo = "vendor"
 packages = ["agent"]
 "#;
 
-/// A pinned `.deb`, and a file of its own as root.
+/// A vendor's `.deb` of its newest release, and a file of its own as root.
 const DESK: &str = r#"
 name = "Desk"
 summary = "A desktop app"
+
+[release]
+github = "vendor/desk"
+tag = "v*"
+digest = "github"
 
 [[action]]
 name = "Install Desk"
 kind = "deb"
 package = "desk"
-version = "1.0"
-amd64 = { url = "https://example.com/desk-amd64.deb", sha256 = "418c7825f73107b7b5ba3babae5e3b485801dc22d9dc0d518af632f7906cbdd1" }
+amd64 = { file = "desk-amd64.deb" }
 
 [[action]]
 name = "Start it at login"
@@ -72,13 +77,17 @@ const LAB: &str = r#"
 name = "Lab"
 summary = "An app for agents"
 
+[release]
+github = "vendor/lab"
+tag = "v*"
+digest = "github"
+
 [[action]]
 name = "Install Lab"
 kind = "deb"
 package = "lab"
-version = "2.0"
 self_updates = true
-amd64 = { url = "https://example.com/lab-amd64.deb", sha256 = "1111111111111111111111111111111111111111111111111111111111111111" }
+amd64 = { file = "lab-amd64.deb" }
 
 [setup.desktop]
 name = "Lab"
@@ -173,7 +182,13 @@ fn put(path: &Path, text: &str) {
     fs::write(path, text).unwrap();
 }
 
-/// A machine with the apt packages `installed`, the downloads of desk and lab, and no picks.
+/// A GitHub repository's releases, tagged `v<version>`, as `[release]` names them.
+fn github(repo: &str) -> Release {
+    toml::from_str(&format!("github = \"{repo}\"\ntag = \"v*\"\ndigest = \"github\"\n")).unwrap()
+}
+
+/// A machine with the apt packages `installed`, the newest releases of desk (1.0) and lab (2.0),
+/// and no picks.
 fn fake(w: &World, installed: &[&str]) -> Fake {
     let host = FakeHost::new(&w.tmp.path().join("machine"));
     {
@@ -181,17 +196,13 @@ fn fake(w: &World, installed: &[&str]) -> Fake {
         for p in installed {
             state.dpkg.insert((*p).to_owned(), "1.0".to_owned());
         }
-        state.downloads.insert(
-            "https://example.com/desk-amd64.deb".to_owned(),
-            (
-                "418c7825f73107b7b5ba3babae5e3b485801dc22d9dc0d518af632f7906cbdd1".to_owned(),
-                b"deb desk 1.0".to_vec(),
-            ),
+        state.serve(
+            &github("vendor/desk"),
+            "1.0",
+            "desk-amd64.deb",
+            b"deb desk 1.0".to_vec(),
         );
-        state.downloads.insert(
-            "https://example.com/lab-amd64.deb".to_owned(),
-            ("1".repeat(64), b"deb lab 2.0".to_vec()),
-        );
+        state.serve(&github("vendor/lab"), "2.0", "lab-amd64.deb", b"deb lab 2.0".to_vec());
     }
     let mut m = Fake::new();
     m.apps = Some(FakeApps {
@@ -949,12 +960,23 @@ fn with_app(w: &World, id: &str) -> PathBuf {
     to
 }
 
-/// T3 Code's service as KubaOS set it up, after `t3 update` moved the runtime from the pinned
-/// 0.1.9 on to 0.2.0 and removed 0.1.9; lingering on, which the older mark says was off.
+/// T3 Code's service as KubaOS set it up, after `t3 update` moved the runtime from 0.1.9, the
+/// newest release T3 still publishes, on to 0.2.0 and removed 0.1.9; lingering on, which the
+/// older mark says was off.
 /// Its `t3` answers that nothing paired and uninstalls itself, and the sandbox's `systemctl` says
 /// the service is enabled while its unit is there.
 fn t3_service_after_t3_update(w: &World) -> Fake {
     let m = fake(w, &["t3code"]);
+    let t3 = github("pingdotgg/t3code");
+    for (file, bytes) in [
+        ("T3-Code-@VERSION@-amd64.deb", "deb t3code 0.1.9"),
+        ("t3-@VERSION@-linux-x64.tar.gz", "a runtime"),
+    ] {
+        host(&m)
+            .state
+            .borrow_mut()
+            .serve(&t3, "0.1.9", file, bytes.as_bytes().to_vec());
+    }
     let home = host(&m).home().to_path_buf();
     let runtime = home.join(".t3/runtime/versions/0.2.0");
     script(
@@ -989,7 +1011,7 @@ esac"#,
 }
 
 #[test]
-fn a_picked_t3_service_whose_pinned_runtime_t3_removed_is_taken_in_as_the_service_and_removed() {
+fn a_picked_t3_service_whose_installed_runtime_t3_removed_is_taken_in_as_the_service_and_removed() {
     // Regression: the service was taken in as the desktop app, and the linger mark lost.
     let w = world();
     with_app(&w, "t3-code");
@@ -1761,23 +1783,16 @@ fn a_slack_installed_by_hand_is_set_up_from_kubaos_repository_and_its_global_key
 }
 
 #[test]
-fn zen_is_its_pinned_appimage_with_an_entry_that_runs_it_and_its_profile_stays() {
+fn zen_is_its_newest_appimage_with_an_entry_that_runs_it_and_its_profile_stays() {
     let w = world();
-    let folder = with_app(&w, "zen-browser");
-    let app: toml::Table = toml::from_str(&fs::read_to_string(folder.join("app.toml")).unwrap()).unwrap();
-    let download = app["action"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|a| a["kind"].as_str() == Some("download"))
-        .unwrap();
-    let pin = |key: &str| download["amd64"][key].as_str().unwrap().to_owned();
+    with_app(&w, "zen-browser");
     let mut m = fake(&w, &[]);
-    host(&m)
-        .state
-        .borrow_mut()
-        .downloads
-        .insert(pin("url"), (pin("sha256"), b"an AppImage".to_vec()));
+    host(&m).state.borrow_mut().serve(
+        &toml::from_str("github = \"zen-browser/desktop\"\ntag = \"*\"\ndigest = \"github\"\n").unwrap(),
+        "1.26b",
+        "zen-x86_64.AppImage",
+        b"an AppImage".to_vec(),
+    );
     let home = host(&m).home().to_path_buf();
     let appimage = home.join(".local/opt/zen-browser/zen.AppImage");
     let entry = home.join(".local/share/applications/zen.desktop");
@@ -1997,4 +2012,696 @@ fn vivaldi_rewriting_its_sources_file_with_its_one_key_leaves_the_next_update_no
     assert_eq!(root_starts(&m), starts, "the update asked for root");
     assert_eq!(host(&m).state.borrow().log[log..], [] as [String; 0]);
     assert_eq!(host(&m).snapshot(), before);
+}
+
+/// Desk's vendor down: its newest release can't be found.
+fn desk_feed_down(m: &Fake) {
+    host(m).state.borrow_mut().releases.remove(&github("vendor/desk").key());
+}
+
+#[test]
+fn removing_a_picked_app_with_no_journal_whose_vendor_is_down_changes_nothing_and_keeps_it_picked() {
+    let w = world();
+    let mut picks = Picks::default();
+    picks.add("desk");
+    picks.write(&w.user.app_picks()).unwrap();
+    let mut m = fake(&w, &["desk"]);
+    desk_feed_down(&m);
+    let before = host(&m).snapshot();
+
+    let removed = w.updater(&mut m).remove_apps(&names(&["desk"]));
+
+    let Err(UpdateError::App { source, .. }) = &removed else {
+        panic!("not refused: {removed:?}");
+    };
+    assert!(
+        source.to_string().starts_with("Desk's vendor can't be reached"),
+        "{source}"
+    );
+    assert_eq!(picked(&w), names(&["desk"]));
+    assert!(has(&m, "desk"));
+    assert_eq!(host(&m).snapshot(), before);
+    assert_eq!((user_journal(&w, "desk"), root_journal(&w, "desk")), (None, None));
+}
+
+#[test]
+fn an_update_leaves_a_picked_app_whose_vendor_is_down_for_the_next_one_with_one_warning() {
+    let w = world();
+    let mut picks = Picks::default();
+    picks.add("desk");
+    picks.write(&w.user.app_picks()).unwrap();
+    let mut m = fake(&w, &["desk"]);
+    desk_feed_down(&m);
+    let mut events = Vec::new();
+
+    w.reporting(&mut m, &mut events).update(yes()).unwrap();
+
+    let desk: Vec<&str> = warnings(&events).into_iter().filter(|w| w.contains("Desk")).collect();
+    assert_eq!(desk.len(), 1, "{desk:?}");
+    assert!(desk[0].starts_with("Desk wasn't taken in: "), "{desk:?}");
+    let apps = events.iter().find_map(|e| match e {
+        crate::update::event::UpdateEvent::PhaseFinished {
+            phase: Phase::Apps,
+            outcome,
+            ..
+        } => Some(*outcome),
+        _ => None,
+    });
+    assert_eq!(apps, Some(crate::update::event::Outcome::Done));
+    assert_eq!(user_journal(&w, "desk"), None);
+}
+
+#[test]
+fn removing_two_apps_where_one_vendor_is_down_takes_the_other_out_of_the_picks() {
+    let w = world();
+    let mut m = fake(&w, &["desk"]);
+    w.updater(&mut m).add_apps(&names(&["agent"]), None).unwrap();
+    let mut picks = Picks::read(&w.user.app_picks()).unwrap();
+    picks.add("desk");
+    picks.write(&w.user.app_picks()).unwrap();
+    desk_feed_down(&m);
+
+    let removed = w.updater(&mut m).remove_apps(&names(&["agent", "desk"]));
+
+    assert!(removed.is_err(), "{removed:?}");
+    assert!(!has(&m, "agent"));
+    assert_eq!(user_journal(&w, "agent"), None);
+    assert_eq!(picked(&w), names(&["desk"]));
+    assert!(has(&m, "desk"));
+}
+
+#[test]
+fn adding_two_apps_where_one_fails_keeps_the_other_picked() {
+    let w = world();
+    let mut m = fake(&w, &[]);
+    desk_feed_down(&m);
+
+    let added = w.updater(&mut m).add_apps(&names(&["agent", "desk"]), None);
+
+    assert!(added.is_err(), "{added:?}");
+    assert!(has(&m, "agent"));
+    assert!(!has(&m, "desk"));
+    assert_eq!(picked(&w), names(&["agent"]));
+}
+
+#[test]
+fn switching_the_setup_of_an_app_half_taken_in_whose_vendor_is_down_leaves_it_and_its_pick() {
+    let w = world();
+    let mut picks = Picks::default();
+    picks.add_setup("lab", "desktop");
+    picks.write(&w.user.app_picks()).unwrap();
+    let mut m = fake(&w, &["lab"]);
+    w.updater(&mut m).adopt_apps().unwrap();
+    assert!(user_journal(&w, "lab").unwrap().root_adoption.is_some());
+    assert_eq!(root_journal(&w, "lab"), None);
+    host(&m).state.borrow_mut().releases.remove(&github("vendor/lab").key());
+    let before = host(&m).snapshot();
+    let mut events = Vec::new();
+
+    let added = w
+        .reporting(&mut m, &mut events)
+        .add_apps(&names(&["lab"]), Some("service"));
+
+    assert!(added.is_ok(), "{added:?}");
+    assert!(
+        summary(&events).apps.installed.is_empty(),
+        "{:?}",
+        summary(&events).apps
+    );
+    let picks = Picks::read(&w.user.app_picks()).unwrap();
+    assert_eq!(picks.setup("lab"), Some("desktop"));
+    assert_eq!(user_journal(&w, "lab").unwrap().setup.as_deref(), Some("desktop"));
+    assert_eq!(host(&m).snapshot(), before);
+    assert!(
+        warnings(&events).iter().any(|w| w.starts_with("Lab ")),
+        "{:?}",
+        warnings(&events)
+    );
+}
+
+#[test]
+fn adding_an_app_another_listed_app_requires_keeps_its_pick_when_a_later_one_fails() {
+    let w = world_with_kit();
+    let mut m = fake(&w, &[]);
+    desk_feed_down(&m);
+
+    let added = w.updater(&mut m).add_apps(&names(&["kit", "desk", "agent"]), None);
+
+    assert!(added.is_err(), "{added:?}");
+    assert!(has(&m, "agent") && !has(&m, "desk"));
+    assert_eq!(picked(&w), names(&["agent", "kit"]));
+}
+
+#[test]
+fn removing_an_app_another_listed_app_brought_drops_its_pick_when_a_later_one_is_refused() {
+    let w = world_with_kit();
+    let mut m = fake(&w, &["desk"]);
+    w.updater(&mut m).add_apps(&names(&["kit"]), None).unwrap();
+    assert_eq!(user_journal(&w, "agent").unwrap().brought_by, ["kit"]);
+    let mut picks = Picks::read(&w.user.app_picks()).unwrap();
+    picks.add("agent");
+    picks.add("desk");
+    picks.write(&w.user.app_picks()).unwrap();
+    desk_feed_down(&m);
+
+    let removed = w.updater(&mut m).remove_apps(&names(&["kit", "desk", "agent"]));
+
+    assert!(removed.is_err(), "{removed:?}");
+    assert!(!has(&m, "agent"));
+    assert_eq!((user_journal(&w, "kit"), user_journal(&w, "agent")), (None, None));
+    assert_eq!(picked(&w), names(&["desk"]));
+}
+
+/// A world with Probe, an app whose one step copies the picks, as they are on disk while it
+/// runs, to `seen` in the test's directory: on its install and on its removal.
+fn world_with_probe() -> (World, PathBuf) {
+    let w = world();
+    let probe = w.sys.catalog().join("probe");
+    put(
+        &probe.join("app.toml"),
+        &format!(
+            "{ABOUT}name = \"Probe\"\nsummary = \"Sees the picks\"\n\n[[action]]\nname = \"Install Probe\"\nkind = \"apt\"\nrepo = \"vendor\"\npackages = [\"probe\"]\n\n[[action]]\nname = \"See the picks\"\nkind = \"run\"\ndo = [\"./see\"]\ncheck = [\"./seen\"]\nundo = [\"./unsee\"]\n"
+        ),
+    );
+    let seen = w.tmp.path().join("seen");
+    let picks = w.user.app_picks();
+    let marker = w.tmp.path().join("probe-there");
+    let (picks, seen_at, marker) = (picks.display(), seen.display(), marker.display());
+    script(
+        &probe.join("see"),
+        &format!("cp '{picks}' '{seen_at}' && touch '{marker}'"),
+    );
+    script(&probe.join("seen"), &format!("[ -e '{marker}' ]"));
+    script(
+        &probe.join("unsee"),
+        &format!("cp '{picks}' '{seen_at}' && rm -f '{marker}'"),
+    );
+    lock_down(&probe);
+    (w, seen)
+}
+
+#[test]
+fn each_apps_pick_is_written_as_it_stands_or_goes_and_not_before() {
+    let (w, seen) = world_with_probe();
+    let mut m = fake(&w, &[]);
+
+    w.updater(&mut m)
+        .add_apps(&names(&["agent", "probe", "desk"]), None)
+        .unwrap();
+
+    let during: Vec<String> = Picks::read(&seen).unwrap().iter().map(str::to_owned).collect();
+    assert_eq!(during, names(&["agent"]), "the picks while Probe installed");
+    assert_eq!(picked(&w), names(&["agent", "desk", "probe"]));
+
+    w.updater(&mut m)
+        .remove_apps(&names(&["agent", "probe", "desk"]))
+        .unwrap();
+
+    let during: Vec<String> = Picks::read(&seen).unwrap().iter().map(str::to_owned).collect();
+    assert_eq!(during, names(&["desk"]), "the picks while Probe went");
+    assert!(picked(&w).is_empty());
+}
+
+/// [`world`] with the apps `apps`, each an id and its `app.toml` after [`ABOUT`], and the
+/// scripts `scripts`, each a path in the catalog and its body.
+fn world_with(apps: &[(&str, &str)], scripts: &[(&str, &str)]) -> World {
+    let w = world();
+    for (id, text) in apps {
+        put(&w.sys.catalog().join(id).join("app.toml"), &format!("{ABOUT}{text}"));
+    }
+    for (path, body) in scripts {
+        script(&w.sys.catalog().join(path), body);
+    }
+    for (id, _) in apps {
+        lock_down(&w.sys.catalog().join(id));
+    }
+    w
+}
+
+/// An app of an apt package, requiring `requires`, with a `run` step of the scripts `id/do`,
+/// `id/check` and `id/undo`.
+fn apt_app_running(id: &str, requires: &[&str]) -> String {
+    format!(
+        "name = \"{id}\"\nsummary = \"An app\"\nrequires = {requires:?}\n\n[[action]]\nname = \"Install {id}\"\nkind = \"apt\"\nrepo = \"vendor\"\npackages = [\"{id}\"]\n\n[[action]]\nname = \"Run {id}\"\nkind = \"run\"\ndo = [\"./do\"]\ncheck = [\"./check\"]\nundo = [\"./undo\"]\n"
+    )
+}
+
+#[test]
+fn an_app_another_listed_app_required_is_done_and_keeps_its_pick_when_a_later_one_undoes_it() {
+    // Zed's `do` works once; Mm's undoes what Zed's did.
+    let (rr, mm, zed) = (
+        apt_app_running("rr", &["zed"]),
+        apt_app_running("mm", &[]),
+        apt_app_running("zed", &[]),
+    );
+    let w = world_with(
+        &[("rr", &rr), ("mm", &mm), ("zed", &zed)],
+        &[
+            ("rr/do", "touch \"$HOME/rr\""),
+            ("rr/check", "[ -e \"$HOME/rr\" ]"),
+            ("rr/undo", "rm -f \"$HOME/rr\""),
+            ("mm/do", "rm -f \"$HOME/zed\" && touch \"$HOME/mm\""),
+            ("mm/check", "[ -e \"$HOME/mm\" ]"),
+            ("mm/undo", "rm -f \"$HOME/mm\""),
+            (
+                "zed/do",
+                "[ ! -e \"$HOME/zed-once\" ] && touch \"$HOME/zed\" \"$HOME/zed-once\"",
+            ),
+            ("zed/check", "[ -e \"$HOME/zed\" ]"),
+            ("zed/undo", "rm -f \"$HOME/zed\""),
+        ],
+    );
+    let mut m = fake(&w, &[]);
+
+    w.updater(&mut m).add_apps(&names(&["rr", "mm", "zed"]), None).unwrap();
+
+    assert_eq!(picked(&w), names(&["mm", "rr", "zed"]));
+    assert!(user_journal(&w, "zed").unwrap().complete);
+    w.updater(&mut m).remove_apps(&names(&["rr"])).unwrap();
+    assert!(has(&m, "zed"), "Zed is picked, so it stays");
+    assert_eq!(picked(&w), names(&["mm", "zed"]));
+}
+
+/// Hub: an apt app that requires Agent.
+const HUB: &str = r#"
+name = "Hub"
+summary = "Agent's hub"
+requires = ["agent"]
+
+[[action]]
+name = "Install Hub"
+kind = "apt"
+repo = "vendor"
+packages = ["hub"]
+"#;
+
+#[test]
+fn a_run_stopped_during_an_app_leaves_what_it_required_picked_or_brought() {
+    for listed in [true, false] {
+        let w = world_with(&[("hub", HUB)], &[]);
+        let mut m = fake(&w, &[]);
+        host(&m).state.borrow_mut().stop.insert("apt:hub".to_owned());
+        let ids = if listed {
+            names(&["hub", "agent"])
+        } else {
+            names(&["hub"])
+        };
+
+        let stopped = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| w.updater(&mut m).add_apps(&ids, None)));
+
+        assert!(stopped.is_err(), "the run wasn't stopped");
+        assert!(has(&m, "agent") && !has(&m, "hub"));
+        let agent = user_journal(&w, "agent").unwrap();
+        assert!(agent.complete);
+        if listed {
+            assert_eq!(picked(&w), names(&["agent"]));
+            assert!(agent.brought_by.is_empty(), "{agent:?}");
+        } else {
+            assert!(picked(&w).is_empty());
+            assert_eq!(agent.brought_by, ["hub"]);
+        }
+    }
+}
+
+#[test]
+fn removing_an_app_and_a_found_app_it_brought_leaves_the_found_one_on_the_machine() {
+    let w = world_with_kit();
+    let mut m = fake(&w, &["agent"]);
+    w.updater(&mut m).add_apps(&names(&["kit"]), None).unwrap();
+    let agent = user_journal(&w, "agent").unwrap();
+    assert_eq!(
+        (agent.brought_by.as_slice(), agent.owns_anything()),
+        (["kit".to_owned()].as_slice(), false)
+    );
+    let mut picks = Picks::read(&w.user.app_picks()).unwrap();
+    picks.add("agent");
+    picks.write(&w.user.app_picks()).unwrap();
+    let mut events = Vec::new();
+
+    w.reporting(&mut m, &mut events)
+        .remove_apps(&names(&["kit", "agent"]))
+        .unwrap();
+
+    assert!(has(&m, "agent"), "Agent's package was the user's");
+    assert!(picked(&w).is_empty());
+    assert_eq!((user_journal(&w, "kit"), user_journal(&w, "agent")), (None, None));
+    assert_eq!(summary(&events).apps.left, names(&["Agent"]));
+}
+
+#[test]
+fn an_app_a_failed_install_takes_back_has_the_pick_it_had_before_the_run() {
+    for picked_before in [true, false] {
+        let w = world_with(&[("hub", HUB)], &[]);
+        let mut m = fake(&w, &[]);
+        if picked_before {
+            let mut picks = Picks::default();
+            picks.add("agent");
+            picks.write(&w.user.app_picks()).unwrap();
+        }
+        host(&m).state.borrow_mut().fail.insert("apt:hub".to_owned());
+
+        let added = w.updater(&mut m).add_apps(&names(&["hub", "agent"]), None);
+
+        assert!(added.is_err(), "{added:?}");
+        assert!(!has(&m, "agent") && !has(&m, "hub"));
+        assert_eq!(user_journal(&w, "agent"), None);
+        let had: &[&str] = if picked_before { &["agent"] } else { &[] };
+        assert_eq!(picked(&w), names(had));
+    }
+}
+
+/// [`world_with`] Zz, an app of a `run` step and an apt package, in the order `run_first` says.
+fn world_with_zz(run_first: bool) -> World {
+    let run =
+        "[[action]]\nname = \"Run zz\"\nkind = \"run\"\ndo = [\"./do\"]\ncheck = [\"./check\"]\nundo = [\"./undo\"]\n";
+    let apt = "[[action]]\nname = \"Install zz\"\nkind = \"apt\"\nrepo = \"vendor\"\npackages = [\"zz\"]\n";
+    let (first, second) = if run_first { (run, apt) } else { (apt, run) };
+    let zz = format!("name = \"Zz\"\nsummary = \"An app\"\n\n{first}\n{second}");
+    world_with(
+        &[("zz", &zz)],
+        &[
+            ("zz/do", "touch \"$HOME/zz\""),
+            ("zz/check", "[ -e \"$HOME/zz\" ]"),
+            ("zz/undo", "rm -f \"$HOME/zz\""),
+        ],
+    )
+}
+
+/// Runs `run` as a kill would stop it at the machine's operation `at`.
+fn stopped_at(m: &mut Fake, at: &str, run: impl FnOnce(&mut Fake) -> Result<(), UpdateError>) {
+    host(m).state.borrow_mut().stop.insert(at.to_owned());
+    let stopped = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(m)));
+    host(m).state.borrow_mut().stop.clear();
+    assert!(stopped.is_err(), "the run wasn't stopped at {at}");
+}
+
+fn state_of(w: &World, m: &mut Fake, id: &str) -> AppState {
+    w.updater(m).app_status().unwrap().get(id).unwrap().state
+}
+
+/// The warnings of an update that name the app `id` unfinished.
+fn unfinished_warnings(events: &[crate::update::event::UpdateEvent], id: &str) -> Vec<String> {
+    warnings(events)
+        .into_iter()
+        .filter(|w| w.starts_with(&format!("{id} was stopped part way")))
+        .map(str::to_owned)
+        .collect()
+}
+
+#[test]
+fn a_removal_stopped_part_way_leaves_its_app_unpicked_for_the_next_update_to_warn_of_not_put_back() {
+    let w = world_with_zz(false);
+    let mut m = fake(&w, &[]);
+    w.updater(&mut m).add_apps(&names(&["zz"]), None).unwrap();
+
+    stopped_at(&mut m, "apt-remove:zz", |m| w.updater(m).remove_apps(&names(&["zz"])));
+
+    assert!(picked(&w).is_empty());
+    assert!(has(&m, "zz"));
+    assert_eq!(state_of(&w, &mut m, "zz"), AppState::Unfinished);
+    let mut events = Vec::new();
+    w.reporting(&mut m, &mut events).update(yes()).unwrap();
+    let warned = unfinished_warnings(&events, "zz");
+    assert_eq!(warned.len(), 1, "{:?}", warnings(&events));
+    assert!(warned[0].contains("kubaos app add zz") && warned[0].contains("kubaos app remove zz"));
+    assert!(
+        has(&m, "zz") && picked(&w).is_empty(),
+        "the update put back what the user removed"
+    );
+    assert_eq!(state_of(&w, &mut m, "zz"), AppState::Unfinished);
+
+    w.updater(&mut m).remove_apps(&names(&["zz"])).unwrap();
+
+    assert!(!has(&m, "zz"));
+    assert_eq!((user_journal(&w, "zz"), root_journal(&w, "zz")), (None, None));
+    assert_eq!(state_of(&w, &mut m, "zz"), AppState::Available);
+}
+
+#[test]
+fn an_install_stopped_part_way_is_unfinished_and_warned_of_until_it_is_added_or_removed() {
+    for finish in [true, false] {
+        let w = world_with_zz(true);
+        let mut m = fake(&w, &[]);
+
+        stopped_at(&mut m, "apt:zz", |m| w.updater(m).add_apps(&names(&["zz"]), None));
+
+        assert!(picked(&w).is_empty());
+        let journal = user_journal(&w, "zz").unwrap();
+        assert!(!journal.complete && journal.owns_anything(), "{journal:?}");
+        assert_eq!(state_of(&w, &mut m, "zz"), AppState::Unfinished);
+        let mut events = Vec::new();
+        w.reporting(&mut m, &mut events).update(yes()).unwrap();
+        assert_eq!(unfinished_warnings(&events, "zz").len(), 1, "{:?}", warnings(&events));
+        assert!(!user_journal(&w, "zz").unwrap().complete, "the update changed it");
+
+        if finish {
+            w.updater(&mut m).add_apps(&names(&["zz"]), None).unwrap();
+            assert_eq!(state_of(&w, &mut m, "zz"), AppState::Installed);
+            assert_eq!(picked(&w), names(&["zz"]));
+        } else {
+            w.updater(&mut m).remove_apps(&names(&["zz"])).unwrap();
+            assert_eq!(state_of(&w, &mut m, "zz"), AppState::Available);
+            assert!(!host(&m).home().join("zz").exists());
+        }
+        let mut events = Vec::new();
+        w.reporting(&mut m, &mut events).update(yes()).unwrap();
+        assert!(unfinished_warnings(&events, "zz").is_empty(), "{:?}", warnings(&events));
+    }
+}
+
+#[test]
+fn an_app_brought_whose_removal_was_stopped_part_way_is_unfinished_and_goes_on_its_own_removal() {
+    let (xx, yy) = (apt_app_running("xx", &["yy"]), apt_app_running("yy", &[]));
+    let w = world_with(
+        &[("xx", &xx), ("yy", &yy)],
+        &[
+            ("xx/do", "touch \"$HOME/xx\""),
+            ("xx/check", "[ -e \"$HOME/xx\" ]"),
+            ("xx/undo", "rm -f \"$HOME/xx\""),
+            ("yy/do", "touch \"$HOME/yy\""),
+            ("yy/check", "[ -e \"$HOME/yy\" ]"),
+            ("yy/undo", "rm -f \"$HOME/yy\""),
+        ],
+    );
+    let mut m = fake(&w, &[]);
+    w.updater(&mut m).add_apps(&names(&["xx"]), None).unwrap();
+    assert_eq!(user_journal(&w, "yy").unwrap().brought_by, ["xx"]);
+
+    stopped_at(&mut m, "apt-remove:yy", |m| w.updater(m).remove_apps(&names(&["xx"])));
+
+    assert_eq!((has(&m, "xx"), has(&m, "yy")), (false, true));
+    assert_eq!(state_of(&w, &mut m, "yy"), AppState::Unfinished);
+    let mut events = Vec::new();
+    w.reporting(&mut m, &mut events).update(yes()).unwrap();
+    assert_eq!(unfinished_warnings(&events, "yy").len(), 1, "{:?}", warnings(&events));
+
+    w.updater(&mut m).remove_apps(&names(&["yy"])).unwrap();
+
+    assert!(!has(&m, "yy"));
+    assert_eq!((user_journal(&w, "yy"), root_journal(&w, "yy")), (None, None));
+}
+
+/// Sw: an app with two setups, each an apt package of its own beside the app's.
+const SW: &str = r#"
+name = "Sw"
+summary = "An app with two ways"
+
+[[action]]
+name = "Install Sw"
+kind = "apt"
+repo = "vendor"
+packages = ["sw"]
+
+[setup.a]
+name = "Sw A"
+summary = "The first way"
+
+[[setup.a.action]]
+name = "Install A"
+kind = "apt"
+repo = "vendor"
+packages = ["sw-a"]
+
+[setup.b]
+name = "Sw B"
+summary = "The second way"
+
+[[setup.b.action]]
+name = "Install B"
+kind = "apt"
+repo = "vendor"
+packages = ["sw-b"]
+"#;
+
+#[test]
+fn a_setup_switch_stopped_part_way_is_picked_in_the_new_setup_and_finished_by_the_next_update() {
+    let w = world_with(&[("sw", SW)], &[]);
+    let mut m = fake(&w, &[]);
+    w.updater(&mut m).add_apps(&names(&["sw"]), Some("a")).unwrap();
+
+    stopped_at(&mut m, "apt:sw-b", |m| {
+        w.updater(m).add_apps(&names(&["sw"]), Some("b"))
+    });
+
+    let picks = Picks::read(&w.user.app_picks()).unwrap();
+    assert_eq!(picks.setup("sw"), Some("b"));
+    assert!(!has(&m, "sw-a") && !has(&m, "sw-b"));
+    assert_eq!(state_of(&w, &mut m, "sw"), AppState::Missing);
+
+    w.updater(&mut m).update(yes()).unwrap();
+
+    assert!(has(&m, "sw") && has(&m, "sw-b") && !has(&m, "sw-a"));
+    let journal = user_journal(&w, "sw").unwrap();
+    assert!(journal.complete);
+    assert_eq!(journal.setup.as_deref(), Some("b"));
+}
+
+/// Pp: an app whose setup `a` requires Yy and whose setup `b` requires nothing.
+const PP: &str = r#"
+name = "Pp"
+summary = "An app with two ways"
+
+[[action]]
+name = "Install Pp"
+kind = "apt"
+repo = "vendor"
+packages = ["pp"]
+
+[setup.a]
+name = "Pp A"
+summary = "The way that needs Yy"
+requires = ["yy"]
+
+[setup.b]
+name = "Pp B"
+summary = "The way on its own"
+"#;
+
+#[test]
+fn an_app_a_setup_switch_left_whose_removal_was_stopped_is_unfinished_whatever_brought_it() {
+    let yy = apt_app_running("yy", &[]);
+    let w = world_with(
+        &[("pp", PP), ("yy", &yy)],
+        &[
+            ("yy/do", "touch \"$HOME/yy\""),
+            ("yy/check", "[ -e \"$HOME/yy\" ]"),
+            ("yy/undo", "rm -f \"$HOME/yy\""),
+        ],
+    );
+    let mut m = fake(&w, &[]);
+    w.updater(&mut m).add_apps(&names(&["pp"]), Some("a")).unwrap();
+    assert_eq!(user_journal(&w, "yy").unwrap().brought_by, ["pp"]);
+
+    stopped_at(&mut m, "apt-remove:yy", |m| {
+        w.updater(m).add_apps(&names(&["pp"]), Some("b"))
+    });
+
+    assert!(has(&m, "yy"));
+    // Its user steps undone and Pp no longer what brought it, only root's half is left.
+    assert_eq!(user_journal(&w, "yy"), None);
+    assert!(root_journal(&w, "yy").is_some_and(|j| !j.entries.is_empty()));
+    assert_eq!(state_of(&w, &mut m, "yy"), AppState::Unfinished);
+    // Pp, picked in a setup that doesn't need Yy, finishes nothing even were it still recorded.
+    let mut recorded = Journal::new("yy", None);
+    recorded.brought_by.push("pp".to_owned());
+    recorded.save(&w.user.app_journals()).unwrap();
+    assert_eq!(state_of(&w, &mut m, "yy"), AppState::Unfinished);
+    let mut events = Vec::new();
+    w.reporting(&mut m, &mut events).update(yes()).unwrap();
+    assert_eq!(unfinished_warnings(&events, "yy").len(), 1, "{:?}", warnings(&events));
+    assert!(
+        has(&m, "yy") && !user_journal(&w, "yy").unwrap().complete,
+        "the update changed Yy"
+    );
+    assert!(root_journal(&w, "yy").is_some_and(|j| !j.entries.is_empty()));
+
+    w.updater(&mut m).remove_apps(&names(&["yy"])).unwrap();
+
+    assert!(!has(&m, "yy"));
+    assert_eq!(state_of(&w, &mut m, "yy"), AppState::Available);
+}
+
+#[test]
+fn an_app_left_part_done_whose_picked_requirer_needs_it_is_missing_and_finished_by_the_next_update() {
+    let w = world_with_kit();
+    let mut m = fake(&w, &[]);
+    w.updater(&mut m).add_apps(&names(&["kit"]), None).unwrap();
+    let mut agent = user_journal(&w, "agent").unwrap();
+    agent.complete = false;
+    agent.save(&w.user.app_journals()).unwrap();
+
+    assert_eq!(state_of(&w, &mut m, "agent"), AppState::Missing);
+    let mut events = Vec::new();
+    w.reporting(&mut m, &mut events).update(yes()).unwrap();
+
+    assert!(
+        unfinished_warnings(&events, "agent").is_empty(),
+        "{:?}",
+        warnings(&events)
+    );
+    assert!(user_journal(&w, "agent").unwrap().complete);
+}
+
+#[test]
+fn an_install_whose_pick_cant_be_written_is_undone() {
+    let w = world_with_zz(false);
+    let mut m = fake(&w, &[]);
+    // A folder where the picks' temporary file goes: the write fails, even as root.
+    let mut blocked = w.user.app_picks().into_os_string();
+    blocked.push(format!(".tmp-{}", std::process::id()));
+    fs::create_dir_all(&blocked).unwrap();
+
+    let added = w.updater(&mut m).add_apps(&names(&["zz"]), None);
+
+    let err = added.unwrap_err();
+    assert!(
+        chain(&err).contains("the picks couldn't be written, so nothing changed"),
+        "{}",
+        chain(&err)
+    );
+    assert!(!has(&m, "zz") && !host(&m).home().join("zz").exists());
+    assert_eq!((user_journal(&w, "zz"), root_journal(&w, "zz")), (None, None));
+    assert!(picked(&w).is_empty());
+    assert_eq!(state_of(&w, &mut m, "zz"), AppState::Available);
+}
+
+#[test]
+fn a_part_done_app_the_catalog_dropped_warns_that_nothing_can_take_it_and_where_its_journals_are() {
+    let w = world_with_zz(true);
+    let mut m = fake(&w, &[]);
+    stopped_at(&mut m, "apt:zz", |m| w.updater(m).add_apps(&names(&["zz"]), None));
+    let folder = w.sys.catalog().join("zz");
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::remove_dir_all(&folder).unwrap();
+    let mut events = Vec::new();
+
+    w.reporting(&mut m, &mut events).update(yes()).unwrap();
+
+    let warned = unfinished_warnings(&events, "zz");
+    assert_eq!(warned.len(), 1, "{:?}", warnings(&events));
+    assert!(warned[0].contains("catalog no longer has it"), "{warned:?}");
+    assert!(
+        warned[0].contains(&w.user.app_journals().join("zz").display().to_string()),
+        "{warned:?}"
+    );
+    assert!(!warned[0].contains("kubaos app add"), "{warned:?}");
+}
+
+#[test]
+fn an_unreadable_root_journal_of_an_app_the_catalog_lacks_leaves_the_status_to_the_others() {
+    let w = world();
+    let mut m = fake(&w, &[]);
+    put(&w.sys.app_journals().join("gone/journal.toml"), "not a journal");
+
+    let status = w.updater(&mut m).app_status();
+
+    assert!(status.is_ok(), "{status:?}");
+    let mut events = Vec::new();
+    w.reporting(&mut m, &mut events).update(yes()).unwrap();
+    let warned: Vec<&str> = warnings(&events).into_iter().filter(|w| w.contains("gone")).collect();
+    assert_eq!(warned.len(), 1, "{:?}", warnings(&events));
+    assert!(
+        warned[0].starts_with("an app a stopped run may have left part done can't be told"),
+        "{warned:?}"
+    );
 }

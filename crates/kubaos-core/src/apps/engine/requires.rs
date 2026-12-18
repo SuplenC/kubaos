@@ -152,10 +152,10 @@ impl Engine<'_> {
         })
     }
 
-    /// The version `folder`'s source offers this machine: its first own package's, a pinned
-    /// `.deb`'s or download's version (the installed one, for a `.deb` that updates itself), an
-    /// `apt` package's installed version, else the one apt would install. None for a nixpkgs
-    /// package, or an app with no package.
+    /// The version `folder`'s source offers this machine: its first own package's, the newest
+    /// release of a `.deb` or a download (the installed version, for a `.deb` that updates
+    /// itself), an `apt` package's installed version, else the one apt would install. None for a
+    /// nixpkgs package, or an app with no package.
     fn offered(&mut self, folder: &Folder) -> Result<Option<String>, EngineError> {
         let asked = |e: HostError| EngineError::Step {
             name: format!("Asking which version of {} this machine gets", folder.name),
@@ -165,19 +165,19 @@ impl Engine<'_> {
             let host = self.user.host();
             match &action.kind {
                 Kind::Deb {
-                    package,
-                    version,
-                    self_updates,
-                    ..
+                    package, self_updates, ..
                 } => {
                     let installed = if *self_updates {
                         host.version(package).map_err(asked)?
                     } else {
                         None
                     };
-                    return Ok(Some(installed.unwrap_or_else(|| version.clone())));
+                    if installed.is_some() {
+                        return Ok(installed);
+                    }
+                    return self.released(folder);
                 }
-                Kind::Download { version, .. } => return Ok(Some(version.clone())),
+                Kind::Download { .. } => return self.released(folder),
                 Kind::Apt { packages, .. } => {
                     let Some(first) = packages.first() else {
                         continue;
@@ -194,13 +194,24 @@ impl Engine<'_> {
         Ok(None)
     }
 
+    /// The version of `folder`'s release this run installs.
+    fn released(&mut self, folder: &Folder) -> Result<Option<String>, EngineError> {
+        let release = self
+            .user
+            .release(folder)
+            .map_err(|e| EngineError::Release(Box::new(e)))?;
+        Ok(release.map(|r| r.version))
+    }
+
     /// Installs the app `id` in `setup` with every app it requires, those first, in the plan's
     /// order, each through [`Engine::install`] and reported by an [`AppEvent`], holding the run
-    /// lock from the plan to the last of them. A required app the machine has with no journal is
-    /// taken in first, owned when `picks` has it. Once all of them stand, each required app the
-    /// user hasn't picked records the apps that brought it; a record that can't be written is a
-    /// warning, as every app stands. A failure takes back the required apps this run installed,
-    /// newest first, as well as the app's own steps. An app the machine has in another setup is
+    /// lock from the plan to the last of them; `picks` are the picks the run asks for. A required
+    /// app the machine has with no journal is taken in first, owned when it was picked before the
+    /// run. A required app `picks` hasn't records the apps of the plan that require it in the
+    /// write that says it stands ([`Engine::install_bringing`]), so a run stopped before they
+    /// stand leaves it with what brought it. A failure takes back what this
+    /// install did: the required apps it installed, newest first, the records it added to those
+    /// that were there, and the app's own steps. An app the machine has in another setup is
     /// checked ready to leave it before anything runs, and once it stands in `setup`, the apps it
     /// brought for the setup it left go, as [`Engine::leave`] says.
     ///
@@ -217,6 +228,8 @@ impl Engine<'_> {
         let of = plan.len();
         let mut ran = Vec::new();
         let mut brought = Vec::new();
+        // The required apps that were there, each with the apps this install recorded bringing it.
+        let mut recorded: Vec<(String, Vec<String>)> = Vec::new();
         for (n, planned) in plan.iter().enumerate() {
             self.sink.event(&UpdateEvent::App(AppEvent {
                 app: planned.id.clone(),
@@ -225,19 +238,31 @@ impl Engine<'_> {
                 of,
             }));
             let dependency = planned.id != id;
+            // A required app the user hasn't picked records the apps that require it in the same
+            // write that says it stands.
+            let by: &[String] = if dependency && !picks.has(&planned.id) {
+                &planned.required_by
+            } else {
+                &[]
+            };
             let mut there = false;
+            let mut added = Vec::new();
             let done = if dependency {
-                self.adopt(&planned.id, picks.has(&planned.id), picks.setup(&planned.id))
-                    .and_then(|_| self.complete(&planned.id))
-                    .map(|complete| there = complete)
+                let (had, had_setup) = self.had(&planned.id, picks);
+                self.adopt(&planned.id, had, had_setup.as_deref())
+                    .and_then(|_| self.unbrought(&planned.id, by))
+                    .map(|(complete, unbrought)| (there, added) = (complete, unbrought))
             } else {
                 Ok(())
             };
-            let done = done.and_then(|()| self.install(&planned.id, planned.setup.as_deref()));
+            let done = done.and_then(|()| self.install_bringing(&planned.id, planned.setup.as_deref(), by));
             match done {
                 Ok(finished) => {
                     if dependency && !there {
                         brought.push(planned.id.clone());
+                    }
+                    if there && !added.is_empty() {
+                        recorded.push((planned.id.clone(), added));
                     }
                     ran.push(Ran {
                         id: planned.id.clone(),
@@ -247,17 +272,9 @@ impl Engine<'_> {
                 }
                 Err(e) => {
                     self.take_back(&brought);
+                    self.unbring(&recorded);
                     return Err(e);
                 }
-            }
-        }
-        for planned in plan.iter().filter(|p| p.id != id && !picks.has(&p.id)) {
-            if let Err(e) = self.bring(&planned.id, &planned.required_by) {
-                self.warn(format!(
-                    "{} stays when the apps that need it go: {}",
-                    planned.name,
-                    crate::update::event::chain(&e)
-                ));
             }
         }
         ran.extend(self.leave(id, &left, picks));
@@ -288,8 +305,9 @@ impl Engine<'_> {
     /// Lets go of the apps in `left`, which the setup the app `id` left required: each forgets
     /// that `id` brought it, and one that nothing with a journal brought besides, no installed app
     /// requires and `picks` hasn't goes, through [`Engine::remove_with`], each reported removed.
-    /// One that can't be removed is a warning, and keeps `id` as what brought it, so the app's
-    /// own removal takes it.
+    /// It forgets `id` before its removal starts, so one stopped part way is no app's; one that
+    /// can't be removed is a warning, and as it was, it keeps `id` as what brought it, so the
+    /// app's own removal takes it, while one rolled back in part stays no app's.
     fn leave(&mut self, id: &str, left: &[String], picks: &Picks) -> Vec<Ran> {
         let mut ran = Vec::new();
         for gone in left {
@@ -323,6 +341,17 @@ impl Engine<'_> {
                 }
                 continue;
             }
+            // No longer what brought it before it starts to go, so a removal stopped part way
+            // leaves it to no app that doesn't need it.
+            journal.brought_by.retain(|by| by != id);
+            if let Err(e) = journal.save(self.user.journals()) {
+                self.warn(format!(
+                    "{} stays when the apps that need it go: {}",
+                    self.name_of(gone),
+                    crate::update::event::chain(&e)
+                ));
+                continue;
+            }
             match self.remove_with(gone, picks) {
                 Ok(removed) => ran.extend(removed.into_iter().map(|r| Ran {
                     finished: Finished {
@@ -331,32 +360,62 @@ impl Engine<'_> {
                     },
                     ..r
                 })),
-                Err(e) => self.warn(format!(
-                    "{} was there only for {}, and couldn't be removed: {}; kubaos app remove {gone} tries again",
-                    self.name_of(gone),
-                    self.name_of(id),
-                    crate::update::event::chain(&e)
-                )),
+                Err(e) => {
+                    // As it was, it is still what `id` brought; left part done, it is no app's.
+                    if !matches!(e, EngineError::RemovalHalfRolledBack { .. }) {
+                        self.rebring(gone, id);
+                    }
+                    self.warn(format!(
+                        "{} was there only for {}, and couldn't be removed: {}; kubaos app remove {gone} tries again",
+                        self.name_of(gone),
+                        self.name_of(id),
+                        crate::update::event::chain(&e)
+                    ));
+                }
             }
         }
         ran
     }
 
-    /// Records in the app `id`'s journal that `by` brought it.
-    fn bring(&self, id: &str, by: &[String]) -> Result<(), JournalError> {
-        let Some(mut journal) = Journal::read(self.user.journals(), id)? else {
-            return Ok(());
-        };
-        let before = journal.brought_by.len();
-        for app in by {
-            if !journal.brought_by.contains(app) {
-                journal.brought_by.push(app.clone());
+    /// Records again that the app `by` brought the app `id`, whose removal failed and left it as
+    /// it was; one that can't be written is a warning.
+    fn rebring(&mut self, id: &str, by: &str) {
+        let brought = Journal::read(self.user.journals(), id).and_then(|journal| match journal {
+            Some(mut journal) if !journal.brought_by.iter().any(|b| b == by) => {
+                journal.brought_by.push(by.to_owned());
+                journal.save(self.user.journals())
+            }
+            _ => Ok(()),
+        });
+        if let Err(e) = brought {
+            self.warn(format!(
+                "{} no longer counts {} as needing it: {}",
+                self.name_of(id),
+                self.name_of(by),
+                crate::update::event::chain(&e)
+            ));
+        }
+    }
+
+    /// Takes out of each app's journal of `recorded` the apps a failed install recorded bringing
+    /// it; one that can't be written is a warning.
+    fn unbring(&mut self, recorded: &[(String, Vec<String>)]) {
+        for (id, added) in recorded.iter().filter(|(_, added)| !added.is_empty()) {
+            let unbrought = Journal::read(self.user.journals(), id).and_then(|journal| match journal {
+                Some(mut journal) => {
+                    journal.brought_by.retain(|by| !added.contains(by));
+                    journal.save(self.user.journals())
+                }
+                None => Ok(()),
+            });
+            if let Err(e) = unbrought {
+                self.warn(format!(
+                    "{} still counts the app that failed as needing it: {}",
+                    self.name_of(id),
+                    crate::update::event::chain(&e)
+                ));
             }
         }
-        if journal.brought_by.len() == before {
-            return Ok(());
-        }
-        journal.save(self.user.journals())
     }
 
     /// Removes the required apps of a failed install that the install put there, newest first;
@@ -372,11 +431,16 @@ impl Engine<'_> {
         }
     }
 
-    /// Whether the app `id`'s install is complete.
-    fn complete(&self, id: &str) -> Result<bool, EngineError> {
-        Ok(Journal::read(self.user.journals(), id)
-            .map_err(EngineError::Journal)?
-            .is_some_and(|j| j.complete))
+    /// Whether the app `id`'s install is complete, and which of the apps `by` its journal
+    /// doesn't record as bringing it.
+    fn unbrought(&self, id: &str, by: &[String]) -> Result<(bool, Vec<String>), EngineError> {
+        let journal = Journal::read(self.user.journals(), id).map_err(EngineError::Journal)?;
+        let lacks = by
+            .iter()
+            .filter(|app| journal.as_ref().is_none_or(|j| !j.brought_by.contains(app)))
+            .cloned()
+            .collect();
+        Ok((journal.is_some_and(|j| j.complete), lacks))
     }
 
     /// Removes the app `id`, then each app it brought that no installed app requires any more
@@ -504,7 +568,7 @@ impl Engine<'_> {
     }
 
     /// The app `id`'s name, else its id.
-    fn name_of(&self, id: &str) -> String {
+    pub(super) fn name_of(&self, id: &str) -> String {
         Folder::load(&self.user.catalog, id).map_or_else(|_| id.to_owned(), |folder| folder.name)
     }
 
@@ -536,7 +600,10 @@ impl Engine<'_> {
         let steps = folder.steps(setup).map_err(EngineError::Folder)?;
         let of = steps.len();
         let root = self.journal(Side::Root, id)?;
-        let words = self.user.words().with_version(folder.version());
+        // The configure stage reads no download, so it never asks a vendor: an app is held to
+        // the release it has.
+        let release = self.user.hold_recorded(&folder);
+        let words = self.user.words().with_release(release);
         // An entry that stays recorded after the last step until the removal changes nothing the
         // configure stage reads.
         let names: Vec<&str> = steps.iter().map(|a| a.name.as_str()).collect();

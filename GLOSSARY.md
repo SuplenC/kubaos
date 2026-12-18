@@ -33,12 +33,16 @@ A named set of the **Package manifest**'s packages for one feature (the file man
 _Avoid_: Feature flag, bundle
 
 **Catalog**:
-The few essential apps KubaOS knows how to install well, one manifest each in `apps/`, each from one pinned, verified source; everything else the user installs themselves.
+The few essential apps KubaOS knows how to install well, one manifest each in `apps/`, each from one verified source; everything else the user installs themselves.
 _Avoid_: App store, software center, repository
 
 **App**:
 One entry of the **Catalog**, picked by the user in `~/.config/kubaos/apps.toml` and installed, kept up to date and removed by KubaOS (`kubaos app`).
 _Avoid_: Package (an app may be several), program
+
+**Release**:
+An **App**'s vendor's newest release, which its `.deb` or download is installed from: where it is found and where the digest each file is held to comes from (`[release]` in its manifest), never a version or hash in the repository. The journal records the release an install took.
+_Avoid_: Pin (KubaOS's own parts are pinned; an app's download isn't), bump
 
 **Curated set**:
 The packages KubaOS builds and pins itself, which move only with a KubaOS release.

@@ -11,11 +11,13 @@ use super::super::Keeper;
 use super::super::Ran;
 use super::Events;
 use super::World;
+use super::ai::SERVED;
 use crate::apps::Catalog;
 use crate::apps::Platform;
 use crate::apps::action::Kind;
 use crate::apps::action::Side;
 use crate::apps::catalog::CATALOG;
+use crate::apps::folder::Folder;
 use crate::apps::host::Host;
 use crate::apps::journal::Journal;
 use crate::apps::journal::State;
@@ -77,6 +79,9 @@ fn world(id: &str) -> World {
         let mode = if executable { 0o755 } else { 0o644 };
         fs::set_permissions(&to, fs::Permissions::from_mode(mode)).unwrap();
     }
+    if Folder::load(&world.catalog, id).unwrap().release.is_some() {
+        world.serve_release(id, SERVED, |file| file.as_bytes().to_vec());
+    }
     world
 }
 
@@ -107,25 +112,10 @@ fn run(
     go(&mut engine)
 }
 
-/// Proton's .deb as the fake machine downloads it, at the pin the folder has.
-fn serve_the_deb(world: &World, id: &str) {
-    let catalog = Catalog::load(&world.catalog).unwrap();
-    for action in &catalog.get(id).unwrap().actions {
-        if let Kind::Deb { package, version, .. } = &action.kind {
-            let pin = action.download("amd64").unwrap();
-            world.host.state.borrow_mut().downloads.insert(
-                pin.url.clone(),
-                (pin.sha256.clone(), format!("deb {package} {version}").into_bytes()),
-            );
-        }
-    }
-}
-
 #[test]
 fn every_communication_app_installs_on_the_fake_machine_and_its_removal_leaves_it_as_before() {
     for id in APPS {
         let world = world(id);
-        serve_the_deb(&world, id);
         let before = world.host.snapshot();
 
         let ran = add(&world, id).unwrap_or_else(|e| panic!("{id}: {e}"));
@@ -149,7 +139,7 @@ fn every_communication_app_installs_on_the_fake_machine_and_its_removal_leaves_i
                             assert!(state.repos.contains(repo), "{id}: {repo} wasn't set up");
                         }
                     }
-                    Kind::Deb { package, version, .. } => assert_eq!(&state.dpkg[package], version, "{id}"),
+                    Kind::Deb { package, .. } => assert_eq!(state.dpkg[package], SERVED, "{id}"),
                     Kind::Nix { packages, .. } => assert!(packages.iter().all(|p| state.nix.contains(p)), "{id}"),
                     Kind::WebApp { id: web, .. } => {
                         let entry = world

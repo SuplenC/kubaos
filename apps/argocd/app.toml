@@ -1,5 +1,5 @@
-# The Argo CD CLI from its GitHub release, the program itself, pinned to GitHub's digest of each
-# file. Ubuntu doesn't package it, and nixpkgs' is 3.3, out of Argo CD's support, which covers
+# The Argo CD CLI from its newest GitHub release, the program itself, held to GitHub's digest of
+# each file. Ubuntu doesn't package it, and nixpkgs' is 3.3, out of Argo CD's support, which covers
 # the newest three minor releases; the CLI talks to servers of its own minor release best.
 # https://argo-cd.readthedocs.io/en/stable/cli_installation/
 name = "Argo CD CLI"
@@ -17,11 +17,15 @@ keeps = """\
 Your Argo CD servers and their sign-ins stay in ~/.config/argocd: install the CLI again and \
 they're there."""
 
+[release]
+github = "argoproj/argo-cd"
+tag = "v*"
+digest = "github"
+
 [[action]]
 name = "Download the Argo CD CLI"
 kind = "download"
 to = "/usr/local/bin/argocd"
-version = "3.6.7"
 unpack = "file"
-amd64 = { url = "https://github.com/argoproj/argo-cd/releases/download/v3.6.7/argocd-linux-amd64", sha256 = "ba0626c66c1edb9f2e0b19ed3bae641c9994c915abb586e3ff226a58bd19034b" }
-arm64 = { url = "https://github.com/argoproj/argo-cd/releases/download/v3.6.7/argocd-linux-arm64", sha256 = "073bd0bb7efd6c3d095aeed40b251e59146cec8cb29b75131a343c9679864bc4" }
+amd64 = { file = "argocd-linux-amd64" }
+arm64 = { file = "argocd-linux-arm64" }

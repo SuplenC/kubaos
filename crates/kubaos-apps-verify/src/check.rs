@@ -4,13 +4,13 @@
 //!
 //! - [`Context`]: the checkout's package manifest and sources files, the Ubuntu release the apps
 //!   are for, and the archive's indexes, fetched once a run.
-//! - [`app`]: every check of one app's actions, in every setup, as [`Row`]s, an outage a warning
-//!   ([`Problem`]), or an error on a pin the branch changed.
+//! - [`app`]: every check of one app's actions, in every setup, and of its release, as [`Row`]s, an
+//!   outage a warning ([`Problem`]), or an error on a pin or release the branch changed.
 //!
 //! # Not here
 //!
-//! - Reading repositories: `apt.rs`. Fetching: `fetch.rs`. What a branch changed: `changed.rs`. The
-//!   table: `main.rs`.
+//! - Reading repositories: `apt.rs`. An app's release: `release.rs`. Fetching: `fetch.rs`. What a
+//!   branch changed: `changed.rs`. The table: `main.rs`.
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -35,6 +35,7 @@ use crate::changed::Changed;
 use crate::fetch;
 use crate::fetch::Class;
 use crate::fetch::FetchError;
+use crate::release;
 
 /// The architectures KubaOS is built for, as dpkg names them, with Nix's system for each.
 const ARCHES: [(&str, &str); 2] = [("amd64", "x86_64-linux"), ("arm64", "aarch64-linux")];
@@ -50,10 +51,8 @@ const UBUNTU_KEYRING: &str = "/usr/share/keyrings/ubuntu-archive-keyring.gpg";
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Outcome {
     Ok,
-    /// Nothing to hold the pin to, said in the detail; not a failure.
+    /// Nothing to hold the pin or download to, said in the detail; not a failure.
     Note,
-    /// `--bump` moved the pin on to a newer release.
-    Moved,
     /// Upstream was down or out of reach on every try, said in the detail; not a failure, since
     /// the pin may well be right.
     Warning,
@@ -69,7 +68,6 @@ impl Outcome {
         match self {
             Self::Ok => "ok",
             Self::Note => "note",
-            Self::Moved => "moved",
             Self::Warning => "WARN",
             Self::Mismatch => "MISMATCH",
             Self::Error => "ERROR",
@@ -90,14 +88,6 @@ pub struct Problem {
 }
 
 impl Problem {
-    /// A problem that fails the check.
-    pub fn error(detail: impl Into<String>) -> Self {
-        Self {
-            outcome: Outcome::Error,
-            detail: detail.into(),
-        }
-    }
-
     pub fn fetch(error: &FetchError) -> Self {
         Self::classed(error, error.class())
     }
@@ -147,6 +137,9 @@ pub struct Context {
     ubuntu: Once<Result<Versions, Problem>>,
     /// What the branch changed, under `--changed`.
     changed: Option<Changed>,
+    /// Under `--feeds`: only the apps' releases, each app's `[release] check` run against its
+    /// newest.
+    feeds: bool,
 }
 
 /// The newest version of each package, by name.
@@ -185,7 +178,15 @@ impl Context {
             release,
             ubuntu: Once::default(),
             changed: None,
+            feeds: false,
         }
+    }
+
+    /// The context of the daily feed check: the apps' releases alone, each app's `[release]
+    /// check` run against its newest.
+    #[must_use]
+    pub fn feeds(self) -> Self {
+        Self { feeds: true, ..self }
     }
 
     /// The context with what the branch changed, so an outage on a changed pin fails.
@@ -224,7 +225,8 @@ impl Context {
     }
 }
 
-/// Every check of `app`'s actions, its own and every setup's.
+/// Every check of `app`'s actions, its own and every setup's, then of its release; under
+/// `--feeds`, its release's alone.
 pub fn app(context: &Context, app: &Folder) -> Vec<Row> {
     let mut rows = Vec::new();
     // Whether the branch changed the pin the next rows are about, under `--changed`.
@@ -241,12 +243,12 @@ pub fn app(context: &Context, app: &Folder) -> Vec<Row> {
     };
     let changed = context.changed.as_ref();
     let fresh_repo = |name: &str| changed.is_some_and(|changed| changed.repo(name));
-    let actions = app
-        .actions
-        .iter()
-        .chain(app.setups.iter().flat_map(|setup| &setup.actions));
+    if context.feeds {
+        release::app(app, true, &mut row);
+        return rows;
+    }
     let mut repos: BTreeMap<String, Option<Repository>> = BTreeMap::new();
-    for action in actions {
+    for action in app.all_actions() {
         let fresh_action = changed.is_some_and(|changed| changed.action(&app.id, &action.kind));
         fresh.set(fresh_action);
         match &action.kind {
@@ -295,13 +297,6 @@ pub fn app(context: &Context, app: &Folder) -> Vec<Row> {
                     }
                 }
             }
-            Kind::Deb { amd64, arm64, .. } | Kind::Download { amd64, arm64, .. } => {
-                for (arch, download) in [("amd64", amd64), ("arm64", arm64)] {
-                    if let Some(download) = download {
-                        pinned(&format!("({arch})"), &download.url, &download.sha256, &mut row);
-                    }
-                }
-            }
             Kind::Dkms {
                 module, url, sha256, ..
             } => pinned(&format!("({module})"), url, sha256, &mut row),
@@ -310,10 +305,19 @@ pub fn app(context: &Context, app: &Folder) -> Vec<Row> {
             _ => {}
         }
     }
+    // The release is one for the app's downloads: a branch that changes it or any of them gives
+    // every file of it a check it hasn't had.
+    fresh.set(changed.is_some_and(|changed| {
+        changed.release(&app.id, app.release.as_ref())
+            || app.all_actions().any(|action| {
+                matches!(action.kind, Kind::Deb { .. } | Kind::Download { .. }) && changed.action(&app.id, &action.kind)
+            })
+    }));
+    release::app(app, false, &mut row);
     rows
 }
 
-type Report<'a> = dyn FnMut(&'static str, String, Outcome, String) + 'a;
+pub type Report<'a> = dyn FnMut(&'static str, String, Outcome, String) + 'a;
 
 /// The error row of an action the branch changed whose repository `name` couldn't be checked, so
 /// its packages weren't looked up: a key or `InRelease` that was down only warns for the
@@ -329,13 +333,13 @@ fn unchecked(name: &str, packages: &[String], row: &mut Report<'_>) {
     );
 }
 
-/// An outage's row as it is, or an error when the branch changed the pin it is about: that pin has
-/// never been checked, and a run that passes would let it in unchecked.
+/// An outage's row as it is, or an error when the branch changed the pin or release it is about:
+/// that has never been checked, and a run that passes would let it in unchecked.
 fn escalated(outcome: Outcome, detail: String, fresh: bool) -> (Outcome, String) {
     if outcome == Outcome::Warning && fresh {
         (
             Outcome::Error,
-            format!("{detail}; this branch changes the pin, so it can't pass unchecked"),
+            format!("{detail}; this branch changes it, so it can't pass unchecked"),
         )
     } else {
         (outcome, detail)
@@ -521,8 +525,8 @@ fn candidate(
     }
 }
 
-/// A pinned download's sha256 against the pin, and against the digest its vendor publishes;
-/// `what` follows the file's name in the table.
+/// A DKMS source's sha256 against the pin, and against the digest its vendor publishes; `what`
+/// follows the file's name in the table.
 fn pinned(what: &str, url: &str, sha256: &str, row: &mut Report<'_>) {
     let file = url.rsplit('/').next().unwrap_or(url).to_owned();
     let subject = format!("{file} {what}");

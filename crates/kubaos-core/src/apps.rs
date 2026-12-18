@@ -13,7 +13,8 @@
 //! - An app's folder ([`folder`]), the catalog of them ([`Catalog`]), the action vocabulary
 //!   ([`action`]), the machine it acts on ([`host`]), the journal ([`journal`]), installing,
 //!   removing and taking in what the machine had ([`engine`]), the root helper's requests
-//!   ([`root`]), the picks ([`Picks`]) and where each app stands ([`status`]).
+//!   ([`root`]), where an app's newest release is found and its digest ([`release`]), the picks
+//!   ([`Picks`]) and where each app stands ([`status`]).
 //!
 //! # Not here
 //!
@@ -28,6 +29,7 @@ pub mod folder;
 pub mod host;
 pub mod journal;
 pub mod picks;
+pub mod release;
 pub mod root;
 pub mod status;
 pub mod version;

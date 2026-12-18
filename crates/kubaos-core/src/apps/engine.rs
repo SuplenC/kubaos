@@ -27,6 +27,7 @@ use serde::Deserialize;
 use serde::Serialize;
 
 use super::action::Action;
+use super::action::ActionError;
 use super::action::Kind;
 use super::action::Side;
 use super::action::Words;
@@ -44,6 +45,12 @@ use super::journal::Journal;
 use super::journal::JournalError;
 use super::journal::Owners;
 use super::journal::State;
+use super::picks::Picking;
+use super::picks::Picks;
+use super::picks::PicksError;
+use super::release::Asset;
+use super::release::Newest;
+use super::release::ReleaseError;
 use super::root::Reply;
 use super::root::Request;
 use super::root::RootError;
@@ -52,6 +59,7 @@ use crate::update::event::ActionEvent;
 use crate::update::event::ActionState;
 use crate::update::event::Sink;
 use crate::update::event::UpdateEvent;
+use crate::update::event::chain;
 
 /// What happened to one step.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -102,6 +110,12 @@ pub enum StepError {
     RootOutOfTurn,
     #[error("the root helper")]
     RootLost(#[source] RootError),
+    #[error("{app}'s newest release couldn't be found")]
+    Release {
+        app: String,
+        #[source]
+        source: ReleaseError,
+    },
 }
 
 /// An install or a removal that didn't go through.
@@ -110,6 +124,10 @@ pub enum StepError {
 pub enum EngineError {
     #[error(transparent)]
     Folder(FolderError),
+    #[error("the picks couldn't be written, so nothing changed")]
+    Picks(#[source] PicksError),
+    #[error(transparent)]
+    Release(Box<StepError>),
     #[error(transparent)]
     Journal(JournalError),
     #[error("{0}")]
@@ -137,7 +155,7 @@ pub enum EngineError {
         source: Box<StepError>,
     },
     #[error(
-        "{name}: it couldn't be undone, and rolling the removal back left steps undone: the warnings name them, and kubaos update does them again"
+        "{name}: it couldn't be undone, and rolling the removal back left steps undone: the warnings name them; kubaos app add does them again, kubaos app remove tries the removal again"
     )]
     RemovalHalfRolledBack {
         name: String,
@@ -160,6 +178,10 @@ pub enum EngineError {
     NothingToConfigure { app: String },
     #[error("{app} changed with this release: kubaos update brings it up to date, then configure it")]
     Outdated { app: String },
+    #[error(
+        "{app}'s vendor can't be reached ({why}), so KubaOS can't tell what it installed; try again when it answers"
+    )]
+    Unreachable { app: String, why: String },
 }
 
 /// What stands in the way of one side's steps of an install, found before anything runs.
@@ -188,6 +210,12 @@ pub struct Keeper<'h> {
     /// What the user has to know of the steps this side ran or undid since the last
     /// [`Keeper::take_notes`], in order.
     notes: Vec<String>,
+    /// The release each app's downloads take in this run, by app id: looked up once, so every
+    /// step of a run takes the same one.
+    releases: BTreeMap<String, Newest>,
+    /// The apps that keep the release their journals record in this run, with why: their vendor
+    /// couldn't say, or a configure stage asks none.
+    kept: BTreeMap<String, String>,
 }
 
 /// A step a removal undid, as its entry was, and the claims its undo handed to other apps.
@@ -230,6 +258,8 @@ impl<'h> Keeper<'h> {
             undone: Vec::new(),
             other_journals: None,
             notes: Vec::new(),
+            releases: BTreeMap::new(),
+            kept: BTreeMap::new(),
         }
     }
 
@@ -237,6 +267,24 @@ impl<'h> Keeper<'h> {
     /// what a step that stands left to the user, what an undo left behind and why.
     pub fn take_notes(&mut self) -> Vec<String> {
         std::mem::take(&mut self.notes)
+    }
+
+    /// It, with `taken`, the releases this side took earlier in the run, kept by a caller that
+    /// makes a keeper a request, so a run asks each vendor once a side as the helper's one
+    /// keeper does.
+    #[must_use]
+    pub fn with_taken(mut self, taken: Taken) -> Self {
+        self.releases = taken.releases;
+        self.kept = taken.kept;
+        self
+    }
+
+    /// The releases this side took in the run, for [`Keeper::with_taken`].
+    pub fn take_taken(&mut self) -> Taken {
+        Taken {
+            releases: std::mem::take(&mut self.releases),
+            kept: std::mem::take(&mut self.kept),
+        }
     }
 
     /// It, with `undone`, the steps this side undid earlier in the run, kept by a caller that
@@ -269,21 +317,161 @@ impl<'h> Keeper<'h> {
             home: self.host.home().to_path_buf(),
             arch: self.host.arch().to_owned(),
             version: None,
+            release: None,
         }
     }
 
-    /// This side's steps of the app `id` in `setup`, by number, resolved for this machine.
-    fn steps(&self, id: &str, setup: Option<&str>) -> Result<(Folder, Vec<(usize, Action)>), StepError> {
+    /// The words the actions of the app of `folder` take on its host, its release's among them.
+    ///
+    /// # Errors
+    ///
+    /// [`StepError::Release`] as [`Keeper::release`] says.
+    pub(crate) fn words_for(&mut self, folder: &Folder) -> Result<Words, StepError> {
+        let release = self.release(folder)?;
+        Ok(self.words().with_release(release))
+    }
+
+    /// The release the app of `folder` takes in this run, for an app with one: the newest its
+    /// vendor has, looked up the first time a run asks. When the vendor can't say, an installed
+    /// app keeps the release its journals record, with a note saying so, and the run goes on: a
+    /// vendor's outage never holds up an update.
+    ///
+    /// # Errors
+    ///
+    /// [`StepError::Release`] when the vendor can't say and nothing records a release: an
+    /// install fails before it changes anything.
+    pub(crate) fn release(&mut self, folder: &Folder) -> Result<Option<Newest>, StepError> {
+        let Some(release) = &folder.release else {
+            return Ok(None);
+        };
+        if let Some(newest) = self.releases.get(&folder.id) {
+            return Ok(Some(newest.clone()));
+        }
+        let arch = self.host.arch().to_owned();
+        let files = folder.files(&arch);
+        // An app with no file for this machine isn't on it, and its vendor isn't asked.
+        if files.is_empty() {
+            return Ok(None);
+        }
+        let newest = match self.host.newest(release, &files) {
+            Ok(newest) => newest,
+            Err(source) => {
+                let Some(recorded) = self.recorded_release(folder) else {
+                    return Err(StepError::Release {
+                        app: folder.name.clone(),
+                        source,
+                    });
+                };
+                let why = crate::update::event::chain(&source);
+                self.notes
+                    .push(format!("{} stays at {}: {why}", folder.name, recorded.version));
+                self.kept.insert(folder.id.clone(), why);
+                recorded
+            }
+        };
+        self.releases.insert(folder.id.clone(), newest.clone());
+        Ok(Some(newest))
+    }
+
+    /// Holds the app of `folder` to the release its journals record for the rest of the run, so
+    /// what reads no download (the configure stage alone) never asks its vendor. Returns it.
+    pub(crate) fn hold_recorded(&mut self, folder: &Folder) -> Option<Newest> {
+        folder.release.as_ref()?;
+        let recorded = self.recorded_release(folder)?;
+        self.releases.insert(folder.id.clone(), recorded.clone());
+        self.kept
+            .insert(folder.id.clone(), "a configure stage asks no vendor".to_owned());
+        Some(recorded)
+    }
+
+    /// The release the journals of the app of `folder` record its downloads of: this side's, and
+    /// the other side's when this side may read them, in the same version. Each recorded file is
+    /// found under the name its entry gives and under the one the folder's step of that number
+    /// gives now, when that step downloads the same way: a journal written before steps named
+    /// their release's files records the URL alone, and a release may rename a file.
+    fn recorded_release(&self, folder: &Folder) -> Option<Newest> {
+        let other = match self.side {
+            Side::User => Side::Root,
+            Side::Root => Side::User,
+        };
+        let sides = [
+            (Some(self.journals.as_path()), self.side),
+            (self.other_journals.as_deref(), other),
+        ];
+        let mut recorded: Option<Newest> = None;
+        for (dir, side) in sides {
+            let Some(journal) = dir.and_then(|dir| {
+                aligned(dir, &folder.id, &self.catalog, side, self.host.arch())
+                    .ok()
+                    .flatten()
+            }) else {
+                continue;
+            };
+            let steps = folder.steps(journal.setup.as_deref()).unwrap_or_default();
+            for entry in &journal.entries {
+                let (Kind::Deb { version, .. } | Kind::Download { version, .. }) = &entry.action.kind else {
+                    continue;
+                };
+                if version.is_empty() {
+                    continue;
+                }
+                let release = recorded.get_or_insert_with(|| Newest {
+                    version: version.clone(),
+                    assets: BTreeMap::new(),
+                });
+                // Steps of another version (one side moved on while the other's vendor was down)
+                // are left to the next run.
+                if &release.version != version {
+                    continue;
+                }
+                let now = entry
+                    .step
+                    .checked_sub(1)
+                    .and_then(|i| steps.get(i))
+                    .filter(|step| downloads_alike(&step.kind, &entry.action.kind));
+                for arch in ["amd64", "arm64"] {
+                    let Some(had) = entry.action.download(arch).filter(|d| !d.url.is_empty()) else {
+                        continue;
+                    };
+                    let named_now = now.and_then(|step| step.download(arch)).and_then(|d| d.file.as_ref());
+                    for file in had.file.iter().chain(named_now) {
+                        release.assets.entry(file.clone()).or_insert_with(|| Asset {
+                            url: had.url.clone(),
+                            digest: had.digest(),
+                        });
+                    }
+                }
+            }
+        }
+        recorded
+    }
+
+    /// This side's steps of the app `id` in `setup`, by number, resolved for this machine. The
+    /// vendor is asked only when one of them takes the release: root's `apt` step beside the
+    /// user's download never waits on a feed.
+    fn steps(&mut self, id: &str, setup: Option<&str>) -> Result<(Folder, Vec<(usize, Action)>), StepError> {
         let folder = Folder::load(&self.catalog, id).map_err(StepError::Folder)?;
-        let words = self.words().with_version(folder.version());
-        let steps = folder
-            .steps(setup)
-            .map_err(StepError::Folder)?
+        let arch = self.host.arch().to_owned();
+        let all = folder.steps(setup).map_err(StepError::Folder)?;
+        let takes_release = all
+            .iter()
+            .any(|action| action.side() == self.side && action.takes_release(&arch));
+        let words = if takes_release {
+            self.words_for(&folder)?
+        } else {
+            self.words()
+        };
+        let kept = self.kept.contains_key(id);
+        let steps = all
             .into_iter()
             .enumerate()
             .filter(|(_, action)| action.side() == self.side)
             .map(|(i, action)| {
                 action.resolve(&words, &folder.dir).map(|a| (i + 1, a)).map_err(|e| {
+                    let e = match e {
+                        ActionError::NotInRelease { file } if kept => ActionError::NotRecorded { file },
+                        e => e,
+                    };
                     StepError::Folder(FolderError::Action {
                         setup: setup.map(str::to_owned),
                         position: i + 1,
@@ -310,7 +498,7 @@ impl<'h> Keeper<'h> {
             return Ok(None);
         };
         journal.setup = setup.map(str::to_owned);
-        align_to(&mut journal, &self.catalog, self.side);
+        align_to(&mut journal, &self.catalog, self.side, self.host.arch());
         if was.as_ref() != Some(&journal) {
             journal.save(&self.journals).map_err(StepError::Journal)?;
         }
@@ -319,7 +507,7 @@ impl<'h> Keeper<'h> {
 
     fn aligned_journal(&self, id: &str) -> Result<Option<Journal>, JournalError> {
         let was = Journal::read(&self.journals, id)?;
-        let journal = aligned(&self.journals, id, &self.catalog, self.side)?;
+        let journal = aligned(&self.journals, id, &self.catalog, self.side, self.host.arch())?;
         // Compared whole: a release that takes a step out can leave the same numbers, each now
         // another entry's.
         if let Some(journal) = &journal
@@ -781,7 +969,7 @@ impl<'h> Keeper<'h> {
     /// Whether step `step` of the app `id`'s install in `setup` is this side's, of the name of
     /// `action`, an entry's, and acts on the same thing: the entry is the step's, not one a
     /// release took out, renamed or changed to another thing.
-    fn holds(&self, id: &str, setup: Option<&str>, step: usize, action: &Action) -> bool {
+    fn holds(&mut self, id: &str, setup: Option<&str>, step: usize, action: &Action) -> bool {
         self.steps(id, setup).is_ok_and(|(_, steps)| {
             steps
                 .iter()
@@ -1206,6 +1394,119 @@ fn parts(entry: &Entry) -> impl Iterator<Item = &Entry> {
     std::iter::successors(Some(entry), |e| e.replaced.as_deref())
 }
 
+/// The releases a side took in a run, and the apps among them that keep the one their journals
+/// record, for a caller that makes a keeper a request ([`Keeper::with_taken`]).
+#[derive(Clone, Debug, Default)]
+pub struct Taken {
+    releases: BTreeMap<String, Newest>,
+    kept: BTreeMap<String, String>,
+}
+
+/// The refusal of the app of `folder`, there but not taken in, as its vendor can't say its newest
+/// release and so what the machine has of it: the caller says what it means for its run.
+fn untold(folder: &Folder, why: &StepError) -> EngineError {
+    EngineError::Unreachable {
+        app: folder.name.clone(),
+        why: crate::update::event::chain(why),
+    }
+}
+
+/// What tells whether an app with no journal is on the machine, for [`Engine::adopt`]: its
+/// checks, run from the user's side, its release asked for once a check needs it, after every
+/// check that doesn't, so an app the machine doesn't have asks its vendor nothing.
+struct Presence<'f> {
+    folder: &'f Folder,
+    /// The words of a check that needs no release.
+    plain: Words,
+    released: Option<Words>,
+    /// Why the vendor couldn't say, once a check needed its release.
+    unreachable: Option<StepError>,
+}
+
+impl Presence<'_> {
+    /// Whether every one of `actions` checks done, from `user`'s side. A check that needs the
+    /// release when the vendor can't say isn't done, and [`Presence::unreachable`] says why.
+    fn there(&mut self, actions: &[&Action], user: &mut Keeper<'_>) -> Result<bool, EngineError> {
+        let arch = self.plain.arch.clone();
+        let (later, first): (Vec<&Action>, Vec<&Action>) =
+            actions.iter().copied().partition(|a| a.takes_release(&arch));
+        for action in first.into_iter().chain(later) {
+            let step_error = |source: StepError| EngineError::Step {
+                name: action.name.clone(),
+                source: Box::new(source),
+            };
+            // An app with nothing for this machine's architecture isn't on it.
+            if !action.available(&arch) {
+                return Ok(false);
+            }
+            // A package the machine lacks needs no release to say so.
+            if let Kind::Deb { package, .. } = &action.kind
+                && user
+                    .host()
+                    .version(package)
+                    .map_err(|e| step_error(StepError::Perform(PerformError::Host(e))))?
+                    .is_none()
+            {
+                return Ok(false);
+            }
+            if action.takes_release(&arch) && self.released.is_none() {
+                match user.words_for(self.folder) {
+                    Ok(words) => self.released = Some(words),
+                    Err(e) => {
+                        self.unreachable = Some(e);
+                        return Ok(false);
+                    }
+                }
+            }
+            let words = self
+                .released
+                .as_ref()
+                .filter(|_| action.takes_release(&arch))
+                .unwrap_or(&self.plain);
+            let resolved = action.resolve(words, &self.folder.dir).map_err(|e| {
+                step_error(StepError::Folder(FolderError::Action {
+                    setup: None,
+                    position: 0,
+                    source: e,
+                }))
+            })?;
+            // A `run` that only undoes is no sign of the app either way, and the journal that
+            // takes the app in makes it the app's.
+            if resolved.removal_only() {
+                continue;
+            }
+            // A root `run`'s check runs only as root: from here it can't say done.
+            let checkable = !(resolved.side() == Side::Root && matches!(resolved.kind, Kind::Run { .. }));
+            let look = checkable && {
+                let look = perform::look(&resolved, user.host(), Recorded::Nothing)
+                    .map_err(|e| step_error(StepError::Perform(e)))?;
+                perform::there(&resolved, &look)
+            };
+            if !look {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+}
+
+/// Whether a step of `now` downloads what one of `had` did, the same way: both a `.deb`, or both
+/// a download unpacked alike, so a file recorded for one stands for the other's.
+fn downloads_alike(now: &Kind, had: &Kind) -> bool {
+    match (now, had) {
+        (Kind::Deb { .. }, Kind::Deb { .. }) => true,
+        (
+            Kind::Download { unpack, strip, .. },
+            Kind::Download {
+                unpack: had_unpack,
+                strip: had_strip,
+                ..
+            },
+        ) => unpack == had_unpack && strip == had_strip,
+        _ => false,
+    }
+}
+
 /// Whether a step of `kind` is what puts an app's program on the machine, whose being there says
 /// the app is: a package, or a module DKMS builds.
 fn puts_it_there(kind: &Kind) -> bool {
@@ -1225,25 +1526,27 @@ fn set_up_repo(entry: &Entry) -> Option<&str> {
 }
 
 /// The app `id`'s journal of `side` in `dir`, its entries numbered as the folder in `catalog` now
-/// numbers the steps of their names in the setup it records ([`Journal::align`]); as it is
-/// written when the folder or that setup can't be read. Every reader that matches entries to the
-/// folder's steps by number reads it so, whichever side wrote it last.
+/// numbers the steps of their names in the setup it records ([`Journal::align`]) and worded as
+/// those steps word them on a machine of `arch` ([`name_recorded_files`]); as it is written when
+/// the folder or that setup can't be read. Every reader that matches entries to the folder's
+/// steps by number reads it so, whichever side wrote it last.
 ///
 /// # Errors
 ///
 /// [`JournalError`] when the journal can't be read.
-fn aligned(dir: &Path, id: &str, catalog: &Path, side: Side) -> Result<Option<Journal>, JournalError> {
+fn aligned(dir: &Path, id: &str, catalog: &Path, side: Side, arch: &str) -> Result<Option<Journal>, JournalError> {
     let Some(mut journal) = Journal::read(dir, id)? else {
         return Ok(None);
     };
-    align_to(&mut journal, catalog, side);
+    align_to(&mut journal, catalog, side, arch);
     Ok(Some(journal))
 }
 
 /// Numbers `journal`, of `side`, as the folder in `catalog` numbers the steps of its entries'
-/// names in the setup it says ([`Journal::align`]); leaves it as it is when the folder or that
+/// names in the setup it says ([`Journal::align`]), and words its downloads as those steps do on
+/// a machine of `arch` ([`name_recorded_files`]); leaves it as it is when the folder or that
 /// setup can't be read.
-fn align_to(journal: &mut Journal, catalog: &Path, side: Side) {
+fn align_to(journal: &mut Journal, catalog: &Path, side: Side, arch: &str) {
     let Ok(folder) = Folder::load(catalog, &journal.app) else {
         return;
     };
@@ -1257,6 +1560,37 @@ fn align_to(journal: &mut Journal, catalog: &Path, side: Side) {
         .map(|(i, action)| (i + 1, action.name.as_str()))
         .collect();
     journal.align(&steps, all.len());
+    name_recorded_files(journal, &all, arch);
+}
+
+/// Words each entry of a `.deb` or a download recorded before steps named their release's files
+/// as the folder's step of its number words it: `arch`'s file, this machine's, under the name
+/// the step gives it, with the URL and digest it came from, and the other architecture's as the
+/// step names it. An entry the step stands for then compares equal to it when it holds the same
+/// release, and an update finds it done rather than downloading it again.
+fn name_recorded_files(journal: &mut Journal, steps: &[&Action], arch: &str) {
+    for entry in &mut journal.entries {
+        let Some(step) = entry.step.checked_sub(1).and_then(|i| steps.get(i)) else {
+            continue;
+        };
+        if !downloads_alike(&step.kind, &entry.action.kind) {
+            continue;
+        }
+        let (Kind::Deb { amd64, arm64, .. } | Kind::Download { amd64, arm64, .. }) = &mut entry.action.kind else {
+            continue;
+        };
+        if [&*amd64, &*arm64].into_iter().flatten().any(|had| had.file.is_some()) {
+            continue;
+        }
+        for (of, had) in [("amd64", amd64), ("arm64", arm64)] {
+            let now = step.download(of);
+            if of != arch {
+                *had = now.cloned();
+            } else if let (Some(had), Some(now)) = (had.as_mut(), now) {
+                had.file.clone_from(&now.file);
+            }
+        }
+    }
 }
 
 /// Whether `entry`, of an install whose steps are named `names`, numbered after its last step,
@@ -1407,6 +1741,17 @@ fn carry(old: Option<&Entry>, look: &perform::Look) -> (Vec<Claim>, Option<Box<E
     (claims, replaced)
 }
 
+/// Records in `journal` that the apps `by` brought its app; whether that added one.
+fn bring(journal: &mut Journal, by: &[String]) -> bool {
+    let had = journal.brought_by.len();
+    for app in by {
+        if !journal.brought_by.contains(app) {
+            journal.brought_by.push(app.clone());
+        }
+    }
+    journal.brought_by.len() > had
+}
+
 /// Installs and removes apps of folders, reporting each step.
 pub struct Engine<'a> {
     user: Keeper<'a>,
@@ -1419,6 +1764,9 @@ pub struct Engine<'a> {
     /// Whether this run holds the lock already: a run of more than one app holds it from its plan
     /// to its last app, and each app's install or removal in it goes on under it.
     locked: bool,
+    /// The picks `kubaos app` asks for, written as each app stands or goes; none in an update,
+    /// which reads the picks and changes none.
+    picking: Option<Picking>,
 }
 
 impl std::fmt::Debug for Engine<'_> {
@@ -1457,6 +1805,10 @@ impl Drop for Held<'_, '_> {
 
 /// What a finished install or removal leaves for its caller to do.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Each is a thing the caller does or lists on its own: a switch, and what a removal or an install did instead of what was asked."
+)]
 pub struct Finished {
     /// The User flake's `packages.toml` changed: a switch installs or removes its names.
     pub switch: bool,
@@ -1465,6 +1817,9 @@ pub struct Finished {
     pub left: bool,
     /// An install removed it: it was there only for the setup the app the run installed left.
     pub removed: bool,
+    /// An install left the app as it is: it was taken in, and its vendor can't say the release
+    /// root's half of it needs to be recorded.
+    pub held: bool,
 }
 
 /// Where an install starts from.
@@ -1528,6 +1883,65 @@ impl<'a> Engine<'a> {
             windows,
             root_started: false,
             locked: false,
+            picking: None,
+        }
+    }
+
+    /// Writes the picks `picking` asks for as this run's installs complete and its removals end,
+    /// each app's at the moment its journals say it stands or is gone.
+    pub fn keep_picks(&mut self, picking: Picking) {
+        self.picking = Some(picking);
+    }
+
+    /// Whether this run installed or removed the app `id` already, as an app another required or
+    /// brought, for the picks [`Engine::keep_picks`] keeps.
+    pub fn handled(&self, id: &str) -> bool {
+        self.picking.as_ref().is_some_and(|p| p.handled(id))
+    }
+
+    /// Whether the app `id` was picked, and in which setup, for taking it in: as the file has it
+    /// when the picks are kept, which an app this run hasn't installed keeps from before the run,
+    /// else as `picks` has it.
+    fn had(&self, id: &str, picks: &Picks) -> (bool, Option<String>) {
+        match &self.picking {
+            Some(picking) => (picking.had(id), picking.had_setup(id).map(str::to_owned)),
+            None => (picks.has(id), picks.setup(id).map(str::to_owned)),
+        }
+    }
+
+    /// Gives the app `id` the pick the run asks for, with the picks kept.
+    fn pick_toward(&mut self, id: &str) -> Result<(), EngineError> {
+        self.picking
+            .as_mut()
+            .map_or(Ok(()), |p| p.toward(id))
+            .map_err(EngineError::Picks)
+    }
+
+    /// Drops the app `id`'s pick as it goes, with the picks kept: [`Picking::away`].
+    fn pick_away(&mut self, id: &str) -> Result<(), EngineError> {
+        self.picking
+            .as_mut()
+            .map_or(Ok(()), |p| p.away(id))
+            .map_err(EngineError::Picks)
+    }
+
+    /// Gives the app `id` back the pick it had before the run, with the picks kept, as a change
+    /// to it was taken back; one that can't be written is a warning, as the change already
+    /// failed.
+    fn pick_back(&mut self, id: &str) {
+        if let Some(Err(e)) = self.picking.as_mut().map(|p| p.back(id)) {
+            self.warn(format!(
+                "{}'s pick couldn't be put back: {}; kubaos app add {id} or kubaos app remove {id} sets it",
+                self.name_of(id),
+                chain(&e)
+            ));
+        }
+    }
+
+    /// This run installed or removed the app `id`, with the picks kept.
+    fn pick_done(&mut self, id: &str) {
+        if let Some(picking) = &mut self.picking {
+            picking.done(id);
         }
     }
 
@@ -1547,16 +1961,41 @@ impl<'a> Engine<'a> {
     /// done, a step a release changed is updated in place, and a failure undoes what the install
     /// did. An app the machine has in another setup first loses that setup's own steps.
     ///
+    /// With the picks kept ([`Engine::keep_picks`]), the pick moves before the journal follows
+    /// it: a switch's new setup as the old setup's steps start to go, and the pick the run asks
+    /// for just before the journal says the install is complete. A run stopped during the steps
+    /// leaves a new app unpicked and incomplete; a failure gives the app back the pick it had
+    /// before the run.
+    ///
     /// # Errors
     ///
     /// [`EngineError`]; after a failure that wasn't a refusal before the first step, the machine
     /// is as it was before the install began, but for the steps of an installed app this run
     /// updated, which stay updated.
     pub fn install(&mut self, id: &str, setup: Option<&str>) -> Result<Finished, EngineError> {
-        self.locked(|engine| engine.install_locked(id, setup))
+        self.install_bringing(id, setup, &[])
     }
 
-    fn install_locked(&mut self, id: &str, setup: Option<&str>) -> Result<Finished, EngineError> {
+    /// [`Engine::install`], recording that the apps `by` brought the app in the same write that
+    /// says its install is complete, so it is never complete and unclaimed.
+    pub(super) fn install_bringing(
+        &mut self,
+        id: &str,
+        setup: Option<&str>,
+        by: &[String],
+    ) -> Result<Finished, EngineError> {
+        self.locked(|engine| {
+            let done = engine.install_locked(id, setup, by);
+            match &done {
+                Ok(finished) if !finished.held => engine.pick_done(id),
+                Ok(_) => {}
+                Err(_) => engine.pick_back(id),
+            }
+            done
+        })
+    }
+
+    fn install_locked(&mut self, id: &str, setup: Option<&str>, by: &[String]) -> Result<Finished, EngineError> {
         let folder = Folder::load(&self.user.catalog, id).map_err(EngineError::Folder)?;
         folder.pick(setup).map_err(EngineError::Folder)?;
         let steps: Vec<Action> = folder
@@ -1565,13 +2004,19 @@ impl<'a> Engine<'a> {
             .into_iter()
             .cloned()
             .collect();
-        let Begun {
+        let Some(Begun {
             switching,
             was_complete,
             journaled,
-        } = self.begin(&folder, id, setup)?;
+        }) = self.begin(&folder, id, setup)?
+        else {
+            return self.held(id, by);
+        };
         let mut finished = Finished::default();
         if switching {
+            // The pick says where the app is going before the old setup's steps go, so a run
+            // stopped during the switch leaves the next update to finish it.
+            self.pick_toward(id)?;
             finished.switch |= self.switch_away(id, &folder)?;
         }
         let total = steps.len();
@@ -1645,20 +2090,67 @@ impl<'a> Engine<'a> {
         if undid {
             finished.switch |= self.check_again(id, setup, &steps)?;
         }
+        if let Err(e) = self.completed(id, setup, by) {
+            // Nothing says the app stands, so what the install did goes, as after a failed step.
+            let rollback = if was_complete {
+                this_run
+            } else {
+                self.undoables(id, &steps)?
+            };
+            self.undo_all(id, total, rollback, !was_complete);
+            return Err(e);
+        }
+        Ok(finished)
+    }
+
+    /// The app `id` was taken in and left as it is ([`Engine::begin`]): it stands for the apps
+    /// `by` that need it all the same, which its journal records.
+    fn held(&mut self, id: &str, by: &[String]) -> Result<Finished, EngineError> {
+        if let Some(mut journal) = Journal::read(self.user.journals(), id).map_err(EngineError::Journal)?
+            && bring(&mut journal, by)
+        {
+            journal.save(self.user.journals()).map_err(EngineError::Journal)?;
+        }
+        Ok(Finished {
+            held: true,
+            ..Finished::default()
+        })
+    }
+
+    /// The app `id`'s steps stand in `setup`: its pick, then its journal saying it is complete
+    /// and that the apps `by` brought it. Stopped between the two, the app is picked and not yet
+    /// complete, which the next update finishes, rather than complete and unclaimed.
+    fn completed(&mut self, id: &str, setup: Option<&str>, by: &[String]) -> Result<(), EngineError> {
+        self.pick_toward(id)?;
         let mut journal = Journal::read(self.user.journals(), id)
             .map_err(EngineError::Journal)?
             .unwrap_or_else(|| Journal::new(id, setup));
         journal.setup = setup.map(str::to_owned);
         journal.complete = true;
+        bring(&mut journal, by);
         journal.save(self.user.journals()).map_err(EngineError::Journal)?;
         self.forget_rollback(id);
-        Ok(finished)
+        Ok(())
     }
 
     /// What an install starts from: whether it switches setups and whether the app was complete,
     /// with its ready checks passed when something will change, root started when a step needs
     /// it, and root's half of an adopted app recorded. Returns the steps either journal has.
-    fn begin(&mut self, folder: &Folder, id: &str, setup: Option<&str>) -> Result<Begun, EngineError> {
+    /// Readies the install of the app of `folder` in `setup`, or none for an app taken in whose
+    /// root half can't be recorded in this run ([`Engine::root_half_untold`]), left as it is with
+    /// a warning, so the rest of an update goes on.
+    fn begin(&mut self, folder: &Folder, id: &str, setup: Option<&str>) -> Result<Option<Begun>, EngineError> {
+        if let Some(why) = self.root_half_untold(folder, id)? {
+            self.left_as_it_is(folder, &why);
+            return Ok(None);
+        }
+        // First, so an install whose vendor can't name its newest release changes nothing and
+        // asks for no password.
+        self.user
+            .release(folder)
+            .map_err(|e| EngineError::Release(Box::new(e)))?;
+        // A release kept as the journals record it is said now, whether or not a step runs.
+        self.user_notes();
         let user_journal = self.journal(Side::User, id)?;
         let root_journal = self.journal(Side::Root, id)?;
         let had = user_journal.as_ref().or(root_journal.as_ref()).map(|j| j.setup.clone());
@@ -1706,14 +2198,25 @@ impl<'a> Engine<'a> {
             self.start_root()?;
         }
         if adopting {
-            self.adopt_root(id)?;
+            // Root's own request for the release may fail where the user's went through: the two
+            // share GitHub's limit.
+            match self.adopt_root(id) {
+                Err(EngineError::Unreachable { why, .. }) => {
+                    self.left_as_it_is(folder, &why);
+                    return Ok(None);
+                }
+                done => done?,
+            }
         }
-        self.preflight(id, setup, needs_root)?;
-        Ok(Begun {
+        // Root started for an app earlier in the run checks this one's root steps too, so it is
+        // asked before any of them goes out, and finds its release before any step runs.
+        let root_steps = all.iter().any(|a| a.side() == Side::Root);
+        self.preflight(id, setup, needs_root || (self.root_started && root_steps))?;
+        Ok(Some(Begun {
             switching,
             was_complete,
             journaled,
-        })
+        }))
     }
 
     /// Whether a step of `side` of the install isn't settled: its journal doesn't record it as
@@ -1733,7 +2236,9 @@ impl<'a> Engine<'a> {
         let Ok(steps) = folder.steps(setup) else {
             return true;
         };
-        let words = self.user.words().with_version(folder.version());
+        let Ok(words) = self.user.words_for(folder) else {
+            return true;
+        };
         for (i, action) in steps.into_iter().enumerate() {
             if action.side() != side {
                 continue;
@@ -1773,23 +2278,41 @@ impl<'a> Engine<'a> {
     /// [`Finished::left`] says; with nothing run and no root asked for, unless root has a record
     /// of what it found, which only root can forget.
     ///
+    /// With the picks kept ([`Engine::keep_picks`]), the app's pick goes before its journal says
+    /// it is going ([`Picking::away`]), once nothing refuses the removal, so a run stopped during
+    /// it leaves the app unpicked and part removed, never picked for the next update to put back.
+    /// A removal rolled back whole gives the pick back before the journal says the app is
+    /// complete again, and so does any other failure; one rolled back in part leaves the app
+    /// unpicked and part done.
+    ///
     /// # Errors
     ///
-    /// [`EngineError`]. A removal is all or nothing, as an install is: a step that couldn't be
-    /// undone stops it, and the steps it undid are done again, that step's with them, oldest
-    /// first, as the current folder has them and with no window, so the app is as it was
-    /// ([`EngineError::RemovalRolledBack`]; a mark beside the user journal records it, which
-    /// [`journal::rolled_back`] reads). A step done again makes anew what it makes: a `run` runs
-    /// its `do` again. One that can't be done again is a warning, the rest still go, and the app
-    /// is left incomplete for the next update to finish ([`EngineError::RemovalHalfRolledBack`]).
+    /// [`EngineError`], [`EngineError::Picks`] before anything is undone. A removal is all or
+    /// nothing, as an install is: a step that couldn't be undone stops it, and the steps it undid
+    /// are done again, that step's with them, oldest first, as the current folder has them and
+    /// with no window, so the app is as it was ([`EngineError::RemovalRolledBack`]; a mark beside
+    /// the user journal records it, which [`journal::rolled_back`] reads). A step done again
+    /// makes anew what it makes: a `run` runs its `do` again. One that can't be done again is a
+    /// warning, the rest still go, and the app is left incomplete and unpicked, which `kubaos app
+    /// add` finishes and `kubaos app remove` takes ([`EngineError::RemovalHalfRolledBack`]).
     pub fn remove(&mut self, id: &str) -> Result<Finished, EngineError> {
-        self.locked(|engine| engine.remove_locked(id))
+        self.locked(|engine| {
+            let done = engine.remove_locked(id);
+            match &done {
+                Ok(_) => engine.pick_done(id),
+                // Part done, the app stays unpicked for the user to finish or remove.
+                Err(EngineError::RemovalHalfRolledBack { .. }) => {}
+                Err(_) => engine.pick_back(id),
+            }
+            done
+        })
     }
 
     fn remove_locked(&mut self, id: &str) -> Result<Finished, EngineError> {
         let user_journal = Journal::read(self.user.journals(), id).map_err(EngineError::Journal)?;
         let root_journal = Journal::read(&self.root_journals, id).map_err(EngineError::Journal)?;
         if user_journal.is_none() && root_journal.is_none() {
+            self.pick_away(id)?;
             self.forget_rollback(id);
             return Ok(Finished::default());
         }
@@ -1801,6 +2324,7 @@ impl<'a> Engine<'a> {
         // forget it: an app with one goes through root, though nothing is undone.
         let root_records = root_journal.as_ref().is_some_and(|j| !j.entries.is_empty());
         if !owns && !root_records {
+            self.pick_away(id)?;
             Journal::forget(self.user.journals(), id).map_err(EngineError::Journal)?;
             self.forget_rollback(id);
             return Ok(Finished {
@@ -1814,6 +2338,12 @@ impl<'a> Engine<'a> {
             .and_then(|j| j.setup.clone());
         let folder = Folder::load(&self.user.catalog, id).ok();
         if let Some(folder) = &folder {
+            if let Some(why) = self.root_half_untold(folder, id)? {
+                return Err(EngineError::Unreachable {
+                    app: folder.name.clone(),
+                    why,
+                });
+            }
             self.ready(folder, setup.as_deref())?;
         }
         if user_journal.as_ref().is_some_and(|j| j.root_adoption.is_some()) {
@@ -1827,6 +2357,9 @@ impl<'a> Engine<'a> {
         // saved with no steps and incomplete, as it is here for an app of root's steps alone, it
         // goes.
         let header = user_journal.clone();
+        // The pick goes before the journal says the app is going, so a run stopped during the
+        // removal leaves it unpicked, for the next update to leave rather than put back.
+        self.pick_away(id)?;
         if let Some(mut journal) = user_journal {
             journal.complete = false;
             journal.save(self.user.journals()).map_err(EngineError::Journal)?;
@@ -1950,6 +2483,10 @@ impl<'a> Engine<'a> {
                 self.report(id, undoable.step, back.total, &undoable.name, state);
             }
         }
+        // Back whole, the app gets its pick back before its journal says it is complete again.
+        if whole {
+            self.pick_back(id);
+        }
         let header = Journal::read(self.user.journals(), id).and_then(|journal| {
             let mut journal = journal.unwrap_or_else(|| Journal::new(id, back.setup));
             if let Some(header) = back.header {
@@ -2020,47 +2557,20 @@ impl<'a> Engine<'a> {
             return Ok(None);
         }
         let folder = Folder::load(&self.user.catalog, id).map_err(EngineError::Folder)?;
-        let words = self.user.words().with_version(folder.version());
-        let done = |actions: &[&Action], user: &mut Keeper<'_>| -> Result<bool, EngineError> {
-            for action in actions {
-                // An app with nothing for this machine's architecture isn't on it.
-                if !action.available(&words.arch) {
-                    return Ok(false);
-                }
-                let resolved = action.resolve(&words, &folder.dir).map_err(|e| EngineError::Step {
-                    name: action.name.clone(),
-                    source: Box::new(StepError::Folder(FolderError::Action {
-                        setup: None,
-                        position: 0,
-                        source: e,
-                    })),
-                })?;
-                // A `run` that only undoes is no sign of the app either way, and the journal that
-                // takes the app in makes it the app's.
-                if resolved.removal_only() {
-                    continue;
-                }
-                // A root `run`'s check runs only as root: from here it can't say done.
-                let checkable = !(resolved.side() == Side::Root && matches!(resolved.kind, Kind::Run { .. }));
-                let look = checkable && {
-                    let look =
-                        perform::look(&resolved, user.host(), Recorded::Nothing).map_err(|e| EngineError::Step {
-                            name: action.name.clone(),
-                            source: Box::new(StepError::Perform(e)),
-                        })?;
-                    perform::there(&resolved, &look)
-                };
-                if !look {
-                    return Ok(false);
-                }
-            }
-            Ok(true)
+        let mut presence = Presence {
+            folder: &folder,
+            plain: self.user.words(),
+            released: None,
+            unreachable: None,
         };
         let shared: Vec<&Action> = folder.actions.iter().collect();
         let packages: Vec<&Action> = shared.iter().copied().filter(|a| puts_it_there(&a.kind)).collect();
         let anchor = if packages.is_empty() { &shared } else { &packages };
-        if !done(anchor, &mut self.user)? {
-            return Ok(None);
+        if !presence.there(anchor, &mut self.user)? {
+            return match presence.unreachable.take() {
+                Some(e) => Err(untold(&folder, &e)),
+                None => Ok(None),
+            };
         }
         let picked = picked.filter(|setup| owned && folder.setup(setup).is_some());
         let setup = if let Some(picked) = picked {
@@ -2073,9 +2583,12 @@ impl<'a> Engine<'a> {
                     .iter()
                     .filter(|a| !matches!(a.kind, Kind::Run { window: Some(_), .. }))
                     .collect();
-                if done(&own, &mut self.user)? {
+                if presence.there(&own, &mut self.user)? {
                     found = Some(setup.id.clone());
                     break;
+                }
+                if let Some(e) = presence.unreachable.take() {
+                    return Err(untold(&folder, &e));
                 }
             }
             match found.or_else(|| {
@@ -2091,12 +2604,27 @@ impl<'a> Engine<'a> {
         } else {
             None
         };
-        self.user
-            .adopt(id, setup.as_deref(), owned)
-            .map_err(|source| EngineError::Step {
-                name: format!("Taking in {}", folder.name),
-                source: Box::new(source),
-            })?;
+        // Taken in whole or not at all: a step of either side that needs the release, which its
+        // vendor can't say, would be left out of the record and so behind on the app's removal.
+        let arch = self.user.words().arch;
+        let takes_release = folder
+            .steps(setup.as_deref())
+            .map_err(EngineError::Folder)?
+            .iter()
+            .any(|a| a.takes_release(&arch));
+        if takes_release && let Err(e) = self.user.release(&folder) {
+            return Err(untold(&folder, &e));
+        }
+        match self.user.adopt(id, setup.as_deref(), owned) {
+            Ok(_) => {}
+            Err(e @ StepError::Release { .. }) => return Err(untold(&folder, &e)),
+            Err(source) => {
+                return Err(EngineError::Step {
+                    name: format!("Taking in {}", folder.name),
+                    source: Box::new(source),
+                });
+            }
+        }
         let has_root = folder
             .steps(setup.as_deref())
             .map_err(EngineError::Folder)?
@@ -2110,6 +2638,46 @@ impl<'a> Engine<'a> {
         journal.root_adoption = has_root.then_some(if owned { Adoption::Owned } else { Adoption::Found });
         journal.save(self.user.journals()).map_err(EngineError::Journal)?;
         Ok(Some(Adopted { setup }))
+    }
+
+    /// Why root's half of the app of `folder`, taken in on the user's side and not yet recorded
+    /// by root, can't be recorded now: one of root's steps, in the setup the app was taken in,
+    /// needs the release, and its vendor can't say it, while root keeps no journal of the app to
+    /// fall back on. None when it can, or when root has a journal of the app.
+    fn root_half_untold(&mut self, folder: &Folder, id: &str) -> Result<Option<String>, EngineError> {
+        let Some(journal) = Journal::read(self.user.journals(), id).map_err(EngineError::Journal)? else {
+            return Ok(None);
+        };
+        let recorded = Journal::read(&self.root_journals, id)
+            .map_err(EngineError::Journal)?
+            .is_some();
+        if journal.root_adoption.is_none() || recorded {
+            return Ok(None);
+        }
+        let arch = self.user.words().arch;
+        let root_takes = folder
+            .steps(journal.setup.as_deref())
+            .map_err(EngineError::Folder)?
+            .iter()
+            .any(|a| a.side() == Side::Root && a.takes_release(&arch));
+        if !root_takes {
+            return Ok(None);
+        }
+        Ok(match self.user.release(folder) {
+            Err(why) => Some(crate::update::event::chain(&why)),
+            // Kept as the user's journal records it: the vendor didn't answer this run.
+            Ok(_) => self.user.kept.get(id).cloned(),
+        })
+    }
+
+    /// Says that the app of `folder`, taken in, is left as it is in this run, as its vendor can't
+    /// say `why` and root's half of it can't be recorded.
+    fn left_as_it_is(&mut self, folder: &Folder, why: &str) {
+        self.warn(format!(
+            "{} is left as it is: its vendor can't be reached, so KubaOS can't tell what it installed; \
+             the next run takes it in once it answers ({why})",
+            folder.name
+        ));
     }
 
     /// Has root record its steps of the app `id`, taken in on the user's side only so far,
@@ -2133,7 +2701,11 @@ impl<'a> Engine<'a> {
         };
         match self.root.call(&request) {
             Ok(Reply::Ready) => {}
-            Ok(Reply::Failed { why }) => return Err(failed(why)),
+            Ok(Reply::Failed { why, unreachable: true }) => {
+                let app = Folder::load(&self.user.catalog, id).map_or_else(|_| id.to_owned(), |f| f.name);
+                return Err(EngineError::Unreachable { app, why });
+            }
+            Ok(Reply::Failed { why, .. }) => return Err(failed(why)),
             Ok(Reply::Refused { why, .. }) => return Err(failed(why.join("; "))),
             Ok(Reply::Step { .. }) => return Err(failed("the root helper answered out of turn".to_owned())),
             Err(e) => return Err(EngineError::Root(e)),
@@ -2187,7 +2759,7 @@ impl<'a> Engine<'a> {
                     refused.why.extend(why);
                     refused.yours |= yours;
                 }
-                Ok(Reply::Failed { why }) => {
+                Ok(Reply::Failed { why, .. }) => {
                     return Err(refuse(Refusals {
                         why: vec![why],
                         yours: false,
@@ -2217,7 +2789,7 @@ impl<'a> Engine<'a> {
                 }
                 Ok(outcome)
             }
-            Ok(Reply::Failed { why }) => Err(StepError::RootFailed { why }),
+            Ok(Reply::Failed { why, .. }) => Err(StepError::RootFailed { why }),
             Ok(Reply::Refused { why, .. }) => Err(StepError::RootRefused { why }),
             Ok(Reply::Ready) => Err(StepError::RootOutOfTurn),
             Err(e) => Err(StepError::RootLost(e)),
@@ -2295,7 +2867,7 @@ impl<'a> Engine<'a> {
             Side::User => self.user.journals(),
             Side::Root => &self.root_journals,
         };
-        aligned(dir, id, &self.user.catalog, side).map_err(EngineError::Journal)
+        aligned(dir, id, &self.user.catalog, side, &self.user.words().arch).map_err(EngineError::Journal)
     }
 
     /// Every step of both journals of the app `id`, newest first.
@@ -2513,7 +3085,7 @@ impl<'a> Engine<'a> {
             };
             let why = match self.root.call(&request) {
                 Ok(Reply::Ready) => continue,
-                Ok(Reply::Failed { why }) => why,
+                Ok(Reply::Failed { why, .. }) => why,
                 Ok(Reply::Refused { why, .. }) => why.join("; "),
                 Ok(Reply::Step { .. }) => "the root helper answered out of turn".to_owned(),
                 Err(e) => return Err(EngineError::Root(e)),

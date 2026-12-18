@@ -1,11 +1,11 @@
-# Logseq from the AppImage of its GitHub release, pinned to the sha256 its SHA256SUMS.txt
-# publishes (and GitHub's own digest of the asset). Logseq keeps no apt repository and Ubuntu
-# doesn't package it; nixpkgs' is 0.10, the release before Logseq 2.0. The AppImage updates itself
-# where it lies (electron-updater, resources/app-update.yml, from the same releases), so the
-# download is `self_updates`: a new pin reaches new installs only. Its runtime mounts it with
-# whichever fusermount is on PATH, FUSE 3's here. The desktop entry is ours, not the AppImage's:
-# its Exec runs the AppImage, its Icon is Colloid's.
-# https://github.com/logseq/logseq/releases/tag/2.0.2
+# Logseq from the AppImage of its newest GitHub release, held to GitHub's digest of the asset.
+# Logseq keeps no apt repository and Ubuntu doesn't package it; nixpkgs' is 0.10, the release
+# before Logseq 2.0. The AppImage updates itself where it lies (electron-updater,
+# resources/app-update.yml, from the same releases), so the download is `self_updates`: a newer
+# release reaches new installs only. Its runtime mounts it with whichever fusermount is on PATH,
+# FUSE 3's here. The desktop entry is ours, not the AppImage's: its Exec runs the AppImage, its
+# Icon is Colloid's.
+# https://github.com/logseq/logseq/releases
 name = "Logseq"
 category = "office"
 tags = ["notes", "outliner", "journal", "knowledge base", "markdown", "org"]
@@ -25,6 +25,11 @@ keeps = """\
 Your graphs stay where Logseq keeps them, in ~/logseq or the folders you picked, and its settings \
 in ~/.config/Logseq and ~/.logseq: install Logseq again and it opens them."""
 
+[release]
+github = "logseq/logseq"
+tag = "*"
+digest = "github"
+
 [[action]]
 name = "Install FUSE, which the AppImage mounts itself with"
 kind = "apt"
@@ -34,11 +39,10 @@ packages = ["fuse3"]
 name = "Download Logseq"
 kind = "download"
 to = "~/.local/opt/logseq/Logseq.AppImage"
-version = "2.0.4"
 unpack = "file"
 self_updates = true
-amd64 = { url = "https://github.com/logseq/logseq/releases/download/2.0.4/Logseq-linux-x86_64-2.0.4.AppImage", sha256 = "3d470c2b8b765bcbc3632b0b8801f3f7b2a41511283aaa434cd92a9a95748c7b" }
-arm64 = { url = "https://github.com/logseq/logseq/releases/download/2.0.4/Logseq-linux-arm64-2.0.4.AppImage", sha256 = "b3e367704ba315bba0c14f44ba3a9b6f6e10138408ff2c0a7930d5e15266d62e" }
+amd64 = { file = "Logseq-linux-x86_64-@VERSION@.AppImage" }
+arm64 = { file = "Logseq-linux-arm64-@VERSION@.AppImage" }
 
 [[action]]
 name = "Put Logseq in the Command menu"

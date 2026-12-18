@@ -4,12 +4,13 @@
 //!
 //! # Owns
 //!
-//! - [`Picks`] and the file's format.
+//! - [`Picks`] and the file's format, and [`Picking`], the picks a run of `kubaos app` asks for,
+//!   written app by app.
 //!
 //! # Not here
 //!
-//! - What the picks mean for the machine: `plan.rs`. Writing them as a run goes: the updater's
-//!   `apps.rs`. Which nixpkgs names an app added: `added.rs`.
+//! - What the picks mean for the machine: `plan.rs`. When an app stands or goes, which moves its
+//!   pick: `engine`. Which nixpkgs names an app added: `added.rs`.
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -152,5 +153,113 @@ impl Picks {
     /// The ids, sorted.
     pub fn iter(&self) -> impl Iterator<Item = &str> {
         self.apps.iter().map(String::as_str)
+    }
+}
+
+/// The picks a run of `kubaos app` asks for, written to the file one app at a time as the engine
+/// changes the app, each before the journal that follows it: a pick never claims more than the
+/// journals show but where the app is going. An install is picked as it completes, a removal
+/// drops its pick as it starts, and a setup switch takes the new setup as it starts; an app the
+/// run hasn't changed keeps the pick it had.
+#[derive(Debug)]
+pub struct Picking {
+    path: PathBuf,
+    /// As they were before the run.
+    before: Picks,
+    /// As the run asks for them.
+    asked: Picks,
+    /// As the file has them.
+    now: Picks,
+    /// The apps this run installed or removed.
+    handled: BTreeSet<String>,
+}
+
+impl Picking {
+    /// The picks at `path`, `now` as they are, that a run asks to be `asked`.
+    pub fn new(path: impl Into<PathBuf>, now: Picks, asked: Picks) -> Self {
+        Self {
+            path: path.into(),
+            before: now.clone(),
+            asked,
+            now,
+            handled: BTreeSet::new(),
+        }
+    }
+
+    /// Whether the file picks `id` as the run starts it, before its own install or removal.
+    pub fn had(&self, id: &str) -> bool {
+        self.now.has(id)
+    }
+
+    /// The setup the file picks for `id`.
+    pub fn had_setup(&self, id: &str) -> Option<&str> {
+        self.now.setup(id)
+    }
+
+    /// Whether this run installed or removed `id` already.
+    pub fn handled(&self, id: &str) -> bool {
+        self.handled.contains(id)
+    }
+
+    /// This run installed or removed `id`.
+    pub fn done(&mut self, id: &str) {
+        self.handled.insert(id.to_owned());
+    }
+
+    /// The app `id` is going where the run asks for it: it has the pick the run asks for, when
+    /// the run asks for one.
+    ///
+    /// # Errors
+    ///
+    /// [`PicksError::Write`] when the file can't be written.
+    pub fn toward(&mut self, id: &str) -> Result<(), PicksError> {
+        if !self.asked.has(id) {
+            return Ok(());
+        }
+        let asked = self.asked.clone();
+        self.give(id, &asked)
+    }
+
+    /// The app `id` is going away: a removal asked for drops its pick, and an install taken
+    /// back, as the app that needed it failed, leaves it the pick it had before the run.
+    ///
+    /// # Errors
+    ///
+    /// [`PicksError::Write`] when the file can't be written.
+    pub fn away(&mut self, id: &str) -> Result<(), PicksError> {
+        let from = if self.asked.has(id) {
+            self.before.clone()
+        } else {
+            Picks::default()
+        };
+        self.give(id, &from)
+    }
+
+    /// The app `id`'s change was taken back: it has the pick it had before the run.
+    ///
+    /// # Errors
+    ///
+    /// [`PicksError::Write`] when the file can't be written.
+    pub fn back(&mut self, id: &str) -> Result<(), PicksError> {
+        let before = self.before.clone();
+        self.give(id, &before)
+    }
+
+    /// Gives the app `id` the pick `from` has for it, writing the file when that changes it.
+    fn give(&mut self, id: &str, from: &Picks) -> Result<(), PicksError> {
+        let mut now = self.now.clone();
+        now.remove(id);
+        match from.setup(id) {
+            Some(setup) => now.add_setup(id, setup),
+            None if from.has(id) => {
+                now.add(id);
+            }
+            None => {}
+        }
+        if now != self.now {
+            now.write(&self.path)?;
+            self.now = now;
+        }
+        Ok(())
     }
 }

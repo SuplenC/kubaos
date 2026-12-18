@@ -7,15 +7,15 @@ use std::path::Path;
 use super::World;
 use super::app;
 use super::packed;
+use super::release_table;
 use crate::apps::host::fake::Unit;
 
 /// A runtime unpacked to `~/.vendor/versions/<version>`, a GPU library unpacked into its `lib/gpu`,
-/// a link to the runtime's program and a user unit running it, all of `version`; zstd, which
-/// unpacks them, first.
-fn runtime(version: &str) -> String {
-    let (main, gpu) = shas(version);
+/// a link to the runtime's program and a user unit running it, all of its release's version;
+/// zstd, which unpacks them, first.
+fn runtime() -> String {
     app(&format!(
-        r#"
+        r#"{}
 [[action]]
 name = "Install zstd"
 kind = "apt"
@@ -25,17 +25,15 @@ packages = ["zstd"]
 name = "Download the runtime"
 kind = "download"
 to = "~/.vendor/versions/@VERSION@"
-version = "{version}"
 unpack = "tar-zst"
-amd64 = {{ url = "https://example.com/runtime-{version}.tar.zst", sha256 = "{main}" }}
+amd64 = {{ file = "runtime-@VERSION@.tar.zst" }}
 
 [[action]]
 name = "Download the GPU library into the runtime"
 kind = "download"
 to = "~/.vendor/versions/@VERSION@/lib/gpu"
-version = "{version}"
 unpack = "tar-zst"
-amd64 = {{ url = "https://example.com/gpu-{version}.tar.zst", sha256 = "{gpu}" }}
+amd64 = {{ file = "gpu-@VERSION@.tar.zst" }}
 
 [[action]]
 name = "Put the program on PATH"
@@ -49,38 +47,37 @@ kind = "file"
 to = "~/.config/systemd/user/tool.service"
 template = true
 text = "[Service]\nExecStart=@HOME@/.vendor/versions/@VERSION@/bin/tool serve\n"
-"#
+"#,
+        release_table("vendor/runtime")
     ))
 }
 
-/// The sha256 pins of the runtime's and the GPU library's archives of `version`.
-fn shas(version: &str) -> (String, String) {
-    let pin = |digits: String| digits.repeat(64).chars().take(64).collect();
-    let digits = version.replace('.', "");
-    (pin(digits.clone()), pin(format!("9{digits}")))
+/// Serves the runtime's and the GPU library's archives of `version` as the newest release.
+fn serve(world: &World, version: &str) {
+    world.serve(
+        "runtime",
+        version,
+        "runtime-@VERSION@.tar.zst",
+        packed(&format!("tool {version}"), "tar-zst"),
+    );
+    world.serve(
+        "runtime",
+        version,
+        "gpu-@VERSION@.tar.zst",
+        packed(&format!("gpu {version}"), "tar-zst"),
+    );
 }
 
-/// A world whose release offers the runtime at each of `versions`, its folder `runtime`.
-fn world(versions: &[&str]) -> World {
-    let world = World::new(&[("runtime", &runtime(versions[0]))]);
-    for version in versions {
-        let (main, gpu) = shas(version);
-        let mut state = world.host.state.borrow_mut();
-        state.downloads.insert(
-            format!("https://example.com/runtime-{version}.tar.zst"),
-            (main, packed(&format!("tool {version}"), "tar-zst")),
-        );
-        state.downloads.insert(
-            format!("https://example.com/gpu-{version}.tar.zst"),
-            (gpu, packed(&format!("gpu {version}"), "tar-zst")),
-        );
-    }
+/// A world whose runtime's newest release is `version`.
+fn world(version: &str) -> World {
+    let world = World::new(&[("runtime", &runtime())]);
+    serve(&world, version);
     world
 }
 
 #[test]
 fn a_download_into_another_downloads_folder_owns_only_what_it_adds_and_the_app_goes_whole() {
-    let world = world(&["1.1"]);
+    let world = world("1.1");
     let before = world.host.snapshot();
 
     world.install("runtime", true).0.unwrap();
@@ -109,11 +106,11 @@ fn a_download_into_another_downloads_folder_owns_only_what_it_adds_and_the_app_g
 
 #[test]
 fn a_symlink_and_a_unit_file_name_the_folder_of_the_apps_download_version() {
-    let world = world(&["1.1", "1.3"]);
+    let world = world("1.1");
     let home = world.host_home();
 
     world.install("runtime", true).0.unwrap();
-    world.write_app("runtime", &runtime("1.3"));
+    serve(&world, "1.3");
     world.install("runtime", true).0.unwrap();
 
     let link = fs::read_link(home.join(".local/bin/tool")).unwrap();
@@ -135,7 +132,7 @@ fn a_symlink_and_a_unit_file_name_the_folder_of_the_apps_download_version() {
 
 #[test]
 fn a_unit_file_a_release_rewrites_restarts_its_unit_while_it_runs() {
-    let world = world(&["1.1", "1.3"]);
+    let world = world("1.1");
     world.install("runtime", true).0.unwrap();
     world.host.state.borrow_mut().units.insert(
         "user:tool.service".to_owned(),
@@ -146,7 +143,7 @@ fn a_unit_file_a_release_rewrites_restarts_its_unit_while_it_runs() {
         },
     );
 
-    world.write_app("runtime", &runtime("1.3"));
+    serve(&world, "1.3");
     world.install("runtime", true).0.unwrap();
 
     let log = world.host.state.borrow().log.clone();
@@ -155,7 +152,7 @@ fn a_unit_file_a_release_rewrites_restarts_its_unit_while_it_runs() {
 
 #[test]
 fn a_unit_file_written_while_its_unit_is_stopped_restarts_nothing() {
-    let world = world(&["1.1"]);
+    let world = world("1.1");
 
     world.install("runtime", true).0.unwrap();
 

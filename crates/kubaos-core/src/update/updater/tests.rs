@@ -450,6 +450,7 @@ impl Machine for Fake {
             requests: Vec::new(),
             calls: std::rc::Rc::clone(&apps.root_calls),
             undone: Vec::new(),
+            taken: crate::apps::engine::Taken::default(),
         };
         (Box::new(apps.host.clone()), Box::new(root))
     }

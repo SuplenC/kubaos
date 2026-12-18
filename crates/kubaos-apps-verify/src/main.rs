@@ -1,9 +1,9 @@
-//! `kubaos-apps-verify`: holds the Apps catalog's pins to their upstreams, for a reviewer and CI.
+//! `kubaos-apps-verify`: holds the Apps catalog to its upstreams, for a reviewer and CI.
 //!
 //! ```text
-//! kubaos-apps-verify [--root DIR] [--release CODENAME] [ID…]   those apps, or every app
-//! kubaos-apps-verify [--root DIR] --changed BASE [--all]       the apps a branch changed, or all
-//! kubaos-apps-verify [--root DIR] --bump [--codes FILE] [ID…]  move those apps' pins on
+//! kubaos-apps-verify [--root DIR] [--release CODENAME] [ID…]    those apps, or every app
+//! kubaos-apps-verify [--root DIR] --changed BASE [--all]        the apps a branch changed, or all
+//! kubaos-apps-verify [--root DIR] --feeds [--codes FILE] [ID…]  those apps' newest releases
 //! ```
 //!
 //! For each app, in its own actions and every setup's: a vendor repository's key against its
@@ -12,8 +12,11 @@
 //! candidate for each architecture the action is for, its per-architecture packages and a
 //! `<name>:<architecture>` package's other architecture included, in the vendor's repository and
 //! else Ubuntu's archive for the release (their `Packages` indexes, never the machine's apt), and
-//! one of the app's `versions` where the action names them; each pinned download's and DKMS
-//! source's sha256 as served and as the vendor publishes it; each nixpkgs package at the checkout's
+//! one of the app's `versions` where the action names them; a DKMS source's sha256 as served and as
+//! the vendor publishes it; the app's newest release for each architecture as an install finds it
+//! (`[release]`), each file of it its `deb` and `download` actions name as served against the
+//! digest its vendor publishes, and each path its links and runs name inside an unpacked download
+//! found in the listing of the newest release's file; each nixpkgs package at the checkout's
 //! `flake.lock`, for each system the action is for, and its `unfree` mark against nixpkgs'; and a
 //! web app's URL. It prints a table and exits 1 on a mismatch or a check that couldn't run, 2 on a
 //! usage error. An upstream that is down on every try (an HTTP 5xx or 429, a redirect loop, a
@@ -29,17 +32,17 @@
 //! apps whose vendor repository changed (`system/packages.toml`, a sources file). There an outage
 //! on a pin the branch changed (an action that differs from the merge base's, or a repository whose
 //! pin or sources file changed) is an error: nothing has checked that pin yet. `--all` checks every
-//! app, an outage on a changed pin still an error. With no merge base, as in a shallow clone, every
-//! app is checked and every pin counts as changed.
+//! app, an outage on a changed pin still an error. A `[release]` that changed, or a `deb` or
+//! `download` action, counts for the app's whole release. With no merge base, as in a shallow
+//! clone, every app is checked and every pin counts as changed.
 //!
-//! `--bump` checks nothing: it moves each pinned `.deb` and download of the apps named, or of every
-//! app, on to its vendor's newest release, writing the new version, URL and sha256 into the app's
-//! `app.toml`. It exits 1 when a pin's newest release can't be found or has no file for it, as when
-//! a vendor renames its downloads, and 3 when a feed was down and nothing failed, writing nothing
-//! for that app. `--codes FILE` writes each app's code, as it would exit for that app alone, to
-//! FILE, a line `ID CODE` an app, so one run can bump every app side by side. The daily `Apps bump`
-//! workflow runs it and opens a pull request for each app it moved, whose checks run this check on
-//! the app.
+//! `--feeds` checks the releases of the apps named, or of every app, alone, and runs each app's
+//! `[release] check` against its newest release's files, as installs take the newest release the
+//! day it is out: the KubaOS part an app has, a wrapper or a service, still works with it. It exits
+//! 1 when a release can't be found, has no file an action names, fails its digest or its check, and
+//! 3 when a feed was down and nothing failed. `--codes FILE` writes each app's code, as it would
+//! exit for that app alone, to FILE, a line `ID CODE` an app, so one run checks every app side by
+//! side. The daily `Apps check` workflow runs it and opens an issue for each app that fails.
 //!
 //! # Owns
 //!
@@ -47,14 +50,14 @@
 //!
 //! # Not here
 //!
-//! - The checks: `check.rs`. Moving pins on: `bump.rs`. Repositories: `apt.rs`. Fetching:
+//! - The checks: `check.rs`. An app's release: `release.rs`. Repositories: `apt.rs`. Fetching:
 //!   `fetch.rs`.
 
 mod apt;
-mod bump;
 mod changed;
 mod check;
 mod fetch;
+mod release;
 #[cfg(test)]
 mod stub;
 
@@ -86,13 +89,14 @@ const DEFAULT_RELEASE: &str = "resolute";
 const USAGE: &str = "\
 usage: kubaos-apps-verify [--root DIR] [--release CODENAME] [ID...]
        kubaos-apps-verify [--root DIR] [--release CODENAME] --changed BASE [--all]
-       kubaos-apps-verify [--root DIR] --bump [--codes FILE] [ID...]
+       kubaos-apps-verify [--root DIR] --feeds [--codes FILE] [ID...]
 
-Holds the Apps catalog's pins to their upstreams: vendor keys and InRelease signatures, package
-candidates, pinned downloads' sha256, nixpkgs versions and web app URLs. Every app with no ID.
---changed checks the apps a branch changed since its merge base with BASE, or with --all every
-app; an outage on a pin the branch changed fails. --bump moves the apps' pinned downloads on to
-their newest releases instead, in app.toml, and --codes writes each app's exit code to FILE.";
+Holds the Apps catalog to its upstreams: vendor keys and InRelease signatures, package
+candidates, newest releases and their vendors' digests, DKMS sources' sha256, nixpkgs versions
+and web app URLs. Every app with no ID. --changed checks the apps a branch changed since its
+merge base with BASE, or with --all every app; an outage on a pin the branch changed fails.
+--feeds checks the apps' newest releases alone and runs each app's release check against them,
+and --codes writes each app's exit code to FILE.";
 
 struct Args {
     root: PathBuf,
@@ -100,8 +104,8 @@ struct Args {
     changed: Option<String>,
     /// With `--changed`, every app, not only those the branch reaches.
     all: bool,
-    bump: bool,
-    /// With `--bump`, where each app's code goes.
+    feeds: bool,
+    /// With `--feeds`, where each app's code goes.
     codes: Option<PathBuf>,
     ids: Vec<String>,
 }
@@ -112,7 +116,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Option<Args>, String>
         release: DEFAULT_RELEASE.to_owned(),
         changed: None,
         all: false,
-        bump: false,
+        feeds: false,
         codes: None,
         ids: Vec::new(),
     };
@@ -124,7 +128,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Option<Args>, String>
             "--release" => parsed.release = value("--release")?,
             "--changed" => parsed.changed = Some(value("--changed")?),
             "--all" => parsed.all = true,
-            "--bump" => parsed.bump = true,
+            "--feeds" => parsed.feeds = true,
             "--codes" => parsed.codes = Some(PathBuf::from(value("--codes")?)),
             flag if flag.starts_with('-') => return Err(format!("unknown flag {flag}")),
             _ if parsed.ids.contains(&arg) => return Err(format!("{arg} is named twice")),
@@ -134,14 +138,14 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Option<Args>, String>
     if parsed.changed.is_some() && !parsed.ids.is_empty() {
         return Err("--changed takes no IDs".to_owned());
     }
-    if parsed.changed.is_some() && parsed.bump {
-        return Err("--bump and --changed don't go together".to_owned());
+    if parsed.changed.is_some() && parsed.feeds {
+        return Err("--feeds and --changed don't go together".to_owned());
     }
     if parsed.all && parsed.changed.is_none() {
         return Err("--all goes with --changed".to_owned());
     }
-    if parsed.codes.is_some() && !parsed.bump {
-        return Err("--codes goes with --bump".to_owned());
+    if parsed.codes.is_some() && !parsed.feeds {
+        return Err("--codes goes with --feeds".to_owned());
     }
     Ok(Some(parsed))
 }
@@ -179,7 +183,7 @@ fn main() -> ExitCode {
                 eprintln!("kubaos-apps-verify: writing {}: {e}", path.display());
                 return ExitCode::from(2);
             }
-            ExitCode::from(exit_code(&rows, args.bump))
+            ExitCode::from(exit_code(&rows, args.feeds))
         }
         Err(Usage(e)) => {
             eprintln!("kubaos-apps-verify: {e}");
@@ -188,19 +192,19 @@ fn main() -> ExitCode {
     }
 }
 
-/// 1 when a row fails; else, for `--bump`, 3 when a row warned, so `test/apps-bump/run` can count
-/// an app's outages; else 0: a check's warnings pass.
-fn exit_code(rows: &[Row], bump: bool) -> u8 {
+/// 1 when a row fails; else, for `--feeds`, 3 when a row warned, so `test/apps-check/run` can
+/// count an app's outages; else 0: a check's warnings pass.
+fn exit_code(rows: &[Row], feeds: bool) -> u8 {
     if rows.iter().any(|row| row.outcome.fails()) {
         1
-    } else if bump && rows.iter().any(|row| row.outcome == Outcome::Warning) {
+    } else if feeds && rows.iter().any(|row| row.outcome == Outcome::Warning) {
         3
     } else {
         0
     }
 }
 
-/// Each app's code, as `--bump` would exit for that app alone: a line `ID CODE` an app, in the
+/// Each app's code, as `--feeds` would exit for that app alone: a line `ID CODE` an app, in the
 /// rows' order.
 fn codes(rows: &[Row]) -> String {
     let mut apps: Vec<&str> = Vec::new();
@@ -281,11 +285,10 @@ fn run(args: &Args) -> Result<Vec<Row>, Usage> {
         .root
         .canonicalize()
         .map_err(|e| Usage(format!("{}: {e}", args.root.display())))?;
-    if args.bump {
-        let catalog = root.join(CATALOG);
-        return Ok(side_by_side(&apps, |app| bump::app(&catalog, &app.id)));
-    }
     let mut context = Context::new(root, manifest, args.release.clone());
+    if args.feeds {
+        context = context.feeds();
+    }
     if let Some(fresh) = fresh {
         context = context.with_changed(fresh);
     }
@@ -304,8 +307,8 @@ fn side_by_side(apps: &[&Folder], each: impl Fn(&Folder) -> Vec<Row> + Sync) -> 
     })
 }
 
-/// The error row of an app whose checks panicked, so the other apps' rows, and their pull requests
-/// and issues, still come through.
+/// The error row of an app whose checks panicked, so the other apps' rows, and their issues, still
+/// come through.
 fn panicked(app: &Folder, panic: &(dyn Any + Send)) -> Row {
     let message = panic
         .downcast_ref::<&str>()
@@ -379,7 +382,7 @@ fn touched<'a>(paths: &str, catalog: &'a Catalog) -> Vec<&'a Folder> {
 }
 
 /// The rows as a table, its columns as wide as their widest cell, each cell of the last column
-/// left whole. A row is one line, its detail's line breaks made spaces, so `test/apps-bump/run`
+/// left whole. A row is one line, its detail's line breaks made spaces, so `test/apps-check/run`
 /// can take an app's rows by their first word.
 fn table(rows: &[Row]) -> String {
     let header = ["APP", "CHECK", "WHAT", "RESULT", "DETAIL"];

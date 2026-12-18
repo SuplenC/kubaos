@@ -1,5 +1,5 @@
-//! The update's Bitwarden phase: Bitwarden desktop moved to the newest release of its series,
-//! installed as the Apps catalog installs it, from the `.deb` GitHub publishes, checked
+//! The update's Bitwarden phase: Bitwarden desktop moved to its newest release, installed as the
+//! Apps catalog installs it, from the `.deb` GitHub publishes, checked
 //! against the sha256 digest GitHub publishes for that asset.
 //!
 //! In order: the installed version from dpkg (no phase without one, as on arm64, which has no
@@ -58,18 +58,14 @@ impl<M: Machine> Updater<'_, M> {
             .quiet(&list)
             .map_err(ProgramError::step("asking GitHub for Bitwarden's releases"))?;
         let releases = bitwarden::parse_releases(&text).map_err(ProgramError::Releases)?;
-        let choice = bitwarden::choose(installed, &releases);
-        let to = match choice.update {
+        let to = match bitwarden::choose(installed, &releases) {
             Some(release) => {
                 self.install_bitwarden(&release)?;
                 Some(release.version)
             }
             None => None,
         };
-        Ok(Moved {
-            to,
-            waiting: choice.waiting,
-        })
+        Ok(Moved { to, waiting: None })
     }
 
     /// Downloads `release`'s `.deb`, checks it, and installs it; the file goes either way.

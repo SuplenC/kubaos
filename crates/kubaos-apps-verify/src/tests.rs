@@ -78,18 +78,18 @@ fn a_change_reaches_the_apps_whose_folder_or_vendor_repository_it_touches() {
 }
 
 #[test]
-fn bump_takes_ids_but_not_changed() {
-    let parsed = args(&["--bump", "t3-code"]).unwrap().unwrap();
+fn feeds_takes_ids_but_not_changed() {
+    let parsed = args(&["--feeds", "t3-code"]).unwrap().unwrap();
 
-    assert!(parsed.bump);
+    assert!(parsed.feeds);
     assert_eq!(parsed.ids, ["t3-code"]);
-    assert!(args(&["--bump", "--changed", "origin/main"]).is_err());
+    assert!(args(&["--feeds", "--changed", "origin/main"]).is_err());
 }
 
 #[test]
-fn all_goes_with_changed_and_codes_with_bump() {
+fn all_goes_with_changed_and_codes_with_feeds() {
     let all = args(&["--changed", "origin/main", "--all"]).unwrap().unwrap();
-    let codes = args(&["--bump", "--codes", "/tmp/c", "t3-code"]).unwrap().unwrap();
+    let codes = args(&["--feeds", "--codes", "/tmp/c", "t3-code"]).unwrap().unwrap();
 
     assert!(all.all);
     assert_eq!(codes.codes, Some(PathBuf::from("/tmp/c")));
@@ -101,29 +101,29 @@ fn all_goes_with_changed_and_codes_with_bump() {
 fn each_app_gets_the_code_it_would_exit_with_alone() {
     let row = |app: &str, outcome| Row {
         app: app.to_owned(),
-        check: "bump",
+        check: "release",
         subject: "x".to_owned(),
         outcome,
         detail: String::new(),
     };
     let rows = [
-        row("moved", Outcome::Moved),
+        row("fine", Outcome::Note),
         row("down", Outcome::Ok),
         row("down", Outcome::Warning),
         row("failed", Outcome::Warning),
         row("failed", Outcome::Error),
     ];
 
-    assert_eq!(codes(&rows), "moved 0\ndown 3\nfailed 1\n");
+    assert_eq!(codes(&rows), "fine 0\ndown 3\nfailed 1\n");
 }
 
 #[test]
 fn one_apps_panic_is_its_error_row_and_keeps_the_others_rows() {
     let row = |app: &Folder| Row {
         app: app.id.clone(),
-        check: "bump",
+        check: "release",
         subject: "x".to_owned(),
-        outcome: Outcome::Moved,
+        outcome: Outcome::Ok,
         detail: String::new(),
     };
     let catalog = Catalog::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps")).unwrap();
@@ -131,7 +131,7 @@ fn one_apps_panic_is_its_error_row_and_keeps_the_others_rows() {
     let broken = apps[1].id.clone();
 
     let rows = side_by_side(&apps, |app| {
-        assert!(app.id != broken, "a feed shape the bump didn't expect");
+        assert!(app.id != broken, "a feed shape the check didn't expect");
         vec![row(app)]
     });
 
@@ -139,18 +139,18 @@ fn one_apps_panic_is_its_error_row_and_keeps_the_others_rows() {
     assert_eq!(rows[1].app, broken);
     assert_eq!(rows[1].outcome, Outcome::Error);
     assert!(
-        rows[1].detail.contains("a feed shape the bump didn't expect"),
+        rows[1].detail.contains("a feed shape the check didn't expect"),
         "{}",
         rows[1].detail
     );
-    assert_eq!(rows[0].outcome, Outcome::Moved);
-    assert_eq!(rows[2].outcome, Outcome::Moved);
+    assert_eq!(rows[0].outcome, Outcome::Ok);
+    assert_eq!(rows[2].outcome, Outcome::Ok);
     assert_eq!(exit_code(&rows[..1], true), 0);
 }
 
 #[test]
 fn an_app_named_twice_is_refused() {
-    assert!(args(&["--bump", "t3-code", "t3-code"]).is_err());
+    assert!(args(&["--feeds", "t3-code", "t3-code"]).is_err());
     assert!(args(&["docker", "firefox", "docker"]).is_err());
 }
 
@@ -158,7 +158,7 @@ fn an_app_named_twice_is_refused() {
 fn a_detail_of_several_lines_is_one_line_of_the_table() {
     let rows = [Row {
         app: "tool".to_owned(),
-        check: "bump",
+        check: "release",
         subject: "x".to_owned(),
         outcome: Outcome::Error,
         detail: "first\nsecond\r\nthird".to_owned(),

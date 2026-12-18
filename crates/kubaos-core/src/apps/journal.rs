@@ -307,6 +307,22 @@ impl Journal {
     ///
     /// [`JournalError`] when the folder or a journal in it can't be read.
     pub fn all(dir: &Path) -> Result<Vec<Self>, JournalError> {
+        let mut journals = Vec::new();
+        for id in Self::ids(dir)? {
+            if let Some(journal) = Self::read(dir, &id)? {
+                journals.push(journal);
+            }
+        }
+        Ok(journals)
+    }
+
+    /// The ids of the apps with a journal's folder in `dir`, sorted; none when the folder isn't
+    /// there. No journal is read.
+    ///
+    /// # Errors
+    ///
+    /// [`JournalError`] when the folder can't be read.
+    pub fn ids(dir: &Path) -> Result<Vec<String>, JournalError> {
         let read_err = |source| JournalError::Read {
             path: dir.to_path_buf(),
             source,
@@ -316,22 +332,19 @@ impl Journal {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
             Err(source) => return Err(read_err(source)),
         };
-        let mut journals = Vec::new();
+        let mut ids = Vec::new();
         for entry in entries {
             let entry = entry.map_err(read_err)?;
             let Some(id) = entry.file_name().to_str().filter(|id| is_app_id(id)).map(str::to_owned) else {
                 continue;
             };
             // A file beside the journals, such as an older setup's mark, is no app's journal.
-            if !entry.file_type().is_ok_and(|t| t.is_dir()) {
-                continue;
-            }
-            if let Some(journal) = Self::read(dir, &id)? {
-                journals.push(journal);
+            if entry.file_type().is_ok_and(|t| t.is_dir()) {
+                ids.push(id);
             }
         }
-        journals.sort_by(|a, b| a.app.cmp(&b.app));
-        Ok(journals)
+        ids.sort();
+        Ok(ids)
     }
 
     /// Writes it whole, through a file renamed into place; with no entries, not complete and

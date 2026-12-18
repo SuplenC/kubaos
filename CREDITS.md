@@ -246,7 +246,7 @@ The Apps catalog's Kubernetes tools (`apps/`), and the marks their icons carry.
 | Tilt | The catalog's Tilt (`apps/tilt/`), and its logo as Tilt's icon | Tilt Dev Inc. and the Tilt contributors | Apache-2.0 | [github.com/tilt-dev/tilt](https://github.com/tilt-dev/tilt) |
 | Skaffold | The catalog's Skaffold (`apps/skaffold/`), and its mark as Skaffold's icon | Google LLC and the Skaffold contributors | Apache-2.0 | [github.com/GoogleContainerTools/skaffold](https://github.com/GoogleContainerTools/skaffold) |
 | Helm's logo | Helm's icon (`apps/helm/helm.svg`), from Helm's website | Microsoft Corporation and the Helm Authors | MIT | [github.com/helm/helm-www](https://github.com/helm/helm-www) |
-| Helm's release keys | The keys the Apps bump holds Helm's checksums to (`crates/kubaos-apps-verify/keys/helm.asc`), Helm's `KEYS` file | The Helm Authors | Apache-2.0 | [github.com/helm/helm](https://github.com/helm/helm/blob/main/KEYS) |
+| Helm's release keys | The keys an install of Helm holds its checksums to (`crates/kubaos-core/src/apps/release/helm.asc`), Helm's `KEYS` file | The Helm Authors | Apache-2.0 | [github.com/helm/helm](https://github.com/helm/helm/blob/main/KEYS) |
 | Argo's mark | The Argo CD CLI's icon (`apps/argocd/argocd.svg`) | The Argo Project Authors | The Linux Foundation's trademark, used to identify the app | [github.com/argoproj/argoproj](https://github.com/argoproj/argoproj) |
 | Flux's mark | The Flux CLI's icon (`apps/flux/flux.svg`), from Flux's website | The Flux Authors | Apache-2.0 | [github.com/fluxcd/website](https://github.com/fluxcd/website) |
 
@@ -323,7 +323,7 @@ What the workspace's crates depend on directly.
 | `rustix` | System calls without `unsafe`: priorities, terminals, files, the swap's counters | Dan Gohman and Jakub Konka | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [github.com/bytecodealliance/rustix](https://github.com/bytecodealliance/rustix) |
 | `serde` | Reads and writes every settings and state file | Erick Tryzelaar and David Tolnay | MIT OR Apache-2.0 | [github.com/serde-rs/serde](https://github.com/serde-rs/serde) |
 | `serde_json` | JSON for the engine's events, the CLI and the geometry dumps | Erick Tryzelaar and David Tolnay | MIT OR Apache-2.0 | [github.com/serde-rs/json](https://github.com/serde-rs/json) |
-| `sha2` | Checks pinned downloads' sha256 in `kubaos-apps-verify` | RustCrypto Developers | MIT OR Apache-2.0 | [github.com/RustCrypto/hashes](https://github.com/RustCrypto/hashes) |
+| `sha2` | Hashes the newest releases' files against their vendors' digests, and DKMS sources against their sha256, in `kubaos-apps-verify` | RustCrypto Developers | MIT OR Apache-2.0 | [github.com/RustCrypto/hashes](https://github.com/RustCrypto/hashes) |
 | `signal-hook` | Stops the CLI and Kōbō cleanly on a signal | Michal 'vorner' Vaner and Thomas Himmelstoss | Apache-2.0/MIT | [github.com/vorner/signal-hook](https://github.com/vorner/signal-hook) |
 | `tempfile` | Atomic writes and the tests' scratch folders | Steven Allen, Ashley Mannix, Jason White and The Rust Project Developers | MIT OR Apache-2.0 | [github.com/Stebalien/tempfile](https://github.com/Stebalien/tempfile) |
 | `thiserror` | The crates' error types | David Tolnay | MIT OR Apache-2.0 | [github.com/dtolnay/thiserror](https://github.com/dtolnay/thiserror) |
@@ -364,15 +364,18 @@ What the mockups (`design/mockups/`) ship to the page.
 
 | Name | What KubaOS uses it for | Creators | Licence | Link |
 |---|---|---|---|---|
-| Android Studio's release list | Where the Apps bump finds Android Studio's newest stable release | JetBrains s.r.o. | Its terms of service | [jb.gg/android-studio-releases-list.json](https://jb.gg/android-studio-releases-list.json) |
-| Blender's download server | Where the Apps bump finds Blender's newest release, from its folder listing | Blender Foundation | Its terms of service | [download.blender.org/release](https://download.blender.org/release/) |
+| Android Studio's release list | Where an install finds Android Studio's newest stable release and its sha256 | JetBrains s.r.o. | Its terms of service | [jb.gg/android-studio-releases-list.json](https://jb.gg/android-studio-releases-list.json) |
+| Blender's download server | Where an install finds Blender's newest release, from its folder listing, and its `.sha256` file | Blender Foundation | Its terms of service | [download.blender.org/release](https://download.blender.org/release/) |
 | Cachix | The `kuba-os` binary cache that CI fills and `kubaos update` reads | Cachix | Its terms of service | [kuba-os.cachix.org](https://kuba-os.cachix.org) |
-| GitHub | Hosts KubaOS and Kotodama, runs CI (Actions) and the mockup site (Pages); its releases API finds `kubaos update`'s changelog, the Bitwarden CLI's releases and the Apps bump's newest releases | GitHub, Inc. | Its terms of service | [github.com](https://github.com) |
+| GitHub | Hosts KubaOS and Kotodama, runs CI (Actions) and the mockup site (Pages); its releases API finds `kubaos update`'s changelog, the Bitwarden CLI's releases and the Apps catalog's newest releases and their digests | GitHub, Inc. | Its terms of service | [github.com](https://github.com) |
 | GNOME's connectivity check | The endpoint NetworkManager's internet check asks (`nmcheck.gnome.org`), which decides whether the cable or the Wi-Fi carries the traffic | The GNOME Foundation | Its terms of service | [nmcheck.gnome.org](http://nmcheck.gnome.org/check_network_status.txt) |
+| Helm's download server | Serves Helm's release tarballs and the `.sha256sum` beside each, which an install of Helm checks against the release's signature | The Helm Authors | Its terms of service | [get.helm.sh](https://get.helm.sh) |
 | Hugging Face | Serves the Depth Anything V2 Small model the depth Suite downloads | Hugging Face | Its terms of service | [huggingface.co](https://huggingface.co) |
-| JetBrains' release API | Where the Apps bump finds JetBrains Toolbox's newest release | JetBrains s.r.o. | Its terms of service | [data.services.jetbrains.com](https://data.services.jetbrains.com/products/releases?code=TBA&latest=true&type=release) |
+| JetBrains' release API | Where an install finds JetBrains Toolbox's newest release and its sha256 | JetBrains s.r.o. | Its terms of service | [data.services.jetbrains.com](https://data.services.jetbrains.com/products/releases?code=TBA&latest=true&type=release) |
+| Mojang's launcher download | The Minecraft Launcher's tarball, whose `Last-Modified` time is the version an install takes, as Mojang publishes no digest | Mojang Studios | Its terms of service | [launcher.mojang.com/download](https://launcher.mojang.com/download/Minecraft.tar.gz) |
+| Navicat's download server | Navicat Premium Lite's AppImage, whose `Last-Modified` time is the version an install takes, as Navicat publishes no digest | PremiumSoft CyberTech Ltd. | Its terms of service | [dn.navicat.com/download](https://dn.navicat.com/download/navicat18-premium-lite-en-x86_64.AppImage) |
 | Open-Meteo | The forecast source the clock's weather is designed around; the clock popup's "Weather from Open-Meteo" is the attribution its data licence asks for | Open-Meteo | The API's code AGPL-3.0-or-later; the weather data CC-BY-4.0 | [open-meteo.com](https://open-meteo.com) |
-| Proton Pass's release feed | Where the Apps bump finds Proton Pass's newest release out to everyone | Proton AG | Its terms of service | [proton.me/download/PassDesktop/linux/x64/version.json](https://proton.me/download/PassDesktop/linux/x64/version.json) |
+| Proton Pass's release feed | Where an install finds Proton Pass's newest release out to everyone and its sha512 | Proton AG | Its terms of service | [proton.me/download/PassDesktop/linux/x64/version.json](https://proton.me/download/PassDesktop/linux/x64/version.json) |
 
 ### Credits kept beside the files they cover
 

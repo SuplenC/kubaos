@@ -30,6 +30,7 @@ fn app(id: &str, name: &str, picked: bool, state: AppState, version: Option<&str
         state,
         version: version.map(str::to_owned),
         setup: None,
+        part_done_in: None,
         setups: Vec::new(),
         configurable: false,
         removal_rolled_back: None,
@@ -159,6 +160,11 @@ description = "A design board."
 description_from = "kubaos"
 icon = "fixture"
 
+[release]
+github = "board/board"
+tag = "v*"
+digest = "github"
+
 [setup.web]
 name = "Board"
 summary = "board.example in a window"
@@ -181,9 +187,8 @@ requires = ["editor"]
 name = "Install it"
 kind = "download"
 to = "~/.local/share/board"
-version = "1.0"
 unpack = "tar-gz"
-arm64 = { url = "https://board.example/board-arm64.tar.gz", sha256 = "0000000000000000000000000000000000000000000000000000000000000000" }
+arm64 = { file = "board-arm64.tar.gz" }
 "#;
 
 /// The fixture catalog, Browser picked and Board picked in its web setup.
@@ -228,7 +233,7 @@ fn the_markdown_table_has_a_row_an_app_in_category_order() {
          | --- | --- | --- | --- | --- | --- | --- |\n\
          | Browser (`browser`) | Browsers | — | — | Goes on the web \\| fast | apt repo (`vendor`) | amd64 |\n\
          | Board (`board`) | Development | `local`, `web` | local: `editor`; web: `browser` | Draws boxes \
-         | local: pinned download; web: web app | amd64, arm64 |\n\
+         | local: vendor's newest download; web: web app | amd64, arm64 |\n\
          | Editor (`editor`) | Development | — | — | Edits text | Ubuntu archive, nixpkgs | amd64, arm64 |\n"
     );
 }
@@ -317,8 +322,8 @@ fn show_says_a_rolled_back_removal_left_everything_only_when_it_did() {
     );
     assert!(
         part.contains(
-            "\nIts last removal was rolled back only in part: some steps aren't back yet, and kubaos update puts \
-             them back. What stopped it: Install Desk: apt is busy\n"
+            "\nIts last removal was rolled back only in part: some steps aren't back yet. kubaos app add desk puts \
+             them back, kubaos app remove desk tries the removal again. What stopped it: Install Desk: apt is busy\n"
         ),
         "{part}"
     );
@@ -326,8 +331,9 @@ fn show_says_a_rolled_back_removal_left_everything_only_when_it_did() {
 }
 
 #[test]
-fn the_status_says_a_rollback_in_part_is_for_the_next_update_to_finish() {
-    let mut desk = app("desk", "Desk", true, AppState::Missing, None);
+fn the_status_says_a_rollback_in_part_is_finished_by_adding_the_app_and_taken_by_removing_it() {
+    let mut desk = app("desk", "Desk", false, AppState::Unfinished, None);
+    desk.part_done_in = Some("studio".into());
     desk.removal_rolled_back = Some(RolledBack {
         whole: false,
         why: "Install Desk: apt is busy".into(),
@@ -340,7 +346,8 @@ fn the_status_says_a_rollback_in_part_is_for_the_next_update_to_finish() {
 
     assert!(
         table(&status).contains(
-            "  its last removal was rolled back in part, kubaos update finishes it: Install Desk: apt is busy\n"
+            "  its last removal was rolled back in part (Install Desk: apt is busy): kubaos app add desk --setup \
+             studio finishes it, kubaos app remove desk removes it\n"
         ),
         "{}",
         table(&status)

@@ -1,19 +1,18 @@
-# Navicat Premium Lite, the free edition, from Navicat's AppImage, pinned to its sha256. Navicat
-# keeps no apt repository, Ubuntu doesn't package it and nixpkgs has only the paid Premium; the
-# Flatpak Navicat also offers isn't a source the catalog uses. Its address is an exception to the
-# catalog's versioned ones, as Navicat publishes no versioned URL: the address names the major
-# version alone and serves each 18.x release in turn, with no checksum, and the sha256 pin makes
-# that fail safe. When Navicat replaces the file, the download refuses it and the install stops,
-# until a release of KubaOS moves the pin; it can never install another file. Lite has no release
-# notes of its own: it shares Premium's versions, whose notes its product page links (18.0.3 is the
-# latest for Linux there).
+# Navicat Premium Lite, the free edition, from Navicat's AppImage. It has no digest: Navicat
+# publishes no checksum and no versioned URL, as the address names the major version alone and
+# serves each 18.x release in turn, so the install takes what that address serves over HTTPS, and
+# its version is when Navicat last replaced the file. Navicat keeps no apt repository, Ubuntu
+# doesn't package it and nixpkgs has only the paid Premium; the Flatpak Navicat also offers isn't
+# a source the catalog uses. Lite has no release notes of its own: it shares Premium's versions,
+# whose notes its product page links.
 # The AppImage is unpacked, not run, and its bundled Qt 6.8, which has only the X11 backend, is
 # left out, so the program runs on the system's Qt 6 natively on Wayland through KubaOS's
 # wrapper. The first step installs every library the unpacked program and its own libraries link
 # from the system, as `ldd` resolves them under the wrapper's `LD_LIBRARY_PATH`: the Qt modules,
-# with the Wayland plugin, and the few others Navicat's AppImage expects the system to have.
-# Navicat builds it for arm64 too; KubaOS ships only the amd64 build, the one whose program was
-# checked against the system's Qt.
+# with the Wayland plugin, and the few others Navicat's AppImage expects the system to have. The
+# daily Apps check unpacks each new AppImage and checks the Qt it links against that step
+# (newest-works). Navicat builds it for arm64 too; KubaOS ships only the amd64 build, the one
+# whose program was checked against the system's Qt.
 # https://www.navicat.com/en/download/navicat-premium-lite
 name = "Navicat Premium Lite"
 category = "development"
@@ -36,6 +35,11 @@ icon = "navicat-premium-lite.png"
 keeps = """\
 Your connections and settings stay in ~/.config/navicat, and what Navicat keeps in dconf under \
 /com/premiumsoft/ stays too: install Navicat Premium Lite again and they're all there."""
+
+[release]
+url = "https://dn.navicat.com/download/"
+digest = "none"
+check = ["./newest-works", "@DOWNLOADS@", "@VERSION@"]
 
 [[action]]
 name = "Install the Qt 6 and the libraries Navicat runs on, with Qt's Wayland plugin"
@@ -74,9 +78,8 @@ undo = ["./refresh-handlers"]
 name = "Download Navicat Premium Lite"
 kind = "download"
 to = "~/.local/opt/navicat-premium-lite/navicat-premium-lite-@VERSION@.AppImage"
-version = "18.0.3"
 unpack = "file"
-amd64 = { url = "https://dn.navicat.com/download/navicat18-premium-lite-en-x86_64.AppImage", sha256 = "5562ab8297c896ab97d0e392c8ce1599c9f2840b4bf23ea0d5ef4be7949cf62c" }
+amd64 = { file = "navicat18-premium-lite-en-x86_64.AppImage" }
 
 [[action]]
 name = "Unpack Navicat Premium Lite without its bundled Qt"

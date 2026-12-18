@@ -6,10 +6,15 @@
 //! `kubaos app` starts it through pkexec, one polkit prompt a run, and an update through sudo,
 //! which the update holds already. An update opens no window, so a step such as pairing is a
 //! note for the user. An app is installed with the apps it requires, first, and removed with
-//! those it brought that nothing needs any more; neither is in the picks. An add or a remove that
-//! fails puts the picks back. An app the machine has
-//! with no journal, installed before KubaOS kept journals, is taken in first, owned when it is
-//! picked: KubaOS put it there.
+//! those it brought that nothing needs any more; neither is in the picks. The engine moves each
+//! app's pick just before its journal follows: an install is picked as it completes, with a
+//! required app's record of what brought it in the same write, a removal drops its pick as it
+//! starts, and a switch takes the new setup as it starts. However a run stops, a pick never
+//! claims more than the journals show but where the app was going: the app in hand is left part
+//! done, finished by the next update when it is picked, and otherwise a warning each update and
+//! `unfinished` in the status. An app the machine has with no journal, installed before KubaOS
+//! kept journals, is taken in first, owned when it was picked before the run: KubaOS put it
+//! there.
 //!
 //! # Owns
 //!
@@ -35,6 +40,7 @@ use crate::apps::engine::Engine;
 use crate::apps::engine::EngineError;
 use crate::apps::engine::Keeper;
 use crate::apps::journal::Journal;
+use crate::apps::picks::Picking;
 use crate::apps::status;
 use crate::packages::Packages;
 use crate::unfree::Unfree;
@@ -100,8 +106,10 @@ impl<M: Machine> Updater<'_, M> {
     /// [`UpdateError::NoApp`] for an id the catalog doesn't have, [`UpdateError::NoSetup`] or
     /// [`UpdateError::UnknownSetup`] for an app with setups without that one,
     /// [`UpdateError::SetupWithout`] for a setup named for apps without setups,
-    /// [`UpdateError::Unavailable`] for one with nothing for this machine, else the step that
-    /// failed. The picks are as they were.
+    /// [`UpdateError::Unavailable`] for one with nothing for this machine, before any pick
+    /// changes; else the step that failed. Each app this run installed is picked as it stood;
+    /// the one that failed, its own steps and the apps it brought taken back, and those not
+    /// reached keep the picks they had.
     pub fn add_apps(&mut self, ids: &[String], setup: Option<&str>) -> Result<(), UpdateError> {
         self.begin(Command::App);
         let result = self.try_change_apps(ids, Change::Add, setup);
@@ -112,8 +120,9 @@ impl<M: Machine> Updater<'_, M> {
     ///
     /// # Errors
     ///
-    /// [`UpdateError::NoApp`] for an id the catalog doesn't have, else the step that failed. The
-    /// picks are as they were.
+    /// [`UpdateError::NoApp`] for an id the catalog doesn't have, before any pick changes; else
+    /// the step that failed. Each app this run removed left the picks as it went; the one that
+    /// failed, rolled back, and those not reached keep the picks they had.
     pub fn remove_apps(&mut self, ids: &[String]) -> Result<(), UpdateError> {
         self.begin(Command::App);
         let result = self.try_change_apps(ids, Change::Remove, None);
@@ -148,11 +157,14 @@ impl<M: Machine> Updater<'_, M> {
         let mut taken = Vec::new();
         self.with_engine(Root::Polkit, false, |engine| {
             for app in catalog.apps() {
-                if let Some(adopted) = engine
-                    .adopt(&app.id, picks.has(&app.id), picks.setup(&app.id))
-                    .map_err(|source| app_error(format!("taking in {}", app.name), source))?
-                {
-                    taken.push(name_in(app, adopted.setup.as_deref()).to_owned());
+                match engine.adopt(&app.id, picks.has(&app.id), picks.setup(&app.id)) {
+                    Ok(Some(adopted)) => taken.push(name_in(app, adopted.setup.as_deref()).to_owned()),
+                    Ok(None) => {}
+                    // One app whose vendor can't say is left for a later run; the rest go on.
+                    Err(e @ EngineError::Unreachable { .. }) => {
+                        engine.warn(format!("{} wasn't taken in: {e}", app.name));
+                    }
+                    Err(source) => return Err(app_error(format!("taking in {}", app.name), source)),
                 }
             }
             Ok(())
@@ -170,40 +182,22 @@ impl<M: Machine> Updater<'_, M> {
         let chosen = chosen_setups(&catalog, ids, change, setup, self.platform())?;
         let path = self.user.app_picks();
         let before = Picks::read(&path).map_err(UpdateError::Picks)?;
-        let mut picks = before.clone();
+        let mut after = before.clone();
         for (id, setup) in ids.iter().zip(&chosen) {
             match (change, setup) {
-                (Change::Add, Some(setup)) => picks.add_setup(id, setup),
+                (Change::Add, Some(setup)) => after.add_setup(id, setup),
                 (Change::Add, None) => {
-                    picks.add(id);
+                    after.add(id);
                 }
                 (Change::Remove, _) => {
-                    picks.remove(id);
+                    after.remove(id);
                 }
                 (Change::Configure, _) => {}
             }
         }
-        let changed = picks != before;
-        if changed {
-            picks.write(&path).map_err(UpdateError::Picks)?;
-        }
-
+        let picking = Picking::new(path, before.clone(), after.clone());
         let apps = self.phase(Phase::Apps, |u| {
-            let done = u.run_changes(&catalog, (&before, &picks), ids, &chosen, change);
-            if done.is_err() && changed {
-                // The picks go back to what the machine has: an app whose removal was rolled
-                // back is there and stays picked, and one removed before the failure stays out.
-                let mut back = before.clone();
-                if change == Change::Remove {
-                    for id in ids {
-                        if !u.has_journal(id) {
-                            back.remove(id);
-                        }
-                    }
-                }
-                back.write(&path).map_err(UpdateError::Picks)?;
-            }
-            done
+            u.run_changes(&catalog, (&before, &after, picking), (ids, &chosen), change)
         })?;
         let summary = Summary {
             command: Command::App,
@@ -232,25 +226,21 @@ impl<M: Machine> Updater<'_, M> {
         Ok(())
     }
 
-    /// Whether either side has a journal of the app `id`: it is on the machine, or partly.
-    fn has_journal(&self, id: &str) -> bool {
-        [self.user.app_journals(), self.sys.app_journals()]
-            .iter()
-            .any(|dir| !matches!(Journal::read(dir, id), Ok(None)))
-    }
-
-    /// Installs, removes or configures each app of `ids`, in its `chosen` setup, through pkexec,
-    /// taking in first an app the machine has with no journal (owned when the picks `before` the
-    /// run have it). An install brings the apps it requires and a removal takes those it brought,
-    /// each listed with it: `after` is the picks the run leaves, which say which apps the user
-    /// picked. An app already as asked is listed too: the summary says what the machine has after
-    /// the run, so a caller acting on a stale reading still learns the app is there or gone.
+    /// Installs, removes or configures each app of `ids`, in its `chosen` setup, in order,
+    /// through pkexec, stopping at the first that fails. An app the machine has with no journal
+    /// is taken in first, owned when the picks `before` the run have it. An install brings the
+    /// apps it requires and a removal takes those it brought, each listed with it; the picks the
+    /// run asks for, `after`, say which apps the user picked. The engine writes each app's pick
+    /// through `picking` as its install completes or its removal ends, the apps another one
+    /// required or brought with them, and an app of `ids` one of those was is done: its own turn
+    /// would take in again what that left. An app already as asked is listed too: the summary says
+    /// what the machine has after the run, so a caller acting on a stale reading still learns the
+    /// app is there or gone.
     fn run_changes(
         &mut self,
         catalog: &Catalog,
-        (before, after): (&Picks, &Picks),
-        ids: &[String],
-        chosen: &[Option<String>],
+        (before, after, picking): (&Picks, &Picks, Picking),
+        (ids, chosen): (&[String], &[Option<String>]),
         change: Change,
     ) -> Result<AppChanges, UpdateError> {
         let mut changes = AppChanges::default();
@@ -258,11 +248,15 @@ impl<M: Machine> Updater<'_, M> {
         // it is a note, and stays to do.
         let windows = self.m.has_display();
         let switch = self.with_engine(Root::Polkit, windows, |engine| {
+            engine.keep_picks(picking);
             let mut switch = false;
             for (id, setup) in ids.iter().zip(chosen) {
                 let Some(app) = catalog.get(id) else {
                     continue;
                 };
+                if change != Change::Configure && engine.handled(id) {
+                    continue;
+                }
                 let name = name_in(app, setup.as_deref());
                 engine
                     .adopt(id, before.has(id), before.setup(id))
@@ -280,7 +274,7 @@ impl<M: Machine> Updater<'_, M> {
                             .map_err(|source| app_error(format!("configuring {}", app.name), source))?,
                     ],
                 };
-                for ran in ran {
+                for ran in ran.into_iter().filter(|r| !r.finished.held) {
                     switch |= ran.finished.switch;
                     let list = match change {
                         Change::Add if ran.finished.removed => &mut changes.removed,
@@ -322,7 +316,9 @@ impl<M: Machine> Updater<'_, M> {
     /// window. An app a picked setup no longer requires, and nothing else needs, goes, listed
     /// removed. Then the key of each vendor repository the apps set up that nears its expiry is
     /// fetched again, in the same root session, which a run with none due never starts. No picks
-    /// start no phase. A failure is a warning: the next update tries again.
+    /// start no phase. A failure is a warning: the next update tries again. An app a stopped
+    /// install or removal left part done that the update won't finish is a warning each update,
+    /// picks or not, naming what finishes it and what takes it.
     pub(super) fn reconcile_apps(&mut self) -> AppChanges {
         let picks = match Picks::read(&self.user.app_picks()) {
             Ok(picks) => picks,
@@ -331,16 +327,20 @@ impl<M: Machine> Updater<'_, M> {
                 return AppChanges::default();
             }
         };
-        if picks.iter().next().is_none() {
-            return AppChanges::default();
-        }
+        let picked = picks.iter().next().is_some();
         let catalog = match Catalog::load(&self.sys.catalog()) {
             Ok(catalog) => catalog,
             Err(e) => {
-                self.j.warn(format!("no apps installed: {}", chain(&e)));
+                if picked {
+                    self.j.warn(format!("no apps installed: {}", chain(&e)));
+                }
                 return AppChanges::default();
             }
         };
+        self.warn_unfinished(&picks, &catalog);
+        if !picked {
+            return AppChanges::default();
+        }
         let wanted = self.picked_apps(&catalog, &picks);
         if wanted.is_empty() {
             return AppChanges::default();
@@ -352,8 +352,16 @@ impl<M: Machine> Updater<'_, M> {
         let ran = self.with_engine(Root::Sudo, false, |engine| {
             for (app, setup, complete) in &wanted {
                 let name = name_in(app, setup.as_deref()).to_owned();
-                let done = engine
-                    .adopt(&app.id, true, setup.as_deref())
+                let adopted = match engine.adopt(&app.id, true, setup.as_deref()) {
+                    // There, but its vendor can't say what of it is: installing it over what it
+                    // has would fail the same way, so it waits for the next update.
+                    Err(e @ EngineError::Unreachable { .. }) => {
+                        engine.warn(format!("{} wasn't taken in: {e}", app.name));
+                        continue;
+                    }
+                    adopted => adopted,
+                };
+                let done = adopted
                     .and_then(|adopted| {
                         let was = *complete || adopted.is_some();
                         engine.add(&app.id, setup.as_deref(), &picks).map(|f| (f, was))
@@ -410,6 +418,35 @@ impl<M: Machine> Updater<'_, M> {
         }
         self.j.phase_end_optional(ok);
         changes
+    }
+
+    /// Warns of each app a stopped install or removal left part done that no update for `picks`
+    /// finishes, naming what finishes it and what takes it, or, for an app `catalog` no longer
+    /// has, which nothing can, where its journals are.
+    fn warn_unfinished(&mut self, picks: &Picks, catalog: &Catalog) {
+        let (journals, root_journals) = (self.user.app_journals(), self.sys.app_journals());
+        for leftover in status::unfinished(&journals, &root_journals, picks, catalog) {
+            let text = match leftover {
+                Ok(left) if left.in_catalog => {
+                    let id = &left.id;
+                    let setup = left.setup.map(|s| format!(" --setup {s}")).unwrap_or_default();
+                    format!(
+                        "{id} was stopped part way through its install or removal, and nothing finishes it: kubaos app add {id}{setup} does, kubaos app remove {id} takes what it left"
+                    )
+                }
+                Ok(left) => format!(
+                    "{id} was stopped part way through its install or removal, and this release's catalog no longer has it, so KubaOS can neither finish nor remove it: {} and {} record what it did",
+                    journals.join(&left.id).display(),
+                    root_journals.join(&left.id).display(),
+                    id = left.id,
+                ),
+                Err(e) => format!(
+                    "an app a stopped run may have left part done can't be told: {}",
+                    chain(&e)
+                ),
+            };
+            self.j.warn(text);
+        }
     }
 
     /// The apps of `catalog` an update installs for `picks`, each with its setup and whether its

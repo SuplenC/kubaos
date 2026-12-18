@@ -8,6 +8,7 @@ use std::path::PathBuf;
 
 use super::super::EngineError;
 use super::World;
+use super::ai::SERVED;
 use super::ai::run;
 use super::ai::shipped;
 use super::ai::world;
@@ -59,25 +60,10 @@ fn picks(id: &str) -> Picks {
     picks
 }
 
-/// Each `.deb` of the app served at its pin, as the fake machine downloads it.
-fn serve_the_debs(world: &World, id: &str) {
-    let catalog = Catalog::load(&world.catalog).unwrap();
-    for action in &catalog.get(id).unwrap().actions {
-        if let Kind::Deb { package, version, .. } = &action.kind {
-            let pin = action.download("amd64").unwrap();
-            world.host.state.borrow_mut().downloads.insert(
-                pin.url.clone(),
-                (pin.sha256.clone(), format!("deb {package} {version}").into_bytes()),
-            );
-        }
-    }
-}
-
 #[test]
 fn every_packaged_developer_tool_installs_on_the_fake_machine_and_its_removal_leaves_it_as_before() {
     for id in PACKAGED {
         let world = world(id);
-        serve_the_debs(&world, id);
         let before = world.host.snapshot();
 
         let ran = run(&world, |e| e.add(id, None, &picks(id))).unwrap_or_else(|e| panic!("{id}: {e}"));
@@ -95,7 +81,7 @@ fn every_packaged_developer_tool_installs_on_the_fake_machine_and_its_removal_le
                             assert!(state.repos.contains(repo), "{id}: {repo} wasn't set up");
                         }
                     }
-                    Kind::Deb { package, version, .. } => assert_eq!(&state.dpkg[package], version, "{id}"),
+                    Kind::Deb { package, .. } => assert_eq!(state.dpkg[package], SERVED, "{id}"),
                     Kind::Nix { packages, .. } => assert!(packages.iter().all(|p| state.nix.contains(p)), "{id}"),
                     // The icon of the app's folder, in the theme.
                     Kind::File { to, .. } if to.starts_with("~/.local/share/icons/") => {
@@ -433,20 +419,10 @@ fn studio_tarball() -> Vec<u8> {
     fs::read(archive).unwrap()
 }
 
-/// The shipped Studio's world, its release served at the URL and sha256 its folder pins.
+/// The shipped Studio's world, its newest release a Studio tarball.
 fn studio_world() -> World {
     let world = world(STUDIO);
-    let catalog = Catalog::load(&world.catalog).unwrap();
-    let Kind::Download { amd64, .. } = &catalog.get(STUDIO).unwrap().actions[0].kind else {
-        panic!("Studio's first step is its download");
-    };
-    let pin = amd64.as_ref().unwrap();
-    world
-        .host
-        .state
-        .borrow_mut()
-        .downloads
-        .insert(pin.url.clone(), (pin.sha256.clone(), studio_tarball()));
+    world.serve_release(STUDIO, SERVED, |_| studio_tarball());
     world
 }
 
@@ -506,40 +482,26 @@ fn android_studio_running_is_left_alone_until_it_is_quit() {
 }
 
 #[test]
-fn a_release_bumping_studios_pin_never_downloads_over_the_studio_that_updated_itself() {
+fn a_newer_studio_release_never_downloads_over_the_studio_that_updated_itself() {
     let world = studio_world();
     run(&world, |e| e.add(STUDIO, None, &picks(STUDIO))).unwrap();
     let program = world.host_home().join(".local/share/android-studio/bin/studio");
     let updated = "#!/bin/sh\n# Studio, patched by its own updater\n";
     fs::write(&program, updated).unwrap();
-    // A later release of KubaOS pins an older Studio than the one it updated itself to.
-    let bumped_url = "https://dl.google.com/dl/android/studio/ide-zips/2026.1.1.1/android-studio-older-linux.tar.gz";
-    let bumped_sha = "c".repeat(64);
-    let text = fs::read_to_string(world.catalog.join(STUDIO).join("app.toml")).unwrap();
-    let catalog = Catalog::load(&world.catalog).unwrap();
-    let Kind::Download { version, amd64, .. } = &catalog.get(STUDIO).unwrap().actions[0].kind else {
-        panic!("Studio's first step is its download");
-    };
-    let pin = amd64.as_ref().unwrap();
-    world.write_app(
-        STUDIO,
-        &text
-            .replace(&format!("version = \"{version}\""), "version = \"2026.1.1.1\"")
-            .replace(&pin.url, bumped_url)
-            .replace(&pin.sha256, &bumped_sha),
-    );
-    world
-        .host
-        .state
-        .borrow_mut()
-        .downloads
-        .insert(bumped_url.to_owned(), (bumped_sha, studio_tarball()));
+    // Google publishes a newer Studio than the install took.
+    let newer = world.serve_release(STUDIO, "2026.3.1.1", |_| studio_tarball());
 
     run(&world, |e| e.add(STUDIO, None, &picks(STUDIO))).unwrap();
 
     assert_eq!(fs::read_to_string(&program).unwrap(), updated);
-    let fetched = world.host.state.borrow().log.iter().any(|l| l.ends_with(bumped_url));
-    assert!(!fetched, "the bumped pin is never downloaded");
+    let fetched = world
+        .host
+        .state
+        .borrow()
+        .log
+        .iter()
+        .any(|l| newer.iter().any(|url| l.ends_with(url)));
+    assert!(!fetched, "the newer release is never downloaded over it");
 }
 
 #[test]
@@ -556,6 +518,9 @@ fn the_flat_repositories_name_their_root_as_their_suite() {
 }
 
 const NAVICAT: &str = "navicat-premium-lite";
+
+/// Navicat's version as its address gives it: when the file there last changed.
+const NAVICAT_SERVED: &str = "20261217.094538";
 
 /// Where Navicat's file system image starts in [`navicat_appimage`]: where its ELF header says the
 /// section headers end, 160 + 3 × 64.
@@ -574,30 +539,13 @@ fn navicat_appimage() -> Vec<u8> {
     bytes
 }
 
-/// The shipped Navicat's world: its download served at the URL and sha256 its folder pins, and
-/// `unsquashfs` making Navicat's tree, its bundled Qt and Qt plugins included, from the image at
-/// the offset it is given, read-only as the image keeps it; and `update-desktop-database`, which
-/// fails while Navicat's menu entry is still in the folder it is given.
+/// The shipped Navicat's world: its newest release an `AppImage`, and `unsquashfs` making
+/// Navicat's tree, its bundled Qt and Qt plugins included, from the image at the offset it is
+/// given, read-only as the image keeps it; and `update-desktop-database`, which fails while
+/// Navicat's menu entry is still in the folder it is given.
 fn navicat_world() -> World {
     let world = world(NAVICAT);
-    let catalog = Catalog::load(&world.catalog).unwrap();
-    let Some(Kind::Download { amd64, .. }) = catalog
-        .get(NAVICAT)
-        .unwrap()
-        .actions
-        .iter()
-        .map(|a| &a.kind)
-        .find(|k| matches!(k, Kind::Download { .. }))
-    else {
-        panic!("Navicat has a download");
-    };
-    let pin = amd64.as_ref().unwrap();
-    world
-        .host
-        .state
-        .borrow_mut()
-        .downloads
-        .insert(pin.url.clone(), (pin.sha256.clone(), navicat_appimage()));
+    world.serve_release(NAVICAT, NAVICAT_SERVED, |_| navicat_appimage());
     let sandbox = world.host.sandbox();
     sandbox.link("od");
     sandbox.stub(
@@ -645,13 +593,7 @@ fn navicat_unpacks_without_its_qt_runs_on_wayland_and_its_removal_leaves_the_hom
     run(&world, |e| e.add(NAVICAT, None, &picks(NAVICAT))).unwrap();
 
     let opt = home.join(".local/opt/navicat-premium-lite");
-    let version = Catalog::load(&world.catalog)
-        .unwrap()
-        .get(NAVICAT)
-        .unwrap()
-        .version()
-        .unwrap()
-        .to_owned();
+    let version = NAVICAT_SERVED;
     let app = opt.join("app");
     assert!(app.join("usr/bin/navicat").is_file());
     assert!(app.join("usr/lib/libcurl.so.4").is_file() && app.join("usr/lib/pq-g/libpq.so.5").is_file());
@@ -715,47 +657,26 @@ fn navicat_unpacks_without_its_qt_runs_on_wayland_and_its_removal_leaves_the_hom
 }
 
 #[test]
-fn a_new_navicat_pin_unpacks_the_new_version_over_the_old_one_and_takes_the_old_appimage_away() {
+fn a_new_navicat_unpacks_the_new_version_over_the_old_one_and_takes_the_old_appimage_away() {
     let world = navicat_world();
     run(&world, |e| e.add(NAVICAT, None, &picks(NAVICAT))).unwrap();
     let opt = world.host_home().join(".local/opt/navicat-premium-lite");
-    let text = fs::read_to_string(world.catalog.join(NAVICAT).join("app.toml")).unwrap();
-    let catalog = Catalog::load(&world.catalog).unwrap();
-    let old = catalog.get(NAVICAT).unwrap().version().unwrap().to_owned();
-    let Some(Kind::Download { amd64, .. }) = catalog
-        .get(NAVICAT)
-        .unwrap()
-        .actions
-        .iter()
-        .map(|a| &a.kind)
-        .find(|k| matches!(k, Kind::Download { .. }))
-    else {
-        panic!("Navicat has a download");
-    };
-    let pin = amd64.as_ref().unwrap();
-    // A later release of KubaOS pins Navicat's next 18.x, served at the same address.
-    let bumped_sha = "d".repeat(64);
-    world.write_app(
-        NAVICAT,
-        &text
-            .replace(&format!("version = \"{old}\""), "version = \"18.0.4\"")
-            .replace(&pin.sha256, &bumped_sha),
-    );
-    world
-        .host
-        .state
-        .borrow_mut()
-        .downloads
-        .insert(pin.url.clone(), (bumped_sha, navicat_appimage()));
+    // Navicat replaces the file at its address with its next 18.x.
+    let mut next = navicat_appimage();
+    next.extend_from_slice(b", the next release");
+    world.serve_release(NAVICAT, "20270105.081500", |_| next.clone());
 
     run(&world, |e| e.add(NAVICAT, None, &picks(NAVICAT))).unwrap();
 
-    assert_eq!(fs::read_to_string(opt.join("app/.kubaos-version")).unwrap(), "18.0.4\n");
+    assert_eq!(
+        fs::read_to_string(opt.join("app/.kubaos-version")).unwrap(),
+        "20270105.081500\n"
+    );
     let mut left: Vec<_> = fs::read_dir(&opt).unwrap().map(|e| e.unwrap().file_name()).collect();
     left.sort();
     assert_eq!(
         left,
-        ["app", "navicat", "navicat-premium-lite-18.0.4.AppImage"],
-        "{old}'s AppImage goes"
+        ["app", "navicat", "navicat-premium-lite-20270105.081500.AppImage"],
+        "{NAVICAT_SERVED}'s AppImage goes"
     );
 }

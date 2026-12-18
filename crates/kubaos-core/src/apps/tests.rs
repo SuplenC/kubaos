@@ -13,6 +13,9 @@ use super::catalog::CATALOG;
 use super::catalog::CatalogError;
 use super::folder::FolderError;
 use super::journal::Journal;
+use super::release::Asset;
+use super::release::Digest;
+use super::release::Newest;
 use super::status::AppState;
 use super::status::listing;
 use crate::apt::Dpkg;
@@ -397,14 +400,14 @@ fn the_list_groups_the_apps_by_category_and_says_where_each_comes_from_and_runs(
             app_in(
                 "Atlas",
                 "development",
-                "[setup.web]\nname = \"Atlas\"\nsummary = \"in a window\"\nrequires = [\"browser\"]\n\
+                "[release]\ngithub = \"atlas/atlas\"\ntag = \"v*\"\ndigest = \"github\"\n\
+                 [setup.web]\nname = \"Atlas\"\nsummary = \"in a window\"\nrequires = [\"browser\"]\n\
                  [[setup.web.action]]\nname = \"Window\"\nkind = \"web_app\"\nid = \"atlas\"\ntitle = \"Atlas\"\n\
                  url = \"https://atlas.example/\"\nicon = \"atlas.svg\"\n\
                  [setup.local]\nname = \"Atlas here\"\nsummary = \"on this machine\"\n\
-                 [[setup.local.action]]\nname = \"Install it\"\nkind = \"deb\"\npackage = \"atlas\"\nversion = \"1.0\"\n\
-                 arm64 = { url = \"https://atlas.example/atlas-arm64.deb\", sha256 = \"{}\" }\n",
-            )
-            .replace("{}", &"0".repeat(64)),
+                 [[setup.local.action]]\nname = \"Install it\"\nkind = \"deb\"\npackage = \"atlas\"\n\
+                 arm64 = { file = \"atlas-arm64.deb\" }\n",
+            ),
         ),
     ]);
 
@@ -696,12 +699,29 @@ fn firefoxs_pin_is_there_before_apt_picks_a_firefox() {
 fn every_shipped_step_resolves_on_both_architectures_with_its_files_there() {
     for app in shipped().apps() {
         for arch in ["amd64", "arm64"] {
+            // A release with every file the app's downloads name, as its vendor's feed gives one.
+            let release = app.release.as_ref().map(|_| Newest {
+                version: "1.0".to_owned(),
+                assets: app
+                    .files(arch)
+                    .into_iter()
+                    .map(|file| {
+                        let asset = Asset {
+                            url: format!("https://example.com/{file}"),
+                            digest: Some(Digest::Sha256("a".repeat(64))),
+                        };
+                        (file.to_owned(), asset)
+                    })
+                    .collect(),
+            });
             let words = Words {
                 user: "kuba".to_owned(),
                 home: PathBuf::from("/home/kuba"),
                 arch: arch.to_owned(),
-                version: app.version().map(str::to_owned),
-            };
+                version: None,
+                release: None,
+            }
+            .with_release(release);
             for action in app.all_actions() {
                 action
                     .resolve(&words, &app.dir)
@@ -742,16 +762,16 @@ fn dockers_drop_in_is_the_one_the_base_installs_for_any_docker() {
 }
 
 #[test]
-fn t3s_runtime_is_marked_whole_at_the_version_it_downloads() {
+fn t3s_runtime_is_marked_whole_in_the_folder_it_downloads_to() {
     let catalog = shipped();
     let t3 = catalog.get("t3-code").unwrap();
     let service = t3.setup("service").unwrap();
 
-    let version = service
+    let downloaded = service
         .actions
         .iter()
         .find_map(|a| match &a.kind {
-            Kind::Download { version, .. } => Some(version.clone()),
+            Kind::Download { to, .. } => Some(to.replacen('~', "@HOME@", 1)),
             _ => None,
         })
         .unwrap();
@@ -764,7 +784,7 @@ fn t3s_runtime_is_marked_whole_at_the_version_it_downloads() {
         })
         .unwrap();
 
-    assert_eq!(marked, format!("@HOME@/.t3/runtime/versions/{version}"));
+    assert_eq!(marked, downloaded);
 }
 
 #[test]
@@ -1133,13 +1153,11 @@ fn a_configure_step_is_no_source() {
         app_in(
             "Notes",
             "office",
-            &format!(
-                "[[action]]\nname = \"Install it\"\nkind = \"apt\"\npackages = [\"notes\"]\n\
-                 [[action]]\nname = \"Its theme\"\nstage = \"configure\"\nkind = \"download\"\n\
-                 to = \"~/.config/kubaos/notes/theme\"\nversion = \"1\"\nunpack = \"file\"\n\
-                 amd64 = {{ url = \"https://notes.example/theme\", sha256 = \"{}\" }}\n",
-                "0".repeat(64)
-            ),
+            "[release]\ngithub = \"notes/notes\"\ntag = \"v*\"\ndigest = \"github\"\n\
+             [[action]]\nname = \"Install it\"\nkind = \"apt\"\npackages = [\"notes\"]\n\
+             [[action]]\nname = \"Its theme\"\nstage = \"configure\"\nkind = \"download\"\n\
+             to = \"~/.config/kubaos/notes/theme\"\nunpack = \"file\"\n\
+             amd64 = { file = \"theme\" }\n",
         ),
     )]);
 

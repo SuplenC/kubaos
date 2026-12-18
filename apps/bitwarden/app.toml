@@ -1,10 +1,10 @@
-# Bitwarden desktop from the .deb of its GitHub release, pinned to its sha256. It is the build
+# Bitwarden desktop from the .deb of its newest GitHub release (a `desktop-v` tag: the repository
+# tags its web and CLI releases too), held to GitHub's digest of the asset. It is the build
 # Bitwarden documents its SSH agent and system-authentication unlock for, and it ships an AppArmor
 # profile for Electron's sandbox; nixpkgs' build has none for its store path. There's no apt
-# repository, and no arm64 .deb. kubaos update's Bitwarden phase moves it on to the newest release
-# of its series (crates/kubaos-core/src/update/bitwarden.rs), so the pin is where an install
-# starts and an update never puts it back. `system/70-bitwarden.sh --check-updates` names a new
-# release and its sha256.
+# repository, and no arm64 .deb. The install takes the newest release; kubaos update's Bitwarden
+# phase moves it on to each new one (crates/kubaos-core/src/update/bitwarden.rs), and an update
+# never puts it back.
 # https://github.com/bitwarden/clients/releases
 name = "Bitwarden"
 category = "security"
@@ -23,13 +23,17 @@ description_from = "https://github.com/flathub/com.bitwarden.desktop/blob/master
 # package is installed.
 icon = "bitwarden"
 
+[release]
+github = "bitwarden/clients"
+tag = "desktop-v*"
+digest = "github"
+
 [[action]]
 name = "Install Bitwarden"
 kind = "deb"
 package = "bitwarden"
-version = "2026.11.1"
 self_updates = true
-amd64 = { url = "https://github.com/bitwarden/clients/releases/download/desktop-v2026.11.1/oss-Bitwarden-2026.11.1-amd64.deb", sha256 = "88702df2638fd9f2c63790f54a257cec3e28ce12896f3803a4321837fb1a024e" }
+amd64 = { file = "oss-Bitwarden-@VERSION@-amd64.deb" }
 
 # Its SSH agent (~/.bitwarden-ssh-agent.sock) answers only while the app runs.
 [[action]]

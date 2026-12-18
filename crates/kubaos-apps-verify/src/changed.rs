@@ -5,7 +5,7 @@
 //! # Owns
 //!
 //! - [`Changed`]: the catalog and package manifest at the merge base, read from git, and which
-//!   actions and vendor repositories differ from them.
+//!   actions, releases and vendor repositories differ from them.
 //!
 //! # Not here
 //!
@@ -18,6 +18,7 @@ use std::path::Path;
 use kubaos_core::apps::Catalog;
 use kubaos_core::apps::action::Kind;
 use kubaos_core::apps::catalog::CATALOG;
+use kubaos_core::apps::release::Release;
 use kubaos_core::apt::Manifest;
 
 /// Where the vendor repositories' sources files are, in a checkout.
@@ -79,6 +80,15 @@ impl Changed {
             .iter()
             .chain(app.setups.iter().flat_map(|setup| &setup.actions))
             .any(|action| action.kind == *kind)
+    }
+
+    /// Whether the app `id`'s `[release]` is new on the branch: the merge base's app has none, or
+    /// another.
+    pub fn release(&self, id: &str, release: Option<&Release>) -> bool {
+        let Some(app) = self.base.as_ref().and_then(|base| base.get(id)) else {
+            return true;
+        };
+        app.release.as_ref() != release
     }
 
     /// Whether the repository `name`'s pin or sources file changed on the branch.

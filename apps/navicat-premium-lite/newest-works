@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Whether Navicat's newest AppImage still works with what this folder does to it: `./unpack`
+# unpacks it, and every Qt library its program and its own libraries link is a Qt 6 module the
+# first step of app.toml installs from the system, as the wrapper runs it on the system's Qt. The
+# daily Apps check runs it against the newest release.
+#
+#   newest-works <downloads> <version>
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+downloads=$1
+version=$2
+work="$(mktemp -d)"
+trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
+
+"$here/unpack" "$downloads/navicat18-premium-lite-en-x86_64.AppImage" "$work/app" "$version"
+"$here/unpacked" "$work/app" "$version"
+
+linked="$(find "$work/app/usr/bin/navicat" "$work/app/usr/lib" -maxdepth 1 -type f \
+  \( -name navicat -o -name '*.so*' \) -exec objdump -p {} + 2>/dev/null |
+  awk '$1 == "NEEDED" && $2 ~ /^libQt[0-9]/ { print $2 }' | sort -u)"
+missing=()
+while read -r library; do
+  [[ -n "$library" ]] || continue
+  if [[ "$library" != libQt6* ]]; then
+    missing+=("$library, which isn't Qt 6")
+    continue
+  fi
+  module="${library#libQt6}"
+  module="${module%%.so*}"
+  package="libqt6${module,,}6"
+  # Ubuntu's Qt Core package carries the 64-bit time suffix of its ABI change.
+  [[ "$package" == libqt6core6 ]] && package=libqt6core6t64
+  grep -q "\"$package\"" "$here/app.toml" || missing+=("$library, from $package")
+done <<<"$linked"
+if ((${#missing[@]})); then
+  printf 'Navicat %s links what the first step does not install: %s\n' "$version" "${missing[*]}" >&2
+  exit 1
+fi

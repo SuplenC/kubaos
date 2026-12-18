@@ -278,8 +278,8 @@ fn source(source: &Source) -> String {
         Source::AptRepo { repo } => format!("apt repo (`{repo}`)"),
         Source::Archive => "Ubuntu archive".to_owned(),
         Source::Nixpkgs => "nixpkgs".to_owned(),
-        Source::Deb => "pinned .deb".to_owned(),
-        Source::Download => "pinned download".to_owned(),
+        Source::Deb => "vendor's newest .deb".to_owned(),
+        Source::Download => "vendor's newest download".to_owned(),
         Source::Dkms => "pinned DKMS module".to_owned(),
         Source::ContainerImages => "pinned container images".to_owned(),
         Source::WebApp => "web app".to_owned(),
@@ -371,7 +371,7 @@ fn table(status: &Status) -> String {
                 "",
                 "",
                 "",
-                rolled_back_line(rolled)
+                rolled_back_line(&app.id, app.part_done_in.as_deref(), rolled)
             );
         }
     }
@@ -507,15 +507,21 @@ fn show(id: &str, json: bool) -> ExitCode {
 }
 
 /// The line under an app in `kubaos app status` whose last removal was rolled back.
-fn rolled_back_line(rolled: &journal::RolledBack) -> String {
+fn rolled_back_line(id: &str, setup: Option<&str>, rolled: &journal::RolledBack) -> String {
     if rolled.whole {
         format!("its last removal was rolled back: {}", rolled.why)
     } else {
         format!(
-            "its last removal was rolled back in part, kubaos update finishes it: {}",
-            rolled.why
+            "its last removal was rolled back in part ({}): kubaos app add {} finishes it, kubaos app remove {id} removes it",
+            rolled.why,
+            add_args(id, setup)
         )
     }
+}
+
+/// `kubaos app add`'s arguments for the app `id` in `setup`.
+fn add_args(id: &str, setup: Option<&str>) -> String {
+    setup.map_or_else(|| id.to_owned(), |setup| format!("{id} --setup {setup}"))
 }
 
 /// An app as `kubaos app show` prints it.
@@ -562,10 +568,14 @@ fn show_text(shown: &Showing) -> String {
         );
     }
     if let Some(rolled) = &shown.removal_rolled_back {
+        let id = shown.about.id;
         let said = if rolled.whole {
-            "Its last removal was rolled back, so it's all still here."
+            "Its last removal was rolled back, so it's all still here.".to_owned()
         } else {
-            "Its last removal was rolled back only in part: some steps aren't back yet, and kubaos update puts them back."
+            format!(
+                "Its last removal was rolled back only in part: some steps aren't back yet. kubaos app add {} puts them back, kubaos app remove {id} tries the removal again.",
+                add_args(id, shown.setup.as_deref())
+            )
         };
         let _ = writeln!(out, "{said} What stopped it: {}", rolled.why);
     }
