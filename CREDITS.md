@@ -63,11 +63,13 @@ What KubaOS ships, draws on or is designed around.
 
 | Name | What KubaOS uses it for | Creators | Licence | Link |
 |---|---|---|---|---|
+| Avahi | Finds the screens to mirror to on the network | Lennart Poettering, Trent Lloyd and the Avahi developers | LGPL-2.1-or-later | [avahi.org](https://avahi.org/) |
 | Bitwarden CLI (`bw`) | The vault the secrets and the YubiKey setup read from | Bitwarden | See its repository | [github.com/bitwarden/clients](https://github.com/bitwarden/clients) |
 | BlueZ | Bluetooth, which `kubaos-bluetooth` pairs through | Intel Corporation and others | GPL-2.0-or-later | [bluez.org](https://www.bluez.org/) |
 | brightnessctl | Screen and keyboard brightness | Mykyta Holuakha | MIT | [github.com/Hummer12007/brightnessctl](https://github.com/Hummer12007/brightnessctl) |
 | ddcutil | External monitors' brightness | Sanford Rockowitz | GPL-2.0-or-later | [ddcutil.com](http://www.ddcutil.com/) |
 | fprintd | Fingerprint sign-in | Bastien Nocera and Daniel Drake | GPL-2.0-or-later | [fprint.freedesktop.org](https://fprint.freedesktop.org/) |
+| GNOME Network Displays | Mirrors the screen to a Chromecast or Miracast screen | Benjamin Berg and contributors | GPL-3.0-or-later | [gitlab.gnome.org/GNOME/gnome-network-displays](https://gitlab.gnome.org/GNOME/gnome-network-displays) |
 | KDE Connect | The phone link (`kubaos-phone`) | KDE | GPL-2.0-or-later and others | [invent.kde.org/network/kdeconnect-kde](https://invent.kde.org/network/kdeconnect-kde) |
 | libfido2 (`fido2-tools`) | Sets up the security key's PIN and credentials | Yubico AB | BSD-2-Clause | [github.com/yubico/libfido2](https://github.com/yubico/libfido2) |
 | NetworkManager | Wi-Fi, wired, VPN and the proxy (`kubaos-proxy`) | Red Hat, Inc. and Novell, Inc. | GPL-2.0-or-later | [networkmanager.dev](https://networkmanager.dev) |

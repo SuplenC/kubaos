@@ -552,6 +552,17 @@ packages = [
   "ffmpeg",
 ]
 
+# Screen mirroring to a TV or a meeting-room screen. GNOME Network Displays
+# casts over Chromecast and Miracast, both on Wi-Fi Direct and over the
+# network; no open-source sender speaks AirPlay's screen mirroring. It finds
+# the screens through avahi-daemon and captures through the portal, which
+# hands it a PipeWire stream that only gstreamer1.0-pipewire reads.
+# https://gitlab.gnome.org/GNOME/gnome-network-displays
+[group.cast]
+summary = "Screen mirroring to TVs: GNOME Network Displays and Avahi"
+optional = "on"
+packages = ["gnome-network-displays", "avahi-daemon", "gstreamer1.0-pipewire"]
+
 [group.fonts]
 summary = "Noto fonts"
 packages = ["fonts-noto-core", "fonts-noto-ui-core", "fonts-noto-mono", "fonts-noto-color-emoji", "fonts-noto-cjk"]
