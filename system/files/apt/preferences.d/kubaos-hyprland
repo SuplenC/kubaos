@@ -1,7 +1,7 @@
 # The Hyprland stack this release is tested with, from ppa:cppiber/hyprland
 # (amd64). A kubaos update whose release changes this file unholds the stack,
 # installs these versions, holds it again and copies the file to
-# /etc/apt/preferences.d/ (crates/kubaos-core/src/update/hyprland.rs).
+# /etc/apt/preferences.d/ (crates/kubaos-core/src/update/updater.rs).
 # xdg-desktop-portal-hyprland 1.5.0 is the first without the screen-sharing
 # stall where the portal runs out of buffers and stops sending frames.
 
