@@ -1,0 +1,62 @@
+# The Hyprland stack this release is tested with, from ppa:cppiber/hyprland
+# (amd64). A kubaos update whose release changes this file unholds the stack,
+# installs these versions, holds it again and copies the file to
+# /etc/apt/preferences.d/ (crates/kubaos-core/src/update/hyprland.rs).
+# xdg-desktop-portal-hyprland 1.5.0 is the first without the screen-sharing
+# stall where the portal runs out of buffers and stops sending frames.
+
+Package: hyprland
+Pin: version 0.57.2-1ppa3~1resolute1
+Pin-Priority: 1001
+
+Package: hyprland-guiutils
+Pin: version 0.2.2-1ppa4~1resolute1
+Pin-Priority: 1001
+
+Package: hypridle
+Pin: version 0.1.8-1ppa1~1resolute1
+Pin-Priority: 1001
+
+Package: hyprlock
+Pin: version 0.9.8-1ppa1~1resolute1
+Pin-Priority: 1001
+
+Package: hyprpicker
+Pin: version 0.4.8-1ppa1~1resolute1
+Pin-Priority: 1001
+
+Package: hyprpolkitagent
+Pin: version 0.2.0-1ppa3~1resolute1
+Pin-Priority: 1001
+
+Package: xdg-desktop-portal-hyprland
+Pin: version 1.5.0-1ppa3~1resolute1
+Pin-Priority: 1001
+
+Package: libaquamarine15
+Pin: version 0.16.0-1ppa1~1resolute1
+Pin-Priority: 1001
+
+Package: libhyprcursor1
+Pin: version 0.1.14-1ppa1~1resolute1
+Pin-Priority: 1001
+
+Package: libhyprgraphics7
+Pin: version 0.8.0-1ppa1~1resolute1
+Pin-Priority: 1001
+
+Package: libhyprlang2
+Pin: version 0.6.8-3ppa2~1resolute1
+Pin-Priority: 1001
+
+Package: libhyprtoolkit8
+Pin: version 0.8.0-1ppa1~1resolute1
+Pin-Priority: 1001
+
+Package: libhyprutils13
+Pin: version 0.14.5-1ppa1~1resolute1
+Pin-Priority: 1001
+
+Package: libhyprwire3
+Pin: version 0.3.1-1ppa4~1resolute1
+Pin-Priority: 1001

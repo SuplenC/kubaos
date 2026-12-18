@@ -20,6 +20,7 @@
 
 apt/apt.conf.d/99kubaos-no-periodic                     retire_ubuntu_updaters
 apt/preferences.d/no-snapd                              system/10-strip.sh
+apt/preferences.d/kubaos-hyprland                       update
 # kubaos update sets up a vendor repo only for a group with packages to
 # install, so a changed sources file still needs a migration: repo_refresh
 # calls repo_files for each repo, where one that can't be set up is a warning.
