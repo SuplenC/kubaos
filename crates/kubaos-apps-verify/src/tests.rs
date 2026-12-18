@@ -87,34 +87,11 @@ fn feeds_takes_ids_but_not_changed() {
 }
 
 #[test]
-fn all_goes_with_changed_and_codes_with_feeds() {
+fn all_goes_with_changed() {
     let all = args(&["--changed", "origin/main", "--all"]).unwrap().unwrap();
-    let codes = args(&["--feeds", "--codes", "/tmp/c", "t3-code"]).unwrap().unwrap();
 
     assert!(all.all);
-    assert_eq!(codes.codes, Some(PathBuf::from("/tmp/c")));
     assert!(args(&["--all"]).is_err());
-    assert!(args(&["--codes", "/tmp/c"]).is_err());
-}
-
-#[test]
-fn each_app_gets_the_code_it_would_exit_with_alone() {
-    let row = |app: &str, outcome| Row {
-        app: app.to_owned(),
-        check: "release",
-        subject: "x".to_owned(),
-        outcome,
-        detail: String::new(),
-    };
-    let rows = [
-        row("fine", Outcome::Note),
-        row("down", Outcome::Ok),
-        row("down", Outcome::Warning),
-        row("failed", Outcome::Warning),
-        row("failed", Outcome::Error),
-    ];
-
-    assert_eq!(codes(&rows), "fine 0\ndown 3\nfailed 1\n");
 }
 
 #[test]

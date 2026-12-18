@@ -45,10 +45,10 @@ pub struct Release {
     /// version where its vendor adds a revision the tag doesn't carry.
     pub version: String,
     pub digest: DigestFrom,
-    /// The app's own part that drives the release's files, run by the daily Apps check against
-    /// the newest release: an argv, `./<script>` in the app's folder, taking `@VERSION@` and
-    /// `@DOWNLOADS@`, the folder holding the release's files by name. Empty for an app KubaOS
-    /// only installs.
+    /// The app's own part that drives the release's files, run by `kubaos-apps-verify --feeds`
+    /// against the newest release: an argv, `./<script>` in the app's folder, taking `@VERSION@`
+    /// and `@DOWNLOADS@`, the folder holding the release's files by name. Empty for an app
+    /// KubaOS only installs.
     pub check: Vec<String>,
 }
 

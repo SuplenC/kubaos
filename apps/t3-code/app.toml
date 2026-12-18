@@ -10,8 +10,8 @@
 # installer unpacks it; its background service runs as a systemd user unit
 # on this machine only (T3CODE_LAN=false in service.env), and the desktop app is its client.
 # Every step is T3's own, so `t3 update` and `t3 uninstall` know what is there; `t3 update` keeps
-# the runtime current. The daily Apps check runs each new runtime against the commands these steps
-# drive (newest-works).
+# the runtime current. newest-works, which `just apps-verify --feeds t3-code` runs, checks the
+# newest runtime against the commands these steps drive.
 # https://github.com/pingdotgg/t3code/blob/main/docs/user/background-service.md
 name = "T3 Code"
 category = "ai"

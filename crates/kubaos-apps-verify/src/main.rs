@@ -3,7 +3,7 @@
 //! ```text
 //! kubaos-apps-verify [--root DIR] [--release CODENAME] [ID…]    those apps, or every app
 //! kubaos-apps-verify [--root DIR] --changed BASE [--all]        the apps a branch changed, or all
-//! kubaos-apps-verify [--root DIR] --feeds [--codes FILE] [ID…]  those apps' newest releases
+//! kubaos-apps-verify [--root DIR] --feeds [ID…]  those apps' newest releases
 //! ```
 //!
 //! For each app, in its own actions and every setup's: a vendor repository's key against its
@@ -40,9 +40,8 @@
 //! `[release] check` against its newest release's files, as installs take the newest release the
 //! day it is out: the KubaOS part an app has, a wrapper or a service, still works with it. It exits
 //! 1 when a release can't be found, has no file an action names, fails its digest or its check, and
-//! 3 when a feed was down and nothing failed. `--codes FILE` writes each app's code, as it would
-//! exit for that app alone, to FILE, a line `ID CODE` an app, so one run checks every app side by
-//! side. The daily `Apps check` workflow runs it and opens an issue for each app that fails.
+//! 3 when a feed was down and nothing failed. It is run by hand, before a release or when an
+//! update warns about an app's newest release.
 //!
 //! # Owns
 //!
@@ -64,8 +63,6 @@ mod stub;
 use std::any::Any;
 use std::collections::BTreeSet;
 use std::env;
-use std::fmt::Write as _;
-use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -89,14 +86,13 @@ const DEFAULT_RELEASE: &str = "resolute";
 const USAGE: &str = "\
 usage: kubaos-apps-verify [--root DIR] [--release CODENAME] [ID...]
        kubaos-apps-verify [--root DIR] [--release CODENAME] --changed BASE [--all]
-       kubaos-apps-verify [--root DIR] --feeds [--codes FILE] [ID...]
+       kubaos-apps-verify [--root DIR] --feeds [ID...]
 
 Holds the Apps catalog to its upstreams: vendor keys and InRelease signatures, package
 candidates, newest releases and their vendors' digests, DKMS sources' sha256, nixpkgs versions
 and web app URLs. Every app with no ID. --changed checks the apps a branch changed since its
 merge base with BASE, or with --all every app; an outage on a pin the branch changed fails.
---feeds checks the apps' newest releases alone and runs each app's release check against them,
-and --codes writes each app's exit code to FILE.";
+--feeds checks the apps' newest releases alone and runs each app's release check against them.";
 
 struct Args {
     root: PathBuf,
@@ -105,8 +101,6 @@ struct Args {
     /// With `--changed`, every app, not only those the branch reaches.
     all: bool,
     feeds: bool,
-    /// With `--feeds`, where each app's code goes.
-    codes: Option<PathBuf>,
     ids: Vec<String>,
 }
 
@@ -117,7 +111,6 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Option<Args>, String>
         changed: None,
         all: false,
         feeds: false,
-        codes: None,
         ids: Vec::new(),
     };
     while let Some(arg) = args.next() {
@@ -129,7 +122,6 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Option<Args>, String>
             "--changed" => parsed.changed = Some(value("--changed")?),
             "--all" => parsed.all = true,
             "--feeds" => parsed.feeds = true,
-            "--codes" => parsed.codes = Some(PathBuf::from(value("--codes")?)),
             flag if flag.starts_with('-') => return Err(format!("unknown flag {flag}")),
             _ if parsed.ids.contains(&arg) => return Err(format!("{arg} is named twice")),
             _ => parsed.ids.push(arg),
@@ -143,9 +135,6 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Option<Args>, String>
     }
     if parsed.all && parsed.changed.is_none() {
         return Err("--all goes with --changed".to_owned());
-    }
-    if parsed.codes.is_some() && !parsed.feeds {
-        return Err("--codes goes with --feeds".to_owned());
     }
     Ok(Some(parsed))
 }
@@ -177,12 +166,6 @@ fn main() -> ExitCode {
             if failed > 0 {
                 eprintln!("kubaos-apps-verify: {failed} failed");
             }
-            if let Some(path) = &args.codes
-                && let Err(e) = fs::write(path, codes(&rows))
-            {
-                eprintln!("kubaos-apps-verify: writing {}: {e}", path.display());
-                return ExitCode::from(2);
-            }
             ExitCode::from(exit_code(&rows, args.feeds))
         }
         Err(Usage(e)) => {
@@ -192,8 +175,8 @@ fn main() -> ExitCode {
     }
 }
 
-/// 1 when a row fails; else, for `--feeds`, 3 when a row warned, so `test/apps-check/run` can
-/// count an app's outages; else 0: a check's warnings pass.
+/// 1 when a row fails; else, for `--feeds`, 3 when a row warned, as a release that couldn't be
+/// checked isn't a pass; else 0: a check's warnings pass.
 fn exit_code(rows: &[Row], feeds: bool) -> u8 {
     if rows.iter().any(|row| row.outcome.fails()) {
         1
@@ -202,23 +185,6 @@ fn exit_code(rows: &[Row], feeds: bool) -> u8 {
     } else {
         0
     }
-}
-
-/// Each app's code, as `--feeds` would exit for that app alone: a line `ID CODE` an app, in the
-/// rows' order.
-fn codes(rows: &[Row]) -> String {
-    let mut apps: Vec<&str> = Vec::new();
-    for row in rows {
-        if !apps.contains(&row.app.as_str()) {
-            apps.push(&row.app);
-        }
-    }
-    let mut out = String::new();
-    for app in apps {
-        let own: Vec<Row> = rows.iter().filter(|row| row.app == app).cloned().collect();
-        let _ = writeln!(out, "{app} {}", exit_code(&own, true));
-    }
-    out
 }
 
 /// A GitHub Actions `::warning::` line for each warning, so an outage shows on the run's summary
@@ -382,8 +348,8 @@ fn touched<'a>(paths: &str, catalog: &'a Catalog) -> Vec<&'a Folder> {
 }
 
 /// The rows as a table, its columns as wide as their widest cell, each cell of the last column
-/// left whole. A row is one line, its detail's line breaks made spaces, so `test/apps-check/run`
-/// can take an app's rows by their first word.
+/// left whole. A row is one line, its detail's line breaks made spaces, so a reader can take an
+/// app's rows by their first word.
 fn table(rows: &[Row]) -> String {
     let header = ["APP", "CHECK", "WHAT", "RESULT", "DETAIL"];
     let details: Vec<String> = rows.iter().map(|row| row.detail.replace(['\r', '\n'], " ")).collect();
