@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Whether Navicat's newest AppImage still works with what this folder does to it: `./unpack`
 # unpacks it, and every Qt library its program and its own libraries link is a Qt 6 module the
-# first step of app.toml installs from the system, as the wrapper runs it on the system's Qt. The
-# daily Apps check runs it against the newest release.
+# first step of app.toml installs from the system, as the wrapper runs it on the system's Qt. `just
+# apps-verify --feeds navicat-premium-lite` runs it against the newest release.
 #
 #   newest-works <downloads> <version>
 set -euo pipefail

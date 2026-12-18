@@ -9,10 +9,10 @@
 # left out, so the program runs on the system's Qt 6 natively on Wayland through KubaOS's
 # wrapper. The first step installs every library the unpacked program and its own libraries link
 # from the system, as `ldd` resolves them under the wrapper's `LD_LIBRARY_PATH`: the Qt modules,
-# with the Wayland plugin, and the few others Navicat's AppImage expects the system to have. The
-# daily Apps check unpacks each new AppImage and checks the Qt it links against that step
-# (newest-works). Navicat builds it for arm64 too; KubaOS ships only the amd64 build, the one
-# whose program was checked against the system's Qt.
+# with the Wayland plugin, and the few others Navicat's AppImage expects the system to have.
+# newest-works, which `just apps-verify --feeds navicat-premium-lite` runs, unpacks the newest
+# AppImage and checks the Qt it links against that step. Navicat builds it for arm64 too; KubaOS
+# ships only the amd64 build, the one whose program was checked against the system's Qt.
 # https://www.navicat.com/en/download/navicat-premium-lite
 name = "Navicat Premium Lite"
 category = "development"

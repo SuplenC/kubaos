@@ -1,8 +1,8 @@
 #!/bin/sh
 # newest-works DOWNLOADS VERSION: whether the t3 runtime of T3's newest release still works with
 # what this folder drives: the archive unpacks as `install-t3` takes it, `t3` says the release's
-# version, and it still has each command the steps run. The daily Apps check runs it against the
-# newest release, in a home of its own, never the machine's.
+# version, and it still has each command the steps run. `just apps-verify --feeds t3-code` runs
+# it against the newest release, in a home of its own, never the machine's.
 set -eu
 downloads="${1:?usage: newest-works DOWNLOADS VERSION}"
 version="${2:?usage: newest-works DOWNLOADS VERSION}"
