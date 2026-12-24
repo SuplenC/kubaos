@@ -49,11 +49,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796921498,
-        "narHash": "sha256-ntHDNexw0OwMC/71iJ7ewoj7zkM2h8YIoPggg5YGlgQ=",
+        "lastModified": 1798114730,
+        "narHash": "sha256-WbRM7BtCCrDOz3ioODQmgE9Neqx0F0BLI5TzMkdN98Q=",
         "owner": "SuplenC",
         "repo": "kotodama",
-        "rev": "207f9a96b12f55db64fb9e4a7ac19a5cbc103503",
+        "rev": "82c0560b5a7fb8a3cd6ed1eb1c8071e098cfbe34",
         "type": "github"
       },
       "original": {
