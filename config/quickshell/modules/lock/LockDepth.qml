@@ -6,9 +6,10 @@ import qs.settings
 import "depth.js" as Depth
 
 // The wallpaper the lock draws and its depth (docs/CONTRACTS.md, "Wallpaper depth"): the
-// wallpaper's still, a video's poster; its cut-out and tint where the wallpaper-depth Suite made
-// them for a picture of your own; and the settings, read as the session locks. Nothing here holds
-// the lock up: until a file reads, or when it doesn't, the lock draws the picture flat.
+// wallpaper's still, a video's poster; its cut-out, plate and tint, which a shipped wallpaper
+// carries beside it and the wallpaper-depth Suite makes for a picture of your own; and the
+// settings, read as the session locks. Nothing here holds the lock up: until a file reads, or when
+// it doesn't, the lock draws the picture flat.
 Scope {
     id: root
 
@@ -22,12 +23,12 @@ Scope {
     readonly property var settings: Depth.settings(settingsFile.text())
     readonly property var made: Depth.sidecar(sidecarFile.text())
     readonly property bool shipped: root.path.startsWith(`${Settings.wallpaperSets}/`)
-    readonly property string folder: `${Quickshell.env("XDG_CACHE_HOME") || `${Quickshell.env("HOME")}/.cache`}/kubaos/wallpapers/${Qt.md5(root.path)}`
-    // A cut-out of a picture of your own, while the settings give it one.
-    readonly property bool cut: root.path !== "" && !root.shipped && root.settings.enabled && !root.settings.skip.includes(root.path) && root.made.cut
+    readonly property string folder: Depth.folderOf(root.path, root.shipped, `${Quickshell.env("XDG_CACHE_HOME") || `${Quickshell.env("HOME")}/.cache`}/kubaos/wallpapers/${Qt.md5(root.path)}`)
+    readonly property var layers: Depth.layers(root.path, root.shipped, root.folder, root.settings, root.made)
 
     readonly property url picture: root.still !== "" ? `file://${root.still}` : ""
-    readonly property url cutout: root.cut ? `file://${root.folder}/cutout.png` : ""
+    readonly property url cutout: root.layers.cutout !== "" ? `file://${root.layers.cutout}` : ""
+    readonly property url plate: root.layers.plate !== "" ? `file://${root.layers.plate}` : ""
     readonly property string tint: root.made.tint
     readonly property real pushedIn: 1 + root.settings.push
 
@@ -48,7 +49,7 @@ Scope {
     FileView {
         id: sidecarFile
 
-        path: root.path !== "" && !root.shipped ? `${root.folder}/depth.toml` : ""
+        path: root.folder !== "" ? `${root.folder}/depth.toml` : ""
         printErrors: false
     }
 }

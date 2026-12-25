@@ -89,3 +89,31 @@ function sidecar(text) {
     read.cut = method === "sky" || method === "object";
     return read;
 }
+
+// The folder that holds `path`'s depth files: a shipped wallpaper's beside it, `<name>.depth/` for
+// `<name>.jpg`, as the sets carry it; one of the user's own in `cache`, the folder the
+// wallpaper-depth Suite writes for it (`~/.cache/kubaos/wallpapers/<md5 of the path>`).
+function folderOf(path, shipped, cache) {
+    if (path === "")
+        return "";
+    return shipped ? `${path.replace(/\.[^./]+$/, "")}.depth` : cache;
+}
+
+// The depth the lock draws for `path`, `{ cutout, plate }` as paths, each "" when it has none: a
+// shipped wallpaper's cut-out and plate whatever `settings.enabled` says, one of the user's own
+// cut-out (the Suite makes no plate) while depth is on, and none for a picture `settings.skip`
+// lists or whose `depth.toml` (`made`, from `sidecar`) kept no cut-out.
+function layers(path, shipped, folder, settings, made) {
+    const none = {
+        cutout: "",
+        plate: ""
+    };
+    if (path === "" || folder === "" || !made.cut || settings.skip.includes(path))
+        return none;
+    if (!shipped && !settings.enabled)
+        return none;
+    return {
+        cutout: `${folder}/cutout.png`,
+        plate: shipped ? `${folder}/plate.png` : ""
+    };
+}

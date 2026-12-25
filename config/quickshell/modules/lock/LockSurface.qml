@@ -82,6 +82,7 @@ WlSessionLockSurface {
         live: true
         picture: root.wallpaper.picture
         cutout: root.wallpaper.cutout
+        plate: root.wallpaper.plate
         pushedIn: root.wallpaper.pushedIn
         givenTint: root.wallpaper.tint
         reader: Settings.fingerprint || root.auth.keyAvailable

@@ -386,10 +386,11 @@ The shell's one source of weather: the clock card and the bar's clock read it, a
 
 ## Wallpaper depth (crates/kubaos-depth)
 
-What a wallpaper's depth is (ADR 0004): a foreground cut-out the lock draws over its rest clock, and the clock's place and tint on the picture. The same files come from two places: a shipped wallpaper carries them beside its picture, and the wallpaper-depth Suite writes them for the user's own pictures into a folder per picture under `~/.cache/kubaos/wallpapers/`. A picture without them gets the clock in front of it.
+What a wallpaper's depth is (ADR 0004): a foreground cut-out the lock draws over its rest clock, and the clock's place and tint on the picture. The same files come from two places: a shipped wallpaper carries them in a folder beside its picture, `<name>.depth/` for `<name>.jpg` (a video's for its poster, `<name>.depth/` beside `<name>.mp4`), and the wallpaper-depth Suite writes them for the user's own pictures into a folder per picture under `~/.cache/kubaos/wallpapers/`. A picture without them gets the clock in front of it. The lock and the wallpaper picker read both (`config/quickshell/modules/lock/depth.js`).
 
-- **The folder.** `depth.toml`, always, and `cutout.png` when a cut-out was kept. Each is written to a temporary name in the folder and renamed into place, so a reader never finds half of one; a run that keeps no cut-out removes an earlier `cutout.png`.
+- **The folder.** `depth.toml`, always, and `cutout.png` when a cut-out was kept; a shipped wallpaper's also `plate.png` beside its cut-out. Each is written to a temporary name in the folder and renamed into place, so a reader never finds half of one; a run that keeps no cut-out removes an earlier `cutout.png`.
 - **`cutout.png`.** The picture's foreground: an 8-bit RGBA PNG at the picture's own size, the picture's colours where it stands in front and alpha 0 (colour black) where it doesn't. Drawn over the picture with the same crop and scale, it lines up pixel for pixel.
+- **`plate.png`** (a shipped wallpaper's only). What stands behind the city: an 8-bit RGBA PNG at the picture's own size, the picture with the city painted out a little past its outline (the cut-out's alpha grown by 12 px, filled by LaMa) and alpha 0 everywhere else. The Suite makes none, so a picture of the user's own pushes in with its city rather than off it (`docs/design/components/depth-picture.md`).
 - **`depth.toml`.** All keys required, no others:
 
   ```toml
