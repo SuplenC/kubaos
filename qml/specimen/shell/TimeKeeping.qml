@@ -162,7 +162,7 @@ K.Section {
 
     // The lock screen at rest with what rings under its clock: a timer ended, Stop alone; an alarm
     // ringing, Snooze and Stop.
-    K.Flow {
+    K.Stack {
         gap: K.Tokens.space.s24
 
         LockRinging {
@@ -171,10 +171,11 @@ K.Section {
             now: Things.RANG_NOW
         }
 
+        // At its own 7:30, looked at 40 s on.
         LockRinging {
             thing: Things.WEEKDAYS
-            since: Things.NOW - 40000
-            now: Things.NOW
+            since: Things.WAKE_RANG
+            now: Things.WAKE_RANG + 40000
         }
     }
 

@@ -128,6 +128,8 @@ const RANG = Object.assign({}, TIMER, {
     missed: false
 });
 const RANG_NOW = at(NOW_SECONDS + 740);
+// The weekday alarm's ring, at its own 7:30 this morning.
+const WAKE_RANG = at(WEEKDAYS.at * 60);
 const RINGING_THINGS = THINGS.map(thing => thing.key === RANG.key ? RANG : thing);
 
 // The stopwatch stopped, and with the twenty laps it keeps at most.
