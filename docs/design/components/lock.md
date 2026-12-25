@@ -6,7 +6,9 @@ Part of the closed set of components: [DESIGN.md, "Components"](../../DESIGN.md#
 
 QML `Lock`, a template of the shell's alone: only the shell locks, so it is in `KubaOS.Components` only, with its section on the QML specimen's "Shell only" page. Its mockup page is the source of truth: Templates, Lock, in `design/mockups/`. The shell puts it on each screen's session-lock surface (`modules/lock/`), with PAM's answers and the wallpaper's depth files, and gives the tokens the wallpaper's night scheme while the session is locked (`colors-night.json`, `docs/CONTRACTS.md`).
 
-The lock screen. It has two phases, rest and awake, and always draws in the night scheme matugen derives from its wallpaper (`scheme-fidelity` in dark, as `dot-theme` makes it, with its derived roles), whatever the light or dark mode, so it looks the same in both.
+The lock screen. It has two phases, rest and awake, and always draws in the night scheme matugen derives from its wallpaper (`scheme-fidelity` in dark, as `dot-theme` makes it, with its derived roles), whatever the light or dark mode, so it looks the same in both. Its owner may give it the roles of another scheme to draw in (`scheme`, by the roles' names; its bar's `Glass` and `ClockPill` take them too), as the wallpaper picker draws each picture of its wall in its own.
+
+Drawn as a picture of itself, as the wallpaper picker's wall hangs it, it has two more: the desktop, the still its locking and unlocking play on, and the picture alone (`picture`), with no clock and no bar, pushed in as far as its owner says (`picturePush`), its city as far ahead of its sky as the wall glides it (`cityLead`). The picker's moves between them are its own (`lockmoves.js`): the bar sliding in and out round a picture easing to and from 1:1, and the clock fading in and out behind the city.
 
 **At rest** it is the wallpaper and its clock, and nothing else: no bar, no field. Every screen of a setup shows rest, each with its own clock.
 

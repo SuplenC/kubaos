@@ -41,6 +41,11 @@ Item {
     // select grown into its list), 0 to 1.
     property real risen: 1
     property color from: "transparent"
+    // The colour roles it draws in, by their names, over the tokens' own: a picture of a desktop in
+    // its own wallpaper's scheme (the wallpaper picker's). Empty, the tokens'.
+    property var scheme: ({})
+    readonly property color surface: root.scheme.surface ?? K.Tokens.color.surface
+    readonly property color onSurface: root.scheme.on_surface ?? K.Tokens.color.on_surface
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     readonly property bool day: K.Tokens.mode === "light"
@@ -160,11 +165,11 @@ Item {
 
     // The surface, and its ring laid over it.
     Rectangle {
-        readonly property color ring: root.day ? K.Look.sunken("soft") : K.Look.alpha(K.Tokens.color.on_surface, K.Tokens.opacity.glass_ring)
+        readonly property color ring: root.day ? K.Look.sunken("soft") : K.Look.alpha(root.onSurface, K.Tokens.opacity.glass_ring)
 
         anchors.fill: parent
         radius: root.corner
-        color: root.blended(root.from, K.Look.alpha(K.Tokens.color.surface, root.alpha), root.risen)
+        color: root.blended(root.from, K.Look.alpha(root.surface, root.alpha), root.risen)
         border.width: root.flush ? 0 : K.Look.hairline(root.dpr)
         border.color: K.Look.over(K.Look.alpha(ring, root.risen), color)
     }
@@ -182,7 +187,7 @@ Item {
         opacity: root.risen
 
         ShapePath {
-            fillColor: K.Look.alpha(K.Tokens.color.on_surface, K.Tokens.opacity.glass_highlight)
+            fillColor: K.Look.alpha(root.onSurface, K.Tokens.opacity.glass_highlight)
             strokeColor: "transparent"
             startX: 0
             startY: highlight.r

@@ -135,8 +135,105 @@ function missingAwakeReduced() {
     return [track("missed", 0, 1, "short", "standard")];
 }
 
+// The wallpaper picker's moves between its views, on a picture of the Lock (`picture` its phase
+// alone, pushed in or not as the wall has it). The picture in front of you plays them pushed, the
+// pictures either side not: theirs stand at 1:1 on the wall and push in only as a lock.
+
+// Picture to desktop: the bar slides in carrying its time, the picture eases back to 1:1, the
+// windows settle in.
+function toDesktop(pushed) {
+    return [track("dock", 0, 1, "instant", "standard"), track("barTime", 0, 1, "instant", "standard"), track("around", 0, 1, "instant", "standard"), track("barred", 0, 1, "long", "emphasized_decel"), track("windows", 0, 1, "long", "emphasized_decel", "short"), track("size", "behind", 1, "long", "emphasized_decel", "short")].concat(pushed ? [track("push", 1, 0, "long", "emphasized_decel")] : [track("push", 0, 0, "instant", "standard")]);
+}
+
+function toDesktopReduced() {
+    return [track("dock", 0, 1, "instant", "standard"), track("barTime", 0, 1, "instant", "standard"), track("around", 0, 1, "instant", "standard"), track("push", 0, 0, "instant", "standard"), track("barred", 1, 1, "instant", "standard"), track("bar", 0, 1, "short", "standard"), track("size", 1, 1, "instant", "standard"), track("windows", 0, 1, "short", "standard")];
+}
+
+// Desktop to picture: the windows step back, the bar slides out, the picture pushes in.
+function toPicture(pushed) {
+    return [track("windows", 1, 0, "medium", "emphasized_accel"), track("size", 1, "behind", "medium", "emphasized_accel"), track("barred", 1, 0, "medium", "emphasized_accel"), track("dock", 1, 0, "instant", "standard", "medium"), track("barTime", 1, 0, "instant", "standard", "medium"), track("around", 1, 0, "instant", "standard", "medium")].concat(pushed ? [track("push", 0, 1, "long", "emphasized_decel")] : []);
+}
+
+function toPictureReduced() {
+    return [track("windows", 1, 0, "short", "standard"), track("bar", 1, 0, "short", "standard"), track("barred", 0, 0, "instant", "standard", "short"), track("bar", 1, 1, "instant", "standard", "short"), track("dock", 1, 0, "instant", "standard", "short"), track("barTime", 1, 0, "instant", "standard", "short"), track("around", 1, 0, "instant", "standard", "short")];
+}
+
+// Picture to lock: the clock fades in behind the city, and a picture not pushed in pushes in.
+function pictureToLock(pushed) {
+    return [track("kicker", 1, 1, "instant", "standard"), track("clock", 0, 1, "long", "standard", "short")].concat(pushed ? [] : [track("push", 0, 1, "long", "emphasized_decel")]);
+}
+
+function pictureToLockReduced() {
+    return [track("kicker", 1, 1, "instant", "standard"), track("push", 1, 1, "instant", "standard"), track("clock", 0, 1, "short", "standard")];
+}
+
+// Lock to picture: the clock fades out, and a picture that isn't in front eases back.
+function lockToPicture(pushed) {
+    return [track("clock", 1, 0, "short", "standard")].concat(pushed ? [] : [track("push", 1, 0, "long", "emphasized_decel")]);
+}
+
+function lockToPictureReduced() {
+    return [track("clock", 1, 0, "short", "standard"), track("push", 0, 0, "instant", "standard", "short")];
+}
+
 // Each move by its name, as it plays and with reduce motion, and the phase it leaves the lock in.
 const MOVES = {
+    toDesktop: {
+        tracks: () => toDesktop(true),
+        reduced: toDesktopReduced,
+        ends: "desktop"
+    },
+    toDesktopSide: {
+        tracks: () => toDesktop(false),
+        reduced: toDesktopReduced,
+        ends: "desktop"
+    },
+    toPicture: {
+        tracks: () => toPicture(true),
+        reduced: toPictureReduced,
+        ends: "picture"
+    },
+    toPictureSide: {
+        tracks: () => toPicture(false),
+        reduced: toPictureReduced,
+        ends: "picture"
+    },
+    pictureToLock: {
+        tracks: () => pictureToLock(true),
+        reduced: pictureToLockReduced,
+        ends: "rest"
+    },
+    pictureToLockSide: {
+        tracks: () => pictureToLock(false),
+        reduced: pictureToLockReduced,
+        ends: "rest"
+    },
+    lockToPicture: {
+        tracks: () => lockToPicture(true),
+        reduced: lockToPictureReduced,
+        ends: "picture"
+    },
+    lockToPictureSide: {
+        tracks: () => lockToPicture(false),
+        reduced: lockToPictureReduced,
+        ends: "picture"
+    },
+    // The pictures either side between desktop and lock: the bar slides out and the clock fades in,
+    // or the clock fades out and the bar slides in.
+    sideToLock: {
+        tracks: () => toPicture(false).concat(pictureToLock(false).map(each => Object.assign({}, each, {
+                cue: ["medium"].concat(each.cue)
+            }))),
+        reduced: () => toPictureReduced().concat(pictureToLockReduced()),
+        ends: "rest"
+    },
+    sideToDesktop: {
+        tracks: () => lockToPicture(false).concat(toDesktop(false).map(each => Object.assign({}, each, {
+                cue: ["short"].concat(each.cue)
+            }))),
+        reduced: () => lockToPictureReduced().concat(toDesktopReduced()),
+        ends: "desktop"
+    },
     locking: {
         tracks: locking,
         reduced: lockingReduced,

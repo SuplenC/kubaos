@@ -48,6 +48,16 @@ Item {
     // lock's clock flies into the pill's time and out of it, and the rest comes and goes round it.
     property real timeShown: 1
     property real aroundShown: 1
+    // The colour roles it draws in, by their names, over the tokens' own: a picture of a desktop in
+    // its own wallpaper's scheme (the wallpaper picker's). Empty, the tokens'. The fixed palette's
+    // roles are the same in every scheme.
+    property var scheme: ({})
+    readonly property color cold: root.scheme.cold ?? K.Tokens.color.cold
+    readonly property color onCold: root.scheme.on_cold ?? K.Tokens.color.on_cold
+    readonly property color primary: root.scheme.primary ?? K.Tokens.color.primary
+    readonly property color onPrimary: root.scheme.on_primary ?? K.Tokens.color.on_primary
+    readonly property color onSurface: root.scheme.on_surface ?? K.Tokens.color.on_surface
+    readonly property color onSurfaceVariant: root.scheme.on_surface_variant ?? K.Tokens.color.on_surface_variant
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     readonly property bool hasWeather: root.weather && root.weatherSymbol !== "" && root.temperature !== ""
@@ -60,7 +70,7 @@ Item {
     readonly property real timeTop: when.y + parts.y + capsule.y + timeWords.y
     // How far the capsule has filled, 0 to 1: its fill, its room and the time's ink.
     property real filled: root.open !== "" || root.recording ? 1 : 0
-    readonly property color plain: root.recording ? K.Tokens.color.on_error_container : K.Tokens.color.on_surface_variant
+    readonly property color plain: root.recording ? K.Tokens.color.on_error_container : root.onSurfaceVariant
     // The widest time it can show. Plain figures aren't kerned, so a time is as wide as its parts.
     readonly property real slot: {
         const widest = words => Math.max(0, ...words.map(each => K.Advances.of(K.Tokens.type.body, false, each)));
@@ -187,14 +197,14 @@ Item {
                         implicitWidth: K.Tokens.size.bar_capsule
                         implicitHeight: K.Tokens.size.bar_capsule
                         radius: K.Tokens.radius.full
-                        color: root.recording ? K.Tokens.color.on_error_container : K.Tokens.color.cold
+                        color: root.recording ? K.Tokens.color.on_error_container : root.cold
 
                         K.Text {
                             x: K.Look.centre(disc.width - width, root.dpr)
                             y: K.Look.centre(disc.height - height, root.dpr)
                             text: root.kanji
                             style: K.Tokens.type.accent
-                            color: root.recording ? K.Tokens.color.error_container : K.Tokens.color.on_cold
+                            color: root.recording ? K.Tokens.color.error_container : root.onCold
                         }
                     }
                 }
@@ -226,7 +236,7 @@ Item {
                         width: root.slot + 2 * K.Tokens.space.s8
                         height: parent.height
                         radius: K.Tokens.radius.full
-                        color: root.recording ? K.Tokens.color.error : K.Look.alpha(K.Tokens.color.primary, root.filled)
+                        color: root.recording ? K.Tokens.color.error : K.Look.alpha(root.primary, root.filled)
                     }
 
                     K.Text {
@@ -238,7 +248,7 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                         opacity: root.timeShown
                         text: root.time
-                        color: root.recording ? K.Tokens.color.on_error : K.Look.mix(K.Tokens.color.on_surface, K.Tokens.color.on_primary, root.filled)
+                        color: root.recording ? K.Tokens.color.on_error : K.Look.mix(root.onSurface, root.onPrimary, root.filled)
                     }
                 }
             }

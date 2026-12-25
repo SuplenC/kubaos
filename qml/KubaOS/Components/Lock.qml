@@ -32,8 +32,17 @@ Item {
     property real pushedIn: K.Tokens.scale.push
     // The digits' tint as the picture's depth files give it, read off the picture when empty.
     property string givenTint: ""
-    // "rest", "awake" or "desktop": where it stands while no move plays. A move ends in its own.
+    // "rest", "awake", "desktop" or "picture" (the picture alone, no clock and no bar, as the
+    // wallpaper picker's wall hangs it): where it stands while no move plays. A move ends in its own.
     property string phase: "rest"
+    // How far the picture alone stands pushed in, 0 to 1: the wall pushes in the one in front of you
+    // and eases the others back.
+    property real picturePush: 1
+    // How far the city stands ahead of its sky, as the wall glides past it (`DepthPicture`'s).
+    property real cityLead: 0
+    // The colour roles it draws in, by their names, over the tokens' own: the wallpaper picker draws
+    // each picture in its own scheme. Empty, the tokens'.
+    property var scheme: ({})
     // What the field shows: "rest", "loading" (a password or a finger being checked), "error" (a
     // wrong password) or "unknown" (a finger the reader doesn't know), with `error` saying what went
     // wrong.
@@ -69,6 +78,12 @@ Item {
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     readonly property bool portrait: root.height > root.width
+    // The roles it draws in: `scheme`'s where it names one, the tokens' otherwise.
+    readonly property color surfaceLowest: root.scheme.surface_container_lowest ?? K.Tokens.color.surface_container_lowest
+    readonly property color surfaceTone: root.scheme.surface ?? K.Tokens.color.surface
+    readonly property color onSurface: root.scheme.on_surface ?? K.Tokens.color.on_surface
+    readonly property color onSurfaceVariant: root.scheme.on_surface_variant ?? K.Tokens.color.on_surface_variant
+    readonly property color primaryTone: root.scheme.primary ?? K.Tokens.color.primary
     readonly property bool busy: root.moment === "loading"
     readonly property bool missed: root.moment === "error" || root.moment === "unknown"
     readonly property alias field: field
@@ -185,19 +200,20 @@ Item {
     function standing(phase: string): var {
         const awake = phase === "awake";
         const desktop = phase === "desktop";
+        const picture = phase === "picture";
         return {
             wake: awake ? 1 : 0,
             dim: awake ? 1 : 0,
             lift: awake ? 1 : 0,
             dock: desktop ? 1 : 0,
-            push: desktop ? 0 : 1,
+            push: desktop ? 0 : picture ? root.picturePush : 1,
             barred: desktop ? 1 : 0,
             reveal: awake ? 1 : 0,
             entry: 1,
             windows: desktop ? 1 : 0,
             // design-allow(size): the desktop's still drawn at its own size, a scale, not a length.
             size: desktop ? 1 : K.Tokens.scale.behind,
-            clock: desktop ? 0 : 1,
+            clock: desktop || picture ? 0 : 1,
             kicker: desktop ? 0 : 1,
             bar: 1,
             barTime: desktop ? 1 : 0,
@@ -325,12 +341,12 @@ Item {
 
     // The digits' colour: the picture's tint at rest (`on_surface` until it has arrived), toward
     // `on_surface` along the flight; the kicker's, the tint toward its own roles.
-    readonly property color tinted: root.givenTint !== "" ? root.givenTint : root.tint !== "" ? root.tint : K.Tokens.color.on_surface
-    readonly property color digitsColour: K.Look.mix(root.tinted, K.Tokens.color.on_surface, root.flown)
-    readonly property color placeColour: K.Look.mix(root.tinted, K.Tokens.color.primary, root.flown)
+    readonly property color tinted: root.givenTint !== "" ? root.givenTint : root.tint !== "" ? root.tint : root.onSurface
+    readonly property color digitsColour: K.Look.mix(root.tinted, root.onSurface, root.flown)
+    readonly property color placeColour: K.Look.mix(root.tinted, root.primaryTone, root.flown)
     // The date's colour, whole, and how far it shows: drawn whole and faded as one, as its halo's
     // layers would fade its colour's own see-through twice.
-    readonly property color dateColour: K.Look.mix(root.tinted, K.Tokens.color.on_surface_variant, root.flown)
+    readonly property color dateColour: K.Look.mix(root.tinted, root.onSurfaceVariant, root.flown)
     readonly property real dateFade: K.Tokens.opacity.clock_date + (1 - K.Tokens.opacity.clock_date) * root.flown
 
     readonly property var probe: ({
@@ -486,7 +502,7 @@ Item {
     // the picture can't be read.
     Rectangle {
         anchors.fill: parent
-        color: K.Tokens.color.surface_container_lowest
+        color: root.surfaceLowest
     }
 
     K.DepthPicture {
@@ -500,6 +516,7 @@ Item {
         depth: root.depth
         push: root.n.push
         pushedIn: root.pushedIn
+        cityLead: root.cityLead
         blur: K.Tokens.size.lock_blur * root.n.wake
         dim: root.n.dim
 
@@ -602,6 +619,7 @@ Item {
             visible: band.shown
             flush: true
             behind: band.shown ? wallpaper : null
+            scheme: root.scheme
         }
 
         K.ClockPill {
@@ -610,6 +628,7 @@ Item {
             x: Math.floor((root.width / 2 - pill.capsuleMiddle) * root.dpr) / root.dpr
             y: root.rowTop
             interactive: false
+            scheme: root.scheme
             kanji: root.kanji
             date: root.barDate
             day: root.barDay
@@ -663,6 +682,8 @@ Item {
             visible: opacity > 0
 
             Haloed {
+                tone: root.surfaceTone
+
                 Words {
                     foot: root.kickerFoot
                     size: root.kickerNow
@@ -674,6 +695,7 @@ Item {
 
             Haloed {
                 fade: root.dateFade
+                tone: root.surfaceTone
 
                 Words {
                     x: root.placeWidth
@@ -931,6 +953,8 @@ Item {
         id: haloed
 
         property real fade: 1
+        // The halo's colour: `surface` in the scheme the lock draws in.
+        property color tone: K.Tokens.color.surface
         default property alias words: edged.data
 
         anchors.fill: parent
@@ -939,6 +963,7 @@ Item {
         // At multiplier 1, MultiEffect spreads a shadow as far as CSS's text shadow of the same
         // radius, a deviation of half of it.
         layer.effect: Halo {
+            shadowColor: haloed.tone
             reach: K.Tokens.space.s12
             blurMax: K.Tokens.size.halo
             blurMultiplier: 1
@@ -951,6 +976,7 @@ Item {
             anchors.fill: parent
             layer.enabled: true
             layer.effect: Halo {
+                shadowColor: haloed.tone
                 reach: K.Tokens.space.s4
                 blurMax: K.Tokens.size.halo_edge
                 shadowOpacity: Math.min(1, K.Tokens.opacity.halo_edge / haloed.fade)
