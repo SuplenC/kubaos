@@ -10,6 +10,7 @@ import qs.modules.controlcenter
 import qs.modules.counters
 import qs.modules.notifications
 import qs.modules.osd
+import qs.modules.overview
 import qs.modules.powermenu
 import qs.modules.sysmon
 import qs.modules.timekeeping
@@ -51,13 +52,15 @@ Scope {
         // The open panel on this screen ("" if none). All of them are modal.
         readonly property string panel: focused ? Panels.current : ""
         readonly property bool modal: panel !== ""
-        // What the bar slides away for: the desktop is what these show. The Overview adds its name
-        // here.
+        // What the bar slides away for: the desktop is what these show, and the Overview, on every
+        // screen at once.
         readonly property list<string> barless: ["wallpaper"]
+        // The Overview drawn on this screen, opening, open or closing.
+        readonly property bool overview: Overview.drawn
         // Over a full-screen window the bar shows while the pointer is on it, having touched the
         // screen's top edge.
         property bool peeking: false
-        readonly property bool barShown: !root.barless.includes(root.panel) && (!root.fullscreen || root.modal || root.peeking)
+        readonly property bool barShown: !root.barless.includes(root.panel) && !Overview.open && (!root.fullscreen || root.modal || root.peeking)
         // 1 = the bar shown, 0 = slid up off the screen's top.
         property real reveal: root.barShown ? 1 : 0
         // Whether this window lies over a full-screen one: from when a panel or the bar is asked
@@ -81,13 +84,14 @@ Scope {
             right: true
         }
         WlrLayershell.namespace: "qs-frame"
-        WlrLayershell.layer: root.fullscreen && (root.raised || root.modal) ? WlrLayer.Overlay : WlrLayer.Top
+        WlrLayershell.layer: root.fullscreen && (root.raised || root.modal || root.overview) ? WlrLayer.Overlay : WlrLayer.Top
         // The panel holds the keyboard only while the pointer is on its
         // screen: an exclusive layer keeps Hyprland from focusing anything
         // else, so holding it everywhere left the other screens dead. One
         // that opened by itself (a timer that rang) leaves it with the
         // window in use until it is pressed.
-        WlrLayershell.keyboardFocus: modal && !Panels.quiet && Hypr.focusedScreen === screen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        // The Overview holds it the same way, on the screen it is used from.
+        WlrLayershell.keyboardFocus: (modal && !Panels.quiet || Overview.open) && Hypr.focusedScreen === screen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
         onModalChanged: {
             if (root.modal)
@@ -108,10 +112,10 @@ Scope {
         }
 
         // Clicks reach the bar's pieces of glass and the notification popups; with a panel open,
-        // the whole screen (a click outside closes it).
+        // the whole screen (a click outside closes it), and with the Overview drawn.
         mask: Region {
-            width: root.modal ? root.width : 0
-            height: root.modal ? root.height : 0
+            width: root.modal || root.overview ? root.width : 0
+            height: root.modal || root.overview ? root.height : 0
 
             Region {
                 intersection: Intersection.Combine
@@ -161,6 +165,17 @@ Scope {
                 duration: K.Motion.reduced ? K.Tokens.duration.short : revealing.targetValue > 0 && !root.peeking ? K.Tokens.duration.long : K.Tokens.duration.medium
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: revealing.targetValue > 0 ? K.Tokens.easing.emphasized_decel : K.Tokens.easing.emphasized_accel
+            }
+        }
+
+        // The Overview's part on this screen, under the bar, which slides away over it as it opens
+        // and back as it closes.
+        Loader {
+            anchors.fill: parent
+            active: root.overview
+
+            sourceComponent: OverviewSurface {
+                screenName: root.screen?.name ?? ""
             }
         }
 
