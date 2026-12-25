@@ -2213,6 +2213,22 @@ test("SUPER + SHIFT + CTRL + Right moves the window to a new workspace", functio
   same(found[key("SUPER + SHIFT + CTRL + Right")].description, "Move window to a new workspace", "description")
 end)
 
+test("SUPER + SHIFT + Page_Down and Page_Up move the window to the next and the previous workspace", function()
+  local found = binds()
+  same(found[key("SUPER + SHIFT + Page_Down")].description, "Move window to the next workspace", "next")
+  same(found[key("SUPER + SHIFT + Page_Up")].description, "Move window to the previous workspace", "previous")
+end)
+
+test("SUPER + W and three fingers up open the Overview, three fingers down close it", function()
+  local found, _, _, gestures = binds()
+  local ran = {}
+  hl.dispatch = function(action) ran[#ran + 1] = action.args end
+  same(found[key("SUPER + W")], { description = "Overview", action = { dsp = "exec_cmd", args = "qs ipc call overview toggle" } }, "the bind")
+  gestures.up.action()
+  gestures.down.action()
+  same({ gestures.up.fingers, gestures.down.fingers, ran }, { 3, 3, { "qs ipc call overview open", "qs ipc call overview close" } }, "the swipes")
+end)
+
 test("SUPER + SHIFT + Space switches to the next keyboard layout", function()
   local found = binds()
   local switch = found[key("SUPER + SHIFT + Space")]

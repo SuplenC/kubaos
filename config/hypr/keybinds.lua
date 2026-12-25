@@ -161,6 +161,8 @@ for slot = 1, dot.workspaces.slots do
     dot.workspaces.move_window(slot, false))
 end
 bind("SUPER + SHIFT + CTRL + Right", "Move window to a new workspace", dot.workspaces.move_window_to_new())
+bind("SUPER + SHIFT + Page_Down", "Move window to the next workspace", dot.workspaces.move_window_step(1))
+bind("SUPER + SHIFT + Page_Up", "Move window to the previous workspace", dot.workspaces.move_window_step(-1))
 
 bind("SUPER + Tab", "Next workspace", dot.workspaces.next())
 bind("SUPER + SHIFT + Tab", "Previous workspace", dot.workspaces.previous())
@@ -181,6 +183,10 @@ bind("SUPER + mouse_up", "Previous workspace", dot.workspaces.previous())
 -- https://wiki.hypr.land/configuring/core/binds/gestures/
 -- https://wiki.hypr.land/configuring/core/config-options/#gestures
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+-- Three fingers up open the Overview and down close it. Hyprland hands a gesture's progress to no
+-- client, so it opens whole once the swipe is made rather than following the fingers.
+hl.gesture({ fingers = 3, direction = "up", action = function() hl.dispatch(hl.dsp.exec_cmd("qs ipc call overview open")) end })
+hl.gesture({ fingers = 3, direction = "down", action = function() hl.dispatch(hl.dsp.exec_cmd("qs ipc call overview close")) end })
 hl.config({ gestures = { workspace_swipe_create_new = false } })
 
 -- Scratchpad. code:49 is the key left of 1, whatever the layout types there.
@@ -198,6 +204,7 @@ local function qs(target, fn)
 end
 
 -- SUPER + Space (the Command menu) is in fallback.lua.
+bind("SUPER + W", "Overview", qs("overview", "toggle"))
 bind("SUPER + Escape", "Power menu", qs("powermenu", "toggle"))
 bind("XF86PowerOff", "Power menu", qs("powermenu", "toggle"), locked)
 bind("SUPER + CTRL + Escape", "Lock", "loginctl lock-session")
