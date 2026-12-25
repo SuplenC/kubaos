@@ -313,3 +313,63 @@ fn a_reading_from_the_future_is_read_again_at_once() {
 
     assert!(server.job(now()).is_some());
 }
+
+/// Koszalin, as the settings pick it: MeteoAlarm's fixtures warn of fog there.
+const KOSZALIN: &str = "[home_city]\nname = \"Koszalin\"\ncountry = \"Poland\"\nlatitude = 54.1944\n\
+                        longitude = 16.1722\nzone = \"Europe/Warsaw\"\n";
+
+#[test]
+fn the_warnings_are_read_only_while_a_card_shows_the_citys_weather() {
+    let setup = Setup::new(KOSZALIN);
+    setup
+        .fetch
+        .answer(crate::warnings::sources::HUB, testing::HUB)
+        .answer("https://gitlab.com/", testing::AREAS)
+        .answer("https://feeds.meteoalarm.org/feeds/", testing::FEED_POLAND)
+        .answer("https://feeds.meteoalarm.org/api/", testing::CAP_POLAND);
+    let mut server = setup.server();
+    let job = server.job(now()).expect("a fetch is due");
+    server.finished(job.run(&setup.fetch), now());
+    let night = at("2026-12-26T02:00:00Z");
+
+    let unwatched = server.warnings_job(night);
+    server.handle(r#"{"op":"watch","whose":"home"}"#, night);
+    let job = server.warnings_job(night).expect("a read of the warnings is due");
+    let told = state(&server.warned(job.run(&setup.fetch), night).expect("the state changed"));
+    server.handle(r#"{"op":"watch","whose":""}"#, night);
+    let after = server.warnings_job(night + watch::EVERY);
+
+    assert!(unwatched.is_none());
+    assert_eq!(told["home"]["warnings"], "read");
+    assert_eq!(told["home"]["warningsFrom"], "meteoalarm");
+    assert_eq!(told["home"]["warning"]["event"], "Yellow Fog warning");
+    assert_eq!(told["home"]["warning"]["service"], "IMGW");
+    assert_eq!(told["home"]["warning"]["level"], 2);
+    assert_eq!(told["home"]["warning"]["sent"], at("2026-12-25T11:10:00Z"));
+    assert!(after.is_none());
+}
+
+#[test]
+fn the_warnings_off_read_nothing_and_say_nothing() {
+    let setup = Setup::new(&format!("warnings = false\n{KOSZALIN}"));
+    let mut server = setup.server();
+    let job = server.job(now()).expect("a fetch is due");
+    let told = state(&server.finished(job.run(&setup.fetch), now()).expect("the state"));
+
+    server.handle(r#"{"op":"watch","whose":"home"}"#, now());
+
+    assert!(server.warnings_job(now()).is_none());
+    assert_eq!(told["home"]["warnings"], "off");
+    assert_eq!(told["home"]["warningsFrom"], "");
+}
+
+#[test]
+fn a_locked_session_reads_no_warnings() {
+    let setup = Setup::new(KOSZALIN);
+    let mut server = setup.server();
+    server.handle(r#"{"op":"watch","whose":"home"}"#, now());
+
+    server.handle(r#"{"op":"pace","pace":"paused"}"#, now());
+
+    assert!(server.warnings_job(now()).is_none());
+}

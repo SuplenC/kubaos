@@ -2,6 +2,7 @@ use std::fs;
 use std::sync::Mutex;
 
 use kubaos_weather::fetch::FetchError;
+use kubaos_weather::fetch::Limits;
 use tempfile::TempDir;
 
 use super::*;
@@ -21,7 +22,7 @@ struct FakeSearch {
 }
 
 impl Fetch for FakeSearch {
-    fn get(&self, url: &str) -> Result<Vec<u8>, FetchError> {
+    fn get_within(&self, url: &str, _limits: Limits) -> Result<Vec<u8>, FetchError> {
         self.asked.lock().expect("asked").push(url.to_owned());
         Ok(self.answer.as_bytes().to_vec())
     }

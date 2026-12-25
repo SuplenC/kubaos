@@ -1,18 +1,21 @@
-//! Asking Open-Meteo, through `curl` run as a process: the forecast, the air quality and the city
-//! search are plain HTTPS GETs, and curl is already in the closure, so no HTTP library is linked.
+//! Asking the services, through `curl` run as a process: Open-Meteo's forecast, air quality and
+//! city search, and the official warnings' feeds and files, are plain HTTPS GETs, and curl is
+//! already in the closure, so no HTTP library is linked.
 //!
-//! Each request has a time limit and a size limit, follows no redirect, speaks HTTPS alone, and
-//! names nothing of the machine or the person: its User-Agent is [`USER_AGENT`], and the only
-//! things in its URL are coordinates or the words typed into the city search.
+//! Each request has a time limit and a size limit ([`Limits`]), follows no redirect, speaks HTTPS
+//! alone, and names nothing of the machine or the person: its User-Agent is [`USER_AGENT`], and the
+//! only things in its URL are coordinates, a country's name or the words typed into the city
+//! search.
 //!
 //! # Owns
 //!
 //! - [`Fetch`], what asks a URL for its body, and [`Curl`], the one that runs curl.
-//! - The URLs of the three services ([`forecast_url`], [`air_url`], [`search_url`]).
+//! - The URLs of Open-Meteo's three services ([`forecast_url`], [`air_url`], [`search_url`]).
 //!
 //! # Not here
 //!
-//! - Reading the answers: [`crate::forecast`], [`crate::search`].
+//! - Reading the answers: [`crate::forecast`], [`crate::search`], [`crate::warnings`]. The
+//!   warnings' URLs: [`crate::warnings::sources`].
 
 use std::fmt;
 use std::fmt::Write as _;
@@ -35,13 +38,39 @@ pub const AIR: &str = "https://air-quality-api.open-meteo.com/v1/air-quality";
 /// The city search's service.
 pub const SEARCH: &str = "https://geocoding-api.open-meteo.com/v1/search";
 
-/// The most a request may take, in seconds: the forecast for nine places answers in well under one.
-const MAX_TIME: &str = "20";
 /// The most reaching the service may take, in seconds.
 const CONNECT_TIMEOUT: &str = "8";
 /// The biggest answer read, in bytes: a week's forecast for one place is about 15 kB, so nine fit
 /// many times over.
 pub const MAX_BYTES: usize = 2 << 20;
+
+/// How long a request may take and how big its answer may be.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Limits {
+    /// The biggest answer read, in bytes.
+    pub bytes: usize,
+    /// The most the request may take, in seconds.
+    pub seconds: u32,
+}
+
+impl Limits {
+    /// An answer about one place: the forecast for nine places answers in well under a second.
+    pub const ANSWER: Limits = Limits {
+        bytes: MAX_BYTES,
+        seconds: 20,
+    };
+    /// A country's warnings: Germany's feed in a quiet week is over 1 MB, and a stormy one holds
+    /// several times as many.
+    pub const FEED: Limits = Limits {
+        bytes: 16 << 20,
+        seconds: 30,
+    };
+    /// The warnings' areas, read a few times a year: MeteoAlarm's file is about 31 MB.
+    pub const FILE: Limits = Limits {
+        bytes: 96 << 20,
+        seconds: 300,
+    };
+}
 
 /// The program the curated build runs: curl from the Nix closure, its store path given at build
 /// time; a build without it finds `curl` on `PATH`.
@@ -49,12 +78,21 @@ const CURL: Option<&str> = option_env!("KUBAOS_WEATHER_CURL");
 
 /// What asks a URL for its body.
 pub trait Fetch: Send + Sync {
-    /// The body `url` answers with, the service's own refusal included.
+    /// The body `url` answers with, within `limits`, the service's own refusal included.
     ///
     /// # Errors
     ///
     /// [`FetchError`] when nothing came back that could be read.
-    fn get(&self, url: &str) -> Result<Vec<u8>, FetchError>;
+    fn get_within(&self, url: &str, limits: Limits) -> Result<Vec<u8>, FetchError>;
+
+    /// The body `url` answers with, within [`Limits::ANSWER`].
+    ///
+    /// # Errors
+    ///
+    /// As [`Fetch::get_within`].
+    fn get(&self, url: &str) -> Result<Vec<u8>, FetchError> {
+        self.get_within(url, Limits::ANSWER)
+    }
 }
 
 /// Why a request brought nothing back.
@@ -68,8 +106,8 @@ pub enum FetchError {
     /// The service answered with an HTTP error and no refusal of its own.
     #[error("HTTP {0}")]
     Status(u16),
-    #[error("the answer is over {MAX_BYTES} bytes")]
-    TooBig,
+    #[error("the answer is over {0} bytes")]
+    TooBig(usize),
 }
 
 /// curl, run as a process for each request.
@@ -106,12 +144,17 @@ impl Curl {
 }
 
 impl Fetch for Curl {
-    fn get(&self, url: &str) -> Result<Vec<u8>, FetchError> {
+    fn get_within(&self, url: &str, limits: Limits) -> Result<Vec<u8>, FetchError> {
         let mut command = (self.command)();
         command
             .args(["--silent", "--show-error", "--proto", "=https"])
-            .args(["--max-time", MAX_TIME, "--connect-timeout", CONNECT_TIMEOUT])
-            .args(["--max-filesize", &MAX_BYTES.to_string()])
+            .args([
+                "--max-time",
+                &limits.seconds.to_string(),
+                "--connect-timeout",
+                CONNECT_TIMEOUT,
+            ])
+            .args(["--max-filesize", &limits.bytes.to_string()])
             .args(["--user-agent", USER_AGENT])
             // The status goes last on stderr, so the body on stdout stays the service's own.
             .args(["--write-out", "%{stderr}%{http_code}"])
@@ -127,8 +170,8 @@ impl Fetch for Curl {
                 said: said.trim().to_owned(),
             });
         }
-        if output.stdout.len() > MAX_BYTES {
-            return Err(FetchError::TooBig);
+        if output.stdout.len() > limits.bytes {
+            return Err(FetchError::TooBig(limits.bytes));
         }
         let status: u16 = status.trim().parse().unwrap_or(0);
         // The service refuses a bad request with HTTP 400 and `{"error": true, "reason": …}`,

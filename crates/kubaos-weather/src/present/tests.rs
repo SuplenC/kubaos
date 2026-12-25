@@ -62,7 +62,7 @@ fn today_shows_twelve_hours_from_the_one_now_and_another_day_from_eight() {
     let now = at("2026-12-15T09:47:00Z");
     let forecast = read("Europe/Berlin", "2026-12-15", now);
 
-    let city = city(&place("Europe/Berlin", Role::Home), &forecast, now);
+    let city = city(&place("Europe/Berlin", Role::Home), &forecast, now, &Told::Off);
 
     let today = &city["days"][0]["hours"];
     assert_eq!(today.as_array().expect("hours").len(), 12);
@@ -76,7 +76,8 @@ fn today_shows_twelve_hours_from_the_one_now_and_another_day_from_eight() {
     assert_eq!(city["readings"]["rain"], 1.0);
     assert_eq!(city["readings"]["visibility"], 24.0);
     assert_eq!(city["warning"], Value::Null);
-    assert_eq!(city["warnings"], false);
+    assert_eq!(city["warnings"], "off");
+    assert_eq!(city["warningsFrom"], "");
 }
 
 #[test]
@@ -86,7 +87,12 @@ fn midnight_at_home_is_already_tomorrow_morning_there() {
     // 23:30 in Warsaw is 07:30 the next day in Tokyo.
     let now = at("2026-12-15T22:30:00Z");
 
-    let city = city(&place("Asia/Tokyo", Role::Clock("Asia/Tokyo".into())), &tokyo, now);
+    let city = city(
+        &place("Asia/Tokyo", Role::Clock("Asia/Tokyo".into())),
+        &tokyo,
+        now,
+        &Told::Off,
+    );
 
     assert_eq!(dates(&city)[0], "2026-12-16");
     assert_eq!(dates(&city).len(), 6);
@@ -103,11 +109,13 @@ fn either_side_of_the_date_line_has_its_own_today() {
         &place("Pacific/Kiritimati", Role::Clock("Pacific/Kiritimati".into())),
         &kiritimati,
         now,
+        &Told::Off,
     );
     let west = city(
         &place("Pacific/Pago_Pago", Role::Clock("Pacific/Pago_Pago".into())),
         &pago_pago,
         now,
+        &Told::Off,
     );
 
     assert_eq!(dates(&east)[0], "2026-12-16");
@@ -121,7 +129,7 @@ fn a_clock_half_an_hour_off_starts_its_hours_on_its_own_half_hour() {
     let now = at("2026-12-15T09:47:00Z");
     let kolkata = read("Asia/Kolkata", "2026-12-15", now);
 
-    let city = city(&place("Asia/Kolkata", Role::Home), &kolkata, now);
+    let city = city(&place("Asia/Kolkata", Role::Home), &kolkata, now, &Told::Off);
 
     assert_eq!(city["days"][0]["hours"][0]["at"], at("2026-12-15T09:30:00Z"));
 }
@@ -132,7 +140,7 @@ fn an_old_reading_now_gives_way_to_the_forecasts_hour() {
     let forecast = read("Europe/Berlin", "2026-12-15", read_at);
     let later = read_at + 3 * 3_600_000;
 
-    let city = city(&place("Europe/Berlin", Role::Home), &forecast, later);
+    let city = city(&place("Europe/Berlin", Role::Home), &forecast, later, &Told::Off);
 
     // The hour starting 12:00 UTC is the run's 13th, from Berlin's midnight at 23:00 UTC.
     assert_eq!(city["temperature"], 13.0);
@@ -145,7 +153,7 @@ fn a_day_past_the_air_qualitys_five_has_no_air() {
     let mut berlin = forecast::forecasts(testing::BERLIN, 1).expect("reads");
     forecast::air(testing::AIR_BERLIN, &mut berlin).expect("reads");
 
-    let city = city(&place("Europe/Berlin", Role::Home), &berlin[0], now);
+    let city = city(&place("Europe/Berlin", Role::Home), &berlin[0], now, &Told::Off);
 
     let air: Vec<&Value> = city["days"]
         .as_array()
@@ -190,6 +198,7 @@ fn the_state_holds_home_and_the_cities_with_a_reading_and_its_age() {
         wanted: &wanted,
         reading: Some(&reading),
         failed: false,
+        warnings: &Watcher::default(),
     };
 
     let fresh = state(&inputs, read_at + 60_000);
@@ -202,6 +211,13 @@ fn the_state_holds_home_and_the_cities_with_a_reading_and_its_age() {
     assert_eq!(fresh["source"]["weather"], "Open-Meteo");
     assert_eq!(fresh["source"]["air"], "CAMS");
     assert_eq!(fresh["source"]["site"], "https://open-meteo.com");
+    assert_eq!(fresh["source"]["warnings"]["name"], "MeteoAlarm");
+    assert_eq!(fresh["source"]["warnings"]["site"], "https://meteoalarm.org");
+    assert!(
+        fresh["source"]["warnings"]["disclaimer"]
+            .as_str()
+            .is_some_and(|said| said.starts_with("Time delays between this website"))
+    );
     assert_eq!(fresh["units"], json!({ "temperature": "c", "wind": "km/h" }));
     assert_eq!(aged["reading"], "aged");
 }
@@ -220,6 +236,7 @@ fn a_home_never_read_is_null_until_a_fetch_fails_and_then_lost_by_name() {
         wanted: &wanted,
         reading: None,
         failed: false,
+        warnings: &Watcher::default(),
     };
     let now = at("2026-12-15T09:47:00Z");
 

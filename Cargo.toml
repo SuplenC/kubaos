@@ -84,6 +84,9 @@ kubaos-tokens = { path = "crates/kubaos-tokens" }
 jiff = { version = "0.2.38", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# MeteoAlarm's warnings are XML (Atom feeds, CAP documents); roxmltree reads it into a
+# read-only tree with no dependency of its own.
+roxmltree = "0.20"
 toml = "0.9"
 thiserror = "2"
 tempfile = "3"

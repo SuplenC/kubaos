@@ -29,6 +29,10 @@ use crate::places::Place;
 use crate::places::Role;
 use crate::places::Wanted;
 use crate::units::Units;
+use crate::warnings;
+use crate::warnings::Told;
+use crate::warnings::sources;
+use crate::warnings::watch::Watcher;
 use crate::wmo;
 use crate::wmo::Hail;
 
@@ -105,6 +109,8 @@ pub struct Inputs<'a> {
     pub reading: Option<&'a Reading>,
     /// Whether the last fetch failed, so a place with no reading has none to wait for.
     pub failed: bool,
+    /// The official warnings read so far.
+    pub warnings: &'a Watcher,
 }
 
 /// The weather's state as of `now`, ms since the epoch.
@@ -122,7 +128,7 @@ pub fn state(inputs: &Inputs<'_>, now: i64) -> Value {
         (_, None) => Age::Current,
     };
     let home = match home_forecast {
-        Some((place, forecast)) => city(place, forecast, now),
+        Some((place, forecast)) => city(place, forecast, now, &inputs.warnings.told(place, now)),
         None if inputs.failed && !inputs.wanted.home_name.is_empty() => json!({
             "name": inputs.wanted.home_name,
             "zone": inputs
@@ -139,7 +145,7 @@ pub fn state(inputs: &Inputs<'_>, now: i64) -> Value {
         .places
         .iter()
         .filter(|place| matches!(place.role, Role::Clock(_)))
-        .filter_map(|place| read(place).map(|forecast| city(place, forecast, now)))
+        .filter_map(|place| read(place).map(|forecast| city(place, forecast, now, &inputs.warnings.told(place, now))))
         .collect();
     json!({
         "on": inputs.on,
@@ -149,12 +155,22 @@ pub fn state(inputs: &Inputs<'_>, now: i64) -> Value {
         "cities": cities,
         "reading": age.name(),
         "readAt": reading.map_or(0, |reading| reading.read_at),
-        "source": { "weather": SOURCE, "air": AIR_SOURCE, "site": SOURCE_SITE },
+        "source": {
+            "weather": SOURCE,
+            "air": AIR_SOURCE,
+            "site": SOURCE_SITE,
+            "warnings": {
+                "name": warnings::METEOALARM,
+                "site": sources::METEOALARM_SITE,
+                "disclaimer": warnings::DISCLAIMER,
+            },
+        },
     })
 }
 
-/// `place`'s city as the shell holds it, from its `forecast`, as of `now`.
-pub fn city(place: &Place, forecast: &Forecast, now: i64) -> Value {
+/// `place`'s city as the shell holds it, from its `forecast`, as of `now`, with what its weather
+/// says of its warnings, `told`.
+pub fn city(place: &Place, forecast: &Forecast, now: i64, told: &Told) -> Value {
     let zone = TimeZone::get(&place.zone)
         .or_else(|_| TimeZone::get(&forecast.zone))
         .unwrap_or_else(|_| TimeZone::fixed(Offset::from_seconds(forecast.offset).unwrap_or(Offset::UTC)));
@@ -217,8 +233,12 @@ pub fn city(place: &Place, forecast: &Forecast, now: i64) -> Value {
         "temperature": current.temperature,
         "feels": current.feels,
         "readings": current.readings(),
-        "warning": Value::Null,
-        "warnings": false,
+        "warning": told.warning().map_or(Value::Null, warnings::Warning::json),
+        "warnings": told.name(),
+        "warningsFrom": match told {
+            Told::Off | Told::NoSource => "",
+            _ => sources::of_zone(&place.zone).map_or("", sources::Source::name),
+        },
         "country": place.country,
         "days": days,
     })

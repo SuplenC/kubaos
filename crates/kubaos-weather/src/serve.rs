@@ -8,8 +8,12 @@
 //! {"op":"pace","pace":"watched"|"quiet"|"paused"}   how often to read; the shell starts it
 //! {"op":"online"}                                   the network came back
 //! {"op":"reload"}                                   the clock settings changed
+//! {"op":"watch","whose":"home"|ZONE|""}             a card shows home's or a clock's weather, or none
 //! {"op":"state"}                                    the state, again
 //! ```
+//!
+//! The official warnings of the city watched are read on a thread of their own too, while it is
+//! watched and no longer ([`crate::warnings::watch`]).
 //!
 //! Every line out is the whole state (`docs/CONTRACTS.md`, "The weather"). A line that doesn't
 //! read is answered with `{"error": …}`.
@@ -62,6 +66,9 @@ use crate::schedule::Schedule;
 use crate::search;
 use crate::search::Found;
 use crate::units::Units;
+use crate::warnings::watch;
+use crate::warnings::watch::Target;
+use crate::warnings::watch::Watcher;
 
 /// The longest the loop sleeps: a suspend stops the clock its waits run on, so a wait set before
 /// it would run long after.
@@ -181,6 +188,9 @@ pub struct Server {
     reading: Option<Reading>,
     wanted: Wanted,
     schedule: Schedule,
+    /// The official warnings, and whose weather a card shows: `home`, a clock's zone, or empty.
+    warnings: Watcher,
+    watching: String,
     /// The state last sent, so an unchanged one isn't sent again.
     sent: Option<Value>,
 }
@@ -203,6 +213,8 @@ impl Server {
             schedule: Schedule::new(reading.as_ref().map(|reading| reading.read_at)),
             reading,
             wanted: Wanted::default(),
+            warnings: Watcher::default(),
+            watching: String::new(),
             sent: None,
         };
         server.load_settings();
@@ -235,6 +247,23 @@ impl Server {
         if self.wanted.points() != before.points() || self.wanted.lookups != before.lookups {
             self.schedule.places_changed();
         }
+        self.retarget();
+    }
+
+    /// Watches the warnings of the city a card shows the weather of, while the session is open.
+    fn retarget(&mut self) {
+        let target = match self.watching.as_str() {
+            _ if self.schedule.pace() == Pace::Paused => None,
+            "" => None,
+            "home" => self.wanted.home().and_then(Target::of),
+            zone => self
+                .wanted
+                .places
+                .iter()
+                .find(|place| place.role == places::Role::Clock(zone.to_owned()))
+                .and_then(Target::of),
+        };
+        self.warnings.watch(target);
     }
 
     fn load_settings(&mut self) {
@@ -244,6 +273,7 @@ impl Server {
             .as_deref()
             .map_or_else(|| Ok(Settings::default()), Settings::load)
             .unwrap_or_default();
+        self.warnings.set_on(self.settings.weather && self.settings.warnings);
     }
 
     /// The places the settings want, with the cities found so far.
@@ -285,9 +315,18 @@ impl Server {
                     return json!({ "error": format!("no pace {name:?}") }).to_string();
                 };
                 self.schedule.set_pace(pace);
+                self.retarget();
             }
             "online" => self.schedule.online(now),
             "reload" => self.reload(),
+            "watch" => {
+                request
+                    .get("whose")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .clone_into(&mut self.watching);
+                self.retarget();
+            }
             "state" => {}
             other => return json!({ "error": format!("no op {other:?}") }).to_string(),
         }
@@ -307,6 +346,7 @@ impl Server {
                 wanted: &self.wanted,
                 reading: self.reading.as_ref(),
                 failed: self.schedule.failing(),
+                warnings: &self.warnings,
             },
             now,
         )
@@ -338,6 +378,17 @@ impl Server {
         })
     }
 
+    /// The read of the warnings due as of `now`, started; none while none is due.
+    pub fn warnings_job(&mut self, now: i64) -> Option<watch::Job> {
+        self.warnings.job(now, self.cache.clone(), &search::language())
+    }
+
+    /// Takes a finished read of the warnings at `now`; the state comes back if it changed.
+    pub fn warned(&mut self, outcome: watch::Outcome, now: i64) -> Option<String> {
+        self.warnings.finished(outcome, now);
+        self.changed(now)
+    }
+
     /// Takes a finished fetch's `outcome` at `now`: the cities it found and, when it is for the
     /// places as they are, its reading, both kept in the cache. The state comes back if it changed.
     pub fn finished(&mut self, outcome: Outcome, now: i64) -> Option<String> {
@@ -359,6 +410,7 @@ impl Server {
             self.reading = Some(reading);
         }
         self.wanted = self.wanted_now();
+        self.retarget();
         self.changed(now)
     }
 
@@ -381,7 +433,9 @@ impl Server {
         } else {
             self.schedule.due(now)
         };
-        [Some(now + LONGEST_WAIT), Some(half_hour), age, due]
+        let warnings = self.warnings.due(now);
+        let stale = self.warnings.next_change(now);
+        [Some(now + LONGEST_WAIT), Some(half_hour), age, due, warnings, stale]
             .into_iter()
             .flatten()
             .min()
@@ -401,6 +455,7 @@ pub fn now_ms() -> i64 {
 enum Event {
     Line(String),
     Done(Outcome),
+    Warned(watch::Outcome),
     End,
 }
 
@@ -442,6 +497,13 @@ pub fn run(
                 let _ = done.send(Event::Done(job.run(fetch.as_ref())));
             });
         }
+        if let Some(job) = server.warnings_job(now) {
+            let fetch = Arc::clone(fetch);
+            let done = events.clone();
+            thread::spawn(move || {
+                let _ = done.send(Event::Warned(job.run(fetch.as_ref())));
+            });
+        }
         let wait = Duration::from_millis(u64::try_from(server.wake(now) - now).unwrap_or(0).max(1));
         let line = match received.recv_timeout(wait) {
             Ok(Event::Line(line)) if line.trim().is_empty() => None,
@@ -450,6 +512,7 @@ pub fn run(
                 Some(server.handle(&line, now_ms()))
             }
             Ok(Event::Done(outcome)) => server.finished(outcome, now_ms()),
+            Ok(Event::Warned(outcome)) => server.warned(outcome, now_ms()),
             Err(RecvTimeoutError::Timeout) => {
                 server.set_system(Server::system_zone());
                 server.tick(now_ms())

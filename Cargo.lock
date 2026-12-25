@@ -2482,6 +2482,7 @@ dependencies = [
  "jiff",
  "kubaos-clock",
  "kubaos-core",
+ "roxmltree",
  "serde",
  "serde_json",
  "tempfile",

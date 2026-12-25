@@ -4,21 +4,22 @@
 //!
 //! ```text
 //! Weather.qml ─{"op":"pace",...}─▶ kubaos-weather serve ─curl─▶ Open-Meteo (forecast, air, search)
-//!      ▲                                  │      │
+//!      ▲                                  │      │   └─curl─▶ MeteoAlarm, the NWS (warnings)
 //!      └──────────── the state ◀──────────┘      └─▶ ~/.cache/kubaos/weather/
 //! menu "Home city…" ─▶ kotodama-kubaos ─▶ search::search ─curl─▶ Open-Meteo's city search
 //! ```
 //!
-//! Only coordinates, and the words typed into the city search, leave the machine; with the weather
-//! off, or no city to read, nothing does. The machine is never located: home is the city picked,
-//! or the time zone's own.
+//! Only coordinates, and the words typed into the city search, leave the machine, and, while a card
+//! shows a city's weather, the name of its country's warnings feed; with the weather off, or no
+//! city to read, nothing does. The machine is never located: home is the city picked, or the time
+//! zone's own.
 //!
 //! # Owns
 //!
 //! - Asking the services ([`fetch`]) and reading their answers ([`forecast`], [`search`]), the WMO
 //!   codes ([`wmo`]), the places to read ([`places`]), the cache ([`cache`]), when to read
-//!   ([`schedule`]), the units ([`units`]), the shell's state ([`present`]) and the shell's
-//!   protocol ([`serve`]).
+//!   ([`schedule`]), the units ([`units`]), the official warnings ([`warnings`]), the shell's state
+//!   ([`present`]) and the shell's protocol ([`serve`]).
 //!
 //! # Not here
 //!
@@ -35,6 +36,7 @@ pub mod schedule;
 pub mod search;
 pub mod serve;
 pub mod units;
+pub mod warnings;
 pub mod wmo;
 
 #[cfg(test)]

@@ -1,16 +1,17 @@
 //! The weather's cache, `~/.cache/kubaos/weather/` (`$XDG_CACHE_HOME/kubaos/weather/` when set):
-//! the last reading (`forecast.json`), so a login shows it at once, and what the city search found
-//! for each zone (`places.json`), so a zone is looked up once. Each file is replaced whole, through
-//! a temporary file and a rename; one that doesn't read, or was written in another shape, is
-//! dropped and read again from the service.
+//! the last reading (`forecast.json`), so a login shows it at once, what the city search found
+//! for each zone (`places.json`), so a zone is looked up once, and the small form of MeteoAlarm's
+//! areas (`areas.bin`) with the file it was made from and when the hub was last asked
+//! (`areas.json`). Each file is replaced whole, through a temporary file and a rename; one that
+//! doesn't read, or was written in another shape, is dropped and read again from the service.
 //!
 //! # Owns
 //!
-//! - [`Reading`], the files' places and shapes, and reading and writing them.
+//! - [`Reading`], [`AreasKept`], the files' places and shapes, and reading and writing them.
 //!
 //! # Not here
 //!
-//! - What a forecast holds: [`crate::forecast`].
+//! - What a forecast holds: [`crate::forecast`]. The areas' small form: [`crate::warnings::areas`].
 
 use std::env;
 use std::fs;
@@ -30,6 +31,10 @@ use crate::places::Lookups;
 pub const FORECAST_FILE: &str = "forecast.json";
 /// The zones' cities' file.
 pub const PLACES_FILE: &str = "places.json";
+/// MeteoAlarm's areas' small form.
+pub const AREAS_FILE: &str = "areas.bin";
+/// What the areas were made from, and when the hub was last asked.
+pub const AREAS_KEPT_FILE: &str = "areas.json";
 
 /// The files' shape; a file of another is dropped.
 const VERSION: u32 = 1;
@@ -110,6 +115,46 @@ pub fn save_reading(dir: &Path, reading: &Reading) -> io::Result<()> {
 /// When the folder or the file can't be written.
 pub fn save_lookups(dir: &Path, lookups: &Lookups) -> io::Result<()> {
     save(&dir.join(PLACES_FILE), lookups)
+}
+
+/// What MeteoAlarm's areas in the cache were made from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AreasKept {
+    /// The hub's file they were made from, by its name, which carries its date.
+    pub name: String,
+    /// When the hub was last asked for its newest file, ms since the epoch.
+    pub checked_at: i64,
+}
+
+/// MeteoAlarm's areas in `dir`, in their small form, and what they were made from; none without
+/// both.
+pub fn areas(dir: &Path) -> Option<(Vec<u8>, AreasKept)> {
+    let kept = load(&dir.join(AREAS_KEPT_FILE))?;
+    let bytes = fs::read(dir.join(AREAS_FILE)).ok()?;
+    Some((bytes, kept))
+}
+
+/// Writes the areas' small form `bytes`, made from `kept`, over the ones in `dir`.
+///
+/// # Errors
+///
+/// When the folder or a file can't be written.
+pub fn save_areas(dir: &Path, bytes: &[u8], kept: &AreasKept) -> io::Result<()> {
+    fs::create_dir_all(dir)?;
+    let path = dir.join(AREAS_FILE);
+    let tmp = path.with_extension("bin.new");
+    fs::write(&tmp, bytes)?;
+    fs::rename(&tmp, &path)?;
+    save_areas_kept(dir, kept)
+}
+
+/// Writes what the areas in `dir` were made from, and when the hub was last asked.
+///
+/// # Errors
+///
+/// When the folder or the file can't be written.
+pub fn save_areas_kept(dir: &Path, kept: &AreasKept) -> io::Result<()> {
+    save(&dir.join(AREAS_KEPT_FILE), kept)
 }
 
 /// The file at `path`, none when missing; a file that doesn't read is removed.

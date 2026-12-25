@@ -11,6 +11,7 @@ use serde_json::json;
 
 use crate::fetch::Fetch;
 use crate::fetch::FetchError;
+use crate::fetch::Limits;
 
 /// Berlin's forecast as the service answered it, 15 December 2026, 10:45 there.
 pub const BERLIN: &[u8] = include_bytes!("../tests/fixtures/forecast-berlin.json");
@@ -24,6 +25,21 @@ pub const GEOCODE_BER: &[u8] = include_bytes!("../tests/fixtures/geocode-ber.jso
 pub const GEOCODE_NONE: &[u8] = include_bytes!("../tests/fixtures/geocode-none.json");
 /// The service refusing a request.
 pub const ERROR: &[u8] = include_bytes!("../tests/fixtures/error.json");
+/// MeteoAlarm's feed for Poland, three of its warnings as it held them on 25 December 2026: fog
+/// over Koszalin from 23:00 UTC, snow and ice in force until 13:00 UTC, and a wind warning over.
+pub const FEED_POLAND: &[u8] = include_bytes!("../tests/fixtures/feed-poland-cut.atom");
+/// The CAP document of the fog over Koszalin, in Polish and in English.
+pub const CAP_POLAND: &[u8] = include_bytes!("../tests/fixtures/cap-poland.xml");
+/// MeteoAlarm's feed for the United Kingdom, whose warnings carry polygons, the same day.
+pub const FEED_UK: &[u8] = include_bytes!("../tests/fixtures/feed-united-kingdom.atom");
+/// MeteoAlarm's areas, cut down to Koszalin, the county round it, Warsaw and Berlin.
+pub const AREAS: &[u8] = include_bytes!("../tests/fixtures/areas-cut.json");
+/// MeteoAlarm's Redistribution Hub, as its content API served it.
+pub const HUB: &[u8] = include_bytes!("../tests/fixtures/hub.json");
+/// The National Weather Service's alerts at Seattle, 25 December 2026.
+pub const NWS_SEATTLE: &[u8] = include_bytes!("../tests/fixtures/nws-seattle.json");
+/// The National Weather Service refusing a request.
+pub const NWS_REFUSAL: &[u8] = include_bytes!("../tests/fixtures/nws-refusal.json");
 
 /// The instant of `text`, an RFC 3339 time.
 pub fn at(text: &str) -> i64 {
@@ -146,7 +162,7 @@ impl FakeFetch {
 }
 
 impl Fetch for FakeFetch {
-    fn get(&self, url: &str) -> Result<Vec<u8>, FetchError> {
+    fn get_within(&self, url: &str, _limits: Limits) -> Result<Vec<u8>, FetchError> {
         self.asked.lock().expect("asked").push(url.to_owned());
         let answers = self.answers.lock().expect("answers");
         let answer = answers

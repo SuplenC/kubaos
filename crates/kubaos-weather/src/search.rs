@@ -138,7 +138,7 @@ pub fn pick_in_zone(found: Vec<Found>, zone: &str) -> Option<Found> {
 }
 
 /// The language places are named in: the locale's (`pl_PL.UTF-8` is `pl`), else English.
-fn language() -> String {
+pub(crate) fn language() -> String {
     ["LC_ALL", "LC_MESSAGES", "LANG"]
         .iter()
         .find_map(|name| env::var(name).ok().filter(|value| !value.is_empty()))
