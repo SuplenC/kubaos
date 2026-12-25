@@ -33,6 +33,12 @@
 # Home's temperature and its symbol in the bar's clock (default true).
 # bar_weather = true
 #
+# The official weather warnings in a city's weather, from MeteoAlarm in its countries and the
+# US National Weather Service in the United States (default true). Off, none is fetched. Only
+# the city's coordinates, or its country's feed, are asked for, and only while its weather
+# shows.
+# warnings = true
+#
 # The units the weather is written in: temperature "c" or "f", wind speed "km/h", "m/s" or
 # "mph". Without the lines, your locale's region's.
 # temperature = "c"

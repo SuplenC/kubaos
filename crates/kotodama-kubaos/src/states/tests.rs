@@ -234,6 +234,8 @@ fn the_weather_and_the_bars_are_the_clock_settings_and_unknown_when_they_do_not_
     let missing = machine.read();
     machine.write("config/kubaos/desktop/clock/clock.toml", "bar_weather = false\n");
     let bar_off = machine.read();
+    machine.write("config/kubaos/desktop/clock/clock.toml", "warnings = false\n");
+    let warnings_off = machine.read();
     machine.write("config/kubaos/desktop/clock/clock.toml", "weather = 3\n");
     let broken = machine.read();
 
@@ -245,6 +247,10 @@ fn the_weather_and_the_bars_are_the_clock_settings_and_unknown_when_they_do_not_
     assert_eq!(broken.get(BAR_WEATHER), None);
     assert_eq!(values(WEATHER), Some(Values::Bool));
     assert_eq!(values(BAR_WEATHER), Some(Values::Bool));
+    assert_eq!(missing.get(WARNINGS), Some(&on(true)));
+    assert_eq!(warnings_off.get(WARNINGS), Some(&on(false)));
+    assert_eq!(broken.get(WARNINGS), None);
+    assert_eq!(values(WARNINGS), Some(Values::Bool));
 }
 
 #[test]
@@ -568,6 +574,7 @@ fn without_a_config_home_or_runtime_dir_their_states_are_unknown() {
         SELECTED_TEXT,
         WEATHER,
         BAR_WEATHER,
+        WARNINGS,
         "kubaos.suites.test",
     ] {
         assert_eq!(states.get(name), None, "{name}");

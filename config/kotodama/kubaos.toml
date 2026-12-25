@@ -1647,6 +1647,22 @@ keywords = ["weather", "bar", "temperature", "clock", "date & time"]
 run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "bar-weather", "off"]
 shown_when = [{ state = "clock.weather", is = true }, { state = "clock.bar-weather", is = true }]
 
+[extensions.kubaos.actions.clock-warnings-on]
+title = "Show official weather warnings"
+subtitle = "A city's weather shows its warnings: MeteoAlarm's in Europe, the National Weather Service's in the US"
+icon = "weather-severe-alert"
+keywords = ["weather", "warnings", "alerts", "storm", "meteoalarm", "clock", "date & time"]
+run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "warnings", "on"]
+shown_when = [{ state = "clock.weather", is = true }, { state = "clock.warnings", is = false }]
+
+[extensions.kubaos.actions.clock-warnings-off]
+title = "Hide official weather warnings"
+subtitle = "No warnings in a city's weather, and nothing asked of MeteoAlarm or the National Weather Service"
+icon = "weather-severe-alert"
+keywords = ["weather", "warnings", "alerts", "storm", "meteoalarm", "clock", "privacy", "date & time"]
+run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "warnings", "off"]
+shown_when = [{ state = "clock.weather", is = true }, { state = "clock.warnings", is = true }]
+
 [extensions.kubaos.actions.clock-temperature]
 title = "Temperature unit"
 subtitle = "How the clock card and the bar write temperatures: c, f, or auto for the locale's"

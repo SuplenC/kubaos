@@ -38,7 +38,8 @@ fn a_missing_file_is_the_defaults_with_monday_first() {
 #[test]
 fn every_key_is_read() {
     let text = "zones = [\"Asia/Tokyo\"]\nholidays = \"\"\nfirst_weekday = \"Sunday\"\n\
-                bar_countdown = \"Trip\"\nweather = false\nbar_weather = false\ntemperature = \"f\"\n\
+                bar_countdown = \"Trip\"\nweather = false\nbar_weather = false\nwarnings = false\n\
+                temperature = \"f\"\n\
                 wind_speed = \"mph\"\n[home_city]\nname = \"Berlin\"\nregion = \"State of Berlin\"\n\
                 country = \"Germany\"\nlatitude = 52.52437\nlongitude = 13.41053\nzone = \"Europe/Berlin\"\n\
                 [[countdowns]]\nname = \"Trip\"\nat = \"2026-12-19\"\n";
@@ -51,6 +52,7 @@ fn every_key_is_read() {
     assert_eq!(settings.bar_countdown, "Trip");
     assert!(!settings.weather);
     assert!(!settings.bar_weather);
+    assert!(!settings.warnings);
     assert_eq!(settings.temperature, Some(Temperature::Fahrenheit));
     assert_eq!(settings.wind_speed, Some(WindSpeed::MilesPerHour));
     let home = settings.home_city.as_ref().expect("a home city");
@@ -76,7 +78,7 @@ fn a_file_that_still_names_the_analog_face_reads_without_an_error() {
 fn the_weather_is_on_with_auto_units_and_the_zones_city_by_default() {
     let settings = Settings::default();
 
-    assert!(settings.weather && settings.bar_weather);
+    assert!(settings.weather && settings.bar_weather && settings.warnings);
     assert_eq!(settings.home_city, None);
     assert_eq!((settings.temperature, settings.wind_speed), (None, None));
 }
@@ -168,6 +170,7 @@ fn the_plain_settings_take_their_values_and_refuse_others() {
     set(&path, "first-weekday", "sun", &countries).expect("a weekday");
     set(&path, "weather", "toggle", &countries).expect("toggled");
     set(&path, "bar-weather", "off", &countries).expect("off");
+    set(&path, "warnings", "toggle", &countries).expect("toggled");
     set(&path, "temperature", "°F", &countries).expect("a unit");
     set(&path, "wind-speed", "m/s", &countries).expect("a unit");
 
@@ -176,6 +179,7 @@ fn the_plain_settings_take_their_values_and_refuse_others() {
     assert_eq!(settings.first_weekday, Weekday::Sunday);
     assert!(!settings.weather);
     assert!(!settings.bar_weather);
+    assert!(!settings.warnings);
     assert_eq!(settings.temperature, Some(Temperature::Fahrenheit));
     assert_eq!(settings.wind_speed, Some(WindSpeed::MetresPerSecond));
 

@@ -36,6 +36,7 @@
 //! | `audio.takeover` | on: a headset you connect becomes the default | `U/desktop/audio/takeover` exists |
 //! | `clock.weather` | on: the clock card and the bar show the weather | `U/desktop/clock/clock.toml` |
 //! | `clock.bar-weather` | on: the bar's clock shows it | the same |
+//! | `clock.warnings` | on: a city's weather shows its official warnings | the same |
 //! | `menu.selected-text` | on: the menu offers the text highlighted in any window | the Daemon's config files merged, `U/menu/kotodama/user.toml` last; on without them |
 //!
 //! `U` is the user layer, `~/.config/kubaos`; `S` is `XDG_STATE_HOME`, `~/.local/state`. A state
@@ -149,6 +150,8 @@ pub const TAKEOVER: &str = "audio.takeover";
 pub const WEATHER: &str = "clock.weather";
 /// Whether the bar's clock shows home's weather beside the time.
 pub const BAR_WEATHER: &str = "clock.bar-weather";
+/// Whether a city's weather shows its official weather warnings.
+pub const WARNINGS: &str = "clock.warnings";
 
 /// Whether the Command menu offers the text highlighted in any window as it opens.
 pub const SELECTED_TEXT: &str = "menu.selected-text";
@@ -349,6 +352,7 @@ impl States {
         if let Ok(clock) = kubaos_clock::settings::Settings::load(&files.clock) {
             self.set(WEATHER, Reading::Bool(clock.weather));
             self.set(BAR_WEATHER, Reading::Bool(clock.bar_weather));
+            self.set(WARNINGS, Reading::Bool(clock.warnings));
         }
         if let Ok(power) = kubaos_power::settings::Settings::load(&files.power) {
             self.set(PANEL_POWER_SAVING, Reading::Bool(power.panel_power_saving));
@@ -381,7 +385,7 @@ pub fn values(name: &str) -> Option<Values> {
         | PHONE_LINK | PROXY | PROXY_LOCAL_NETWORK | DND | PANEL_POWER_SAVING | CRITICAL_WARNING | BATTERY_NOTES
         | BACKGROUND_YIELDS | UNFREE | PREVIEW | HELD | BLUETOOTH_UNNAMED | DEPTH | DEPTH_SKIPPED | FIRMWARE
         | UPDATE_BITWARDEN | UPDATE_NIX | NOISE_SUPPRESSION | ECHO_CANCELLATION | TAKEOVER | SELECTED_TEXT
-        | WEATHER | BAR_WEATHER => Some(Values::Bool),
+        | WEATHER | BAR_WEATHER | WARNINGS => Some(Values::Bool),
         _ if name.strip_prefix(PACKAGES).is_some_and(|group| !group.is_empty()) => Some(Values::Bool),
         _ if name.strip_prefix(SUITES).and_then(catalog::find).is_some() => Some(Values::Bool),
         _ => None,

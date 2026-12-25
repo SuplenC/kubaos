@@ -9,6 +9,7 @@
 //! date_order = "day-month"
 //! weather = true
 //! bar_weather = true
+//! warnings = true
 //! temperature = "c"
 //! wind_speed = "km/h"
 //! snooze = 10
@@ -224,6 +225,8 @@ pub struct Settings {
     pub weather: bool,
     /// Home's temperature and its symbol in the bar's clock.
     pub bar_weather: bool,
+    /// The official weather warnings in the weather view; off, none is fetched.
+    pub warnings: bool,
     /// `None` for the time zone's own city.
     pub home_city: Option<HomeCity>,
     /// `None` for the locale's region's.
@@ -246,6 +249,7 @@ impl Default for Settings {
             date_order: None,
             weather: DEFAULT_WEATHER,
             bar_weather: DEFAULT_WEATHER,
+            warnings: DEFAULT_WEATHER,
             home_city: None,
             temperature: None,
             wind_speed: None,
@@ -273,6 +277,7 @@ struct SettingsToml {
     date_order: Option<String>,
     weather: Option<bool>,
     bar_weather: Option<bool>,
+    warnings: Option<bool>,
     home_city: Option<HomeCity>,
     temperature: Option<String>,
     wind_speed: Option<String>,
@@ -304,7 +309,7 @@ pub enum SettingsError {
     Value { key: &'static str, value: String },
     #[error(
         "no setting {0:?}; one of holidays, first-weekday, bar-countdown, time-format, date-order, weather, \
-         bar-weather, temperature, wind-speed, home-city, snooze"
+         bar-weather, warnings, temperature, wind-speed, home-city, snooze"
     )]
     NoSetting(String),
 }
@@ -389,6 +394,7 @@ impl Settings {
             date_order,
             weather: read.weather.unwrap_or(DEFAULT_WEATHER),
             bar_weather: read.bar_weather.unwrap_or(DEFAULT_WEATHER),
+            warnings: read.warnings.unwrap_or(DEFAULT_WEATHER),
             home_city: read.home_city,
             temperature,
             wind_speed,
@@ -608,7 +614,8 @@ pub fn rename_countdown(path: &Path, name: &str, new: &str) -> Result<(), Settin
 /// Sets one of the plain settings by the name the command line and the menu use:
 /// `holidays` (a country code, or `none`), `first-weekday`, `bar-countdown` (a countdown's name,
 /// or `none`), `time-format` (`24h`, `12h`, or `locale`, which takes the line out), `date-order`
-/// (`day-month`, `month-day` or `locale`), `weather` and `bar-weather` (`on`, `off` or `toggle`),
+/// (`day-month`, `month-day` or `locale`), `weather`, `bar-weather` and `warnings` (`on`, `off` or
+/// `toggle`),
 /// `temperature` (`c`, `f` or `auto`), `wind-speed` (`km/h`, `m/s`, `mph` or `auto`),
 /// `home-city` (`auto` alone, the time zone's city: [`set_home_city`] picks another) and `snooze`
 /// (minutes, `10` or `10 min`, 1 to 60).
@@ -650,6 +657,10 @@ pub fn set(path: &Path, key: &str, setting: &str, countries: &Countries) -> Resu
         "bar-weather" | "bar_weather" => {
             let on = switch(setting, current.bar_weather).ok_or_else(|| bad("bar-weather"))?;
             doc["bar_weather"] = value(on);
+        }
+        "warnings" => {
+            let on = switch(setting, current.warnings).ok_or_else(|| bad("warnings"))?;
+            doc["warnings"] = value(on);
         }
         "temperature" => {
             if is_auto(setting) {

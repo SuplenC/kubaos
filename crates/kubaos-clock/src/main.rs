@@ -12,7 +12,8 @@
 //! kubaos-clock set KEY VALUE               holidays CODE|none, first-weekday DAY, bar-countdown
 //!                                          NAME|none, time-format 24h|12h|locale, date-order
 //!                                          day-month|month-day|locale, weather on|off|toggle,
-//!                                          bar-weather on|off|toggle, temperature c|f|auto,
+//!                                          bar-weather on|off|toggle, warnings on|off|toggle,
+//!                                          temperature c|f|auto,
 //!                                          wind-speed km/h|m/s|mph|auto, home-city auto,
 //!                                          snooze MINUTES
 //! kubaos-clock read WORDS...               what plain words would make, and when it rings
@@ -62,7 +63,8 @@ zone       add or remove an extra clock, by city or IANA name (`tokyo`, `America
 countdown  add a countdown to a date or time (`20 dec`, `friday 17:00`), or remove one
 set        holidays CODE|none, first-weekday DAY, bar-countdown NAME|none,
            time-format 24h|12h|locale, date-order day-month|month-day|locale,
-           weather on|off|toggle, bar-weather on|off|toggle, temperature c|f|auto,
+           weather on|off|toggle, bar-weather on|off|toggle, warnings on|off|toggle,
+           temperature c|f|auto,
            wind-speed km/h|m/s|mph|auto, home-city auto (the time zone's city), snooze MINUTES
 read       what plain words would make, and when it rings, without making it
 make       a timer, an alarm, a countdown or the stopwatch from plain words: `pasta 10 min`,
