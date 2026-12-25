@@ -5,8 +5,9 @@ import qs.services
 
 // The control center, a card under the status pill from the bar to the screen's foot:
 // header, quick toggles, capture (screenshot, annotate, record, replay),
-// sliders, and tabs for Wi-Fi, Bluetooth, audio and keyboard
-// layouts, whose list takes the room left at the bottom. The notifications
+// sliders, and tabs for Wi-Fi, Bluetooth, the output and keyboard
+// layouts, whose list takes the room left at the bottom. The rest of the sound is the Audio
+// panel's (modules/audio/AudioPanel.qml). The notifications
 // have a panel of their own (modules/notifications/NotificationPanel.qml).
 // Keys: Tab/Shift+Tab move between controls, h/l switch tabs on the tab bar,
 // 1-4 jump to a tab, j/k move in lists, Esc closes.
@@ -175,7 +176,7 @@ K.Sheet {
                 id: tabBar
 
                 width: parent.width
-                labels: ["Wi-Fi", "Bluetooth", "Audio", "Keyboard"]
+                labels: ["Wi-Fi", "Bluetooth", "Output", "Keyboard"]
                 currentIndex: root.tab
                 onPicked: index => root.tab = index
             }
@@ -202,7 +203,7 @@ K.Sheet {
                     visible: root.tab === 1
                 }
 
-                AudioList {
+                OutputList {
                     anchors.fill: parent
                     visible: root.tab === 2
                 }
