@@ -1104,6 +1104,39 @@ install_shutdown_splash() {
   boot_unit kubaos-shutdown-splash.service enable
 }
 
+# install_snapshot_titles: the snapshots in GRUB's menu titled by date and what each is
+# ("19 Nov, 14:00 · Hourly"), their kernels by version, newest first. grub-btrfs is told to write
+# each snapshot's date, type and description, which /usr/lib/kubaos/grub/kubaos-snapshot-titles
+# turns into those titles each time kubaos-snapshot-titles.path sees grub-btrfs write its menu.
+# Without grub-btrfs's config (not a btrfs root) there is no snapshots' menu, and nothing to do.
+# 25-boot.sh runs it, and a migration on machines installed before it; the update-grub after it
+# writes the menu again, titled.
+install_snapshot_titles() {
+  local cfg=/etc/default/grub-btrfs/config changed=0 unit
+  local format='GRUB_BTRFS_TITLE_FORMAT=("date" "type" "description")'
+  if [[ ! -f $cfg ]]; then
+    info "no $cfg (grub-btrfs comes with 20-base.sh); snapshot titles left alone"
+    return 0
+  fi
+  if grep -qxF "$format" "$cfg"; then
+    ok "grub-btrfs writes each snapshot's date, type and description"
+  else
+    sudo_run sed -i -e '/^GRUB_BTRFS_TITLE_FORMAT=/d' -e "\$a $format" "$cfg"
+  fi
+  install_root_file "$FILES_DIR/grub/kubaos-snapshot-titles" /usr/lib/kubaos/grub/kubaos-snapshot-titles 0755
+  for unit in kubaos-snapshot-titles.path kubaos-snapshot-titles.service; do
+    same_content "$FILES_DIR/systemd/$unit" "/etc/systemd/system/$unit" || changed=1
+    install_root_file "$FILES_DIR/systemd/$unit" "/etc/systemd/system/$unit" 0644
+  done
+  if ((changed)) && has_systemd; then
+    sudo_run systemctl daemon-reload
+  fi
+  boot_unit kubaos-snapshot-titles.path enable
+  if ((!IMAGE_BUILD)) && has_systemd; then
+    sudo_run systemctl start kubaos-snapshot-titles.path
+  fi
+}
+
 PLY_THEME_DIR=/usr/share/plymouth/themes/kubaos
 GRUB_THEME_DIR=/boot/grub/themes/kubaos
 

@@ -1,0 +1,13 @@
+# KubaOS: installed to /etc/systemd/system and enabled by install_snapshot_titles
+# (system/lib.sh).
+#
+# grub-btrfs writes the snapshots' menu at every snapshot (grub-btrfsd) and at every update-grub;
+# each time, kubaos-snapshot-titles.service gives it the menu's own titles.
+[Unit]
+Description=Watch the snapshots' GRUB menu for new titles
+
+[Path]
+PathChanged=/boot/grub/grub-btrfs.cfg
+
+[Install]
+WantedBy=paths.target
