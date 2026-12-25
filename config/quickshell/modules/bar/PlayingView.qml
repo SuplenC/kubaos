@@ -1,0 +1,143 @@
+import QtQuick
+import Quickshell.Widgets
+import KubaOS.Components as K
+
+// Now playing, with no service behind it (`NowPlaying` feeds it): the active player's icon, which
+// opens the players menu under it, the song and its artist in a `size.now_playing` room, then
+// previous, play or pause in `primary`, and next. Folded in a narrow bar (`compact`), the icon and the
+// controls alone, the words fading as their room closes. Paused, the words hold at their start.
+BarItem {
+    id: root
+
+    // The player's app, its icon (a picture; with none, its initial), and what plays.
+    property string app: ""
+    property url picture: ""
+    property string title: ""
+    property string artist: ""
+    property bool playing: false
+    property bool compact: false
+    // Whether the players menu is open from the icon.
+    property bool menuOpen: false
+    readonly property alias icon: icon
+
+    // Its width at rest, wide or folded, which the bar's narrowing weighs: whatever plays, the song
+    // has the same room.
+    function extent(folded: bool): real {
+        const circles = 4 * K.Tokens.size.chip + 5 * K.Tokens.space.s4;
+        return K.Look.snapUp(folded ? circles : circles + K.Tokens.size.now_playing + 3 * K.Tokens.space.s4, root.dpr);
+    }
+
+    signal iconPressed
+    signal playPressed
+    signal previousPressed
+    signal nextPressed
+
+    pointed: !root.shows ? null : icon.hovered ? icon : previous.hovered ? previous : play.hovered ? play : next.hovered ? next : null
+    interactive: false
+    padding: K.Tokens.space.s4
+    spacing: K.Tokens.space.s4
+
+    PillCircle {
+        id: icon
+
+        opens: true
+        label: qsTr("Players: %1").arg(root.app)
+        onPressed: root.iconPressed()
+
+        IconImage {
+            x: K.Look.centre(parent.width - width, root.dpr)
+            y: K.Look.centre(parent.height - height, root.dpr)
+            visible: root.picture.toString() !== ""
+            implicitSize: K.Tokens.icon.s16
+            source: root.picture
+            asynchronous: true
+        }
+
+        K.SmallInitial {
+            x: K.Look.centre(parent.width - width, root.dpr)
+            y: K.Look.centre(parent.height - height, root.dpr)
+            visible: root.picture.toString() === ""
+            name: root.app
+            color: K.Tokens.color.on_surface_variant
+        }
+    }
+
+    // The song's room stands `space.s4` further from the circles than they stand from each other.
+    K.PillRoom {
+        shown: !root.compact
+
+        Item {
+            implicitWidth: words.width + 2 * K.Tokens.space.s4
+            implicitHeight: words.height
+
+            K.Marquee {
+                id: words
+
+                x: K.Tokens.space.s4
+                held: !root.playing
+                parts: [
+                    {
+                        words: root.title,
+                        style: K.Tokens.type.body,
+                        color: K.Tokens.color.on_surface
+                    },
+                    {
+                        words: " · ",
+                        style: K.Tokens.type.body,
+                        color: K.Tokens.color.on_surface_variant
+                    },
+                    {
+                        words: root.artist,
+                        style: K.Tokens.type.body,
+                        color: K.Tokens.color.on_surface_variant
+                    }
+                ]
+            }
+        }
+    }
+
+    PillCircle {
+        id: previous
+
+        label: qsTr("Previous")
+        onPressed: root.previousPressed()
+
+        K.Icon {
+            x: K.Look.centre(parent.width - width, root.dpr)
+            y: K.Look.centre(parent.height - height, root.dpr)
+            name: "skip_previous"
+            size: K.Tokens.icon.s16
+            color: K.Tokens.color.on_surface_variant
+        }
+    }
+
+    PillCircle {
+        id: play
+
+        label: root.playing ? qsTr("Pause") : qsTr("Play")
+        onPressed: root.playPressed()
+
+        K.Icon {
+            x: K.Look.centre(parent.width - width, root.dpr)
+            y: K.Look.centre(parent.height - height, root.dpr)
+            name: root.playing ? "pause" : "play_arrow"
+            size: K.Tokens.icon.s16
+            color: K.Tokens.color.primary
+        }
+    }
+
+    PillCircle {
+        id: next
+
+        label: qsTr("Next")
+        onPressed: root.nextPressed()
+
+        K.Icon {
+            x: K.Look.centre(parent.width - width, root.dpr)
+            y: K.Look.centre(parent.height - height, root.dpr)
+            name: "skip_next"
+            size: K.Tokens.icon.s16
+            color: K.Tokens.color.on_surface_variant
+        }
+    }
+}
