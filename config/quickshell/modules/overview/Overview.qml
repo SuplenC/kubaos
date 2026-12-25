@@ -1,0 +1,855 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Hyprland
+import KubaOS.Components as K
+import qs.services
+import "overview.js" as Model
+
+// The Overview's world, once for every screen: whether it is open, the desk read from Hyprland as it
+// opens, what is carried and where, what waits in the delete slot, the keyboard's selection and
+// the drags learned. Each screen's frame draws its part (`OverviewSurface.qml`, in
+// `modules/frame/Frame.qml`); the rules are `overview.js`'s. What it asks of Hyprland goes through
+// the Hypr service, as the bar's and the binds' asks do.
+//
+// Everything that moves glides from where it is drawn to where the world now puts it: the world
+// says how (`moved`), and each part takes its own place and timing from that.
+Singleton {
+    id: root
+
+    // Asked open: by `qs ipc call overview`, its bind and the bar's workspaces.
+    property bool open: false
+    // Drawn: open, or closing until the flight back into the desktop has landed.
+    readonly property bool drawn: root.open || root.arriving || leaving.running
+    // Drawn closed for a moment as it opens, so every part arrives from its closed look.
+    property bool arriving: false
+    // The desk a shot gives (`test/shots/drivers/OverviewShot.qml`), in `deskOf`'s input's shape;
+    // null reads Hyprland's.
+    property var given: null
+    // A shot's still: every part drawn where its move ends, nothing gliding.
+    property bool still: false
+
+    property var desk: null
+    // `{ kind, id, from, fromIndex, target, grab, own, scale }`: what is carried, `grab` the share of
+    // its box the pointer holds it by, `own` its box away from any place.
+    property var carry: null
+    // The pointer in the world, while something is carried.
+    property point pointer: Qt.point(0, 0)
+    // What waits in the delete slot: `{ kind, id, taken, screen, before, left }`, `before` the desk
+    // with it still in, `left` the share of its time still to run when its timer stood still.
+    property var pending: null
+    // Whether a carried thing is in the delete slot's reach.
+    property bool binning: false
+    // The keyboard's selection, a workspace's key, shown once an arrow is pressed.
+    property string selected: ""
+    property bool keyed: false
+    // The drags made with the pointer: "window", "space". Both made, the tip leaves for good.
+    property var learned: Model.learnedOf(learnedFile.text())
+    property bool tipGone: root.learned.length === 2
+    // The last thing let go, which glides into its place: its kind and id.
+    property var landing: null
+
+    readonly property bool reduced: K.Motion.reduced
+    readonly property var m: ({
+            margin: K.Tokens.space.s48,
+            gutter: K.Tokens.space.s24,
+            apart: K.Tokens.space.s32,
+            label: K.Tokens.size.chip + K.Tokens.space.s8,
+            bar: K.Tokens.size.bar,
+            windowGap: K.Tokens.size.gap,
+            snap: K.Tokens.scale.snap,
+            snapLeast: K.Tokens.scale.snap_least,
+            carried: K.Tokens.scale.carried,
+            dropReach: K.Tokens.scale.drop_reach,
+            dropSlot: K.Tokens.size.drop_slot,
+            slotPad: K.Tokens.space.s16,
+            slotInset: K.Tokens.space.s48,
+            dpr: 1
+        })
+    readonly property var views: root.desk ? Model.viewsOf(root.desk, root.carry, root.m) : []
+    // Each workspace's windows as they tile now, `{ key: { address: rect } }`.
+    readonly property var tiles: {
+        const result = {};
+        if (!root.desk)
+            return result;
+        for (const key of Object.keys(root.desk.spaces))
+            result[key] = Model.tilesShown(root.desk, key, root.carry, root.m);
+        return result;
+    }
+    // The workspaces' keys and the windows' addresses drawn, for the parts' models.
+    readonly property var keys: {
+        if (!root.desk)
+            return [];
+        const all = root.desk.groups.reduce((list, group) => list.concat(group.keys), []);
+        for (const key of Object.keys(root.desk.spaces)) {
+            if (!all.includes(key) && (root.pending?.id === key || root.binned?.id === key))
+                all.push(key);
+        }
+        return all;
+    }
+    readonly property var addresses: root.desk ? Object.keys(root.desk.windows) : []
+    property var zones: []
+
+    // Something is about to move: every part notes where it is drawn now, and glides from there to
+    // its new place as `motion` says: "reflow" (a room opening, a workspace shifting, a window
+    // closing up), "lift", "retarget" and "land" (what is carried taken up, turned toward another
+    // target, let go). `subject` is what is carried, a window's address or a workspace's key, which
+    // glides in the world; every other window glides on its own workspace.
+    signal moving(string motion, string subject)
+
+    // How a part glides for `motion`: `{ duration, curve }`, no time at all for a still or reduced
+    // motion, where places change at once.
+    function glideOf(motion: string): var {
+        if (root.still || root.reduced)
+            return {
+                duration: 0,
+                curve: K.Tokens.easing.standard
+            };
+        return motion === "reflow" ? {
+            duration: K.Tokens.duration.medium,
+            curve: K.Tokens.easing.standard_decel
+        } : {
+            duration: K.Tokens.duration.medium,
+            curve: K.Tokens.easing.emphasized_decel
+        };
+    }
+
+    // ── Opening and closing ──
+
+    function toggle(): void {
+        if (root.open)
+            root.hide("", "");
+        else
+            root.show();
+    }
+
+    function show(): void {
+        // Never over the lock; a shot's desk is drawn whatever the session.
+        if (root.open || root.arriving || Session.locked && root.given === null)
+            return;
+        leaving.stop();
+        Hyprland.refreshToplevels();
+        root.carry = null;
+        root.pending = null;
+        root.binning = false;
+        root.landing = null;
+        root.desk = Model.deskOf(root.input(), root.m, null);
+        root.selected = root.desk.shown[root.desk.focused] ?? "";
+        root.keyed = false;
+        learnedFile.reload();
+        root.tipGone = root.learned.length === 2;
+        root.arriving = true;
+        Qt.callLater(() => {
+            root.arriving = false;
+            root.open = true;
+        });
+    }
+
+    // Closes into workspace `into` (a key, "" for the one each screen shows), its window `focus`
+    // focused (an address, "" for none). What waits in the slot is deleted, as its timer would.
+    function hide(into: string, focus: string): void {
+        if (!root.open)
+            return;
+        root.confirmPending();
+        if (root.carry)
+            root.drop(true);
+        if (into !== "" && root.desk) {
+            const next = Model.copyOf(root.desk);
+            const screen = Model.screenOfKey(next, into);
+            if (screen) {
+                next.shown[screen.name] = into;
+                next.focused = screen.name;
+                root.desk = next;
+                const monitor = Hyprland.monitors.values.find(each => each.name === screen.name) ?? null;
+                Hypr.focusOn(monitor, Model.idOf(next, into));
+            }
+        }
+        if (focus !== "")
+            Hypr.focusWindow(focus);
+        root.keyed = false;
+        root.open = false;
+        leaving.restart();
+    }
+
+    // The flight back into the desktop: `long`, or `short` reduced.
+    Timer {
+        id: leaving
+
+        interval: root.reduced ? K.Tokens.duration.short : K.Tokens.duration.long
+    }
+
+    // ── The desk ──
+
+    // The desk as Hyprland has it, in `deskOf`'s input's shape; a shot's own while it gives one.
+    function input(): var {
+        if (root.given)
+            return root.given;
+        const monitors = Hyprland.monitors.values;
+        const screens = Quickshell.screens.map(screen => ({
+                    name: screen.name,
+                    x: screen.x,
+                    y: screen.y,
+                    width: screen.width,
+                    height: screen.height,
+                    own: Hypr.blockOfScreen(screen.name, Hypr.monitorOf(screen)),
+                    primary: screen === Hypr.focusedScreen,
+                    dpr: screen.devicePixelRatio
+                }));
+        const workspaces = Hyprland.workspaces.values.filter(each => each.id > 0 && !Hypr.isStale(each.id)).map(each => ({
+                    id: each.id,
+                    screen: Hypr.monitorNameOf(each)
+                }));
+        const windows = Hyprland.toplevels.values.filter(each => (each.workspace?.id ?? 0) > 0 && each.lastIpcObject?.pinned !== true && each.lastIpcObject?.at !== undefined).map(each => ({
+                    address: each.address,
+                    space: each.workspace.id,
+                    x: each.lastIpcObject.at[0],
+                    y: each.lastIpcObject.at[1],
+                    w: each.lastIpcObject.size[0],
+                    h: each.lastIpcObject.size[1],
+                    floating: each.lastIpcObject.floating === true,
+                    title: each.title,
+                    app: each.lastIpcObject.class ?? "",
+                    seen: each.lastIpcObject.focusHistoryID ?? 0
+                })).sort((a, b) => a.seen - b.seen);
+        const shown = {};
+        for (const monitor of monitors) {
+            if (monitor.activeWorkspace)
+                shown[monitor.name] = monitor.activeWorkspace.id;
+        }
+        return {
+            screens,
+            workspaces,
+            windows,
+            shown,
+            focused: Hyprland.focusedMonitor?.name ?? "",
+            names: Hypr.names
+        };
+    }
+
+    // Read again once Hyprland's events settle, the keys handed on, what waits in the slot kept out.
+    function resync(): void {
+        if (!root.open || root.carry || root.given)
+            return;
+        let next = Model.deskOf(root.input(), root.m, root.desk);
+        if (root.pending) {
+            const what = root.pending.kind === "window" ? {
+                window: root.pending.id
+            } : {
+                space: root.pending.id
+            };
+            if (root.pending.kind === "window" ? next.windows[root.pending.id] : next.spaces[root.pending.id])
+                next = Model.take(next, what).desk;
+        }
+        root.moving("reflow", "");
+        root.desk = next;
+    }
+
+    Timer {
+        id: settle
+
+        interval: K.Tokens.duration.micro
+        onTriggered: root.resync()
+    }
+
+    Connections {
+        target: root.open && !root.given ? Hyprland : null
+
+        function onRawEvent(event: HyprlandEvent): void {
+            if (["openwindow", "closewindow", "movewindowv2", "changefloatingmode", "workspacev2", "createworkspacev2", "destroyworkspacev2", "moveworkspacev2", "monitoraddedv2", "monitorremoved"].includes(event.name)) {
+                Hyprland.refreshToplevels();
+                settle.restart();
+            }
+        }
+    }
+
+    // A screen plugged or unplugged while open: the desk drawn again on the screens there are.
+    Connections {
+        target: root.open && !root.given ? Quickshell : null
+
+        function onScreensChanged(): void {
+            settle.restart();
+        }
+    }
+
+    // ── Carrying ──
+
+    // What the pointer at `point` (in the world) is over, the thing waiting in the slot first.
+    function hitAt(point: point): var {
+        if (root.pending) {
+            const view = Model.viewOf(root.views, root.pending.screen);
+            const box = view ? Model.slotBox(view, root.pendingShape(), Model.onScreen(root.m, view.screen)) : null;
+            if (box && Model.inside(point, box))
+                return {
+                    kind: "waiting"
+                };
+        }
+        return Model.hit(root.desk, root.views, point, root.carry, root.m);
+    }
+
+    // Lifts window `address` with the pointer at `point`, holding it where the pointer took it.
+    function liftWindow(address: string, point: point): void {
+        const window = root.desk.windows[address];
+        if (!window)
+            return;
+        const key = window.space;
+        const box = Model.worldBox(root.views, {
+            kind: "space",
+            space: key
+        });
+        const rect = root.tiles[key]?.[address] ?? window.rect;
+        const group = Model.groupOfKey(root.desk, key);
+        const carry = {
+            kind: "window",
+            id: address,
+            from: key,
+            fromIndex: group.keys.indexOf(key),
+            target: null,
+            scale: box.s,
+            grab: {
+                x: Math.min(1, Math.max(0, (point.x - box.x - rect.x * box.s) / (rect.w * box.s))),
+                y: Math.min(1, Math.max(0, (point.y - box.y - rect.y * box.s) / (rect.h * box.s)))
+            }
+        };
+        carry.own = Model.ownOf(root.desk, carry, box.s, root.m);
+        root.lift(carry, point);
+    }
+
+    // Lifts workspace `key` with the pointer at `point`.
+    function liftSpace(key: string, point: point): void {
+        const box = Model.worldBox(root.views, {
+            kind: "space",
+            space: key
+        });
+        const group = Model.groupOfKey(root.desk, key);
+        if (!box || !group)
+            return;
+        const carry = {
+            kind: "space",
+            id: key,
+            from: group.block,
+            fromIndex: group.keys.indexOf(key),
+            target: null,
+            scale: box.s,
+            grab: {
+                x: (point.x - box.x) / box.w,
+                y: (point.y - box.y) / box.h
+            }
+        };
+        carry.own = Model.ownOf(root.desk, carry, box.s, root.m);
+        root.lift(carry, point);
+    }
+
+    function lift(carry: var, point: point): void {
+        root.moving("lift", carry.id);
+        root.landing = null;
+        root.pointer = point;
+        root.carry = carry;
+        if (carry.kind === "space")
+            root.zones = Model.zonesOf(root.desk, carry, root.m);
+        root.moveTo(point);
+    }
+
+    // The pointer at `point` with something carried: its target found again, and when it changes,
+    // everything it moves glides there.
+    function moveTo(point: point): void {
+        const carry = root.carry;
+        if (!carry)
+            return;
+        root.pointer = point;
+        const view = Model.viewUnder(root.views, point);
+        const inReach = view !== null && Model.overBin(view, point, Model.onScreen(root.m, view.screen));
+        let target;
+        if (inReach)
+            target = {
+                kind: "bin",
+                screen: view.screen.name
+            };
+        else if (carry.kind === "window")
+            target = Model.windowTarget(root.desk, root.views, point, carry, root.m);
+        else
+            target = Model.spaceTarget(root.desk, root.views, point, carry, root.zones, root.m);
+        if (inReach !== root.binning) {
+            root.binning = inReach;
+            // What waits in the slot, covered, has its time stand still; uncovered, it runs again
+            // from full.
+            if (root.pending) {
+                root.pending = Object.assign({}, root.pending, {
+                    covered: inReach,
+                    left: 1
+                });
+                if (inReach)
+                    undo.stop();
+                else
+                    undo.restart();
+            }
+        }
+        if (JSON.stringify(target) === JSON.stringify(carry.target))
+            return;
+        root.moving("retarget", carry.id);
+        root.carry = Object.assign({}, carry, {
+            target
+        });
+        if (carry.kind === "space")
+            root.zones = Model.zonesOf(root.desk, root.carry, root.m);
+    }
+
+    // Lets go of what is carried: onto its target, into the delete slot, or, given up (`cancel`, or
+    // no target), back where it was.
+    function drop(cancel: bool): void {
+        const carry = root.carry;
+        if (!carry)
+            return;
+        root.binning = false;
+        if (!cancel && carry.target?.kind === "bin") {
+            root.putInSlot(carry);
+            return;
+        }
+        const placed = carry.kind === "window" && carry.target?.kind === "space" ? root.placedRect(carry) : null;
+        const call = cancel ? null : Model.callOf(root.desk, carry);
+        const next = cancel ? null : Model.applied(root.desk, carry, placed, root.m);
+        root.moving("land", carry.id);
+        root.landing = {
+            kind: carry.kind,
+            id: carry.id
+        };
+        root.carry = null;
+        root.zones = [];
+        if (next)
+            root.desk = next;
+        if (root.pending)
+            root.pending = Object.assign({}, root.pending, {
+                covered: false
+            });
+        if (call)
+            root.ask(call, carry);
+    }
+
+    // Where a carried floating window let go on a workspace floats: where it was drawn, on that
+    // workspace's desktop; null for a tiled one, which tiles.
+    function placedRect(carry: var): var {
+        const window = root.desk.windows[carry.id];
+        if (!window?.floating)
+            return null;
+        const box = Model.worldBox(root.views, carry.target);
+        if (!box)
+            return null;
+        const w = window.rect.w;
+        const h = window.rect.h;
+        const s = box.s;
+        return {
+            x: Math.round((root.pointer.x - box.x) / s - carry.grab.x * w),
+            y: Math.round((root.pointer.y - box.y) / s - carry.grab.y * h),
+            w,
+            h
+        };
+    }
+
+    // What letting go asks of Hyprland, by the calls the bar and the binds make.
+    function ask(call: var, carry: var): void {
+        const monitorOf = name => Hyprland.monitors.values.find(each => each.name === name) ?? null;
+        const groupScreen = block => Model.groupOfBlock(root.desk, block)?.on ?? root.desk.focused;
+        if (call.call === "window")
+            Hypr.moveWindowTo(call.address, call.id, call.beside ?? "", call.side ?? "");
+        else if (call.call === "windowBetween")
+            Hypr.moveWindowBetween(monitorOf(groupScreen(call.block)), call.address, call.block, call.index);
+        else if (call.call === "windowAfter")
+            Hypr.moveWindowAfter(monitorOf(groupScreen(call.block)), call.address, call.block);
+        else if (call.call === "carry")
+            Hypr.carry(monitorOf(groupScreen(call.block)), call.id, call.block, call.index);
+        else if (call.call === "toGroup")
+            Hypr.moveToGroup(monitorOf(groupScreen(call.block)), call.id, call.block);
+    }
+
+    // ── The delete slot ──
+
+    // The shape the slot takes for what waits in it, a width over a height; null empty.
+    function pendingShape(): var {
+        const own = root.pending?.own ?? null;
+        return own ? own.w / own.h : null;
+    }
+
+    // What is carried let go in the slot: out of the desk, waiting out `duration.undo` before it is
+    // deleted. What waited there before is deleted now.
+    function putInSlot(carry: var): void {
+        root.confirmPending();
+        const what = carry.kind === "window" ? {
+            window: carry.id
+        } : {
+            space: carry.id
+        };
+        const before = root.desk;
+        const taken = Model.take(before, what);
+        root.moving("land", carry.id);
+        root.pending = {
+            kind: carry.kind,
+            id: carry.id,
+            taken: taken.taken,
+            screen: carry.target.screen,
+            origin: Model.screenOfKey(before, carry.kind === "window" ? before.windows[carry.id].space : carry.id)?.name ?? carry.target.screen,
+            before,
+            own: carry.own,
+            scale: carry.scale,
+            covered: false,
+            started: Date.now()
+        };
+        root.carry = null;
+        root.zones = [];
+        root.landing = {
+            kind: carry.kind,
+            id: carry.id
+        };
+        root.desk = taken.desk;
+        undo.restart();
+    }
+
+    // The time up, or the Overview closing: what waits in the slot is deleted.
+    function confirmPending(): void {
+        const was = root.pending;
+        if (!was)
+            return;
+        undo.stop();
+        root.pending = null;
+        root.binned = {
+            kind: was.kind,
+            id: was.id
+        };
+        binning.restart();
+        const call = Model.deleteCall(was.taken);
+        if (call.call === "close") {
+            Hypr.closeWindow(call.address);
+        } else {
+            const monitor = Hyprland.monitors.values.find(each => each.name === call.screen) ?? null;
+            Hypr.deleteWorkspace(monitor, call.id);
+        }
+    }
+
+    // A thing deleted from the slot, shrinking out of sight over `medium` before it leaves the desk.
+    property var binned: null
+
+    Timer {
+        id: binning
+
+        interval: K.Tokens.duration.medium
+        onTriggered: {
+            const was = root.binned;
+            root.binned = null;
+            if (!was || !root.desk)
+                return;
+            const next = Model.copyOf(root.desk);
+            const gone = was.kind === "window" ? [was.id] : (next.spaces[was.id]?.windows ?? []);
+            for (const address of gone)
+                delete next.windows[address];
+            if (was.kind === "space")
+                delete next.spaces[was.id];
+            root.desk = next;
+        }
+    }
+
+    // The thing waiting taken back out with the pointer at `point`: back in the desk and carried
+    // again, its timer gone.
+    function pickUp(point: point): void {
+        const was = root.pending;
+        if (!was)
+            return;
+        undo.stop();
+        root.pending = null;
+        root.desk = was.before;
+        if (was.kind === "window")
+            root.liftWindow(was.id, point);
+        else
+            root.liftSpace(was.id, point);
+        if (root.carry)
+            root.carry = Object.assign({}, root.carry, {
+                grab: {
+                    x: 0.5,
+                    y: 0.5
+                },
+                own: was.own
+            });
+        root.moveTo(point);
+    }
+
+    Timer {
+        id: undo
+
+        interval: K.Tokens.duration.undo
+        onTriggered: root.confirmPending()
+    }
+
+    // ── The pointer ──
+
+    // A press not yet a drag: `{ at, on, right }`.
+    property var press: null
+
+    function pressAt(point: point, right: bool): void {
+        if (!root.open || root.carry)
+            return;
+        root.press = {
+            at: point,
+            on: root.hitAt(point),
+            right
+        };
+    }
+
+    function dragTo(point: point): void {
+        const press = root.press;
+        if (!press)
+            return;
+        if (!root.carry) {
+            if (Math.hypot(point.x - press.at.x, point.y - press.at.y) < K.Tokens.space.s8)
+                return;
+            const on = press.on;
+            if (on.kind === "waiting") {
+                root.pickUp(press.at);
+            } else if (press.right && (on.kind === "window" || on.kind === "space")) {
+                root.liftSpace(on.kind === "window" ? on.space : on.id, press.at);
+                root.learn("space");
+            } else if (!press.right && on.kind === "window") {
+                root.liftWindow(on.id, press.at);
+                root.learn("window");
+            } else {
+                return;
+            }
+            root.keyed = false;
+        }
+        root.moveTo(point);
+    }
+
+    function releaseAt(point: point): void {
+        const press = root.press;
+        root.press = null;
+        if (!press)
+            return;
+        if (root.carry) {
+            root.drop(false);
+            root.tipGone = root.learned.length === 2;
+            return;
+        }
+        if (press.right || press.on.kind === "waiting")
+            return;
+        if (press.on.kind === "window")
+            root.hide(press.on.space, press.on.id);
+        else if (press.on.kind === "space")
+            root.hide(press.on.id, "");
+        else if (press.on.kind === "plus")
+            root.newSpace(press.on.group);
+        else
+            root.hide("", "");
+    }
+
+    // A press on a group's slot: a new workspace after its last, and the Overview closes into it.
+    function newSpace(block: int): void {
+        const group = Model.groupOfBlock(root.desk, block);
+        if (!group)
+            return;
+        const id = Model.nextPlace(block, group.places);
+        root.hide("", "");
+        const monitor = Hyprland.monitors.values.find(each => each.name === group.on) ?? null;
+        Hypr.focusOn(monitor, id);
+    }
+
+    function learn(drag: string): void {
+        if (root.learned.includes(drag))
+            return;
+        root.learned = root.learned.concat([drag]);
+        if (!root.given)
+            learnedFile.setText(Model.learnedText(root.learned));
+    }
+
+    FileView {
+        id: learnedFile
+
+        path: `${Quickshell.env("XDG_STATE_HOME") || `${Quickshell.env("HOME")}/.local/state`}/kubaos/overview.toml`
+        printErrors: false
+    }
+
+    // ── The keyboard ──
+
+    // A key pressed while open; true when the Overview took it.
+    function key(name: string, shift: bool): bool {
+        if (name === "Escape") {
+            if (root.carry) {
+                root.press = null;
+                root.drop(true);
+            } else {
+                root.hide("", "");
+            }
+            return true;
+        }
+        if (root.carry)
+            return false;
+        if (name === "W") {
+            root.hide("", "");
+            return true;
+        }
+        const arrows = {
+            Left: "left",
+            Right: "right",
+            Up: "up",
+            Down: "down"
+        };
+        if (arrows[name]) {
+            if (root.selected === "")
+                root.selected = root.desk.shown[root.desk.focused] ?? "";
+            if (shift) {
+                root.keyed = true;
+                root.carryByKey(arrows[name]);
+                return true;
+            }
+            if (root.keyed && root.selected !== "")
+                root.selected = Model.neighbour(root.views, root.selected, arrows[name]) ?? root.selected;
+            root.keyed = true;
+            return true;
+        }
+        if (name === "Return" && root.selected !== "") {
+            root.hide(root.selected, "");
+            return true;
+        }
+        return false;
+    }
+
+    // Shift and an arrow: the selected workspace's focused window goes to the next workspace that
+    // way, flying there as a drop does.
+    function carryByKey(direction: string): void {
+        const from = root.desk.spaces[root.selected];
+        const to = Model.neighbour(root.views, root.selected, direction);
+        const address = from?.focused ?? null;
+        if (!from || !to || !address)
+            return;
+        const box = Model.worldBox(root.views, {
+            kind: "space",
+            space: from.key
+        });
+        const rect = root.tiles[from.key]?.[address];
+        if (!box || !rect)
+            return;
+        root.liftWindow(address, Qt.point(box.x + (rect.x + rect.w / 2) * box.s, box.y + (rect.y + rect.h / 2) * box.s));
+        root.carry = Object.assign({}, root.carry, {
+            target: {
+                kind: "space",
+                space: to
+            }
+        });
+        root.drop(false);
+        root.selected = to;
+    }
+
+    // ── Poses ──
+
+    // A carried thing's box in the world, `{ x, y, w, h, s }`, `s` the scale its contents are drawn
+    // at: sitting in the place its target offers, else held under the pointer at its own size.
+    function carriedBox(): var {
+        const carry = root.carry;
+        if (!carry)
+            return null;
+        const target = carry.target;
+        if (target?.kind === "bin") {
+            const view = Model.viewOf(root.views, target.screen);
+            const m = Model.onScreen(root.m, view.screen);
+            const slot = Model.slotBox(view, carry.own.w / carry.own.h, m);
+            const fit = Model.inSlot(slot, carry.own, m);
+            return {
+                x: fit.x,
+                y: fit.y,
+                w: carry.own.w * fit.k,
+                h: carry.own.h * fit.k,
+                s: carry.own.s * fit.k
+            };
+        }
+        if (carry.kind === "window" && !root.desk.windows[carry.id]?.floating) {
+            if (target?.kind === "space") {
+                const box = Model.worldBox(root.views, target);
+                const rect = root.tiles[target.space]?.[carry.id];
+                if (box && rect)
+                    return {
+                        x: box.x + rect.x * box.s,
+                        y: box.y + rect.y * box.s,
+                        w: rect.w * box.s,
+                        h: rect.h * box.s,
+                        s: box.s
+                    };
+            }
+            if (target?.kind === "plus") {
+                const box = Model.worldBox(root.views, target);
+                const screen = Model.screenNamed(root.desk, Model.groupOfBlock(root.desk, target.group)?.on ?? "");
+                if (box && screen) {
+                    const room = Model.tilingArea(screen.width, screen.height, root.m);
+                    return {
+                        x: box.x + room.x * box.s,
+                        y: box.y + room.y * box.s,
+                        w: room.w * box.s,
+                        h: room.h * box.s,
+                        s: box.s
+                    };
+                }
+            }
+        }
+        // A workspace snaps into the room it proposes, or the slot of the group it would join.
+        if (carry.kind === "space" && (target?.kind === "between" || target?.kind === "plus")) {
+            const box = target.kind === "between" ? Model.roomBox(root.views, target.group) : Model.worldBox(root.views, target);
+            if (box)
+                return box;
+        }
+        if (carry.kind === "window" && target?.kind === "space") {
+            const box = Model.worldBox(root.views, target);
+            const window = root.desk.windows[carry.id];
+            if (box && window) {
+                const w = window.rect.w * box.s;
+                const h = window.rect.h * box.s;
+                return {
+                    x: root.pointer.x - carry.grab.x * w,
+                    y: root.pointer.y - carry.grab.y * h,
+                    w,
+                    h,
+                    s: box.s
+                };
+            }
+        }
+        return {
+            x: root.pointer.x - carry.grab.x * carry.own.w,
+            y: root.pointer.y - carry.grab.y * carry.own.h,
+            w: carry.own.w,
+            h: carry.own.h,
+            s: carry.own.s
+        };
+    }
+
+    // What waits in the slot, its box in the world.
+    function waitingBox(): var {
+        const was = root.pending;
+        if (!was)
+            return null;
+        const view = Model.viewOf(root.views, was.screen);
+        if (!view)
+            return null;
+        const m = Model.onScreen(root.m, view.screen);
+        const slot = Model.slotBox(view, was.own.w / was.own.h, m);
+        const fit = Model.inSlot(slot, was.own, m);
+        return {
+            x: fit.x,
+            y: fit.y,
+            w: was.own.w * fit.k,
+            h: was.own.h * fit.k,
+            s: was.own.s * fit.k
+        };
+    }
+
+    // The window `address` is, in Hyprland's list, for its picture.
+    function toplevelOf(address: string): var {
+        return Hyprland.toplevels.values.find(each => each.address === address) ?? null;
+    }
+
+    // The windows on what waits in the slot or is carried, drawn with it.
+    function ridesWith(address: string): string {
+        const window = root.desk?.windows[address];
+        if (!window)
+            return "";
+        if (root.carry?.kind === "space" && root.carry.id === window.space)
+            return "carried";
+        if (root.pending?.kind === "space" && root.pending.id === window.space)
+            return "waiting";
+        return "";
+    }
+}
