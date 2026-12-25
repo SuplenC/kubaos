@@ -9,9 +9,27 @@
 #                                          input) or Music (A2DP, no mic)
 #   dot-audio headset status [--json]      print its mode, calls or music, or
 #                                          as JSON {"device": NAME, "mode":
-#                                          "calls"|"music"}; both null when
-#                                          the default isn't a Bluetooth
+#                                          "calls"|"music", "codec": CODEC,
+#                                          "codecs": {"calls": [...],
+#                                          "music": [...]}}, each mode's
+#                                          codecs best first; null and empty
+#                                          when the default isn't a Bluetooth
 #                                          headset
+#   dot-audio codec CODEC                  the headset's codec in its mode
+#                                          (ldac, aac, sbc, msbc, cvsd...),
+#                                          as `headset status` names them
+#   dot-audio devices --json               every output and input with how it
+#                                          connects (bluetooth, usb, jack,
+#                                          hdmi, builtin), and the defaults
+#                                          to pick from: each device that
+#                                          plays with the mic that comes with
+#                                          it (below)
+#   dot-audio device KEY                   make the default KEY names the
+#                                          default output, and its mic, when
+#                                          it brings one, the default input
+#   dot-audio status --json                the three switches as JSON
+#                                          {"noise": BOOL, "echo": BOOL,
+#                                          "takeover": BOOL}
 #   dot-audio noise on|off|status          noise suppression (RNNoise)
 #   dot-audio echo on|off|status           echo cancellation
 #   dot-audio takeover on|off|status       a headset you connect becomes the
@@ -31,6 +49,11 @@
 # filter on or off never restarts PipeWire. The takeover is a WirePlumber
 # script (home/files/kubaos-takeover.lua) behind the `kubaos.takeover`
 # setting.
+#
+# A default is a device that plays, keyed by its output's node name, and the
+# mic that comes with it: a Bluetooth or USB headset's own; for the built-in
+# speakers, which have none, the built-in mic, the two then being one default,
+# the built-in set ("set": true); none for a screen or the headphone jack.
 #
 # The level's recording is a monitor stream named `kubaos.audio-level`: the
 # shell leaves it out of the apps recording, and WirePlumber never switches a
@@ -122,6 +145,15 @@ takeover() {
   esac
 }
 
+json_on() { if is_on "$1"; then echo true; else echo false; fi; }
+
+# The three switches as one JSON object, for the shell's panel.
+status() {
+  [[ ${1:-} == --json ]] || usage_error
+  jq -cn --argjson noise "$(json_on noise-suppression)" --argjson echo "$(json_on echo-cancellation)" \
+    --argjson takeover "$(json_on takeover)" '{noise: $noise, echo: $echo, takeover: $takeover}'
+}
+
 # ---------------------------------------------------------------------------
 # The headset
 # ---------------------------------------------------------------------------
@@ -144,6 +176,10 @@ headset_json() {
       def best($pattern):
         [.info.params.EnumProfile[]? | select(.name | test($pattern)) | select(.available != "no")]
         | max_by(.priority) // null;
+      # The codecs of the profiles named $prefix<codec> it has now, best first.
+      def codecs($prefix):
+        [.info.params.EnumProfile[]? | select(.name | startswith($prefix)) | select(.available != "no")]
+        | sort_by(-.priority) | map(.name | ltrimstr($prefix));
       first(
         (default("default.audio.sink"), default("default.audio.source"))
         | node_device(.) as $id
@@ -151,16 +187,33 @@ headset_json() {
         | select(.type == "PipeWire:Interface:Device" and (.id | tostring) == $id)
         | select(.info.props["device.api"] == "bluez5")
       )
+      | (.id | tostring) as $device
       | {
           id: .id,
           name: (.info.props["device.description"] // .info.props["device.alias"] // .info.props["device.name"]),
           current: (.info.params.Profile[0].name // null),
           calls: best("^(headset-head-unit|bap-duplex)"),
-          music: best("^(a2dp-sink|bap-sink)")
+          music: best("^(a2dp-sink|bap-sink)"),
+          profiles: [.info.params.EnumProfile[]? | select(.available != "no") | {name, index}],
+          codecs: {calls: codecs("headset-head-unit-"), music: codecs("a2dp-sink-")},
+          # The codec its nodes run, for a profile that leaves the pick to the headset.
+          running: (first($all[]
+            | select(.type == "PipeWire:Interface:Node" and (.info.props["device.id"] | tostring) == $device)
+            | .info.props["api.bluez5.codec"] // empty) // null)
         }
       | select(.calls != null and .music != null)
   '
 }
+
+# The jq function that names the codec a headset (headset_json) runs in a
+# mode: its profile's own, or for a profile that leaves the pick to the
+# headset (a2dp-sink), the one its nodes run.
+CODEC_OF='
+  def prefix($mode): if $mode == "music" then "a2dp-sink-" else "headset-head-unit-" end;
+  def codec_of($headset; $mode):
+    ($headset.current // "") as $profile
+    | if $profile | startswith(prefix($mode)) then $profile | ltrimstr(prefix($mode)) else $headset.running end;
+'
 
 # mode_of PROFILE: calls, music, or nothing for a profile of neither (off).
 mode_of() {
@@ -175,8 +228,14 @@ headset_status() {
   json=$(headset_json)
   [[ -n $json ]] && mode=$(mode_of "$(jq -r '.current // ""' <<<"$json")")
   if [[ ${1:-} == --json ]]; then
-    jq -cn --argjson headset "${json:-null}" --arg mode "$mode" \
-      '{device: ($headset.name // null), mode: (if $headset == null or $mode == "" then null else $mode end)}'
+    jq -cn --argjson headset "${json:-null}" --arg mode "$mode" "$CODEC_OF"'
+      ($headset != null and $mode != "") as $known
+      | {
+          device: ($headset.name // null),
+          mode: (if $known then $mode else null end),
+          codec: (if $known then codec_of($headset; $mode) else null end),
+          codecs: ($headset.codecs // {calls: [], music: []})
+        }'
   elif [[ -n $mode ]]; then
     echo "$mode"
   elif [[ -z $json ]]; then
@@ -228,6 +287,116 @@ headset() {
   fi
 }
 
+# codec CODEC: the headset's profile of CODEC in the mode it is in. Calls
+# brings its mic up again as the default input, as a new profile makes it anew.
+codec() {
+  local json mode want profile id index
+  want=${1:-}
+  [[ -n $want ]] || usage_error
+  json=$(headset_json)
+  [[ -n $json ]] || die "the default output isn't a Bluetooth headset"
+  mode=$(mode_of "$(jq -r '.current // ""' <<<"$json")")
+  [[ -n $mode ]] || die "the headset is off: put it in Calls or Music first"
+  if [[ $mode == music ]]; then profile=a2dp-sink-$want; else profile=headset-head-unit-$want; fi
+  read -r id index < <(jq -r --arg profile "$profile" \
+    '"\(.id) \(first(.profiles[] | select(.name == $profile) | .index) // "")"' <<<"$json")
+  [[ -n $index ]] || die "the headset has no $want in $mode mode"
+  if [[ $(jq -r '.current // ""' <<<"$json") != "$profile" ]]; then
+    wpctl set-profile "$id" "$index"
+  fi
+  if [[ $mode == calls ]]; then
+    headset_mic "$id"
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# The devices
+# ---------------------------------------------------------------------------
+
+# Every real output and input (a node of a device: the filters' have none)
+# and the defaults, as one JSON object:
+#
+#   {"outputs": [DEVICE], "inputs": [DEVICE], "defaults": [DEFAULT]}
+#   DEVICE   {"id": ID, "node": NAME, "name": NAME, "kind": KIND}
+#   DEFAULT  {"key": NODE, "name": NAME, "kind": KIND, "set": BOOL,
+#             "output": DEVICE, "input": DEVICE | null}
+#
+# A node's kind is how its device connects. A headphone jack's node is the
+# built-in card's own once its port is a node of its own (UCM's
+# HiFi__Headphones__sink), or its route while the headphones are in.
+devices_json() {
+  pw-dump | jq -c '
+    . as $all
+    | [$all[] | select(.type == "PipeWire:Interface:Device") | {key: (.id | tostring), value: .}] | from_entries
+    | . as $cards
+    | def kind:
+        .info.props as $props
+        | ($cards[$props["device.id"] | tostring].info // {}) as $card
+        | ($props["node.name"] // "") as $name
+        | ([$name, $props["device.profile.name"], $props["device.profile.description"], $props["node.description"],
+            ($card.params.Route[]? | select(.device == $props["card.profile.device"]) | .name, .description)]
+           | map(select(. != null)) | join(" ")) as $said
+        | if ($card.props["device.api"] // $props["device.api"]) == "bluez5" or ($name | startswith("bluez_")) then "bluetooth"
+          elif $card.props["device.bus"] == "usb" or ($name | test("^alsa_(output|input)\\.usb-")) then "usb"
+          elif $said | test("hdmi|displayport"; "i") then "hdmi"
+          elif $said | test("headphone|headset|line[ -]?out"; "i") then "jack"
+          else "builtin" end;
+      # A headset names itself as a device; a card names each of its nodes.
+      def device:
+        .info.props as $props
+        | kind as $kind
+        | {
+            id: .id,
+            node: $props["node.name"],
+            name: ((if $kind == "bluetooth" or $kind == "usb" then $cards[$props["device.id"] | tostring].info.props["device.description"] else null end)
+                   // $props["node.description"] // $props["node.nick"] // $props["node.name"]),
+            kind: $kind,
+            card: ($props["device.id"] | tostring)
+          };
+      [$all[] | select(.type == "PipeWire:Interface:Node") | select(.info.props["device.id"] != null)] as $nodes
+      | [$nodes[] | select(.info.props["media.class"] == "Audio/Sink") | device] as $outputs
+      | [$nodes[] | select(.info.props["media.class"] == "Audio/Source") | device] as $inputs
+      | (first($inputs[] | select(.kind == "builtin")) // null) as $builtin_mic
+      | {
+          outputs: ($outputs | map(del(.card))),
+          inputs: ($inputs | map(del(.card))),
+          defaults: [$outputs[] as $out
+            | (if $out.kind == "bluetooth" or $out.kind == "usb"
+               then first($inputs[] | select(.card == $out.card))
+               elif $out.kind == "builtin" then $builtin_mic
+               else null end) // null
+            | . as $in
+            | {
+                key: $out.node,
+                name: $out.name,
+                kind: $out.kind,
+                set: ($out.kind == "builtin" and $in != null),
+                output: ($out | del(.card)),
+                input: (if $in == null then null else $in | del(.card) end)
+              }]
+        }
+  '
+}
+
+devices() {
+  [[ ${1:-} == --json ]] || usage_error
+  devices_json
+}
+
+# device KEY: the default KEY names as the default output and, when it brings
+# a mic, the default input.
+device() {
+  local key=${1:-} pick output input
+  [[ -n $key ]] || usage_error
+  pick=$(devices_json | jq -c --arg key "$key" 'first(.defaults[] | select(.key == $key)) // empty')
+  [[ -n $pick ]] || die "no output is called $key (dot-audio devices --json lists them)"
+  read -r output input < <(jq -r '"\(.output.id) \(.input.id // "")"' <<<"$pick")
+  wpctl set-default "$output"
+  if [[ -n $input ]]; then
+    wpctl set-default "$input"
+  fi
+}
+
 # ---------------------------------------------------------------------------
 # The level
 # ---------------------------------------------------------------------------
@@ -266,6 +435,10 @@ case "${1:-}" in
   noise) filter noise-suppression kubaos-noise-suppression.service "${2:-}" ;;
   echo) filter echo-cancellation kubaos-echo-cancellation.service "${2:-}" ;;
   takeover) takeover "${2:-}" ;;
+  codec) codec "${2:-}" ;;
+  devices) devices "${2:-}" ;;
+  device) device "${2:-}" ;;
+  status) status "${2:-}" ;;
   level) level ;;
   -h | --help) usage ;;
   *) usage_error ;;

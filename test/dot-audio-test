@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # test/dot-audio-test: `scripts/dot-audio` with `pw-dump`, `pw-record`,
 # `wpctl` and `systemctl` stubbed and a config home of the test's own, so
-# nothing reaches the session's audio. Needs bash, coreutils, jq and awk.
+# nothing reaches the session's audio. It fails closed: the script's PATH
+# holds the stand-ins and links to a few plain tools, so any other program
+# (pactl, bluetoothctl, a real wpctl) is not found, and its runtime folder and
+# bus are empty ones of the test's, so nothing could reach PipeWire or D-Bus.
+# Needs bash, coreutils, jq and awk.
 #
 #   test/dot-audio-test REPO
 #
@@ -31,13 +35,40 @@ graph() {
                        {index: 0, name: "off", priority: 0, available: "yes"},
                        {index: 1, name: "a2dp-sink", priority: 18, available: "yes"},
                        {index: 2, name: "a2dp-sink-aac", priority: 19, available: "yes"},
+                       {index: 6, name: "a2dp-sink-sbc", priority: 17, available: "yes"},
                        {index: 3, name: "headset-head-unit-cvsd", priority: 1, available: "yes"},
                        {index: 4, name: "headset-head-unit", priority: 2, available: "yes"},
                        {index: 5, name: "headset-head-unit-msbc", priority: 3, available: "no"}]}}},
     {id: 50, type: "PipeWire:Interface:Node",
-     info: {props: {"node.name": "out.headset", "device.id": 40, "media.class": "Audio/Sink"}}}
+     info: {props: {"node.name": "out.headset", "device.id": 40, "media.class": "Audio/Sink", "api.bluez5.codec": "ldac"}}}
   ] + if $mic == 1 then [{id: 51, type: "PipeWire:Interface:Node",
      info: {props: {"node.name": "in.headset", "device.id": 40, "media.class": "Audio/Source"}}}] else [] end'
+}
+
+# A laptop's graph: the built-in card (speakers, the headphones on the jack as
+# a node of their own, the mic and an HDMI screen), a Bluetooth headset and a
+# USB one, each with its mic, and the noise filter's source, which has no
+# device.
+machine() {
+  jq -n '
+    def node($id; $device; $class; $name; $description; $extra):
+      {id: $id, type: "PipeWire:Interface:Node",
+       info: {props: ({"node.name": $name, "node.description": $description, "media.class": $class}
+                      + (if $device == null then {} else {"device.id": $device} end) + $extra)}};
+    [
+      {id: 30, type: "PipeWire:Interface:Device", info: {props: {"device.api": "alsa", "device.bus": "pci", "device.description": "Ryzen HD Audio Controller"}}},
+      {id: 40, type: "PipeWire:Interface:Device", info: {props: {"device.api": "bluez5", "device.description": "WH-1000XM4"}}},
+      {id: 60, type: "PipeWire:Interface:Device", info: {props: {"device.api": "alsa", "device.bus": "usb", "device.description": "Arctis Nova Pro Wireless"}}},
+      node(31; 30; "Audio/Sink"; "alsa_output.pci-0000_c4_00.6.HiFi__Speaker__sink"; "Built-in speakers"; {}),
+      node(32; 30; "Audio/Sink"; "alsa_output.pci-0000_c4_00.6.HiFi__Headphones__sink"; "Headphones"; {}),
+      node(33; 30; "Audio/Sink"; "alsa_output.pci-0000_c4_00.1.hdmi-stereo"; "LG ULTRAGEAR"; {"device.profile.name": "hdmi-stereo"}),
+      node(34; 30; "Audio/Source"; "alsa_input.pci-0000_c4_00.6.HiFi__Mic1__source"; "Digital Microphone"; {}),
+      node(41; 40; "Audio/Sink"; "bluez_output.AC_80_0A.1"; "WH-1000XM4"; {}),
+      node(42; 40; "Audio/Source"; "bluez_input.AC_80_0A.0"; "WH-1000XM4"; {}),
+      node(61; 60; "Audio/Sink"; "alsa_output.usb-SteelSeries_Arctis_Nova_Pro_Wireless-00.analog-stereo"; "Arctis Nova Pro Wireless Analog Stereo"; {}),
+      node(62; 60; "Audio/Source"; "alsa_input.usb-SteelSeries_Arctis_Nova_Pro_Wireless-00.mono-fallback"; "Arctis Nova Pro Wireless Mono"; {}),
+      node(70; null; "Audio/Source"; "kubaos.noise-suppression"; "Noise suppression"; {})
+    ]'
 }
 
 # A config home, and stubs that log their arguments to $T/log. `wpctl
@@ -45,36 +76,45 @@ graph() {
 # headset does; `wpctl settings` answers as $T/settings says.
 setup() {
   T="$(mktemp -d "$SCRATCH/XXXXXX")"
-  mkdir -p "$T/stubs" "$T/config"
+  mkdir -p "$T/stubs" "$T/bin" "$T/config" "$T/run"
+  local tool
+  for tool in "${TOOLS[@]}"; do
+    if command -v "$tool" >/dev/null; then ln -s "$(command -v "$tool")" "$T/bin/$tool"; fi
+  done
   graph bluez5 a2dp-sink-aac 0 >"$T/dump.json"
   graph bluez5 headset-head-unit 1 >"$T/calls.json"
   echo "Value: false" >"$T/settings"
   cat >"$T/stubs/pw-dump" <<STUB
-#!/usr/bin/env bash
+#!$T/bin/bash
 cat "$T/dump.json"
 STUB
   cat >"$T/stubs/wpctl" <<STUB
-#!/usr/bin/env bash
+#!$T/bin/bash
 if [[ \$1 == settings && \$# == 2 ]]; then cat "$T/settings"; exit 0; fi
 printf 'wpctl %s\n' "\$*" >>"$T/log"
 if [[ \$1 == set-profile ]]; then cp "$T/calls.json" "$T/dump.json"; fi
 STUB
   cat >"$T/stubs/systemctl" <<STUB
-#!/usr/bin/env bash
+#!$T/bin/bash
 printf 'systemctl %s\n' "\$*" >>"$T/log"
 STUB
   # Two 50 ms blocks: one at half of full scale, one silent.
-  cat >"$T/stubs/pw-record" <<'STUB'
-#!/usr/bin/env bash
-for _ in $(seq 400); do printf '\x00\x40'; done
-for _ in $(seq 400); do printf '\x00\x00'; done
+  cat >"$T/stubs/pw-record" <<STUB
+#!$T/bin/bash
+for _ in \$(seq 400); do printf '\\x00\\x40'; done
+for _ in \$(seq 400); do printf '\\x00\\x00'; done
 STUB
   chmod +x "$T/stubs/"*
   : >"$T/log"
 }
 
+# The plain tools the script and the stand-ins use, linked into the one other
+# folder on its PATH.
+TOOLS=(bash cat cp mkdir rm sed seq od stdbuf awk mawk sleep jq dirname)
+
 run_audio() {
-  PATH="$T/stubs:$PATH" XDG_CONFIG_HOME="$T/config" DOT_AUDIO_WP_TRIES=1 bash "$AUDIO" "$@"
+  env -i HOME="$T" PATH="$T/stubs:$T/bin" XDG_CONFIG_HOME="$T/config" XDG_RUNTIME_DIR="$T/run" \
+    DBUS_SESSION_BUS_ADDRESS="unix:path=$T/run/no-bus" DOT_AUDIO_WP_TRIES=1 bash "$AUDIO" "$@"
 }
 
 flag() { printf '%s\n' "$T/config/kubaos/desktop/audio/$1"; }
@@ -96,7 +136,7 @@ expect() {
 t_a_headset_in_music_reports_its_name_and_mode() {
   setup
 
-  expect "the JSON" "$(run_audio headset status --json)" '{"device":"WH-1000XM4","mode":"music"}'
+  expect "the JSON" "$(run_audio headset status --json)" '{"device":"WH-1000XM4","mode":"music","codec":"aac","codecs":{"calls":["cvsd"],"music":["aac","sbc"]}}'
   expect "the plain status" "$(run_audio headset status)" music
 }
 
@@ -104,7 +144,100 @@ t_without_a_bluetooth_headset_the_status_is_null() {
   setup
   graph alsa analog-stereo 0 >"$T/dump.json"
 
-  expect "the JSON" "$(run_audio headset status --json)" '{"device":null,"mode":null}'
+  expect "the JSON" "$(run_audio headset status --json)" '{"device":null,"mode":null,"codec":null,"codecs":{"calls":[],"music":[]}}'
+}
+
+t_a_profile_that_leaves_the_codec_to_the_headset_reports_the_one_it_runs() {
+  setup
+  graph bluez5 a2dp-sink 0 >"$T/dump.json"
+
+  expect "the codec" "$(run_audio headset status --json | jq -r .codec)" ldac
+}
+
+t_codec_takes_its_profile_in_the_mode_the_headset_is_in() {
+  setup
+
+  run_audio codec sbc
+
+  expect "the profile" "$(asked)" "wpctl set-profile 40 6"
+}
+
+t_codec_in_calls_brings_the_headsets_mic_back_as_the_default() {
+  setup
+  graph bluez5 headset-head-unit-msbc 1 >"$T/dump.json"
+  cp "$T/dump.json" "$T/calls.json"
+
+  run_audio codec cvsd
+
+  expect "the profile, then the default input" "$(asked)" "wpctl set-profile 40 3
+wpctl set-default 51"
+}
+
+t_a_codec_the_headset_lacks_in_its_mode_fails_and_says_so() {
+  setup
+
+  local code=0 err
+  err="$(run_audio codec cvsd 2>&1)" || code=$?
+
+  expect "the exit code" "$code" 1
+  expect "the message" "$err" "dot-audio: the headset has no cvsd in music mode"
+  expect "nothing asked" "$(asked)" ""
+}
+
+t_devices_name_each_outputs_link() {
+  setup
+  machine >"$T/dump.json"
+
+  expect "the outputs" "$(run_audio devices --json | jq -r '.outputs[] | "\(.kind) \(.name)"')" "builtin Built-in speakers
+jack Headphones
+hdmi LG ULTRAGEAR
+bluetooth WH-1000XM4
+usb Arctis Nova Pro Wireless"
+  expect "the inputs, the filter left out" "$(run_audio devices --json | jq -r '.inputs[] | "\(.kind) \(.name)"')" "builtin Digital Microphone
+bluetooth WH-1000XM4
+usb Arctis Nova Pro Wireless"
+}
+
+t_each_default_brings_its_own_mic_the_speakers_the_built_in_one() {
+  setup
+  machine >"$T/dump.json"
+
+  expect "the defaults" "$(run_audio devices --json | jq -r '.defaults[] | "\(.key) \(.set) \(.input.node)"')" "alsa_output.pci-0000_c4_00.6.HiFi__Speaker__sink true alsa_input.pci-0000_c4_00.6.HiFi__Mic1__source
+alsa_output.pci-0000_c4_00.6.HiFi__Headphones__sink false null
+alsa_output.pci-0000_c4_00.1.hdmi-stereo false null
+bluez_output.AC_80_0A.1 false bluez_input.AC_80_0A.0
+alsa_output.usb-SteelSeries_Arctis_Nova_Pro_Wireless-00.analog-stereo false alsa_input.usb-SteelSeries_Arctis_Nova_Pro_Wireless-00.mono-fallback"
+}
+
+t_device_makes_a_default_the_output_and_its_mic_the_input() {
+  setup
+  machine >"$T/dump.json"
+
+  run_audio device bluez_output.AC_80_0A.1
+  run_audio device alsa_output.pci-0000_c4_00.1.hdmi-stereo
+
+  expect "the defaults set" "$(asked)" "wpctl set-default 41
+wpctl set-default 42
+wpctl set-default 33"
+}
+
+t_device_with_no_such_output_fails_and_says_so() {
+  setup
+  machine >"$T/dump.json"
+
+  local code=0 err
+  err="$(run_audio device alsa_output.gone 2>&1)" || code=$?
+
+  expect "the exit code" "$code" 1
+  expect "the message" "$err" "dot-audio: no output is called alsa_output.gone (dot-audio devices --json lists them)"
+  expect "nothing asked" "$(asked)" ""
+}
+
+t_status_says_each_switch() {
+  setup
+  run_audio echo on
+
+  expect "the switches" "$(run_audio status --json)" '{"noise":false,"echo":true,"takeover":false}'
 }
 
 t_calls_takes_the_best_available_headset_profile_and_its_microphone() {

@@ -59,6 +59,10 @@ system-files-check base="origin/main":
 credits-check:
     test/credits/check .
 
+# `scripts/dot-audio` on stand-ins (test/dot-audio-test): PipeWire's and WirePlumber's tools and systemctl stubbed, a config home of its own, no route to the session's audio or bus.
+audio-test:
+    bash test/dot-audio-test .
+
 # The shell's logic tests (test/qml) in Qt's test runner, headless, as `nix flake check` runs them (crates/checks.nix, qml-logic). A message from the QML engine fails them, as it fails the e2e checks. The flake sees the files git knows about: `git add` a new test first.
 qml-test:
     nix build --no-link -L .#checks.{{host}}-linux.qml-logic
