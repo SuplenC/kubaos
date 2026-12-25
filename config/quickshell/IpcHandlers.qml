@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.services
+import qs.modules.overview
 
 // Entry points for `qs ipc call <target> <function>`, bound in Hyprland.
 // The table in docs/CONTRACTS.md is the source of truth; keep them in sync.
@@ -38,6 +39,23 @@ Scope {
                 return `unknown state '${state}': show or hide`;
             Bt.setShowUnnamed(state === "show");
             return Bt.showUnnamed ? "show" : "hide";
+        }
+    }
+
+    // The Overview, on every screen at once.
+    IpcHandler {
+        target: "overview"
+
+        function toggle(): void {
+            Overview.toggle();
+        }
+
+        function open(): void {
+            Overview.show();
+        }
+
+        function close(): void {
+            Overview.hide("", "");
         }
     }
 
