@@ -8,7 +8,11 @@ import "audio.js" as Logic
 
 // Default PipeWire output and input: each one's level and mute, the output's boost and balance,
 // the lists to pick the defaults from, the apps playing and recording, and a Bluetooth headset's
-// mode (`dot-audio headset`).
+// mode and codec (`dot-audio headset`). Over PipeWire's two defaults it keeps the Audio panel's
+// one: a default device that sets the output and its mic together, with each side's own device
+// over it (`chosen`, `ownOutput`, `ownInput`, remembered in `ShellState`). Each device's link and
+// the defaults to pick from are `dot-audio devices`', read again as devices come and go. While
+// `metering` is on, `dot-audio level` reads the default input's peak into `inputLevel`.
 Singleton {
     id: root
 
@@ -38,10 +42,43 @@ Singleton {
     readonly property string headsetDevice: root.headsetState.device
     readonly property string headsetMode: root.headsetState.mode
 
+    // The headset's codec in its mode, and every codec of each mode, best first.
+    readonly property string headsetCodec: root.headsetState.codec
+    readonly property var headsetCodecs: root.headsetState.codecs
+
+    // Every output and input `dot-audio devices` lists, each `{ id, node, name, kind }`, and the
+    // defaults to pick from, each `{ key, name, kind, set, output, input }`.
+    readonly property var outputs: root.deviceState.outputs
+    readonly property var inputs: root.deviceState.inputs
+    readonly property var defaults: root.deviceState.defaults
+    // The default chosen, and each side's own device over it, a node name; "" while a side
+    // follows the default.
+    readonly property var chosen: Logic.chosen(root.defaultsState, root.defaults, root.sink?.name ?? "")
+    readonly property string ownOutput: root.defaultsState.output
+    readonly property string ownInput: root.defaultsState.input
+    readonly property var defaultsState: ({
+            default: ShellState.audioDefault,
+            output: ShellState.audioOutput,
+            input: ShellState.audioInput
+        })
+
+    // The three switches, as `dot-audio status` reads them.
+    readonly property bool noiseSuppression: root.switches.noise === true
+    readonly property bool echoCancellation: root.switches.echo === true
+    readonly property bool takeover: root.switches.takeover === true
+
+    // The default input's peak, 0 to 1, while `metering`.
+    property bool metering: false
+    property real inputLevel: 0
+
     readonly property var sinkVolumes: sink?.audio ? [...sink.audio.volumes] : []
     readonly property var sinkSides: sink?.audio ? [...sink.audio.channels].map(c => Logic.sideOf(PwAudioChannel.toString(c))) : []
     readonly property var streams: Pipewire.nodes.values.filter(n => n.isStream && n.audio)
     property var headsetState: Logic.headsetStatus("")
+    property var deviceState: Logic.devicesStatus("")
+    property var switches: ({})
+    // The nodes the device list was last read for, so a stream coming or going reads nothing.
+    readonly property string deviceNodes: [...root.sinks, ...root.sources].map(n => n.name).join(" ")
 
     // Sets the output's level, up to full, as the volume keys do.
     function setVolume(v: real): void {
@@ -87,6 +124,82 @@ Singleton {
 
     function setDefaultSource(node: PwNode): void {
         Pipewire.preferredDefaultAudioSource = node;
+    }
+
+    // The output or input node named `name`, or null.
+    function node(name: string): PwNode {
+        return [...root.sinks, ...root.sources].find(n => n.name === name) ?? null;
+    }
+
+    // The listed device of the node named `name`, `{ id, node, name, kind }`, or null.
+    function device(name: string): var {
+        return [...root.outputs, ...root.inputs].find(d => d.node === name) ?? null;
+    }
+
+    // Makes the default `key` names the output's, and its mic the input's: both sides follow it.
+    function pickDefault(key: string): void {
+        const choice = root.defaults.find(d => d.key === key);
+        if (!choice)
+            return;
+        root.keep(Logic.pickedDefault(choice, root.source?.name ?? ""));
+        const output = root.node(choice.output.node);
+        if (output)
+            root.setDefault(output);
+        const input = choice.input ? root.node(choice.input.node) : null;
+        if (input)
+            root.setDefaultSource(input);
+    }
+
+    // Gives the output a device of its own, or with "" back to the default's.
+    function setOwnOutput(name: string): void {
+        const target = root.node(name || (root.chosen?.output?.node ?? ""));
+        root.keep(Object.assign({}, root.defaultsState, {
+            output: name
+        }));
+        if (target)
+            root.setDefault(target);
+    }
+
+    // Gives the mic a device of its own, or with "" back to the default's.
+    function setOwnInput(name: string): void {
+        const target = root.node(name || (root.chosen?.input?.node ?? ""));
+        root.keep(Object.assign({}, root.defaultsState, {
+            input: name
+        }));
+        if (target)
+            root.setDefaultSource(target);
+    }
+
+    function keep(state: var): void {
+        ShellState.audioDefault = state.default;
+        ShellState.audioOutput = state.output;
+        ShellState.audioInput = state.input;
+    }
+
+    function refreshDevices(): void {
+        devicesStatus.running = true;
+    }
+
+    // Turns a switch, "noise", "echo" or "takeover", on or off.
+    function setSwitch(name: string, on: bool): void {
+        if (!["noise", "echo", "takeover"].includes(name))
+            return;
+        root.switches = Object.assign({}, root.switches, {
+            [name]: on
+        });
+        switchSet.command = ["dot-audio", name, on ? "on" : "off"];
+        switchSet.running = true;
+    }
+
+    function refreshSwitches(): void {
+        switchesStatus.running = true;
+    }
+
+    function setHeadsetCodec(codec: string): void {
+        if (!root.headset || codec === root.headsetCodec)
+            return;
+        headsetSwitch.command = ["dot-audio", "codec", codec];
+        headsetSwitch.running = true;
     }
 
     function label(node: PwNode): string {
@@ -186,6 +299,12 @@ Singleton {
             Quickshell.execDetached(["pw-metadata", String(stream.id), "target.object", Logic.targetName(device)]);
     }
 
+    // Lets an app follow its side's device again: WirePlumber links it to the default.
+    function followApp(stream: PwNode): void {
+        if (stream)
+            Quickshell.execDetached(["pw-metadata", "-d", String(stream.id), "target.object"]);
+    }
+
     function setHeadsetMode(mode: string): void {
         if (!root.headset || (mode !== "calls" && mode !== "music"))
             return;
@@ -203,9 +322,19 @@ Singleton {
     }
 
     // A headset's mode changes the default devices (A2DP and HFP are nodes of their own), so a
-    // new default is when to read it again.
-    onSinkChanged: root.refreshHeadset()
-    onSourceChanged: root.refreshHeadset()
+    // new default is when to read it again. Whoever set it (the Command menu, a headset taking
+    // over), the panel's default follows.
+    onSinkChanged: {
+        root.refreshHeadset();
+        if (root.sink && root.defaults.length > 0)
+            root.keep(Logic.followSink(root.defaultsState, root.defaults, root.sink.name));
+    }
+    onSourceChanged: {
+        root.refreshHeadset();
+        if (root.source && root.defaults.length > 0)
+            root.keep(Logic.followSource(root.defaultsState, root.defaults, root.sink?.name ?? "", root.source.name));
+    }
+    onDeviceNodesChanged: root.refreshDevices()
 
     // Nodes only report volume, mute and properties while bound.
     PwObjectTracker {
@@ -226,5 +355,56 @@ Singleton {
         id: headsetSwitch
 
         onExited: root.refreshHeadset()
+    }
+
+    Process {
+        id: devicesStatus
+
+        command: ["dot-audio", "devices", "--json"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.deviceState = Logic.devicesStatus(text);
+                if (root.sink)
+                    root.keep(Logic.followSink(root.defaultsState, root.defaults, root.sink.name));
+                if (root.source)
+                    root.keep(Logic.followSource(root.defaultsState, root.defaults, root.sink?.name ?? "", root.source.name));
+            }
+        }
+    }
+
+    Process {
+        id: switchesStatus
+
+        command: ["dot-audio", "status", "--json"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.switches = JSON.parse(text);
+                } catch (e) {
+                    root.switches = {};
+                }
+            }
+        }
+    }
+
+    Process {
+        id: switchSet
+
+        onExited: root.refreshSwitches()
+    }
+
+    // The peak as it comes, about 20 lines a second; gone with nothing to meter.
+    Process {
+        command: ["dot-audio", "level"]
+        running: root.metering && root.source !== null
+        onRunningChanged: {
+            if (!running)
+                root.inputLevel = 0;
+        }
+        stdout: SplitParser {
+            onRead: line => root.inputLevel = Math.max(0, Math.min(1, Number(line) || 0))
+        }
     }
 }

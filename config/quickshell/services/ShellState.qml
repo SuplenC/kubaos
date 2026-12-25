@@ -7,9 +7,10 @@ import qs.settings
 
 // What the shell's own panels change and remember across restarts, in one file,
 // `~/.local/state/quickshell/kubaos.json`: the wallpaper motion mode (`Motion`), whether Bluetooth
-// lists its unnamed devices (`Bt`), the Overview's drags made, which end its tip, and the battery's
-// last few sleeps (`SleepDrain`). One file has one writer, as each write puts the whole of it. The
-// Command menu's on/off pairs read it too (crates/kotodama-kubaos, states.rs).
+// lists its unnamed devices (`Bt`), the Overview's drags made, which end its tip, the battery's
+// last few sleeps (`SleepDrain`), and the audio default with each side's own device over it
+// (`Audio`). One file has one writer, as each write puts the whole of it. The Command menu's on/off
+// pairs read it too (crates/kotodama-kubaos, states.rs).
 Singleton {
     id: root
 
@@ -21,6 +22,11 @@ Singleton {
     property alias overviewLearned: prefs.overviewLearned
     // The battery's last few sleeps, `[{ hours, wh }]`: how long each lasted and what it drained.
     property alias sleepDrains: prefs.sleepDrains
+    // The audio default chosen, by its output's node name, and the node of each side's own
+    // device; "" while a side follows the default.
+    property alias audioDefault: prefs.audioDefault
+    property alias audioOutput: prefs.audioOutput
+    property alias audioInput: prefs.audioInput
 
     FileView {
         path: `${Quickshell.env("XDG_STATE_HOME") || `${Settings.home}/.local/state`}/quickshell/kubaos.json`
@@ -41,6 +47,9 @@ Singleton {
             property bool bluetoothUnnamed: false
             property list<string> overviewLearned: []
             property var sleepDrains: []
+            property string audioDefault: ""
+            property string audioOutput: ""
+            property string audioInput: ""
         }
     }
 }

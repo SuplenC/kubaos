@@ -181,21 +181,130 @@ TestCase {
         compare(Audio.balanced([-1, 1], [0.3, 0.9], 0), [0.9, 0.9]);
     }
 
-    function test_the_headset_status_gives_its_device_and_mode() {
-        compare(Audio.headsetStatus('{"device": "WH-1000XM4", "mode": "music"}'), {
+    function test_the_headset_status_gives_its_device_mode_and_codecs() {
+        compare(Audio.headsetStatus('{"device": "WH-1000XM4", "mode": "music", "codec": "ldac", "codecs": {"calls": ["msbc", "cvsd"], "music": ["ldac", "aac", "sbc"]}}'), {
             device: "WH-1000XM4",
-            mode: "music"
+            mode: "music",
+            codec: "ldac",
+            codecs: {
+                calls: ["msbc", "cvsd"],
+                music: ["ldac", "aac", "sbc"]
+            }
         });
     }
 
     function test_no_mode_or_no_answer_is_no_headset() {
         const none = {
             device: "",
-            mode: ""
+            mode: "",
+            codec: "",
+            codecs: {
+                calls: [],
+                music: []
+            }
         };
 
         compare(Audio.headsetStatus('{"device": "WH-1000XM4", "mode": null}'), none);
         compare(Audio.headsetStatus(""), none);
         compare(Audio.headsetStatus("dot-audio: not found"), none);
+    }
+
+    function test_a_codec_is_named_as_people_know_it_and_the_common_ones_say_what_they_are_for() {
+        compare(Audio.codecName("ldac"), "LDAC");
+        compare(Audio.codecName("msbc"), "mSBC");
+        compare(Audio.codecName("aptx_hd"), "aptX HD");
+        compare(Audio.codecName("newcodec"), "NEWCODEC");
+        compare(Audio.codecWords("aac"), "Very good sound, steady");
+        compare(Audio.codecWords("aptx_hd"), "");
+    }
+
+    function test_each_link_has_its_symbol_and_words() {
+        compare(["bluetooth", "usb", "jack", "hdmi", "builtin"].map(kind => Audio.kindIcon(kind, true)), ["bluetooth", "usb", "headphones", "device_tv", "device_laptop"]);
+        compare(Audio.kindIcon("", false), "mic");
+        compare(Audio.linkWords("jack"), "Headphone jack");
+    }
+
+    // The defaults `dot-audio devices --json` gives on a laptop with a headset.
+    readonly property var builtIn: ({
+            key: "speakers",
+            output: {
+                node: "speakers"
+            },
+            input: {
+                node: "mic"
+            },
+            set: true
+        })
+    readonly property var headset: ({
+            key: "headset",
+            output: {
+                node: "headset"
+            },
+            input: {
+                node: "headset-mic"
+            }
+        })
+    readonly property var screen: ({
+            key: "screen",
+            output: {
+                node: "screen"
+            },
+            input: null
+        })
+    readonly property var defaults: [suite.builtIn, suite.headset, suite.screen]
+
+    function test_the_devices_status_lists_nothing_without_an_answer() {
+        compare(Audio.devicesStatus("").defaults, []);
+        compare(Audio.devicesStatus('{"outputs": [{"node": "a"}], "inputs": [], "defaults": []}').outputs, [{
+                node: "a"
+            }]);
+    }
+
+    function test_the_chosen_default_is_the_states_else_the_one_playing() {
+        compare(Audio.chosen({
+            default: "headset"
+        }, suite.defaults, "speakers"), suite.headset);
+        compare(Audio.chosen({
+            default: "gone"
+        }, suite.defaults, "screen"), suite.screen);
+        compare(Audio.chosen({}, [], "screen"), null);
+    }
+
+    function test_picking_a_default_clears_both_sides_own_devices() {
+        compare(Audio.pickedDefault(suite.headset, "mic"), {
+            default: "headset",
+            output: "",
+            input: ""
+        });
+    }
+
+    function test_a_default_with_no_mic_keeps_the_mic_in_use_as_the_inputs_own() {
+        compare(Audio.pickedDefault(suite.screen, "mic").input, "mic");
+        compare(Audio.pickedDefault(suite.screen, "").input, "");
+    }
+
+    function test_another_output_is_the_outputs_own_and_a_defaults_output_makes_it_the_default() {
+        const state = Audio.pickedDefault(suite.builtIn, "mic");
+
+        compare(Audio.followSink(state, suite.defaults, "speakers"), state);
+        compare(Audio.followSink(state, suite.defaults, "usb-dac"), {
+            default: "speakers",
+            output: "usb-dac",
+            input: ""
+        });
+        compare(Audio.followSink(state, suite.defaults, "headset"), {
+            default: "headset",
+            output: "",
+            input: ""
+        });
+    }
+
+    function test_another_mic_is_the_inputs_own_and_the_defaults_own_mic_follows_it_again() {
+        const state = Audio.pickedDefault(suite.builtIn, "mic");
+        const moved = Audio.followSource(state, suite.defaults, "speakers", "headset-mic");
+
+        compare(moved.input, "headset-mic");
+        compare(Audio.followSource(moved, suite.defaults, "speakers", "mic").input, "");
+        compare(Audio.followSource(state, suite.defaults, "speakers", "mic"), state);
     }
 }
