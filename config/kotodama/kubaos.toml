@@ -594,7 +594,7 @@ run = ["kubaos-specimen"]
 
 [extensions.kubaos.actions.control-center]
 title = "Control center"
-subtitle = "Wi-Fi, Bluetooth, audio, brightness and capture in the shell"
+subtitle = "Wi-Fi, Bluetooth, the output, brightness and capture in the shell"
 icon = "preferences-system"
 keywords = ["quick settings", "panel"]
 run = ["qs", "ipc", "call", "controlcenter", "toggle"]
@@ -636,9 +636,18 @@ keywords = ["bluetooth", "bt", "unnamed", "nameless", "address", "nearby", "pair
 run = ["qs", "ipc", "call", "bluetooth", "unnamed", "hide"]
 shown_when = { state = "bluetooth.unnamed", is = true }
 
+# The Audio panel, under the mute pill: levels, the default device, each
+# side's and each app's, and the switches below.
+[extensions.kubaos.actions.audio]
+title = "Audio"
+subtitle = "Levels, the default device, each app's device and the mic's switches"
+icon = "audio-volume-high"
+keywords = ["sound", "volume", "speakers", "headphones", "microphone", "mic", "output", "input", "panel"]
+run = ["qs", "ipc", "call", "audio", "toggle"]
+
 # The audio switches (scripts/dot-audio, home/audio.nix), flag files in
-# ~/.config/kubaos/desktop/audio. Headset mode, Calls or Music, is a toggle of
-# the Extension itself.
+# ~/.config/kubaos/desktop/audio. Headset mode, Calls or Music, the default
+# device and the headset's codec are toggles of the Extension itself.
 
 [extensions.kubaos.actions.noise-suppression-on]
 title = "Noise suppression on"
