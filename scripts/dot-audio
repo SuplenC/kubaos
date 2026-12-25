@@ -208,6 +208,7 @@ headset_json() {
 # The jq function that names the codec a headset (headset_json) runs in a
 # mode: its profile's own, or for a profile that leaves the pick to the
 # headset (a2dp-sink), the one its nodes run.
+# shellcheck disable=SC2016 # A jq program, whose $ are jq's.
 CODEC_OF='
   def prefix($mode): if $mode == "music" then "a2dp-sink-" else "headset-head-unit-" end;
   def codec_of($headset; $mode):
