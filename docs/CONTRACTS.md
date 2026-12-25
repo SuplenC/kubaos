@@ -516,6 +516,7 @@ Quickshell config lives in `config/quickshell/` with `shell.qml` at its root (th
 |---|---|
 | `qs ipc call session lock` | Lock screen |
 | `qs ipc call session locked` | `true` while the lock screen is up (`scripts/dot-session` waits for `false` before it restarts the shell) |
+| `qs ipc call overview toggle` / `open` / `close` | The Overview on every screen (`SUPER+W`, three fingers up and down, "Overview" in the Command menu). The drags made, which end its tip, are remembered in `~/.local/state/quickshell/kubaos.json` (`overviewLearned`, `"window"` and `"space"`) |
 | `qs ipc call powermenu toggle` | Lock / suspend / log out / restart / shut down |
 | `qs ipc call wallpaper toggle` | Wallpaper picker |
 | `qs ipc call wallpaper animate <always\|ac\|never>` | Wallpaper motion mode, remembered in `~/.local/state/quickshell/kubaos.json` (`animate`; default `Settings.wallpaperAnimate`, `ac`) |

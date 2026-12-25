@@ -142,8 +142,9 @@ and pinning or unpinning a window brings the kept ones in line.
 
 Next and previous (`SUPER + Tab`, `SUPER + CTRL + →/←`, `SUPER + wheel`, the
 bar's wheel) and the three-finger swipe walk the focused screen's workspaces in
-that order, the kept empty ones too. The swipe is Hyprland's own, so it follows
-the fingers: swipe slowly to peek at the workspace beside. From a group's last
+that order, the kept empty ones too. Three fingers up open the Overview and
+down close it (`qs ipc call overview open`, `close`). The sideways swipe is
+Hyprland's own, so it follows the fingers: swipe slowly to peek at the workspace beside. From a group's last
 with windows, next opens the empty one after it, and next again goes to the
 first of the group on the right; from a group's first, previous goes to the
 last of the group on the left. At either end they stay; the swipe never makes a
@@ -189,6 +190,18 @@ group is already that screen's own; each takes the focused screen's shown
 workspace and its group when left out (`nil`). The bar's Move to screen lists
 every screen but a screen's own group's own, so a borrowed group can join the
 group of the screen it is shown on.
+
+`SUPER + SHIFT + Page_Down` and `Page_Up` move the active window to the next or
+previous workspace of the focused screen, as next and previous walk them, and
+follow it (`dot.workspaces.move_window_step(1)`, `-1`). The Overview moves a
+window by its address: `move_window_to(address, id, beside, side)` (beside
+window `beside` there, on its `side`, through dwindle's preselect),
+`move_window_between(address, block, index, "<connector>")` (a new workspace
+at place `index`, the ones from there shifting along) and
+`move_window_after(address, block, "<connector>")` (a new one after the
+group's last); `focus_window(address)` and `close_window(address)` are a
+press on a window and the delete slot's. It carries a workspace with the
+bar's `carry` and `move_to_group`, and deletes one with `delete_workspace`.
 
 ### Workspace groups: pinning a screen
 

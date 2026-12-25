@@ -49,6 +49,7 @@ Quickshell hot-reloads on save. `~/.config/quickshell` is a read-only copy (`hom
 |---|---|
 | `qs ipc call session lock` | Lock screen |
 | `qs ipc call session locked` | `true` while locked |
+| `qs ipc call overview toggle` / `open` / `close` | The Overview on every screen (SUPER+W) |
 | `qs ipc call powermenu toggle` | Lock / suspend / log out / restart / shut down |
 | `qs ipc call wallpaper toggle` | Wallpaper picker |
 | `qs ipc call wallpaper settings` | Wallpaper picker on its Settings tab (Motion) |
@@ -142,6 +143,11 @@ modules/
   osd/                  volume / brightness OSD
   lock/                 Lock (WlSessionLock, the stills taken as it locks), LockSurface (the
                         template with the windows' stills and what rings), Auth (PAM)
+  overview/             Overview (the world, once for every screen: the desk read from Hyprland,
+                        what is carried, the delete slot, the keys), OverviewSurface (a screen's
+                        part, in its frame), OverviewSpace (a miniature), OverviewWindow (a
+                        window's frozen picture), Glider (a part's glide to its new place),
+                        overview.js (the layout and the carrying's rules)
   powermenu/            PowerMenu (the line, its facts and the tiles, its keys and holds),
                         PowerTile (one action: symbol, name, tooltip, held fill)
   clock/                ClockPopup (the bar clock's card, on the services), ClockCard (its clock and
