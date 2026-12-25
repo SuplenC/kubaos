@@ -31,6 +31,15 @@ Scope {
     }
 
     IpcHandler {
+        target: "audio"
+
+        // The Audio panel, under the mute pill: opened, or closed if it is open.
+        function toggle(): void {
+            Panels.toggle("audio");
+        }
+    }
+
+    IpcHandler {
         target: "bluetooth"
 
         // Whether Nearby lists the devices that send no name: show or hide. Remembered.
