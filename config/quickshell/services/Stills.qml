@@ -25,7 +25,7 @@ Singleton {
     readonly property var reading: root.settling ? root.read() : null
 
     onReadingChanged: {
-        if (root.reading !== null)
+        if (root.reading !== null && !Placed.same(root.reading, root.taken))
             root.taken = root.reading;
     }
 
@@ -75,8 +75,9 @@ Singleton {
         return sets;
     }
 
-    // How long Hyprland's answer to `take`'s read is waited for: it comes within a few
-    // milliseconds, before the first frame of a move drawn on the set.
+    // How long a window may still move to where Hyprland's answer to `take`'s read puts it. The
+    // answer comes within milliseconds, before the first frame drawn on the set, so a window
+    // moves before anyone sees it.
     Timer {
         id: settle
 

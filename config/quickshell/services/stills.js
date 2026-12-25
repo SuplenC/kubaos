@@ -60,3 +60,17 @@ function placed(clients, monitor) {
         height: each.height
     }));
 }
+
+// Whether two takings (`{ screen: [{ address, x, y, width, height }] }`) hold the same windows
+// in the same places and order: a set read again unchanged is kept, so nothing that draws it
+// captures its windows again.
+function same(a, b) {
+    const screens = Object.keys(a);
+    if (screens.length !== Object.keys(b).length)
+        return false;
+    return screens.every(screen => {
+        const one = a[screen];
+        const other = b[screen];
+        return Array.isArray(other) && one.length === other.length && one.every((each, i) => each.address === other[i].address && each.x === other[i].x && each.y === other[i].y && each.width === other[i].width && each.height === other[i].height);
+    });
+}

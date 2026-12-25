@@ -120,4 +120,28 @@ TestCase {
     function test_a_screen_hyprland_doesnt_list_holds_nothing() {
         compare(Stills.placed([client(2)], null), []);
     }
+
+    function test_a_set_read_again_unchanged_is_the_same() {
+        const one = {
+            "DP-1": [{
+                    address: "0x1",
+                    x: 20,
+                    y: 60,
+                    width: 800,
+                    height: 600
+                }]
+        };
+        const moved = {
+            "DP-1": [Object.assign({}, one["DP-1"][0], {
+                    x: 40
+                })]
+        };
+
+        verify(Stills.same(one, JSON.parse(JSON.stringify(one))));
+        verify(!Stills.same(one, moved), "a window moved is a new set");
+        verify(!Stills.same(one, {}), "a screen gone is a new set");
+        verify(!Stills.same(one, {
+            "DP-1": []
+        }), "a window gone is a new set");
+    }
 }
