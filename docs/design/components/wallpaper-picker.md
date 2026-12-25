@@ -2,7 +2,7 @@
 
 The shell's wallpaper picker: QML `WallpaperPicker` in `config/quickshell/modules/wallpaper/`, opened by Super+Ctrl+Space, the control center's Wallpaper and the Command menu. Its mockup page is the source of truth: Shell surfaces, Wallpaper picker, in `design/mockups/`. It is built from the library: the `Lock` template, `DepthPicture`, `Tabs`, `Button`, `ButtonBar`, `IconButton`, `Chip`, `Switch`, `List`, `EmptyState`, `Shortcuts` and `Tooltip`.
 
-*Not built yet: the shell's picker is still a bottom-edge sheet of thumbnails with a settings tab; the gallery below is the mockup's.*
+*Not built yet: nothing captures the windows, so the Desktop and Lock frames show none (GalleryArt's `windows` is where their stills go); a desktop frame's bar is the `Lock` template's, its clock pill alone; a video's frame shows its poster, its loop not playing; and on a lock D changes the depth with the clock in place, no fade round it.*
 
 ## The wall
 

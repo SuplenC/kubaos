@@ -19,7 +19,7 @@ Tokyo at night. Nothing is drawn round the screen: the bar lies along its top on
   | System monitor | Under its pill, a twin of the two above; one of the three |
   | Counters | Under their pill |
   | Power menu | Above the middle of the bottom edge |
-  | Wallpaper picker | Above the middle of the bottom edge, the bar away |
+  | Wallpaper picker | The whole screen, the bar away |
   | OSD | Small card above the middle of the bottom edge |
   | Notification popups and the bell's peek | Under the bell, clamped from the screen's edges; the peek is a card of its own under the bell. While a card is open where the popups stand, they stand beside it toward the middle, and wait, their time held, while there is no room beside it. Opening the notifications panel takes them |
   | Clock popup | Under the bar's clock |
@@ -52,7 +52,7 @@ Quickshell hot-reloads on save. `~/.config/quickshell` is a read-only copy (`hom
 | `qs ipc call overview toggle` / `open` / `close` | The Overview on every screen (SUPER+W) |
 | `qs ipc call powermenu toggle` | Lock / suspend / log out / restart / shut down |
 | `qs ipc call wallpaper toggle` | Wallpaper picker |
-| `qs ipc call wallpaper settings` | Wallpaper picker on its Settings tab (Motion) |
+| `qs ipc call wallpaper view <picture\|desktop\|lock>` | Wallpaper picker on that view |
 | `qs ipc call wallpaper animate <always\|ac\|never>` | Wallpaper motion, remembered across restarts |
 | `qs ipc call wallpaper status` | What's shown, which screens play a video (JSON) |
 | `qs ipc call notifications toggle` | The notifications panel (SUPER+N) |
@@ -174,8 +174,10 @@ modules/
                         Section (a reading's card), Line, Processes and ProcessDetails (the
                         busiest in a K.Table, a row's details, End and Kill), panel.js (its
                         subtitle and rows)
-  wallpaper/            Wallpaper (background, crossfade, preview), WallpaperPicker,
-                        WallpaperSettings (the picker's Settings tab)
+  wallpaper/            Wallpaper (background, crossfade, preview), WallpaperPicker (the
+                        gallery), GalleryArt (a frame: the Lock template, scaled, and its
+                        placard), GalleryLamp (a picture's neon lamp and its light), GalleryBar
+                        (the bar along the foot), gallery.js (keys, steps, words, colours)
   polkit/               Polkit agent + dialog (off by default)
 ```
 
@@ -202,8 +204,7 @@ Every panel works without a mouse. Esc closes it.
 - Clock popup (click the bar's clock): type a date or date maths to search, Enter copies the answer, Ctrl+Enter copies it as ISO. With nothing typed, Left/Right or the wheel change month and T goes to today; clicking the month name opens the year view. Esc leaves the settings page or the year view, then closes.
 - System monitor (click the bar's monitor pill, right-click it to hide it): click a process for its details, then End or Kill and confirm; the info button in the bottom right corner shows uptime, the kernel and the load. Esc closes.
 - Power menu: ← → or Tab along the tiles, Enter or Space; L and S lock and suspend at once, O, R and D log out, restart and shut down held. With apps that won't quit, Tab and the arrows go round Show and Quit anyway (held), Esc back to the tiles. Once the room has gone dark, any key or a press brings the desktop back.
-- Wallpaper picker: h/j/k/l or arrows move (the desktop previews the selection), Tab switches folder, S opens Settings, Enter applies, Esc goes back to the current wallpaper.
-- Wallpaper settings (the picker's last tab): Tab/Shift+Tab or Up/Down between rows, Left/Right change a value (Shift: 10 steps), Home/End to the ends, Space toggles, Enter activates or edits a colour, Delete resets to the default, Esc back to the wallpapers.
+- Wallpaper picker: ← → (h/l) along the wall, ↑ ↓ (k/j) a floor up or down, 1 2 3 the Picture, Desktop and Lock views, F or Space steps the picture in front out to the full screen and back, W wakes the lock or lets it rest, D turns its depth on or off, Enter applies, Esc cancels (closing the shortcuts first), ? shows every key.
 - Lock screen: type the password and press Enter. Esc clears the field.
 - Polkit prompt: type the password and press Enter. Tab reaches Cancel and Authenticate; Esc cancels.
 

@@ -469,6 +469,7 @@ What a wallpaper's depth is (ADR 0004): a foreground cut-out the lock draws over
   - `dot-theme show-set <set>` / `dot-theme hide-set <set>`: one set into the picker, whole, or out of it; the last set stays
   - `dot-theme apply`: regenerate from the current wallpaper (used at login). Skips matugen and the reloads when the wallpaper (path, mtime, size; for a video also its poster's), the scheme, the mode, the matugen binary and the content of `config/matugen/config.toml`, `config/matugen/templates/*` and the oh-my-posh template all match the last successful run, and every output file exists. The record is `~/.local/state/theme/.stamp`, written after each successful run. `dot-theme apply --force` always regenerates; `set`, `next`, `prev`, `folder` and `toggle-folder` always do.
   - `dot-theme current`: print current wallpaper (absolute path)
+  - `dot-theme scheme <file>`: matugen's colours of a picture (a video's poster), dark and light, made without applying them: `matugen --json hex --dry-run` into `~/.local/state/theme/schemes/<md5 of the path>.json`, made again only when the picture is newer than it; prints the file's path. The wallpaper picker draws each picture in its own scheme from these, made one at a time, the picture in front first
 - Generated output (never committed) goes to `~/.local/state/theme/`:
 
 | File | Consumer | Format |
@@ -522,7 +523,7 @@ Quickshell config lives in `config/quickshell/` with `shell.qml` at its root (th
 | `qs ipc call powermenu toggle` | Lock / suspend / log out / restart / shut down. Asked for while the Overview is drawn (by this or `Panels.open("powermenu")`), arriving, open or closing, the Overview closes as its Esc closes it and the menu opens once it is shut (`Overview.powerMenuShown`); meanwhile the frame keeps the keyboard and no key but Esc, which drops the request, reaches a panel, and asked again it stays asked |
 | `qs ipc call wallpaper toggle` | Wallpaper picker |
 | `qs ipc call wallpaper animate <always\|ac\|never>` | Wallpaper motion mode, remembered in `~/.local/state/quickshell/kubaos.json` (`animate`; default `Settings.wallpaperAnimate`, `ac`) |
-| `qs ipc call wallpaper settings` | Wallpaper picker on its Settings tab |
+| `qs ipc call wallpaper view <picture\|desktop\|lock>` | Wallpaper picker on that view |
 | `qs ipc call wallpaper status` | JSON: `wallpaper`, `video`, `mode`, `allowed`, `onBattery`, `screensOff`, `playing` (screen name -> video path) |
 | `qs ipc call notifications toggle` / `open` | The notifications panel (`SUPER+N`, "Notifications" in the Command menu) |
 | `qs ipc call notifications toggleDnd` / `dnd <on\|off>` / `clear` | Do not disturb on or off (during a share or a fullscreen window, off holds until it ends), clear all |
