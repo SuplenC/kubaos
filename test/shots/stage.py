@@ -20,11 +20,21 @@ by the harness's own (HARNESS/drivers/stand-ins): no video, no exclusive zones, 
 The drivers in HARNESS/drivers go to OUT/drivers, and TREE's boot splash sign (its pictures under
 system/files/plymouth/kubaos) to OUT/plymouth, where the power menu's dark draws it from in place of
 the installed theme.
+
+The wallpaper picker's stand-in reads its fixtures from `qs/services/fixtures.js`, written over the
+harness's empty one: each picture the stand-in lists has its scheme, matugen's JSON as `dot-theme
+scheme` makes it (kept in the shots' cache by the picture's path, as the sets are pinned), and the
+two pictures the mockup's depth layers are cut for have their `.depth` folder in OUT, the layers
+made PNG as the contract names them.
 """
 
+import hashlib
+import json
+import os
 import pathlib
 import re
 import shutil
+import subprocess
 import sys
 
 LAYERSHELL = re.compile(r"^\s*WlrLayershell\.\w+\s*:.*$\n?", re.M)
@@ -41,6 +51,60 @@ def fill(path: pathlib.Path, wallpapers: str, icons: str) -> None:
     text = path.read_text()
     if "@WALLPAPERS@" in text or "@ICONS@" in text:
         path.write_text(text.replace("@WALLPAPERS@", wallpapers).replace("@ICONS@", icons))
+
+
+# The pictures whose depth layers the mockups carry, by their set.
+DEPTH = {"japanese": ["shinjuku-purple-hour", "tokyo-tower-blue-hour"]}
+MATUGEN_CONFIG = "[config]\nversion_check = false\ncaching = false\n\n[templates]\n"
+
+
+def scheme(picture: str, work: pathlib.Path) -> str:
+    """matugen's JSON of `picture`, as `dot-theme scheme` makes it, from the cache when it's there."""
+    cache = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "kubaos/shots/schemes"
+    kept = cache / f"{hashlib.md5(picture.encode()).hexdigest()}.json"
+    if kept.is_file():
+        return kept.read_text()
+    home = work / "matugen"
+    home.mkdir(parents=True, exist_ok=True)
+    config = home / "config.toml"
+    config.write_text(MATUGEN_CONFIG)
+    env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(home), XDG_CACHE_HOME=str(home))
+    made = subprocess.run(
+        ["matugen", "image", picture, "-c", str(config), "-t", "scheme-fidelity", "--source-color-index", "0", "--json", "hex", "--dry-run", "-q"],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    cache.mkdir(parents=True, exist_ok=True)
+    kept.write_text(made)
+    return made
+
+
+def fixtures(tree: pathlib.Path, harness: pathlib.Path, out: pathlib.Path, wallpapers: str) -> None:
+    """The wallpaper picker's schemes and depth layers, for the Wallpapers stand-in."""
+    from PIL import Image
+
+    listed = "".join(f.read_text() for f in [harness / "fakes/qs/services/Wallpapers.qml", *(harness / "drivers").glob("*.qml")])
+    pictures = sorted(set(re.findall(r'@WALLPAPERS@/[^"`\s]+\.(?:jpg|mp4)', listed)))
+    # A video's colours are its poster's, as `dot-theme scheme` takes them.
+    source = {p: re.sub(r"\.mp4$", ".poster.jpg", p).replace("@WALLPAPERS@", wallpapers) for p in pictures}
+    schemes = {p.replace("@WALLPAPERS@", wallpapers): scheme(source[p], out) for p in pictures}
+    depth = out / "depth"
+    assets = tree / "design/mockups/src/assets/lock"
+    for folder, names in DEPTH.items():
+        for name in names:
+            made = depth / folder / f"{name}.depth"
+            made.mkdir(parents=True, exist_ok=True)
+            for layer in ("cutout", "plate"):
+                Image.open(assets / f"{name}-{layer}.webp").save(made / f"{layer}.png")
+            (made / "depth.toml").write_text('format = 1\nmethod = "sky"\n')
+    (out / "imports/qs/services/fixtures.js").write_text(
+        ".pragma library\n\n"
+        "// Made by stage.py: each listed picture's scheme by its path, and where the depth folders are.\n"
+        f"var schemes = {json.dumps(schemes)};\n"
+        f"var depth = {json.dumps(str(depth))};\n"
+    )
 
 
 def module(name: str, shell: pathlib.Path, rel: str, dest: pathlib.Path, stand_ins: pathlib.Path) -> None:
@@ -81,6 +145,7 @@ def main() -> None:
     for d in sorted((shell / "modules").iterdir()):
         if d.is_dir():
             module(f"qs.modules.{d.name}", shell, f"modules/{d.name}", imports / "qs/modules" / d.name, stand_ins)
+    fixtures(tree, harness, out, wallpapers)
     drivers = out / "drivers"
     drivers.mkdir()
     for f in (harness / "drivers").glob("*.qml"):

@@ -148,8 +148,28 @@ sysmon-process           sysmon         FrameShot   1176,0,424,1000   sysmon pro
 sysmon-kill              sysmon         FrameShot   1176,0,424,1000   sysmon kill
 sysmon-swap-leave        sysmon         FrameShot   1000,0,600,1000   twins leaving
 sysmon-swap-arrive       sysmon         FrameShot   1000,0,600,1000   twins arriving
-wallpaper                wallpaper      FrameShot   200,440,1200,560  wallpaper
-wallpaper-settings       wallpaper      FrameShot   200,440,1200,560  wallpaper settings
+wallpaper-picture-rest   wallpaper      GalleryShot -                 picture rest
+wallpaper-picture-lit    wallpaper      GalleryShot -                 picture lit
+wallpaper-picture-open   wallpaper      GalleryShot -                 picture open
+wallpaper-picture-nocut  wallpaper      GalleryShot -                 picture disabled
+wallpaper-picture-unmade wallpaper      GalleryShot -                 picture loading
+wallpaper-desktop-rest   wallpaper      GalleryShot -                 desktop rest
+wallpaper-desktop-lit    wallpaper      GalleryShot -                 desktop lit
+wallpaper-desktop-open   wallpaper      GalleryShot -                 desktop open
+wallpaper-desktop-nocut  wallpaper      GalleryShot -                 desktop disabled
+wallpaper-desktop-unmade wallpaper      GalleryShot -                 desktop loading
+wallpaper-lock-rest      wallpaper      GalleryShot -                 lock rest
+wallpaper-lock-lit       wallpaper      GalleryShot -                 lock lit
+wallpaper-lock-open      wallpaper      GalleryShot -                 lock open
+wallpaper-lock-nocut     wallpaper      GalleryShot -                 lock disabled
+wallpaper-lock-unmade    wallpaper      GalleryShot -                 lock loading
+wallpaper-empty          wallpaper      GalleryShot -                 picture empty
+wallpaper-one            wallpaper      GalleryShot -                 picture one
+wallpaper-video          wallpaper      GalleryShot -                 picture video
+wallpaper-flat           wallpaper      GalleryShot -                 lock flat
+wallpaper-full-desktop   wallpaper      GalleryShot -                 desktop full
+wallpaper-full-awake     wallpaper      GalleryShot -                 lock awake
+wallpaper-signsoff       wallpaper      GalleryShot -                 picture signsoff
 powermenu                powermenu      FrameShot   400,640,800,360   powermenu
 powermenu-tip            powermenu      FrameShot   400,640,800,360   powermenu tip
 powermenu-held           powermenu      FrameShot   400,640,800,360   powermenu held

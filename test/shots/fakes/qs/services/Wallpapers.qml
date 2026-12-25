@@ -1,15 +1,20 @@
 pragma Singleton
 import QtQuick
+import "fixtures.js" as Fixtures
 
 // Stand-in for Wallpapers: the pinned wallpaper sets (`@WALLPAPERS@`, filled in when a tree is
-// staged), the neon sign current.
+// staged), the neon sign current. Each listed picture's scheme is made when the tree is staged, and
+// the two pictures the mockups carry depth layers for have them (`fixtures.js`, stage.py).
 QtObject {
     id: root
 
     property string current: "@WALLPAPERS@/shinjuku/kubaos-neon-sign.jpg"
     property string preview: ""
     readonly property string shown: preview || current
-    property bool openSettings: false
+    property string openOn: ""
+    property var schemes: Fixtures.schemes
+    // The pictures turned flat, by path.
+    property var flat: ({})
     property bool listed: true
     readonly property list<string> videoExtensions: ["mp4", "webm", "mkv", "mov"]
     readonly property list<string> imageExtensions: ["jpg", "jpeg", "png", "webp"]
@@ -39,10 +44,32 @@ QtObject {
     }
 
     function poster(path: string): string {
-        return path;
+        return root.isVideo(path) ? path.replace(/\.[^./]+$/, ".poster.jpg") : path;
     }
 
     function refresh(): void {
+    }
+
+    function wantSchemes(paths: var): void {
+    }
+
+    function depthOf(path: string): var {
+        const name = path.split("/").pop().replace(/\.[^.]+$/, "");
+        const folder = `${Fixtures.depth}/${path.split("/").slice(-2, -1)[0]}/${name}.depth`;
+        const made = Fixtures.depth !== "" && ["shinjuku-purple-hour", "tokyo-tower-blue-hour"].includes(name);
+        return {
+            made: made,
+            flat: root.flat[path] === true,
+            cutout: made ? `${folder}/cutout.png` : "",
+            plate: made ? `${folder}/plate.png` : "",
+            tint: ""
+        };
+    }
+
+    function setDepth(path: string, on: bool): void {
+        root.flat = Object.assign({}, root.flat, {
+            [path]: !on
+        });
     }
 
     function folderOf(path: string): string {

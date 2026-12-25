@@ -48,7 +48,6 @@ import qs.modules.frame
 //           last detailed sample, Btrfs quotas off), quotas (the same, the snapshots line's
 //           tooltip showing), bare (no GPU, battery or fan), scrolled (scrolled down to the processes, as a short screen shows them),
 //           process (a process's details, scrolled down to them), kill (its Kill asking first)
-//   wallpaper: settings
 //   powermenu: "" (opened on Lock, nothing played), tip (the keyboard moved onto Shut down, its
 //              tooltip showing), held (Shut down held half way), look-0 to look-4 (the keyboard on
 //              that tile, its look played out on the desktop: Lock, Suspend, Log out, Restart mid
@@ -1270,8 +1269,6 @@ QtObject {
                     })));
         if (driver.panel === "counters" && driver.state === "none")
             Counters.list = [];
-        if (driver.panel === "wallpaper" && driver.state === "settings")
-            Wallpapers.openSettings = true;
         // A scan that has found nothing yet, its skeleton rows with the room to show: emptied
         // before the frame exists, so no row is made and torn down again.
         if (driver.panel === "controlcenter" && driver.state === "scanning")
