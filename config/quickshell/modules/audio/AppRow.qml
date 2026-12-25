@@ -1,0 +1,69 @@
+import QtQuick
+import KubaOS.Components as K
+
+// One app in the Audio panel's Apps card: its tile, its name over its device (an inline Select,
+// "Default" while it follows its side's), centred on the tile, then its level across, its icon
+// muting it. `app` is `{ name, source, picker, level, muted }`.
+K.Stack {
+    id: root
+
+    property var app: ({})
+    property bool input: false
+    // A sample's: the picker lit or drawn open ("lit", "open").
+    property string pickerState: ""
+
+    signal picked(int index)
+    signal moved(real level)
+    signal muteToggled
+
+    fill: true
+    gap: K.Tokens.space.s8
+
+    K.Row {
+        fill: true
+        gap: K.Tokens.space.s12
+        align: "centre"
+
+        K.IconTile {
+            icon: ""
+            name: root.app.name ?? ""
+            source: root.app.source ?? ""
+        }
+
+        K.Stack {
+            fill: true
+
+            K.Text {
+                text: root.app.name ?? ""
+                style: K.Tokens.type.body_strong
+                maximumLines: 1
+            }
+
+            K.Select {
+                inline: true
+                options: root.app.picker?.options ?? []
+                icons: root.app.picker?.icons ?? []
+                currentIndex: root.app.picker?.picked ?? 0
+                focused: root.pickerState === "lit" || activeFocus
+                drawn: root.pickerState === "open" ? 1 : -1
+                drawnAt: currentIndex
+                drawnUp: true
+                onPicked: index => root.picked(index)
+            }
+        }
+    }
+
+    K.Slider {
+        size: "Compact"
+        icon: root.input ? "mic" : root.app.level <= 0 ? "volume_off" : root.app.level < 0.34 ? "volume_mute" : root.app.level < 0.67 ? "volume_down" : "volume_up"
+        value: root.app.level ?? 0
+        toggled: root.app.muted ?? false
+        toggledIcon: root.input ? "mic_off" : "volume_off"
+        toggledWords: qsTr("Muted")
+        toggleLabel: qsTr("Mute %1").arg(root.app.name ?? "")
+        toggledLabel: qsTr("Unmute %1").arg(root.app.name ?? "")
+        Accessible.name: root.app.name ?? ""
+        onMoved: v => root.moved(v)
+        onIconActivated: root.muteToggled()
+    }
+}

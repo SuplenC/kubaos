@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import KubaOS.Components as K
 import qs.services
 import qs.settings
+import qs.modules.audio
 import qs.modules.bar
 import qs.modules.clock
 import qs.modules.controlcenter
@@ -66,7 +67,7 @@ Scope {
         // Whether this window lies over a full-screen one: from when a panel or the bar is asked
         // for over it until both have gone.
         property bool raised: false
-        readonly property var panels: [controlCenter, notificationPanel, clockPopup, sysmonPanel, powerMenu, wallpaperPicker, countersSheet, timeKeepingSheet]
+        readonly property var panels: [controlCenter, notificationPanel, audioPanel, clockPopup, sysmonPanel, powerMenu, wallpaperPicker, countersSheet, timeKeepingSheet]
 
         // The bar over a full-screen window, for as long as the pointer stays on it.
         function peek(): void {
@@ -299,6 +300,14 @@ Scope {
                     shown: root.panel === "controlcenter"
                     twins: [sysmonPanel, notificationPanel]
                     side: 2
+                }
+
+                AudioPanel {
+                    id: audioPanel
+
+                    desk: desk
+                    under: bar.mute
+                    shown: root.panel === "audio"
                 }
 
                 ClockPopup {

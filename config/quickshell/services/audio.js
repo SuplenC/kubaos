@@ -203,7 +203,10 @@ function devicesStatus(text) {
         return {
             outputs: Array.isArray(status?.outputs) ? status.outputs : [],
             inputs: Array.isArray(status?.inputs) ? status.inputs : [],
-            defaults: Array.isArray(status?.defaults) ? status.defaults : []
+            // The built-in speakers and mic, one default, are the built-in set.
+            defaults: Array.isArray(status?.defaults) ? status.defaults.map(d => d.set === true ? Object.assign({}, d, {
+                    name: qsTr("Built-in")
+                }) : d) : []
         };
     } catch (e) {
         return none;

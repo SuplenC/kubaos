@@ -260,6 +260,12 @@ TestCase {
             }]);
     }
 
+    function test_the_built_in_set_is_named_as_one() {
+        const status = Audio.devicesStatus('{"outputs": [], "inputs": [], "defaults": [{"key": "a", "name": "Built-in Audio Analog Stereo", "set": true}, {"key": "b", "name": "LG ULTRAGEAR", "set": false}]}');
+
+        compare(status.defaults.map(d => d.name), ["Built-in", "LG ULTRAGEAR"]);
+    }
+
     function test_the_chosen_default_is_the_states_else_the_one_playing() {
         compare(Audio.chosen({
             default: "headset"
