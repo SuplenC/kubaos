@@ -1,7 +1,7 @@
 pragma Singleton
 import QtQuick
 
-// Stand-in for Players: Spotify playing, the active one, and Firefox paused.
+// Stand-in for Players: Spotify playing the mockups' song, the active one, and Firefox paused.
 QtObject {
     id: root
 
@@ -10,6 +10,8 @@ QtObject {
         property string desktopEntry
         property string dbusName
         property bool isPlaying
+        property string trackTitle
+        property string trackArtist
         property bool canTogglePlaying: true
         property bool canGoNext: true
         property bool canGoPrevious: true
@@ -21,12 +23,16 @@ QtObject {
         desktopEntry: "spotify"
         dbusName: "org.mpris.MediaPlayer2.spotify"
         isPlaying: true
+        trackTitle: "Into the Light"
+        trackArtist: "BerryDeep"
     }
     readonly property Player firefox: Player {
         identity: "Mozilla Firefox"
         desktopEntry: "firefox"
         dbusName: "org.mpris.MediaPlayer2.firefox.instance_1_42"
         isPlaying: false
+        trackTitle: "Lo-fi beats to relax to"
+        trackArtist: "YouTube"
         canGoNext: false
         canGoPrevious: false
     }
