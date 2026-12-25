@@ -2345,4 +2345,70 @@ test("moving a group to the screen whose own group it is moves nothing", functio
   same(world:shown_on("eDP-1"), 2, "still shown")
 end)
 
+test("a new workspace opening between two shifts the later places up a place", function()
+  local groups = { { block = 2, cells = { 21, 22, 23, 24 } } }
+
+  local moves, id = blocks.open_at(groups, 2, 3)
+  same({ arrows(moves), id }, { { "23>24", "24>25" }, 23 }, "at the third")
+  moves, id = blocks.open_at(groups, 2, math.huge)
+  same({ arrows(moves), id }, { {}, 25 }, "after the last")
+  local full = {}
+  for each = 21, 30 do
+    full[#full + 1] = each
+  end
+  same(blocks.open_at({ { block = 2, cells = full } }, 2, 1), nil, "refused")
+end)
+
+test("the Overview moves a window between two workspaces, the later ones shifting up", function()
+  local world, module = two_screens()
+  local windows = fill(world, module, "eDP-1", 3)
+  run(module.focus(1))
+
+  run(module.move_window_between(windows[1].address, 0, 2))
+
+  same({ windows[1].workspace.id, windows[2].workspace.id, windows[3].workspace.id }, { 2, 3, 4 }, "placed")
+  same(world:shown_on("eDP-1"), 1, "the view stays")
+end)
+
+test("the Overview moves a window beside another, preselecting its side", function()
+  local world, module = two_screens()
+  local windows = fill(world, module, "eDP-1", 2)
+
+  run(module.move_window_to(windows[1].address, 2, windows[2].address, "left"))
+
+  same(windows[1].workspace.id, 2, "moved")
+  same(world.layout_messages, { "preselect l" }, "preselected")
+end)
+
+test("the Overview moves a window after its group's last, onto another screen's", function()
+  local world, module = two_screens()
+  local windows = fill(world, module, "DP-1", 2)
+  world:focus_monitor("eDP-1")
+
+  run(module.move_window_after(windows[1].address, 1))
+
+  same(windows[1].workspace.id, 13, "after the last")
+end)
+
+test("a window moves to the next and the previous workspace, and the view follows", function()
+  local world, module = two_screens()
+  fill(world, module, "eDP-1", 3)
+  run(module.focus(2))
+  local window = world:open_window()
+
+  run(module.move_window_step(1))
+  same({ window.workspace.id, world:shown_on("eDP-1") }, { 3, 3 }, "next")
+  run(module.move_window_step(-1))
+  same({ window.workspace.id, world:shown_on("eDP-1") }, { 2, 2 }, "previous")
+end)
+
+test("the Overview closes a window it deleted", function()
+  local world, module = two_screens()
+  local windows = fill(world, module, "eDP-1", 2)
+
+  run(module.close_window(windows[2].address))
+
+  same(world:window_record(windows[2].address), nil, "closed")
+end)
+
 os.exit(failed == 0 and 0 or 1, true)

@@ -56,6 +56,8 @@ function F.new()
     next_window = 1,
     renumbered = 0,
     moves = 0,
+    -- The layout messages dispatched (`hl.dsp.layout`), in order: dwindle's preselects.
+    layout_messages = {},
     events = {},
     commands = {},
   }, F)
@@ -491,6 +493,8 @@ function F:apply(action)
       self:focus_workspace(id)
     end
     self:cleanup()
+  elseif kind == "layout" then
+    self.layout_messages[#self.layout_messages + 1] = args
   elseif kind == "window.close" then
     local window = self:window_record((args.window:gsub("^address:", "")))
     if window then
@@ -513,6 +517,7 @@ function F:api()
       focus = dsp("focus"),
       workspace = { move = dsp("workspace.move"), change_id = dsp("workspace.change_id") },
       window = { move = dsp("window.move"), close = dsp("window.close") },
+      layout = dsp("layout"),
     },
     workspace_rule = function(options) return world:workspace_rule(options) end,
     timer = function(callback, options) return world:timer(callback, options) end,

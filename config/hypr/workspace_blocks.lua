@@ -454,6 +454,31 @@ function M.carry(groups, id, block, index)
   return moves
 end
 
+-- Where each workspace's windows go when a new workspace opens at place `index` (1 the first; past
+-- the last, after it) of the group of `block`: those at its place and after it shift up a place,
+-- the group growing one after its last (`carry` into a group shifts them so), and the id the new
+-- one takes. Nil when there is no such group or it holds ten.
+function M.open_at(groups, block, index)
+  local group = find_group(groups, block)
+  local grown = group and next_place(block, group.cells)
+  if not grown then
+    return nil
+  end
+  local places = { table.unpack(group.cells) }
+  places[#places + 1] = grown
+  table.sort(places)
+  local at = math.max(1, math.min(index, #group.cells + 1))
+  local list = { table.unpack(group.cells) }
+  table.insert(list, at, false)
+  local moves = {}
+  for place, id in ipairs(list) do
+    if id and places[place] ~= id then
+      moves[id] = places[place]
+    end
+  end
+  return moves, places[at]
+end
+
 -- Where each workspace's windows go once workspace `id` is gone from its
 -- group: those after it shift down a place. `groups` as `carry` takes them.
 function M.close_up(groups, id)

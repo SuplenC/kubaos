@@ -747,12 +747,16 @@ function M.previous_group(monitor_name)
   return scroll_group(-1, monitor_name)
 end
 
+local function move_window_at(address, id, follow)
+  hl.dispatch(hl.dsp.window.move({ workspace = tostring(id), follow = follow ~= false, window = "address:" .. address }))
+end
+
 local function move_active_window(id, follow)
   local window = hl.get_active_window()
   if not window then
     return
   end
-  hl.dispatch(hl.dsp.window.move({ workspace = tostring(id), follow = follow ~= false, window = "address:" .. window.address }))
+  move_window_at(window.address, id, follow)
 end
 
 -- Move the active window to a slot on the focused screen, following it unless
@@ -981,6 +985,85 @@ function M.move_to_group(block, id, monitor_name)
       rearrange(monitor, moves)
     end
   end)
+end
+
+-- The side of a window dwindle puts the next one on, as `preselect` names it.
+local PRESELECT = { left = "l", right = "r", top = "u", bottom = "d" }
+
+-- Move window `address` to workspace `id`, the focus staying on its screen, as the binds move the
+-- active one; a workspace that doesn't exist yet is made on the screen its block is on. Beside
+-- `beside`, a window's address there, it tiles on `side` of it ("left", "right", "top" or
+-- "bottom"): dwindle splits the focused window toward its preselected side. The Overview's drop.
+function M.move_window_to(address, id, beside, side)
+  return on_monitor(nil, function(monitor)
+    if not hl.get_workspace(id) then
+      hl.dispatch(hl.dsp.focus({ monitor = home_screen(id, monitor).name }))
+    end
+    if beside and PRESELECT[side] then
+      hl.dispatch(hl.dsp.focus({ window = "address:" .. beside }))
+      hl.dispatch(hl.dsp.layout("preselect " .. PRESELECT[side]))
+    end
+    move_window_at(address, id, false)
+    hl.dispatch(hl.dsp.focus({ monitor = monitor.name }))
+    sync_kept()
+  end)
+end
+
+-- Move window `address` onto a new workspace at place `index` (1 the first) of the group of
+-- `block`, a screen's (the focused one unless named): the windows of that place and those after it
+-- shift up a place, the group growing one after its last (`workspace_blocks.open_at`), as a carry
+-- into the group shifts them. Nothing when the group holds ten.
+function M.move_window_between(address, block, index, monitor_name)
+  return on_monitor(monitor_name, function(monitor)
+    local moves, id = blocks_lib.open_at(drawn_groups(monitor, block), block, index)
+    if not moves then
+      return
+    end
+    rearrange(monitor, moves)
+    M.move_window_to(address, id)()
+  end)
+end
+
+-- Move window `address` onto a new workspace after the last of the group of `block`, a screen's
+-- (the focused one unless named): the empty one the group keeps there, or the next free place.
+function M.move_window_after(address, block, monitor_name)
+  return on_monitor(monitor_name, function(monitor)
+    local _, id = blocks_lib.open_at(drawn_groups(monitor, block), block, math.huge)
+    if id then
+      M.move_window_to(address, id)()
+    end
+  end)
+end
+
+-- Move the active window to the next (`direction` 1) or previous (-1) workspace of the focused
+-- screen, as next and previous walk them, and follow it.
+function M.move_window_step(direction)
+  return function()
+    local monitor = hl.get_active_monitor()
+    local window = hl.get_active_window()
+    if not monitor or not window or not regular(window.workspace) then
+      return
+    end
+    local id = blocks_lib.step(groups_on(monitor), window.workspace.id, direction)
+    if id then
+      reclaim(monitor, id)
+      move_window_at(window.address, id, true)
+    end
+  end
+end
+
+-- Focus window `address`, showing its workspace on its screen: a press on a window in the Overview.
+function M.focus_window(address)
+  return function()
+    hl.dispatch(hl.dsp.focus({ window = "address:" .. address }))
+  end
+end
+
+-- Close window `address`: one let go in the Overview's delete slot, once its time is up.
+function M.close_window(address)
+  return function()
+    hl.dispatch(hl.dsp.window.close({ window = "address:" .. address }))
+  end
 end
 
 -- The windows of workspace `id`, pinned ones aside.
