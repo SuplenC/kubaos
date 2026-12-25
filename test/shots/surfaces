@@ -47,6 +47,7 @@ timekeeping         config/quickshell/modules/timekeeping config/quickshell/modu
 bar+timekeeping+lock+specimen/qml config/quickshell/modules/timekeeping/keeping.js config/quickshell/modules/timekeeping/PillPart.qml
 timekeeping+specimen/qml config/quickshell/modules/timekeeping/TimeKeepingBody.qml config/quickshell/modules/timekeeping/ThingRow.qml config/quickshell/modules/timekeeping/LapsBlock.qml
 timekeeping+lock+specimen/qml config/quickshell/modules/timekeeping/RingBlock.qml
+overview            config/quickshell/modules/overview config/quickshell/modules/frame config/quickshell/services/Hypr.qml config/quickshell/services/Stills.qml config/quickshell/services/stills.js
 lock                config/quickshell/modules/lock config/quickshell/modules/clock/words.js config/quickshell/theme config/quickshell/services/stills.js
 polkit              config/quickshell/modules/polkit
 menu                config/quickshell/modules/menu
