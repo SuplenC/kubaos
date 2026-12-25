@@ -35,7 +35,14 @@ TestCase {
                 rings: 32
             },
             bell: 24,
-            status: shed => item([138, 112, 88, 64, 40, 24][shed], false, false),
+            playing: null,
+            titleWidth: 0,
+            songRoom: 160,
+            mute: {
+                both: 64,
+                mic: 36
+            },
+            status: shed => item([112, 88, 64, 40, 24][shed], false, false),
             clock: (seal, date, weather, recording) => ({
                     before: 20 + (seal ? 28 : 0) + (date === "full" ? 80 : date === "day" ? 50 : 0) + (recording ? 24 : 0),
                     after: 20 + (weather ? 50 : 0) + (recording ? 8 : 0)
@@ -45,7 +52,7 @@ TestCase {
 
     // What `shown` has given up, by name.
     function changes(shown) {
-        return [shown.quiet ? "quiet" : "", shown.name ? "" : "name", shown.title ? "" : "title", shown.rings ? "rings" : "", shown.weather ? "" : "weather", shown.date === "full" ? "" : "day", shown.date === "none" ? "date" : "", shown.merged ? "merged" : "", shown.shed >= 1 ? "shed1" : "", shown.shed >= 2 ? "shed2" : "", shown.shed >= 3 ? "shed3" : "", shown.shed >= 4 ? "shed4" : "", shown.shed >= 5 ? "shed5" : "", shown.seal ? "" : "seal"].filter(Boolean);
+        return [shown.quiet ? "quiet" : "", shown.name ? "" : "name", shown.title ? "" : "title", shown.rings ? "rings" : "", shown.weather ? "" : "weather", shown.date === "full" ? "" : "day", shown.date === "none" ? "date" : "", shown.merged ? "merged" : "", shown.shed >= 1 ? "shed1" : "", shown.shed >= 2 ? "shed2" : "", shown.shed >= 3 ? "shed3" : "", shown.shed >= 4 ? "shed4" : "", shown.micOnly ? "mic" : "", shown.seal ? "" : "seal"].filter(Boolean);
     }
 
     function test_a_wide_bar_gives_nothing_up() {
@@ -70,10 +77,10 @@ TestCase {
     // A side's part goes only once every part before it that could free that side has gone.
     function test_each_side_gives_its_parts_up_in_order() {
         const left = ["quiet", "name", "weather", "day", "date", "merged"];
-        const right = ["quiet", "rings", "weather", "day", "date", "shed1", "shed2", "shed3", "shed4", "shed5"];
+        const right = ["quiet", "rings", "weather", "day", "date", "shed1", "shed2", "shed3", "shed4", "mic"];
         for (let width = 3840; width >= 500; width -= 4) {
             const gone = suite.changes(Fit.fit(suite.bar(width)));
-            for (const [side, last] of [[left, "merged"], [right, "rings"], [right, "shed1"], [right, "shed5"]]) {
+            for (const [side, last] of [[left, "merged"], [right, "rings"], [right, "shed1"], [right, "mic"]]) {
                 if (gone.includes(last))
                     verify(side.slice(0, side.indexOf(last)).every(part => gone.includes(part)), `at ${width}: ${gone}`);
             }
@@ -139,5 +146,58 @@ TestCase {
             doing: [],
             apps: []
         })).title);
+    }
+
+    // Now playing, at the end of the left: its words fold before the title is squeezed, and it goes
+    // once recording has joined the clock.
+    function playingBar(width, title) {
+        return suite.bar(width, {
+            playing: {
+                wide: 300,
+                folded: 128
+            },
+            titleWidth: title
+        });
+    }
+
+    function test_now_playing_folds_for_the_title_then_goes() {
+        let folded = 0;
+        let gone = 0;
+        for (let width = 3840; width >= 500; width -= 4) {
+            const shown = Fit.fit(suite.playingBar(width, 400));
+            if (shown.playing === "folded" && folded === 0)
+                folded = width;
+            if (shown.playing === "none" && gone === 0) {
+                gone = width;
+                verify(shown.merged, `now playing went before recording joined the clock at ${width}`);
+            }
+        }
+        verify(folded > gone && gone > 0, `folded at ${folded}, gone at ${gone}`);
+    }
+
+    function test_now_playing_keeps_its_words_while_the_title_has_its_room() {
+        const shown = Fit.fit(suite.playingBar(3840, 400));
+
+        compare(shown.playing, "wide");
+        verify(shown.title);
+    }
+
+    // With no title to make room for, the words fold only once the left runs short.
+    function test_now_playing_without_a_title_folds_only_for_room() {
+        let width = 3840;
+        while (Fit.fit(suite.playingBar(width - 4, 0)).playing === "wide")
+            width -= 4;
+        const after = Fit.fit(suite.playingBar(width - 4, 0));
+
+        verify(after.playing !== "wide");
+        verify(!after.name, "now playing folded before the group's name went");
+    }
+
+    function test_the_mute_pill_keeps_the_mic_after_status_has_shed_all_it_can() {
+        for (let width = 3840; width >= 500; width -= 4) {
+            const shown = Fit.fit(suite.bar(width));
+            if (shown.micOnly)
+                compare(shown.shed, 4);
+        }
     }
 }

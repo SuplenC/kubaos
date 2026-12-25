@@ -8,8 +8,9 @@ import "fit.js" as Fit
 // start the Command menu's button and the workspaces, then what you're doing: the live preview
 // (while the home is built from a KubaOS checkout), recording, Keep awake and a scheduled action,
 // the Proxy, the keyboard layout (with two or more) and the update marker, each while there is one,
-// and the focused window's title. The clock's time on the screen's exact centre. At the end what
-// opens a card: the timers and alarms, the counters, the tray, the system monitor, the bell and status.
+// the focused window's title, and now playing, beside the clock. The clock's time on the screen's
+// exact centre. At the end what opens a card: the timers and alarms, the counters, the tray, the
+// system monitor, the mute pill, the bell and status.
 //
 // The layouts (`layout`) hold the same items: "bar", a band `size.bar` tall flush with the
 // screen's edges; "floating", one strip `size.bar_strip` tall, its ends round, `size.gap` from the
@@ -17,7 +18,7 @@ import "fit.js" as Fit
 // strip of its own.
 //
 // As it narrows its parts give way in one order (`fit.js`), each side keeping `space.s40` clear of
-// the clock: first the quiet items fold into the ⋯ (`MoreItem`).
+// the clock, or now playing `space.s8`: first the quiet items fold into the ⋯ (`MoreItem`).
 //
 // The edge light lies under what the pointer is on; under an item whose card is open it is the
 // card's own (`K.Sheet`).
@@ -36,6 +37,7 @@ Item {
     readonly property Item counters: countersPill.folded ? more : countersPill
     readonly property Item timeKeeping: timeKeepingPill.folded ? more : timeKeepingPill
     readonly property Item sysmon: root.shown.rings ? rings : sysmonPill
+    readonly property alias mute: mutePill
     readonly property alias bell: bell
     readonly property alias status: status
     // The panel open on this screen, and the item it stands under, which needs no light of the
@@ -46,10 +48,11 @@ Item {
             counters: root.counters,
             timekeeping: root.timeKeeping,
             sysmon: root.sysmon,
+            audio: mutePill,
             notifications: bell,
             controlcenter: status
         })[root.panel] ?? null
-    readonly property Item pointed: doing.pointed ?? clock.pointed ?? apps.pointed ?? monitor.pointed ?? ending.pointed ?? lastly.pointed
+    readonly property Item pointed: doing.pointed ?? playing.pointed ?? clock.pointed ?? apps.pointed ?? monitor.pointed ?? muting.pointed ?? ending.pointed ?? lastly.pointed
 
     readonly property bool band: root.layout === "bar"
     readonly property bool islands: root.layout === "islands"
@@ -102,11 +105,30 @@ Item {
             rings: rings.implicitWidth
         } : null,
         bell: bell.wanted ? bell.implicitWidth : 0,
+        playing: playing.wanted ? {
+            wide: playing.extent(false),
+            folded: playing.extent(true)
+        } : null,
+        titleWidth: title.title === "" ? 0 : title.lead + K.Advances.of(K.Tokens.type.body_strong, /[^\x00-\x7f]/.test(title.title), title.title),
+        songRoom: K.Tokens.size.now_playing,
+        mute: {
+            both: mutePill.extent(false),
+            mic: mutePill.extent(true)
+        },
         status: shed => status.extent(shed),
         clock: (seal, date, weather, recording) => clock.extents(seal, date, weather, recording)
     })
     // The quiet items there are, which the ⋯ holds once they fold.
     readonly property var quiet: [timeKeepingPill, countersPill, update, preview, idle, proxy, keyboard].filter(item => item.wanted)
+
+    // The last of `groups` that holds anything, which a hairline after it follows.
+    function lastHolding(groups: var): Item {
+        for (let index = groups.length - 1; index >= 0; index--) {
+            if (groups[index].holds)
+                return groups[index];
+        }
+        return null;
+    }
 
     // How far down what is `height` tall starts, centred in the glass.
     function centred(height: real): real {
@@ -158,7 +180,8 @@ Item {
         id: start
 
         x: root.out + (root.islands ? commandIsland.width + root.gap : 0)
-        holds: left.width
+        // Now playing, ending an island of its own after the title.
+        holds: left.width + (root.islands && playing.shows ? K.Tokens.space.s8 + playing.width : 0)
 
         Row {
             id: left
@@ -258,11 +281,27 @@ Item {
 
                 y: K.Look.centre(left.height - height, root.dpr)
                 visible: title.title !== "" && root.shown.title
-                // Up to the clock's clear space, and an island's ends and the gap between the two.
-                room: Math.max(0, middle.x + clock.x - start.x - left.x - title.x - root.clear - (root.islands ? 2 * root.pad + root.gap : 0))
+                // Up to the clock's clear space, and an island's ends and the gap between the two, or
+                // `space.s8` before now playing.
+                room: playing.shows ? Math.max(0, playing.x - left.x - title.x - K.Tokens.space.s8) : Math.max(0, middle.x + clock.x - start.x - left.x - title.x - root.clear - (root.islands ? 2 * root.pad + root.gap : 0))
                 screen: root.screen
             }
         }
+    }
+
+    // Now playing ends the start `space.s8` from the clock, as a pill of the clock's own would stand:
+    // the clear space is for the title, which it keeps from the clock. In islands it follows the
+    // title in the start's island.
+    NowPlaying {
+        id: playing
+
+        parent: start
+        x: root.islands ? left.x + left.width + K.Tokens.space.s8 : K.Look.snap(middle.x + clock.x - start.x - K.Tokens.space.s8 - playing.width, root.dpr)
+        y: root.centred(K.Tokens.size.bar_row)
+        window: root.window
+        compact: root.shown.playing === "folded"
+        // Gone from a bar too narrow for it: laid out still, drawn nowhere.
+        folded: root.shown.playing === "none"
     }
 
     K.CommandButton {
@@ -366,8 +405,28 @@ Item {
             }
 
             Rule {
-                visible: ending.holds && (apps.holds || monitor.holds)
-                afterLone: monitor.holds ? monitor.endsLone : apps.endsLone
+                readonly property Item prior: root.lastHolding([apps, monitor])
+
+                visible: muting.holds && prior !== null
+                afterLone: prior?.endsLone ?? false
+                beforeLone: muting.startsLone
+            }
+
+            Group {
+                id: muting
+
+                MutePill {
+                    id: mutePill
+
+                    micOnly: root.shown.micOnly
+                }
+            }
+
+            Rule {
+                readonly property Item prior: root.lastHolding([apps, monitor, muting])
+
+                visible: ending.holds && prior !== null
+                afterLone: prior?.endsLone ?? false
                 beforeLone: ending.startsLone
             }
 
@@ -380,8 +439,10 @@ Item {
             }
 
             Rule {
-                visible: apps.holds || monitor.holds || ending.holds
-                afterLone: ending.holds ? ending.endsLone : monitor.holds ? monitor.endsLone : apps.endsLone
+                readonly property Item prior: root.lastHolding([apps, monitor, muting, ending])
+
+                visible: prior !== null
+                afterLone: prior?.endsLone ?? false
                 beforeLone: lastly.startsLone
             }
 
