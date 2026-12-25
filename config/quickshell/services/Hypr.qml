@@ -157,6 +157,37 @@ Singleton {
             root.workspaces(`move_to_group(${block}, ${id}, "${monitor.name}")`);
     }
 
+    // A window's address as Hyprland's selectors take it: Quickshell gives it without its "0x".
+    function windowAddress(address: string): string {
+        return address.startsWith("0x") ? address : `0x${address}`;
+    }
+
+    // The Overview's drops, through config/hypr/workspaces.lua: window `address` onto workspace
+    // `id`, beside window `beside` there on its `side` ("" for no window); onto a new workspace at
+    // place `index` (1 the first) of the group of `block`; after that group's last.
+    function moveWindowTo(address: string, id: int, beside: string, side: string): void {
+        const by = beside !== "" ? `, "${root.windowAddress(beside)}", "${side}"` : "";
+        root.workspaces(`move_window_to("${root.windowAddress(address)}", ${id}${by})`);
+    }
+
+    function moveWindowBetween(monitor: HyprlandMonitor, address: string, block: int, index: int): void {
+        if (monitor)
+            root.workspaces(`move_window_between("${root.windowAddress(address)}", ${block}, ${index}, "${monitor.name}")`);
+    }
+
+    function moveWindowAfter(monitor: HyprlandMonitor, address: string, block: int): void {
+        if (monitor)
+            root.workspaces(`move_window_after("${root.windowAddress(address)}", ${block}, "${monitor.name}")`);
+    }
+
+    function focusWindow(address: string): void {
+        root.workspaces(`focus_window("${root.windowAddress(address)}")`);
+    }
+
+    function closeWindow(address: string): void {
+        root.workspaces(`close_window("${root.windowAddress(address)}")`);
+    }
+
     function closeWindows(id: int): void {
         root.workspaces(`close_windows(${id})`);
     }

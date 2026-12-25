@@ -87,6 +87,31 @@ QtObject {
         workspaces(`move_to_group(${block}, ${id}, "${monitor.name}")`);
     }
 
+    function windowAddress(address: string): string {
+        return address.startsWith("0x") ? address : `0x${address}`;
+    }
+
+    function moveWindowTo(address: string, id: int, beside: string, side: string): void {
+        const by = beside !== "" ? `, "${windowAddress(beside)}", "${side}"` : "";
+        workspaces(`move_window_to("${windowAddress(address)}", ${id}${by})`);
+    }
+
+    function moveWindowBetween(monitor: var, address: string, block: int, index: int): void {
+        workspaces(`move_window_between("${windowAddress(address)}", ${block}, ${index}, "${monitor.name}")`);
+    }
+
+    function moveWindowAfter(monitor: var, address: string, block: int): void {
+        workspaces(`move_window_after("${windowAddress(address)}", ${block}, "${monitor.name}")`);
+    }
+
+    function focusWindow(address: string): void {
+        workspaces(`focus_window("${windowAddress(address)}")`);
+    }
+
+    function closeWindow(address: string): void {
+        workspaces(`close_window("${windowAddress(address)}")`);
+    }
+
     function closeWindows(id: int): void {
         workspaces(`close_windows(${id})`);
     }
