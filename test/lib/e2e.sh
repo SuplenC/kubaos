@@ -4676,9 +4676,9 @@ c_updaters() {
 
 # The boot splash under Xvfb (Plymouth's X11 renderer), in each mode the
 # machine runs it in: on boot the sign comes on and stays lit; on shutdown
-# and reboot (the modes plymouth-poweroff and plymouth-reboot use) it starts
-# lit and goes to black within a few seconds. A script Plymouth can't run
-# draws nothing, so this fails on that too.
+# and reboot (the modes plymouth-poweroff and plymouth-reboot use) it draws
+# its dark backdrop and nothing on it. A script Plymouth can't run draws
+# nothing, which is black, so this fails on that too.
 c_splash() {
   local theme=/usr/share/plymouth/themes/kubaos unit mode f
   for unit in poweroff:shutdown reboot:reboot; do
@@ -4701,41 +4701,44 @@ c_splash() {
   for _ in $(seq 50); do [[ -S /tmp/.X11-unix/X93 ]] && break; sleep 0.1; done
   splash_mode boot lit-by 6 || bad=1
   for mode in shutdown reboot; do
-    splash_mode "$mode" lit-at 0.3 lit || bad=1
-    splash_mode "$mode" black-by 6 || bad=1
+    splash_mode "$mode" lit-at 0.3 dark || bad=1
+    splash_mode "$mode" lit-at 3 dark || bad=1
   done
   kill "$xvfb" 2>/dev/null
   return "$bad"
 }
 
-# The shutdown-splash system migration on a machine without its units, then
-# a second run, which changes nothing. Plymouth's shutdown units wait for
-# user.slice, the waiter is wanted by every target that ends the machine, and
-# with no plymouthd running its condition fails, so nothing waits.
+# The shutdown-splash system migration on a machine an older release left: no drop-ins, and
+# the unit that held the poweroff for the sign's switch-off enabled. Plymouth's shutdown units
+# then wait for user.slice, the splash quits with its frame kept, and the old unit is gone. Then
+# a second run, which changes nothing.
 shutdown_splash_migration() {
   local mig out unit
   mig="$(ls "$REPO"/migrations/system/*-shutdown-splash.sh)"
-  systemctl disable kubaos-shutdown-splash.service >/dev/null 2>&1 || true
-  rm -rf /etc/systemd/system/plymouth-{poweroff,reboot,halt,kexec}.service.d \
-    /etc/systemd/system/kubaos-shutdown-splash.service
+  rm -rf /etc/systemd/system/plymouth-{poweroff,reboot,halt,kexec,quit}.service.d
+  printf '[Service]\nType=oneshot\nExecStart=/bin/true\n\n[Install]\nWantedBy=poweroff.target\n' \
+    >/etc/systemd/system/kubaos-shutdown-splash.service
+  systemctl enable kubaos-shutdown-splash.service >/dev/null 2>&1
 
   out="$(KUBAOS_DIR="$REPO" bash -euo pipefail "$mig" 2>&1)" || { echo "FAIL $mig:"; echo "$out" | tail; return 1; }
 
   for unit in poweroff reboot halt kexec; do
     grep -qx 'After=user.slice' "/etc/systemd/system/plymouth-$unit.service.d/kubaos-after-session.conf" 2>/dev/null ||
       { echo "FAIL plymouth-$unit.service isn't ordered after user.slice"; return 1; }
-    [[ -L /etc/systemd/system/$unit.target.wants/kubaos-shutdown-splash.service ]] ||
-      { echo "FAIL $unit.target doesn't want kubaos-shutdown-splash.service"; return 1; }
+    [[ ! -e /etc/systemd/system/$unit.target.wants/kubaos-shutdown-splash.service ]] ||
+      { echo "FAIL $unit.target still wants kubaos-shutdown-splash.service"; return 1; }
   done
-  out="$(systemd-analyze verify /etc/systemd/system/kubaos-shutdown-splash.service 2>&1)" ||
-    { echo "FAIL systemd-analyze verify kubaos-shutdown-splash.service:"; echo "$out"; return 1; }
-  ! plymouth --ping 2>/dev/null || { echo "FAIL plymouth --ping answers with no plymouthd"; return 1; }
+  [[ ! -e /etc/systemd/system/kubaos-shutdown-splash.service ]] ||
+    { echo "FAIL kubaos-shutdown-splash.service is still installed"; return 1; }
+  grep -qx 'ExecStart=-/usr/bin/plymouth quit --retain-splash' \
+    /etc/systemd/system/plymouth-quit.service.d/kubaos-retain-splash.conf 2>/dev/null ||
+    { echo "FAIL plymouth-quit.service doesn't keep the splash's last frame"; return 1; }
   out="$(KUBAOS_DIR="$REPO" bash -euo pipefail "$mig" 2>&1)" || { echo "FAIL $mig, run again:"; echo "$out" | tail; return 1; }
   if grep -E '^\s+\+ |creating|replacing' <<<"$out"; then
     echo "FAIL the shutdown-splash migration changed something on its second run (above)"
     return 1
   fi
-  echo "ok   the shutdown-splash migration: Plymouth after user.slice, the waiter wanted and skipped with no plymouthd"
+  echo "ok   the shutdown-splash migration: Plymouth after user.slice, the frame kept on quit, the old waiter gone"
 }
 
 # The boot-theme-tokens system migration on a machine whose themes an older
