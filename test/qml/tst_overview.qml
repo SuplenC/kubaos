@@ -481,6 +481,68 @@ TestCase {
         compare(after.windows.code.rect, suite.area(suite.centre));
     }
 
+    function test_a_tiled_window_let_go_on_the_game_tiles_in_the_half_it_was_shown_in() {
+        const desk = suite.three();
+        const game = suite.keyOf(desk, 23);
+        const carry = suite.carryWindow(desk, "term");
+        carry.target = { kind: "space", space: game, at: { window: "game", side: "right" } };
+        const after = Model.applied(desk, carry, null, suite.m);
+        const split = suite.halves(suite.area(suite.centre));
+
+        compare(after.windows.term.space, game);
+        compare(after.windows.term.rect, split.second);
+        compare(after.windows.game.rect, split.first);
+    }
+
+    function test_a_tiled_window_on_a_new_workspace_takes_the_whole_room() {
+        const desk = suite.three();
+        const carry = suite.carryWindow(desk, "term");
+        carry.target = { kind: "plus", group: 0 };
+        const after = Model.applied(desk, carry, null, suite.m);
+
+        compare(after.windows.term.rect, suite.area(suite.laptop));
+    }
+
+    function test_the_pointer_stands_where_each_target_is_proposed() {
+        const desk = suite.three();
+        const all = suite.views(desk);
+        const window = suite.carryWindow(desk, "term");
+        // A workspace with no window but the carried one is proposed whole.
+        const alone = suite.carryWindow(desk, "mail");
+        const targets = [
+            [window, { kind: "space", space: suite.keyOf(desk, 23), at: { window: "game", side: "left" } }],
+            [alone, { kind: "space", space: suite.keyOf(desk, 1) }],
+            [window, { kind: "between", group: 2, index: 2 }],
+            [window, { kind: "plus", group: 0 }]
+        ];
+        for (const [carry, target] of targets)
+            compare(JSON.stringify(Model.windowTarget(desk, all, Model.pointOf(desk, all, carry, target, suite.m, "DP-2"), carry, suite.m)), JSON.stringify(target));
+        const space = suite.carrySpace(desk, 24);
+        const zones = Model.zonesOf(desk, space, suite.m);
+        const there = { kind: "between", group: 1, index: 1 };
+        compare(JSON.stringify(Model.spaceTarget(desk, all, Model.pointOf(desk, all, space, there, suite.m, "DP-2"), space, zones, suite.m)), JSON.stringify(there));
+        const bin = Model.pointOf(desk, all, window, { kind: "bin" }, suite.m, "DP-2");
+        verify(Model.overBin(Model.viewOf(all, "DP-2"), bin, suite.m));
+    }
+
+    function test_a_press_finds_the_topmost_window_its_workspace_a_slot_or_the_wallpaper() {
+        const desk = suite.three();
+        const all = suite.views(desk);
+        const pulls = suite.keyOf(desk, 22);
+
+        compare(Model.hit(desk, all, Model.pointOf(desk, all, suite.carryWindow(desk, "term"), { kind: "space", space: suite.keyOf(desk, 23), at: { window: "game", side: "left" } }, suite.m), null, suite.m), { kind: "window", id: "game", space: suite.keyOf(desk, 23) });
+        const chat = desk.windows.chat;
+        const box = Model.worldBox(all, { kind: "space", space: pulls });
+        compare(Model.hit(desk, all, { x: box.x + (chat.rect.x + 2) * box.s, y: box.y + (chat.rect.y + 2) * box.s }, null, suite.m), { kind: "window", id: "chat", space: pulls });
+        compare(Model.hit(desk, all, suite.middle(Model.worldBox(all, { kind: "plus", group: 2 })), null, suite.m), { kind: "plus", group: 2 });
+        compare(Model.hit(desk, all, { x: suite.centre.x + 2, y: suite.centre.y + 2 }, null, suite.m), { kind: "wallpaper" });
+    }
+
+    function test_a_group_goes_by_its_name_else_its_number() {
+        compare(Model.nameOf({ block: 3, name: "Studio" }), "Studio");
+        compare(Model.nameOf({ block: 1, name: "" }), "Group 2");
+    }
+
     function test_a_workspace_into_another_group_grows_that_one_and_closes_up_its_own() {
         const desk = suite.three();
         const carry = suite.carrySpace(desk, 22);

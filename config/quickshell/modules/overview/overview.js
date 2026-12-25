@@ -827,6 +827,58 @@ function inSlot(slot, own, m) {
     };
 }
 
+// Where the pointer stands to propose `target` for `carry`: the middle of the zone that proposes
+// it for a workspace; for a window, the middle of the half it would take beside a window, a
+// miniature's middle, a quarter of the gutter into the gap a new workspace would open, a slot's
+// middle; the delete slot's middle on screen `name`. Null where nothing proposes it. What a
+// keyboard's carry and a shot's pose stand the pointer at.
+function pointOf(desk, views, carry, target, m, name) {
+    const middle = box => ({ x: box.x + box.w / 2, y: box.y + box.h / 2 });
+    if (target.kind === "bin") {
+        const view = viewOf(views, name) ?? views[0];
+        return middle(slotBox(view, null, onScreen(m, view.screen)));
+    }
+    if (carry.kind === "space") {
+        const zone = zonesOf(desk, carry, m).find(each => JSON.stringify(each.target) === JSON.stringify(target));
+        return zone ? middle(zone.place) : null;
+    }
+    if (target.kind === "space") {
+        const box = worldBox(views, target);
+        if (!box)
+            return null;
+        if (!target.at)
+            return middle(box);
+        let base = tiledOf(desk, target.space);
+        if (base[carry.id])
+            base = closeUp(base, carry.id, m.windowGap);
+        const rect = base[target.at.window];
+        if (!rect)
+            return middle(box);
+        const split = halves(rect, m.windowGap);
+        const half = target.at.side === "left" || target.at.side === "top" ? split.first : split.second;
+        const at = middle(half);
+        return { x: box.x + at.x * box.s, y: box.y + at.y * box.s };
+    }
+    if (target.kind === "plus")
+        return middle(worldBox(views, target) ?? { x: 0, y: 0, w: 0, h: 0 });
+    for (const v of views) {
+        const section = v.layout.sections.find(each => each.group === target.group);
+        if (!section)
+            continue;
+        const count = section.items.length;
+        const last = section.places[count - 1];
+        const slot = target.index < count ? section.places[target.index] : last;
+        const x = target.index < count ? slot.x - m.gutter / 4 : last.x + last.w + m.gutter / 4;
+        return { x: v.at.x + x, y: v.at.y + slot.y + slot.h / 2 };
+    }
+    return null;
+}
+
+// The name a group goes by: the one the user gave it, else its number, as the bar names it.
+function nameOf(group) {
+    return group.name !== "" ? group.name : `Group ${group.block + 1}`;
+}
+
 // ── Letting go ────────────────────────────────────────────────────────────────────────────────
 
 // What letting go of `carry` at its target asks of Hyprland, as the bar's and the binds' calls
@@ -900,12 +952,25 @@ function applied(desk, carry, placed, m) {
         from.windows = from.windows.filter(each => each !== carry.id);
         if (from.focused === carry.id)
             from.focused = from.windows[0] ?? null;
+        let rect = placed;
         if (!window.floating) {
             const left = closeUp(tiledOf(desk, window.space), carry.id, m.windowGap);
             for (const address of Object.keys(left))
                 next.windows[address] = Object.assign({}, next.windows[address], { rect: left[address] });
+            if (target.kind === "space") {
+                // The halves it was shown taking, its neighbour in the other.
+                const shown = tilesShown(desk, key, carry, m);
+                for (const address of Object.keys(shown)) {
+                    if (address !== carry.id && !desk.windows[address].floating)
+                        next.windows[address] = Object.assign({}, next.windows[address], { rect: shown[address] });
+                }
+                rect = shown[carry.id] ?? null;
+            } else {
+                const screen = screenNamed(next, groupOfBlock(next, target.group).on);
+                rect = tilingArea(screen.width, screen.height, m);
+            }
         }
-        next.windows[carry.id] = Object.assign({}, window, { space: key }, placed ? { rect: placed } : {});
+        next.windows[carry.id] = Object.assign({}, window, { space: key }, rect ? { rect } : {});
         const to = next.spaces[key];
         to.windows = [...to.windows, carry.id];
         to.focused = carry.id;
