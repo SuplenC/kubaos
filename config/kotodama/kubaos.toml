@@ -695,6 +695,18 @@ icon = "input-keyboard"
 keywords = ["keyboard layout", "keymap", "language", "input", "settings"]
 run = ["qs", "ipc", "call", "controlcenter", "keyboard"]
 
+# The Overview (SUPER + W): every workspace on every screen, windows and
+# workspaces carried between them. Its moves are binds too (config/hypr/
+# keybinds.lua), each in the search under its description: "Move window to
+# workspace 3", "Move window to a new workspace", "Move window to the next
+# workspace" and "Move window to the previous workspace".
+[extensions.kubaos.actions.overview]
+title = "Overview"
+subtitle = "Every workspace on every screen: drag windows and workspaces between them (SUPER + W)"
+icon = "view-grid"
+keywords = ["workspaces", "windows", "expose", "mission control", "all windows", "move window", "desk"]
+run = ["qs", "ipc", "call", "overview", "toggle"]
+
 [extensions.kubaos.actions.power-menu]
 title = "Power menu"
 subtitle = "Lock, suspend, log out, restart or shut down"
