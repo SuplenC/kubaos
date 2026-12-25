@@ -18,6 +18,7 @@ singleton Preview 1.0 Preview.qml
 singleton Proxy 1.0 Proxy.qml
 singleton Recorder 1.0 Recorder.qml
 singleton Session 1.0 Session.qml
+singleton ShellState 1.0 ShellState.qml
 singleton Sysmon 1.0 Sysmon.qml
 singleton Time 1.0 Time.qml
 singleton Updates 1.0 Updates.qml

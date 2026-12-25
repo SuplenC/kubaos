@@ -2,7 +2,6 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import Quickshell.Hyprland
 import KubaOS.Components as K
 import qs.services
@@ -15,11 +14,11 @@ import "overview.js" as Model
 // the Hypr service, as the bar's and the binds' asks do.
 //
 // Everything that moves glides from where it is drawn to where the world now puts it: the world
-// says how (`moved`), and each part takes its own place and timing from that.
+// says how (`moving`), and each part takes its own place and timing from that.
 Singleton {
     id: root
 
-    // Asked open: by `qs ipc call overview`, its bind and the bar's workspaces.
+    // Asked open: by `qs ipc call overview`, which its bind, its swipe and the Command menu run.
     property bool open: false
     // Drawn: open, or closing until the flight back into the desktop has landed.
     readonly property bool drawn: root.open || root.arriving || leaving.running
@@ -46,7 +45,8 @@ Singleton {
     property string selected: ""
     property bool keyed: false
     // The drags made with the pointer: "window", "space". Both made, the tip leaves for good.
-    property var learned: Model.learnedOf(learnedFile.text())
+    // The drags made with the pointer, kept in the shell's state (`ShellState`); a shot gives its own.
+    property var learned: []
     property bool tipGone: root.learned.length === 2
     // The last thing let go, which glides into its place: its kind and id.
     property var landing: null
@@ -138,7 +138,8 @@ Singleton {
         root.desk = Model.deskOf(root.input(), root.m, null);
         root.selected = root.desk.shown[root.desk.focused] ?? "";
         root.keyed = false;
-        learnedFile.reload();
+        if (root.given === null)
+            root.learned = [...ShellState.overviewLearned];
         root.tipGone = root.learned.length === 2;
         root.arriving = true;
         Qt.callLater(() => {
@@ -654,15 +655,8 @@ Singleton {
         if (root.learned.includes(drag))
             return;
         root.learned = root.learned.concat([drag]);
-        if (!root.given)
-            learnedFile.setText(Model.learnedText(root.learned));
-    }
-
-    FileView {
-        id: learnedFile
-
-        path: `${Quickshell.env("XDG_STATE_HOME") || `${Quickshell.env("HOME")}/.local/state`}/kubaos/overview.toml`
-        printErrors: false
+        if (root.given === null)
+            ShellState.overviewLearned = root.learned;
     }
 
     // ── The keyboard ──

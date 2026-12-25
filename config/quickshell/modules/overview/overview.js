@@ -1090,19 +1090,3 @@ function rankOf(desk, key) {
         return 3;
     return Math.min(3, Math.abs(group.keys.indexOf(key) - group.keys.indexOf(shown)));
 }
-
-// ── The tip ───────────────────────────────────────────────────────────────────────────────────
-
-// The drags learned, from `overview.toml`'s text: a `learned = [...]` line naming "window" and
-// "space".
-function learnedOf(text) {
-    const line = (text ?? "").split("\n").find(each => /^\s*learned\s*=/.test(each));
-    if (!line)
-        return [];
-    return ["window", "space"].filter(drag => line.includes(`"${drag}"`));
-}
-
-function learnedText(learned) {
-    const drags = ["space", "window"].filter(drag => learned.includes(drag));
-    return `learned = [${drags.map(drag => `"${drag}"`).join(", ")}]\n`;
-}

@@ -622,12 +622,4 @@ TestCase {
         compare(Model.rankOf(desk, suite.keyOf(desk, 24)), 3);
         compare(Model.rankOf(desk, suite.keyOf(desk, 31)), 3);
     }
-
-    // ── The tip ──
-
-    function test_the_drags_learned_are_kept_in_the_state_file() {
-        compare(Model.learnedOf(""), []);
-        compare(Model.learnedOf('learned = ["window"]\n'), ["window"]);
-        compare(Model.learnedOf(Model.learnedText(["window", "space"])), ["window", "space"]);
-    }
 }
