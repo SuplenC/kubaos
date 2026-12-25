@@ -1,0 +1,73 @@
+# Overview
+
+The shell's workspace overview: QML `Overview` in `config/quickshell/modules/overview/`, opened by Super+W, three fingers up and the Command menu's "Overview". Every workspace at once, full screen on every screen: windows and workspaces are carried between workspaces, groups and screens. Its mockup page is the source of truth: Shell surfaces, Overview, in `design/mockups/`. It is built from the library: `Glass`, `DepthPicture`, `FocusRing`, `Banner`, `Sentence`, `Icon` and `Text`.
+
+*Not built yet: three fingers open and close it whole once the swipe is made, never following the fingers, as Hyprland hands a gesture's progress to no client; a window in a miniature casts no shadow, as the library has no shadow of its own to cast; and a gap held in a group (1, 2, empty 3, 4) shows only while Hyprland keeps the empty workspace, which it destroys once left unless it is the one shown.*
+
+## What it is
+
+One world for every screen (`Overview.qml`), read from Hyprland as it opens and moved by the same calls the bar and the binds make, through the Hypr service: a window to a workspace, beside one of its windows or between two workspaces, a workspace to another place in its group or to another group, a window closed and a workspace deleted. Each screen's frame draws its part of the world (`OverviewSurface.qml`, under the bar, which slides away while it is open), so a thing carried from one screen to another is the same thing all the way. The rules are `overview.js`'s, held to the mockup's cases by `test/qml/tst_overview.qml`.
+
+- **Each screen shows its own group** in the middle, its workspaces as miniatures of the screen in rows, up to a 3 × 3 grid's size, then its new slot (`+`), unless the group holds ten. The groups waiting on a screen (a desk position with no screen of its own) sit under it at half the size, each under its name on a chip.
+- **A miniature** is the workspace's glass at the screen's shape, its windows where Hyprland has them, each a frozen picture taken as the Overview opens (Quickshell's `ScreencopyView`, never live), floating ones over the tiles. Each workspace's focused window has the lit tube on its edge at the miniature's scale.
+- **The wallpaper** stays, blurred by `size.lock_blur` and dimmed as the Overview arrives.
+
+| Part | Token |
+|---|---|
+| Screen margin | `space.s48` |
+| Between miniatures | `space.s24` |
+| Between sections | `space.s32` |
+| Name over a section | `size.chip` |
+| Miniature and slot corners | `radius.control` |
+| Window corners, in a miniature | `radius.surface` at the miniature's scale, up to `radius.control` less the gap |
+| Window gaps | `space.s8` at the miniature's scale |
+| Wallpaper blur | `size.lock_blur` |
+| Slit between two | `space.s4` |
+| A carried window, of its miniature | `scale.carried` |
+| Miniature and slot line | `stroke.thin` |
+| New slot lit, carrying / proposed | `opacity.tint` / `opacity.selection` |
+| Zone, of a place's sides / at least, of the screen | `scale.snap` / `scale.snap_least` |
+| Delete slot's room, margin, place | `size.drop_slot`, `space.s16`, `space.s48` in from the corner |
+| Delete slot's timer | `size.progress`, over `duration.undo` |
+| Delete slot warmed / its red glass | `opacity.tint` / `opacity.error_fill` |
+| Drop reach, of the slot's shorter side | `scale.drop_reach` |
+
+## Carrying
+
+The left button drags a window, the right button a whole workspace; a press that never becomes a drag (`space.s8`) goes to what it was on, closing into it. What is carried has the lit line round it from its lift until it lands, and every other part glides out of its way.
+
+- **A window over a workspace** sits in the half of the window under the pointer it would take, the left or right half of a wide one, the top or bottom of a tall one, the rest of the workspace closing up as it would; over an empty workspace it fills it. Let go, it is moved there by Hyprland's preselect, so it lands in that half.
+- **A window in a gutter** between two workspaces opens a slit there: a new workspace at that place, the ones after it shifting along. **Over a group's new slot** the slot lights and the window sits in it alone.
+- **A floating window** keeps its own shape at the target's scale under the pointer, and stays floating where it is let go.
+- **Off every place** a window is carried at `scale.carried` of its miniature, a workspace as lifted.
+- **A workspace** snaps into the room its group opens for it, within its group or another, on any screen; a group with ten refuses it, dimmed, and it goes back.
+- **Esc** puts a carried thing back.
+
+## The delete slot
+
+While something is carried, the delete slot arrives in the bottom right corner of the screen under the pointer, its line full red and its glass warmed. Pulled into its reach the thing is held in it, solid red; let go there, it waits in the slot for `duration.undo` as the slot's timer runs out, then the window closes or the workspace is deleted (the bar's Delete workspace: its windows close and the ones after it shift down). Dragged back out it is carried again, its timer gone. A second one dropped over it covers it, whose time stands still until the second is let go; then the first goes and the second waits afresh. Closing the Overview while one waits lets it go at once.
+
+## The keys
+
+| Keys | What |
+|---|---|
+| Super+W | Opens it; again, or Esc, closes it |
+| Three fingers up / down | Open it / close it |
+| ← → ↑ ↓ | The next workspace that way, across screens, its tube lit; the first key lights the one shown |
+| Shift + ← → ↑ ↓ | Carries the lit workspace's focused window that way |
+| Enter | Goes to the lit workspace: it grows into the screen |
+| Esc | Puts a carried thing back, or closes |
+
+There is no stop for Tab: the arrows move the keyboard across screens. It opens on the focused screen's shown workspace, its tube off until a key.
+
+## The tip
+
+On the focused screen, in the bottom margin's left end, a Tip line on the shell's glass: "Drag a window with the left button, a whole workspace with the right button." It shows every time until both drags have been made with the pointer, then sinks `space.s16` as it fades over `medium`, for good. The drags made are kept in the shell's state (`overviewLearned` in `~/.local/state/quickshell/kubaos.json`).
+
+## Motion
+
+Opening, the screen's own workspace flies from the whole screen into its miniature over `long` on `emphasized_decel` as the wallpaper blurs and dims, the rest arriving after it by how far they stand from it (`swap_lag` and `micro` apart). Closing, the workspace gone to flies back to the whole screen. A drop glides what moved from where it is drawn to its new place over `medium` on `emphasized_decel`, and the rows reflowing round it on `standard_decel`.
+
+## Reduce motion
+
+Opening and closing fade over `short`, and nothing glides: what moves is where it goes at once.

@@ -296,7 +296,7 @@ export default page<Shown>({
   slug: "overview",
   title: "Overview",
   lede: "Every workspace at once, full screen on every screen: carry windows and workspaces between them and across screens.",
-  code: { unbuilt: "a draft: not built" },
+  code: { qml: "Overview", unbuilt: "QML: the swipe's progress and the windows' shadow not built yet" },
   from: ["icon-tile", "icon-button", "hint", "text", "workspaces"],
   stage: {
     live: screen(() => live()),
