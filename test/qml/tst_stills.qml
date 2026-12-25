@@ -12,6 +12,7 @@ TestCase {
     // A screen at 1920 across the layout, showing workspace 2.
     readonly property var screen: ({
             id: 1,
+            // design-allow(size): a test's fixture, not a design value.
             x: 1920,
             y: 0,
             workspace: 2,
@@ -25,6 +26,7 @@ TestCase {
             },
             monitor: 1,
             at: [1940, 60],
+            // design-allow(size): a test's fixture, not a design value.
             size: [800, 600],
             floating: false,
             pinned: false,
@@ -125,14 +127,19 @@ TestCase {
         const one = {
             "DP-1": [{
                     address: "0x1",
+                    // design-allow(size): a test's fixture, not a design value.
                     x: 20,
+                    // design-allow(size): a test's fixture, not a design value.
                     y: 60,
+                    // design-allow(size): a test's fixture, not a design value.
                     width: 800,
+                    // design-allow(size): a test's fixture, not a design value.
                     height: 600
                 }]
         };
         const moved = {
             "DP-1": [Object.assign({}, one["DP-1"][0], {
+                    // design-allow(size): a test's fixture, not a design value.
                     x: 40
                 })]
         };
