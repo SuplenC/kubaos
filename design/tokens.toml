@@ -16,8 +16,9 @@
 # durations, curves, focus glow, opacities and strike (config/hypr/tokens.lua),
 # written by the Nix build; and the boot screens' values (the Plymouth script's
 # token block, kubaos.plymouth and GRUB's theme.txt), checked in.
-# branding/boot.py and branding/make.py read this file for the boot screens'
-# pictures and the logo.
+# branding/neon.py and branding/make.py read this file for the sign's boot
+# layers and the logo; the boot screens' other pictures are cut from the Boot
+# mockup, which draws with these tokens.
 #
 # Lengths are logical pixels. The supported scales are 1, 1.25, 1.5 and 2, so
 # a length lands on whole device pixels at every one of them only when it is a
@@ -1288,13 +1289,13 @@ glint_up = 1.4
 # scales them, and always in the dark palette. Their lengths are the tokens'
 # times the scale they draw at.
 [boot]
-# GRUB has one theme for every screen and can't tell how big a screen is, so
-# it draws at one scale: the desktop's on the laptop's 2880x1800 panel, 1.5.
-# A 1080p screen shows it half as large again as its desktop, and it still
-# fits there. One of `rules.scales`, so every length is whole device pixels.
+# No output reads this one: GRUB's theme is written at 1 and at 2, as the
+# splash's pictures are, and the install picks one by `plymouth_2x_from`. It
+# stays one of `rules.scales`, which the generator checks.
 grub_scale = 1.5
 # Plymouth draws at 2 on a screen this many device pixels tall or taller, and
-# at 1 below. The 2880x1800 panel takes 2, a 1080p or 1440p screen 1.
+# at 1 below; GRUB's install picks its 2x theme by the same height. The
+# 2880x1800 panel takes 2, a 1080p or 1440p screen 1.
 plymouth_2x_from = 1600
 
 # Colour roles. At runtime matugen derives them from the wallpaper

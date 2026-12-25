@@ -1171,17 +1171,42 @@ install_plymouth_theme() {
   fi
 }
 
-# install_grub_theme: the GRUB theme with the .pf2 fonts its theme.txt names. GRUB reads this
-# directory live, on /boot, with the grub.cfg update-grub last wrote, so the fonts are rendered
-# before anything there is touched: a font that won't build leaves the installed theme whole.
-# Fonts theme.txt no longer names go, because Ubuntu's 00_header writes a `loadfont` for every
-# .pf2 in the directory into grub.cfg and GRUB loads them all on every boot. Until update-grub
-# runs, the grub.cfg in place may name a font that went; GRUB reports the missing file, draws the
-# menu in its own `unicode` font and boots.
+# grub_theme_scale: 2 when the screen GRUB draws on is at least `boot.plymouth_2x_from` device
+# pixels tall (the laptop's 2880x1800), where the splash takes its @2x pictures too, else 1. The
+# screen is the built-in panel when there is one, else the first connected one, at its preferred
+# mode, which GRUB_GFXMODE=auto takes from the firmware. With no screen to read (an image build,
+# a machine with no DRM driver yet), 1: GRUB draws the 1x theme at the middle of any screen.
+grub_theme_scale() {
+  local from status modes height=0
+  from="$(sed -n 's/^tokens\.boot\.plymouth_2x_from = \([0-9]*\);$/\1/p' "$FILES_DIR/plymouth/kubaos/kubaos.script")"
+  [[ -n $from ]] || die "kubaos.script holds no tokens.boot.plymouth_2x_from"
+  if ((!IMAGE_BUILD)); then
+    for status in /sys/class/drm/card*-eDP-*/status /sys/class/drm/card*-*/status; do
+      [[ -r $status && "$(<"$status")" == connected ]] || continue
+      modes="${status%/status}/modes"
+      [[ -r $modes ]] || continue
+      height="$(head -n 1 "$modes" | sed -n 's/^[0-9]*x\([0-9]*\).*/\1/p')"
+      [[ -n $height ]] && break
+      height=0
+    done
+  fi
+  if ((height >= from)); then echo 2; else echo 1; fi
+}
+
+# install_grub_theme: the GRUB theme at the screen's scale (grub_theme_scale), with the .pf2 fonts
+# its theme names. The theme for a scale is theme.txt or theme@2x.txt in the repo, and goes in
+# as theme.txt, the file GRUB_THEME names; a new screen of another size takes the other at the
+# next install. GRUB reads this directory live, on /boot, with the grub.cfg update-grub last
+# wrote, so the fonts are rendered before anything there is touched: a font that won't build
+# leaves the installed theme whole. Fonts the theme no longer names go, because Ubuntu's
+# 00_header writes a `loadfont` for every .pf2 in the directory into grub.cfg and GRUB loads them
+# all on every boot. Until update-grub runs, the grub.cfg in place may name a font that went;
+# GRUB reports the missing file, draws the menu in its own `unicode` font and boots.
 install_grub_theme() {
-  local specs ttf family size name tmp f
+  local specs ttf family size name tmp f theme=theme.txt
   local -a wanted=()
-  specs="$(grub_theme_fonts "$FILES_DIR/grub/kubaos/theme.txt")"
+  [[ "$(grub_theme_scale)" == 2 ]] && theme=theme@2x.txt
+  specs="$(grub_theme_fonts "$FILES_DIR/grub/kubaos/$theme")"
   tmp="$(mktemp -d)"
   # A RETURN trap outlives the function that set it, so it clears itself.
   # shellcheck disable=SC2064 # The trap removes this call's directory, expanded now.
@@ -1204,7 +1229,10 @@ install_grub_theme() {
       2> >(grep -v 'unsupported font feature' >&2 || true)
   done <<<"$specs"
 
-  install_dir "$FILES_DIR/grub/kubaos" "$GRUB_THEME_DIR"
+  for f in "$FILES_DIR/grub/kubaos"/*.png; do
+    install_root_file "$f" "$GRUB_THEME_DIR/$(basename "$f")" 0644
+  done
+  install_root_file "$FILES_DIR/grub/kubaos/$theme" "$GRUB_THEME_DIR/theme.txt" 0644
   for f in "$tmp"/*.pf2; do
     [[ -f $f ]] || continue
     install_root_file "$f" "$GRUB_THEME_DIR/$(basename "$f")" 0644

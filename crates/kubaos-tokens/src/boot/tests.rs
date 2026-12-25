@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use super::GrubTheme;
 use super::grub_value;
 use super::plymouth_value;
 use super::push_offset;
@@ -67,20 +68,27 @@ fn a_script_reading_a_token_that_doesnt_exist_fails_to_generate() {
 }
 
 #[test]
-fn grubs_template_takes_colours_fonts_and_sums_at_grubs_scale() {
+fn grubs_template_takes_colours_fonts_and_sums_at_each_themes_scale() {
     let tokens = tokens();
+    let value = |theme: &GrubTheme, expr: &str| grub_value(&tokens, root(), theme, expr).expect(expr);
 
-    let colour = grub_value(&tokens, root(), "color.on_surface_variant").expect("a colour");
-    let font = grub_value(&tokens, root(), "font.body_strong").expect("a type style");
-    let mono = grub_value(&tokens, root(), "font.mono").expect("a type style");
-    let sum = grub_value(&tokens, root(), "size.row + space.s4 - type.body_strong.line").expect("a sum");
-    let half = grub_value(&tokens, root(), "size.dialog/2").expect("half a size");
-
-    assert_eq!(colour, "#d7c3b2");
-    assert_eq!(font, "Geist Medium Regular 21");
-    assert_eq!(mono, "Geist Mono Regular 18");
-    assert_eq!(sum, "42");
-    assert_eq!(half, "375");
+    assert_eq!(value(&GrubTheme::ONE, "color.on_surface_variant"), "#d7c3b2");
+    assert_eq!(value(&GrubTheme::TWO, "color.on_surface_variant"), "#d7c3b2");
+    assert_eq!(value(&GrubTheme::ONE, "font.body_strong"), "Geist Medium Regular 14");
+    assert_eq!(value(&GrubTheme::TWO, "font.body_strong"), "Geist Medium Regular 28");
+    assert_eq!(value(&GrubTheme::TWO, "font.mono"), "Geist Mono Regular 24");
+    assert_eq!(
+        value(&GrubTheme::ONE, "size.row + space.s4 - type.body_strong.line"),
+        "28"
+    );
+    assert_eq!(
+        value(&GrubTheme::TWO, "size.row + space.s4 - type.body_strong.line"),
+        "56"
+    );
+    assert_eq!(value(&GrubTheme::ONE, "size.dialog/2"), "250");
+    assert_eq!(value(&GrubTheme::TWO, "size.dialog/2"), "500");
+    assert_eq!(value(&GrubTheme::ONE, "suffix"), "");
+    assert_eq!(value(&GrubTheme::TWO, "suffix"), "@2x");
 }
 
 #[test]
@@ -98,15 +106,8 @@ fn a_negative_offset_takes_the_sign_before_it_over() {
 }
 
 #[test]
-fn a_font_size_grub_would_draw_between_pixels_is_refused() {
-    let err = grub_value(&tokens(), root(), "font.caption").expect_err("11 at 1.5 is 16.5");
-
-    assert!(err.to_string().contains("font.caption"), "{err}");
-}
-
-#[test]
 fn grubs_template_refuses_a_name_the_tokens_lack() {
-    let err = grub_value(&tokens(), root(), "size.nothing + 4").expect_err("no such size");
+    let err = grub_value(&tokens(), root(), &GrubTheme::ONE, "size.nothing + 4").expect_err("no such size");
 
     assert!(err.to_string().contains("size.nothing"), "{err}");
 }
@@ -118,34 +119,26 @@ fn plymouth_picture(name: &str, scale: u32) -> (u32, u32) {
     } else {
         format!("{name}.png")
     };
-    super::png_size(&root().join("system/files/plymouth/kubaos").join(file)).expect("a picture boot.py draws")
+    super::png_size(&root().join("system/files/plymouth/kubaos").join(file)).expect("a picture boot-pictures.ts cuts")
 }
 
 #[test]
-fn the_prompts_pictures_are_the_sizes_the_tokens_lay_them_out_at() {
+fn the_prompts_pictures_are_the_sizes_the_script_lays_them_out_at() {
     let tokens = tokens();
     let size = |name: &str| u32::from(tokens.size[name]);
-    let offset = u32::from(tokens.focus.offset);
-    let line = u32::from(tokens.types["body_large"].line);
-    let icon = u32::from(tokens.types["body_large"].icon);
+    let glow = u32::from(tokens.focus.far);
 
     for s in [1, 2] {
-        let field = (
-            (size("password") + 2 * offset) * s,
-            (size("control_md") + 2 * offset) * s,
-        );
-        for name in ["field", "field-error", "field-busy"] {
+        let field = ((size("password") + 2 * glow) * s, (size("control_md") + 2 * glow) * s);
+        for name in ["field-lit", "field-error", "field-busy"] {
             assert_eq!(
                 plymouth_picture(name, s),
                 field,
-                "{name} at {s}: rerun branding/boot.py"
+                "{name} at {s}: rerun `just boot-pictures`"
             );
         }
-        for name in ["icon-lock", "icon-busy"] {
-            assert_eq!(plymouth_picture(name, s), (icon * s, icon * s), "{name} at {s}");
-        }
-        for name in ["caret", "bullet", "bullet-busy", "placeholder"] {
-            assert_eq!(plymouth_picture(name, s).1, line * s, "{name} at {s}");
+        for name in ["empty-lit", "empty-error", "typed-lit-1", "typed-busy-1"] {
+            assert_eq!(plymouth_picture(name, s).1, size("control_md") * s, "{name} at {s}");
         }
         for name in ["note-hint", "note-caps", "note-busy", "note-wrong"] {
             assert_eq!(plymouth_picture(name, s).1, size("keycap") * s, "{name} at {s}");

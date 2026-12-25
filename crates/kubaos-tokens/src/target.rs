@@ -85,15 +85,16 @@ pub trait Target: Sync {
 }
 
 /// The toolkits' and the boot's outputs: `kubaos-ui`'s module, `KubaOS.Components`' singletons,
-/// Plymouth's script and theme, GRUB's theme, Kōbō's neon, `kubaos-cursor`'s tokens, Hyprland's and
-/// the mockups' CSS.
+/// Plymouth's script and theme, GRUB's themes, Kōbō's neon, `kubaos-cursor`'s tokens, Hyprland's
+/// and the mockups' CSS.
 pub static TARGETS: &[&dyn Target] = &[
     &RustModule,
     &QmlTokens,
     &QmlSymbols,
     &PlymouthScript,
     &PlymouthTheme,
-    &GrubTheme,
+    &GrubTheme::ONE,
+    &GrubTheme::TWO,
     &KoboNeon,
     &CursorTokens,
     &HyprTokens,

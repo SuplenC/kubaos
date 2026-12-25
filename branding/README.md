@@ -84,13 +84,16 @@ along the glass, is left out.
 The boot assets land in `system/files/`. From `neon.py`: the Plymouth sign
 layers (`plymouth/kubaos/sign-{base,ku,ba,dakuten,kuba,os,lit}{,@2x}.png`,
 2 MB in all, palette PNGs because they ride in the initramfs) and GRUB's
-`grub/kubaos/logo.png`. From `boot.py`: the passphrase field in its states,
-its icons, bullet, caret, placeholder and notes, GRUB's boxes, background and
-key hints, and the fonts both use, all drawn from the design tokens. The
-values the theme files read (`kubaos.script`'s token block, `kubaos.plymouth`,
-GRUB's `theme.txt` from `system/files/grub/theme.txt.in`) are written by
-`cargo run -p kubaos-tokens -- write`, which measures `boot.py`'s pictures:
-run it after `render.sh`. Kōbō carries copies of the mark, the wordmark and
+unlit sign, the same dead glass in truecolour (`grub/kubaos/sign-base{,@2x}.png`).
+Every other boot picture is cut from the Boot mockup (`#/shell/boot`) by
+`design/mockups/scripts/boot-pictures.ts` (`just boot-pictures`): the
+passphrase field in its states with what is typed in it and its notes,
+GRUB's rows, terminal box, background and key hints, and the fonts both use.
+The values the theme files read (`kubaos.script`'s token block,
+`kubaos.plymouth`, GRUB's `theme.txt` and `theme@2x.txt` from
+`system/files/grub/theme.txt.in`) are written by
+`cargo run -p kubaos-tokens -- write`, which measures those pictures: run it
+after both. Kōbō carries copies of the mark, the wordmark and
 `kubaos-sign-1024.png` (`crates/kubaos-kobo/assets/make-assets.sh`).
 
 ## Regenerating
@@ -103,8 +106,9 @@ just branding
 ```
 
 It runs `render.sh` in the flake's `branding` shell: `make.py`, the SVGs
-rendered, `fastfetch.txt`, then `neon.py`, `switch.py` and `boot.py`. Then it writes the
-token outputs that measure the boot pictures. Outside that shell,
+rendered, `fastfetch.txt`, then `neon.py` and `switch.py`. Then it cuts the
+boot pictures from the mockup (`just boot-pictures`) and writes the token
+outputs that measure them. Outside that shell,
 `render.sh` needs `resvg`, ImageMagick, ffmpeg with libvpx and a python3 (3.11 or later, for
 `tomllib`) with numpy and a Pillow built with libimagequant (`PYTHON` picks
 it). Don't hand-edit the SVGs or PNGs, they get overwritten.

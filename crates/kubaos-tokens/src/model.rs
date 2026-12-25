@@ -489,9 +489,11 @@ pub enum Tone {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Boot {
-    /// The one scale GRUB's theme draws at: one of `rules.scales`.
+    /// A scale for GRUB, one of `rules.scales`, which no output reads: GRUB's themes are written
+    /// at 1 and 2 and the install picks one by `plymouth_2x_from`.
     pub grub_scale: f32,
-    /// The screen height in device pixels from which Plymouth draws at 2.
+    /// The screen height in device pixels from which Plymouth draws at 2, and GRUB's install
+    /// picks its 2x theme.
     pub plymouth_2x_from: u16,
 }
 

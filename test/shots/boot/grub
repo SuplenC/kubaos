@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # grub TREE OUT: the GRUB theme of the checkout TREE, booted in QEMU from a rescue image under
-# UEFI and screendumped, into OUT as grub{,-shell}-dark-{1,2}x.png: the menu with KubaOS's
-# entries and its countdown, and the GRUB shell (c). 1x is a 1920x1080 screen, 2x the laptop's
-# 2880x1800; the theme draws at one scale on both, as on a real machine.
+# UEFI and screendumped, into OUT as grub-*-dark-{1,2}x.png: the menu with KubaOS's entries and
+# its countdown (grub), Advanced options (grub-advanced), KubaOS snapshots (grub-snapshots) and a
+# snapshot's kernels (grub-kernels), the menu once a key has stopped its clock (grub-stopped), the
+# entry's editor (grub-edit, e), the GRUB shell (grub-shell, c), and an entry chosen while it
+# loads (grub-chosen). 1x is a 1920x1080 screen, 2x the laptop's 2880x1800, each with the theme
+# its scale takes (`theme@2x.txt` at 2, where the tree has one).
 #
-# The image carries the theme's files and the .pf2 fonts its theme.txt names, made with
-# grub-mkfont as system/25-boot.sh makes them, and a grub.cfg like the one update-grub writes:
-# the theme, its background, and the entries a KubaOS install has. Nothing of the machine's own
-# GRUB, /boot or firmware is read or written. Run by `shots` (`just shots grub`), which pins the
-# tools in KUBAOS_SHOTS_*.
+# The image carries the theme's files and the .pf2 fonts its theme names, made with grub-mkfont as
+# system/25-boot.sh makes them, and a grub.cfg like the one update-grub writes: the theme, its
+# background, and the entries a KubaOS install has, titled as the build titles them. Nothing of the
+# machine's own GRUB, /boot or firmware is read or written. Run by `shots` (`just shots grub`),
+# which pins the tools in KUBAOS_SHOTS_*.
 set -euo pipefail
 
 tree=$1 out=$2
@@ -20,35 +23,57 @@ trap 'if [[ -n $qemu ]]; then kill "$qemu" 2>/dev/null; wait "$qemu" 2>/dev/null
 theme=$work/iso/boot/grub/themes/kubaos
 mkdir -p "$theme"
 cp "$tree"/system/files/grub/kubaos/* "$theme/"
-loadfonts=""
-while read -r line; do
-  size=${line##* }
-  family=${line% Regular *}
-  case $family in
-    Geist) ttf=Geist-Regular.ttf ;;
-    "Geist Medium") ttf=Geist-Medium.ttf ;;
-    "Geist Mono") ttf=GeistMono-Regular.ttf ;;
-    "JetBrains Mono") ttf=JetBrainsMono-Regular.ttf ;;
-    *)
-      echo "shots: grub: no font for $line" >&2
-      exit 1
-      ;;
-  esac
-  name=$(tr 'A-Z' 'a-z' <<<"${ttf%.ttf}")-$size
-  "$KUBAOS_SHOTS_GRUB/bin/grub-mkfont" -n "$family" -s "$size" -r 0x20-0x7e,0xa0-0xff \
-    -o "$theme/$name.pf2" "$tree/system/files/fonts/$ttf" 2>/dev/null
-  loadfonts+="loadfont /boot/grub/themes/kubaos/$name.pf2"$'\n'
-done < <(grep -oE '"[A-Za-z ]+ Regular [0-9]+"' "$theme/theme.txt" | tr -d '"' | sort -u)
 
-# The theme's backdrop, as ImageMagick writes a pixel: RRGGBB in capitals.
-backdrop=$(sed -n 's/^desktop-color: "#\([0-9a-fA-F]*\)"$/\1/p' "$theme/theme.txt" | tr 'a-f' 'A-F')
+# fonts THEME: renders the .pf2 fonts THEME names into the theme's directory and prints a
+# `loadfont` line for each.
+fonts() {
+  local line size family ttf name
+  while read -r line; do
+    size=${line##* }
+    family=${line% Regular *}
+    case $family in
+      Geist) ttf=Geist-Regular.ttf ;;
+      "Geist Medium") ttf=Geist-Medium.ttf ;;
+      "Geist Mono") ttf=GeistMono-Regular.ttf ;;
+      "JetBrains Mono") ttf=JetBrainsMono-Regular.ttf ;;
+      *)
+        echo "shots: grub: no font for $line" >&2
+        exit 1
+        ;;
+    esac
+    name=${ttf%.ttf}
+    name=${name,,}-$size
+    "$KUBAOS_SHOTS_GRUB/bin/grub-mkfont" -n "$family" -s "$size" -r 0x20-0x7e,0xa0-0xff \
+      -o "$theme/$name.pf2" "$tree/system/files/fonts/$ttf" 2>/dev/null
+    echo "loadfont /boot/grub/themes/kubaos/$name.pf2"
+  done < <(grep -oE '"[A-Za-z ]+ Regular [0-9]+"' "$1" | tr -d '"' | sort -u)
+}
 
 # mon SOCKET COMMAND: one command to QEMU's monitor.
 mon() { echo "$2" | socat - "UNIX-CONNECT:$1" >/dev/null; }
 
+# keys SOCKET KEY...: each key to the machine, a moment apart, as a person presses them.
+keys() {
+  local sock=$1 key
+  shift
+  for key in "$@"; do
+    mon "$sock" "sendkey $key"
+    sleep 0.3
+  done
+}
+
 for screen in 1920x1080:1 2880x1800:2; do
   size=${screen%:*} scale=${screen#*:}
-  cat >"$work/iso/boot/grub/grub.cfg" <<EOF
+  file=theme.txt
+  [[ $scale == 2 && -f $theme/theme@2x.txt ]] && file=theme@2x.txt
+  loadfonts=$(fonts "$theme/$file")
+  # The theme's backdrop, as ImageMagick writes a pixel: RRGGBB in capitals.
+  backdrop=$(sed -n 's/^desktop-color: "#\([0-9a-fA-F]*\)"$/\1/p' "$theme/$file" | tr 'a-f' 'A-F')
+  background=$(sed -n 's/^desktop-image: "\(.*\)"$/\1/p' "$theme/$file")
+  # The entries as update-grub writes them for a KubaOS install, through the build's titles:
+  # each kernel by its version, its recovery mode after it, each snapshot by its date and what it
+  # is. Choosing the first entry stands in for loading the kernel, so its frame can be shot.
+  cat >"$work/iso/boot/grub/grub.cfg" <<CFG
 insmod all_video
 insmod gfxterm
 insmod png
@@ -56,15 +81,32 @@ $loadfonts
 set gfxmode=$size
 set gfxpayload=keep
 terminal_output gfxterm
-set theme=/boot/grub/themes/kubaos/theme.txt
-background_image /boot/grub/themes/kubaos/background.png
+set theme=/boot/grub/themes/kubaos/$file
+export theme
+background_image /boot/grub/themes/kubaos/${background:-background.png}
 set timeout_style=menu
 set timeout=30
-menuentry "KubaOS Shinjuku" { true }
-submenu "Advanced options for KubaOS Shinjuku" { menuentry "KubaOS Shinjuku, with Linux 7.0.0-38-generic" { true } }
-submenu "KubaOS snapshots" { menuentry "2026-10-27 21:47 | before update" { true } }
+menuentry "KubaOS Shinjuku" { sleep 30 }
+submenu "Advanced options for KubaOS Shinjuku" {
+  menuentry "Linux 6.17.0-14" { true }
+  menuentry "Linux 6.17.0-14 · Recovery" { true }
+  menuentry "Linux 6.17.0-12" { true }
+  menuentry "Linux 6.17.0-12 · Recovery" { true }
+}
+submenu "KubaOS snapshots" {
+  submenu "19 Nov, 14:00 · Hourly" {
+    menuentry "Linux 6.17.0-14" { true }
+    menuentry "Linux 6.17.0-12" { true }
+  }
+  submenu "19 Nov, 13:00 · Hourly" { menuentry "Linux 6.17.0-14" { true } }
+  submenu "18 Nov, 21:42 · Before an update" { menuentry "Linux 6.17.0-14" { true } }
+  submenu "18 Nov, 21:40 · After an update" { menuentry "Linux 6.17.0-14" { true } }
+  submenu "02 Nov, 10:46 · Apps set up" { menuentry "Linux 6.17.0-14" { true } }
+  submenu "02 Nov, 10:31 · Desktop installed" { menuentry "Linux 6.17.0-14" { true } }
+  submenu "02 Nov, 10:15 · Fresh install" { menuentry "Linux 6.17.0-14" { true } }
+}
 menuentry "UEFI Firmware Settings" { true }
-EOF
+CFG
   rm -f "$work/grub.iso"
   grub-mkrescue -o "$work/grub.iso" "$work/iso" >"$out/boot-logs/grub-mkrescue-$scale.log" 2>&1
   sock=$work/monitor-$scale
@@ -84,10 +126,28 @@ EOF
     sleep 0.5
   done
   sleep 1
-  mon "$sock" "screendump $work/grub-dark-${scale}x.ppm"
-  mon "$sock" "sendkey c"
-  sleep 1.5
-  mon "$sock" "screendump $work/grub-shell-dark-${scale}x.ppm"
+  shot() {
+    sleep 1
+    mon "$sock" "screendump $work/$1-dark-${scale}x.ppm"
+  }
+  shot grub
+  keys "$sock" down ret
+  shot grub-advanced
+  # Esc goes back to the main menu's first row.
+  keys "$sock" esc down down ret
+  shot grub-snapshots
+  keys "$sock" ret
+  shot grub-kernels
+  keys "$sock" esc esc
+  shot grub-stopped
+  keys "$sock" e
+  shot grub-edit
+  keys "$sock" esc c
+  shot grub-shell
+  keys "$sock" esc
+  sleep 1
+  keys "$sock" ret
+  shot grub-chosen
   kill "$qemu"
   wait "$qemu" 2>/dev/null || true
   qemu=

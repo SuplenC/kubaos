@@ -269,7 +269,12 @@ tokens:
 # Render the logo and every picture made from it (branding/README.md, "Regenerating"): the vector marks, the neon sign's assets and boot layers, the boot screens' pictures, then the token outputs that measure them. In the flake's `branding` shell.
 branding:
     nix develop .#branding -c branding/render.sh
+    just boot-pictures
     cargo run -q -p kubaos-tokens -- write
+
+# Cut the boot screens' pictures from the Boot mockup (`#/shell/boot`) into system/files/plymouth/kubaos and system/files/grub/kubaos, at 1 and 2 (design/mockups/scripts/boot-pictures.ts): the passphrase field in its states, what is typed in it and its notes, GRUB's rows, terminal box, background and key hints, and the fonts both themes use. Then `cargo run -p kubaos-tokens -- write` measures them. In `nix develop`.
+boot-pictures: _mockups-deps
+    cd design/mockups && node scripts/boot-pictures.ts
 
 # Draw the Apps catalog icon of an app whose vendor publishes none into apps/<id>/<id>.svg: Colloid's plate with the app's KubaOS Symbol, by its Tabler name, or else its initial, outlined (docs/APPS.md, "Icons"). In the flake's `branding` shell.
 app-icon id symbol="":
