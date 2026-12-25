@@ -25,6 +25,9 @@ Item {
     property list<string> icons
     // What picking each choice means, on a tooltip over it, or none.
     property list<string> tips
+    // Each choice's key, where its surface takes one of its own and shows it nowhere else: its
+    // tooltip gives it on the name's line.
+    property list<string> keys
     // The choices that alone can't be picked now, by index.
     property list<int> off
     property int currentIndex: 0
@@ -368,10 +371,11 @@ Item {
                 id: tipCard
 
                 anchors.fill: parent
-                active: choice.tip !== ""
+                active: choice.tip !== "" || (root.keys[choice.index] ?? "") !== ""
                 sourceComponent: K.Tooltip {
                     title: choice.modelData
                     body: choice.tip
+                    combination: root.keys[choice.index] ?? ""
                     held: choice.index >= root.labels.length / 2 ? "end" : "start"
                     shown: root.tipsShown || root.tipShown === choice.index || choice.pointerOver || (root.focused && choice.current)
                     behind: root.behind

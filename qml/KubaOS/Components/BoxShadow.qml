@@ -41,5 +41,6 @@ ShaderEffect {
 
     anchors.fill: parent
     anchors.margins: -root.reach
-    fragmentShader: "shaders/boxshadow.frag.qsb"
+    // Resolved here: a bare path is read against the file that makes the shadow.
+    fragmentShader: Qt.resolvedUrl("shaders/boxshadow.frag.qsb")
 }

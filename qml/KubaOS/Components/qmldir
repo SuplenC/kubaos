@@ -156,13 +156,13 @@ SmallInitial 1.0 SmallInitial.qml
 Figure 1.0 Figure.qml
 ProgressPanel 1.0 ProgressPanel.qml
 Raised 1.0 Raised.qml
+BoxShadow 1.0 BoxShadow.qml
 Glass 1.0 Glass.qml
 Shadowed 1.0 Shadowed.qml
 NotificationCard 1.0 NotificationCard.qml
 NotificationGroup 1.0 NotificationGroup.qml
 NotificationPopup 1.0 NotificationPopup.qml
 PopupStack 1.0 PopupStack.qml
-internal BoxShadow BoxShadow.qml
 internal CapsuleFace CapsuleFace.qml
 internal EdgeStretch EdgeStretch.qml
 internal FallingPiece FallingPiece.qml

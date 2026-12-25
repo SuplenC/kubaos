@@ -50,6 +50,9 @@ Item {
     // The one Esc presses, or none.
     readonly property Item leadAntagonist: root.antagonists.length > 0 ? root.antagonists[0] : null
     readonly property bool stacked: line.stacked
+    // The width the buttons need on one line, the groups `space.s8` apart twice over: what a bar
+    // that hugs its buttons (a toolbar's end) is given.
+    readonly property real natural: line.needed
     readonly property bool fillWidth: true
     readonly property var metrics: K.ButtonMetrics.of(root.size)
     // How far an inset bar's box reaches past the content's edges.
@@ -138,6 +141,8 @@ Item {
 
         // Whether the buttons are one above the other, as they last laid out.
         property bool stacked: false
+        // What they need on one line, as they last laid out.
+        property real needed: 0
         // The geometry check lists a stacked line's buttons as they are drawn, top to bottom.
         readonly property bool drawnReversed: line.stacked
 
@@ -164,6 +169,7 @@ Item {
                 needed += button.width;
                 tallest = Math.max(tallest, button.height);
             }
+            line.needed = needed;
             line.stacked = needed > line.width + 1e-3;
             // HAZARD: hidden while stacked, so the check sees no fill, and still counted above, so
             // stacking never depends on it.
