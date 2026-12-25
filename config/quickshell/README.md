@@ -104,12 +104,15 @@ services/               singletons, no UI
                         time-keeping.json (watched), the timers, alarms, stopwatch and countdowns
                         it keeps, what rings and its sound, the clock's tick (each second only
                         while something that counts shows: `watch`)
+  Stills                the desktop's windows as a set of stills, taken as the session locks: each
+                        screen's windows, their Wayland handles and places (stills.js)
   Sysmon                the system monitor's stream (`kubaos-sysmon serve`, line JSON, paced by
                         the panel and the lock), the graphs' last minute, sysmon.toml (watched),
                         alerts as notifications, the readings' colour steps (sysmon.js)
 components/             blocks composed from KubaOS.Components
   PowerSlider           the power stops on a K.Slider
   WallpaperView         a still, or a video looping over its poster (desktop, lock screen, picker)
+  WindowStills          a screen's set of window stills, one frozen capture of each on the glass
 modules/
   frame/                Frame (one layer per screen: the bar, every panel, input mask),
                         Exclusions (the bar's exclusive zone, an empty window),
@@ -137,7 +140,8 @@ modules/
                         too), ThingRow, LapsBlock, ThingMenu (a row's menu), keeping.js (the pill's
                         parts, the groups, every line's words)
   osd/                  volume / brightness OSD
-  lock/                 Lock (WlSessionLock), LockSurface, Auth (PAM)
+  lock/                 Lock (WlSessionLock, the stills taken as it locks), LockSurface (the
+                        template with the windows' stills and what rings), Auth (PAM)
   powermenu/            PowerMenu (the line, its facts and the tiles, its keys and holds),
                         PowerTile (one action: symbol, name, tooltip, held fill)
   clock/                ClockPopup (the bar clock's card, on the services), ClockCard (its clock and
