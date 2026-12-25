@@ -2090,6 +2090,8 @@ settings = { tabler = "settings" }
 settings_power = { tabler = "settings-bolt" }
 signal_wifi_0_bar = { tabler = "wifi-off" }
 signal_wifi_4_bar = { tabler = "wifi" }
+skip_next = { tabler = "player-skip-forward" }
+skip_previous = { tabler = "player-skip-back" }
 smartphone = { tabler = "device-mobile" }
 speaker = { tabler = "device-speaker" }
 speaker_group = { tabler = "devices" }
