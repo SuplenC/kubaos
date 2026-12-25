@@ -14,7 +14,8 @@ import "tint.js" as Tint
 // behind them, the city of a picture with depth standing in front. Awake the picture blurs and dims,
 // the clock goes `scale.clock_awake` of its flight toward the bar's time, and the password's field
 // rises alone at the bottom. The desktop is the still locking and unlocking play on: the windows
-// its owner puts in `still`, and the bar with the clock's time in its ClockPill.
+// its owner puts in `still`, and the bar with the clock's time in its ClockPill. What its owner
+// gives as `notice` (what rings) stands on the glass under the clock, at rest and awake.
 //
 // Its numbers stand where `phase` puts them, or where a move playing has them (`play`, `lockmoves.js`).
 // It always draws in the scheme its owner gives the tokens; the shell gives it the wallpaper's night
@@ -61,12 +62,18 @@ Item {
     property bool held: false
     // The desktop's windows, as its still shows them: under the bar, `deskTop` down.
     default property alias still: stillRoom.data
+    // What stands under the clock on the glass, `size.panel` wide, a block of its owner's with its
+    // own buttons (what rings), or null for none. Its buttons are the field's neighbours for Tab,
+    // and a press on it is its own, waking nothing.
+    property Item notice: null
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     readonly property bool portrait: root.height > root.width
     readonly property bool busy: root.moment === "loading"
     readonly property bool missed: root.moment === "error" || root.moment === "unknown"
     readonly property alias field: field
+    // The picture the lock draws, its push, blur and dim: what glass over it blurs.
+    readonly property alias backdrop: wallpaper
     // Where the desktop's windows start, under the bar's band and its gap.
     readonly property real deskTop: K.Tokens.size.bar + K.Tokens.size.gap
     // The move playing, or empty.
@@ -297,6 +304,13 @@ Item {
     readonly property real kickerLeft: Math.floor((root.cx - (root.placeWidth + root.dateWidth) / 2) * root.dpr + 1e-6) / root.dpr
     readonly property real kickerTop: root.clockTop + Math.round(-(root.kickerGap * root.k + root.kickerBase * root.kickerNow) * root.dpr) / root.dpr
 
+    // The digits' baseline where waking puts the clock, whatever of the flight to the bar is
+    // flown: what stands under the clock holds that place as the clock flies off into the bar or
+    // in from it, and fades with the kicker.
+    readonly property real wokenK: 1 + (K.Tokens.type.body.size / root.restSize - 1) * root.woken
+    readonly property real barTopOut: Math.round(-(K.Tokens.size.bar + K.Tokens.shadow.glass.y + K.Tokens.shadow.glass.blur) * root.dpr) / root.dpr + root.rowTop + root.barBase - root.cap * K.Tokens.type.body.size
+    readonly property real wokenFoot: Math.round((root.restTop + (root.barTopOut - root.restTop) * root.woken) * root.dpr) / root.dpr + root.cap * root.restSize * root.wokenK
+
     // The digits' colour: the picture's tint at rest (`on_surface` until it has arrived), toward
     // `on_surface` along the flight; the kicker's, the tint toward its own roles.
     readonly property color tinted: root.givenTint !== "" ? root.givenTint : root.tint !== "" ? root.tint : K.Tokens.color.on_surface
@@ -326,14 +340,26 @@ Item {
             field.forceActiveFocus();
     }
 
+    // A key the notice's buttons leave comes here: awake, Esc goes back to rest and typing goes
+    // into the field.
     Keys.onPressed: event => {
         if (!root.live || root.opening)
             return;
         if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
             return;
-        if (root.sleeping && event.key !== Qt.Key_Tab && event.key !== Qt.Key_Escape) {
+        const typed = event.text.length === 1 && event.text >= " " ? event.text : "";
+        if (root.sleeping && event.key !== Qt.Key_Tab && event.key !== Qt.Key_Backtab && event.key !== Qt.Key_Escape) {
             event.accepted = true;
-            root.wake(event.text.length === 1 && event.text >= " " ? event.text : "");
+            root.wake(typed);
+        } else if (!root.sleeping && root.phase === "awake" && event.key === Qt.Key_Escape) {
+            event.accepted = true;
+            root.rest();
+        } else if (!root.sleeping && root.phase === "awake" && typed !== "") {
+            event.accepted = true;
+            field.text += typed;
+            field.cursorPosition = field.text.length;
+            root.toField();
+            root.keepAwake();
         }
     }
 
@@ -347,7 +373,9 @@ Item {
 
     TapHandler {
         enabled: root.live
-        onTapped: {
+        onTapped: eventPoint => {
+            if (noticeCard.holds(eventPoint.position))
+                return;
             if (root.sleeping)
                 root.wake("");
             else
@@ -667,6 +695,43 @@ Item {
         sourceRect: Qt.rect(clock.x, clock.y, clock.width, clock.height)
     }
 
+    // The notice under the clock, on the glass: `size.panel` wide, `space.s8` inside, its top
+    // `space.s32` under the digits' baseline as waking places them.
+    K.Glass {
+        id: noticeCard
+
+        readonly property bool shown: root.notice !== null
+
+        // Whether `point`, in the lock's own pixels, is on the card while it shows.
+        function holds(point: point): bool {
+            return noticeCard.shown && noticeCard.opacity > 0 && noticeCard.contains(noticeCard.mapFromItem(root, point.x, point.y));
+        }
+
+        x: Math.floor((root.width - K.Tokens.size.panel) / 2 * root.dpr) / root.dpr
+        y: K.Look.snap(root.wokenFoot + K.Tokens.space.s32, root.dpr)
+        width: K.Tokens.size.panel
+        height: (root.notice?.implicitHeight ?? 0) + 2 * K.Tokens.space.s8
+        opacity: root.n.kicker
+        visible: noticeCard.shown && noticeCard.opacity > 0
+        behind: noticeCard.visible ? wallpaper : null
+
+        Item {
+            id: noticeBody
+
+            x: K.Tokens.space.s8
+            y: K.Tokens.space.s8
+            width: noticeCard.width - 2 * K.Tokens.space.s8
+            height: noticeCard.height - 2 * K.Tokens.space.s8
+        }
+    }
+
+    onNoticeChanged: {
+        if (root.notice === null)
+            return;
+        root.notice.parent = noticeBody;
+        root.notice.width = Qt.binding(() => noticeBody.width);
+    }
+
     // The password's field at the bottom of the screen, alone: no card under it. Its room is a
     // card's content's, `size.panel` wide, `space.s16` inside at its top and foot, standing
     // `size.gap` above the screen's bottom, so the field stands where a card would hold it. It rises
@@ -716,7 +781,7 @@ Item {
                         event.accepted = true;
                         root.rest();
                     } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
-                        event.accepted = true;
+                        event.accepted = !noticeCard.shown;
                     }
                 }
 
