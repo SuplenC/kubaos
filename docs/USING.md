@@ -23,7 +23,8 @@ Every bind is in the Command menu, found by what it does: type "move to workspac
 | `SUPER + Tab` / `SUPER + CTRL + →/←` | Next / previous workspace on the focused screen, through the groups waiting there, as the three-finger swipe does (`+ SHIFT` on Tab for previous); `SUPER + CTRL + Tab` its former one |
 | `SUPER + CTRL + ALT + →/←` | First workspace of the next / previous group on the focused screen |
 | `SUPER + ALT + Tab` | Next window in a group (`+ SHIFT` for previous) |
-| `SUPER + CTRL + A` / `B` / `W` | Control center: audio, Bluetooth, Wi-Fi |
+| `SUPER + CTRL + A` | The Audio panel |
+| `SUPER + CTRL + B` / `W` | Control center: Bluetooth, Wi-Fi |
 | `SUPER + M` | Mute or unmute the microphone (the laptop's mic-mute key too) |
 | `SUPER + SHIFT + M` | Push to talk: the microphone is on only while you hold it |
 | `SUPER + N` | Notifications |
