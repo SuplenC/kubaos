@@ -13,6 +13,9 @@ import KubaOS.Components as K
 // While `night` is on (the lock sets it while the session is locked) the tokens take the
 // wallpaper's night scheme instead, colors-night.json, whatever the mode; without that file they
 // keep colors.json's.
+//
+// While the wallpaper picker is open its room takes the colours of the picture in front of you,
+// as far as its lamp has lit the room (`room`, by matugen's names), over either.
 Singleton {
     id: root
 
@@ -23,6 +26,8 @@ Singleton {
     // The same in the night scheme, as colors-night.json holds them, or null.
     property var nightPalette: null
     property bool night: false
+    // The wallpaper picker's room colours while it is open, or null.
+    property var room: null
 
     function read(text: string, file: string): var {
         try {
@@ -35,12 +40,13 @@ Singleton {
 
     function apply(): void {
         const day = Object.keys(root.palette).length > 0 ? root.palette : null;
-        K.Tokens.matugen = root.night && root.nightPalette !== null ? root.nightPalette : day;
+        K.Tokens.matugen = root.room ?? (root.night && root.nightPalette !== null ? root.nightPalette : day);
     }
 
     onPaletteChanged: root.apply()
     onNightPaletteChanged: root.apply()
     onNightChanged: root.apply()
+    onRoomChanged: root.apply()
 
     FileView {
         path: `${root.stateDir}/colors.json`
