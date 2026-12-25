@@ -254,6 +254,13 @@ const MOVES = {
         reduced: restingReduced,
         ends: "rest"
     },
+    // From awake to the desktop with nothing to open: the picker's lock in front of you, awake,
+    // turned back into its desktop.
+    fromAwake: {
+        tracks: fromAwake,
+        reduced: fromAwakeReduced,
+        ends: "desktop"
+    },
     unlocking: {
         tracks: unlocking,
         reduced: fromAwakeReduced,
