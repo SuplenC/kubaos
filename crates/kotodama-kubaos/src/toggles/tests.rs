@@ -127,6 +127,43 @@ fn mute_toggles_the_default_sink() {
 }
 
 #[test]
+fn mute_and_unmute_set_each_side_whatever_it_was() {
+    let runner = FakeRunner::default();
+
+    for (toggle, action) in [
+        (Toggle::Mute, MUTE),
+        (Toggle::Mute, UNMUTE),
+        (Toggle::MuteMicrophone, MUTE),
+        (Toggle::MuteMicrophone, UNMUTE),
+    ] {
+        let ran = toggle.run(action, &none(), &mut FakeBus::default(), &runner);
+        assert_eq!(ran, Ok(Ran::Close), "{action}");
+    }
+
+    assert_eq!(
+        runner.ran(),
+        [
+            "wpctl set-mute @DEFAULT_AUDIO_SINK@ 1",
+            "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0",
+            "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1",
+            "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 0"
+        ]
+    );
+}
+
+#[test]
+fn mute_has_no_other_action() {
+    let runner = FakeRunner::default();
+
+    let err = Toggle::MuteMicrophone
+        .run(CALLS, &none(), &mut FakeBus::default(), &runner)
+        .unwrap_err();
+
+    assert_eq!(err, "Mute microphone has no Action `calls`");
+    assert_eq!(runner.ran(), [] as [String; 0]);
+}
+
+#[test]
 fn volume_steps_keep_the_menu_open_for_another() {
     let runner = FakeRunner::default();
 
@@ -306,4 +343,138 @@ fn headset_mode_has_no_other_action() {
 
     assert_eq!(err, "Headset mode has no Action `run`");
     assert_eq!(runner.ran(), [] as [String; 0]);
+}
+
+/// What `dot-audio devices --json` says of a laptop with a headset and a screen, and `wpctl status`
+/// with the headset playing.
+fn machine() -> FakeRunner {
+    FakeRunner {
+        outputs: BTreeMap::from([
+            (
+                "dot-audio devices --json".to_owned(),
+                r#"{"outputs": [], "inputs": [], "defaults": [
+                    {"key": "speakers", "name": "Built-in Audio Analog Stereo", "kind": "builtin", "set": true,
+                     "output": {"id": 31, "name": "Built-in Audio Analog Stereo"}, "input": {"id": 34, "name": "Built-in mic"}},
+                    {"key": "screen", "name": "LG ULTRAGEAR", "kind": "hdmi", "set": false,
+                     "output": {"id": 33, "name": "LG ULTRAGEAR"}, "input": null},
+                    {"key": "phones", "name": "WH-1000XM4", "kind": "bluetooth", "set": false,
+                     "output": {"id": 41, "name": "WH-1000XM4"}, "input": {"id": 42, "name": "WH-1000XM4"}}
+                ]}"#
+                .to_owned(),
+            ),
+            (
+                "wpctl status".to_owned(),
+                "Audio\n ├─ Sinks:\n │      31. Built-in Audio Analog Stereo   [vol: 0.40]\n │  *   41. WH-1000XM4   [vol: 0.60]\n".to_owned(),
+            ),
+        ]),
+        ..FakeRunner::default()
+    }
+}
+
+/// The rows of a list View: each Item's id, title and subtitle.
+fn rows(ran: Ran) -> Vec<(String, String, Option<String>)> {
+    let Ran::Push(View {
+        content: ViewContent::List { items, .. },
+        ..
+    }) = ran
+    else {
+        panic!("expected a list View, got {ran:?}");
+    };
+    items
+        .into_iter()
+        .map(|item| (item.id, item.title, item.subtitle))
+        .collect()
+}
+
+#[test]
+fn audio_device_lists_the_defaults_the_one_playing_first_the_built_in_set_as_one() {
+    let ran = Toggle::AudioDevice
+        .run(RUN, &none(), &mut FakeBus::default(), &machine())
+        .unwrap();
+
+    assert_eq!(
+        rows(ran),
+        [
+            ("audio-device:phones".to_owned(), "WH-1000XM4".to_owned(), Some("In use".to_owned())),
+            (
+                "audio-device:speakers".to_owned(),
+                "Built-in".to_owned(),
+                Some("The speakers and the built-in mic".to_owned())
+            ),
+            (
+                "audio-device:screen".to_owned(),
+                "LG ULTRAGEAR".to_owned(),
+                Some("No mic: the mic stays as it is".to_owned())
+            ),
+        ]
+    );
+}
+
+#[test]
+fn using_a_default_sets_both_sides_through_dot_audio() {
+    let runner = FakeRunner::default();
+
+    let ran = use_device("audio-device:bluez_output.AC_80_0A.1", &runner);
+
+    assert_eq!(ran, Ok(Ran::Pop("audio-device".into())));
+    assert_eq!(runner.ran(), ["dot-audio device bluez_output.AC_80_0A.1"]);
+}
+
+#[test]
+fn bluetooth_codec_lists_the_modes_codecs_best_first_the_one_running_in_use() {
+    let runner = FakeRunner {
+        outputs: BTreeMap::from([(
+            "dot-audio headset status --json".to_owned(),
+            r#"{"device": "WH-1000XM4", "mode": "music", "codec": "aac", "codecs": {"calls": ["msbc", "cvsd"], "music": ["ldac", "aac", "sbc"]}}"#.to_owned(),
+        )]),
+        ..FakeRunner::default()
+    };
+
+    let ran = Toggle::HeadsetCodec
+        .run(RUN, &none(), &mut FakeBus::default(), &runner)
+        .unwrap();
+
+    assert_eq!(
+        rows(ran),
+        [
+            ("headset-codec:aac".to_owned(), "AAC".to_owned(), Some("In use".to_owned())),
+            (
+                "headset-codec:ldac".to_owned(),
+                "LDAC".to_owned(),
+                Some("The best sound; drops out sooner far from the PC".to_owned())
+            ),
+            (
+                "headset-codec:sbc".to_owned(),
+                "SBC".to_owned(),
+                Some("Plain sound; every headset has it".to_owned())
+            ),
+        ]
+    );
+}
+
+#[test]
+fn bluetooth_codec_without_a_headset_says_so() {
+    let runner = FakeRunner {
+        outputs: BTreeMap::from([(
+            "dot-audio headset status --json".to_owned(),
+            r#"{"device": null, "mode": null, "codec": null, "codecs": {"calls": [], "music": []}}"#.to_owned(),
+        )]),
+        ..FakeRunner::default()
+    };
+
+    let err = Toggle::HeadsetCodec
+        .run(RUN, &none(), &mut FakeBus::default(), &runner)
+        .unwrap_err();
+
+    assert_eq!(err, "The default output isn't a Bluetooth headset");
+}
+
+#[test]
+fn using_a_codec_switches_it_through_dot_audio() {
+    let runner = FakeRunner::default();
+
+    let ran = use_device("headset-codec:ldac", &runner);
+
+    assert_eq!(ran, Ok(Ran::Pop("headset-codec".into())));
+    assert_eq!(runner.ran(), ["dot-audio codec ldac"]);
 }

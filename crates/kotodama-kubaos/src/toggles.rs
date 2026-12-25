@@ -6,7 +6,8 @@
 //! # Owns
 //!
 //! - The toggles' Items, and what each of their Actions does.
-//! - The audio device list View and picking a device in it.
+//! - The audio device list Views and picking a device in one: an output or an input, the default
+//!   device (`dot-audio devices`), or the headset's codec.
 //!
 //! # Not here
 //!
@@ -49,6 +50,9 @@ pub const MUSIC: &str = "music";
 pub const RUN: &str = "run";
 /// The one Action of an audio device: make it the default.
 pub const USE: &str = "use";
+/// The Actions of Mute audio and Mute microphone besides their toggle.
+pub const MUTE: &str = "mute";
+pub const UNMUTE: &str = "unmute";
 
 /// The Argument of Volume and Brightness.
 const PERCENT: &str = "percent";
@@ -79,7 +83,9 @@ pub enum Toggle {
     Volume,
     AudioOutput,
     AudioInput,
+    AudioDevice,
     HeadsetMode,
+    HeadsetCodec,
     BrightnessUp,
     BrightnessDown,
     Brightness,
@@ -102,7 +108,7 @@ pub enum Ran {
 
 impl Toggle {
     /// Every one, in the order the Items are sent.
-    pub const ALL: [Toggle; 13] = [
+    pub const ALL: [Toggle; 15] = [
         Toggle::Wifi,
         Toggle::Bluetooth,
         Toggle::Mute,
@@ -112,7 +118,9 @@ impl Toggle {
         Toggle::Volume,
         Toggle::AudioOutput,
         Toggle::AudioInput,
+        Toggle::AudioDevice,
         Toggle::HeadsetMode,
+        Toggle::HeadsetCodec,
         Toggle::BrightnessUp,
         Toggle::BrightnessDown,
         Toggle::Brightness,
@@ -130,7 +138,9 @@ impl Toggle {
             Toggle::Volume => "volume",
             Toggle::AudioOutput => "audio-output",
             Toggle::AudioInput => "audio-input",
+            Toggle::AudioDevice => "audio-device",
             Toggle::HeadsetMode => "headset-mode",
+            Toggle::HeadsetCodec => "headset-codec",
             Toggle::BrightnessUp => "brightness-up",
             Toggle::BrightnessDown => "brightness-down",
             Toggle::Brightness => "brightness",
@@ -153,7 +163,9 @@ impl Toggle {
             Toggle::Volume => "Set volume",
             Toggle::AudioOutput => "Audio output",
             Toggle::AudioInput => "Audio input",
+            Toggle::AudioDevice => "Audio device",
             Toggle::HeadsetMode => "Headset mode",
+            Toggle::HeadsetCodec => "Bluetooth codec",
             Toggle::BrightnessUp => "Brightness up",
             Toggle::BrightnessDown => "Brightness down",
             Toggle::Brightness => "Set brightness",
@@ -171,7 +183,9 @@ impl Toggle {
             Toggle::Volume => "Set the volume, from 0 to 100%",
             Toggle::AudioOutput => "Choose the speakers or headphones",
             Toggle::AudioInput => "Choose the microphone",
+            Toggle::AudioDevice => "Choose the default device: what plays, and its mic with it",
             Toggle::HeadsetMode => "Calls: the Bluetooth headset's mic works. Music: fuller sound, no mic",
+            Toggle::HeadsetCodec => "Choose how the Bluetooth headset's sound is sent in its mode",
             Toggle::BrightnessUp => "Raise the screen's brightness by 5%",
             Toggle::BrightnessDown => "Lower the screen's brightness by 5%",
             Toggle::Brightness => "Set the screen's brightness, from 1 to 100%",
@@ -186,7 +200,8 @@ impl Toggle {
             Toggle::Mute | Toggle::VolumeUp | Toggle::VolumeDown | Toggle::Volume => "audio-volume-high",
             Toggle::MuteMicrophone | Toggle::AudioInput => "audio-input-microphone",
             Toggle::AudioOutput => "audio-speakers",
-            Toggle::HeadsetMode => "audio-headset",
+            Toggle::AudioDevice => "audio-card",
+            Toggle::HeadsetMode | Toggle::HeadsetCodec => "audio-headset",
             Toggle::BrightnessUp | Toggle::BrightnessDown | Toggle::Brightness => "display-brightness",
         }
     }
@@ -203,6 +218,7 @@ impl Toggle {
             Toggle::Volume => &["sound", "audio"],
             Toggle::AudioOutput => &["speakers", "headphones", "sink", "sound output", "hdmi"],
             Toggle::AudioInput => &["microphone", "mic", "source"],
+            Toggle::AudioDevice => &["default", "speakers", "headphones", "headset", "output", "input", "sound"],
             Toggle::HeadsetMode => &[
                 "bluetooth",
                 "headphones",
@@ -214,6 +230,7 @@ impl Toggle {
                 "a2dp",
                 "profile",
             ],
+            Toggle::HeadsetCodec => &["bluetooth", "headphones", "ldac", "aac", "sbc", "msbc", "quality"],
             Toggle::BrightnessUp => &["brighter", "screen", "backlight"],
             Toggle::BrightnessDown => &["darker", "dim", "screen", "backlight"],
             Toggle::Brightness => &["screen", "backlight", "dim"],
@@ -236,6 +253,11 @@ impl Toggle {
                 Action::new(TOGGLE, format!("Turn {} on or off", self.title())),
                 Action::new(ON, "Turn on"),
                 Action::new(OFF, "Turn off"),
+            ],
+            Toggle::Mute | Toggle::MuteMicrophone => vec![
+                Action::new(RUN, self.title()),
+                Action::new(MUTE, "Mute"),
+                Action::new(UNMUTE, "Unmute"),
             ],
             Toggle::HeadsetMode => vec![
                 Action::new(TOGGLE, "Switch between Calls and Music"),
@@ -292,14 +314,16 @@ impl Toggle {
                 };
                 switch(bus, &powered, action, "Bluetooth")
             }
-            Toggle::Mute => wpctl(runner, &["set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"], Ran::Close),
-            Toggle::MuteMicrophone => wpctl(runner, &["set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"], Ran::Close),
+            Toggle::Mute => mute(runner, "@DEFAULT_AUDIO_SINK@", action, self.title()),
+            Toggle::MuteMicrophone => mute(runner, "@DEFAULT_AUDIO_SOURCE@", action, self.title()),
             Toggle::VolumeUp => set_volume(runner, &format!("{STEP}+"), Ran::KeepOpen),
             Toggle::VolumeDown => set_volume(runner, &format!("{STEP}-"), Ran::KeepOpen),
             Toggle::Volume => set_volume(runner, &format!("{}%", percent(arguments, 0)?), Ran::Close),
             Toggle::AudioOutput => device_list(runner, Direction::Output),
             Toggle::AudioInput => device_list(runner, Direction::Input),
+            Toggle::AudioDevice => default_list(runner),
             Toggle::HeadsetMode => headset(runner, action),
+            Toggle::HeadsetCodec => codec_list(runner),
             Toggle::BrightnessUp => brightnessctl(runner, &format!("{STEP}+"), Ran::KeepOpen),
             Toggle::BrightnessDown => brightnessctl(runner, &format!("{STEP}-"), Ran::KeepOpen),
             Toggle::Brightness => brightnessctl(runner, &format!("{}%", percent(arguments, 1)?), Ran::Close),
@@ -312,14 +336,23 @@ pub fn ids() -> Vec<&'static str> {
     Toggle::ALL.into_iter().map(Toggle::id).collect()
 }
 
-/// Makes the device whose Item is `id` the default, and closes its list View.
+/// Makes the device whose Item is `id` the default, or the headset's codec, and closes its list
+/// View.
 ///
 /// # Errors
 ///
-/// When `id` is no device's Item, or `wpctl` fails.
+/// When `id` is no device's Item, or `wpctl` or `dot-audio` fails.
 pub fn use_device(id: &str, runner: &impl Runner) -> Result<Ran, String> {
     let not_a_device = || format!("`{id}` isn't an audio device");
     let (view, object) = id.split_once(':').ok_or_else(not_a_device)?;
+    if view == Toggle::AudioDevice.id() && !object.is_empty() {
+        let done = Ran::Pop(view.to_owned());
+        return run_program(runner, &["dot-audio", "device", object], done);
+    }
+    if view == Toggle::HeadsetCodec.id() && !object.is_empty() {
+        let done = Ran::Pop(view.to_owned());
+        return run_program(runner, &["dot-audio", "codec", object], done);
+    }
     let list = [Toggle::AudioOutput, Toggle::AudioInput]
         .into_iter()
         .find(|list| list.id() == view)
@@ -389,6 +422,17 @@ fn wpctl(runner: &impl Runner, words: &[&str], done: Ran) -> Result<Ran, String>
     run_program(runner, &argv, done)
 }
 
+/// Mutes or unmutes `target`, or turns it the other way, as `action` asks.
+fn mute(runner: &impl Runner, target: &str, action: &str, what: &str) -> Result<Ran, String> {
+    let to = match action {
+        RUN => "toggle",
+        MUTE => "1",
+        UNMUTE => "0",
+        _ => return Err(format!("{what} has no Action `{action}`")),
+    };
+    wpctl(runner, &["set-mute", target, to], Ran::Close)
+}
+
 /// Sets the default sink's volume to `volume`, as `wpctl` writes it (`40%`,
 /// `5%+`), at most 100%.
 fn set_volume(runner: &impl Runner, volume: &str, done: Ran) -> Result<Ran, String> {
@@ -451,6 +495,151 @@ fn device_list(runner: &impl Runner, direction: Direction) -> Result<Ran, String
             filters_itself: false,
         },
     }))
+}
+
+/// One choice of a list View: its id after the View's, its words, and whether it is in use, which
+/// takes its subtitle's place.
+struct Choice {
+    id: String,
+    title: String,
+    subtitle: Option<String>,
+    in_use: bool,
+}
+
+/// The list View of `list`'s `choices`, the one in use first.
+fn choice_list(list: Toggle, mut choices: Vec<Choice>) -> Ran {
+    choices.sort_by_key(|choice| !choice.in_use);
+    let items = choices
+        .into_iter()
+        .map(|choice| Item {
+            id: format!("{}:{}", list.id(), choice.id),
+            kind: kind(DEVICE_KIND),
+            identity: None,
+            title: choice.title,
+            subtitle: if choice.in_use { Some("In use".to_owned()) } else { choice.subtitle },
+            icon: Some(list.icon().to_owned()),
+            names: Vec::new(),
+            keywords: Vec::new(),
+            hidden: false,
+            app_only: false,
+            weak_keywords: Vec::new(),
+            yields: false,
+            actions: vec![Action::new(USE, "Use")],
+        })
+        .collect();
+    Ran::Push(View {
+        id: list.id().to_owned(),
+        title: list.title().to_owned(),
+        content: ViewContent::List {
+            items,
+            filters_itself: false,
+        },
+    })
+}
+
+/// The output of `argv` read as JSON.
+fn json(runner: &impl Runner, argv: &[&str]) -> Result<serde_json::Value, String> {
+    let argv: Vec<String> = argv.iter().map(|&word| word.to_owned()).collect();
+    let text = runner.output(&argv).map_err(|err| Chain(&err).to_string())?;
+    serde_json::from_str(&text).map_err(|err| format!("{} answered what isn't JSON: {err}", argv.join(" ")))
+}
+
+/// The defaults `dot-audio devices` lists, each an output and the mic it brings, the one playing
+/// in use. The built-in speakers and mic are one default, the built-in set.
+fn default_list(runner: &impl Runner) -> Result<Ran, String> {
+    let status = json(runner, &["dot-audio", "devices", "--json"])?;
+    let playing = runner
+        .output(&["wpctl".to_owned(), "status".to_owned()])
+        .map(|status| audio::devices(&status, Direction::Output))
+        .unwrap_or_default()
+        .into_iter()
+        .find(|device| device.default)
+        .map(|device| device.id);
+    let choices: Vec<Choice> = status["defaults"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|default| {
+            let key = default["key"].as_str()?;
+            let set = default["set"].as_bool().unwrap_or(false);
+            let name = if set { "Built-in" } else { default["name"].as_str()? };
+            let mic = default["input"]["name"].as_str();
+            Some(Choice {
+                id: key.to_owned(),
+                title: name.to_owned(),
+                subtitle: Some(match mic {
+                    Some(_) if set => "The speakers and the built-in mic".to_owned(),
+                    Some(_) => "Plays and hears".to_owned(),
+                    None => "No mic: the mic stays as it is".to_owned(),
+                }),
+                in_use: playing.is_some() && default["output"]["id"].as_u64() == playing.map(u64::from),
+            })
+        })
+        .collect();
+    if choices.is_empty() {
+        return Err("PipeWire lists no audio devices. Hello? Anyone?".to_owned());
+    }
+    Ok(choice_list(Toggle::AudioDevice, choices))
+}
+
+/// The codecs the default Bluetooth headset has in its mode, best first, the one it runs in use.
+fn codec_list(runner: &impl Runner) -> Result<Ran, String> {
+    let status = json(runner, &["dot-audio", "headset", "status", "--json"])?;
+    let mode = status["mode"].as_str().unwrap_or_default();
+    if mode.is_empty() {
+        return Err("The default output isn't a Bluetooth headset".to_owned());
+    }
+    let running = status["codec"].as_str().unwrap_or_default();
+    let choices: Vec<Choice> = status["codecs"][mode]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|codec| codec.as_str())
+        .map(|codec| Choice {
+            id: codec.to_owned(),
+            title: codec_name(codec),
+            subtitle: codec_words(codec).map(str::to_owned),
+            in_use: codec == running,
+        })
+        .collect();
+    if choices.is_empty() {
+        return Err(format!("The headset offers no codec to pick in {mode} mode"));
+    }
+    Ok(choice_list(Toggle::HeadsetCodec, choices))
+}
+
+/// A codec as people know it, by the name its profile gives it, as the Audio panel names it.
+fn codec_name(codec: &str) -> String {
+    let known = match codec {
+        "sbc" => "SBC",
+        "sbc_xq" => "SBC-XQ",
+        "aac" => "AAC",
+        "aac_eld" => "AAC-ELD",
+        "ldac" => "LDAC",
+        "aptx" => "aptX",
+        "aptx_hd" => "aptX HD",
+        "aptx_ll" | "aptx_ll_duplex" => "aptX LL",
+        "faststream" | "faststream_duplex" => "FastStream",
+        "opus_05" | "opus_05_duplex" => "Opus",
+        "lc3" => "LC3",
+        "lc3_swb" => "LC3-SWB",
+        "msbc" => "mSBC",
+        "cvsd" => "CVSD",
+        other => return other.to_uppercase(),
+    };
+    known.to_owned()
+}
+
+/// What a common codec is good for, as the Audio panel's Codec list says it.
+fn codec_words(codec: &str) -> Option<&'static str> {
+    match codec {
+        "ldac" => Some("The best sound; drops out sooner far from the PC"),
+        "aac" => Some("Very good sound, steady"),
+        "sbc" => Some("Plain sound; every headset has it"),
+        "msbc" => Some("Clearer voice on calls"),
+        "cvsd" => Some("Basic voice; every headset has it"),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
