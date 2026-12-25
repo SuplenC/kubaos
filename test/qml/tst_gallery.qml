@@ -1,0 +1,231 @@
+import QtQuick
+import QtTest
+import "../../config/quickshell/modules/wallpaper/gallery.js" as Gallery
+import "../../qml/KubaOS/Components/lockmoves.js" as Moves
+
+TestCase {
+    name: "Gallery"
+
+    readonly property var keys: ({
+            left: Qt.Key_Left,
+            right: Qt.Key_Right,
+            up: Qt.Key_Up,
+            down: Qt.Key_Down,
+            space: Qt.Key_Space,
+            enter: Qt.Key_Enter,
+            ret: Qt.Key_Return,
+            escape: Qt.Key_Escape
+        })
+
+    function test_the_arrows_and_hjkl_walk_the_wall_and_the_floors() {
+        compare(Gallery.action(Qt.Key_Left, "", true, keys), "before");
+        compare(Gallery.action(Qt.Key_L, "l", true, keys), "after");
+        compare(Gallery.action(Qt.Key_Up, "", true, keys), "up");
+        compare(Gallery.action(Qt.Key_J, "j", true, keys), "down");
+    }
+
+    function test_the_number_keys_pick_the_views() {
+        compare([Gallery.action(Qt.Key_1, "1", true, keys), Gallery.action(Qt.Key_2, "2", true, keys), Gallery.action(Qt.Key_3, "3", true, keys)], ["picture", "desktop", "lock"]);
+    }
+
+    function test_space_and_enter_on_a_control_press_it_rather_than_step_or_apply() {
+        compare(Gallery.action(Qt.Key_Space, " ", false, keys), "");
+        compare(Gallery.action(Qt.Key_Return, "\r", false, keys), "");
+        compare(Gallery.action(Qt.Key_Space, " ", true, keys), "step");
+        compare(Gallery.action(Qt.Key_Return, "\r", true, keys), "apply");
+    }
+
+    function test_f_d_w_and_esc_do_what_the_shortcuts_say() {
+        compare(Gallery.action(Qt.Key_F, "f", false, keys), "step");
+        compare(Gallery.action(Qt.Key_D, "D", false, keys), "depth");
+        compare(Gallery.action(Qt.Key_W, "w", false, keys), "wake");
+        compare(Gallery.action(Qt.Key_Escape, "", false, keys), "cancel");
+        compare(Gallery.action(Qt.Key_X, "x", true, keys), "");
+    }
+
+    function test_a_step_is_held_to_the_wall_s_ends() {
+        compare(Gallery.stepped(2, 1, 5), 3);
+        compare(Gallery.stepped(4, 1, 5), -1);
+        compare(Gallery.stepped(0, -1, 5), -1);
+        compare(Gallery.stepped(0, 1, 0), -1);
+    }
+
+    function test_an_empty_floor_is_reached_only_from_the_wall_s_picture_view() {
+        const floors = [
+            {
+                count: 5
+            },
+            {
+                count: 0
+            }
+        ];
+
+        verify(Gallery.canGoTo(1, floors, "picture", false));
+        verify(!Gallery.canGoTo(1, floors, "lock", false));
+        verify(!Gallery.canGoTo(1, floors, "picture", true));
+        verify(Gallery.canGoTo(0, floors, "lock", true));
+        verify(!Gallery.canGoTo(2, floors, "picture", false));
+    }
+
+    function test_the_kicker_says_which_of_how_many_or_that_the_folder_is_empty() {
+        compare(Gallery.kicker("Shinjuku", 2, 5), "Shinjuku · 03 / 05");
+        compare(Gallery.kicker("Mine", 0, 0), "Mine · empty");
+    }
+
+    function test_your_own_folder_is_mine_and_a_set_keeps_its_name() {
+        compare(Gallery.floorName("yours"), "Mine");
+        compare(Gallery.floorName("shinjuku"), "Shinjuku");
+        compare(Gallery.floorIcon("yours"), "person");
+    }
+
+    function test_the_chips_say_current_video_and_depth() {
+        compare(Gallery.chips(true, true, true, false, false).map(c => c.text), ["Current", "Video", "Depth"]);
+        compare(Gallery.chips(false, false, true, true, false), [
+            {
+                text: "Depth off",
+                kind: "Neutral",
+                icon: "deployed_code"
+            }
+        ]);
+        compare(Gallery.chips(false, true, false, false, true)[0].text, "Video, still");
+        compare(Gallery.chips(false, false, false, false, false), []);
+    }
+
+    function test_a_flat_picture_s_switch_says_why() {
+        compare(Gallery.depthWords(false, false), "No cut-out: this picture is flat.");
+        compare(Gallery.depthWords(true, true), "Off: one layer.");
+        compare(Gallery.depthWords(true, false), "The city stands off the sky.");
+    }
+
+    function test_only_the_lock_in_front_of_you_wakes() {
+        compare(Gallery.phaseOf("lock", true, true), "awake");
+        compare(Gallery.phaseOf("lock", false, true), "rest");
+        compare(Gallery.phaseOf("picture", true, true), "picture");
+    }
+
+    function test_the_one_in_front_plays_the_lock_s_own_moves_and_the_others_a_simpler_one() {
+        compare(Gallery.viewMove("desktop", "lock", true, false), "locking");
+        compare(Gallery.viewMove("desktop", "lock", false, false), "sideToLock");
+        compare(Gallery.viewMove("lock", "desktop", true, true), "fromAwake");
+        compare(Gallery.viewMove("lock", "desktop", true, false), "touching");
+        compare(Gallery.viewMove("picture", "lock", false, false), "pictureToLockSide");
+    }
+
+    function test_every_move_between_the_views_is_one_of_the_lock_s_and_ends_in_its_view() {
+        const ends = {
+            picture: "picture",
+            desktop: "desktop",
+            lock: "rest"
+        };
+        for (const from of ["picture", "desktop", "lock"]) {
+            for (const to of ["picture", "desktop", "lock"]) {
+                if (from === to)
+                    continue;
+                for (const main of [true, false]) {
+                    const name = Gallery.viewMove(from, to, main, false);
+
+                    compare(Moves.endsIn(name), ends[to], `${from} to ${to}`);
+                    verify(Moves.tracksOf(name, false).length > 0);
+                    verify(Moves.tracksOf(name, true).length > 0);
+                }
+            }
+        }
+    }
+
+    function test_the_strike_flickers_through_its_steps_and_steady_fades_between_them() {
+        const steps = [0.6, 0, 1];
+
+        compare(Gallery.strikeAt(steps, true, 0), 0);
+        compare(Gallery.strikeAt(steps, true, 0.3), 0.6);
+        compare(Gallery.strikeAt(steps, true, 0.55), 0);
+        fuzzyCompare(Gallery.strikeAt(steps, false, 0.125), 0.3, 1e-9);
+        compare(Gallery.strikeAt(steps, true, 1), 1);
+    }
+
+    function test_a_picture_s_scheme_is_read_by_mode_from_matugen_s_json() {
+        const text = JSON.stringify({
+            colors: {
+                primary: {
+                    dark: {
+                        color: "#9cccf5"
+                    },
+                    light: {
+                        color: "#003a58"
+                    }
+                }
+            }
+        });
+
+        compare(Gallery.schemeOf(text, "dark"), {
+            primary: "#9cccf5"
+        });
+        compare(Gallery.schemeOf(text, "light").primary, "#003a58");
+        compare(Gallery.schemeOf("not json", "dark"), null);
+    }
+
+    function test_a_frame_s_roles_come_from_its_colours_through_the_tokens_sources() {
+        compare(Gallery.rolesOf({
+            tertiary: "#ffaa00",
+            surface: "#111111"
+        }, {
+            cold: "tertiary",
+            surface: "surface",
+            primary: "primary"
+        }), {
+            cold: "#ffaa00",
+            surface: "#111111"
+        });
+    }
+
+    function test_oklch_goes_there_and_back() {
+        for (const hex of ["#9cccf5", "#1c110c", "#ffffff", "#000000", "#e86d1f"])
+            compare(Gallery.hexOf(Gallery.oklch(hex)), hex);
+    }
+
+    function test_the_dark_room_is_the_same_neutral_for_every_picture() {
+        const neutral = {
+            primary: 0.7
+        };
+        const warm = Gallery.roomOf({
+            primary: "#ffb691"
+        }, neutral, 0).primary;
+        const cold = Gallery.roomOf({
+            primary: "#9dcbf6"
+        }, neutral, 0).primary;
+
+        compare(warm, cold);
+        fuzzyCompare(Gallery.oklch(warm).c, 0, 1e-3);
+    }
+
+    function test_the_lit_room_is_the_picture_s_own_colours() {
+        compare(Gallery.roomOf({
+            primary: "#ffb691"
+        }, {
+            primary: 0.7
+        }, 1), {
+            primary: "#ffb691"
+        });
+    }
+
+    function test_half_lit_the_room_keeps_the_picture_s_hue() {
+        const lit = Gallery.oklch("#e86d1f");
+        const half = Gallery.oklch(Gallery.roomOf({
+            primary: "#e86d1f"
+        }, {
+            primary: 0.5
+        }, 0.5).primary);
+
+        fuzzyCompare(half.h, lit.h, 0.05);
+        fuzzyCompare(half.c, lit.c / 2, 0.01);
+    }
+
+    function test_the_tokens_neutral_is_read_through_the_sources() {
+        const neutral = Gallery.neutralOf({
+            cold: "tertiary"
+        }, {
+            cold: "#ffffff"
+        });
+
+        fuzzyCompare(neutral.tertiary, 1, 1e-6);
+    }
+}
