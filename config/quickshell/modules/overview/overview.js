@@ -1,0 +1,1043 @@
+.pragma library
+
+// The Overview's world and its rules: the screens, the workspace groups each holds and the windows
+// on each workspace, read from Hyprland as the Overview opens; how a screen's grid is laid out;
+// where a carried window or workspace would land under the pointer, and what letting it go there
+// asks of Hyprland; what refuses. The mockup's rules (`design/mockups/src/pages/shell/overview-model.ts`
+// and `overview-parts.ts`), on Hyprland's workspaces: each group's places are workspace ids, which
+// stay, and what moves is the windows on them, as the bar's carry moves them
+// (`config/hypr/workspace_blocks.lua`). It knows nothing of QML: `Overview.qml` reads Hyprland into
+// the plain data `deskOf` takes and draws what this works out, and `test/qml/tst_overview.qml`
+// holds every rule to the mockup's cases.
+//
+// A workspace is known here by a key of its own, which stays with its windows while the Overview is
+// open, so its miniature is one item for its whole life: carried within its group, it keeps its key
+// and takes another place's id. Every length is in logical pixels; a point or a box "in the world"
+// is in the desk's own, every screen at the place Hyprland's layout gives it.
+//
+// The measures every function takes are the design tokens, as `measuresOf` in `Overview.qml` hands
+// them on: `margin` (`space.s48`), `gutter` (`space.s24`), `apart` (`space.s32`), `label`
+// (`size.chip` and `space.s8`), `bar` (`size.bar`), `windowGap` (`size.gap`), `snap`, `snapLeast`,
+// `carried`, `dropReach` (the `scale` tokens of those names), `dropSlot` (`size.drop_slot`),
+// `slotPad` (`space.s16`), `slotInset` (`space.s48`) and `dpr`, the screen's device pixel ratio.
+
+// The most workspaces a group holds: the bar's 1-10.
+var MOST = 10;
+
+// A place in a section held open for a workspace carried there.
+var ROOM = "\u0000room";
+
+// ── Geometry ──────────────────────────────────────────────────────────────────────────────────
+
+// Whether `point` is in `box`: its start edges in, its end edges out, so boxes that touch never
+// share a point.
+function inside(point, box) {
+    return point.x >= box.x && point.x < box.x + box.w && point.y >= box.y && point.y < box.y + box.h;
+}
+
+function device(value, dpr) {
+    return Math.round(value * dpr) / dpr;
+}
+
+function blockOf(id) {
+    return Math.floor((id - 1) / MOST);
+}
+
+// A screen's desktop, as its miniature draws it: the screen less the bar's band, which the Overview
+// has slid away, so a miniature starts where its windows' room does.
+function desktopOf(width, height, m) {
+    return {
+        w: width,
+        h: height - m.bar
+    };
+}
+
+// The room a screen's windows tile on its desktop: `size.gap` in from every edge.
+function tilingArea(width, height, m) {
+    const room = desktopOf(width, height, m);
+    return {
+        x: m.windowGap,
+        y: m.windowGap,
+        w: room.w - 2 * m.windowGap,
+        h: room.h - 2 * m.windowGap
+    };
+}
+
+// The half of `rect` `point` is in along the rect's longer side, the half dwindle splits it in: the
+// side a window dropped there takes.
+function sideOf(rect, point) {
+    if (rect.w >= rect.h)
+        return point.x < rect.x + rect.w / 2 ? "left" : "right";
+    return point.y < rect.y + rect.h / 2 ? "top" : "bottom";
+}
+
+// `rect` split in two along its longer side as dwindle splits a window's box, `gap` between the
+// halves, the first rounded: `{ first, second }`, left and right or top and bottom.
+function halves(rect, gap) {
+    if (rect.w >= rect.h) {
+        const first = Math.round((rect.w - gap) / 2);
+        return {
+            first: { x: rect.x, y: rect.y, w: first, h: rect.h },
+            second: { x: rect.x + first + gap, y: rect.y, w: rect.w - first - gap, h: rect.h }
+        };
+    }
+    const first = Math.round((rect.h - gap) / 2);
+    return {
+        first: { x: rect.x, y: rect.y, w: rect.w, h: first },
+        second: { x: rect.x, y: rect.y + first + gap, w: rect.w, h: rect.h - first - gap }
+    };
+}
+
+function boundsOf(rects) {
+    const left = Math.min(...rects.map(r => r.x));
+    const top = Math.min(...rects.map(r => r.y));
+    const right = Math.max(...rects.map(r => r.x + r.w));
+    const bottom = Math.max(...rects.map(r => r.y + r.h));
+    return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
+// Within a pixel: Hyprland rounds a window's box to whole pixels, so two edges that meet may differ
+// by one.
+function near(a, b) {
+    return Math.abs(a - b) <= 1;
+}
+
+// The windows that took the other half of `removed`'s box when dwindle split it: those on one side
+// of it whose bounds meet it across its whole edge. Of several sides, the first of right, bottom,
+// left and top; none, when its box was never split with a neighbour (it floats, or tiles alone).
+function siblingsOf(rects, removed, gap) {
+    const others = Object.keys(rects).filter(key => key !== removed.key);
+    const sides = [
+        { across: "y", start: r => r.x, edge: removed.x + removed.w + gap, ahead: r => r.x >= removed.x + removed.w },
+        { across: "x", start: r => r.y, edge: removed.y + removed.h + gap, ahead: r => r.y >= removed.y + removed.h },
+        { across: "y", start: r => r.x + r.w, edge: removed.x - gap, ahead: r => r.x + r.w <= removed.x },
+        { across: "x", start: r => r.y + r.h, edge: removed.y - gap, ahead: r => r.y + r.h <= removed.y }
+    ];
+    for (const side of sides) {
+        const along = side.across === "y" ? ["y", "h"] : ["x", "w"];
+        const keys = others.filter(key => {
+            const r = rects[key];
+            return side.ahead(r) && r[along[0]] >= removed[along[0]] - 1 && r[along[0]] + r[along[1]] <= removed[along[0]] + removed[along[1]] + 1;
+        });
+        if (keys.length === 0)
+            continue;
+        const bounds = boundsOf(keys.map(key => rects[key]));
+        const meets = near(side.start(bounds), side.edge) && near(bounds[along[0]], removed[along[0]]) && near(bounds[along[0]] + bounds[along[1]], removed[along[0]] + removed[along[1]]);
+        if (meets)
+            return keys;
+    }
+    return [];
+}
+
+// `rects` (window -> box) once window `key` has left: its sibling's windows (`siblingsOf`) stretched
+// over the box the two halves made, as dwindle gives a closed window's room to its neighbour.
+function closeUp(rects, key, gap) {
+    const removed = rects[key];
+    const next = {};
+    for (const each of Object.keys(rects)) {
+        if (each !== key)
+            next[each] = rects[each];
+    }
+    if (!removed)
+        return next;
+    const siblings = siblingsOf(rects, Object.assign({ key }, removed), gap);
+    if (siblings.length === 0)
+        return next;
+    const from = boundsOf(siblings.map(each => rects[each]));
+    const to = boundsOf([removed, from]);
+    for (const each of siblings) {
+        const r = rects[each];
+        const x = to.x + (r.x - from.x) * to.w / from.w;
+        const y = to.y + (r.y - from.y) * to.h / from.h;
+        next[each] = {
+            x: Math.round(x),
+            y: Math.round(y),
+            w: Math.round(to.x + (r.x + r.w - from.x) * to.w / from.w) - Math.round(x),
+            h: Math.round(to.y + (r.y + r.h - from.y) * to.h / from.h) - Math.round(y)
+        };
+    }
+    return next;
+}
+
+// ── The desk ──────────────────────────────────────────────────────────────────────────────────
+
+// The desk as Hyprland has it, from `input`:
+//   screens     [{ name, x, y, width, height, own, primary }]: logical, `own` the block of the
+//               position it stands at (-1 for none yet)
+//   workspaces  [{ id, screen }]: the regular workspaces, each with the connector it is on
+//   windows     [{ address, space, x, y, w, h, floating, title, app }]: the global logical box, in
+//               the order Hyprland last focused them, the latest first
+//   shown       { connector: id }, the workspace each screen shows
+//   focused     the connector the keyboard is on
+//   names       { block: name }, the names the user gave the groups
+// A screen holds its own group and the groups whose workspaces it shows, as its bar draws them, in
+// block order. A group's places are its workspaces less the empty one it keeps after its last,
+// which its new-workspace slot stands for while another is shown. `before`, the desk as it was,
+// hands its keys on: a workspace keeps the key of the one most of its windows were on.
+function deskOf(input, m, before) {
+    const screens = input.screens.map(s => ({
+                name: s.name,
+                x: s.x,
+                y: s.y,
+                width: s.width,
+                height: s.height,
+                own: s.own,
+                primary: s.primary === true,
+                dpr: s.dpr
+            }));
+    const occupied = {};
+    for (const w of input.windows)
+        occupied[w.space] = true;
+    const bySpace = {};
+    for (const w of input.windows) {
+        bySpace[w.space] = bySpace[w.space] ?? [];
+        bySpace[w.space].push(w);
+    }
+    const sets = {};
+    for (const screen of screens) {
+        if (screen.own >= 0)
+            sets[`${screen.own}`] = { block: screen.own, on: screen.name, ids: [screen.own * MOST + 1] };
+    }
+    for (const space of input.workspaces) {
+        const block = blockOf(space.id);
+        const screen = screens.find(s => s.name === space.screen);
+        const owner = screens.find(s => s.own === block);
+        if (!screen && !owner)
+            continue;
+        const entry = sets[`${block}`] ?? { block, on: owner ? owner.name : screen.name, ids: [] };
+        if (!entry.ids.includes(space.id))
+            entry.ids.push(space.id);
+        sets[`${block}`] = entry;
+    }
+    const groups = Object.keys(sets).map(key => sets[key]).sort((a, b) => a.block - b.block).map(entry => {
+        const ids = entry.ids.slice().sort((a, b) => a - b);
+        const last = ids[ids.length - 1];
+        const shown = input.shown[entry.on];
+        const room = ids.length > 1 && last !== shown && !occupied[last];
+        const own = screens.find(s => s.name === entry.on)?.own === entry.block;
+        return {
+            block: entry.block,
+            on: entry.on,
+            waits: !own,
+            name: input.names?.[entry.block] ?? "",
+            places: room ? ids.slice(0, -1) : ids,
+            keys: []
+        };
+    });
+
+    const desk = {
+        screens,
+        groups,
+        spaces: {},
+        windows: {},
+        shown: {},
+        focused: input.focused,
+        made: before?.made ?? 0
+    };
+    const screenOfName = name => screens.find(s => s.name === name);
+    const used = {};
+    for (const group of groups) {
+        const screen = screenOfName(group.on);
+        for (const id of group.places) {
+            const list = (bySpace[id] ?? []).slice();
+            const key = keyFor(before, id, list, used, desk);
+            used[key] = true;
+            group.keys.push(key);
+            // Tiled in the order dwindle reads them, the floating ones over them; the first listed
+            // was focused last.
+            const ordered = list.slice().sort((a, b) => (a.floating ? 1 : 0) - (b.floating ? 1 : 0) || a.y - b.y || a.x - b.x);
+            desk.spaces[key] = {
+                key,
+                windows: ordered.map(w => w.address),
+                focused: list.find(w => !w.floating)?.address ?? list[0]?.address ?? null
+            };
+            for (const w of list) {
+                desk.windows[w.address] = {
+                    address: w.address,
+                    space: key,
+                    rect: {
+                        x: w.x - screen.x,
+                        y: w.y - screen.y - m.bar,
+                        w: w.w,
+                        h: w.h
+                    },
+                    floating: w.floating === true,
+                    title: w.title ?? "",
+                    app: w.app ?? ""
+                };
+            }
+        }
+    }
+    for (const screen of screens) {
+        const id = input.shown[screen.name];
+        const key = keyOfId(desk, id);
+        if (key !== null)
+            desk.shown[screen.name] = key;
+    }
+    return desk;
+}
+
+// The key workspace `id` with `list` on it takes: the earlier desk's key that most of its windows
+// were under, else the key that had its id with no window carried off, else a fresh one.
+function keyFor(before, id, list, used, desk) {
+    if (before) {
+        const counts = {};
+        for (const w of list) {
+            const was = before.windows[w.address]?.space;
+            if (was !== undefined && !used[was])
+                counts[was] = (counts[was] ?? 0) + 1;
+        }
+        const best = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
+        if (best !== undefined)
+            return best;
+        const same = keyOfId(before, id);
+        if (same !== null && !used[same] && before.spaces[same].windows.length === 0)
+            return same;
+    }
+    desk.made += 1;
+    return `s${desk.made}`;
+}
+
+function screenNamed(desk, name) {
+    return desk.screens.find(s => s.name === name) ?? null;
+}
+
+function primaryOf(desk) {
+    return desk.screens.find(s => s.primary) ?? desk.screens[0] ?? null;
+}
+
+function groupOfKey(desk, key) {
+    return desk.groups.find(g => g.keys.includes(key)) ?? null;
+}
+
+function groupOfBlock(desk, block) {
+    return desk.groups.find(g => g.block === block) ?? null;
+}
+
+// The groups screen `name` shows, in its bar's order.
+function groupsOn(desk, name) {
+    return desk.groups.filter(g => g.on === name);
+}
+
+function screenOfKey(desk, key) {
+    const group = groupOfKey(desk, key);
+    return group ? screenNamed(desk, group.on) : null;
+}
+
+// The workspace id of `key`: its place in its group.
+function idOf(desk, key) {
+    const group = groupOfKey(desk, key);
+    return group ? group.places[group.keys.indexOf(key)] : 0;
+}
+
+function keyOfId(desk, id) {
+    for (const group of desk.groups) {
+        const at = group.places.indexOf(id);
+        if (at >= 0)
+            return group.keys[at];
+    }
+    return null;
+}
+
+// The id a group grows into after its last place: the one after it, else the lowest free one; 0
+// when all ten are its places. As `next_place` in `config/hypr/workspace_blocks.lua`.
+function nextPlace(block, places) {
+    const highest = Math.max(...places, block * MOST);
+    if (highest < (block + 1) * MOST)
+        return highest + 1;
+    for (let id = block * MOST + 1; id <= (block + 1) * MOST; id++) {
+        if (!places.includes(id))
+            return id;
+    }
+    return 0;
+}
+
+// The places a group of `count` workspaces stands on: its first `count` of `places`, grown by
+// `nextPlace` as it gains more.
+function placesFor(block, places, count) {
+    const result = places.slice(0, count);
+    while (result.length < count)
+        result.push(nextPlace(block, result));
+    return result.sort((a, b) => a - b);
+}
+
+function isFull(group) {
+    return group.keys.length >= MOST;
+}
+
+// ── The grid ──────────────────────────────────────────────────────────────────────────────────
+
+// Lays out a screen `width` by `height` from its sections `specs`, each `{ group, items, plus,
+// waiting }`: its own group's miniatures as large as they fit, never larger than a three by three
+// grid of the screen would draw them, a waiting group's at half their size, every row centred and
+// the whole centred on the screen. Each place is `{ x, y, w, h, s }`, `s` its scale from the
+// screen's own size, in the screen's own pixels.
+function arrange(width, height, specs, m) {
+    const margin = m.margin;
+    const gap = m.gutter;
+    const apart = m.apart;
+    const label = m.label;
+    const aspect = desktopOf(width, height, m).h / width;
+    const roomW = width - 2 * margin;
+    const roomH = height - 2 * margin;
+    const counts = specs.map(spec => spec.items.length + (spec.plus ? 1 : 0));
+
+    const plan = w => specs.map((spec, i) => {
+            const tile = spec.waiting ? w / 2 : w;
+            const most = Math.max(1, Math.floor((roomW + gap) / (tile + gap)));
+            const rows = Math.max(1, Math.ceil(counts[i] / most));
+            return {
+                tile,
+                rows,
+                cols: Math.max(1, Math.ceil(counts[i] / rows))
+            };
+        });
+    const tall = plans => plans.reduce((sum, each, i) => sum + (specs[i].waiting ? label : 0) + each.rows * each.tile * aspect + (each.rows - 1) * gap, 0) + (plans.length - 1) * apart;
+
+    const cap = Math.min((roomW - 2 * gap) / 3, (roomH - 2 * gap) / 3 / aspect);
+    let low = 1;
+    let high = Math.max(low, cap);
+    if (tall(plan(high)) > roomH) {
+        for (let step = 0; step < 32; step++) {
+            const middle = (low + high) / 2;
+            if (tall(plan(middle)) <= roomH)
+                low = middle;
+            else
+                high = middle;
+        }
+        high = low;
+    }
+    const plans = plan(Math.floor(high));
+    let y = margin + (roomH - tall(plans)) / 2;
+    const spaces = {};
+    const rooms = {};
+    const sections = specs.map((spec, i) => {
+        const tile = plans[i].tile;
+        const cols = plans[i].cols;
+        const th = device(tile * aspect, m.dpr);
+        const tw = device(tile, m.dpr);
+        const top = y;
+        let at = null;
+        if (spec.waiting) {
+            at = device(y, m.dpr);
+            y += label;
+        }
+        const places = [];
+        const rows = [];
+        let left = Number.POSITIVE_INFINITY;
+        for (let start = 0, row = 0; start < counts[i]; start += cols, row++) {
+            const inRow = Math.min(cols, counts[i] - start);
+            const x0 = margin + (roomW - inRow * tw - (inRow - 1) * gap) / 2;
+            left = Math.min(left, x0);
+            for (let k = 0; k < inRow; k++) {
+                places.push({
+                    x: device(x0 + k * (tw + gap), m.dpr),
+                    y: device(y, m.dpr),
+                    w: tw,
+                    h: th,
+                    s: tw / width
+                });
+                rows.push(row);
+            }
+            y += th + gap;
+        }
+        y += apart - gap;
+        spec.items.forEach((id, k) => {
+            if (id === ROOM)
+                rooms[`${spec.group}`] = places[k];
+            else
+                spaces[id] = places[k];
+        });
+        return {
+            group: spec.group,
+            waiting: spec.waiting,
+            places,
+            items: spec.items,
+            plus: spec.plus ? places[places.length - 1] : null,
+            rows,
+            label: at !== null ? { x: device(left, m.dpr), y: at } : null,
+            box: { x: margin, y: top, w: roomW, h: y - apart - top }
+        };
+    });
+    return {
+        sections,
+        spaces,
+        rooms,
+        scale: (plans[0]?.tile ?? 0) / width
+    };
+}
+
+// ── Carrying ──────────────────────────────────────────────────────────────────────────────────
+
+// A carry is `{ kind: "window" | "space", id, from, fromIndex, target }`: a window's address or a
+// workspace's key, where it was lifted from (a window's workspace key, a workspace's block and
+// place), and where the pointer has it now, a target:
+//   { kind: "space", space, at?: { window, side } }  onto a workspace, beside a window there
+//   { kind: "between", group, index }               a new workspace there (a window); that place
+//                                                   (a workspace)
+//   { kind: "plus", group }                         onto a group's new-workspace slot
+//   { kind: "refused", group }                      over a group that has no room
+//   { kind: "bin" }                                 the delete slot's reach
+
+// The rooms a carried workspace holds open: at its own place all the while, so its group stands
+// still, and at the place proposed in another group; a place proposed in its own group moves its
+// one room there. Another group's new-workspace slot opens none: it takes the workspace itself.
+function roomsNow(carry) {
+    if (!carry || carry.kind !== "space")
+        return [];
+    const home = { group: carry.from, index: carry.fromIndex };
+    const target = carry.target;
+    if (!target || target.kind !== "between")
+        return [home];
+    const there = { group: target.group, index: target.index };
+    return target.group === home.group ? [there] : [home, there];
+}
+
+// The sections screen `name` shows: a carried workspace taken out, a room held at each of `rooms`.
+function specsOf(desk, name, carry, rooms) {
+    return groupsOn(desk, name).map(group => {
+        let items = group.keys.filter(key => !(carry && carry.kind === "space" && carry.id === key));
+        const room = (rooms ?? []).find(each => each.group === group.block);
+        if (room)
+            items = [...items.slice(0, room.index), ROOM, ...items.slice(room.index)];
+        return {
+            group: group.block,
+            items,
+            plus: items.length < MOST,
+            waiting: group.waits
+        };
+    });
+}
+
+// Every screen drawn: `{ screen, at, size, layout }`, `at` its place in the world.
+function viewsOf(desk, carry, m) {
+    const rooms = roomsNow(carry);
+    return desk.screens.map(screen => ({
+                screen,
+                at: { x: screen.x, y: screen.y },
+                size: { w: screen.width, h: screen.height },
+                layout: arrange(screen.width, screen.height, specsOf(desk, screen.name, carry, rooms), onScreen(m, screen))
+            }));
+}
+
+// The measures on `screen`, rounded to its own device pixels.
+function onScreen(m, screen) {
+    return screen.dpr === undefined ? m : Object.assign({}, m, { dpr: screen.dpr });
+}
+
+// What is under `point` in the world: `{ kind: "window", id, space }` (the topmost window there),
+// `{ kind: "space", id }`, `{ kind: "plus", group }`, or `{ kind: "wallpaper" }`.
+function hit(desk, views, point, carry, m) {
+    for (const v of views) {
+        const local = { x: point.x - v.at.x, y: point.y - v.at.y };
+        for (const section of v.layout.sections) {
+            for (let k = 0; k < section.items.length; k++) {
+                const key = section.items[k];
+                const slot = section.places[k];
+                if (key === ROOM || !inside(local, slot))
+                    continue;
+                const at = { x: (local.x - slot.x) / slot.s, y: (local.y - slot.y) / slot.s };
+                const tiles = tilesShown(desk, key, carry, m);
+                const order = (desk.spaces[key]?.windows ?? []).slice().reverse();
+                const top = order.find(address => tiles[address] && inside(at, tiles[address]));
+                return top !== undefined ? { kind: "window", id: top, space: key } : { kind: "space", id: key };
+            }
+            if (section.plus && inside(local, section.plus))
+                return { kind: "plus", group: section.group };
+        }
+    }
+    return { kind: "wallpaper" };
+}
+
+function viewOf(views, name) {
+    return views.find(v => v.screen.name === name) ?? null;
+}
+
+function viewUnder(views, point) {
+    return views.find(v => inside(point, { x: v.at.x, y: v.at.y, w: v.size.w, h: v.size.h })) ?? null;
+}
+
+// A workspace's miniature or a group's new-workspace slot, in the world.
+function worldBox(views, target) {
+    for (const v of views) {
+        for (const section of v.layout.sections) {
+            if (target.kind === "space") {
+                const k = section.items.indexOf(target.space);
+                if (k >= 0) {
+                    const slot = section.places[k];
+                    return { x: v.at.x + slot.x, y: v.at.y + slot.y, w: slot.w, h: slot.h, s: slot.s };
+                }
+            } else if (target.kind === "plus" && section.group === target.group && section.plus) {
+                const slot = section.plus;
+                return { x: v.at.x + slot.x, y: v.at.y + slot.y, w: slot.w, h: slot.h, s: slot.s };
+            }
+        }
+    }
+    return null;
+}
+
+// The room held open in group `block`, in the world.
+function roomBox(views, block) {
+    for (const v of views) {
+        const slot = v.layout.rooms[`${block}`];
+        if (slot)
+            return { x: v.at.x + slot.x, y: v.at.y + slot.y, w: slot.w, h: slot.h, s: slot.s };
+    }
+    return null;
+}
+
+// The tiled windows of workspace `key` as Hyprland has them, `{ address: rect }` on its desktop.
+function tiledOf(desk, key) {
+    const result = {};
+    for (const address of desk.spaces[key]?.windows ?? []) {
+        const w = desk.windows[address];
+        if (w && !w.floating)
+            result[address] = w.rect;
+    }
+    return result;
+}
+
+// How workspace `key` tiles now, `{ address: rect }` on its desktop: a carried tiled window out of
+// the one it came from, its neighbour taking its room, and in the one it is over, in the half the
+// pointer proposes, or the whole room where nothing else tiles. Floating windows stand over the
+// tiles where they are; a carried floating one floats wherever it is let go.
+function tilesShown(desk, key, carry, m) {
+    const carried = carry && carry.kind === "window" ? carry.id : null;
+    const floating = carried !== null && desk.windows[carried]?.floating === true;
+    let tiles = tiledOf(desk, key);
+    if (carried && !floating) {
+        if (tiles[carried])
+            tiles = closeUp(tiles, carried, m.windowGap);
+        const target = carry.target;
+        if (target && target.kind === "space" && target.space === key)
+            tiles = withPlaced(tiles, carried, target.at, desk, key, m);
+    }
+    const result = Object.assign({}, tiles);
+    for (const address of desk.spaces[key]?.windows ?? []) {
+        const w = desk.windows[address];
+        if (w && w.floating && address !== carried)
+            result[address] = w.rect;
+    }
+    return result;
+}
+
+// `tiles` with `window` tiled beside `at.window`, on the `at.side` half of its box; where nothing
+// else tiles, the whole room.
+function withPlaced(tiles, window, at, desk, key, m) {
+    const next = Object.assign({}, tiles);
+    const beside = at ? next[at.window] : undefined;
+    if (!beside) {
+        const screen = screenOfKey(desk, key);
+        next[window] = tilingArea(screen.width, screen.height, m);
+        return next;
+    }
+    const split = halves(beside, m.windowGap);
+    const first = at.side === "left" || at.side === "top";
+    next[window] = first ? split.first : split.second;
+    next[at.window] = first ? split.second : split.first;
+    return next;
+}
+
+// Where a carried window would tile on workspace `key`, the pointer at `point` on its desktop:
+// beside the window under it, or the nearest, on the side it is nearest. Nothing where no other
+// window tiles there, nor for a floating window: it floats where it is let go.
+function placeAt(desk, key, point, carry, m) {
+    if (!carry || carry.kind !== "window" || desk.windows[carry.id]?.floating)
+        return null;
+    let base = tiledOf(desk, key);
+    if (base[carry.id])
+        base = closeUp(base, carry.id, m.windowGap);
+    let best = null;
+    for (const address of Object.keys(base)) {
+        const rect = base[address];
+        const far = Math.max(rect.x - point.x, point.x - rect.x - rect.w, 0) + Math.max(rect.y - point.y, point.y - rect.y - rect.h, 0);
+        if (!best || far < best.far)
+            best = { window: address, rect, far };
+    }
+    return best ? { window: best.window, side: sideOf(best.rect, point) } : null;
+}
+
+// Where a carried window would land with the pointer at `point`: a gutter, with a reach into the
+// miniatures either side, makes a new workspace there; a miniature takes it beside one of its
+// windows; a group's slot after its last; a full group refuses a new workspace. The delete slot's
+// reach is the caller's to try first (`overBin`).
+function windowTarget(desk, views, point, carry, m) {
+    const gap = m.gutter;
+    for (const v of views) {
+        const local = { x: point.x - v.at.x, y: point.y - v.at.y };
+        for (const section of v.layout.sections) {
+            const full = isFull(groupOfBlock(desk, section.group));
+            const count = section.items.length;
+            for (let k = 0; k < count; k++) {
+                const slot = section.places[k];
+                if (!(local.y >= slot.y && local.y < slot.y + slot.h))
+                    continue;
+                const key = section.items[k];
+                const before = local.x >= slot.x - gap && local.x < slot.x + gap / 2 && (k === 0 || section.rows[k - 1] !== section.rows[k] || local.x >= slot.x - gap / 2);
+                if (before)
+                    return full ? { kind: "refused", group: section.group } : { kind: "between", group: section.group, index: k };
+                const lastInRow = k === count - 1 || section.rows[k + 1] !== section.rows[k];
+                if (lastInRow && local.x >= slot.x + slot.w - gap / 2 && local.x < slot.x + slot.w + gap && !(section.plus && k + 1 === count))
+                    return full ? { kind: "refused", group: section.group } : { kind: "between", group: section.group, index: k + 1 };
+                if (inside(local, slot)) {
+                    const at = placeAt(desk, key, { x: (local.x - slot.x) / slot.s, y: (local.y - slot.y) / slot.s }, carry, m);
+                    return at ? { kind: "space", space: key, at } : { kind: "space", space: key };
+                }
+            }
+            if (section.plus && inside(local, section.plus))
+                return { kind: "plus", group: section.group };
+        }
+    }
+    return null;
+}
+
+// A place's zone: a rectangle of its shape centred in it, `scale.snap` of its sides, its shorter
+// side never under `least`, and never past the place.
+function zoneOf(place, target, least, m) {
+    const share = Math.min(1, Math.max(m.snap, least / Math.min(place.w, place.h)));
+    return {
+        x: place.x + place.w * (1 - share) / 2,
+        y: place.y + place.h * (1 - share) / 2,
+        w: place.w * share,
+        h: place.h * share,
+        place,
+        target
+    };
+}
+
+// Every zone a carried workspace snaps by. A group's places stand where the grid draws them with
+// its room open, and, for a group it is not from, also where they stand at rest, before that room
+// opens: a place is caught from either, so the pointer over a workspace at rest proposes its
+// place and stays proposed as the room opening moves the places under it. Another group's
+// new-workspace slot likewise; its own group's has no zone. A full group's places refuse.
+function zonesOf(desk, carry, m) {
+    const zones = [];
+    const home = { group: carry.from, index: carry.fromIndex };
+    for (const screen of desk.screens) {
+        const least = m.snapLeast * Math.min(screen.width, screen.height);
+        const here = onScreen(m, screen);
+        const rest = arrange(screen.width, screen.height, specsOf(desk, screen.name, carry, [home]), here);
+        const add = (slot, target) => zones.push(zoneOf({ x: screen.x + slot.x, y: screen.y + slot.y, w: slot.w, h: slot.h }, target, least, m));
+        for (const group of groupsOn(desk, screen.name)) {
+            const atRest = rest.sections.find(section => section.group === group.block);
+            if (!atRest)
+                continue;
+            if (isFull(group) && !group.keys.includes(carry.id)) {
+                atRest.places.forEach(slot => add(slot, { kind: "refused", group: group.block }));
+                continue;
+            }
+            const opened = group.block === home.group ? atRest : arrange(screen.width, screen.height, specsOf(desk, screen.name, carry, [home, { group: group.block, index: 0 }]), here).sections.find(section => section.group === group.block);
+            const sections = opened === atRest ? [atRest] : [opened, atRest];
+            for (const section of sections) {
+                section.items.forEach((_, k) => add(section.places[k], { kind: "between", group: group.block, index: k }));
+                if (section.plus && group.block !== home.group)
+                    add(section.plus, { kind: "plus", group: group.block });
+            }
+        }
+    }
+    return zones;
+}
+
+// What the zone `point` is in proposes, the nearest middle's where zones meet; null in none.
+function caught(point, zones) {
+    let best = null;
+    for (const zone of zones) {
+        if (!inside(point, zone))
+            continue;
+        const off = Math.hypot(point.x - (zone.x + zone.w / 2), point.y - (zone.y + zone.h / 2));
+        if (!best || off < best.off)
+            best = { target: zone.target, off };
+    }
+    return best ? best.target : null;
+}
+
+// Where a carried workspace would go with the pointer at `point`: the place whose zone it is in,
+// wherever the workspace is held; in none, nowhere; over a full group anywhere, refused.
+function spaceTarget(desk, views, point, carry, zones, m) {
+    const best = caught(point, zones);
+    if (best)
+        return best;
+    const gap = m.gutter;
+    for (const v of views) {
+        const local = { x: point.x - v.at.x, y: point.y - v.at.y };
+        for (const section of v.layout.sections) {
+            const group = groupOfBlock(desk, section.group);
+            if (!isFull(group) || group.keys.includes(carry.id))
+                continue;
+            if (inside(local, { x: section.box.x - gap, y: section.box.y - gap, w: section.box.w + 2 * gap, h: section.box.h + 2 * gap }))
+                return { kind: "refused", group: group.block };
+        }
+    }
+    return null;
+}
+
+// ── The delete slot ───────────────────────────────────────────────────────────────────────────
+
+// A thing's box away from any place, `{ w, h, s }`: a workspace as lifted, its miniature; a tiled
+// window at `scale.carried` of its miniature's size in a lone window's shape, its screen's room; a
+// floating one in its own.
+function ownOf(desk, carry, scale, m) {
+    if (carry.kind === "space") {
+        const screen = screenOfKey(desk, carry.id);
+        return { w: screen.width * scale, h: desktopOf(screen.width, screen.height, m).h * scale, s: scale };
+    }
+    const w = desk.windows[carry.id];
+    if (w.floating)
+        return { w: w.rect.w * m.carried * scale, h: w.rect.h * m.carried * scale, s: m.carried * scale };
+    const screen = screenOfKey(desk, w.space);
+    const room = tilingArea(screen.width, screen.height, m);
+    return { w: room.w * m.carried * scale, h: room.h * m.carried * scale, s: m.carried * scale };
+}
+
+// The delete slot on screen `view`, in the world: `space.s48` in from its bottom right corner, the
+// room inside its line `size.drop_slot` tall and `space.s16` from it all round, as wide as
+// `shape` (a width over a height) makes it; empty, a workspace of the screen's shape.
+function slotBox(view, shape, m) {
+    const desk = desktopOf(view.size.w, view.size.h, m);
+    const wide = shape ?? desk.w / desk.h;
+    const h = 2 * m.slotPad + m.dropSlot;
+    const w = 2 * m.slotPad + device(m.dropSlot * wide, m.dpr);
+    return {
+        x: view.at.x + view.size.w - m.slotInset - w,
+        y: view.at.y + view.size.h - m.slotInset - h,
+        w,
+        h
+    };
+}
+
+// Whether `point` is in the delete slot's reach on `view`: on that screen, within `scale.drop_reach`
+// of its shorter side from the empty slot's middle.
+function overBin(view, point, m) {
+    if (!view || !inside(point, { x: view.at.x, y: view.at.y, w: view.size.w, h: view.size.h }))
+        return false;
+    const box = slotBox(view, null, m);
+    const centre = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+    return Math.hypot(point.x - centre.x, point.y - centre.y) <= m.dropReach * Math.min(view.size.w, view.size.h);
+}
+
+// A thing in the slot, `{ x, y, k }`: its box of `own` fitted into the room inside the slot's line,
+// keeping its shape, centred; `k` how far it is shrunk.
+function inSlot(slot, own, m) {
+    const room = { x: slot.x + m.slotPad, y: slot.y + m.slotPad, w: slot.w - 2 * m.slotPad, h: slot.h - 2 * m.slotPad };
+    const k = Math.min(room.w / own.w, room.h / own.h);
+    return {
+        x: room.x + (room.w - own.w * k) / 2,
+        y: room.y + (room.h - own.h * k) / 2,
+        k
+    };
+}
+
+// ── Letting go ────────────────────────────────────────────────────────────────────────────────
+
+// What letting go of `carry` at its target asks of Hyprland, as the bar's and the binds' calls
+// take it (`Hypr`, `config/hypr/workspaces.lua`), or null for nothing: a refusal, no target, a
+// window let go on its own workspace with no place to take, the delete slot (which waits first).
+//   { call: "window", address, id, beside?, side? }  onto workspace `id`, beside a window
+//   { call: "windowBetween", address, block, index } a new workspace at place `index` (1 the first)
+//   { call: "windowAfter", address, block }          a new workspace after the group's last
+//   { call: "carry", id, block, index }              the workspace to place `index` (1 the first)
+//   { call: "toGroup", id, block }                   the workspace after another group's last
+function callOf(desk, carry) {
+    const target = carry.target;
+    if (!target || target.kind === "refused" || target.kind === "bin")
+        return null;
+    if (carry.kind === "window") {
+        const from = desk.windows[carry.id]?.space;
+        if (target.kind === "space") {
+            const floating = desk.windows[carry.id]?.floating === true;
+            if (target.space === from && (!target.at || floating || target.at.window === carry.id))
+                return null;
+            const call = { call: "window", address: carry.id, id: idOf(desk, target.space) };
+            if (target.at && target.at.window !== carry.id) {
+                call.beside = target.at.window;
+                call.side = target.at.side;
+            }
+            return call;
+        }
+        if (target.kind === "between")
+            return { call: "windowBetween", address: carry.id, block: target.group, index: target.index + 1 };
+        if (target.kind === "plus")
+            return { call: "windowAfter", address: carry.id, block: target.group };
+        return null;
+    }
+    const group = groupOfKey(desk, carry.id);
+    const id = idOf(desk, carry.id);
+    if (target.kind === "between") {
+        if (target.group === group.block && target.index === carry.fromIndex)
+            return null;
+        return { call: "carry", id, block: target.group, index: target.index + 1 };
+    }
+    if (target.kind === "plus" && target.group !== group.block)
+        return { call: "toGroup", id, block: target.group };
+    return null;
+}
+
+// The desk as letting go of `carry` leaves it, until Hyprland says how it is: a window on its new
+// workspace (a new one made at its place), a workspace at its new place, each group's places
+// grown or shrunk to its count. A window's box on its new workspace is the one it was shown in,
+// `placed`, on that workspace's desktop. Null when nothing changes.
+function applied(desk, carry, placed, m) {
+    const call = callOf(desk, carry);
+    if (!call)
+        return null;
+    const next = copyOf(desk);
+    if (carry.kind === "window") {
+        const target = carry.target;
+        let key;
+        if (target.kind === "space") {
+            key = target.space;
+        } else {
+            const group = groupOfBlock(next, target.group);
+            next.made += 1;
+            key = `s${next.made}`;
+            const at = target.kind === "between" ? target.index : group.keys.length;
+            group.keys.splice(at, 0, key);
+            group.places = placesFor(group.block, group.places, group.keys.length);
+            next.spaces[key] = { key, windows: [], focused: null };
+        }
+        const window = next.windows[carry.id];
+        const from = next.spaces[window.space];
+        from.windows = from.windows.filter(each => each !== carry.id);
+        if (from.focused === carry.id)
+            from.focused = from.windows[0] ?? null;
+        if (!window.floating) {
+            const left = closeUp(tiledOf(desk, window.space), carry.id, m.windowGap);
+            for (const address of Object.keys(left))
+                next.windows[address] = Object.assign({}, next.windows[address], { rect: left[address] });
+        }
+        next.windows[carry.id] = Object.assign({}, window, { space: key }, placed ? { rect: placed } : {});
+        const to = next.spaces[key];
+        to.windows = [...to.windows, carry.id];
+        to.focused = carry.id;
+        return next;
+    }
+    const from = groupOfKey(next, carry.id);
+    const to = carry.target.kind === "plus" ? groupOfBlock(next, carry.target.group) : groupOfBlock(next, carry.target.group);
+    from.keys = from.keys.filter(key => key !== carry.id);
+    const at = carry.target.kind === "plus" ? to.keys.length : Math.min(carry.target.index, to.keys.length);
+    to.keys.splice(at, 0, carry.id);
+    from.places = placesFor(from.block, from.places, from.keys.length);
+    to.places = placesFor(to.block, to.places, to.keys.length);
+    return next;
+}
+
+function copiedSpaces(spaces) {
+    const result = {};
+    for (const key of Object.keys(spaces))
+        result[key] = Object.assign({}, spaces[key], { windows: spaces[key].windows.slice() });
+    return result;
+}
+
+function copyOf(desk) {
+    return {
+        screens: desk.screens,
+        groups: desk.groups.map(g => Object.assign({}, g, { keys: g.keys.slice(), places: g.places.slice() })),
+        spaces: copiedSpaces(desk.spaces),
+        windows: Object.assign({}, desk.windows),
+        shown: Object.assign({}, desk.shown),
+        focused: desk.focused,
+        made: desk.made
+    };
+}
+
+// ── The delete slot's wait ────────────────────────────────────────────────────────────────────
+
+// `what` (`{ window }` or `{ space }`) taken out of the desk into the delete slot, kept as it was
+// until its time is up, so taking it back out never reopens an app: `{ desk, taken }`. A screen
+// left showing it shows the first of its groups' workspaces.
+function take(desk, what) {
+    const next = copyOf(desk);
+    if (what.window !== undefined) {
+        const window = next.windows[what.window];
+        const space = next.spaces[window.space];
+        space.windows = space.windows.filter(each => each !== what.window);
+        return { desk: next, taken: { window: what.window, id: idOf(desk, window.space) } };
+    }
+    const group = groupOfKey(next, what.space);
+    const id = idOf(desk, what.space);
+    group.keys = group.keys.filter(key => key !== what.space);
+    group.places = placesFor(group.block, group.places, Math.max(1, group.keys.length));
+    if (group.keys.length === 0) {
+        next.made += 1;
+        const fresh = `s${next.made}`;
+        group.keys.push(fresh);
+        next.spaces[fresh] = { key: fresh, windows: [], focused: null };
+    }
+    for (const name of Object.keys(next.shown)) {
+        if (next.shown[name] === what.space)
+            next.shown[name] = groupsOn(next, name)[0]?.keys[0] ?? next.shown[name];
+    }
+    return { desk: next, taken: { space: what.space, id, screen: group.on } };
+}
+
+// What deleting a taken thing asks of Hyprland once its time is up, or the Overview closes first:
+// `{ call: "close", address }` or `{ call: "delete", id, screen }`, as the bar's menu deletes a
+// workspace, its windows closing and those after it shifting down.
+function deleteCall(taken) {
+    if (taken.window !== undefined)
+        return { call: "close", address: taken.window };
+    return { call: "delete", id: taken.id, screen: taken.screen };
+}
+
+// ── The keyboard ──────────────────────────────────────────────────────────────────────────────
+
+// The workspace nearest `from` in direction `key` ("left", "right", "up", "down"), across screens:
+// ahead of it that way, the least off its line; null at the desk's edge.
+function neighbour(views, from, key) {
+    const box = worldBox(views, { kind: "space", space: from });
+    if (!box)
+        return null;
+    const centre = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+    const dx = key === "left" ? -1 : key === "right" ? 1 : 0;
+    const dy = key === "up" ? -1 : key === "down" ? 1 : 0;
+    let best = null;
+    let bestScore = Number.POSITIVE_INFINITY;
+    for (const v of views) {
+        for (const id of Object.keys(v.layout.spaces)) {
+            if (id === from)
+                continue;
+            const slot = v.layout.spaces[id];
+            const x = v.at.x + slot.x + slot.w / 2 - centre.x;
+            const y = v.at.y + slot.y + slot.h / 2 - centre.y;
+            const along = x * dx + y * dy;
+            if (along <= 0)
+                continue;
+            const score = along + 2 * (Math.abs(x * dy) + Math.abs(y * dx));
+            if (score < bestScore) {
+                bestScore = score;
+                best = id;
+            }
+        }
+    }
+    return best;
+}
+
+// ── Opening and closing ───────────────────────────────────────────────────────────────────────
+
+// How far workspace `key` stands from its screen's shown one, for the arrival's stagger: 0 the
+// shown one (`home`), 1 and 2 one and two places away, 3 the rest and the waiting groups'.
+function rankOf(desk, key) {
+    const group = groupOfKey(desk, key);
+    const shown = desk.shown[group.on];
+    if (key === shown)
+        return 0;
+    if (group.waits || shown === undefined || !group.keys.includes(shown))
+        return 3;
+    return Math.min(3, Math.abs(group.keys.indexOf(key) - group.keys.indexOf(shown)));
+}
+
+// ── The tip ───────────────────────────────────────────────────────────────────────────────────
+
+// The drags learned, from `overview.toml`'s text: a `learned = [...]` line naming "window" and
+// "space".
+function learnedOf(text) {
+    const line = (text ?? "").split("\n").find(each => /^\s*learned\s*=/.test(each));
+    if (!line)
+        return [];
+    return ["window", "space"].filter(drag => line.includes(`"${drag}"`));
+}
+
+function learnedText(learned) {
+    const drags = ["space", "window"].filter(drag => learned.includes(drag));
+    return `learned = [${drags.map(drag => `"${drag}"`).join(", ")}]\n`;
+}
