@@ -212,3 +212,51 @@ menu-progress            menu           MenuShot    -                 progress
 menu-confirm             menu           MenuShot    -                 confirm
 menu-failed              menu           MenuShot    -                 failed
 menu-toast               menu           MenuShot    -                 toast
+overview                 overview       OverviewShot -                three screen
+overview-desk            overview       OverviewShot -                three desk
+overview-laptop          overview       OverviewShot -                laptop screen
+overview-ultrawide       overview       OverviewShot -                ultrawide screen
+overview-portrait        overview       OverviewShot -                portrait screen
+overview-lit             overview       OverviewShot -                three screen lit=22
+overview-empty           overview       OverviewShot -                laptop screen fill=empty
+overview-crowded         overview       OverviewShot -                three screen fill=crowded
+overview-full            overview       OverviewShot -                three screen fill=full
+overview-gap             overview       OverviewShot -                three screen fill=gap
+overview-named           overview       OverviewShot -                laptop screen name=Studio_and_the_long_evenings
+overview-crossing        overview       OverviewShot -                three desk window=term to=space:13 cross=0.55
+overview-other-slot      overview       OverviewShot -                three desk window=term to=plus:0
+overview-between         overview       OverviewShot -                three screen window=term to=between:2:2
+overview-space-across    overview       OverviewShot -                three desk space=24 to=between:1:1
+overview-space-slot      overview       OverviewShot -                three screen space=24 to=plus:3
+overview-refused         overview       OverviewShot -                three desk fill=full space=1 to=refused:2
+overview-over-left       overview       OverviewShot -                three screen window=term to=space:23:game:left
+overview-over-right      overview       OverviewShot -                three screen window=term to=space:23:game:right
+overview-over-btop       overview       OverviewShot -                portrait screen window=git to=space:13:btop:top
+overview-dropped-left    overview       OverviewShot -                three screen window=term to=space:23:game:left drop
+overview-dropped-right   overview       OverviewShot -                three screen window=term to=space:23:game:right drop
+overview-dropped-btop    overview       OverviewShot -                portrait screen window=git to=space:13:btop:top drop
+overview-loose           overview       OverviewShot -                three screen window=term to=loose
+overview-over-slot       overview       OverviewShot -                three screen window=term to=plus:2
+overview-space-loose     overview       OverviewShot -                three screen space=23 to=loose
+overview-float-carried   overview       OverviewShot -                three screen window=chat to=space:23
+overview-float-loose     overview       OverviewShot -                three screen window=chat to=loose
+overview-float-dropped   overview       OverviewShot -                three screen window=chat to=space:23 drop
+overview-over-nvim       overview       OverviewShot -                three screen window=term to=space:24:nvim:left
+overview-dropped-nvim    overview       OverviewShot -                three screen window=term to=space:24:nvim:left drop
+overview-over-empty      overview       OverviewShot -                three screen fill=gap window=term to=space:23
+overview-dropped-empty   overview       OverviewShot -                three screen fill=gap window=term to=space:23 drop
+overview-gap-binned      overview       OverviewShot -                three screen fill=gap space=23 to=bin
+overview-gap-pending     overview       OverviewShot -                three screen fill=gap space=23 to=bin drop left=0.9
+overview-bin-held        overview       OverviewShot -                three screen window=term to=bin
+overview-bin-space       overview       OverviewShot -                three screen space=23 to=bin
+overview-bin-edge        overview       OverviewShot -                three screen window=term to=edge
+overview-bin-edge-space  overview       OverviewShot -                three screen space=23 to=edge
+overview-pending         overview       OverviewShot -                three screen window=term to=bin drop left=0.6
+overview-second          overview       OverviewShot -                three screen window=term to=bin drop left=0.4 space=23 to=bin
+overview-second-dropped  overview       OverviewShot -                three screen window=term to=bin drop space=23 to=bin drop
+overview-picked          overview       OverviewShot -                three screen window=term to=bin drop pick
+overview-slot-carrying   overview       OverviewShot 880,600,720,400  three screen window=term to=loose
+overview-slot-held       overview       OverviewShot 880,600,720,400  three screen window=term to=bin
+overview-slot-waiting    overview       OverviewShot 880,600,720,400  three screen window=term to=bin drop left=0.6
+overview-tip             overview       OverviewShot 0,840,720,160    three screen
+overview-tip-one         overview       OverviewShot 0,840,720,160    three screen learned=window

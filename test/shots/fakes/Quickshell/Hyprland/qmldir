@@ -4,3 +4,4 @@ HyprlandMonitor 1.0 HyprlandMonitor.qml
 HyprlandWorkspace 1.0 HyprlandWorkspace.qml
 HyprlandToplevel 1.0 HyprlandToplevel.qml
 GlobalShortcut 1.0 GlobalShortcut.qml
+HyprlandEvent 1.0 HyprlandEvent.qml
