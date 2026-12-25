@@ -69,6 +69,12 @@ function floorName(name) {
     return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+// A picture's name on its placard: its file's, dashes as spaces, its first letter a capital.
+function nameOf(path) {
+    const words = path.split("/").pop().replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
+    return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 function floorIcon(name) {
     return name === "yours" ? "person" : "wallpaper";
 }
@@ -254,4 +260,75 @@ function roomOf(colours, neutral, lit) {
         });
     }
     return made;
+}
+
+// "#rrggbb" in OKLab, `{ l, a, b }`.
+function oklab(hex) {
+    const colour = oklch(hex);
+    return {
+        l: colour.l,
+        a: colour.c * Math.cos(colour.h),
+        b: colour.c * Math.sin(colour.h)
+    };
+}
+
+// `t` of the way from `from` to `to`, in OKLab, as CSS's `color-mix(in oklab, …)` mixes them.
+function labMix(from, to, t) {
+    const a = oklab(from);
+    const b = oklab(to);
+    const lab = {
+        l: a.l + (b.l - a.l) * t,
+        a: a.a + (b.a - a.a) * t,
+        b: a.b + (b.b - a.b) * t
+    };
+    return hexOf({
+        l: lab.l,
+        c: Math.sqrt(lab.a * lab.a + lab.b * lab.b),
+        h: Math.atan2(lab.b, lab.a)
+    });
+}
+
+// Half way to white in sRGB's own channels, as `color-mix(in srgb, …, white 50%)` mixes it.
+function halfWhite(hex) {
+    const byte = i => parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16);
+    const channel = i => Math.round((byte(i) + 255) / 2).toString(16).padStart(2, "0");
+    return `#${channel(0)}${channel(1)}${channel(2)}`;
+}
+
+// A lamp's tube `lamp` of the way lit, in its picture's primary `tone`: unlit its deep unlit glass,
+// lit its core; with the signs off, lit, its unlit glass a step brighter; by day `outline` unlit
+// and the tone itself lit.
+function tube(tone, lamp, day, signsOff, outline) {
+    const colour = oklch(tone);
+    const off = day ? outline : hexOf({
+        l: colour.l * 0.6,
+        c: colour.c * 1.2,
+        h: colour.h
+    });
+    const on = day ? tone : signsOff ? hexOf({
+        l: colour.l * 0.6 + 0.12,
+        c: colour.c * 1.2,
+        h: colour.h
+    }) : halfWhite(tone);
+    return labMix(off, on, lamp);
+}
+
+// The light round a lamp `lamp` of the way lit: from the grey of `ink`'s lightness to the lamp's
+// `tone`, its chroma rising at the tone's hue, so it never passes through another.
+function lightOf(tone, ink, lamp) {
+    const colour = oklch(tone);
+    const grey = oklch(ink);
+    return hexOf({
+        l: grey.l + (colour.l - grey.l) * lamp,
+        c: colour.c * lamp,
+        h: colour.h
+    });
+}
+
+// How strong a lamp's light is: the dark room's grey at `dark` over the lamp in front of you
+// (`front` of the way there) while it is off, the lamp's colour at `lit` once it burns; none
+// where nothing glows.
+function lightStrength(lamp, front, dark, lit, glow) {
+    const least = dark * front;
+    return (least + (lit - least) * lamp) * glow;
 }

@@ -78,6 +78,10 @@ TestCase {
         compare(Gallery.floorIcon("yours"), "person");
     }
 
+    function test_a_picture_is_named_by_its_file() {
+        compare(Gallery.nameOf("/sets/japanese/tokyo-tower-blue-hour.jpg"), "Tokyo tower blue hour");
+    }
+
     function test_the_chips_say_current_video_and_depth() {
         compare(Gallery.chips(true, true, true, false, false).map(c => c.text), ["Current", "Video", "Depth"]);
         compare(Gallery.chips(false, false, true, true, false), [
@@ -227,5 +231,33 @@ TestCase {
         });
 
         fuzzyCompare(neutral.tertiary, 1, 1e-6);
+    }
+
+    function test_an_unlit_tube_is_its_tone_s_deep_glass_and_a_lit_one_its_core() {
+        const tone = "#7c93b0";
+        const off = Gallery.oklch(Gallery.tube(tone, 0, false, false, "#000000"));
+        const lit = Gallery.tube(tone, 1, false, false, "#000000");
+
+        fuzzyCompare(off.l, Gallery.oklch(tone).l * 0.6, 0.01);
+        compare(lit, Gallery.halfWhite(tone));
+    }
+
+    function test_by_day_a_tube_is_an_outline_and_its_tone_lit() {
+        compare(Gallery.tube("#e86d1f", 0, true, false, "#d0c4bb"), "#d0c4bb");
+        compare(Gallery.tube("#e86d1f", 1, true, false, "#d0c4bb"), "#e86d1f");
+    }
+
+    function test_the_light_goes_from_the_ink_s_grey_to_the_lamp_s_colour() {
+        const grey = Gallery.oklch(Gallery.lightOf("#e86d1f", "#eadfd8", 0));
+
+        fuzzyCompare(grey.c, 0, 1e-3);
+        compare(Gallery.lightOf("#e86d1f", "#eadfd8", 1), "#e86d1f");
+    }
+
+    function test_the_dark_room_keeps_a_faint_grey_over_the_lamp_in_front_alone() {
+        fuzzyCompare(Gallery.lightStrength(0, 1, 0.06, 0.28, 1), 0.06, 1e-9);
+        compare(Gallery.lightStrength(0, 0, 0.06, 0.28, 1), 0);
+        fuzzyCompare(Gallery.lightStrength(1, 1, 0.06, 0.28, 1), 0.28, 1e-9);
+        compare(Gallery.lightStrength(1, 1, 0.06, 0.28, 0), 0);
     }
 }

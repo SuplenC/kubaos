@@ -95,10 +95,13 @@ Scope {
             Panels.toggle("wallpaper");
         }
 
-        // The picker on its settings tab.
-        function settings(): void {
-            Wallpapers.openSettings = true;
+        // The picker opened on a view: picture, desktop or lock.
+        function view(name: string): string {
+            if (!["picture", "desktop", "lock"].includes(name))
+                return `unknown view '${name}': picture, desktop or lock`;
+            Wallpapers.openOn = name;
             Panels.open("wallpaper");
+            return name;
         }
 
         // Wallpaper motion: always, ac or never. Remembered.

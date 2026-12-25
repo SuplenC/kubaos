@@ -388,6 +388,20 @@ icon = "preferences-desktop-wallpaper"
 keywords = ["theme", "background", "choose wallpaper"]
 run = ["qs", "ipc", "call", "wallpaper", "toggle"]
 
+[extensions.kubaos.actions.wallpaper-picker-desktop]
+title = "Wallpaper picker on your desktop"
+subtitle = "Each wallpaper as your desktop, under your bar"
+icon = "preferences-desktop-wallpaper"
+keywords = ["theme", "background", "choose wallpaper", "desktop view"]
+run = ["qs", "ipc", "call", "wallpaper", "view", "desktop"]
+
+[extensions.kubaos.actions.wallpaper-picker-lock]
+title = "Wallpaper picker on your lock"
+subtitle = "Each wallpaper as your lock screen, its clock behind the city"
+icon = "system-lock-screen"
+keywords = ["theme", "background", "choose wallpaper", "lock screen view"]
+run = ["qs", "ipc", "call", "wallpaper", "view", "lock"]
+
 # The Extension itself sends one Item a wallpaper set, "Wallpaper set:
 # Shinjuku", to show it in the picker or hide it; this one shows them all.
 
