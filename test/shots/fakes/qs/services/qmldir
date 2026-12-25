@@ -23,3 +23,4 @@ singleton Time 1.0 Time.qml
 singleton Updates 1.0 Updates.qml
 singleton Wallpapers 1.0 Wallpapers.qml
 singleton Weather 1.0 Weather.qml
+singleton Stills 1.0 Stills.qml

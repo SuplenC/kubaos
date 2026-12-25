@@ -7,8 +7,10 @@ import qs.theme
 
 // Session lock (ext-session-lock). Locked through Session.lock(), which the
 // `qs ipc call session lock` handler calls, in the same frame: nothing is drawn or read first.
-// Unlocked only after PAM succeeded, as the screens' opening ends, and never later than the
-// longest opening takes, whether or not a screen draws it.
+// As it locks, the desktop's windows are taken as a set of stills (`services/Stills.qml`) that
+// locking and unlocking play on; a capture that comes late or never holds nothing back. Unlocked
+// only after PAM succeeded, as the screens' opening ends, and never later than the longest
+// opening takes, whether or not a screen draws it.
 Scope {
     id: root
 
@@ -30,8 +32,12 @@ Scope {
         target: Session
 
         function onLockedChanged(): void {
-            if (Session.locked)
+            if (Session.locked) {
                 root.arrived = true;
+                Stills.take();
+            } else {
+                Stills.forget();
+            }
         }
     }
 

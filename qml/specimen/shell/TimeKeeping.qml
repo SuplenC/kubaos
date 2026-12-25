@@ -13,7 +13,7 @@ K.Section {
     id: root
 
     title: "Time-keeping"
-    description: "The bar's timers and alarms: the pill with a pinned countdown, a timer, an alarm today, the stopwatch, several at once, a timer ended and an alarm ringing; its sheet with everything, one timer, nothing, many, twenty laps, words it can't read, and ringing; the list's rows and the type box's readings alone."
+    description: "The bar's timers and alarms: the pill with a pinned countdown, a timer, an alarm today, the stopwatch, several at once, a timer ended and an alarm ringing; its sheet with everything, one timer, nothing, many, twenty laps, words it can't read, and ringing; the list's rows and the type box's readings alone; and the lock screen with a timer ended and an alarm ringing under its clock."
 
     K.Flow {
         gap: K.Tokens.space.s16
@@ -160,6 +160,24 @@ K.Section {
         }
     }
 
+    // The lock screen at rest with what rings under its clock: a timer ended, Stop alone; an alarm
+    // ringing, Snooze and Stop.
+    K.Flow {
+        gap: K.Tokens.space.s24
+
+        LockRinging {
+            thing: Things.RANG
+            since: Things.RANG.rang
+            now: Things.RANG_NOW
+        }
+
+        LockRinging {
+            thing: Things.WEEKDAYS
+            since: Things.NOW - 40000
+            now: Things.NOW
+        }
+    }
+
     // The pill on a strip of the bar's glass, from `things` at `now`.
     component Pill: GlassStrip {
         id: strip
@@ -223,6 +241,40 @@ K.Section {
                 invalid: sample.invalid
                 Component.onCompleted: body.box.text = sample.typed
             }
+        }
+    }
+
+    // The lock on the Lock page's screen and wallpaper at the page's moment, `thing` ringing since
+    // `since` under its clock.
+    component LockRinging: K.Lock {
+        id: shown
+
+        property var thing
+        property real since
+        property real now
+        readonly property string path: "../../../design/mockups/src/assets/lock/shinjuku-purple-hour"
+
+        // design-allow(size): a sample's room, the Lock page's screen.
+        implicitWidth: 1536
+        // design-allow(size): a sample's room, the Lock page's screen.
+        implicitHeight: 960
+        held: true
+        picture: Qt.resolvedUrl(`${shown.path}.jpg`)
+        cutout: Qt.resolvedUrl(`${shown.path}-cutout.webp`)
+        plate: Qt.resolvedUrl(`${shown.path}-plate.webp`)
+        time: "14:44"
+        place: "東京・水曜日"
+        date: "Wednesday, 9 December"
+        kanji: "水"
+        barDate: "Wed 9 Dec"
+        barDay: "Wed 9"
+        whole: "Wednesday, 9 December 2026"
+        notice: TK.RingBlock {
+            thing: shown.thing
+            since: shown.since
+            now: shown.now
+            formats: Things.FORMATS
+            locked: true
         }
     }
 }

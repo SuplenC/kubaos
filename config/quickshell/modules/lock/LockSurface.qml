@@ -4,6 +4,8 @@ import Quickshell.Wayland
 import KubaOS.Components as K
 import qs.settings
 import qs.services
+import qs.components
+import qs.modules.timekeeping
 import "../clock/words.js" as Words
 
 // What each screen shows while locked: the Lock template (`docs/design/components/lock.md`) on the
@@ -33,11 +35,34 @@ WlSessionLockSurface {
 
     // The template, which the shots hold at a state or a moment of a move.
     readonly property alias template: lock
+    // What rings, as the time-keeping sheet finds it, or null.
+    readonly property var rung: Time.ringing ? Time.things.find(thing => thing.key === Time.ringing.key) ?? null : null
+    readonly property string who: `lock ${root}`
+    // What rings, answered from the lock without unlocking: an alarm snoozes or stops, a timer
+    // stops. The template holds it under its clock while something rings.
+    readonly property RingBlock ringBlock: RingBlock {
+        thing: root.rung ?? ({
+                kind: "timer",
+                name: ""
+            })
+        since: Time.ringing?.since ?? 0
+        now: Time.now.getTime()
+        formats: Time.formats
+        snooze: Time.keeping.snooze ?? 10
+        locked: true
+        onStopped: Time.stop()
+        onSnoozed: Time.keep("snooze", Time.ringing.key, "")
+    }
 
     // The surface's opening move has ended: the session may unlock.
     signal opened
 
     color: K.Tokens.color.surface_container_lowest
+
+    // The time since it rang counts by the second while the lock shows it.
+    onRungChanged: Time.watch(root.who, root.rung !== null)
+    Component.onCompleted: Time.watch(root.who, root.rung !== null)
+    Component.onDestruction: Time.watch(root.who, false)
 
     onOpeningChanged: {
         if (root.opening)
@@ -76,6 +101,7 @@ WlSessionLockSurface {
                 units: Weather.units
             }) : ""
         periods: Time.twelveHour ? [Qt.locale().amText, Qt.locale().pmText] : []
+        notice: root.rung !== null ? root.ringBlock : null
         onSubmitted: password => root.auth.submit(password)
         onTouched: {
             root.miss = "";
@@ -88,6 +114,13 @@ WlSessionLockSurface {
         Component.onCompleted: {
             lock.lockIn(!root.arrived);
             lock.forceActiveFocus();
+        }
+
+        // The desktop's windows as the session locked, on its glass over the picture.
+        WindowStills {
+            anchors.fill: parent
+            windows: Stills.on(root.screen)
+            behind: lock.backdrop
         }
     }
 

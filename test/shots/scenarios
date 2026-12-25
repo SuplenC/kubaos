@@ -173,6 +173,13 @@ lock-waking-mid          lock           LockShot    -                 waking@250
 lock-unlocking-mid       lock           LockShot    -                 unlocking@450
 lock-touching-mid        lock           LockShot    -                 touching@350
 lock-missing-mid         lock           LockShot    -                 missing@300
+lock-locking-start       lock           LockShot    -                 locking@0
+lock-locking-late        lock           LockShot    -                 locking@100+late
+lock-unlocking-end       lock           LockShot    -                 unlocking@750
+lock-timer               lock           LockShot    -                 rest+timer
+lock-alarm               lock           LockShot    -                 rest+alarm
+lock-alarm-awake         lock           LockShot    -                 awake+alarm
+lock-alarm-locking       lock           LockShot    -                 locking@700+alarm
 polkit                   polkit         PolkitShot  -
 polkit-failed            polkit         PolkitShot  -                 failed
 polkit-code              polkit         PolkitShot  -                 code

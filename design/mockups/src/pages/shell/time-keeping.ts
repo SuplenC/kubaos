@@ -133,7 +133,7 @@ export default page<Shown>({
   slug: "time-keeping",
   title: "Time-keeping",
   lede: "Countdowns, timers, alarms and the stopwatch in one bar pill, its sheet making each from plain words.",
-  code: { qml: "TimeKeepingPill, TimeKeepingSheet", unbuilt: "QML: the lock screen's ringing block" },
+  code: { qml: "TimeKeepingPill, TimeKeepingSheet, Lock" },
   from: nonEmpty(["pill", "ring", "list", "field", "chip", "switch", "icon-button", "button", "menu", "prompt", "empty-state"]),
   stage: { live, hint: "type `pasta 10 min` and Enter; the buttons ring", daylight: true },
   variants: [
