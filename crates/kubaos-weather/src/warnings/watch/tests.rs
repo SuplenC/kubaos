@@ -67,9 +67,16 @@ fn watching(place: &Place) -> Watcher {
     watcher
 }
 
+/// Runs the read due at `now` as the service does: the areas it found due are refreshed after it
+/// has answered.
 fn read(watcher: &mut Watcher, fetch: &FakeFetch, cache: &std::path::Path, now: i64) {
     let job = watcher.job(now, Some(cache.to_owned()), "en").expect("a read is due");
-    watcher.finished(job.run(fetch), now);
+    let mut outcome = job.run(fetch);
+    let areas_due = outcome.areas_due.take();
+    watcher.finished(outcome, now);
+    if let Some(areas) = areas_due {
+        areas.refresh(fetch);
+    }
 }
 
 #[test]
@@ -762,7 +769,7 @@ fn a_read_waiting_behind_a_failed_fetch_of_the_areas_does_not_fetch_them_again()
 }
 
 #[test]
-fn a_city_with_areas_kept_is_placed_at_once_while_another_read_refreshes_them() {
+fn with_areas_kept_every_city_is_placed_at_once_and_the_hub_asked_after() {
     let dir = tempfile::tempdir().expect("a folder");
     let fetch = Arc::new(lasting());
     let mut watcher = watching(&koszalin());
@@ -770,32 +777,90 @@ fn a_city_with_areas_kept_is_placed_at_once_while_another_read_refreshes_them() 
     let (hold, was_asked, release) = held_back();
     fetch.on_ask(sources::HUB, hold);
     let later = night() + HUB_EVERY;
-    let refresh = watcher.job(later, Some(dir.path().to_owned()), "en").expect("due");
+    let koszalins = watcher.job(later, Some(dir.path().to_owned()), "en").expect("due");
     watcher.watch(Target::of(&gdansk()));
     let gdansks = watcher.job(later, Some(dir.path().to_owned()), "en").expect("due");
 
-    let refreshing = {
-        let fetch = Arc::clone(&fetch);
-        thread::spawn(move || refresh.run(fetch.as_ref()))
-    };
-    was_asked
-        .recv_timeout(Duration::from_secs(10))
-        .expect("the refresh asks the hub");
-    let (done, placed) = mpsc::channel();
-    {
-        let fetch = Arc::clone(&fetch);
-        thread::spawn(move || {
-            let _ = done.send(gdansks.run(fetch.as_ref()));
-        });
-    }
-    let outcome = placed.recv_timeout(Duration::from_secs(5));
+    // Each read answers on its own, then refreshes the areas, as the service runs them.
+    let (done, answered) = mpsc::channel();
+    let runs: Vec<_> = [koszalins, gdansks]
+        .into_iter()
+        .map(|job| {
+            let fetch = Arc::clone(&fetch);
+            let done = done.clone();
+            thread::spawn(move || {
+                let mut outcome = job.run(fetch.as_ref());
+                let areas_due = outcome.areas_due.take();
+                let _ = done.send(outcome);
+                if let Some(areas) = areas_due {
+                    areas.refresh(fetch.as_ref());
+                }
+            })
+        })
+        .collect();
+    let first = answered.recv_timeout(Duration::from_secs(5));
+    let second = answered.recv_timeout(Duration::from_secs(5));
+    let hub_asked = was_asked.recv_timeout(Duration::from_secs(5));
     release.send(()).expect("released");
     drop(release);
-    let refreshed = refreshing.join().expect("a read");
+    for run in runs {
+        run.join().expect("a read");
+    }
 
-    watcher.finished(outcome.expect("placed while the refresh runs"), later);
-    watcher.finished(refreshed, later);
+    watcher.finished(first.expect("one read answers before the hub does"), later);
+    watcher.finished(second.expect("the other too"), later);
+    hub_asked.expect("the hub is asked after the reads");
+    assert!(matches!(watcher.told(&koszalin(), later), Told::Read(Some(_))));
     assert_eq!(watcher.told(&gdansk(), later), Told::Read(None));
+    assert_eq!(
+        fetch.asked().iter().filter(|url| url.starts_with(sources::HUB)).count(),
+        2,
+        "once a week, and once by one of the two"
+    );
+}
+
+#[test]
+fn a_newer_file_of_areas_that_does_not_read_is_not_fetched_again_and_the_hub_asked_in_a_week() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = lasting();
+    let mut watcher = watching(&koszalin());
+    read(&mut watcher, &fetch, dir.path(), night());
+    let newer = String::from_utf8(testing::HUB.to_vec())
+        .expect("text")
+        .replace("2026_11_13.json", "2027_02_01.json");
+    fetch.answer(sources::HUB, newer.into_bytes());
+    fetch.answer(FILE, br#"{"type":"FeatureCollection","features":[]}"#.to_vec());
+
+    let later = night() + HUB_EVERY;
+    read(&mut watcher, &fetch, dir.path(), later);
+    read(&mut watcher, &fetch, dir.path(), later + HUB_RETRY);
+
+    assert_eq!(downloads(&fetch), 2, "the first file, then the newer one once");
+    assert!(matches!(
+        watcher.told(&koszalin(), later + HUB_RETRY),
+        Told::Read(Some(_))
+    ));
+    let (_, kept) = cache::areas(dir.path()).expect("kept");
+    assert_eq!(kept.name, "MeteoAlarm_Geocodes_2026_11_13.json", "the kept areas stand");
+    assert_eq!(kept.checked_at, later, "the hub is asked again in a week");
+}
+
+#[test]
+fn with_no_areas_kept_a_file_that_does_not_read_is_fetched_once() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = meteoalarm();
+    fetch.answer(FILE, br#"{"type":"FeatureCollection","features":[]}"#.to_vec());
+    let mut watcher = watching(&koszalin());
+
+    read(&mut watcher, &fetch, dir.path(), night());
+    read(&mut watcher, &fetch, dir.path(), night() + RETRY);
+
+    assert_eq!(watcher.told(&koszalin(), night() + RETRY), Told::Unreachable);
+    assert_eq!(
+        fetch.asked().iter().filter(|url| url.starts_with(sources::HUB)).count(),
+        2
+    );
+    assert_eq!(downloads(&fetch), 1, "the hub still names the file refused");
 }
 
 #[test]

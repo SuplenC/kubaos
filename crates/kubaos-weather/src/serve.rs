@@ -501,7 +501,12 @@ pub fn run(
             let fetch = Arc::clone(fetch);
             let done = events.clone();
             thread::spawn(move || {
-                let _ = done.send(Event::Warned(job.run(fetch.as_ref())));
+                let mut outcome = job.run(fetch.as_ref());
+                let areas_due = outcome.areas_due.take();
+                let _ = done.send(Event::Warned(outcome));
+                if let Some(areas) = areas_due {
+                    areas.refresh(fetch.as_ref());
+                }
             });
         }
         let wait = Duration::from_millis(u64::try_from(server.wake(now) - now).unwrap_or(0).max(1));

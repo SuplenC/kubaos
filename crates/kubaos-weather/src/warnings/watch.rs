@@ -9,10 +9,12 @@
 //! warning past its end leaves the card then, with a read due at once.
 //!
 //! MeteoAlarm's areas ([`Areas`]) are shared by the reads: one at a time fetches them, so the file
-//! is never fetched twice at once. While areas are kept, the other reads are placed with them at
-//! once, and only a read with none kept waits for the fetch. They are held in memory only when the
-//! cache can't keep them, and a fetch that failed with none kept is tried again a minute after it
-//! failed, then longer, up to an hour.
+//! is never fetched twice at once. While areas are kept, every read is placed with them at once,
+//! and when the hub is due to be asked, the read that needed them asks it after it has answered
+//! ([`AreasReach::refresh`]); only a read with none kept waits for the fetch. They are held in
+//! memory only when the cache can't keep them. A fetch that failed with none kept is tried again a
+//! minute after it failed, then longer, up to an hour; a newer file that was fetched and refused
+//! isn't fetched again, and with areas kept the hub is next asked in a week.
 //!
 //! Every time is ms since the epoch, handed in, so the tests drive it with a clock of their own; a
 //! read counts the time that passes while it runs with [`Ticks`].
@@ -27,6 +29,7 @@
 //! - Reading the answers: [`super::meteoalarm`], [`super::nws`], [`super::areas`]. Picking the
 //!   warning: [`super::matching`]. The loop that runs the jobs: [`crate::serve`].
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -147,6 +150,24 @@ struct AreasState {
     held: Option<(Arc<Vec<u8>>, AreasKept)>,
     /// When a fetch with no areas kept last failed, and the wait from then before the next.
     failed: Option<(i64, i64)>,
+    /// The name of the newest file the hub named, when it was fetched and didn't read.
+    refused: Option<String>,
+}
+
+/// Why the newest areas couldn't be had.
+enum Unfetched {
+    /// The hub or its file couldn't be asked, or answered with something other than areas.
+    Failed(String),
+    /// The file the hub names was fetched, or refused before, and doesn't read as areas.
+    Refused(String),
+}
+
+impl Unfetched {
+    fn why(self) -> String {
+        match self {
+            Unfetched::Failed(why) | Unfetched::Refused(why) => why,
+        }
+    }
 }
 
 /// Areas that read: their small form, what they were made from, and the codes they hold.
@@ -307,12 +328,16 @@ impl Watcher {
         Some(Job {
             documents: self.documents.get(&target.key).cloned().unwrap_or_default(),
             target,
-            cache,
             now,
             language: language.to_owned(),
-            areas: Arc::clone(&self.areas),
-            started: self.ticks.now(),
-            ticks: self.ticks.clone(),
+            reach: AreasReach {
+                areas: Arc::clone(&self.areas),
+                cache,
+                now,
+                started: self.ticks.now(),
+                ticks: self.ticks.clone(),
+            },
+            areas_due: Cell::default(),
         })
     }
 
@@ -342,13 +367,23 @@ impl Watcher {
 #[derive(Clone, Debug)]
 pub struct Job {
     target: Target,
-    cache: Option<PathBuf>,
     /// When it started, which is when its source is asked.
     now: i64,
     /// The person's language, which a warning's words are picked in.
     language: String,
     documents: BTreeMap<String, Alert>,
+    reach: AreasReach,
+    /// Set when it placed the city with kept areas while the hub was due to be asked.
+    areas_due: Cell<bool>,
+}
+
+/// MeteoAlarm's areas as one read reaches them: those shared, the cache, and the read's clock.
+#[derive(Clone, Debug)]
+pub struct AreasReach {
     areas: Arc<Areas>,
+    cache: Option<PathBuf>,
+    /// When the read started.
+    now: i64,
     /// [`Ticks`] when it started, so it knows the time as it runs.
     started: i64,
     ticks: Ticks,
@@ -364,6 +399,9 @@ pub struct Outcome {
     documents: BTreeMap<String, Alert>,
     /// When its source was asked.
     asked_at: i64,
+    /// The areas to refresh once the read has answered: set when it placed the city with kept
+    /// areas while the hub was due to be asked.
+    pub areas_due: Option<AreasReach>,
 }
 
 impl Job {
@@ -377,6 +415,7 @@ impl Job {
             Source::MeteoAlarm(country) => self.meteoalarm(fetch, &country, &mut documents),
         };
         Outcome {
+            areas_due: self.areas_due.get().then(|| self.reach.clone()),
             key: self.target.key,
             read,
             documents,
@@ -469,8 +508,8 @@ impl Job {
                 held,
             }),
             Err(err) => {
-                self.lock_areas().held = None;
-                if let Some(dir) = self.cache.as_deref() {
+                self.reach.lock().held = None;
+                if let Some(dir) = self.reach.cache.as_deref() {
                     cache::drop_areas(dir);
                 }
                 Err(chain(&err))
@@ -478,7 +517,44 @@ impl Job {
         }
     }
 
-    fn lock_areas(&self) -> MutexGuard<'_, AreasState> {
+    /// MeteoAlarm's areas in their small form, and the codes they hold: those held in memory, else
+    /// the cache's if they read. When the hub is due to be asked, kept areas are used at once and
+    /// asked after the read has answered ([`Outcome::areas_due`]); with none kept, the read waits
+    /// for the one fetch at a time.
+    fn areas(&self, fetch: &dyn Fetch) -> Result<(Arc<Vec<u8>>, BTreeSet<String>), String> {
+        match self.reach.look()? {
+            Looked::Ready(bytes, held) => Ok((bytes, held)),
+            Looked::Due(Some((bytes, _, held))) => {
+                self.areas_due.set(true);
+                Ok((bytes, held))
+            }
+            Looked::Due(None) => {
+                let _fetching = self.reach.areas.fetching.lock().unwrap_or_else(PoisonError::into_inner);
+                // Another read may have fetched them, or failed to, while this one waited.
+                match self.reach.look()? {
+                    Looked::Ready(bytes, held) => Ok((bytes, held)),
+                    Looked::Due(kept) => self.reach.fetch(fetch, kept),
+                }
+            }
+        }
+    }
+}
+
+impl AreasReach {
+    /// Asks the hub whether the areas kept are the newest, and fetches the newer file it names,
+    /// unless another read is at it or has just done it.
+    pub fn refresh(&self, fetch: &dyn Fetch) {
+        let _fetching = match self.areas.fetching.try_lock() {
+            Ok(fetching) => fetching,
+            Err(TryLockError::WouldBlock) => return,
+            Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+        };
+        if let Ok(Looked::Due(kept)) = self.look() {
+            let _ = self.fetch(fetch, kept);
+        }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, AreasState> {
         self.areas.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -487,30 +563,12 @@ impl Job {
         self.now + (self.ticks.now() - self.started)
     }
 
-    /// MeteoAlarm's areas in their small form, and the codes they hold: those held in memory, else
-    /// the cache's if they read, unless the hub is due to be asked and names a newer file, which
-    /// is fetched and kept in their place. One read at a time fetches; while it does, a read with
-    /// areas kept is placed with them, and one with none waits for its fetch.
-    fn areas(&self, fetch: &dyn Fetch) -> Result<(Arc<Vec<u8>>, BTreeSet<String>), String> {
-        let kept = match self.look()? {
-            Looked::Ready(bytes, held) => return Ok((bytes, held)),
-            Looked::Due(kept) => kept,
-        };
-        let _fetching = match &kept {
-            Some((bytes, _, held)) => match self.areas.fetching.try_lock() {
-                Ok(fetching) => fetching,
-                Err(TryLockError::WouldBlock) => return Ok((Arc::clone(bytes), held.clone())),
-                Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
-            },
-            None => self.areas.fetching.lock().unwrap_or_else(PoisonError::into_inner),
-        };
-        // Another read may have fetched them, or failed to, while this one waited.
-        let kept = match self.look()? {
-            Looked::Ready(bytes, held) => return Ok((bytes, held)),
-            Looked::Due(kept) => kept,
-        };
+    /// Asks the hub for the newest areas and keeps them, in the place of those `kept`. With areas
+    /// kept, they stand when the newest can't be had, and the hub is asked again in an hour after
+    /// a failed ask, a week after a refused file; with none, the next fetch waits longer.
+    fn fetch(&self, fetch: &dyn Fetch, kept: Option<KeptAreas>) -> Result<(Arc<Vec<u8>>, BTreeSet<String>), String> {
         let newest = self.newest_areas(fetch, kept.as_ref().map(|(bytes, kept, _)| (bytes.as_slice(), kept)));
-        let mut shared = self.lock_areas();
+        let mut shared = self.lock();
         let dir = self.cache.as_deref();
         let now = self.clock();
         match (newest, kept) {
@@ -522,23 +580,22 @@ impl Job {
                 shared.held = (!saved).then(|| (Arc::clone(&bytes), checked));
                 Ok((bytes, held))
             }
-            // The hub or its file couldn't be read: the areas kept stand, and the hub is asked
-            // again in an hour.
-            (Err(_), Some((bytes, kept, held))) => {
-                let retry = AreasKept {
-                    checked_at: now - HUB_EVERY + HUB_RETRY,
-                    ..kept
+            (Err(unfetched), Some((bytes, kept, held))) => {
+                let checked_at = match unfetched {
+                    Unfetched::Failed(_) => now - HUB_EVERY + HUB_RETRY,
+                    Unfetched::Refused(_) => now,
                 };
-                let saved = shared.held.is_none() && dir.is_some_and(|dir| cache::save_areas_kept(dir, &retry).is_ok());
+                let again = AreasKept { checked_at, ..kept };
+                let saved = shared.held.is_none() && dir.is_some_and(|dir| cache::save_areas_kept(dir, &again).is_ok());
                 if !saved {
-                    shared.held = Some((Arc::clone(&bytes), retry));
+                    shared.held = Some((Arc::clone(&bytes), again));
                 }
                 Ok((bytes, held))
             }
-            (Err(why), None) => {
+            (Err(unfetched), None) => {
                 let wait = shared.failed.map_or(RETRY, |(_, wait)| (wait * 2).min(HUB_RETRY));
                 shared.failed = Some((now, wait));
-                Err(why)
+                Err(unfetched.why())
             }
         }
     }
@@ -547,7 +604,7 @@ impl Job {
     /// hub was asked within [`HUB_EVERY`], else due to be asked, unless none are kept and the last
     /// fetch failed less than its wait ago.
     fn look(&self) -> Result<Looked, String> {
-        let mut shared = self.lock_areas();
+        let mut shared = self.lock();
         let dir = self.cache.as_deref();
         let now = self.clock();
         let kept = shared.held.clone().or_else(|| {
@@ -581,15 +638,17 @@ impl Job {
     }
 
     /// The newest areas the hub names, and what they were made from: the `kept` ones when the hub
-    /// names the file they were made from, else its file, read and made small.
+    /// names the file they were made from, else its file, read and made small. A file refused once
+    /// isn't fetched again.
     fn newest_areas(
         &self,
         fetch: &dyn Fetch,
         kept: Option<(&[u8], &AreasKept)>,
-    ) -> Result<(Vec<u8>, AreasKept), String> {
-        let hub = fetch.get(sources::HUB).map_err(|err| chain(&err))?;
-        let (url, name) =
-            areas::newest(&hub).ok_or_else(|| "MeteoAlarm's hub names no file of its areas".to_owned())?;
+    ) -> Result<(Vec<u8>, AreasKept), Unfetched> {
+        let failed = |err: &dyn std::error::Error| Unfetched::Failed(chain(err));
+        let hub = fetch.get(sources::HUB).map_err(|err| failed(&err))?;
+        let (url, name) = areas::newest(&hub)
+            .ok_or_else(|| Unfetched::Failed("MeteoAlarm's hub names no file of its areas".to_owned()))?;
         let checked = AreasKept {
             name,
             checked_at: self.clock(),
@@ -599,9 +658,20 @@ impl Job {
         {
             return Ok((bytes.to_vec(), checked));
         }
-        let body = fetch.get_within(&url, Limits::FILE).map_err(|err| chain(&err))?;
-        let bytes = areas::compact(&body).map_err(|err| chain(&err))?;
-        Ok((bytes, checked))
+        if self.lock().refused.as_ref() == Some(&checked.name) {
+            return Err(Unfetched::Refused(format!(
+                "MeteoAlarm's {} doesn't read as areas",
+                checked.name
+            )));
+        }
+        let body = fetch.get_within(&url, Limits::FILE).map_err(|err| failed(&err))?;
+        match areas::compact(&body) {
+            Ok(bytes) => Ok((bytes, checked)),
+            Err(err) => {
+                self.lock().refused = Some(checked.name);
+                Err(Unfetched::Refused(chain(&err)))
+            }
+        }
     }
 }
 
