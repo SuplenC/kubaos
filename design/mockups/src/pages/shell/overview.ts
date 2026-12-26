@@ -134,35 +134,6 @@ const ARRIVES: Move = {
   sample: () => still(),
 };
 
-/** Every part a swipe moves, each straight with the fingers: `long` stands in for the fingers' time. */
-function swiped(opening: boolean): [Track<"linear">, ...Track<"linear">[]] {
-  const [from, to] = opening ? [0, 1] : [1, 0];
-  return [
-    { part: "the wallpaper's blur and dim", on: "every screen", target: ".ov-screen > .k-screen-wallpaper", property: "--ov-veil", from, to, duration: "long", curve: "linear" },
-    { part: "the bar", on: "every screen", target: ".k-bar", property: "--ov-aside", from, to, duration: "long", curve: "linear" },
-    { part: "the shown workspace", on: "its screen", target: parts('.ov-ws[data-rank="home"]'), property: "--ov-fly", from: to, to: from, duration: "long", curve: "linear" },
-    { part: "every other miniature", on: "slots and names too", target: `${parts('.ov-ws:not([data-rank="home"])')}, .ov-plus, .ov-label`, property: "--ov-arrive", from, to, duration: "long", curve: "linear" },
-  ];
-}
-
-const SWIPE_OPENS: Move = {
-  name: "Three fingers up",
-  what: "Every part as far as the fingers have gone, unstaggered; lifted past half, it settles over `medium`.",
-  tracks: swiped(true),
-  reduced: [{ part: "every miniature", on: "a fade", target: `${parts(".ov-ws")}, .ov-plus, .ov-label`, property: "--ov-arrive", from: 0, to: 1, duration: "long", curve: "linear" }],
-  back: "cuts",
-  sample: () => still({ closed: true }),
-};
-
-const SWIPE_CLOSES: Move = {
-  name: "Three fingers down",
-  what: "The mirror: it closes as far as the fingers go; short of half when they lift, it falls back open.",
-  tracks: swiped(false),
-  reduced: [{ part: "every miniature", on: "a fade", target: `${parts('.ov-ws:not([data-rank="home"])')}, .ov-plus, .ov-label`, property: "--ov-arrive", from: 1, to: 0, duration: "long", curve: "linear" }],
-  back: "cuts",
-  sample: () => still(),
-};
-
 const GAP_CLOSES: Move = {
   name: "A gap deleted",
   what: "The empty 3 goes into the slot; the later ones close up over `medium`.",
@@ -296,7 +267,7 @@ export default page<Shown>({
   slug: "overview",
   title: "Overview",
   lede: "Every workspace at once, full screen on every screen: carry windows and workspaces between them and across screens.",
-  code: { qml: "Overview", unbuilt: "QML: swipe progress not built" },
+  code: { qml: "Overview" },
   from: ["icon-tile", "icon-button", "hint", "text", "workspaces"],
   stage: {
     live: screen(() => live()),
@@ -339,8 +310,6 @@ export default page<Shown>({
     { name: "Dropped beside nvim", for: "the terminal where nvim's left half was", sample: at({ pin: { kind: "placed", window: "w-term", to: NVIM_LEFT } }) },
     { name: "Over an empty workspace", for: "no window there: it sits in the whole", sample: at({ fill: "gap", pin: { kind: "window", window: "w-term", to: { kind: "space", space: "s8" } } }) },
     { name: "Dropped on the empty one", for: "the terminal fills the empty 3", sample: at({ fill: "gap", pin: { kind: "placed", window: "w-term", to: { kind: "space", space: "s8" } } }) },
-    { name: "Three fingers up, half way", for: "arriving as far as the swipe has gone", sample: at({ closed: true, pin: { kind: "swiping", opening: true, progress: 0.5 } }) },
-    { name: "Three fingers down, half way", for: "closing as far as the swipe has gone", sample: at({ pin: { kind: "swiping", opening: false, progress: 0.5 } }) },
     { name: "1, 2, empty 3, 4", for: "a gap: 3 holds its place, empty", sample: at({ fill: "gap" }) },
     { name: "The empty 3, deleted", for: "right-dragged into the slot", sample: at({ fill: "gap", pin: { kind: "binning", what: { space: "s8" }, over: true } }) },
     { name: "After it: 1, 2, 3", for: "the 4 took the 3's place; dragged back out, the gap returns", sample: at({ fill: "gap", pin: { kind: "pending", what: { space: "s8" }, left: 0.9 } }) },
@@ -398,15 +367,15 @@ export default page<Shown>({
     ],
   },
   motion: {
-    arrives: [OPENING, SWIPE_OPENS],
-    leaves: [CLOSING, SWIPE_CLOSES],
+    arrives: [OPENING],
+    leaves: [CLOSING],
     between: [LIFT, STICKS, SPACE_SNAPS, SLOT_LIGHTS, DROP_SETTLES, ARRIVES, GAP_CLOSES, TIP_LEAVES, SLOT_ARRIVES, PULLED, SLOT_REDDENS, TIMER, COVERS, TIMES_OUT],
   },
   keyboard: {
     keys: [
       { keys: ["Super+W"], does: "opens it; again, or Esc, closes" },
-      { keys: ["Three fingers up"], does: "opens it as far as they go; past half it stays" },
-      { keys: ["Three fingers down"], does: "closes it the same way: past half it goes" },
+      { keys: ["Three fingers up"], does: "opens it, as Super+W does" },
+      { keys: ["Three fingers down"], does: "closes it, as Esc does" },
       { keys: ["Pointer over one"], does: "the open hand: a window or workspace can be carried" },
       { keys: ["Pointer, carrying"], does: "the closed hand, until it is let go" },
       { keys: ["Left button"], does: "on a window, dragged: carries the window" },

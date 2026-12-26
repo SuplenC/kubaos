@@ -19,7 +19,7 @@ Every bind is in the Command menu, found by what it does: type "move to workspac
 | `SUPER + 1..0` | Workspace 1-10 of the focused screen, or of the waiting group it shows. `+ SHIFT` takes the window along, `+ SHIFT + ALT` sends it without following |
 | `SUPER + SHIFT + CTRL + →` | Move the window to a new workspace after the last workspace the group's other windows are on; a window already alone there stays |
 | `SUPER + SHIFT + Page_Down` / `Page_Up` | Move the window to the next / previous workspace on the focused screen, and follow it |
-| `SUPER + W` | Overview: every workspace on every screen (three fingers up too; down closes it) |
+| `SUPER + W` | Overview: every workspace on every screen (three fingers up open it whole, three fingers down close it) |
 | `SUPER + Tab` / `SUPER + CTRL + →/←` | Next / previous workspace on the focused screen, through the groups waiting there, as the three-finger swipe does (`+ SHIFT` on Tab for previous); `SUPER + CTRL + Tab` its former one |
 | `SUPER + CTRL + ALT + →/←` | First workspace of the next / previous group on the focused screen |
 | `SUPER + ALT + Tab` | Next window in a group (`+ SHIFT` for previous) |

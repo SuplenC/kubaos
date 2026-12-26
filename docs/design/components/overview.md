@@ -2,7 +2,9 @@
 
 The shell's workspace overview: QML `Overview` in `config/quickshell/modules/overview/`, opened by Super+W, three fingers up and the Command menu's "Overview". Every workspace at once, full screen on every screen: windows and workspaces are carried between workspaces, groups and screens. Its mockup page is the source of truth: Shell surfaces, Overview, in `design/mockups/`. It is built from the library: `Glass`, `DepthPicture`, `FocusRing`, `Banner`, `Sentence`, `Icon` and `Text`.
 
-*Not built yet: three fingers open and close it whole once the swipe is made, never following the fingers, as Hyprland hands a gesture's progress to no client; and a gap held in a group (1, 2, empty 3, 4) shows only while Hyprland keeps the empty workspace, which it destroys once left unless it is the one shown.*
+Three fingers up open it and three fingers down close it, whole, as Super+W and Esc do, once the swipe is made: Hyprland hands a gesture's progress to no client.
+
+*Not built yet: a gap held in a group (1, 2, empty 3, 4) shows only while Hyprland keeps the empty workspace, which it destroys once left unless it is the one shown.*
 
 ## What it is
 
