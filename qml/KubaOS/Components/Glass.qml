@@ -45,7 +45,7 @@ Item {
     // its own wallpaper's scheme (the wallpaper picker's). Empty, the tokens'.
     property var scheme: ({})
     readonly property color surface: root.scheme.surface ?? K.Tokens.color.surface
-    readonly property color onSurface: root.scheme.on_surface ?? K.Tokens.color.on_surface
+    readonly property color surfaceInk: root.scheme.on_surface ?? K.Tokens.color.on_surface
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     readonly property bool day: K.Tokens.mode === "light"
@@ -165,7 +165,7 @@ Item {
 
     // The surface, and its ring laid over it.
     Rectangle {
-        readonly property color ring: root.day ? K.Look.sunken("soft") : K.Look.alpha(root.onSurface, K.Tokens.opacity.glass_ring)
+        readonly property color ring: root.day ? K.Look.sunken("soft") : K.Look.alpha(root.surfaceInk, K.Tokens.opacity.glass_ring)
 
         anchors.fill: parent
         radius: root.corner
@@ -187,7 +187,7 @@ Item {
         opacity: root.risen
 
         ShapePath {
-            fillColor: K.Look.alpha(root.onSurface, K.Tokens.opacity.glass_highlight)
+            fillColor: K.Look.alpha(root.surfaceInk, K.Tokens.opacity.glass_highlight)
             strokeColor: "transparent"
             startX: 0
             startY: highlight.r

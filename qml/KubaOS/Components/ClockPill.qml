@@ -53,11 +53,11 @@ Item {
     // roles are the same in every scheme.
     property var scheme: ({})
     readonly property color cold: root.scheme.cold ?? K.Tokens.color.cold
-    readonly property color onCold: root.scheme.on_cold ?? K.Tokens.color.on_cold
+    readonly property color coldInk: root.scheme.on_cold ?? K.Tokens.color.on_cold
     readonly property color primary: root.scheme.primary ?? K.Tokens.color.primary
-    readonly property color onPrimary: root.scheme.on_primary ?? K.Tokens.color.on_primary
-    readonly property color onSurface: root.scheme.on_surface ?? K.Tokens.color.on_surface
-    readonly property color onSurfaceVariant: root.scheme.on_surface_variant ?? K.Tokens.color.on_surface_variant
+    readonly property color primaryInk: root.scheme.on_primary ?? K.Tokens.color.on_primary
+    readonly property color surfaceInk: root.scheme.on_surface ?? K.Tokens.color.on_surface
+    readonly property color variantInk: root.scheme.on_surface_variant ?? K.Tokens.color.on_surface_variant
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     readonly property bool hasWeather: root.weather && root.weatherSymbol !== "" && root.temperature !== ""
@@ -70,7 +70,7 @@ Item {
     readonly property real timeTop: when.y + parts.y + capsule.y + timeWords.y
     // How far the capsule has filled, 0 to 1: its fill, its room and the time's ink.
     property real filled: root.open !== "" || root.recording ? 1 : 0
-    readonly property color plain: root.recording ? K.Tokens.color.on_error_container : root.onSurfaceVariant
+    readonly property color plain: root.recording ? K.Tokens.color.on_error_container : root.variantInk
     // The widest time it can show. Plain figures aren't kerned, so a time is as wide as its parts.
     readonly property real slot: {
         const widest = words => Math.max(0, ...words.map(each => K.Advances.of(K.Tokens.type.body, false, each)));
@@ -204,7 +204,7 @@ Item {
                             y: K.Look.centre(disc.height - height, root.dpr)
                             text: root.kanji
                             style: K.Tokens.type.accent
-                            color: root.recording ? K.Tokens.color.error_container : root.onCold
+                            color: root.recording ? K.Tokens.color.error_container : root.coldInk
                         }
                     }
                 }
@@ -248,7 +248,7 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                         opacity: root.timeShown
                         text: root.time
-                        color: root.recording ? K.Tokens.color.on_error : K.Look.mix(root.onSurface, root.onPrimary, root.filled)
+                        color: root.recording ? K.Tokens.color.on_error : K.Look.mix(root.surfaceInk, root.primaryInk, root.filled)
                     }
                 }
             }

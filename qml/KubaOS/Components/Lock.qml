@@ -81,8 +81,8 @@ Item {
     // The roles it draws in: `scheme`'s where it names one, the tokens' otherwise.
     readonly property color surfaceLowest: root.scheme.surface_container_lowest ?? K.Tokens.color.surface_container_lowest
     readonly property color surfaceTone: root.scheme.surface ?? K.Tokens.color.surface
-    readonly property color onSurface: root.scheme.on_surface ?? K.Tokens.color.on_surface
-    readonly property color onSurfaceVariant: root.scheme.on_surface_variant ?? K.Tokens.color.on_surface_variant
+    readonly property color surfaceInk: root.scheme.on_surface ?? K.Tokens.color.on_surface
+    readonly property color variantInk: root.scheme.on_surface_variant ?? K.Tokens.color.on_surface_variant
     readonly property color primaryTone: root.scheme.primary ?? K.Tokens.color.primary
     readonly property bool busy: root.moment === "loading"
     readonly property bool missed: root.moment === "error" || root.moment === "unknown"
@@ -341,12 +341,12 @@ Item {
 
     // The digits' colour: the picture's tint at rest (`on_surface` until it has arrived), toward
     // `on_surface` along the flight; the kicker's, the tint toward its own roles.
-    readonly property color tinted: root.givenTint !== "" ? root.givenTint : root.tint !== "" ? root.tint : root.onSurface
-    readonly property color digitsColour: K.Look.mix(root.tinted, root.onSurface, root.flown)
+    readonly property color tinted: root.givenTint !== "" ? root.givenTint : root.tint !== "" ? root.tint : root.surfaceInk
+    readonly property color digitsColour: K.Look.mix(root.tinted, root.surfaceInk, root.flown)
     readonly property color placeColour: K.Look.mix(root.tinted, root.primaryTone, root.flown)
     // The date's colour, whole, and how far it shows: drawn whole and faded as one, as its halo's
     // layers would fade its colour's own see-through twice.
-    readonly property color dateColour: K.Look.mix(root.tinted, root.onSurfaceVariant, root.flown)
+    readonly property color dateColour: K.Look.mix(root.tinted, root.variantInk, root.flown)
     readonly property real dateFade: K.Tokens.opacity.clock_date + (1 - K.Tokens.opacity.clock_date) * root.flown
 
     readonly property var probe: ({
