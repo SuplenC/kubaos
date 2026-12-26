@@ -188,7 +188,7 @@ export default page<Shown>({
   slug: "audio-panel",
   title: "Audio panel",
   lede: "Output and mic in one sheet: levels, the mic's meter, the default device, then each side's, each app's, and options.",
-  code: { qml: "AudioPanel", unbuilt: "QML: not built yet" },
+  code: { qml: "AudioPanel" },
   from: ["panel-page", "slider", "meter", "tabs", "card", "select", "list", "empty-state"],
   stage: { live, hint: "drag, Space mutes; Calls/Music; tabs, 1–3; Esc", daylight: true },
   variants: [

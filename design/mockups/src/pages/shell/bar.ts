@@ -145,7 +145,7 @@ export default page<"rest" | "hovered" | "pressed">({
   slug: "bar",
   title: "Bar",
   lede: "Flat on the glass: what you're doing at the start, the clock centred, what opens a card at the end.",
-  code: { qml: "Bar", unbuilt: "QML: steps not built yet" },
+  code: { qml: "Bar" },
   stage: {
     live,
     switches: {
