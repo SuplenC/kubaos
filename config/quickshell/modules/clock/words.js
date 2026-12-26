@@ -335,6 +335,15 @@ function cutToLines(words, fits) {
     return part(Math.max(1, longestFitting(letters.length - 1, count => fits(part(count)))));
 }
 
+// A quote or a bracket that closes on a sentence's stop: German and Danish close theirs with « and ‹.
+const CLOSING = /["'”“’‘»›«‹)\]]/;
+
+// Shortenings of more than three letters that a full stop follows mid-sentence.
+const SHORTENINGS = ["approx", "bzgl", "evtl", "excl", "exkl", "incl", "inkl", "mind", "teilw", "vorr", "zzgl"];
+
+// What isn't a letter, for `endsSentence`.
+const NOT_LETTERS = /[\s0-9.,;:!?…()[\]{}"'«»„“”‘’‹›\/\\\-‐–—%°*+=<>&#@_|~^`$€£]/g;
+
 // Where each sentence in `words` ends: after its stop and any quote or bracket closing on it
 // (French's guillemet after a space), with a space after them and neither a small letter nor a
 // figure after that, so "Max. gusts" and "mind. 10 cm" go on while a capital or a letter of a
@@ -364,9 +373,6 @@ function sentenceEnds(words) {
     return ends;
 }
 
-// A quote or a bracket that closes on a sentence's stop: German and Danish close theirs with « and ‹.
-const CLOSING = /["'”“’‘»›«‹)\]]/;
-
 // Whether `word`, standing before a full stop, can end a sentence: more than three letters, no
 // figure, and none of the longer shortenings a warning uses. A letter is any character but a
 // figure, a space, a mark or a symbol, so every script's count.
@@ -374,12 +380,6 @@ function endsSentence(word) {
     const letters = word.replace(NOT_LETTERS, "");
     return !/[0-9]/.test(word) && letters.length > 3 && !SHORTENINGS.includes(letters.toLowerCase());
 }
-
-// Shortenings of more than three letters that a full stop follows mid-sentence.
-const SHORTENINGS = ["approx", "bzgl", "evtl", "excl", "exkl", "incl", "inkl", "mind", "teilw", "vorr", "zzgl"];
-
-// What isn't a letter, for `endsSentence`.
-const NOT_LETTERS = /[\s0-9.,;:!?…()[\]{}"'«»„“”‘’‹›\/\\\-‐–—%°*+=<>&#@_|~^`$€£]/g;
 
 // The most of `count` things that `fits` takes, the fewest first: it takes every number up to some
 // and none past it.
