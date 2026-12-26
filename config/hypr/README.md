@@ -194,8 +194,11 @@ group of the screen it is shown on.
 `SUPER + SHIFT + Page_Down` and `Page_Up` move the active window to the next or
 previous workspace of the focused screen, as next and previous walk them, and
 follow it (`dot.workspaces.move_window_step(1)`, `-1`). The Overview moves a
-window by its address: `move_window_to(address, id, beside, side)` (beside
-window `beside` there, on its `side`, through dwindle's preselect),
+window by its address: `move_window_to(address, id, beside, side, x, y)`
+(beside window `beside` there, on its `side`, through dwindle's preselect,
+splitting the window under the pointer and with any scratchpad open there
+closed for the move; given `x` and `y`, floating there, in the layout's
+pixels; the pointer left where it was, as `carry` leaves it),
 `move_window_between(address, block, index, "<connector>")` (a new workspace
 at place `index`, the ones from there shifting along) and
 `move_window_after(address, block, "<connector>")` (a new one after the
