@@ -2,8 +2,9 @@ import QtQuick
 import KubaOS.Components as K
 
 // One press target in an audio pill: its symbol or picture centred in a circle a chip tall, flat on
-// the glass, dipping as it is pressed. The bar's edge light lies under it while the pointer is on
-// it (`opens`, `hovered`, `down`, as the tray's apps give them), and `hint` says where it stands in
+// the glass, dipping as it is pressed. It says `opens`, `hovered` and `down`, as the tray's apps
+// do, for the bar's edge light, which lies under it or under the pill it is in, whichever the pill
+// names (`pointed`); `hint` says where it stands in
 // a Hint under it. A left press sends `pressed`, the wheel over it `scrolled(steps)`; a right press
 // goes to the pill it is in.
 Item {

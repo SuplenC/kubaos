@@ -8,7 +8,8 @@ import KubaOS.Components as K
 // `short`. An item whose card is open has its `Sheet`'s light, so the bar names no item here for
 // it.
 //
-// Its items say `down` and `opens`, as a `Pill` does.
+// Its items say `down` and `opens`, as a `Pill` does; one whose press targets lie inside it says
+// `held` too, pressed itself or through one of them.
 K.EdgeLight {
     id: root
 
@@ -28,7 +29,7 @@ K.EdgeLight {
     readonly property real startNow: root.fromStart + (place.start - root.fromStart) * root.moved
     readonly property real endNow: root.fromEnd + (place.end - root.fromEnd) * root.moved
 
-    lit: root.under?.opens === true && root.under.down ? 1 : 0
+    lit: root.under?.opens === true && (root.under.held ?? root.under.down) ? 1 : 0
     x: K.Look.snap(root.startNow - place.gap, root.dpr)
     y: root.foot - root.height
     width: Math.max(0, K.Look.snap(root.endNow + place.gap, root.dpr) - x)

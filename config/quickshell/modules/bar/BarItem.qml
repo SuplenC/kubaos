@@ -10,8 +10,11 @@ K.Pill {
     property bool wanted: true
     property bool folded: false
     readonly property bool shows: root.wanted && !root.folded
+    // Pressed, or a press target inside it pressed: the bar's edge light under it goes to full for
+    // either.
+    property bool held: root.down
     // What the pointer is on here, which the bar's edge light lies under, or null.
-    property Item pointed: (root.hovered || root.down) && root.shows ? root : null
+    property Item pointed: (root.hovered || root.held) && root.shows ? root : null
 
     visible: root.wanted
     enabled: !root.folded

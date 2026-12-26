@@ -38,8 +38,9 @@ BarItem {
     signal outputScrolled(int steps)
     signal inputScrolled(int steps)
 
-    // What the pointer is on: one of the circles, not the pill.
-    pointed: output.hovered && root.shows ? output : input.hovered && root.shows ? input : null
+    // The pill whole, whichever circle the pointer is on or presses: the light lies under both.
+    held: root.down || output.down || input.down
+    pointed: (root.hovered || root.held || output.hovered || input.hovered) && root.shows ? root : null
     opens: true
     padding: K.Tokens.space.s4
     spacing: K.Tokens.space.s4
