@@ -333,6 +333,55 @@ t_switching_without_a_headset_fails_and_says_so() {
   expect "nothing asked" "$(asked)" ""
 }
 
+# A second headset beside the default one, in Calls: its device, 80, has one
+# profile of each mode, and its output node is out.buds.
+second_headset() {
+  jq '. + [
+    {id: 80, type: "PipeWire:Interface:Device",
+     info: {props: {"device.api": "bluez5", "device.description": "Pixel Buds"},
+            params: {Profile: [{index: 2, name: "headset-head-unit"}],
+                     EnumProfile: [
+                       {index: 1, name: "a2dp-sink", description: "High Fidelity Playback (A2DP Sink, codec SBC)", priority: 20, available: "yes"},
+                       {index: 2, name: "headset-head-unit", description: "Headset Head Unit (HSP/HFP, codec CVSD)", priority: 3, available: "yes"}]}}},
+    {id: 81, type: "PipeWire:Interface:Node",
+     info: {props: {"node.name": "out.buds", "device.id": 80, "media.class": "Audio/Sink"}}}
+  ]' "$T/dump.json" >"$T/two.json"
+  mv "$T/two.json" "$T/dump.json"
+}
+
+t_a_node_names_the_headset_to_read_and_switch_whichever_is_the_default() {
+  setup
+  second_headset
+
+  expect "the JSON" "$(run_audio headset status --json out.buds)" '{"device":"Pixel Buds","mode":"calls","codec":"cvsd","codecs":{"calls":["cvsd"],"music":["sbc"]}}'
+  expect "the plain status" "$(run_audio headset status out.buds)" calls
+  run_audio headset music out.buds
+  expect "its profile" "$(asked)" "wpctl set-profile 80 1"
+}
+
+t_codec_switches_the_headset_its_node_names() {
+  setup
+  second_headset
+
+  run_audio codec cvsd out.buds
+  expect "nothing asked, cvsd running" "$(asked)" ""
+  local code=0 err
+  err="$(run_audio codec aac out.buds 2>&1)" || code=$?
+  expect "the exit code" "$code" 1
+  expect "the message" "$err" "dot-audio: the headset has no aac in calls mode"
+}
+
+t_a_node_that_is_no_headset_fails_and_says_so() {
+  setup
+
+  local code=0 err
+  err="$(run_audio headset calls in.usb 2>&1)" || code=$?
+
+  expect "the exit code" "$code" 1
+  expect "the message" "$err" "dot-audio: in.usb isn't a Bluetooth headset"
+  expect "nothing asked" "$(asked)" ""
+}
+
 t_a_filter_on_writes_its_flag_and_starts_its_unit_and_off_undoes_both() {
   setup
 

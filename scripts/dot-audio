@@ -2,24 +2,28 @@
 # dot-audio: the audio switches and the live input level, for the shell and
 # the Command menu.
 #
-#   dot-audio headset calls|music|toggle   put the Bluetooth headset that is
-#                                          the default output (else input) in
-#                                          Calls (HFP, its mic works; Calls
-#                                          also makes its mic the default
-#                                          input) or Music (A2DP, no mic);
-#                                          one in that mode already stays
-#                                          as it is
-#   dot-audio headset status [--json]      print its mode, calls or music, or
+#   dot-audio headset calls|music|toggle [NODE]
+#                                          put the Bluetooth headset that is
+#                                          the default output (else input),
+#                                          or the one behind the output NODE,
+#                                          in Calls (HFP, its mic works;
+#                                          Calls also makes its mic the
+#                                          default input) or Music (A2DP, no
+#                                          mic); one in that mode already
+#                                          stays as it is
+#   dot-audio headset status [--json] [NODE]
+#                                          print its mode, calls or music, or
 #                                          as JSON {"device": NAME, "mode":
 #                                          "calls"|"music", "codec": CODEC,
 #                                          "codecs": {"calls": [...],
 #                                          "music": [...]}}, each mode's
 #                                          codecs best first; null and empty
-#                                          when the default isn't a Bluetooth
-#                                          headset
-#   dot-audio codec CODEC                  the headset's codec in its mode
+#                                          when the default, or NODE, isn't a
+#                                          Bluetooth headset
+#   dot-audio codec CODEC [NODE]           the headset's codec in its mode
 #                                          (ldac, aac, sbc, msbc, cvsd...),
-#                                          as `headset status` names them
+#                                          as `headset status` names them;
+#                                          NODE as for `headset`
 #   dot-audio devices --json               every output and input with how it
 #                                          connects (bluetooth, usb, jack,
 #                                          hdmi, builtin), and the defaults
@@ -168,10 +172,11 @@ status() {
 # bare (a2dp-sink, headset-head-unit) and the others by their codec
 # (a2dp-sink-aac); the bare one's codec ends its description, after the
 # word for codec in the session's language ("(A2DP Sink, codec LDAC)",
-# "(odpływ A2DP, kodek LDAC)"), or, while it runs, is on its nodes. Nothing when neither default is a
-# Bluetooth device with both modes.
+# "(odpływ A2DP, kodek LDAC)"), or, while it runs, is on its nodes. Given a
+# node ($1), the headset behind that node instead. Nothing when neither
+# default, or the node, is a Bluetooth device with both modes.
 headset_json() {
-  pw-dump | jq -c '
+  pw-dump | jq -c --arg node "${1:-}" '
     . as $all
     | def default($key):
         $all[]
@@ -203,7 +208,7 @@ headset_json() {
         | map(select(.codec != null))
         | reduce .[] as $choice ([]; if any(.[]; .codec == $choice.codec) then . else . + [$choice] end);
       first(
-        (default("default.audio.sink"), default("default.audio.source"))
+        (if $node != "" then $node else (default("default.audio.sink"), default("default.audio.source")) end)
         | node_device(.) as $id
         | $all[]
         | select(.type == "PipeWire:Interface:Device" and (.id | tostring) == $id)
@@ -247,11 +252,14 @@ mode_of() {
   esac
 }
 
+# headset_status [--json] [NODE]
 headset_status() {
-  local json mode=""
-  json=$(headset_json)
+  local json mode="" as="" node
+  [[ ${1:-} == --json ]] && { as=--json; shift; }
+  node=${1:-}
+  json=$(headset_json "$node")
   [[ -n $json ]] && mode=$(mode_of "$(jq -r '.current // ""' <<<"$json")")
-  if [[ ${1:-} == --json ]]; then
+  if [[ $as == --json ]]; then
     jq -cn --argjson headset "${json:-null}" --arg mode "$mode" "$CODEC_OF"'
       ($headset != null and $mode != "") as $known
       | {
@@ -263,7 +271,7 @@ headset_status() {
   elif [[ -n $mode ]]; then
     echo "$mode"
   elif [[ -z $json ]]; then
-    die "the default output isn't a Bluetooth headset"
+    die "${node:-the default output} isn't a Bluetooth headset"
   else
     echo off
   fi
@@ -289,14 +297,15 @@ headset_mic() {
 }
 
 headset() {
-  local json want profile index id current
-  [[ ${1:-} == status ]] && { headset_status "${2:-}"; return; }
+  local json want profile index id current node
+  [[ ${1:-} == status ]] && { headset_status "${@:2}"; return; }
   case "${1:-}" in
     calls | music | toggle) ;;
     *) usage_error ;;
   esac
-  json=$(headset_json)
-  [[ -n $json ]] || die "the default output isn't a Bluetooth headset"
+  node=${2:-}
+  json=$(headset_json "$node")
+  [[ -n $json ]] || die "${node:-the default output} isn't a Bluetooth headset"
   want=$1
   if [[ $want == toggle ]]; then
     current=$(mode_of "$(jq -r '.current // ""' <<<"$json")")
@@ -312,15 +321,16 @@ headset() {
   fi
 }
 
-# codec CODEC: the headset's profile of CODEC in the mode it is in. A new
+# codec CODEC [NODE]: the headset's profile of CODEC in the mode it is in. A new
 # profile in Calls brings the headset's mic up anew, so while that mic was the
 # default input it is made the default again; another mic in use stays.
 codec() {
-  local json mode want profile id index
+  local json mode want profile id index node
   want=${1:-}
+  node=${2:-}
   [[ -n $want ]] || usage_error
-  json=$(headset_json)
-  [[ -n $json ]] || die "the default output isn't a Bluetooth headset"
+  json=$(headset_json "$node")
+  [[ -n $json ]] || die "${node:-the default output} isn't a Bluetooth headset"
   mode=$(mode_of "$(jq -r '.current // ""' <<<"$json")")
   [[ -n $mode ]] || die "the headset is off: put it in Calls or Music first"
   read -r id index profile < <(jq -r --arg mode "$mode" --arg want "$want" \
@@ -459,7 +469,7 @@ case "${1:-}" in
   noise) filter noise-suppression kubaos-noise-suppression.service "${2:-}" ;;
   echo) filter echo-cancellation kubaos-echo-cancellation.service "${2:-}" ;;
   takeover) takeover "${2:-}" ;;
-  codec) codec "${2:-}" ;;
+  codec) codec "${2:-}" "${3:-}" ;;
   devices) devices "${2:-}" ;;
   device) device "${2:-}" ;;
   status) status "${2:-}" ;;
