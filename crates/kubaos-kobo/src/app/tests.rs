@@ -1176,5 +1176,9 @@ fn the_disk_already_selected_keeps_its_picked_mode() {
 
     let _ = app.update_inner(Message::Pick(List::Disk, "/dev/sda".into()));
     let _ = app.update_inner(Message::Pick(List::Disk, "/dev/nvme0n1".into()));
-    assert_eq!(app.form.disk_mode, Some(DiskMode::FreeSpace), "another disk and back takes the default");
+    assert_eq!(
+        app.form.disk_mode,
+        Some(DiskMode::FreeSpace),
+        "another disk and back takes the default"
+    );
 }

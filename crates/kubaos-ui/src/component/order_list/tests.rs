@@ -1,10 +1,15 @@
 use iced::Element;
 use iced::Point;
 use iced::Size;
+use iced::advanced::clipboard;
+use iced::advanced::mouse;
+use iced::advanced::renderer::Headless;
 use iced::keyboard::Key;
 use iced::keyboard::Modifiers;
 use iced::keyboard::key::Named;
 use iced::widget;
+use iced_runtime::UserInterface;
+use iced_runtime::user_interface::Cache;
 use iced_test::simulator::Simulator;
 
 use super::moved_by_key;
@@ -104,15 +109,30 @@ fn engines<'a>(look: &Look, order: &[&'static str]) -> Element<'a, (usize, usize
     .into()
 }
 
+/// The moves a list sent: each row's place before and after.
+type Moves = Vec<(usize, usize)>;
+
+/// What the list sends for `events`, the pointer at `at`.
+fn step(
+    ui: &mut UserInterface<'_, (usize, usize), iced::Theme, iced::Renderer>,
+    renderer: &mut iced::Renderer,
+    at: Point,
+    events: &[iced::Event],
+) -> Moves {
+    let mut sent = Vec::new();
+    let _ = ui.update(
+        events,
+        mouse::Cursor::Available(at),
+        renderer,
+        &mut clipboard::Null,
+        &mut sent,
+    );
+    sent
+}
+
 /// The first row's handle dragged a row down, the owner answering with `answer`, then a row
 /// further: what each step sends.
-fn answered(answer: &[&'static str]) -> (Vec<(usize, usize)>, Vec<(usize, usize)>) {
-    use iced::advanced::clipboard;
-    use iced::advanced::mouse;
-    use iced::advanced::renderer::Headless;
-    use iced_runtime::UserInterface;
-    use iced_runtime::user_interface::Cache;
-
+fn answered(answer: &[&'static str]) -> (Moves, Moves) {
     const FIRST: [&str; 4] = ["Google", "Bing", "DuckDuckGo", "Brave"];
     let look = Look::new(Mode::Dark, Scale::X1);
     let size = Size::new(400.0, 400.0);
@@ -130,23 +150,6 @@ fn answered(answer: &[&'static str]) -> (Vec<(usize, usize)>, Vec<(usize, usize)
         Some("tiny-skia"),
     ))
     .expect("a tiny-skia renderer");
-    // What the list sends for `events`, the pointer at `at`.
-    fn step(
-        ui: &mut UserInterface<'_, (usize, usize), iced::Theme, iced::Renderer>,
-        renderer: &mut iced::Renderer,
-        at: Point,
-        events: &[iced::Event],
-    ) -> Vec<(usize, usize)> {
-        let mut sent = Vec::new();
-        let _ = ui.update(
-            events,
-            mouse::Cursor::Available(at),
-            renderer,
-            &mut clipboard::Null,
-            &mut sent,
-        );
-        sent
-    }
     let moved = |at: Point| iced::Event::Mouse(iced::mouse::Event::CursorMoved { position: at });
     let mut ui = UserInterface::build(engines(&look, &FIRST), size, Cache::default(), &mut renderer);
     let _ = step(

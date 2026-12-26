@@ -153,13 +153,13 @@ impl<M> Widget<M, Theme, Renderer> for Hum<'_, M> {
     ) {
         if let Event::Window(window::Event::RedrawRequested(now)) = event {
             let since = tree.state.downcast_mut::<Since>();
-            if !self.on {
-                *since = Since::New;
-            } else {
+            if self.on {
                 if matches!(since, Since::New) {
                     *since = Since::At(*now);
                 }
                 shell.request_redraw();
+            } else {
+                *since = Since::New;
             }
         }
         self.content.as_widget_mut().update(
