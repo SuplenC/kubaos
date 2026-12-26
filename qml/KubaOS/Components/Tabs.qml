@@ -39,6 +39,8 @@ Item {
     property int tipShown: -1
     // Every choice's tip drawn shown at once: a sample's, as a table's lit cell draws each pointed.
     property bool tipsShown: false
+    // What lies behind its tips' glass in their own window, as `Tooltip.behind`.
+    property Item behind: null
     // How brightly the signs burn, 0 to 1: the scene's, unless a sample shows another.
     property real signs: K.Look.signs
     // The widest the row may grow, offered by its parent.
@@ -367,6 +369,7 @@ Item {
                     body: choice.tip
                     held: choice.index >= root.labels.length / 2 ? "end" : "start"
                     shown: root.tipsShown || root.tipShown === choice.index || choice.pointerOver || (root.focused && choice.current)
+                    behind: root.behind
                 }
             }
         }
