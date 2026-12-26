@@ -20,7 +20,9 @@ Item {
     readonly property var desk: Overview.desk
     readonly property var view: Model.viewOf(Overview.views, root.screenName)
     readonly property point at: root.view ? Qt.point(root.view.at.x, root.view.at.y) : Qt.point(0, 0)
-    readonly property bool focusedScreen: root.desk !== null && root.desk.focused === root.screenName
+    // The screen the keyboard is on now, which the frame gives the keyboard to as the pointer moves:
+    // Hyprland's, or the one a shot's desk names.
+    readonly property bool focusedScreen: Overview.given !== null ? root.desk !== null && root.desk.focused === root.screenName : Hypr.focusedScreen?.name === root.screenName
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     // The miniatures drawn here, by key, for their windows to ride on.
     property var minis: ({})
@@ -349,7 +351,7 @@ Item {
             else if (Overview.desk)
                 pointer.over = Overview.hitAt(at).kind;
         }
-        onReleased: mouse => Overview.releaseAt(root.toWorld(mouse.x, mouse.y))
+        onReleased: mouse => Overview.releaseAt(root.toWorld(mouse.x, mouse.y), mouse.button === Qt.RightButton)
         onCanceled: {
             Overview.press = null;
             Overview.drop(true);
@@ -383,6 +385,16 @@ Item {
         onFocusChanged: {
             if (keys.focus)
                 keys.forceActiveFocus();
+        }
+
+        // A panel opened over it took the keyboard: closed, it is given back.
+        Connections {
+            target: Panels
+
+            function onCurrentChanged(): void {
+                if (Panels.current === "" && keys.focus)
+                    keys.forceActiveFocus();
+            }
         }
     }
 

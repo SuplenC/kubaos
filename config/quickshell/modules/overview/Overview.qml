@@ -36,16 +36,16 @@ Singleton {
     property var carry: null
     // The pointer in the world, while something is carried.
     property point pointer: Qt.point(0, 0)
-    // What waits in the delete slot: `{ kind, id, taken, screen, before, left }`, `before` the desk
-    // with it still in, `left` the share of its time still to run when its timer stood still.
+    // What waits in the delete slot: `{ kind, id, taken, screen, origin, own, scale, covered,
+    // started }`, `taken` how it stood (`Model.take`), to put it back or find it as it is deleted.
     property var pending: null
     // Whether a carried thing is in the delete slot's reach.
     property bool binning: false
     // The keyboard's selection, a workspace's key, shown once an arrow is pressed.
     property string selected: ""
     property bool keyed: false
-    // The drags made with the pointer: "window", "space". Both made, the tip leaves for good.
-    // The drags made with the pointer, kept in the shell's state (`ShellState`); a shot gives its own.
+    // The drags made with the pointer, "window" and "space", kept in the shell's state
+    // (`ShellState`); a shot gives its own. Both made, the tip leaves for good.
     property var learned: []
     property bool tipGone: root.learned.length === 2
     // The last thing let go, which glides into its place: its kind and id.
@@ -130,7 +130,10 @@ Singleton {
         if (root.open || root.arriving || Session.locked && root.given === null)
             return;
         leaving.stop();
+        binning.stop();
+        root.binned = null;
         Hyprland.refreshToplevels();
+        root.press = null;
         root.carry = null;
         root.pending = null;
         root.binning = false;
@@ -145,17 +148,24 @@ Singleton {
         Qt.callLater(() => {
             root.arriving = false;
             root.open = true;
+            // Hyprland's answer to the read asked for above lands after the desk was built.
+            if (root.given === null)
+                settle.restart();
         });
     }
 
     // Closes into workspace `into` (a key, "" for the one each screen shows), its window `focus`
-    // focused (an address, "" for none). What waits in the slot is deleted, as its timer would.
+    // focused (an address, "" for none). What waits in the slot is deleted at once, as its timer
+    // would have, since that is what was asked for. The workspace and the window are asked for once
+    // the frame has given the keyboard back: Hyprland focuses nothing under an exclusive layer.
     function hide(into: string, focus: string): void {
         if (!root.open)
             return;
-        root.confirmPending();
+        root.press = null;
         if (root.carry)
             root.drop(true);
+        root.confirmPending();
+        const asks = [];
         if (into !== "" && root.desk) {
             const next = Model.copyOf(root.desk);
             const screen = Model.screenOfKey(next, into);
@@ -164,14 +174,43 @@ Singleton {
                 next.focused = screen.name;
                 root.desk = next;
                 const monitor = Hyprland.monitors.values.find(each => each.name === screen.name) ?? null;
-                Hypr.focusOn(monitor, Model.idOf(next, into));
+                const id = Model.idOf(next, into);
+                asks.push(() => Hypr.focusOn(monitor, id));
             }
         }
         if (focus !== "")
-            Hypr.focusWindow(focus);
+            asks.push(() => Hypr.focusWindow(focus));
         root.keyed = false;
         root.open = false;
         leaving.restart();
+        focusing.asks = asks;
+        if (asks.length > 0)
+            focusing.restart();
+    }
+
+    // The focus asked for as the Overview closes, sent once the frame no longer holds the keyboard.
+    Timer {
+        id: focusing
+
+        property var asks: []
+
+        interval: K.Tokens.duration.swap_lag
+        onTriggered: {
+            const asks = focusing.asks;
+            focusing.asks = [];
+            for (const ask of asks)
+                ask();
+        }
+    }
+
+    // A lock closes it, deleting what waits as closing does; the lock's own stills are its own.
+    Connections {
+        target: Session
+
+        function onLockedChanged(): void {
+            if (Session.locked && root.given === null)
+                root.hide("", "");
+        }
     }
 
     // The flight back into the desktop: `long`, or `short` reduced.
@@ -202,7 +241,7 @@ Singleton {
                     id: each.id,
                     screen: Hypr.monitorNameOf(each)
                 }));
-        const windows = Hyprland.toplevels.values.filter(each => (each.workspace?.id ?? 0) > 0 && each.lastIpcObject?.pinned !== true && each.lastIpcObject?.at !== undefined).map(each => ({
+        const windows = Hyprland.toplevels.values.filter(each => (each.workspace?.id ?? 0) > 0 && each.lastIpcObject?.pinned !== true && each.lastIpcObject?.hidden !== true && each.lastIpcObject?.mapped !== false && each.lastIpcObject?.at !== undefined).map(each => ({
                     address: each.address,
                     space: each.workspace.id,
                     x: each.lastIpcObject.at[0],
@@ -230,10 +269,16 @@ Singleton {
         };
     }
 
-    // Read again once Hyprland's events settle, the keys handed on, what waits in the slot kept out.
+    // Read again once Hyprland's events settle, the keys handed on, what waits in the slot kept out
+    // and noted again as it now stands. One asked for while something is carried runs after the drop.
     function resync(): void {
-        if (!root.open || root.carry || root.given)
+        if (!root.open || root.given)
             return;
+        if (root.carry) {
+            root.stale = true;
+            return;
+        }
+        root.stale = false;
         let next = Model.deskOf(root.input(), root.m, root.desk);
         if (root.pending) {
             const what = root.pending.kind === "window" ? {
@@ -241,12 +286,20 @@ Singleton {
             } : {
                 space: root.pending.id
             };
-            if (root.pending.kind === "window" ? next.windows[root.pending.id] : next.spaces[root.pending.id])
-                next = Model.take(next, what).desk;
+            if (root.pending.kind === "window" ? next.windows[root.pending.id] : next.spaces[root.pending.id]) {
+                const taken = Model.take(next, what, root.m);
+                next = taken.desk;
+                root.pending = Object.assign({}, root.pending, {
+                    taken: taken.taken
+                });
+            }
         }
         root.moving("reflow", "");
         root.desk = next;
     }
+
+    // Whether a read of Hyprland waits for the carry to end.
+    property bool stale: false
 
     Timer {
         id: settle
@@ -411,7 +464,11 @@ Singleton {
             return;
         }
         const placed = carry.kind === "window" && carry.target?.kind === "space" ? root.placedRect(carry) : null;
-        const call = cancel ? null : Model.callOf(root.desk, carry);
+        // A workspace waiting to be deleted still holds its id in Hyprland, so any move is made
+        // once it is gone, on the ids that are left.
+        if (!cancel && root.pending?.kind === "space" && Model.callOf(root.desk, carry, placed, root.m))
+            root.confirmPending();
+        const call = cancel ? null : Model.callOf(root.desk, carry, placed, root.m);
         const next = cancel ? null : Model.applied(root.desk, carry, placed, root.m);
         root.moving("land", carry.id);
         root.landing = {
@@ -422,12 +479,17 @@ Singleton {
         root.zones = [];
         if (next)
             root.desk = next;
-        if (root.pending)
+        if (root.pending?.covered) {
             root.pending = Object.assign({}, root.pending, {
-                covered: false
+                covered: false,
+                started: Date.now()
             });
+            undo.restart();
+        }
         if (call)
             root.ask(call, carry);
+        if (root.stale || call)
+            settle.restart();
     }
 
     // Where a carried floating window let go on a workspace floats: where it was drawn, on that
@@ -455,15 +517,16 @@ Singleton {
         const monitorOf = name => Hyprland.monitors.values.find(each => each.name === name) ?? null;
         const groupScreen = block => Model.groupOfBlock(root.desk, block)?.on ?? root.desk.focused;
         if (call.call === "window")
-            Hypr.moveWindowTo(call.address, call.id, call.beside ?? "", call.side ?? "");
+            Hypr.moveWindowTo(call.address, call.id, call.beside ?? "", call.side ?? "", call.x === undefined ? null : Qt.point(call.x, call.y));
         else if (call.call === "windowBetween")
             Hypr.moveWindowBetween(monitorOf(groupScreen(call.block)), call.address, call.block, call.index);
         else if (call.call === "windowAfter")
             Hypr.moveWindowAfter(monitorOf(groupScreen(call.block)), call.address, call.block);
+        // A workspace is found among the groups of the screen it is on, as the bar finds one.
         else if (call.call === "carry")
-            Hypr.carry(monitorOf(groupScreen(call.block)), call.id, call.block, call.index);
+            Hypr.carry(monitorOf(groupScreen(carry.from)), call.id, call.block, call.index);
         else if (call.call === "toGroup")
-            Hypr.moveToGroup(monitorOf(groupScreen(call.block)), call.id, call.block);
+            Hypr.moveToGroup(monitorOf(groupScreen(carry.from)), call.id, call.block);
     }
 
     // ── The delete slot ──
@@ -484,7 +547,7 @@ Singleton {
             space: carry.id
         };
         const before = root.desk;
-        const taken = Model.take(before, what);
+        const taken = Model.take(before, what, root.m);
         root.moving("land", carry.id);
         root.pending = {
             kind: carry.kind,
@@ -492,7 +555,6 @@ Singleton {
             taken: taken.taken,
             screen: carry.target.screen,
             origin: Model.screenOfKey(before, carry.kind === "window" ? before.windows[carry.id].space : carry.id)?.name ?? carry.target.screen,
-            before,
             own: carry.own,
             scale: carry.scale,
             covered: false,
@@ -506,6 +568,8 @@ Singleton {
         };
         root.desk = taken.desk;
         undo.restart();
+        if (root.stale)
+            settle.restart();
     }
 
     // The time up, or the Overview closing: what waits in the slot is deleted.
@@ -520,13 +584,31 @@ Singleton {
             id: was.id
         };
         binning.restart();
-        const call = Model.deleteCall(was.taken);
-        if (call.call === "close") {
-            Hypr.closeWindow(call.address);
-        } else {
+        if (was.kind === "space" && root.desk)
+            root.desk = Model.settled(root.desk, was.taken);
+        const call = Model.deleteCall(was.taken, root.whereNow());
+        if (call?.call === "close") {
+            for (const address of call.addresses)
+                Hypr.closeWindow(address);
+        } else if (call?.call === "delete") {
             const monitor = Hyprland.monitors.values.find(each => each.name === call.screen) ?? null;
             Hypr.deleteWorkspace(monitor, call.id);
         }
+    }
+
+    // The workspace each window is on now, by its address: Hyprland's, or a shot's.
+    function whereNow(): var {
+        const where = {};
+        if (root.given) {
+            for (const each of root.given.windows)
+                where[each.address] = each.space;
+            return where;
+        }
+        for (const each of Hyprland.toplevels.values) {
+            if ((each.workspace?.id ?? 0) > 0)
+                where[each.address] = each.workspace.id;
+        }
+        return where;
     }
 
     // A thing deleted from the slot, shrinking out of sight over `medium` before it leaves the desk.
@@ -559,7 +641,7 @@ Singleton {
             return;
         undo.stop();
         root.pending = null;
-        root.desk = was.before;
+        root.desk = Model.restore(root.desk, was.taken);
         if (was.kind === "window")
             root.liftWindow(was.id, point);
         else
@@ -585,8 +667,9 @@ Singleton {
     // A press not yet a drag: `{ at, on, right }`.
     property var press: null
 
+    // A second button pressed while one is held changes nothing: the first press goes on.
     function pressAt(point: point, right: bool): void {
-        if (!root.open || root.carry)
+        if (!root.open || root.carry || root.press)
             return;
         root.press = {
             at: point,
@@ -619,11 +702,12 @@ Singleton {
         root.moveTo(point);
     }
 
-    function releaseAt(point: point): void {
+    // The button let go, `right` or not: only the one that pressed ends the press.
+    function releaseAt(point: point, right: bool): void {
         const press = root.press;
-        root.press = null;
-        if (!press)
+        if (!press || press.right !== right)
             return;
+        root.press = null;
         if (root.carry) {
             root.drop(false);
             root.tipGone = root.learned.length === 2;
@@ -727,6 +811,11 @@ Singleton {
                 space: to
             }
         });
+        // Held by its middle over the same place on the workspace it goes to, so a floating one
+        // floats there where it floated here.
+        const there = Model.worldBox(root.views, root.carry.target);
+        if (there)
+            root.pointer = Qt.point(there.x + (rect.x + rect.w * root.carry.grab.x) * there.s, there.y + (rect.y + rect.h * root.carry.grab.y) * there.s);
         root.drop(false);
         root.selected = to;
     }
