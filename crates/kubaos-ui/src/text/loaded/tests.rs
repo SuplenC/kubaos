@@ -8,6 +8,7 @@ use iced::advanced::graphics::text::cosmic_text::fontdb;
 use iced::advanced::graphics::text::to_attributes;
 
 use super::fonts;
+use crate::text::family_font;
 use crate::text::font;
 use crate::text::japanese;
 use crate::text::names_font;
@@ -23,9 +24,8 @@ fn root() -> PathBuf {
 
 /// Every file under `at`, as `make-fonts.sh` reads them: tests and `.tsv` files left out.
 fn sources(at: &Path, found: &mut Vec<PathBuf>) {
-    let Ok(entries) = fs::read_dir(at) else {
-        return;
-    };
+    let entries =
+        fs::read_dir(at).unwrap_or_else(|_| panic!("accent-sources names {}, which isn't there", at.display()));
     for entry in entries.flatten() {
         let path = entry.path();
         let name = entry.file_name();
@@ -40,21 +40,29 @@ fn sources(at: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
-/// Every kana and kanji written in the folders `assets/accent-sources` names, but half-width kana,
-/// which KubaOS never writes and M PLUS 1 draws none of: the sources have them only as names.
+/// Every kana and kanji written in the folders `assets/accent-sources` names, and the marks
+/// Japanese is written with (U+3000 to U+303F), but half-width kana, which KubaOS never writes and
+/// M PLUS 1 draws none of: the sources have them only as names.
 fn written() -> Vec<char> {
     let list = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/accent-sources"))
         .expect("the accent sources' list");
     let mut files = Vec::new();
     for folder in list.lines().filter(|line| !line.is_empty() && !line.starts_with('#')) {
+        let before = files.len();
         sources(&root().join(folder), &mut files);
+        assert!(
+            files.len() > before,
+            "accent-sources names {folder}, which holds no file"
+        );
     }
     let mut chars: Vec<char> = files
         .iter()
         .filter_map(|file| fs::read_to_string(file).ok())
         .flat_map(|words| {
-            let kana_or_kanji = |c: char| japanese(c) && !('\u{ff66}'..='\u{ff9f}').contains(&c);
-            words.chars().filter(|&c| kana_or_kanji(c)).collect::<Vec<_>>()
+            let written_japanese = |c: char| {
+                (japanese(c) || ('\u{3000}'..='\u{303f}').contains(&c)) && !('\u{ff66}'..='\u{ff9f}').contains(&c)
+            };
+            words.chars().filter(|&c| written_japanese(c)).collect::<Vec<_>>()
         })
         .collect();
     chars.sort_unstable();
@@ -97,12 +105,19 @@ fn named(face: &fontdb::FaceInfo, family: &str) -> bool {
 }
 
 #[test]
-fn every_kana_and_kanji_kubaos_writes_is_drawn_from_the_bundled_accents_at_its_weight() {
+fn every_kana_and_kanji_kubaos_writes_and_the_space_are_drawn_from_the_bundled_accents_at_its_weight() {
     let written: String = written().into_iter().collect();
     assert!("構成曜".chars().all(|c| written.contains(c)), "{written}");
+    // The space between two words of an accent, in the middle where no line trims it.
+    let shaped = format!("日 {written}");
 
     for style in Type::ALL.into_iter().filter(|style| style.family() == Family::Jp) {
-        let missing: String = drawn_by(font(style), &written)
+        let drawn = drawn_by(font(style), &shaped);
+        assert!(
+            drawn.iter().any(|(shown, ..)| *shown == ' '),
+            "{style:?}: the space was shaped"
+        );
+        let missing: String = drawn
             .into_iter()
             .filter(|(_, face, has)| !(*has && bundled(face) && named(face, Family::Jp.name()) && face.weight.0 == 500))
             .map(|(shown, ..)| shown)
@@ -122,6 +137,10 @@ fn an_initial_asks_for_the_installed_m_plus_1_never_the_accents() {
     assert_ne!(JP_NAMES, Family::Jp.name());
 
     for weight in [Weight::Medium, Weight::Semibold] {
+        let asked = names_font(weight);
+        assert_eq!(asked.family, iced::font::Family::Name(JP_NAMES), "{weight:?}");
+        assert_eq!(asked.weight, family_font(Family::Jp, weight).weight, "{weight:?}");
+
         let installed = {
             let mut system = fonts();
             let want = to_attributes(names_font(weight)).weight.0;

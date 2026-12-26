@@ -24,12 +24,17 @@ trap 'rm -rf "$tmp"' EXIT
 geist_url=https://github.com/vercel/geist-font/releases/download/v1.8.1/geist-font-v1.8.1.zip
 geist_sha256=70f42c1452fb6df12ea183e20a65999157354f91d11dac18b4c713e383808ec2
 
-# Every kana and kanji in the accent sources, as `kubaos-ui`'s `text::loaded` tests find them.
-# Half-width kana are left out: KubaOS never writes them, and M PLUS 1 draws none.
+# Every kana and kanji in the accent sources, and the marks Japanese is written with (、。「」々,
+# U+3000 to U+303F), as `kubaos-ui`'s `text::loaded` tests find them. Half-width kana are left
+# out: KubaOS never writes them, and M PLUS 1 draws none. A listed folder with no file stops the
+# script, so a renamed one can't drop its accents unseen.
 mapfile -t sources < <(grep -v '^#' ../accent-sources)
+for source in "${sources[@]}"; do
+  git -C "$repo" ls-files --error-unmatch -- "$source" >/dev/null
+done
 jp=$(git -C "$repo" ls-files -z -- "${sources[@]}" \
   | grep -zv -e '/tests\.rs$' -e '/tests/' -e '\.tsv$' \
-  | (cd "$repo" && xargs -0 grep -IohP '[\x{3040}-\x{30ff}\x{3400}-\x{4dbf}\x{4e00}-\x{9fff}\x{f900}-\x{faff}\x{20000}-\x{3134f}]') \
+  | (cd "$repo" && xargs -0 grep -IohP '[\x{3000}-\x{303f}\x{3040}-\x{30ff}\x{3400}-\x{4dbf}\x{4e00}-\x{9fff}\x{f900}-\x{faff}\x{20000}-\x{3134f}]') \
   | sort -u | tr -d '\n')
 
 curl -fsSL -o "$tmp/geist.zip" "$geist_url"
@@ -44,14 +49,16 @@ done
 cp "$tmp/geist/geist-font/OFL.txt" Geist-OFL.txt
 
 mplus=$(nix build --no-link --print-out-paths --inputs-from "$repo" nixpkgs#mplus-outline-fonts.githubRelease)
+# The space too: an accent of several words takes its gaps from this font, not a fallback's.
 nix shell --inputs-from "$repo" nixpkgs#python3Packages.fonttools -c \
   pyftsubset "$mplus/share/fonts/truetype/mplus-outline-fonts/Mplus1-Medium.ttf" \
-  --text="$jp" --layout-features='*' --name-IDs='*' --output-file="$tmp/MPLUS1-subset.ttf"
-# Its names, family and PostScript, from "M PLUS 1" to "M PLUS 1 Accents".
+  --text="$jp " --layout-features='*' --name-IDs='*' --output-file="$tmp/MPLUS1-subset.ttf"
+# Its names, family and PostScript, from "M PLUS 1" to "M PLUS 1 Accents", keeping the source's
+# timestamp so the same inputs make the same bytes.
 nix shell --inputs-from "$repo" nixpkgs#python3Packages.fonttools -c \
   ttx -q -t name -o "$tmp/name.ttx" "$tmp/MPLUS1-subset.ttf"
 sed -E -i 's/^( *)M PLUS 1( Medium)?$/\1M PLUS 1 Accents\2/; s/MPLUS1-Medium$/MPLUS1Accents-Medium/' "$tmp/name.ttx"
 nix shell --inputs-from "$repo" nixpkgs#python3Packages.fonttools -c \
-  ttx -q -m "$tmp/MPLUS1-subset.ttf" -o MPLUS1-subset.ttf "$tmp/name.ttx"
+  ttx -q --no-recalc-timestamp -m "$tmp/MPLUS1-subset.ttf" -o MPLUS1-subset.ttf "$tmp/name.ttx"
 curl -fsSL -o MPLUS1-OFL.txt https://raw.githubusercontent.com/google/fonts/main/ofl/mplus1/OFL.txt
 
