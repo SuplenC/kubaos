@@ -3,7 +3,8 @@
 //!
 //! # Owns
 //!
-//! - [`Alert`] and reading the answer ([`alerts`]).
+//! - [`Alert`] and reading the answer ([`alerts`]), with the words of each that the card shows
+//!   ([`words`]).
 //!
 //! # Not here
 //!
@@ -17,6 +18,8 @@ use super::meteoalarm::time;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Alert {
     pub event: String,
+    /// What to expect, as [`words`] takes it from its description.
+    pub words: String,
     /// The office that issued it, as the service names it (`NWS Seattle WA`).
     pub office: String,
     /// Its severity, 1 (Minor) to 4 (Extreme), to rank alerts by.
@@ -48,6 +51,8 @@ struct Feature {
 struct Properties {
     #[serde(default)]
     event: String,
+    #[serde(default)]
+    description: String,
     #[serde(default, rename = "senderName")]
     sender_name: String,
     #[serde(default)]
@@ -87,6 +92,7 @@ pub fn alerts(body: &[u8]) -> Result<Vec<Alert>, ReadError> {
             let ends = time(alert.ends.or(alert.expires).as_deref()?)?;
             Some(Alert {
                 rank: rank(&alert.severity),
+                words: words(&alert.description),
                 event: alert.event,
                 office: alert.sender_name,
                 sent,
@@ -95,6 +101,28 @@ pub fn alerts(body: &[u8]) -> Result<Vec<Alert>, ReadError> {
             })
         })
         .collect())
+}
+
+/// What an alert's `description` says to expect: in the service's usual layout of bullets
+/// (`* WHAT...`, `* WHERE...`, `* WHEN...`), its WHAT paragraph without its label, since the card
+/// already shows the place and the time; none when it has bullets but no WHAT. A description with
+/// no bullets is its words as it is.
+pub fn words(description: &str) -> String {
+    let bullet = |line: &str| line.trim_start().starts_with("* ");
+    if !description.lines().any(bullet) {
+        return description.trim().to_owned();
+    }
+    let mut lines = description.lines().skip_while(|line| !line.trim_start().starts_with("* WHAT"));
+    let Some(first) = lines.next() else {
+        return String::new();
+    };
+    let first = first.trim_start().trim_start_matches("* WHAT").trim_start_matches('.');
+    std::iter::once(first)
+        .chain(lines.take_while(|line| !bullet(line)))
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim()
+        .to_owned()
 }
 
 /// How severe a CAP severity is, Unknown least.

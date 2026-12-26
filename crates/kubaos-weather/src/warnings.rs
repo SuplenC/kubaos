@@ -48,8 +48,8 @@ pub const METEOALARM: &str = "MeteoAlarm";
 pub struct Warning {
     /// What it warns of, in the person's language when the warning carries it.
     pub event: String,
-    /// What to expect, in the same language; empty for the National Weather Service's, whose
-    /// descriptions are pages long.
+    /// What to expect, in the same language; for the National Weather Service's, the WHAT of its
+    /// description ([`nws::words`]).
     pub description: String,
     /// The national service or the office that issued it (`IMGW`, `NWS Seattle WA`).
     pub service: String,

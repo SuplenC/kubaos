@@ -153,7 +153,7 @@ pub fn pick_nws(alerts: &[nws::Alert], now: i64) -> Option<Warning> {
         .max_by_key(|alert| (alert.rank, -alert.ends))?;
     Some(Warning {
         event: alert.event.clone(),
-        description: String::new(),
+        description: alert.words.clone(),
         service: alert.office.clone(),
         level: None,
         sent: alert.sent,
