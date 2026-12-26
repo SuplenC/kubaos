@@ -24,7 +24,6 @@ K.Section {
             across: K.Tokens.size.column
 
             K.Stack {
-                fill: true
                 gap: K.Tokens.space.s24
 
                 K.Stepper {
