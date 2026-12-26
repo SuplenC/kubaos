@@ -50,11 +50,13 @@ export const ADVANCED: readonly string[] = MANY.slice(0, 4);
 
 /**
  * KubaOS snapshots' submenu: each snapshot newest first, its date and time, a middle dot, and what
- * it is: snapper's hourly timeline, apt's pair round an update, and the install's own three.
+ * it is: snapper's hourly timeline, the one each startup takes, apt's pair round an update, and
+ * the install's own three.
  */
 export const SNAPSHOTS: readonly string[] = [
   "19 Nov, 14:00 · Hourly",
   "19 Nov, 13:00 · Hourly",
+  "19 Nov, 09:12 · At startup",
   "18 Nov, 21:42 · Before an update",
   "18 Nov, 21:40 · After an update",
   "02 Nov, 10:46 · Apps set up",

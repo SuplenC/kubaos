@@ -116,6 +116,7 @@ submenu "KubaOS snapshots" {
     menuentry "Linux 6.17.0-12" { true }
   }
   submenu "19 Nov, 13:00 · Hourly" { menuentry "Linux 6.17.0-14" { true } }
+  submenu "19 Nov, 09:12 · At startup" { menuentry "Linux 6.17.0-14" { true } }
   submenu "18 Nov, 21:42 · Before an update" { menuentry "Linux 6.17.0-14" { true } }
   submenu "18 Nov, 21:40 · After an update" { menuentry "Linux 6.17.0-14" { true } }
   submenu "02 Nov, 10:46 · Apps set up" { menuentry "Linux 6.17.0-14" { true } }
@@ -146,7 +147,6 @@ CFG
     sleep 1
     mon "$sock" "screendump $work/$1-dark-${scale}x.ppm"
   }
-  shot grub
   if [[ $style == hidden ]]; then
     shot grub-hidden
     sleep "$timeout"
@@ -157,6 +157,7 @@ CFG
     continue
   fi
   sleep 1
+  shot grub
   keys "$sock" down ret
   shot grub-advanced
   # Esc goes back to the main menu's first row.
