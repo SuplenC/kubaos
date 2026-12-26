@@ -217,7 +217,14 @@ Item {
 
                 y: K.Look.centre(left.height - height, root.dpr)
                 screen: root.screen
-                named: root.shown.name
+
+                // What the fit picks reaches the row at the end of the turn: the fit reads the
+                // row's width, which reads its entries, which read `named`, so a direct binding
+                // would be a loop whenever both change at once, as a carry does.
+                Binding on named {
+                    value: root.shown.name
+                    delayed: true
+                }
             }
 
             Rule {
