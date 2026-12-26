@@ -190,14 +190,19 @@ fn components_with_no_twin_count_each_page_once_whatever_its_frames() {
 
 /// The components page's iced parts, dark at 1x, in the page's order.
 fn iced_parts() -> Vec<Frame> {
+    iced_parts_at(Mode::Dark, Scale::X1)
+}
+
+/// The components page's iced parts in `mode` at `scale`, in the page's order.
+fn iced_parts_at(mode: Mode, scale: Scale) -> Vec<Frame> {
     shot::load_fonts();
     Specimen::parts(Page::Components)
         .into_iter()
         .map(|part| {
             let specimen = Specimen {
                 page: Page::Components,
-                mode: Mode::Dark,
-                scale: Scale::X1,
+                mode,
+                scale,
                 seconds: 0.0,
                 live: false,
                 part,
@@ -207,17 +212,24 @@ fn iced_parts() -> Vec<Frame> {
         .collect()
 }
 
-/// A folder as `qml-specimen frames` writes it, from `frames` and the list of parts `names`.
+/// A folder as `qml-specimen frames` writes it, from `frames` and the list of parts `names`, dark
+/// at 1x.
 fn written(frames: &[Frame], names: &[String]) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a folder for the frames");
     for frame in frames {
         let text = serde_json::to_string(frame).expect("the frame as JSON");
         fs::write(dir.path().join(format!("{}.json", frame.name())), text).expect("write the frame");
     }
+    list(dir.path(), "dark-1x", names);
+    dir
+}
+
+/// The list of parts `names` `qml-specimen frames` writes for the mode and scale `at`, as
+/// `light-1.5x`.
+fn list(dir: &Path, at: &str, names: &[String]) {
     let mut listed = names.join("\n");
     listed.push('\n');
-    fs::write(dir.path().join("components-dark-1x.parts"), listed).expect("write the list");
-    dir
+    fs::write(dir.join(format!("components-{at}.parts")), listed).expect("write the list");
 }
 
 fn names(frames: &[Frame]) -> Vec<String> {
@@ -314,4 +326,41 @@ fn a_missing_list_of_parts_is_a_difference() {
 
     assert_eq!(report.differences, 1, "{:?}", report.lines);
     assert!(report.lines[0].contains("QML listed no parts"), "{:?}", report.lines);
+}
+
+#[test]
+fn a_part_qml_listed_and_wrote_no_frame_of_is_a_difference_by_name() {
+    let iced = iced_parts();
+    let dir = written(&iced, &names(&iced));
+    fs::remove_file(dir.path().join("components-badges-dark-1x.json")).expect("remove a frame");
+
+    let report = parity_with(&iced, dir.path()).expect("compare the frames");
+
+    assert_eq!(report.differences, 1, "{:?}", report.lines);
+    assert_eq!(
+        report.lines[0],
+        "components-badges-dark-1x: QML listed this part and wrote no frame of it"
+    );
+    assert_eq!(report.frames, SECTIONS.len() + 1);
+}
+
+#[test]
+fn each_mode_and_scale_is_held_to_its_own_list_of_parts() {
+    let mut iced = iced_parts();
+    let light = iced_parts_at(Mode::Light, Scale::X1_5);
+    let dir = written(&[iced.as_slice(), light.as_slice()].concat(), &names(&iced));
+    let mut listed = names(&light);
+    listed.retain(|name| name != "badges");
+    list(dir.path(), "light-1.5x", &listed);
+    iced.extend(light);
+
+    let report = parity_with(&iced, dir.path()).expect("compare the frames");
+
+    assert_eq!(report.differences, 1, "{:?}", report.lines);
+    assert!(
+        report.lines[0].starts_with("components-light-1.5x: the iced page has the part badges"),
+        "{:?}",
+        report.lines
+    );
+    assert_eq!(report.frames, 2 * (SECTIONS.len() + 2) - 1);
 }
