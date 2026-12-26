@@ -699,21 +699,28 @@ pub enum ContentGlow {
     /// A label on a fill (a Filled button's): a tiny glow, [`tokens::FOCUS_LABEL_GLOW`] over
     /// [`tokens::FOCUS_LABEL_NEAR`].
     Label,
+    /// A sign lit on its own (a reached step's symbol in a rail): a control's whole glow, near and
+    /// far ([`glow`]), round its strokes.
+    Control,
 }
 
 impl ContentGlow {
-    /// Its reach in logical pixels and its opacity at the content.
-    fn reach(self) -> (u16, f32) {
+    /// Its reach in logical pixels.
+    fn reach(self) -> u16 {
         match self {
-            ContentGlow::Content => (tokens::FOCUS_CONTENT_NEAR, tokens::FOCUS_CONTENT_GLOW),
-            ContentGlow::Label => (tokens::FOCUS_LABEL_NEAR, tokens::FOCUS_LABEL_GLOW),
+            ContentGlow::Content => tokens::FOCUS_CONTENT_NEAR,
+            ContentGlow::Label => tokens::FOCUS_LABEL_NEAR,
+            ContentGlow::Control => tokens::FOCUS_FAR,
         }
     }
 
     /// Its opacity `d` logical pixels outside the content.
     pub fn at(self, d: f32) -> f32 {
-        let (reach, opacity) = self.reach();
-        fade(d, reach, opacity)
+        match self {
+            ContentGlow::Content => fade(d, tokens::FOCUS_CONTENT_NEAR, tokens::FOCUS_CONTENT_GLOW),
+            ContentGlow::Label => fade(d, tokens::FOCUS_LABEL_NEAR, tokens::FOCUS_LABEL_GLOW),
+            ContentGlow::Control => glow(d),
+        }
     }
 }
 
@@ -741,8 +748,7 @@ const ALONG_A_SIDE: f32 = 3.0;
 /// glow at the middle of every device pixel out from it, and close to it round a curve: each band
 /// adds what takes the glow from the next pixel out's to its own, as [`rings`] does.
 pub fn content_rings(scale: Scale, which: ContentGlow) -> Vec<(f32, f32)> {
-    let (near, _) = which.reach();
-    let count = device_reach(near, scale);
+    let count = device_reach(which.reach(), scale);
     let hairline = scale.hairline();
     let at = |i: u16| {
         if i >= count {

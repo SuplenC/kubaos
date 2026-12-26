@@ -2,9 +2,24 @@
 //!
 //! A step is to do, current, done, or waiting on an action (a reboot). Each state looks its own:
 //! to do is a plain chip, done a quiet tonal one with a check, an action the accent with its
-//! symbol, since that is what to do next; the current step is the selected row. A step's subtitle
-//! wraps to as many lines as it needs, so a description is read whole. Where the row is too narrow
-//! for the chip beside the title's first word, the chip goes under the words.
+//! symbol, since that is what to do next; the current step is the selected row, on
+//! `secondary_container`. A step's subtitle wraps to as many lines as it needs, so a description is
+//! read whole. Where the row is too narrow for the chip beside the title's first word, the chip
+//! goes under the words.
+//!
+//! `size.row` tall at the least; with a subtitle `space.s8` above and below, so
+//! `size.row_two_line` with its first line and a line taller for each line more; `space.s12` in at
+//! the sides, its parts centred down it. Its corner is its box's less the box's padding: a list
+//! well's `radius.row`, or Kōbō's rail's (`radius.surface` less `space.s12`).
+//!
+//! In a rail the state is a mark at the end, and the symbol is a bead: unlit in the muted ink until
+//! its step is reached, then `primary`, glowing near and far at night while the signs are on, the
+//! current one humming while its work runs (down to `opacity.hum` and back over `hum` each way on
+//! `standard`, still with reduce motion); the current row there is a quiet fill, `on_surface` at
+//! `opacity.hover`, its words as they rest. A step that failed shows `error` in `error` for its
+//! symbol, unlit. A pressable step is a control: focused from the keyboard, the accent's tube
+//! inside its edge with the glow outside at night; hovered and pressed, the state layer over its
+//! fill.
 //!
 //! # Owns
 //!
@@ -15,7 +30,9 @@
 //!
 //! - The well the rows sit in: [`crate::component::list`].
 
+mod bead;
 mod chip_place;
+mod least;
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -23,22 +40,28 @@ use std::rc::Rc;
 pub use chip_place::in_column;
 use iced::Background;
 use iced::Border;
+use iced::Color;
 use iced::Element;
 use iced::Length;
-use iced::Shadow;
 use iced::Size as Room;
-use iced::Theme;
 use iced::widget;
+use iced::widget::container;
 
+use self::bead::bead;
+use self::least::at_least;
 use crate::color;
+use crate::component::button::Preview;
 use crate::component::chip::ChipKind;
 use crate::component::chip::chip;
-use crate::component::layered;
+use crate::control::Fill;
+use crate::control::Ink;
+use crate::control::control;
+use crate::focus::Tone;
+use crate::focus::focus_ring;
 use crate::icon::Icon;
 use crate::icon::icon;
 use crate::layout::Extent;
 use crate::layout::Inset;
-use crate::layout::Row;
 use crate::layout::row;
 use crate::layout::stack;
 use crate::layout::told;
@@ -58,8 +81,8 @@ use crate::tokens::Size;
 use crate::tokens::Space;
 use crate::tokens::Type;
 
-/// A step's corners: a row's, concentric inside a list's well.
-const CORNER: Corner = nested(Radius::Surface.corner(), Space::S12);
+/// A step's corners in Kōbō's rail: the rail's surface corner less its padding.
+const RAIL_CORNER: Corner = nested(Radius::Surface.corner(), Space::S12);
 
 /// Where a step stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,10 +109,19 @@ impl StepState {
             StepState::Action { .. } => "action",
         }
     }
+
+    /// Whether the step has been reached: done, or the one the user is on.
+    fn reached(self) -> bool {
+        matches!(self, StepState::Done | StepState::Current)
+    }
 }
 
 /// One step, built up then drawn with [`Step::view`].
 #[derive(Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Facts a step states apart: its mark, its box, picked, failed, running, focused and held each its own."
+)]
 pub struct Step<M> {
     title: String,
     subtitle: Option<String>,
@@ -97,7 +129,13 @@ pub struct Step<M> {
     state: StepState,
     words: Option<(&'static str, Option<Icon>)>,
     mark: bool,
+    rail: bool,
     selected: bool,
+    failed: bool,
+    running: bool,
+    focused: bool,
+    key_pressed: bool,
+    preview: Option<Preview>,
     on_press: Option<M>,
 }
 
@@ -110,7 +148,13 @@ pub fn step<M>(title: impl Into<String>) -> Step<M> {
         state: StepState::Todo,
         words: None,
         mark: false,
+        rail: false,
         selected: false,
+        failed: false,
+        running: false,
+        focused: false,
+        key_pressed: false,
+        preview: None,
         on_press: None,
     }
 }
@@ -140,7 +184,7 @@ impl<M: Clone> Step<M> {
     }
 
     /// Other words on the state's chip, in the state's look: a step to do that waits on
-    /// something ("Waiting") or isn't there ("Not here").
+    /// something ("Waiting") or isn't there ("Not here"). In a mark, the symbol alone, muted.
     #[must_use]
     pub fn words(self, label: &'static str, glyph: Option<Icon>) -> Self {
         Step {
@@ -150,16 +194,59 @@ impl<M: Clone> Step<M> {
     }
 
     /// The state as a mark at the end in place of a chip, for a narrow rail: a check when done,
-    /// the action's symbol when waiting on one, nothing else, its room kept so the ends line up.
+    /// the action's symbol when waiting on one, other words' symbol muted, nothing else, its room
+    /// kept so the ends line up.
     #[must_use]
     pub fn mark(self) -> Self {
         Step { mark: true, ..self }
     }
 
-    /// The row the keyboard is on, or the one picked. The current step is selected too.
+    /// In Kōbō's rail: its corner the rail's, its symbol a bead, its current row a quiet fill.
+    #[must_use]
+    pub fn rail(self) -> Self {
+        Step { rail: true, ..self }
+    }
+
+    /// The row picked. The current step is selected too.
     #[must_use]
     pub fn selected(self, selected: bool) -> Self {
         Step { selected, ..self }
+    }
+
+    /// The step failed: its symbol is `error`, in `error`.
+    #[must_use]
+    pub fn failed(self, failed: bool) -> Self {
+        Step { failed, ..self }
+    }
+
+    /// The current step's work is running (the install): in a rail, its symbol hums.
+    #[must_use]
+    pub fn running(self, running: bool) -> Self {
+        Step { running, ..self }
+    }
+
+    /// Whether the keyboard is on a pressable step.
+    #[must_use]
+    pub fn focused(self, focused: bool) -> Self {
+        Step { focused, ..self }
+    }
+
+    /// Whether Enter or Space holds a focused step down: its tube runs white-hot.
+    #[must_use]
+    pub fn key_pressed(self, pressed: bool) -> Self {
+        Step {
+            key_pressed: pressed,
+            ..self
+        }
+    }
+
+    /// Shown hovered or pressed whatever the pointer does.
+    #[must_use]
+    pub fn preview(self, preview: Preview) -> Self {
+        Step {
+            preview: Some(preview),
+            ..self
+        }
     }
 
     /// `message` when there is one; a step without one takes no press.
@@ -171,21 +258,50 @@ impl<M: Clone> Step<M> {
         }
     }
 
+    /// Its variant's words: its state, its symbol and lines, and what else it is. The probe takes
+    /// three words, so the last holds the rest.
+    fn variant(&self, two_line: bool) -> [&'static str; 3] {
+        [
+            self.state.name(),
+            match (self.glyph.is_some(), two_line) {
+                (true, true) => "icon two-line",
+                (true, false) => "icon",
+                (false, true) => "two-line",
+                (false, false) => "",
+            },
+            match (self.mark, self.failed, self.running) {
+                (true, true, true) => "mark failed running",
+                (true, true, false) => "mark failed",
+                (true, false, true) => "mark running",
+                (true, false, false) => "mark",
+                (false, true, true) => "failed running",
+                (false, true, false) => "failed",
+                (false, false, true) => "running",
+                (false, false, false) => "",
+            },
+        ]
+    }
+
     pub fn view<'a>(self, look: &Look) -> Element<'a, M>
     where
         M: 'a,
     {
         let c = look.colors;
         let selected = self.selected || self.state == StepState::Current;
-        let (fill, main, muted) = if selected {
-            (
+        let (fill, main, muted) = match (selected, self.rail) {
+            (true, false) => (
                 Some(c.secondary_container),
                 c.on_secondary_container,
                 color::alpha(c.on_secondary_container, Opacity::SubduedText.value()),
-            )
-        } else {
-            (None, c.on_surface, c.on_surface_variant)
+            ),
+            (true, true) => (
+                Some(color::alpha(c.on_surface, Opacity::Hover.value())),
+                c.on_surface,
+                c.on_surface_variant,
+            ),
+            (false, _) => (None, c.on_surface, c.on_surface_variant),
         };
+        let corner = if self.rail { RAIL_CORNER } else { Radius::Row.corner() };
         let two_line = self.subtitle.is_some();
         let first_word = self.title.split_whitespace().next().unwrap_or_default();
         let least = look.scale.snap_up(advance(first_word, Type::BodyStrong));
@@ -199,9 +315,10 @@ impl<M: Clone> Step<M> {
                 None => words,
             }
         };
+        let symbol = self.failed.then_some(Icon::Error).or(self.glyph);
         let content = || {
             let content = row(look, Space::S12).center().width(Extent::Fill);
-            let Some(glyph) = self.glyph else {
+            let Some(glyph) = symbol else {
                 return content;
             };
             // Beside a title over a subtitle, the icon spans both lines.
@@ -210,57 +327,100 @@ impl<M: Clone> Step<M> {
             } else {
                 Type::BodyStrong.icon()
             };
-            content.push(icon(look, glyph, size, main))
-        };
-        // A row with one line is a list row's 44, its parts centred down it, so a chip moves
-        // nothing; with a subtitle, 56 for its first line and taller by a line for each line more.
-        let tall = |content: Row<'a, M>| {
-            if two_line {
-                content
-            } else {
-                content.height(Extent::Fill)
+            if self.failed {
+                return content.push(icon(look, glyph, size, c.error));
             }
-        };
-        let (height, inset) = if two_line {
-            (Length::Shrink, Inset::xy(Space::S12, Space::S8))
-        } else {
-            (Length::Fixed(f32::from(Size::Row.px())), Inset::x(Space::S12))
+            if !self.rail {
+                return content.push(icon(look, glyph, size, main));
+            }
+            let reached = self.state.reached();
+            let ink = if reached { c.primary } else { muted };
+            let humming = self.running && self.state == StepState::Current;
+            content.push(bead(look, glyph, size, ink, reached, humming))
         };
         let chip = || state_chip(look, self.state, self.words, selected);
-        let content: Element<'a, M> = if self.mark {
-            tall(content().push(words()).push(mark(look, self.state, main))).into()
+        let held: Element<'a, M> = if self.mark {
+            content()
+                .push(words())
+                .push(mark(look, self.state, self.words, main, muted))
+                .into()
         } else if let (Some(beside), Some(under)) = (chip(), chip()) {
             let room = Rc::new(Cell::new(Room::ZERO));
             chip_place::chip_place(
-                tall(content().push(told(&room, words())).push(beside)),
-                tall(content().push(words().push(under))),
+                content().push(told(&room, words())).push(beside),
+                content().push(words().push(under)),
                 least,
                 room,
             )
         } else {
-            tall(content().push(words())).into()
+            content().push(words()).into()
         };
-        let enabled = self.on_press.is_some();
-        let pressable = widget::button(content)
-            .width(Length::Fill)
-            .height(height)
-            .padding(inset.padding())
-            .on_press_maybe(self.on_press)
-            .style(move |_theme: &Theme, _status| widget::button::Style {
-                background: fill.map(Background::Color),
-                text_color: main,
-                border: Border::default().rounded(radius(CORNER)),
-                shadow: Shadow::default(),
-                snap: true,
-            });
-        let view = layered(pressable, CORNER, c.on_surface, enabled, None);
-        let variant = [
-            self.state.name(),
-            if self.glyph.is_some() { "icon" } else { "" },
-            if self.mark { "mark" } else { "" },
-        ];
+        let inset = if two_line {
+            Inset::xy(Space::S12, Space::S8)
+        } else {
+            Inset::x(Space::S12)
+        };
+        let padded = at_least(
+            look.scale,
+            f32::from(Size::Row.px()),
+            widget::container(held).width(Length::Fill).padding(inset.padding()),
+        );
+        let variant = self.variant(two_line);
+        let view = surface(
+            look,
+            padded,
+            corner,
+            fill,
+            main,
+            self.on_press,
+            self.focused,
+            self.key_pressed,
+            self.preview,
+        );
         probe::component("Step", variant, Fixed::NONE, view)
     }
+}
+
+/// A step's surface round `padded`: a control, lit from the keyboard, where it takes a press, or
+/// its fill alone.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "A step's surface: its parts, colours and states, each its own."
+)]
+fn surface<'a, M: Clone + 'a>(
+    look: &Look,
+    padded: Element<'a, M>,
+    corner: Corner,
+    fill: Option<Color>,
+    main: Color,
+    on_press: Option<M>,
+    focused: bool,
+    key_pressed: bool,
+    preview: Option<Preview>,
+) -> Element<'a, M> {
+    if on_press.is_none() {
+        return widget::container(padded)
+            .width(Length::Fill)
+            .style(move |_theme| container::Style {
+                background: fill.map(Background::Color),
+                border: Border::default().rounded(radius(corner)),
+                ..container::Style::default()
+            })
+            .into();
+    }
+    let mut pressable = control(look, padded, corner, Ink::steady(main))
+        .tinted()
+        .focused(focused)
+        .key_pressed(key_pressed && focused)
+        .on_press_maybe(on_press)
+        .pin(preview.map(Preview::pin));
+    if let Some(fill) = fill {
+        pressable = pressable.fill(Fill::steady(fill, fill));
+    }
+    focus_ring(look, pressable, corner, focused, Tone::Accent)
+        .hot()
+        .pressed(key_pressed && focused)
+        .into()
 }
 
 /// The state as a chip: to do plain, done tonal with a check, an action the accent with its
@@ -284,13 +444,20 @@ fn state_chip<'a, M: Clone + 'a>(
 }
 
 /// The state as a mark the size of the title's icon: a check when done, the action's symbol in
-/// the accent when waiting on one, else the room for one.
-fn mark<'a, M: 'a>(look: &Look, state: StepState, main: iced::Color) -> Element<'a, M> {
+/// the accent when waiting on one, other words' symbol muted, else the room for one.
+fn mark<'a, M: 'a>(
+    look: &Look,
+    state: StepState,
+    words: Option<(&'static str, Option<Icon>)>,
+    main: Color,
+    muted: Color,
+) -> Element<'a, M> {
     let size = Type::BodyStrong.icon();
-    match state {
-        StepState::Done => icon(look, Icon::Check, size, main),
-        StepState::Action { glyph, .. } => icon(look, glyph, size, look.colors.primary),
-        StepState::Todo | StepState::Current => widget::Space::new()
+    match (state, words) {
+        (StepState::Done, _) => icon(look, Icon::Check, size, main),
+        (StepState::Action { glyph, .. }, _) => icon(look, glyph, size, look.colors.primary),
+        (_, Some((_, Some(glyph)))) => icon(look, glyph, size, muted),
+        _ => widget::Space::new()
             .width(f32::from(size.px()))
             .height(f32::from(size.px()))
             .into(),

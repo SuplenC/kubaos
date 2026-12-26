@@ -126,3 +126,19 @@ fn steps_in_a_column_keep_their_chips_in_one_place() {
     let (git, chip) = words(steps("Fingerprints"), 180.0, "Git", "To do");
     assert!(chip.y > git.y + git.height, "the other step has not: {git:?} {chip:?}");
 }
+
+#[test]
+fn a_running_bead_hums_down_to_its_opacity_and_back() {
+    use std::time::Duration as Elapsed;
+
+    use super::bead::hummed;
+    use crate::motion::Motion;
+    use crate::tokens::Duration;
+    use crate::tokens::Opacity;
+
+    let motion = Motion::default();
+    let half = Elapsed::from_millis(u64::from(Duration::Hum.ms()));
+    assert!((hummed(motion, Elapsed::ZERO) - 1.0).abs() < 1e-6);
+    assert!((hummed(motion, half) - Opacity::Hum.value()).abs() < 1e-6);
+    assert!((hummed(motion, half * 2) - 1.0).abs() < 1e-6);
+}

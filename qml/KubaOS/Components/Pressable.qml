@@ -18,9 +18,12 @@ Item {
     // Whether a click, Enter or Space acts at once. A held control acts only once it has been held
     // long enough, and times the hold itself from `pointerDown`.
     property bool instant: true
+    // Whether it takes a press at all: a step only some of which go somewhere stays a plain row,
+    // the pointer passing over it as over the page.
+    property bool takesPress: true
 
     // The pointer itself over it, whatever the preview.
-    readonly property bool pointerOver: pointer.containsMouse
+    readonly property bool pointerOver: root.takesPress && pointer.containsMouse
     // How far down it the pointer is.
     readonly property real pointerY: pointer.mouseY
     // The pointer pressed on it, wherever it has gone since.
@@ -36,7 +39,7 @@ Item {
     }
 
     Keys.onPressed: event => {
-        if (!root.presses(event))
+        if (!root.takesPress || !root.presses(event))
             return;
         event.accepted = true;
         if (event.isAutoRepeat)
@@ -57,6 +60,7 @@ Item {
         id: pointer
 
         anchors.fill: parent
+        enabled: root.takesPress
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: {

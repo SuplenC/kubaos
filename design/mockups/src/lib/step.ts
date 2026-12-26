@@ -167,7 +167,7 @@ export function step(options: StepOptions): HTMLElement {
     pressable(element, true);
     pin(element, options.pinned);
   }
-  const named = variant(state.is, options.icon ? "icon" : "", options.mark ? "mark" : "", options.failed ? "failed" : "", options.running ? "running" : "");
+  const named = variant(state.is, options.icon ? "icon" : "", two ? "two-line" : "", options.mark ? "mark" : "", options.failed ? "failed" : "", options.running ? "running" : "");
   return probe(element, { role: "component", name: "Step", variant: named, fixed: { width: false, height: false } });
 }
 

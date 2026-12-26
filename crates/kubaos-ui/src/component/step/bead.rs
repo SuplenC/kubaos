@@ -1,0 +1,180 @@
+//! A rail step's symbol, its bead: lit and glowing once its step is reached, humming while the
+//! current step's work runs.
+//!
+//! # Owns
+//!
+//! - [`bead`].
+//!
+//! # Not here
+//!
+//! - Which symbol, in which ink: [`super`]. The glow: [`crate::focus::lit_content`].
+
+use std::time::Instant;
+
+use iced::Color;
+use iced::Element;
+use iced::Event;
+use iced::Length;
+use iced::Rectangle;
+use iced::Renderer;
+use iced::Size;
+use iced::Theme;
+use iced::advanced::Clipboard;
+use iced::advanced::Layout;
+use iced::advanced::Shell;
+use iced::advanced::Widget;
+use iced::advanced::layout;
+use iced::advanced::mouse;
+use iced::advanced::renderer;
+use iced::advanced::widget::Tree;
+use iced::advanced::widget::tree;
+use iced::window;
+
+use crate::fade;
+use crate::focus::ContentGlow;
+use crate::focus::Drawn;
+use crate::focus::Tone;
+use crate::focus::lit_content;
+use crate::icon::Icon;
+use crate::icon::icon;
+use crate::look::Look;
+use crate::motion::Motion;
+use crate::motion::ease;
+use crate::tokens::Duration;
+use crate::tokens::Easing;
+use crate::tokens::IconSize;
+use crate::tokens::Opacity;
+
+/// `glyph` at `size` in `ink`, glowing as a control does once `lit`, and humming while `humming`.
+pub(super) fn bead<'a, M: 'a>(
+    look: &Look,
+    glyph: Icon,
+    size: IconSize,
+    ink: Color,
+    lit: bool,
+    humming: bool,
+) -> Element<'a, M> {
+    let symbol = icon(look, glyph, size, ink);
+    let glowing: Element<'a, M> = lit_content(
+        look,
+        symbol,
+        Drawn::Symbol(glyph, size),
+        lit,
+        Tone::Accent,
+        ContentGlow::Control,
+    )
+    .into();
+    if !humming || look.motion.is_reduced() {
+        return glowing;
+    }
+    Element::new(Hum {
+        content: glowing,
+        motion: look.motion,
+    })
+}
+
+/// How bright a humming bead stands `passed` into its hum: from whole down to `opacity.hum` and
+/// back, over `hum` each way on `standard`.
+pub(super) fn hummed(motion: Motion, passed: std::time::Duration) -> f32 {
+    let half = motion.duration(Duration::Hum).as_secs_f64();
+    if half <= 0.0 {
+        return 1.0;
+    }
+    #[expect(clippy::cast_possible_truncation, reason = "A share of a hum, 0 to 2.")]
+    let at = ((passed.as_secs_f64() / half) % 2.0) as f32;
+    let down = ease(Easing::Standard, if at <= 1.0 { at } else { 2.0 - at });
+    1.0 - (1.0 - Opacity::Hum.value()) * down
+}
+
+/// When the hum started: from the bead's second frame, so a frame drawn alone shows it whole.
+#[derive(Debug, Clone, Copy)]
+enum Since {
+    New,
+    At(Instant),
+}
+
+struct Hum<'a, M> {
+    content: Element<'a, M>,
+    motion: Motion,
+}
+
+impl<M> Widget<M, Theme, Renderer> for Hum<'_, M> {
+    fn tag(&self) -> tree::Tag {
+        tree::Tag::of::<Since>()
+    }
+
+    fn state(&self) -> tree::State {
+        tree::State::new(Since::New)
+    }
+
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.content)]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_ref(&self.content));
+    }
+
+    fn size(&self) -> Size<Length> {
+        self.content.as_widget().size()
+    }
+
+    fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
+        self.content
+            .as_widget_mut()
+            .layout(&mut tree.children[0], renderer, limits)
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, M>,
+        viewport: &Rectangle,
+    ) {
+        if let Event::Window(window::Event::RedrawRequested(now)) = event {
+            let since = tree.state.downcast_mut::<Since>();
+            if matches!(since, Since::New) {
+                *since = Since::At(*now);
+            }
+            shell.request_redraw();
+        }
+        self.content.as_widget_mut().update(
+            &mut tree.children[0],
+            event,
+            layout,
+            cursor,
+            renderer,
+            clipboard,
+            shell,
+            viewport,
+        );
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        let opacity = match tree.state.downcast_ref::<Since>() {
+            Since::New => 1.0,
+            Since::At(at) => hummed(self.motion, Instant::now().saturating_duration_since(*at)),
+        };
+        // The glow reaches past the symbol: the group holds all of it.
+        let reach = f32::from(crate::tokens::FOCUS_FAR);
+        fade::group(renderer, layout.bounds().expand(reach), opacity, |renderer| {
+            self.content
+                .as_widget()
+                .draw(&tree.children[0], renderer, theme, style, layout, cursor, viewport);
+        });
+    }
+}

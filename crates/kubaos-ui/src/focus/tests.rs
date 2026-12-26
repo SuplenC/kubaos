@@ -174,12 +174,13 @@ fn a_key_s_press_swells_the_glow_by_its_gain() {
 #[test]
 fn lit_content_glows_as_far_as_its_reach_one_device_pixel_a_copy() {
     for scale in Scale::SUPPORTED {
-        for which in [ContentGlow::Content, ContentGlow::Label] {
+        for which in [ContentGlow::Content, ContentGlow::Label, ContentGlow::Control] {
             let copies = content_rings(scale, which);
 
             let reach = match which {
                 ContentGlow::Content => tokens::FOCUS_CONTENT_NEAR,
                 ContentGlow::Label => tokens::FOCUS_LABEL_NEAR,
+                ContentGlow::Control => tokens::FOCUS_FAR,
             };
             assert_eq!(copies.len(), (f32::from(reach) * scale.factor()).ceil() as usize);
             assert!(copies.iter().all(|&(_, opacity)| (0.0..1.0).contains(&opacity)));
