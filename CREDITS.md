@@ -420,6 +420,7 @@ The development tools KubaOS is made with.
 | hyperfine | Benchmarks commands | David Peter | Apache-2.0, MIT | [github.com/sharkdp/hyperfine](https://github.com/sharkdp/hyperfine) |
 | Info-ZIP UnZip | Unpacks the media player mockup's film (`just mockup-film`) | Info-ZIP | Info-ZIP | [infozip.sourceforge.net](https://infozip.sourceforge.net/) |
 | just | Runs the repo's recipes (`justfile`) | Casey Rodarmor | CC0-1.0 | [github.com/casey/just](https://github.com/casey/just) |
+| Lua | Runs the Hyprland config's tests (`just lua-test`) | Lua.org, PUC-Rio | MIT | [www.lua.org](https://www.lua.org) |
 | Mesa | Software rendering for the screenshot harness | The Mesa authors | MIT for the core, other licences per file | [docs.mesa3d.org/license.html](https://docs.mesa3d.org/license.html) |
 | nixfmt | Formats the `.nix` files | NixOS | MPL-2.0 | [github.com/NixOS/nixfmt](https://github.com/NixOS/nixfmt) |
 | Node.js | Runs the mockups' build and scripts | Node.js contributors | MIT | [nodejs.org](https://nodejs.org) |
