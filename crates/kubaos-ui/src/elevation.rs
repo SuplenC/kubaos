@@ -19,6 +19,8 @@
 //! # Owns
 //!
 //! - [`Step`], [`Raised`] and [`raised`]: a step's fill, its two shadows and its rim.
+//! - [`Cast`] and [`shadowed`]: the glass's, a step's or the lifted shadow alone, under a part that
+//!   brings its own fill.
 //! - [`Sunken`]: the hairline inside a sunken part's edge.
 //! - [`Glass`], [`glass`], [`Backdrop`], [`Snapshot`] and [`snapshot`]: the glass and the picture
 //!   it is seen over; [`Turning`], a control's surface turning to it as the control opens.
@@ -279,6 +281,73 @@ pub fn raised<'a, M: 'a>(
     })
 }
 
+/// The shadow a part that brings its own fill casts, with none of a recipe's fill or line: a
+/// picture, a window's still.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cast {
+    /// The glass's two layers, `shadow.glass` and `shadow.glass_contact`: a window's.
+    Glass,
+    /// A step's two layers: [`Step::shadows`].
+    Step(Step),
+    /// `shadow.lifted`, one layer straight under it: a thing lifted off what it lay on.
+    Lifted,
+}
+
+impl Cast {
+    /// Its layers in `look`'s mode; [`Cast::Lifted`]'s second casts nothing.
+    #[must_use]
+    pub fn shadows(self, look: &Look) -> [Shadow; 2] {
+        match self {
+            Cast::Glass => [ShadowToken::Glass, ShadowToken::GlassContact].map(|token| layer(look, token)),
+            Cast::Step(step) => step.shadows(look),
+            Cast::Lifted => [
+                layer(look, ShadowToken::Lifted),
+                Shadow {
+                    color: Color::TRANSPARENT,
+                    ..Shadow::default()
+                },
+            ],
+        }
+    }
+}
+
+/// One layer of shadow by its token, at its opacity in `look`'s mode.
+fn layer(look: &Look, token: ShadowToken) -> Shadow {
+    let opacity = match look.mode {
+        Mode::Dark => token.opacity(),
+        Mode::Light => token.light_opacity(),
+    };
+    Shadow {
+        color: color::alpha(look.colors.shadow, opacity),
+        offset: Vector::new(0.0, f32::from(token.y())),
+        blur_radius: f32::from(token.blur()),
+    }
+}
+
+/// `content`, which brings its own fill, over the shadow `cast` lays under its box, its corners
+/// `corner`; none of the shadow lies under the box itself.
+pub fn shadowed<'a, M: 'a>(
+    look: &Look,
+    cast: Cast,
+    corner: impl Into<Corner>,
+    content: impl Into<Element<'a, M>>,
+) -> Element<'a, M> {
+    Element::new(Surface {
+        content: content.into(),
+        paint: Paint {
+            corner: radius(corner),
+            fill: Color::TRANSPARENT,
+            edge: None,
+            highlight: None,
+            shadows: cast.shadows(look),
+            scale: look.scale.factor(),
+            behind: Behind::Compositor,
+            shown: 1.0,
+            rise: 0.0,
+        },
+    })
+}
+
 /// The one hairline inside a sunken part's edge: a part set into its surface or lying flat on it,
 /// a tone at a strength.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -495,17 +564,7 @@ impl<M> Glass<'_, M> {
             width: look.hairline(),
         });
         let highlight = (night && !self.flush).then(|| color::alpha(c.on_surface, Opacity::GlassHighlight.value()));
-        let shadows = [ShadowToken::Glass, ShadowToken::GlassContact].map(|token| {
-            let opacity = match look.mode {
-                Mode::Dark => token.opacity(),
-                Mode::Light => token.light_opacity(),
-            };
-            Shadow {
-                color: color::alpha(c.shadow, opacity),
-                offset: Vector::new(0.0, f32::from(token.y())),
-                blur_radius: f32::from(token.blur()),
-            }
-        });
+        let shadows = Cast::Glass.shadows(look);
         Paint {
             corner: if self.flush { 0.0 } else { self.corner },
             fill: color::alpha(c.surface, alpha),

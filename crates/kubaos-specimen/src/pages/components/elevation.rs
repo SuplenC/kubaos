@@ -4,7 +4,8 @@
 //! # Owns
 //!
 //! - Its samples, which `qml/specimen/sections/Elevation.qml` draws with `KubaOS.Components`: the
-//!   ladder's steps, a field's sunken edge, and a shell card on the glass.
+//!   ladder's steps, a part with its own fill casting each shadow alone, a field's sunken edge, and
+//!   a shell card on the glass.
 //!
 //! # Not here
 //!
@@ -17,11 +18,13 @@ use iced::widget;
 use iced::widget::container;
 use kubaos_ui::Look;
 use kubaos_ui::component::card::card;
+use kubaos_ui::elevation::Cast;
 use kubaos_ui::elevation::Raised;
 use kubaos_ui::elevation::Step;
 use kubaos_ui::elevation::Sunken;
 use kubaos_ui::elevation::glass;
 use kubaos_ui::elevation::raised;
+use kubaos_ui::elevation::shadowed;
 use kubaos_ui::layout::Extent;
 use kubaos_ui::layout::Inset;
 use kubaos_ui::layout::row;
@@ -45,7 +48,7 @@ use crate::specimen::Message;
 pub const SECTION: Section = Section {
     title: "Elevation",
     lede: Some(
-        "Each step of the ladder on its day fill, a role lighter at night, with its two shadows and its rim; a field's sunken edge; a shell card on the glass.",
+        "Each step of the ladder on its day fill, a role lighter at night, with its two shadows and its rim; a part with its own fill casting the glass's, a step's and the lifted shadow alone; a field's sunken edge; a shell card on the glass.",
     ),
     view,
 };
@@ -84,6 +87,27 @@ fn step_sample<'a>(look: &Look, step: Option<Step>) -> Element<'a, Message> {
             .into()
     };
     probe::component("Raised", ["Step", number, ""], Fixed::BOTH, sample)
+}
+
+/// A part with its own fill casting `cast` alone, its variant `variant`: a large control square at
+/// the control radius, filled `surface_container_high`.
+fn shadowed_sample<'a>(look: &Look, cast: Cast, variant: [&'static str; 3]) -> Element<'a, Message> {
+    let side = Extent::Fixed(Size::ControlLg).length();
+    let fill = look.colors.surface_container_high;
+    let part = widget::container(widget::Space::new())
+        .width(side)
+        .height(side)
+        .style(move |_theme| container::Style {
+            background: Some(Background::Color(fill)),
+            border: Border::default().rounded(radius(Radius::Control)),
+            ..container::Style::default()
+        });
+    probe::component(
+        "Shadowed",
+        variant,
+        Fixed::BOTH,
+        shadowed(look, cast, Radius::Control, part),
+    )
 }
 
 /// A field's edge, the input recipe: words in its room, a rail wide and a regular control tall.
@@ -137,6 +161,11 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
     let steps = std::iter::once(None).chain(Step::ALL.map(Some));
     stack(look, Space::S32)
         .push(row(look, Space::S24).extend(steps.map(|step| step_sample(look, step))))
+        .push(row(look, Space::S24).extend([
+            shadowed_sample(look, Cast::Glass, ["Glass", "", ""]),
+            shadowed_sample(look, Cast::Step(Step::Two), ["Step", "2", ""]),
+            shadowed_sample(look, Cast::Lifted, ["Lifted", "", ""]),
+        ]))
         .push(sunken_sample(look))
         .push(glass_sample(look))
         .into()

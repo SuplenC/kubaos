@@ -1,8 +1,8 @@
-# Raised, Sunken and Glass
+# Raised, Sunken, Glass and Shadowed
 
 Part of the closed set of components: [DESIGN.md, "Components"](../../DESIGN.md#components) has the rules every component keeps, its variant words and the fixed measures the geometry check holds it to.
 
-The three edges a part is drawn with, one recipe each in both libraries, so every raised, set-in or glass part draws its edge, its fill and its shadow alike ([DESIGN.md, "Space and shape"](../../DESIGN.md#space-and-shape): "An edge is one of two recipes" and "Elevation is two planes and a ladder"). Their mockup page is the source of truth: Foundations, Elevation, in `design/mockups/`. The specimen's Elevation section draws its samples: each step of the ladder, a field's sunken edge and a shell card on the glass.
+The three edges a part is drawn with, and the shadow alone for a part that brings its own fill, one recipe each in both libraries, so every raised, set-in or glass part draws its edge, its fill and its shadow alike ([DESIGN.md, "Space and shape"](../../DESIGN.md#space-and-shape): "An edge is one of two recipes" and "Elevation is two planes and a ladder"). Their mockup page is the source of truth: Foundations, Elevation, in `design/mockups/`. The specimen's Elevation section draws its samples: each step of the ladder, a part with its own fill casting each shadow alone, a field's sunken edge and a shell card on the glass.
 
 ## `Raised`
 
@@ -23,6 +23,12 @@ Rust `elevation::glass`, a builder round the part's content; QML `Glass`, laid u
 The shell's material: `surface` at the glass setting (`opacity.glass` at night, `glass_day` by day, never under `glass_floor` / `glass_floor_day`), a highlight inside its top edge at night (`on_surface` at `opacity.glass_highlight`, one device pixel), a ring inside its edge (`on_surface` at `opacity.glass_ring` at night, the soft hairline by day) and two shadows, `shadow.glass` and `shadow.glass_contact`, which the fill doesn't hide. A flush glass (`flush`), the bar's band, has square corners and keeps its shadows alone. The setting is the user's (`setting`, kept between the floor and full).
 
 Behind it is what the toolkit can see blurred by `size.glass_blur` and saturated by `scale.glass_saturate`. QML blurs the item it is given as `behind`, inside its own window, laid over what that item lies on (`under`, the `surface` of the glass under it, taken whole), so where the item draws nothing the glass still hides what is under it. In the mockups a backdrop filter sees only what is drawn inside its backdrop root (the nearest box with a clip path, a mask, a filter or an opacity: a card's content box clips, and the card's glass lies in a layer of its own), so a floating tooltip lays the same `surface` under its control's box while it shows (`k-tip-under`, `lib/tooltip.ts`). iced blurs a picture it is given, `Backdrop::cover`, once, when it is set: the wallpaper under Kōbō's panel, or what a dialog's dim lies over, seen through the dim. A glass over its own window's parts (a menu, a popover, a dialog) is `over_window`, given a `Snapshot` of the window: the app asks for one with `elevation::snapshot()` as the part opens, and the glass blurs the stretch under it once, when it is first drawn. Until the snapshot comes the part isn't drawn, so it never shows unblurred; a glass in a scroll is given the scroll's offset with `Snapshot::scrolled`. What the window draws under it afterwards isn't seen until a new snapshot is taken, and where the snapshot doesn't hold the stretch under it (the window was resized since, or the part reaches past what it showed) the glass is opaque, `surface` at full. Over anything else, a window or a layer of the shell, the backdrop is the compositor's blur.
+
+## `Shadowed`
+
+Rust `elevation::shadowed` with `elevation::Cast`; QML `Shadowed`, laid under its part.
+
+The shadow alone, with none of a recipe's fill, rim or ring, under a part that brings its own fill: a picture, a window's still in the Overview's miniatures. It casts one of three: the glass's two layers, `shadow.glass` and `shadow.glass_contact` (`Cast::Glass`, QML `"glass"`), as a window casts on the desktop; a step's two, as `Raised` casts them (`Cast::Step`, QML `"step"` at `step`); or `shadow.lifted`, one layer straight under it (`Cast::Lifted`, QML `"lifted"`), a thing lifted off what it lay on. The part's corner is the caller's. As every shadow here, none of it lies under the part's own box; a QML part whose fill is opaque says so (`opaque`), so the shadow runs on under its antialiased edge.
 
 ## Shadows
 

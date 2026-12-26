@@ -5,7 +5,7 @@ import KubaOS.Components as K
 // `crates/kubaos-specimen/src/pages/components/elevation.rs` draws with `kubaos-ui`, box for box.
 K.Section {
     title: "Elevation"
-    description: "Each step of the ladder on its day fill, a role lighter at night, with its two shadows and its rim; a field's sunken edge; a shell card on the glass."
+    description: "Each step of the ladder on its day fill, a role lighter at night, with its two shadows and its rim; a part with its own fill casting the glass's, a step's and the lifted shadow alone; a field's sunken edge; a shell card on the glass."
 
     K.Stack {
         gap: K.Tokens.space.s32
@@ -21,6 +21,22 @@ K.Section {
 
                     step: index
                 }
+            }
+        }
+
+        K.Row {
+            gap: K.Tokens.space.s24
+
+            ShadowedSample {
+                cast: "glass"
+            }
+
+            ShadowedSample {
+                cast: "step"
+            }
+
+            ShadowedSample {
+                cast: "lifted"
             }
         }
 
@@ -168,6 +184,40 @@ K.Section {
             y: K.Look.centre(sample.height - height, sample.dpr)
             text: String(sample.step)
             style: K.Tokens.type.label
+        }
+    }
+
+    // A part with its own fill casting `cast` alone, at step 2 for a step's: a large control square
+    // at the control radius, filled `surface_container_high`.
+    component ShadowedSample: Item {
+        id: part
+
+        property string cast
+        readonly property var probe: ({
+                role: "component",
+                name: "Shadowed",
+                variant: part.cast === "glass" ? "Glass" : part.cast === "step" ? "Step 2" : "Lifted",
+                fixed: {
+                    width: true,
+                    height: true
+                }
+            })
+
+        implicitWidth: K.Tokens.size.control_lg
+        implicitHeight: K.Tokens.size.control_lg
+
+        K.Shadowed {
+            anchors.fill: parent
+            cast: part.cast
+            step: 2
+            corner: K.Tokens.radius.control
+            opaque: true
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: K.Tokens.radius.control
+            color: K.Tokens.color.surface_container_high
         }
     }
 }

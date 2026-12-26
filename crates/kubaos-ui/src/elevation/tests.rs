@@ -5,6 +5,7 @@ use iced::advanced::image;
 use iced::window;
 
 use super::Backdrop;
+use super::Cast;
 use super::Pixels;
 use super::Raised;
 use super::Snapshot;
@@ -235,6 +236,19 @@ fn a_snapshot_holds_only_what_the_window_showed() {
     assert!(halves().holds(inside));
     assert!(!halves().holds(below));
     assert!(halves().scrolled(Vector::new(0.0, 60.0)).holds(below));
+}
+
+#[test]
+fn a_part_with_its_own_fill_casts_the_glass_s_a_step_s_or_the_lifted_shadow() {
+    let night = look(Mode::Dark);
+    let pane = glass::<()>(&night, Radius::Content, iced::widget::Space::new());
+
+    assert_eq!(Cast::Glass.shadows(&night), pane.paint().shadows);
+    assert_eq!(Cast::Step(Step::Three).shadows(&night), Step::Three.shadows(&night));
+    let [lifted, none] = Cast::Lifted.shadows(&night);
+    assert_eq!((lifted.offset.y, lifted.blur_radius), (8.0, 24.0));
+    assert!((lifted.color.a - 0.55).abs() < 1e-6);
+    assert!(none.color.a.abs() < f32::EPSILON);
 }
 
 #[test]
