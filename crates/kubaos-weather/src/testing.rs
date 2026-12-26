@@ -2,6 +2,7 @@
 //! and a week the fixtures don't cover, and a fake [`Fetch`] that answers each service from them.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::sync::Mutex;
 
 use jiff::Timestamp;
@@ -149,7 +150,28 @@ pub fn week(zone: &str, first: &str, now: i64) -> Value {
 #[derive(Debug, Default)]
 pub struct FakeFetch {
     answers: Mutex<BTreeMap<&'static str, Result<Vec<u8>, ()>>>,
+    hooks: Mutex<BTreeMap<&'static str, Hook>>,
     pub asked: Mutex<Vec<String>>,
+}
+
+/// What runs when a service is asked, before it answers.
+#[derive(Clone)]
+struct Hook(Arc<dyn Fn() + Send + Sync>);
+
+impl std::fmt::Debug for Hook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Hook")
+    }
+}
+
+/// What `table` holds for the longest start `url` has, so one document can answer apart from its
+/// feed's others.
+fn longest<T: Clone>(table: &BTreeMap<&'static str, T>, url: &str) -> Option<T> {
+    table
+        .iter()
+        .filter(|(start, _)| url.starts_with(**start))
+        .max_by_key(|(start, _)| start.len())
+        .map(|(_, found)| found.clone())
 }
 
 impl FakeFetch {
@@ -165,6 +187,13 @@ impl FakeFetch {
         self
     }
 
+    /// Runs `hook` each time the service at `url` is asked, before it answers: to pass time or to
+    /// hold the answer back.
+    pub fn on_ask(&self, url: &'static str, hook: impl Fn() + Send + Sync + 'static) -> &Self {
+        self.hooks.lock().expect("hooks").insert(url, Hook(Arc::new(hook)));
+        self
+    }
+
     pub fn asked(&self) -> Vec<String> {
         self.asked.lock().expect("asked").clone()
     }
@@ -173,13 +202,11 @@ impl FakeFetch {
 impl Fetch for FakeFetch {
     fn get_within(&self, url: &str, _limits: Limits) -> Result<Vec<u8>, FetchError> {
         self.asked.lock().expect("asked").push(url.to_owned());
-        let answers = self.answers.lock().expect("answers");
-        // The longest start the URL has, so one document can answer apart from its feed's others.
-        let answer = answers
-            .iter()
-            .filter(|(start, _)| url.starts_with(**start))
-            .max_by_key(|(start, _)| start.len())
-            .map(|(_, answer)| answer.clone());
+        let hook = longest(&self.hooks.lock().expect("hooks"), url);
+        if let Some(Hook(hook)) = hook {
+            hook();
+        }
+        let answer = longest(&self.answers.lock().expect("answers"), url);
         match answer {
             Some(Ok(body)) => Ok(body),
             Some(Err(())) | None => Err(FetchError::Curl {

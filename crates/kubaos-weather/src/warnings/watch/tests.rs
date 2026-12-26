@@ -1,6 +1,11 @@
 use std::fs;
 use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::atomic::AtomicI64;
+use std::sync::atomic::Ordering;
+use std::sync::mpsc;
 use std::thread;
+use std::time::Duration;
 
 use super::*;
 use crate::places::Role;
@@ -53,9 +58,11 @@ fn lasting() -> FakeFetch {
     fetch
 }
 
+/// Watches `place`, with no time passing while a read runs.
 fn watching(place: &Place) -> Watcher {
     let mut watcher = Watcher::default();
     watcher.set_on(true);
+    watcher.set_ticks(Ticks::new(|| 0));
     watcher.watch(Target::of(place));
     watcher
 }
@@ -630,8 +637,136 @@ fn two_reads_at_once_never_fetch_the_areas_twice() {
     );
 }
 
+/// Steps the time `watcher`'s reads count as they run: [`Ticks`] reading what is stored in the
+/// counter returned.
+fn stepped(watcher: &mut Watcher) -> Arc<AtomicI64> {
+    let ticks = Arc::new(AtomicI64::new(0));
+    let read = Arc::clone(&ticks);
+    watcher.set_ticks(Ticks::new(move || read.load(Ordering::SeqCst)));
+    ticks
+}
+
 fn downloads(fetch: &FakeFetch) -> usize {
     fetch.asked().iter().filter(|url| url.starts_with(FILE)).count()
+}
+
+/// Holds the answer of a service back: the hook to give it, the sign it was asked, and the
+/// release, which lets every ask after it through too once dropped.
+fn held_back() -> (impl Fn() + Send + Sync + 'static, mpsc::Receiver<()>, mpsc::Sender<()>) {
+    let (asked, was_asked) = mpsc::channel();
+    let (release, released) = mpsc::channel::<()>();
+    let asked = Mutex::new(asked);
+    let released = Mutex::new(released);
+    let hook = move || {
+        let _ = asked.lock().expect("asked").send(());
+        let _ = released.lock().expect("released").recv_timeout(Duration::from_secs(10));
+    };
+    (hook, was_asked, release)
+}
+
+#[test]
+fn a_slow_failed_fetch_of_the_areas_waits_from_when_it_failed() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = meteoalarm();
+    fetch.offline(FILE);
+    let mut watcher = watching(&koszalin());
+    let ticks = stepped(&mut watcher);
+    let passing = Arc::clone(&ticks);
+    fetch.on_ask(FILE, move || {
+        passing.fetch_add(5 * MINUTE, Ordering::SeqCst);
+    });
+
+    let mut counted = Vec::new();
+    let half = MINUTE / 2;
+    for after in [0, 5 * MINUTE + half, 6 * MINUTE + half, 12 * MINUTE + half, 13 * MINUTE + half] {
+        ticks.store(after, Ordering::SeqCst);
+        read(&mut watcher, &fetch, dir.path(), night() + after);
+        counted.push(downloads(&fetch));
+    }
+
+    assert_eq!(
+        counted,
+        [1, 1, 2, 2, 3],
+        "a minute from the failure five minutes in, then two from the next, eleven and a half in"
+    );
+}
+
+#[test]
+fn a_read_waiting_behind_a_failed_fetch_of_the_areas_does_not_fetch_them_again() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = Arc::new(meteoalarm());
+    fetch.offline(FILE);
+    let mut watcher = watching(&koszalin());
+    let ticks = stepped(&mut watcher);
+    let (hold, was_asked, release) = held_back();
+    let passing = Arc::clone(&ticks);
+    fetch.on_ask(FILE, move || {
+        hold();
+        passing.store(5 * MINUTE, Ordering::SeqCst);
+    });
+    let koszalins = watcher.job(night(), Some(dir.path().to_owned()), "en").expect("due");
+    ticks.store(2 * MINUTE, Ordering::SeqCst);
+    watcher.watch(Target::of(&gdansk()));
+    let gdansks = watcher
+        .job(night() + 2 * MINUTE, Some(dir.path().to_owned()), "en")
+        .expect("due");
+
+    let runs: Vec<_> = [koszalins, gdansks]
+        .into_iter()
+        .map(|job| {
+            let running = Arc::clone(&fetch);
+            let run = thread::spawn(move || job.run(running.as_ref()));
+            if downloads(&fetch) == 0 {
+                was_asked.recv_timeout(Duration::from_secs(10)).expect("the first fetches the file");
+            }
+            run
+        })
+        .collect();
+    // Time for the second to come to the fetch and wait for it; reaching it later, it finds the
+    // failure all the same.
+    thread::sleep(Duration::from_millis(200));
+    release.send(()).expect("released");
+    drop(release);
+    for run in runs {
+        run.join().expect("a read");
+    }
+
+    assert_eq!(downloads(&fetch), 1);
+}
+
+#[test]
+fn a_city_with_areas_kept_is_placed_at_once_while_another_read_refreshes_them() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = Arc::new(lasting());
+    let mut watcher = watching(&koszalin());
+    read(&mut watcher, &fetch, dir.path(), night());
+    let (hold, was_asked, release) = held_back();
+    fetch.on_ask(sources::HUB, hold);
+    let later = night() + HUB_EVERY;
+    let refresh = watcher.job(later, Some(dir.path().to_owned()), "en").expect("due");
+    watcher.watch(Target::of(&gdansk()));
+    let gdansks = watcher.job(later, Some(dir.path().to_owned()), "en").expect("due");
+
+    let refreshing = {
+        let fetch = Arc::clone(&fetch);
+        thread::spawn(move || refresh.run(fetch.as_ref()))
+    };
+    was_asked.recv_timeout(Duration::from_secs(10)).expect("the refresh asks the hub");
+    let (done, placed) = mpsc::channel();
+    {
+        let fetch = Arc::clone(&fetch);
+        thread::spawn(move || {
+            let _ = done.send(gdansks.run(fetch.as_ref()));
+        });
+    }
+    let outcome = placed.recv_timeout(Duration::from_secs(5));
+    release.send(()).expect("released");
+    drop(release);
+    let refreshed = refreshing.join().expect("a read");
+
+    watcher.finished(outcome.expect("placed while the refresh runs"), later);
+    watcher.finished(refreshed, later);
+    assert_eq!(watcher.told(&gdansk(), later), Told::Read(None));
 }
 
 #[test]

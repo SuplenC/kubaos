@@ -8,12 +8,14 @@
 //! older than [`STALE`], or one stamped later than now (the clock stepped back), isn't told, and a
 //! warning past its end leaves the card then, with a read due at once.
 //!
-//! MeteoAlarm's areas ([`Areas`]) are shared by the reads: one at a time looks them up or fetches
-//! them, so the file is never fetched twice at once; they are held in memory only when the cache
-//! can't keep them, and a fetch that failed with none kept is tried again after a minute, then
-//! longer, up to an hour.
+//! MeteoAlarm's areas ([`Areas`]) are shared by the reads: one at a time fetches them, so the file
+//! is never fetched twice at once. While areas are kept, the other reads are placed with them at
+//! once, and only a read with none kept waits for the fetch. They are held in memory only when the
+//! cache can't keep them, and a fetch that failed with none kept is tried again a minute after it
+//! failed, then longer, up to an hour.
 //!
-//! Every time is ms since the epoch, handed in, so the tests drive it with a clock of their own.
+//! Every time is ms since the epoch, handed in, so the tests drive it with a clock of their own; a
+//! read counts the time that passes while it runs with [`Ticks`].
 //!
 //! # Owns
 //!
@@ -30,7 +32,11 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::Mutex;
+use std::sync::MutexGuard;
+use std::sync::OnceLock;
 use std::sync::PoisonError;
+use std::sync::TryLockError;
+use std::time::Instant;
 
 use super::Told;
 use super::Warning;
@@ -129,11 +135,58 @@ impl Kept {
 /// MeteoAlarm's areas between reads, shared by the reads that run.
 #[derive(Debug, Default)]
 pub struct Areas {
+    state: Mutex<AreasState>,
+    /// Held by the read that fetches the areas, so the file is never fetched twice at once.
+    fetching: Mutex<()>,
+}
+
+#[derive(Debug, Default)]
+struct AreasState {
     /// The areas and what they were made from, held only when the cache couldn't keep them, so the
     /// file isn't fetched again at every read.
     held: Option<(Arc<Vec<u8>>, AreasKept)>,
     /// When a fetch with no areas kept last failed, and the wait from then before the next.
     failed: Option<(i64, i64)>,
+}
+
+/// Areas that read: their small form, what they were made from, and the codes they hold.
+type KeptAreas = (Arc<Vec<u8>>, AreasKept, BTreeSet<String>);
+
+/// What a look at the areas found.
+enum Looked {
+    /// Areas to place the city with, none due to be fetched.
+    Ready(Arc<Vec<u8>>, BTreeSet<String>),
+    /// The hub is due to be asked, with the areas kept, if any.
+    Due(Option<KeptAreas>),
+}
+
+/// How long the service has run, in ms, which a read counts the time that passes while it runs
+/// with: [`Instant`]'s, so a step of the wall clock doesn't count. The tests step one of their own.
+#[derive(Clone)]
+pub struct Ticks(Arc<dyn Fn() -> i64 + Send + Sync>);
+
+impl Ticks {
+    pub fn new(read: impl Fn() -> i64 + Send + Sync + 'static) -> Ticks {
+        Ticks(Arc::new(read))
+    }
+
+    fn now(&self) -> i64 {
+        (self.0)()
+    }
+}
+
+impl Default for Ticks {
+    fn default() -> Ticks {
+        static START: OnceLock<Instant> = OnceLock::new();
+        let start = *START.get_or_init(Instant::now);
+        Ticks::new(move || i64::try_from(start.elapsed().as_millis()).unwrap_or(i64::MAX))
+    }
+}
+
+impl std::fmt::Debug for Ticks {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Ticks")
+    }
 }
 
 /// The warnings' state between the shell's lines.
@@ -151,12 +204,18 @@ pub struct Watcher {
     /// The CAP documents of the warnings last found for each city, by URL: a document never
     /// changes, so each is read once.
     documents: BTreeMap<String, BTreeMap<String, Alert>>,
-    areas: Arc<Mutex<Areas>>,
+    areas: Arc<Areas>,
+    ticks: Ticks,
 }
 
 impl Watcher {
     pub fn set_on(&mut self, on: bool) {
         self.on = on;
+    }
+
+    /// Counts the time that passes while a read runs with `ticks`.
+    pub fn set_ticks(&mut self, ticks: Ticks) {
+        self.ticks = ticks;
     }
 
     /// Watches `target`, none to watch nothing. A city watched anew forgets its failed read, so
@@ -247,6 +306,8 @@ impl Watcher {
             now,
             language: language.to_owned(),
             areas: Arc::clone(&self.areas),
+            started: self.ticks.now(),
+            ticks: self.ticks.clone(),
         })
     }
 
@@ -282,7 +343,10 @@ pub struct Job {
     /// The person's language, which a warning's words are picked in.
     language: String,
     documents: BTreeMap<String, Alert>,
-    areas: Arc<Mutex<Areas>>,
+    areas: Arc<Areas>,
+    /// [`Ticks`] when it started, so it knows the time as it runs.
+    started: i64,
+    ticks: Ticks,
 }
 
 /// What a read came back with.
@@ -405,16 +469,78 @@ impl Job {
         }
     }
 
-    fn lock_areas(&self) -> std::sync::MutexGuard<'_, Areas> {
-        self.areas.lock().unwrap_or_else(PoisonError::into_inner)
+    fn lock_areas(&self) -> MutexGuard<'_, AreasState> {
+        self.areas.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The time now, as of when the read started and the time it has run since.
+    fn clock(&self) -> i64 {
+        self.now + (self.ticks.now() - self.started)
     }
 
     /// MeteoAlarm's areas in their small form, and the codes they hold: those held in memory, else
     /// the cache's if they read, unless the hub is due to be asked and names a newer file, which
-    /// is fetched and kept in their place. Only one read at a time is in here.
+    /// is fetched and kept in their place. One read at a time fetches; while it does, a read with
+    /// areas kept is placed with them, and one with none waits for its fetch.
     fn areas(&self, fetch: &dyn Fetch) -> Result<(Arc<Vec<u8>>, BTreeSet<String>), String> {
+        let kept = match self.look()? {
+            Looked::Ready(bytes, held) => return Ok((bytes, held)),
+            Looked::Due(kept) => kept,
+        };
+        let _fetching = match &kept {
+            Some((bytes, _, held)) => match self.areas.fetching.try_lock() {
+                Ok(fetching) => fetching,
+                Err(TryLockError::WouldBlock) => return Ok((Arc::clone(bytes), held.clone())),
+                Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+            },
+            None => self.areas.fetching.lock().unwrap_or_else(PoisonError::into_inner),
+        };
+        // Another read may have fetched them, or failed to, while this one waited.
+        let kept = match self.look()? {
+            Looked::Ready(bytes, held) => return Ok((bytes, held)),
+            Looked::Due(kept) => kept,
+        };
+        let newest = self.newest_areas(fetch, kept.as_ref().map(|(bytes, kept, _)| (bytes.as_slice(), kept)));
         let mut shared = self.lock_areas();
         let dir = self.cache.as_deref();
+        let now = self.clock();
+        match (newest, kept) {
+            (Ok((bytes, checked)), _) => {
+                shared.failed = None;
+                let held = areas::codes(&bytes).map_err(|err| chain(&err))?;
+                let bytes = Arc::new(bytes);
+                let saved = dir.is_some_and(|dir| cache::save_areas(dir, &bytes, &checked).is_ok());
+                shared.held = (!saved).then(|| (Arc::clone(&bytes), checked));
+                Ok((bytes, held))
+            }
+            // The hub or its file couldn't be read: the areas kept stand, and the hub is asked
+            // again in an hour.
+            (Err(_), Some((bytes, kept, held))) => {
+                let retry = AreasKept {
+                    checked_at: now - HUB_EVERY + HUB_RETRY,
+                    ..kept
+                };
+                let saved = shared.held.is_none() && dir.is_some_and(|dir| cache::save_areas_kept(dir, &retry).is_ok());
+                if !saved {
+                    shared.held = Some((Arc::clone(&bytes), retry));
+                }
+                Ok((bytes, held))
+            }
+            (Err(why), None) => {
+                let wait = shared.failed.map_or(RETRY, |(_, wait)| (wait * 2).min(HUB_RETRY));
+                shared.failed = Some((now, wait));
+                Err(why)
+            }
+        }
+    }
+
+    /// The areas as they stand now: kept ones that read, dropping any that don't; ready when the
+    /// hub was asked within [`HUB_EVERY`], else due to be asked, unless none are kept and the last
+    /// fetch failed less than its wait ago.
+    fn look(&self) -> Result<Looked, String> {
+        let mut shared = self.lock_areas();
+        let dir = self.cache.as_deref();
+        let now = self.clock();
         let kept = shared.held.clone().or_else(|| {
             let (bytes, kept) = dir.and_then(cache::areas)?;
             Some((Arc::new(bytes), kept))
@@ -430,47 +556,19 @@ impl Job {
             None
         });
         if let Some((bytes, kept, held)) = &kept
-            && kept.checked_at <= self.now
-            && self.now - kept.checked_at < HUB_EVERY
+            && kept.checked_at <= now
+            && now - kept.checked_at < HUB_EVERY
         {
-            return Ok((Arc::clone(bytes), held.clone()));
+            return Ok(Looked::Ready(Arc::clone(bytes), held.clone()));
         }
         if kept.is_none()
             && let Some((failed, wait)) = shared.failed
-            && failed <= self.now
-            && self.now < failed + wait
+            && failed <= now
+            && now < failed + wait
         {
             return Err("MeteoAlarm's areas couldn't be fetched; they are asked for again later".to_owned());
         }
-        let newest = self.newest_areas(fetch, kept.as_ref().map(|(bytes, kept, _)| (bytes.as_slice(), kept)));
-        match (newest, kept) {
-            (Ok((bytes, checked)), _) => {
-                shared.failed = None;
-                let held = areas::codes(&bytes).map_err(|err| chain(&err))?;
-                let bytes = Arc::new(bytes);
-                let saved = dir.is_some_and(|dir| cache::save_areas(dir, &bytes, &checked).is_ok());
-                shared.held = (!saved).then(|| (Arc::clone(&bytes), checked));
-                Ok((bytes, held))
-            }
-            // The hub or its file couldn't be read: the areas kept stand, and the hub is asked
-            // again in an hour.
-            (Err(_), Some((bytes, kept, held))) => {
-                let retry = AreasKept {
-                    checked_at: self.now - HUB_EVERY + HUB_RETRY,
-                    ..kept
-                };
-                let saved = shared.held.is_none() && dir.is_some_and(|dir| cache::save_areas_kept(dir, &retry).is_ok());
-                if !saved {
-                    shared.held = Some((Arc::clone(&bytes), retry));
-                }
-                Ok((bytes, held))
-            }
-            (Err(why), None) => {
-                let wait = shared.failed.map_or(RETRY, |(_, wait)| (wait * 2).min(HUB_RETRY));
-                shared.failed = Some((self.now, wait));
-                Err(why)
-            }
-        }
+        Ok(Looked::Due(kept))
     }
 
     /// The newest areas the hub names, and what they were made from: the `kept` ones when the hub
@@ -485,7 +583,7 @@ impl Job {
             areas::newest(&hub).ok_or_else(|| "MeteoAlarm's hub names no file of its areas".to_owned())?;
         let checked = AreasKept {
             name,
-            checked_at: self.now,
+            checked_at: self.clock(),
         };
         if let Some((bytes, kept)) = kept
             && kept.name == checked.name
