@@ -77,16 +77,18 @@ PlayingView {
         K.Menu {
             id: menu
 
+            // An icon the theme has no picture for takes the initial, as one with no icon does.
             entries: [...root.players.map(player => {
                     const icon = Players.icon(player);
-                    return icon === "" ? {
+                    const picture = icon === "" ? "" : Quickshell.iconPath(icon, true);
+                    return picture === "" ? {
                         text: Players.name(player),
                         initial: true,
                         checkable: true,
                         checked: player === root.player
                     } : {
                         text: Players.name(player),
-                        picture: Quickshell.iconPath(icon, true),
+                        picture: picture,
                         checkable: true,
                         checked: player === root.player
                     };
