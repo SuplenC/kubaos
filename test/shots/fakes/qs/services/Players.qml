@@ -1,13 +1,18 @@
 pragma Singleton
 import QtQuick
 
-// Stand-in for Players: Spotify playing the mockups' song, the active one, and Firefox paused.
+// Stand-in for Players: Spotify playing the mockups' song, the active one, and Firefox paused, each
+// named as its desktop entry names it, with the mockups' icon (`@ICONS@` filled in as a tree is
+// staged).
 QtObject {
     id: root
 
     component Player: QtObject {
         property string identity
         property string desktopEntry
+        // Its desktop entry's name and icon.
+        property string entryName
+        property string icon: `@ICONS@/${desktopEntry}.svg`
         property string dbusName
         property bool isPlaying
         property string trackTitle
@@ -21,6 +26,7 @@ QtObject {
     readonly property Player spotify: Player {
         identity: "Spotify"
         desktopEntry: "spotify"
+        entryName: "Spotify"
         dbusName: "org.mpris.MediaPlayer2.spotify"
         isPlaying: true
         trackTitle: "Into the Light"
@@ -29,6 +35,7 @@ QtObject {
     readonly property Player firefox: Player {
         identity: "Mozilla Firefox"
         desktopEntry: "firefox"
+        entryName: "Firefox"
         dbusName: "org.mpris.MediaPlayer2.firefox.instance_1_42"
         isPlaying: false
         trackTitle: "Lo-fi beats to relax to"
@@ -55,12 +62,11 @@ QtObject {
     }
 
     function name(player: var): string {
-        return player.identity;
+        return player.entryName || player.identity;
     }
 
-    // The mockups' icons, `@ICONS@` filled in as a tree is staged.
     function icon(player: var): string {
-        return `@ICONS@/${player.desktopEntry}.svg`;
+        return player.icon;
     }
 
     function show(player: var): void {

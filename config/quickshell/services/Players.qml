@@ -36,8 +36,10 @@ Singleton {
             player.previous();
     }
 
+    // The player's app as the desktop names it ("Firefox"), else as it names itself over MPRIS
+    // ("Mozilla Firefox").
     function name(player: MprisPlayer): string {
-        return player?.identity || root.entryOf(player)?.name || player?.desktopEntry || qsTr("Unknown player");
+        return root.entryOf(player)?.name || player?.identity || player?.desktopEntry || qsTr("Unknown player");
     }
 
     // An icon name for the theme, from the player's desktop entry; empty without one.
