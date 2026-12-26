@@ -202,8 +202,8 @@ export interface FloatOptions {
  * (or its end, for a control at a panel's end, so the card stays on the panel), taking no room in the
  * layout: the toolbar or header around the control never moves. It shows while the control is
  * hovered, focused from the keyboard or pinned lit, and fades over `short`. Returns the anchor that
- * holds both, which goes where the control would. Over a glass the card is lifted out of it
- * (`liftOutOfGlass`), so its own glass blurs all that is behind it.
+ * holds both, which goes where the control would. Under the card, while it shows, lies the surface
+ * of the glass its control is on (`k-tip-under`), so its own glass blurs that too.
  */
 export function floatingTooltip(control: HTMLElement, tip: HTMLElement, options: FloatOptions = {}): HTMLElement {
   const anchor = document.createElement("span");
@@ -211,8 +211,17 @@ export function floatingTooltip(control: HTMLElement, tip: HTMLElement, options:
   tip.dataset.side = options.side ?? "below";
   tip.dataset.held = options.held ?? "start";
   tip.toggleAttribute("data-shown", options.shown ?? false);
-  anchor.append(control, tip);
-  liftOutOfGlass(anchor, control, tip, options.shows === "pressed");
+  // What the card's glass sees under it: the surface its control's words lie on, laid under them.
+  // A backdrop filter sees only what is drawn inside its backdrop root, the nearest box with a clip
+  // path, a mask, a filter or an opacity (a card's content box clips), and a card's glass lies in a
+  // layer of its own: without it, what lies bare under the card would read through it sharp,
+  // between its own blurred copies. The shell's glass does the same (`under` in QML's `Glass`).
+  const under = document.createElement("span");
+  under.className = "k-tip-under";
+  const name = `--k-tip-${++tips}`;
+  tip.style.setProperty("anchor-name", name);
+  under.style.setProperty("position-anchor", name);
+  anchor.append(control, tip, under);
   if (options.within) keepWithin(anchor, tip, options.within);
   if (options.shows === "pressed") {
     anchor.dataset.shows = "pressed";
@@ -227,56 +236,8 @@ export function floatingTooltip(control: HTMLElement, tip: HTMLElement, options:
   return anchor;
 }
 
-/** A shell glass: what a backdrop filter draws, and a glass window. */
-const GLASS = ".k-glass, .k-glass-rise, .k-glass-window";
-
-/** How many cards have been lifted out of a glass: each one's anchor is named for its place. */
-let lifted = 0;
-
-/**
- * Once `anchor` is on a page, moves `tip` out of the glass it lies in, to just after the outermost
- * one, and hangs it from `anchor` by its name (CSS anchor positioning), as it hung inside. A backdrop
- * filter inside another's element sees only what that element draws (its backdrop root): the card's
- * glass would blur the glass's own words alone, and what is under them would read through it. Out
- * there the card blurs all that is behind it, as the shell's tooltip over a card does. Lifted, it
- * shows while `control` is hovered, focused from the keyboard or pinned (`data-lit`), unless it
- * shows when pressed.
- */
-function liftOutOfGlass(anchor: HTMLElement, control: HTMLElement, tip: HTMLElement, pressed: boolean): void {
-  const lift = (): boolean => {
-    let glass = anchor.parentElement?.closest(GLASS);
-    if (!glass) return false;
-    for (let outer = glass.parentElement?.closest(GLASS); outer; outer = outer.parentElement?.closest(GLASS)) glass = outer;
-    const name = `--k-lifted-${++lifted}`;
-    anchor.style.setProperty("anchor-name", name);
-    tip.style.setProperty("position-anchor", name);
-    tip.dataset.lifted = "";
-    glass.after(tip);
-    if (pressed) return true;
-    // Lit as the control is, unless what it opens is open (a select's list, the shortcuts), which
-    // is what shows then.
-    const light = () =>
-      tip.toggleAttribute("data-lit", !anchor.matches("[data-open]") && !control.matches("[data-open]") && (control.matches(":hover, :focus-visible, [data-pinned]") || control.querySelector("[data-pinned]") !== null));
-    for (const event of ["pointerenter", "pointerleave", "focusin", "focusout"]) control.addEventListener(event, () => requestAnimationFrame(light));
-    new MutationObserver(light).observe(anchor, { attributes: true, attributeFilter: ["data-pinned", "data-open"], subtree: true });
-    light();
-    return true;
-  };
-  // Its anchor gone from the page, the card goes with it; hidden with its anchor, it is too.
-  const watch = new ResizeObserver(() => {
-    if (tip.dataset.lifted === undefined) {
-      if (anchor.isConnected && anchor.getClientRects().length > 0 && !lift()) watch.disconnect();
-      return;
-    }
-    if (!anchor.isConnected) {
-      tip.remove();
-      watch.disconnect();
-      return;
-    }
-    tip.style.display = anchor.getClientRects().length > 0 ? "" : "none";
-  });
-  watch.observe(anchor);
-}
+/** How many floating cards are on the page: each one is named for its place, for what lies under it. */
+let tips = 0;
 
 /** Slides `tip` along until it is inside the box `within` names, each time it or that box resizes. */
 function keepWithin(anchor: HTMLElement, tip: HTMLElement, within: string): void {
@@ -294,11 +255,9 @@ function keepWithin(anchor: HTMLElement, tip: HTMLElement, within: string): void
     const card = tip.getBoundingClientRect();
     const shift = card.left < bounds.left ? bounds.left - card.left : card.right > bounds.right ? bounds.right - card.right : 0;
     if (shift === 0) return;
-    // In the pixels of the box it is placed in, which a screen drawn scaled makes differ from the
-    // page's: its anchor, or what holds it once it is lifted out of a glass.
-    const from = tip.dataset.lifted === undefined ? anchor : tip.offsetParent instanceof HTMLElement ? tip.offsetParent : document.documentElement;
-    const ratio = from.offsetWidth / (from.getBoundingClientRect().width || 1);
-    tip.style.left = `${(card.left + shift - from.getBoundingClientRect().left) * ratio}px`;
+    // In the anchor's own pixels, which a screen drawn scaled makes differ from the page's.
+    const ratio = anchor.offsetWidth / (anchor.getBoundingClientRect().width || 1);
+    tip.style.left = `${(card.left + shift - anchor.getBoundingClientRect().left) * ratio}px`;
     tip.style.right = "auto";
   });
   keep.observe(tip);

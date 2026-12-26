@@ -1850,36 +1850,6 @@
   --tooltip-shown: 1;
 }
 
-/* A floating card lifted out of the glass it lies in (`liftOutOfGlass`), so its glass blurs all that
-   is behind it: hung from its anchor by name, where it hung inside it. */
-.k-tooltip[data-lifted] {
-  position: absolute;
-  z-index: 3;
-  top: round(nearest, calc(anchor(bottom) + var(--space-s8)), 1px);
-  left: round(nearest, anchor(left), 1px);
-  pointer-events: none;
-  --tooltip-shown: 0;
-  transition: --tooltip-shown var(--motion-short) var(--easing-standard);
-}
-
-.k-tooltip[data-lifted][data-side="above"] {
-  top: auto;
-  bottom: round(nearest, calc(anchor(top) + var(--space-s8)), 1px);
-}
-
-.k-tooltip[data-lifted][data-held="end"] {
-  left: auto;
-  right: round(nearest, anchor(right), 1px);
-}
-
-.k-tooltip[data-lifted]:is([data-lit], [data-shown]) {
-  --tooltip-shown: 1;
-}
-
-.k-tooltip[data-lifted][data-shown] {
-  transition: none;
-}
-
 /* A term's card (`termed` in `lib/tooltip.ts`): beside its sentence in the layout, drawn over the
    word by the word's anchor, `space.s8` above it and from its start, as a floating card is. */
 .k-term-room {
@@ -1917,6 +1887,38 @@
 .k-tip-anchor:has(> .k-control[data-pinned]) > .k-tooltip,
 .k-tip-anchor > .k-tooltip[data-shown] {
   transition: none;
+}
+
+/* What a floating card's glass sees under it (`floatingTooltip`): the surface its control lies on,
+   under the words round the control, over the card's box exactly, shown as the card is. In the
+   anchor, which makes no stacking context, so it goes under everything its box holds. */
+.k-tip-under {
+  position: absolute;
+  z-index: -1;
+  top: anchor(top);
+  right: anchor(right);
+  bottom: anchor(bottom);
+  left: anchor(left);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-short) var(--easing-standard);
+}
+
+.k-tip-anchor:not([data-shows="pressed"]):has(> .k-control:is(:hover, :focus-visible, [data-pinned])) > .k-tip-under,
+.k-tip-anchor:has(> .k-select-room:not([data-open]) > .k-control:is(:hover, :focus-visible, [data-pinned])) > .k-tip-under,
+.k-tip-anchor > .k-tooltip[data-shown] ~ .k-tip-under {
+  opacity: 1;
+}
+
+.k-tip-anchor:has(> .k-control[data-pinned]) > .k-tip-under,
+.k-tip-anchor > .k-tooltip[data-shown] ~ .k-tip-under {
+  transition: none;
+}
+
+.k-shortcuts-anchor[data-open] > .k-tip-under {
+  visibility: hidden;
 }
 
 /* A select with a tooltip fills the anchor, and lights it as any control does; open, its list
