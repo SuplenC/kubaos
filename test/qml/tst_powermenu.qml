@@ -299,7 +299,7 @@ TestCase {
         compare(Session.calls, [], "the look plays first");
         tryVerify(() => calls("lockFrom").length === 1, K.Tokens.duration.long * 2);
         compare(Session.lockedFrom.look.windows, 0, "the lock takes the look's windows hidden");
-        Session.locked = true;
+        verify(Session.locked);
         verify(!menu.shown);
         verify(room.active, "the room stands at the look until the lock covers the screen");
         compare(room.playing, "", "and plays no closing");
@@ -307,17 +307,39 @@ TestCase {
         verify(!room.active, "covered, the room stands down under the lock");
     }
 
-    function test_locked_from_the_dark_leaves_no_black_over_the_desktop() {
+    // Suspend, then hypridle's lock before the machine sleeps: the black stays whole until the
+    // lock covers the screen, and then leaves nothing over the desktop.
+    function test_locked_from_the_dark_the_black_stands_until_the_lock_covers() {
         keyClick(Qt.Key_S);
         tryVerify(() => calls("suspend").length === 1, moveEnds);
         compare(room.n.black, 1);
 
-        Session.locked = true;
-        Session.secure = true;
+        Session.lock();
+        verify(!menu.shown);
+        wait(K.Tokens.duration.short);
 
+        compare(room.n.black, 1, "the black stands while the lock isn't up yet");
+        verify(room.playing !== "revealing", "and doesn't lift");
+        Session.secure = true;
         verify(!room.active);
         compare(room.n.black, 0);
         compare(room.n.splash, 0);
+    }
+
+    // Locked by its key or by idle with the menu on a look: the room stands at it, playing no
+    // closing, until the lock covers the screen.
+    function test_locked_over_a_look_the_room_stands_until_the_lock_covers() {
+        keyClick(Qt.Key_Right);
+        tryCompare(room, "playing", "look");
+
+        Session.lock();
+        verify(!menu.shown);
+        wait(K.Tokens.duration.short);
+
+        verify(room.active, "the room stands while the lock isn't up yet");
+        verify(room.playing !== "closing", "and plays no closing");
+        Session.secure = true;
+        verify(!room.active);
     }
 
     function test_refused_the_desktop_comes_back() {
@@ -767,7 +789,6 @@ TestCase {
         keyClick(Qt.Key_L);
         tryVerify(() => calls("lockFrom").length === 1, K.Tokens.duration.long * 2);
 
-        Session.locked = true;
         verify(room.active);
 
         tryVerify(() => !room.active, K.Tokens.duration.long * 2, "gone after a long at most");
@@ -776,7 +797,6 @@ TestCase {
     function test_unlocked_before_the_lock_covers_the_room_goes_at_once() {
         keyClick(Qt.Key_L);
         tryVerify(() => calls("lockFrom").length === 1, K.Tokens.duration.long * 2);
-        Session.locked = true;
         verify(room.active);
 
         Session.locked = false;

@@ -33,9 +33,12 @@ Singleton {
 
     onLockedChanged: lockFile.setText(locked ? "locked\n" : "")
 
+    // Locked first, then the panel closed: a panel that hears its close finds the session locked
+    // already, so the power menu's room stands where it is, over the dark or the look, until the
+    // lock covers the screen, rather than lifting or closing over the desktop in between.
     function lock(): void {
-        Panels.close();
         persisted.locked = true;
+        Panels.close();
     }
 
     // Locks from the power menu's look at Lock on `screen`, standing at `look`'s numbers.

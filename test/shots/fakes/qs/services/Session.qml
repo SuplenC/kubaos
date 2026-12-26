@@ -31,8 +31,11 @@ QtObject {
     function readStart(): void {
     }
 
+    // Locked, then the panel closed, in the real one's order.
     function lock(): void {
         root.called("lock", false);
+        root.locked = true;
+        Panels.close();
     }
 
     function lockFrom(screen: string, look: var): void {
@@ -41,6 +44,8 @@ QtObject {
             look: look
         };
         root.called("lockFrom", false);
+        root.locked = true;
+        Panels.close();
     }
 
     function unlock(): void {
