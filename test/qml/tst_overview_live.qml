@@ -327,6 +327,19 @@ TestCase {
         verify(Model.groupOfKey(Overview.desk, Overview.selected) !== null);
     }
 
+    function test_opening_it_does_to_a_ringing_sheet_what_another_panel_does() {
+        // The time-keeping sheet opened by itself for a ringing alarm: a panel opening over it
+        // takes its place, so the sheet is no longer shown, which stops the ring.
+        Panels.openQuietly("timekeeping");
+        Panels.open("clock");
+        verify(Panels.current !== "timekeeping", "another panel opening hides the sheet");
+        Panels.close();
+        Panels.openQuietly("timekeeping");
+        suite.open(suite.everyday());
+        verify(Panels.current !== "timekeeping", "so does the Overview opening");
+        compare(Panels.quiet, false);
+    }
+
     function test_opening_it_closes_an_open_panel() {
         Panels.current = "powermenu";
         suite.open(suite.everyday());
