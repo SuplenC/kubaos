@@ -117,8 +117,9 @@ Item {
         K.Row {
             id: row
 
-            // Whether something in it is coming or going, when no gap is whole.
-            readonly property bool changing: Array.from(row.children).some(kid => kid.open < 1)
+            // Whether something in it is coming or going, when no gap is whole: a room part way
+            // open, or one a sample holds as its change begins. A room settled shut is no change.
+            readonly property bool changing: Array.from(row.children).some(kid => kid.open !== undefined && (kid.caught === true || (kid.open > 0 && kid.open < 1)))
 
             x: root.padding
             y: K.Look.centre(root.height - row.implicitHeight, root.dpr)

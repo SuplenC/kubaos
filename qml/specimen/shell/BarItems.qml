@@ -281,6 +281,7 @@ K.Section {
 
             K.PillRoom {
                 shown: false
+                caught: true
             }
         }
     }
@@ -367,6 +368,7 @@ K.Section {
 
             K.PillRoom {
                 shown: false
+                caught: true
             }
         }
 

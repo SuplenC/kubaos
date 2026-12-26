@@ -14,6 +14,8 @@ Item {
     property bool shown: true
     // How far its room is open, 0 to 1.
     property real open: root.shown ? 1 : 0
+    // A sample's: held as its change begins, open as it was, so the pill's row reads as changing.
+    property bool caught: false
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     // How much of the gap beside it has closed: the gap before it, or the one after the row's
     // first.
