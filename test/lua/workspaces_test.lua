@@ -24,13 +24,28 @@ local function test(name, fn)
   end
 end
 
+-- A value as text, a table's places in order up to its last, a hole as nil, then its named keys
+-- sorted, so two tables read the same only when every key holds the same.
 local function show(value)
   if type(value) ~= "table" then
     return tostring(value)
   end
+  local last = 0
+  local names = {}
+  for k in pairs(value) do
+    if math.type(k) == "integer" and k >= 1 then
+      last = math.max(last, k)
+    else
+      names[#names + 1] = k
+    end
+  end
+  table.sort(names, function(a, b) return tostring(a) < tostring(b) end)
   local parts = {}
-  for _, v in ipairs(value) do
-    parts[#parts + 1] = show(v)
+  for index = 1, last do
+    parts[#parts + 1] = show(value[index])
+  end
+  for _, name in ipairs(names) do
+    parts[#parts + 1] = tostring(name) .. " = " .. show(value[name])
   end
   return "{" .. table.concat(parts, ", ") .. "}"
 end
@@ -2223,7 +2238,8 @@ test("SUPER + W and three fingers up open the Overview, three fingers down close
   local found, _, _, gestures = binds()
   local ran = {}
   hl.dispatch = function(action) ran[#ran + 1] = action.args end
-  same(found[key("SUPER + W")], { description = "Overview", action = { dsp = "exec_cmd", args = "qs ipc call overview toggle" } }, "the bind")
+  local overview = found[key("SUPER + W")]
+  same({ overview.description, overview.action.dsp, overview.action.args }, { "Overview", "exec_cmd", "qs ipc call overview toggle" }, "the bind")
   gestures.up.action()
   gestures.down.action()
   same({ gestures.up.fingers, gestures.down.fingers, ran }, { 3, 3, { "qs ipc call overview open", "qs ipc call overview close" } }, "the swipes")
@@ -2422,12 +2438,26 @@ end)
 test("the Overview preselects only beside a window still there", function()
   local world, module = two_screens()
   local windows = fill(world, module, "eDP-1", 1)
+  run(module.focus(2))
+  local gone = world:open_window()
+  world:close_window(gone)
 
-  run(module.move_window_to(windows[1].address, 2, "0xdead", "left"))
+  run(module.move_window_to(windows[1].address, 2, gone.address, "left"))
   same({ windows[1].workspace.id, world.layout_messages }, { 2, {} }, "moved, no preselect")
+end)
 
-  run(module.move_window_to("0xdead", 3))
-  same(world:window_record("0xdead"), nil, "a closed window: nothing")
+test("the Overview moves nothing for a window that has closed", function()
+  local world, module = two_screens()
+  fill(world, module, "eDP-1", 2)
+  local gone = world:open_window()
+  world:close_window(gone)
+  world.events = {}
+  local before = snapshot(world)
+
+  run(module.move_window_to(gone.address, 3))
+
+  same(snapshot(world), before, "nothing moved, no workspace made")
+  same(world.layout_messages, {}, "no preselect")
 end)
 
 test("the Overview puts back what the neighbour's screen showed", function()
