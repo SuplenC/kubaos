@@ -806,3 +806,24 @@ fn areas_damaged_at_their_full_length_are_dropped_and_fetched_again() {
     assert_eq!(downloads(&fetch), 2);
     assert_eq!(fs::read(&path).expect("kept again"), kept);
 }
+
+#[test]
+fn a_document_that_cannot_be_read_is_asked_once_a_read_however_many_blocks_name_it() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = meteoalarm();
+    let feed = String::from_utf8(testing::FEED_POLAND.to_vec()).expect("text");
+    let named = feed.find("feeds-poland/e0d74568").expect("the fog's entry");
+    let start = feed[..named].rfind("<entry>").expect("its start");
+    let end = named + feed[named..].find("</entry>").expect("its end") + "</entry>".len();
+    let other_block = feed[start..end].replace("index_info=1", "index_info=0");
+    fetch.answer(FEED, format!("{}{other_block}{}", &feed[..end], &feed[end..]).into_bytes());
+    fetch.offline(FOG_DOCUMENT);
+    let mut watcher = watching(&koszalin());
+
+    read(&mut watcher, &fetch, dir.path(), night());
+
+    assert_eq!(
+        fetch.asked().iter().filter(|url| url.starts_with(FOG_DOCUMENT)).count(),
+        1
+    );
+}

@@ -416,8 +416,9 @@ impl Job {
         };
         let matched = matching::matched(&entries, self.target.point, placed.as_ref(), self.now);
         let mut unread = None;
+        let mut unreadable = BTreeSet::new();
         for entry in &matched.held {
-            if documents.contains_key(&entry.document) {
+            if documents.contains_key(&entry.document) || unreadable.contains(&entry.document) {
                 continue;
             }
             let alert = match self.documents.get(&entry.document) {
@@ -431,7 +432,10 @@ impl Job {
                 Ok(alert) => {
                     documents.insert(entry.document.clone(), alert);
                 }
-                Err(why) => unread = Some(why),
+                Err(why) => {
+                    unreadable.insert(entry.document.clone());
+                    unread = Some(why);
+                }
             }
         }
         let found: Vec<_> = matched
