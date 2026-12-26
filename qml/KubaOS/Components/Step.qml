@@ -46,11 +46,14 @@ K.Pressable {
     property bool failed: false
     // Its work is running: in a rail, its symbol hums.
     property bool running: false
-    // How lit a rail step's bead is, 0 to 1, its ink and its glow together: lighting as its step is
-    // reached, over `short`, unless its owner keeps it.
-    property real light: root.rail && root.reached && !root.failed ? 1 : 0
+    // How lit a rail step's bead is, 0 to 1, its ink and its glow together, where its owner keeps
+    // it, drawn as given; below 0, the step keeps its own (`ownLight`).
+    property real light: -1
+    // The step's own light: lighting as its step is reached, over `short`.
+    property real ownLight: root.rail && root.reached && !root.failed ? 1 : 0
+    readonly property real level: root.light >= 0 ? root.light : root.ownLight
 
-    Behavior on light {
+    Behavior on ownLight {
         NumberAnimation {
             duration: Tokens.duration.short
             easing.type: Easing.BezierSpline
@@ -147,7 +150,7 @@ K.Pressable {
             id: symbol
 
             readonly property int size: root.subtitle === "" ? Tokens.type.body_strong.icon : Tokens.icon.two_line
-            readonly property color ink: root.failed ? Tokens.color.error : !root.rail ? root.main : K.Look.mix(root.muted, Tokens.color.primary, root.light)
+            readonly property color ink: root.failed ? Tokens.color.error : !root.rail ? root.main : K.Look.mix(root.muted, Tokens.color.primary, root.level)
 
             visible: root.symbolName !== ""
             implicitWidth: symbol.size
@@ -184,7 +187,7 @@ K.Pressable {
                 // as it is lit.
                 K.LitContent {
                     follows: true
-                    light: root.rail && !root.failed ? root.light : 0
+                    light: root.rail && !root.failed ? root.level : 0
                     which: "control"
                     signs: root.signs
                     copy: K.Icon {

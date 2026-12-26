@@ -201,6 +201,18 @@ TestCase {
         compare(back, 0);
     }
 
+    function test_a_rail_steps_light_its_owner_keeps_is_drawn_as_given() {
+        const step = createTemporaryObject(stepComponent, suite, {
+            box: "rail"
+        });
+
+        step.light = 0.4;
+
+        compare(step.level, 0.4, "no move of its own trails the owner's");
+        step.light = -1;
+        compare(step.level, step.ownLight);
+    }
+
     function test_a_step_that_takes_no_press_takes_no_click() {
         const step = createTemporaryObject(stepComponent, suite, {
             takesPress: false
