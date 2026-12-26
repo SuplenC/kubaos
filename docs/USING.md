@@ -445,7 +445,7 @@ Your Nix packages move with your flake's nixpkgs; KubaOS's keep their exact stor
 - **The last update.** `kubaos rollback` (Roll back last update in the menu) moves `release` back to where that update found it, puts back the `flake.lock` it saved and switches, then puts your Suites' tools back at the versions they had before it and deletes the newer ones. A Suite you added, configured, upgraded or removed since stays as you left it. Migrations only go forward: what they changed stays.
 - **User environment broken.** `home-manager generations`, then run the previous generation's `activate`.
 - **System broken.** Boot the "before kubaos update" snapshot from GRUB's "KubaOS snapshots" menu, then swap `@` by hand ([`system/00-btrfs-subvolumes.md`](../system/00-btrfs-subvolumes.md), "Rolling back the system later"). `snapper rollback` does not work with Ubuntu's GRUB layout. apt runs take their own pre/post snapshots too. Your home isn't in the snapshot: `kubaos rollback` covers your flake.
-- **Hyprland won't start.** `Ctrl+Alt+F2`, log in, `touch ~/.config/hypr/no-autostart`.
+- **Hyprland won't start** (the boot ends on the lit sign, or on a console that keeps going blank). `Ctrl+Alt+F2`, log in, `touch ~/.config/hypr/no-autostart`.
 
 ## Make it yours
 

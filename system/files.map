@@ -72,6 +72,9 @@ polkit/org.kubaos.proxy.policy                          install_proxy_helper
 
 power/kubaos-power-sleep                                install_power_helper
 power/kubaos-power-write                                install_power_helper
+
+profile.d/kubaos-console.sh                             install_shutdown_splash
+
 proxy/kubaos-proxy-write                                install_proxy_helper
 sysctl.d/60-kubaos-arp.conf                             install_arp_per_interface
 sysctl.d/60-kubaos-inotify.conf                         install_inotify_limits

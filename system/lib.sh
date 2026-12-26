@@ -1080,7 +1080,8 @@ retire_packaged_hypridle() {
 }
 
 # install_shutdown_splash: Plymouth's hand-offs. On the way up the splash quits with its last
-# frame kept, for the lock to take over (plymouth-quit.service.d). On poweroff and reboot
+# frame kept, for the lock to take over (plymouth-quit.service.d), and a bash or sh login on
+# tty1 gives the console back from it (profile.d/kubaos-console.sh). On poweroff and reboot
 # Plymouth's units start once the sessions have ended, so Hyprland no longer holds the screen and
 # the splash's dark backdrop reaches it (plymouth-shutdown.d); the splash draws nothing else, so
 # nothing holds the poweroff for it, and the unit an older release enabled to hold it goes. Both
@@ -1095,6 +1096,7 @@ install_shutdown_splash() {
   dest=/etc/systemd/system/plymouth-quit.service.d/kubaos-retain-splash.conf
   same_content "$FILES_DIR/systemd/plymouth-quit.service.d/kubaos-retain-splash.conf" "$dest" || changed=1
   install_root_file "$FILES_DIR/systemd/plymouth-quit.service.d/kubaos-retain-splash.conf" "$dest" 0644
+  install_root_file "$FILES_DIR/profile.d/kubaos-console.sh" /etc/profile.d/kubaos-console.sh 0644
   if [[ -e /etc/systemd/system/kubaos-shutdown-splash.service ]]; then
     boot_unit kubaos-shutdown-splash.service disable
     sudo_run rm -f /etc/systemd/system/kubaos-shutdown-splash.service
@@ -1315,13 +1317,11 @@ install_grub_theme() {
     # doesn't use.
     grub-mkfont -n "$family" -s "$size" -r 0x20-0x7e,0xa0-0xff -o "$tmp/$name.pf2" "$FILES_DIR/fonts/$ttf" \
       2> >(grep -v 'unsupported font feature' >&2 || true)
-  done <<<"$specs"
-
     if [[ $family == "Geist Mono" ]] && ! "$pictures" blank-box "$tmp/$name.pf2"; then
       warn "$name.pf2 has no blank box-drawing glyphs: GRUB's editor draws its border as missing glyphs"
     fi
-  for f in "$FILES_DIR/grub/kubaos"/*.png; do
-    install_root_file "$f" "$GRUB_THEME_DIR/$(basename "$f")" 0644
+  done <<<"$specs"
+
   screen="$(grub_screen)"
   colour="$(sed -n 's/^desktop-color: "\(#[0-9a-fA-F]\{6\}\)"$/\1/p' "$FILES_DIR/grub/kubaos/$theme")"
   if [[ -n $screen ]]; then
@@ -1331,11 +1331,13 @@ install_grub_theme() {
   fi
   [[ -f $tmp/background.png ]] || cp "$FILES_DIR/grub/kubaos/background.png" "$tmp/background.png"
 
-  done
+  for f in "$FILES_DIR/grub/kubaos"/*.png; do
     [[ $(basename "$f") == background.png ]] && continue
+    install_root_file "$f" "$GRUB_THEME_DIR/$(basename "$f")" 0644
+  done
+  install_root_file "$tmp/background.png" "$GRUB_THEME_DIR/background.png" 0644
   install_root_file "$FILES_DIR/grub/kubaos/$theme" "$GRUB_THEME_DIR/theme.txt" 0644
   for f in "$tmp"/*.pf2; do
-  install_root_file "$tmp/background.png" "$GRUB_THEME_DIR/background.png" 0644
     [[ -f $f ]] || continue
     install_root_file "$f" "$GRUB_THEME_DIR/$(basename "$f")" 0644
   done
@@ -1344,9 +1346,9 @@ install_grub_theme() {
       sudo_run rm -f "$f"
     fi
   done
+  grub_gfxmode
 }
 
-  grub_gfxmode
 # nix_parallel_builds: the Nix daemon runs as many builds at once as the
 # machine has cores (`max-jobs = auto` in /etc/nix/nix.conf), where Nix's
 # default is one. A release rebuilds KubaOS's crates, nine small builds that

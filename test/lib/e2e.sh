@@ -4730,15 +4730,17 @@ shutdown_splash_migration() {
   done
   [[ ! -e /etc/systemd/system/kubaos-shutdown-splash.service ]] ||
     { echo "FAIL kubaos-shutdown-splash.service is still installed"; return 1; }
-  grep -qx 'ExecStart=-/usr/bin/plymouth quit --retain-splash' \
+  grep -q '^ExecStart=-/bin/sh -c .*getty@tty1.service.d/autologin.conf.*plymouth quit --retain-splash' \
     /etc/systemd/system/plymouth-quit.service.d/kubaos-retain-splash.conf 2>/dev/null ||
-    { echo "FAIL plymouth-quit.service doesn't keep the splash's last frame"; return 1; }
+    { echo "FAIL plymouth-quit.service doesn't keep the splash's last frame for tty1's autologin"; return 1; }
+  grep -qF '0x4B3A' /etc/profile.d/kubaos-console.sh 2>/dev/null ||
+    { echo "FAIL a bash login on tty1 doesn't get the console back from the splash's frame"; return 1; }
   out="$(KUBAOS_DIR="$REPO" bash -euo pipefail "$mig" 2>&1)" || { echo "FAIL $mig, run again:"; echo "$out" | tail; return 1; }
   if grep -E '^\s+\+ |creating|replacing' <<<"$out"; then
     echo "FAIL the shutdown-splash migration changed something on its second run (above)"
     return 1
   fi
-  echo "ok   the shutdown-splash migration: Plymouth after user.slice, the frame kept on quit, the old waiter gone"
+  echo "ok   the shutdown-splash migration: Plymouth after user.slice, the frame kept on quit for the autologin, the console given back, the old waiter gone"
 }
 
 # The boot-theme-tokens system migration on a machine whose themes an older
