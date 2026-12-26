@@ -125,6 +125,13 @@ K.Sheet {
         }
     }
 
+    // A city's official warnings are read while the card shows its weather, and only then.
+    Binding {
+        target: Weather
+        property: "watching"
+        value: root.shown && card.view === "weather" ? Time.whose : ""
+    }
+
     ClockCard {
         id: card
 

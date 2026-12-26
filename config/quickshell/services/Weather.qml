@@ -12,7 +12,8 @@ import Quickshell.Io
 // a line whenever it changes. The shell tells it how often to read: every half hour while someone
 // can see the screens, less often in the saver stops, not at all under the lock or with the screens
 // off. A network coming back and a change to the clock settings, where the weather's settings and
-// the cities live, are told at once.
+// the cities live, are told at once. So is whose weather the clock card shows (`watching`), whose
+// official warnings are read while it shows and never otherwise.
 Singleton {
     id: root
 
@@ -26,7 +27,8 @@ Singleton {
     // When the forecast was last read, in milliseconds since the epoch; 0 before the first.
     readonly property real readAt: state.readAt ?? 0
     // Where the forecast comes from, credited beside it as its licence asks: `weather` and `air`,
-    // each source's name as it writes it, and `site`, the forecast's site to link.
+    // each source's name as it writes it, and `site`, the forecast's site to link; and `warnings`,
+    // MeteoAlarm's `name`, `site` and the `disclaimer` its terms ask to be published.
     readonly property var source: state.source ?? ({})
     // The other cities with a forecast.
     readonly property var cities: state.cities ?? []
@@ -35,6 +37,9 @@ Singleton {
     readonly property bool bar: state.bar ?? false
     // The units to show it in: `temperature` "c" or "f", `wind` "km/h", "m/s" or "mph".
     readonly property var units: state.units ?? ({ temperature: "c", wind: "km/h" })
+    // Whose weather the clock card shows, "home" or a clock's zone, whose official warnings are
+    // read; empty while it shows none. `ClockPopup` sets it.
+    property string watching: ""
 
     // How often the service may read: nobody sees the weather under the lock or with the screens
     // off, and the saver stops want fewer wake-ups.
@@ -52,6 +57,7 @@ Singleton {
     }
 
     onPaceChanged: send({ op: "pace", pace: root.pace })
+    onWatchingChanged: send({ op: "watch", whose: root.watching })
     onOnlineChanged: {
         if (root.online)
             send({ op: "online" });
@@ -79,7 +85,10 @@ Singleton {
                     root.state = state;
             }
         }
-        onStarted: root.send({ op: "pace", pace: root.pace })
+        onStarted: {
+            root.send({ op: "pace", pace: root.pace });
+            root.send({ op: "watch", whose: root.watching });
+        }
         // A crash or an update of the binary: start again, a little later, and later each time it
         // fails before answering, up to a minute.
         onExited: (code, status) => {

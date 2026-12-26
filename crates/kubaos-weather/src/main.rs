@@ -1,7 +1,7 @@
 //! `kubaos-weather`: the weather behind the clock card and the bar.
 //!
 //! ```text
-//! kubaos-weather serve          the shell's weather: its lines on stdin, the state on stdout
+//! kubaos-weather serve          the shell's weather and warnings: its lines on stdin, the state on stdout
 //! kubaos-weather state          the state from the settings and the cache, read from nothing else
 //! kubaos-weather fetch          reads the weather now, keeps it in the cache, and prints the state
 //! kubaos-weather search WORDS   the places the city search finds, as JSON
@@ -33,13 +33,14 @@ usage: kubaos-weather serve
        kubaos-weather fetch
        kubaos-weather search WORDS...
 
-serve   the shell's weather: a line of JSON in ({\"op\":\"pace\"|\"online\"|\"reload\"|\"state\"}),
-        the whole state out whenever it changes
+serve   the shell's weather: a line of JSON in ({\"op\":\"pace\"|\"online\"|\"reload\"|\"watch\"|\"state\"}),
+        the whole state out whenever it changes; the official warnings of the city watched
 state   the state from the clock settings and the cache, with no request
 fetch   read the weather from Open-Meteo now, keep it in the cache, and print the state
 search  the places Open-Meteo's city search finds for WORDS, as JSON
 
-Settings: ~/.config/kubaos/desktop/clock/clock.toml. Cache: ~/.cache/kubaos/weather/";
+Settings: ~/.config/kubaos/desktop/clock/clock.toml. Cache: ~/.cache/kubaos/weather/ (with
+MeteoAlarm's areas, areas.bin)";
 
 #[expect(
     clippy::print_stdout,
