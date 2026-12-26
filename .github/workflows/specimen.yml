@@ -2,9 +2,11 @@
 # them: on each push to main, `kubaos-specimen shots` and `qml-specimen shots`
 # render every page, and the iced pages at 1×, light and dark, and the QML
 # components page at 1× and 1.5×, dark, are pushed to the image-only branch
-# chore/shots-specimen as one commit with no history. A pull request's own
-# pictures come from `just shots specimen` (docs/agents/design-pr-loop.md),
-# and its design checks run in check.yml.
+# chore/shots-specimen as one commit with no history. Both draw the components
+# page a part at a time (its head, then each section alone), and each side's
+# parts are joined one under another into one picture of the page. A pull
+# request's own pictures come from `just shots specimen`
+# (docs/agents/design-pr-loop.md), and its design checks run in check.yml.
 #
 # Two jobs, so the one whose token can push runs none of the repo's code:
 # `render` only reads, and `publish` pushes the pictures `render` uploaded.
@@ -88,11 +90,23 @@ jobs:
       # release build would compile iced afresh.
       - name: Render
         run: |
-          nix develop --command cargo run -q -p kubaos-specimen -- shots out/iced
-          nix run .#checks.x86_64-linux.qml-specimen -- shots out/qml
+          nix develop --command cargo run -q -p kubaos-specimen -- shots out/iced >out/iced.txt
+          nix run .#checks.x86_64-linux.qml-specimen -- shots out/qml >out/qml.txt
           mkdir -p shots/qml
-          cp out/iced/*-1x.png shots/
-          cp out/qml/components-dark-1x.png out/qml/components-dark-1.5x.png shots/qml/
+          for picture in out/iced/*-1x.png; do
+            [[ $(basename "$picture") == components-* ]] || cp "$picture" shots/
+          done
+          # join LIST MODE SCALE OUT: the components page's parts at MODE and SCALE, in the order
+          # LIST, the renderer's output, wrote them, one under another into OUT.
+          join() {
+            mapfile -t parts < <(grep -oE "^[^ :]*/components-[a-z0-9-]+-$2-$3x\.png" "$1")
+            nix shell --inputs-from . nixpkgs#imagemagick --command \
+              magick -limit height 400KP "${parts[@]}" -append "$4"
+          }
+          join out/iced.txt dark 1 shots/components-dark-1x.png
+          join out/iced.txt light 1 shots/components-light-1x.png
+          join out/qml.txt dark 1 shots/qml/components-dark-1x.png
+          join out/qml.txt dark 1.5 shots/qml/components-dark-1.5x.png
 
       - name: Upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
