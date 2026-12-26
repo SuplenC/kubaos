@@ -50,8 +50,8 @@ QtObject {
             three: [driver.screen("DP-1", 0, 0, 1000, 1600, 1), driver.screen("DP-2", 1000, 300, 1600, 1000, 2), driver.screen("eDP-1", 2600, 400, 1280, 800, 0)],
             // The laptop alone, the shot's size.
             laptop: [driver.screen("eDP-1", 0, 0, 1600, 1000, 0)],
-            // An ultrawide alone.
-            ultrawide: [driver.screen("DP-3", 0, 0, 2400, 1000, 2)]
+            // An ultrawide alone, holding the portrait's group, as the mockup's does.
+            ultrawide: [driver.screen("DP-3", 0, 0, 2400, 1000, 1)]
         })
 
     // A screen as Hyprland gives it: its name, its place and size in the layout, its desk position.
@@ -160,11 +160,14 @@ QtObject {
                 windows.push(win(`extra${id}`, id, centre, driver.area(centre)));
         } else if (fill === "crowded") {
             windows = windows.filter(w => w.space !== 21);
-            const room = driver.area(centre);
-            const third = (room.w - 2 * driver.m.windowGap) / 3;
-            const row = (room.h - 2 * driver.m.windowGap) / 3;
-            for (let i = 0; i < 9; i++)
-                windows.push(win(`tile${i}`, 21, centre, driver.box(Math.round(room.x + (i % 3) * (third + driver.m.windowGap)), Math.round(room.y + Math.floor(i / 3) * (row + driver.m.windowGap)), Math.round(third), Math.round(row))));
+            // As dwindle opens them one after another: each splits the last, keeping its first half.
+            let room = driver.area(centre);
+            for (let i = 0; i < 8; i++) {
+                const split = driver.halves(room);
+                windows.push(win(`tile${i}`, 21, centre, split.first));
+                room = split.second;
+            }
+            windows.push(win("tile8", 21, centre, room));
         }
         let spaces = [[1, laptop], [2, laptop], [3, laptop], [11, portrait], [12, portrait], [13, portrait], [14, portrait], ...ext2.map(id => [id, centre]), [31, centre], [32, centre], [33, centre]];
         let shown = {
@@ -264,15 +267,14 @@ QtObject {
             return Qt.point(box.x + box.w / 2 - reach * Math.SQRT1_2, box.y + box.h / 2 - reach * Math.SQRT1_2);
         }
         const target = driver.targetOf(spec);
+        // Refused: held over the middle of the full group, as the mockup holds it.
         if (target.kind === "refused") {
-            const zone = Overview.carry.kind === "space" ? Overview.zones.find(each => each.target.kind === "refused" && each.target.group === target.group) : null;
-            if (zone)
-                return driver.middle(zone.place);
-            return Model.pointOf(Overview.desk, views, Overview.carry, {
-                kind: "between",
-                group: target.group,
-                index: 0
-            }, driver.m, Overview.desk.focused);
+            for (const v of views) {
+                const section = v.layout.sections.find(each => each.group === target.group);
+                if (section)
+                    return Qt.point(v.at.x + section.box.x + section.box.w / 2, v.at.y + section.box.y + section.box.h / 2);
+            }
+            return Qt.point(0, 0);
         }
         const at = Model.pointOf(Overview.desk, views, Overview.carry, target, driver.m, Overview.desk.focused);
         return at ? Qt.point(at.x, at.y) : Qt.point(0, 0);
