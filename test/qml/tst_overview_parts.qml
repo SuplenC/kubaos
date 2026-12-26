@@ -165,7 +165,7 @@ TestCase {
         compare(pr.transform[0].xScale, mini.scale, "and shrinking with it");
         const middle = pr.mapToItem(surface, pr.transform[0].origin.x, pr.transform[0].origin.y);
         const card = mini.mapToItem(surface, mini.width / 2, mini.height / 2);
-        compare(Qt.point(Math.round(middle.x), Math.round(middle.y)), Qt.point(Math.round(card.x), Math.round(card.y)), "about the card's middle");
+        verify(Math.hypot(middle.x - card.x, middle.y - card.y) < 1, `about the card's middle: ${middle} and ${card}`);
     }
 
     function test_a_workspace_lifted_then_let_go_casts_the_resting_shadow_once_it_has_landed() {
