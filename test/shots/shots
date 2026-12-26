@@ -118,9 +118,10 @@ isolated() (
   fi
   # HAZARD: animations advance by the clock, not by frames. Driven by the frames a busy machine's
   # sway presents, a panel was still opening when the shot was taken, and two runs differed.
+  # Qt's swap of a picture for its `@2x` file is off, as shell.qml turns it off for the shell.
   "${clean[@]}" WAYLAND_DISPLAY="$rt/wayland-1" QT_QPA_PLATFORM=wayland \
     QSG_RENDER_LOOP=basic QSG_USE_SIMPLE_ANIMATION_DRIVER=1 \
-    QT_WAYLAND_DISABLE_WINDOWDECORATION=1 QT_FORCE_STDERR_LOGGING=1 \
+    QT_WAYLAND_DISABLE_WINDOWDECORATION=1 QT_FORCE_STDERR_LOGGING=1 QT_HIGHDPI_DISABLE_2X_IMAGE_LOADING=1 \
     QT_PLUGIN_PATH="$KUBAOS_SHOTS_QT_PLUGINS" NIXPKGS_QT6_QML_IMPORT_PATH="$KUBAOS_SHOTS_QML_IMPORTS:${IMPORTS:-}" \
     "$@"
 )

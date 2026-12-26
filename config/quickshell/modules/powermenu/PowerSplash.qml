@@ -9,6 +9,8 @@ import KubaOS.Components as K
 // draws them, in device pixels at 1, or at 2 on a screen `boot.plymouth_2x_from` device pixels
 // tall or taller that the 2x sign fits across, in the exact centre of the screen, a tie toward the
 // start, as `kubaos.script` lays it out, so the sign never moves between the shell and the splash.
+// Qt's own swap of a picture for its `@2x` file is off for the shell (`shell.qml`), so the 1x
+// pictures stay 1x on a scaled screen.
 Item {
     id: root
 
