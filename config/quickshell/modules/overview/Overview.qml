@@ -666,7 +666,8 @@ Singleton {
             kind: carry.kind,
             id: carry.id,
             grab: carry.grab,
-            point: root.pointer,
+            // A copy: the property itself goes on with the pointer.
+            point: Qt.point(root.pointer.x, root.pointer.y),
             placed,
             lit: Model.litOf(root.desk, carry, carry.target, root.inSpace(carry, root.views, root.pointer), root.hyprlandHas)
         } : null;

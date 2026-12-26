@@ -492,8 +492,8 @@ TestCase {
     // The everyday desk with the pull requests' window put in the slot and its time run out while
     // the editor is carried: the emptied 22 stays drawn, and Hyprland, closing the window, drops
     // it without renumbering the rest.
-    function closeTheLoneWindowMidCarry() {
-        suite.open(suite.everyday());
+    function closeTheLoneWindowMidCarry(desk) {
+        suite.open(desk ?? suite.everyday());
         suite.liftWindow("pr");
         suite.intoSlot();
         verify(suite.keyOf(22) !== null, "the emptied workspace stays in the grid");
@@ -535,13 +535,16 @@ TestCase {
     }
 
     function test_a_held_drop_on_the_plus_lands_after_the_group_s_last_when_one_emptied_goes() {
-        suite.closeTheLoneWindowMidCarry();
+        // Six drawn and the "+" fill two rows of three; five and the "+" leave the "+" in the
+        // middle of the second.
+        suite.closeTheLoneWindowMidCarry(suite.sixOf());
         suite.over({
             kind: "plus",
             group: 2
         });
         Overview.drop(false);
-        suite.hyprlandDropsTheEmptied22();
+        const halves = Model.halves(suite.area(), K.Tokens.size.gap);
+        Overview.given = suite.given([suite.win("code", 21, halves.first), suite.win("term", 21, halves.second), suite.win("game", 23, suite.area()), suite.win("files", 24, suite.area()), suite.win("docs", 25, suite.area())], [21, 23, 24, 25, 26]);
         tryVerify(() => suite.asked("move_window_after").length === 1, 2000);
         compare(suite.asked("move_window_after"), ['dot.workspaces.move_window_after("0xcode", 2, "DP-2")']);
     }
@@ -564,24 +567,29 @@ TestCase {
         suite.liftSpace(22);
         suite.intoSlot();
         suite.liftWindow("code");
-        suite.overSpace(24);
+        suite.overSpace(25);
         Overview.drop(false);
         compare(suite.asked("delete_workspace"), ['dot.workspaces.delete_workspace(22, "DP-2")']);
-        // While the pull requests close, the files' workspace goes into the slot.
-        const files = suite.keyOf(24);
-        Overview.liftSpace(files, suite.middle(suite.boxOf(files)));
+        // While the pull requests close, the docs' workspace goes into the slot.
+        const docs = suite.keyOf(25);
+        Overview.liftSpace(docs, suite.middle(suite.boxOf(docs)));
         suite.intoSlot();
-        compare(Overview.pending.id, files);
+        compare(Overview.pending.id, docs);
+        // The terminal is picked up and put back over the files, which now stand where the docs
+        // were drawn, before Hyprland answers.
+        suite.liftWindow("term");
+        suite.overSpace(24);
+        Overview.drop(true);
         suite.hyprlandDeletes22();
         tryCompare(Overview, "reading", null, 3000);
         wait(K.Tokens.duration.micro);
-        compare(suite.asked("move_window_to"), [], "nothing goes to the docs, under the place the files were");
+        compare(suite.asked("move_window_to"), [], "nothing goes to the files, under the place the docs were");
         compare(Overview.landing, {
             kind: "window",
             id: "code"
         }, "the editor glides home");
         compare(Overview.desk.windows.code.space, suite.keyOf(21));
-        compare(Overview.pending.id, files, "the files still wait in the slot");
+        compare(Overview.pending.id, docs, "the docs still wait in the slot");
     }
 
     function test_a_held_drop_in_a_gap_counts_the_places_as_hyprland_does_with_one_waiting() {
