@@ -3,6 +3,7 @@
 # together, so the `identical` rule compares their components with each other's. One slug a line,
 # as in `#/atoms/button`. A page joins once `just mockups-check PAGE` passes it, and leaves only
 # with the reason in its pull request (docs/DESIGN.md, "The mockups").
+audio-panel
 backdrop
 badge
 badged-icon
