@@ -73,7 +73,8 @@ pub enum ReadError {
 const DEPTH: usize = 64;
 
 /// Refuses `text` nested deeper than [`DEPTH`], read through once, before it is parsed. Comments,
-/// CDATA and declarations are passed over.
+/// CDATA, processing instructions and declarations are passed over, and a start tag ends at the
+/// first `>` outside its attributes' quotes, as the XML reader ends it.
 fn shallow(text: &str) -> Result<(), ReadError> {
     let mut depth = 0usize;
     let mut rest = text;
@@ -84,13 +85,15 @@ fn shallow(text: &str) -> Result<(), ReadError> {
             skip_to(rest, "-->")
         } else if rest.starts_with("<![CDATA[") {
             skip_to(rest, "]]>")
-        } else if rest.starts_with("<?") || rest.starts_with("<!") {
+        } else if rest.starts_with("<?") {
+            skip_to(rest, "?>")
+        } else if rest.starts_with("<!") {
             skip_to(rest, ">")
         } else if rest.starts_with("</") {
             depth = depth.saturating_sub(1);
             skip_to(rest, ">")
         } else {
-            let end = skip_to(rest, ">");
+            let end = tag_end(rest);
             if !rest[..end].ends_with("/>") {
                 depth += 1;
                 if depth > DEPTH {
@@ -102,6 +105,21 @@ fn shallow(text: &str) -> Result<(), ReadError> {
         rest = &rest[step..];
     }
     Ok(())
+}
+
+/// How long the start tag `rest` begins with is, to its `>` outside quotes; all of it when it has
+/// none.
+fn tag_end(rest: &str) -> usize {
+    let mut quote = None;
+    for (at, byte) in rest.bytes().enumerate() {
+        match (quote, byte) {
+            (None, b'"' | b'\'') => quote = Some(byte),
+            (Some(open), _) if byte == open => quote = None,
+            (None, b'>') => return at + 1,
+            _ => {}
+        }
+    }
+    rest.len()
 }
 
 /// The warnings in the feed `body`. An entry missing its times or its document is left out.

@@ -212,3 +212,18 @@ fn a_body_nested_too_deep_is_refused_before_it_is_parsed() {
     assert!(matches!(alert(deep.as_bytes()), Err(ReadError::Deep)));
     assert!(matches!(feed(shallow_enough.as_bytes()), Err(ReadError::Shape(_))));
 }
+
+#[test]
+fn a_tag_closed_inside_quotes_or_an_instruction_does_not_hide_its_depth() {
+    let quoted = format!("<feed>{}</feed>", r#"<a b="/>">"#.repeat(10_000));
+    let instruction = format!("<feed>{}</feed>", "<a><?p ></a>?>".repeat(10_000));
+    let siblings = format!("<feed>{}</feed>", r#"<x t="a>b"/>"#.repeat(100));
+
+    assert!(matches!(feed(quoted.as_bytes()), Err(ReadError::Deep)));
+    assert!(matches!(alert(quoted.as_bytes()), Err(ReadError::Deep)));
+    assert!(matches!(feed(instruction.as_bytes()), Err(ReadError::Deep)));
+    assert!(
+        matches!(feed(siblings.as_bytes()), Err(ReadError::Shape(_))),
+        "a `>` in a value closes nothing"
+    );
+}
