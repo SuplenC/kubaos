@@ -24,9 +24,9 @@
 #                               in the session: stop graphical-session.target
 #                               and wait for it, then end the session, reboot
 #                               or power off. The power menu runs it. A reboot
-#                               or power off logind won't take (an app's
-#                               blocking lock, another user's session) stops
-#                               nothing and exits 75; --anyway goes past the
+#                               or power off logind won't take, or that an
+#                               app's blocking lock holds, stops nothing and
+#                               exits 75; --anyway goes past the
 #                               apps' locks (the menu's Quit anyway), which
 #                               polkit lets a local, active admin do.
 #

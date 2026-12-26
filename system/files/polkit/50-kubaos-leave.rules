@@ -6,8 +6,9 @@
 // lock holds its own user too, and Ubuntu asks an admin's password for
 // skipping one; by then the session's polkit agent has stopped and the screen
 // is dark, so nothing could ask. Only the two ignore-inhibit actions, and
-// only for a local, active session: rebooting or powering off while another
-// user is logged in still asks.
+// only for a local, active session. Ubuntu's policy already lets that session
+// reboot or power off while another user is logged in, and this rule then
+// passes that user's locks too.
 // Installed as /etc/polkit-1/rules.d/50-kubaos-leave.rules by
 // install_leave_rule (system/lib.sh).
 // https://www.freedesktop.org/software/systemd/man/latest/org.freedesktop.login1.html#Security
