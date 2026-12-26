@@ -37,13 +37,17 @@ Singleton {
     readonly property var inputApps: Logic.apps(root.streams, false)
     readonly property bool micInUse: root.inputApps.length > 0
 
-    // The default output's Bluetooth headset, when it is one: its name and "calls" or "music".
+    // The default output's Bluetooth headset, when it is one: its name and "calls" or "music", the
+    // mode asked for while a switch to it is under way (`asked`), else the one read.
     readonly property bool headset: root.headsetState.device !== ""
     readonly property string headsetDevice: root.headsetState.device
-    readonly property string headsetMode: root.headsetState.mode
+    readonly property string headsetMode: root.asked.mode || root.headsetState.mode
+    // The mode as last read, whose codecs the headset has.
+    readonly property string headsetModeRead: root.headsetState.mode
 
-    // The headset's codec in its mode, and every codec of each mode, best first.
-    readonly property string headsetCodec: root.headsetState.codec
+    // The headset's codec, the one asked for while a switch to it is under way, and every codec of
+    // each mode, best first.
+    readonly property string headsetCodec: root.asked.codec || root.headsetState.codec
     readonly property var headsetCodecs: root.headsetState.codecs
 
     // Every output and input `dot-audio devices` lists, each `{ id, node, name, kind }`, and the
@@ -75,6 +79,14 @@ Singleton {
     readonly property var sinkSides: sink?.audio ? [...sink.audio.channels].map(c => Logic.sideOf(PwAudioChannel.toString(c))) : []
     readonly property var streams: Pipewire.nodes.values.filter(n => n.isStream && n.audio)
     property var headsetState: Logic.headsetStatus("")
+    // The mode and codec asked for, kept until the read after the switches settle: a second pick
+    // while one runs is checked against the first, not the mode it leaves. A switch that failed
+    // shows the mode read once it settles.
+    property var asked: ({
+            mode: "",
+            codec: ""
+        })
+    property bool switching: false
     property var deviceState: Logic.devicesStatus("")
     property var switches: ({})
     // The nodes the device list was last read for, so a stream coming or going reads nothing.
@@ -160,10 +172,12 @@ Singleton {
             root.setDefaultSource(input);
     }
 
-    // Gives the output a device of its own, or with "" back to the default's.
+    // Gives the output a device of its own, or with "" back to the default's. With no default saved
+    // (it follows PipeWire's), the one it is over is saved with it, so the Default stays itself.
     function setOwnOutput(name: string): void {
         const target = root.node(name || (root.chosen?.output?.node ?? ""));
         root.keep(Object.assign({}, root.defaultsState, {
+            default: root.defaultsState.default || (root.chosen?.key ?? ""),
             output: name
         }));
         if (target)
@@ -174,6 +188,7 @@ Singleton {
     function setOwnInput(name: string): void {
         const target = root.node(name || (root.chosen?.input?.node ?? ""));
         root.keep(Object.assign({}, root.defaultsState, {
+            default: root.defaultsState.default || (root.chosen?.key ?? ""),
             input: name
         }));
         if (target)
@@ -206,9 +221,19 @@ Singleton {
     }
 
     function setHeadsetCodec(codec: string): void {
-        if (!root.headset || codec === root.headsetCodec)
+        if (!root.headset || codec === "" || codec === root.headsetCodec)
             return;
-        headsetSwitch.command = ["dot-audio", "codec", codec];
+        root.ask({
+            codec: codec
+        }, ["dot-audio", "codec", codec]);
+    }
+
+    // Runs a headset switch, keeping what it asks for; Quickshell runs one asked for while another
+    // runs after it.
+    function ask(what: var, command: var): void {
+        root.asked = Object.assign({}, root.asked, what);
+        root.switching = true;
+        headsetSwitch.command = command;
         headsetSwitch.running = true;
     }
 
@@ -318,8 +343,11 @@ Singleton {
     function setHeadsetMode(mode: string): void {
         if (!root.headset || (mode !== "calls" && mode !== "music") || mode === root.headsetMode)
             return;
-        headsetSwitch.command = root.headsetCommand([mode]);
-        headsetSwitch.running = true;
+        // A new mode takes its own codec: the one asked for in the other mode is gone.
+        root.ask({
+            mode: mode,
+            codec: ""
+        }, root.headsetCommand([mode]));
     }
 
     function refreshHeadset(): void {
@@ -370,7 +398,14 @@ Singleton {
         command: root.headsetCommand(["status", "--json"])
         running: true
         stdout: StdioCollector {
-            onStreamFinished: root.headsetState = Logic.headsetStatus(text)
+            onStreamFinished: {
+                root.headsetState = Logic.headsetStatus(text);
+                if (!root.switching)
+                    root.asked = {
+                        mode: "",
+                        codec: ""
+                    };
+            }
         }
     }
 
@@ -389,7 +424,10 @@ Singleton {
         id: settled
 
         interval: 1000
-        onTriggered: root.refreshHeadset()
+        onTriggered: {
+            root.switching = headsetSwitch.running;
+            root.refreshHeadset();
+        }
     }
 
     Process {
@@ -398,11 +436,16 @@ Singleton {
         command: ["dot-audio", "devices", "--json"]
         running: true
         stdout: StdioCollector {
+            // A read that failed (nothing, or no JSON) changes nothing. One whose `pw-dump` was
+            // taken before a device came follows only what it holds; the read kept for after
+            // follows the rest.
             onStreamFinished: {
+                if (!Logic.readable(text))
+                    return;
                 root.deviceState = Logic.devicesStatus(text);
-                if (root.sink)
+                if (root.sink && root.device(root.sink.name))
                     root.keep(Logic.followSink(root.defaultsState, root.defaults, root.sink.name));
-                if (root.source)
+                if (root.source && root.device(root.source.name))
                     root.keep(Logic.followSource(root.defaultsState, root.defaults, root.sink?.name ?? "", root.source.name));
             }
         }

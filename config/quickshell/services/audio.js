@@ -205,6 +205,16 @@ function linkWords(kind) {
         })[kind] ?? "";
 }
 
+// Whether `text` is an answer at all: a JSON object, which a failed run never prints.
+function readable(text) {
+    try {
+        const value = JSON.parse(text);
+        return value !== null && typeof value === "object";
+    } catch (e) {
+        return false;
+    }
+}
+
 // `dot-audio devices --json`: every output and input, and the defaults to pick from. Output that
 // isn't the JSON lists nothing.
 function devicesStatus(text) {

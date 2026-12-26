@@ -17,6 +17,7 @@ TestCase {
     property var mic: null
     property var phones: null
     property var phonesMic: null
+    property var screenOut: null
 
     readonly property var builtIn: ({
             key: "speakers",
@@ -25,6 +26,14 @@ TestCase {
             set: true,
             output: suite.listed("speakers", "builtin"),
             input: suite.listed("mic", "builtin")
+        })
+    readonly property var screen: ({
+            key: "screen",
+            name: "LG ULTRAGEAR",
+            kind: "hdmi",
+            set: false,
+            output: suite.listed("screen", "hdmi"),
+            input: null
         })
     readonly property var headset: ({
             key: "phones",
@@ -106,6 +115,7 @@ TestCase {
             "dot-audio headset status --json": headsetAnswer ?? ""
         };
         Commands.asked = [];
+        Commands.held = [];
         ShellState.audioDefault = "";
         ShellState.audioOutput = "";
         ShellState.audioInput = "";
@@ -113,6 +123,7 @@ TestCase {
         suite.mic = suite.node("mic", false, 0.8);
         suite.phones = suite.node("phones", true, 0.5);
         suite.phonesMic = suite.node("phones-mic", false, 0.8);
+        suite.screenOut = suite.node("screen", true, 0.5);
         Pipewire.nodes.values = [suite.speakers, suite.mic];
         Pipewire.linkGroups.values = [];
         Pipewire.defaultAudioSink = suite.speakers;
@@ -145,6 +156,109 @@ TestCase {
         compare(suite.service.chosen.key, "phones");
         compare(suite.service.ownOutput, "");
         compare(suite.service.ownInput, "");
+    }
+
+    // A read whose `pw-dump` was taken before the headset came ends after it became the default:
+    // it is followed by the read kept for after, which holds it.
+    function test_a_read_from_before_the_headset_came_leaves_it_to_the_next_read() {
+        suite.start([suite.builtIn]);
+        Commands.held = ["dot-audio devices --json"];
+        suite.service.refreshDevices();
+        wait(0);
+
+        Commands.given = Object.assign({}, Commands.given, {
+            "dot-audio devices --json": suite.devices([suite.builtIn, suite.headset])
+        });
+        Pipewire.nodes.values = [suite.speakers, suite.mic, suite.phones, suite.phonesMic];
+        Pipewire.defaultAudioSink = suite.phones;
+        Pipewire.defaultAudioSource = suite.phonesMic;
+        Commands.held = [];
+        Commands.release("dot-audio devices --json");
+        tryVerify(() => suite.service.defaults.length === 2);
+        wait(0);
+
+        compare(suite.service.chosen.key, "phones");
+        compare(suite.service.ownOutput, "");
+        compare(suite.service.ownInput, "");
+    }
+
+    // A failed `pw-dump` answers nothing, which changes nothing saved or listed.
+    function test_an_empty_read_changes_nothing() {
+        suite.start([suite.builtIn, suite.headset]);
+        ShellState.audioDefault = "speakers";
+        Commands.given = Object.assign({}, Commands.given, {
+            "dot-audio devices --json": ""
+        });
+
+        suite.service.refreshDevices();
+        tryVerify(() => suite.asked("dot-audio devices --json") === 1);
+        wait(0);
+
+        compare(ShellState.audioDefault, "speakers");
+        compare(ShellState.audioOutput, "");
+        compare(ShellState.audioInput, "");
+        compare(suite.service.defaults.length, 2);
+    }
+
+    // With nothing saved the Default follows the output, until a side is given its own device:
+    // that is kept over the Default as it was then.
+    function test_an_own_output_with_nothing_saved_keeps_the_default() {
+        suite.start([suite.builtIn, suite.screen]);
+        Pipewire.nodes.values = [suite.speakers, suite.mic, suite.screenOut];
+        wait(0);
+
+        suite.service.setOwnOutput("screen");
+        compare(Pipewire.preferredDefaultAudioSink, suite.screenOut);
+        Pipewire.defaultAudioSink = suite.screenOut;
+        wait(0);
+
+        compare(suite.service.chosen.key, "speakers");
+        compare(suite.service.ownOutput, "screen");
+        compare(suite.service.ownInput, "");
+    }
+
+    // Asked for Calls, then Music again before the switch has ended: the mode last asked for is
+    // what runs last, and what the panel shows meanwhile.
+    function test_a_change_of_mind_during_a_switch_runs_after_it() {
+        suite.start([suite.builtIn], suite.headsetStatus("music"));
+        Commands.held = ["dot-audio headset calls"];
+
+        suite.service.setHeadsetMode("calls");
+        wait(0);
+        compare(suite.service.headsetMode, "calls");
+        suite.service.setHeadsetMode("music");
+        compare(suite.service.headsetMode, "music");
+        Commands.held = [];
+        Commands.release("dot-audio headset calls");
+        wait(0);
+
+        const switches = Commands.asked.filter(line => line.startsWith("dot-audio headset ") && !line.endsWith("--json"));
+        compare(switches, ["dot-audio headset calls", "dot-audio headset music"]);
+    }
+
+    function test_a_change_of_mind_on_the_codec_runs_after_it() {
+        suite.start([suite.builtIn], suite.headsetStatus("music"));
+        Commands.held = ["dot-audio codec aac"];
+
+        suite.service.setHeadsetCodec("aac");
+        wait(0);
+        compare(suite.service.headsetCodec, "aac");
+        suite.service.setHeadsetCodec("ldac");
+        Commands.held = [];
+        Commands.release("dot-audio codec aac");
+        wait(0);
+
+        compare(Commands.asked.filter(line => line.startsWith("dot-audio codec")), ["dot-audio codec aac", "dot-audio codec ldac"]);
+    }
+
+    // A switch that fails leaves the mode as it is read, once the switch has settled.
+    function test_the_mode_asked_for_gives_way_to_the_one_read_once_settled() {
+        suite.start([suite.builtIn], suite.headsetStatus("music"));
+
+        suite.service.setHeadsetMode("calls");
+        compare(suite.service.headsetMode, "calls");
+
+        tryCompare(suite.service, "headsetMode", "music", 3000);
     }
 
     function test_an_output_moved_from_outside_keeps_the_mic_in_use_as_the_inputs_own() {
