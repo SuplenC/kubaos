@@ -308,7 +308,9 @@ function stills(): HTMLElement {
     const drawn = glass(document.createElement("span"));
     drawn.classList.add("k-lock-window", "gl-window");
     drawn.style.setProperty("--corner", corner.css);
-    Object.assign(drawn.style, { left: place.left, top: place.top, width: place.width, height: place.height });
+    // Each share of the screen down to a whole device pixel, as the builds tile windows.
+    const whole = (share: string) => `round(down, ${share}, 1px)`;
+    Object.assign(drawn.style, { left: whole(place.left), top: whole(place.top), width: whole(place.width), height: whole(place.height) });
     drawn.append(text(place.title, "body_strong", "on_surface"), text(place.line, "small", "on_surface_variant"));
     room.append(drawn);
   }
