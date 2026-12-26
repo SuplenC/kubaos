@@ -135,11 +135,22 @@ writeShellApplication {
     }
 
     # ended LOG PID: waits for PID, a render, to end, and ends it once LOG says it has reported
-    # every part (`parts done`): nothing Qt says while it takes the page down is read.
+    # every part (`parts done`): nothing Qt says while it takes the page down is read. A render
+    # past its deadline is ended too, and the parts it didn't report fail it below. A part fails
+    # on its own when it doesn't compile, settle or hold still; the deadline is for whatever else
+    # waits for ever, a grab that never comes back. A frame's render takes about a minute and a
+    # shot's up to a quarter of an hour on a busy machine.
+    deadline=600
+    [[ $what != shots ]] || deadline=2400
     ended() {
-      local log=$1 pid=$2
+      local log=$1 pid=$2 started=$SECONDS
       while kill -0 "$pid" 2>/dev/null; do
         if grep -q 'parts done [0-9]*$' "$log"; then
+          kill "$pid" 2>/dev/null || true
+          break
+        fi
+        if ((SECONDS - started > deadline)); then
+          echo "qml-specimen: the render was still running after $deadline s" >>"$log"
           kill "$pid" 2>/dev/null || true
           break
         fi

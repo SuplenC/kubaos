@@ -66,12 +66,13 @@ Window {
     }
 
     // The page's file with every section of its list taken out but the one at `keep`, or every one
-    // for -1.
-    function partText(keep: int): string {
+    // for -1. Each line kept is listed in `from` by its line in the page's file, counted from 1,
+    // so an error in the part is told where it is in the page.
+    function partText(keep: int, from: var): string {
         const kept = [];
         let section = -1;
         let closing = "";
-        for (const line of window.lines) {
+        for (const [index, line] of window.lines.entries()) {
             if (closing !== "") {
                 if (line === closing)
                     closing = "";
@@ -83,8 +84,26 @@ Window {
                 continue;
             }
             kept.push(line);
+            from.push(index + 1);
         }
         return kept.join("\n");
+    }
+
+    // What made a part fail to compile, a line an error, each where it is: in the page's own file
+    // for the part's lines, in a section's file for its own.
+    function compileErrors(error: var, url: string, from: var): string {
+        const errors = error.qmlErrors ?? [{
+                fileName: url,
+                lineNumber: 0,
+                columnNumber: 0,
+                message: String(error)
+            }];
+        return errors.map(one => {
+            const inPart = one.fileName === url || one.fileName === "";
+            const file = inPart ? window.source.toString() : one.fileName;
+            const line = inPart ? from[one.lineNumber - 1] ?? one.lineNumber : one.lineNumber;
+            return `${file}:${line}:${one.columnNumber}: ${one.message}`;
+        }).join("\n");
     }
 
     // `title` in lower case, each run of characters but `a`–`z` and digits one hyphen, none at
@@ -100,7 +119,17 @@ Window {
         // A file of its own beside the page's, so its relative imports resolve as the page's and
         // Qt never mistakes it for the page's file, which its cache of compiled files keys by.
         const url = window.source.toString().replace(/\.qml$/, `.part-${at + 1}.qml`);
-        const part = Qt.createQmlObject(window.partText(at), page, url);
+        const from = [];
+        const text = window.partText(at, from);
+        let part = null;
+        try {
+            part = Qt.createQmlObject(text, page, url);
+        } catch (error) {
+            // Nothing else would end the render: no timer runs until the part is made.
+            console.error(`${at < 0 ? "the head" : `section ${at + 1}`} of ${window.pageName} doesn't compile:\n${window.compileErrors(error, url, from)}`);
+            Qt.exit(1);
+            return;
+        }
         part.width = Qt.binding(() => window.width);
         part.head = at < 0;
         if ("shownScale" in part)
@@ -342,16 +371,26 @@ Window {
 
         property string last: ""
         property bool measured: false
+        // A part whose reports still differ after this many ms never settles, and fails.
+        readonly property int longest: 30000
+        property real started: 0
 
         function begin(): void {
             settle.last = "";
             settle.measured = false;
+            settle.started = Date.now();
             settle.restart();
         }
 
         interval: 100
         repeat: true
         onTriggered: {
+            if (Date.now() - settle.started > settle.longest) {
+                settle.stop();
+                console.error(`${window.pageName}-${window.partName} didn't settle: its reports still differed after ${settle.longest} ms`);
+                Qt.exit(1);
+                return;
+            }
             window.reported.relayout();
             const frame = window.frame();
             if (frame === null) {
