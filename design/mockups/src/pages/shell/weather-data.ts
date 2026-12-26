@@ -105,11 +105,11 @@ function city(name: string, iana: string, offset: number, weather: Weather, temp
   return { name, iana, offset, weather, temperature, high: temperature + 3, low: temperature - 5, feels: temperature - 2, warning: "none", week, sunrise: "06:40", sunset: "17:10", ...extra };
 }
 
-/** A long warning, as the National Weather Service wrote it on 25 December 2026, its lines broken as its feed breaks them. */
+/** A long warning, as the National Weather Service's Seattle office wrote it on 25 December 2026: its WHAT, its lines broken as its feed breaks them, the label and the other bullets left out as the service leaves them. */
 const COASTAL_FLOOD: Warning = {
   title: "Coastal Flood Advisory until 15:00",
   words:
-    "* WHAT...For the Coastal Flood Advisory, minor coastal flooding.\nInundation of around 2.5 feet above ground level is possible\nalong shorelines and low-lying coastal areas. For the Coastal\nFlood Warning, significant coastal flooding expected. Inundation\nof 3 to 3.25 feet above ground level is possible along\nshorelines and low- lying coastal areas.\n\n* WHERE...Lowlands of Western Skagit and Northwestern Snohomish\nCounties, Downtown Everett / Marysville Area, Shoreline /\nLynnwood / South Everett Area, City of Seattle, Lowlands of\nPierce and Southern King Counties, Olympia and Southern Puget\nSound, Southern Hood Canal, Northern Hood Canal, Eastern\nKitsap County and Island County zones.\n\n* WHEN...For the Coastal Flood Advisory, until 3 PM PST this\nafternoon. For the Coastal Flood Warning, from 4 AM to 10 AM\nPST Saturday.\n\n* IMPACTS...Significant coastal flooding due to high tides and\nstorm surge is expected. This is expected to lead to numerous\nroad closures. Low lying property including homes, businesses,\nand some critical infrastructure may be inundated. Shoreline\nerosion or damage may occur.",
+    "For the Coastal Flood Advisory, minor coastal flooding.\nInundation of around 2.5 feet above ground level is possible\nalong shorelines and low-lying coastal areas. For the Coastal\nFlood Warning, significant coastal flooding expected. Inundation\nof 3 to 3.25 feet above ground level is possible along\nshorelines and low- lying coastal areas.",
   credit: "NWS Seattle WA.",
 };
 
@@ -120,7 +120,7 @@ export const CITIES: readonly City[] = [
   city("London", "Europe/London", -1, "overcast", 11),
   city("Reykjavik", "Atlantic/Reykjavik", -1, "snow", -2, { sunrise: "09:21", sunset: "17:02", warning: "unreachable" }),
   city("Rio de Janeiro", "America/Sao_Paulo", -4, "partly", 27),
-  city("San Francisco Bay Area", "America/Los_Angeles", -9, "fog", 13, { warning: COASTAL_FLOOD }),
+  city("Seattle–Tacoma–Bellevue", "America/Los_Angeles", -9, "fog", 13, { warning: COASTAL_FLOOD }),
   city("Sydney", "Australia/Sydney", 10, "clear", 22),
   city("Cairo", "Africa/Cairo", 1, "clear", 31, { warning: { noSource: "Egypt has no official weather warnings we can read." } }),
 ];

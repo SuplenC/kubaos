@@ -12,7 +12,7 @@ var here = 3600;
 
 // The mockups' eight cities as extra clocks, each `offset` its seconds from UTC and `relative`
 // from home's.
-var zones = [["Tokyo", "Asia/Tokyo", 8], ["New York", "America/New_York", -5], ["London", "Europe/London", -1], ["Reykjavik", "Atlantic/Reykjavik", -1], ["Rio de Janeiro", "America/Sao_Paulo", -4], ["San Francisco Bay Area", "America/Los_Angeles", -9], ["Sydney", "Australia/Sydney", 10], ["Cairo", "Africa/Cairo", 1]].map(([label, name, hours]) => ({
+var zones = [["Tokyo", "Asia/Tokyo", 8], ["New York", "America/New_York", -5], ["London", "Europe/London", -1], ["Reykjavik", "Atlantic/Reykjavik", -1], ["Rio de Janeiro", "America/Sao_Paulo", -4], ["Seattle–Tacoma–Bellevue", "America/Los_Angeles", -9], ["Sydney", "Australia/Sydney", 10], ["Cairo", "Africa/Cairo", 1]].map(([label, name, hours]) => ({
     label: label,
     name: name,
     offset: here + hours * 3600,
@@ -212,11 +212,12 @@ function city(name, zone, offset, weather, temperature, extra) {
     };
 }
 
-// A long warning, as the National Weather Service wrote it on 25 December 2026, its lines broken
-// as its feed breaks them: the mockups' Bay Area's.
+// A long warning, as the National Weather Service's Seattle office wrote it on 25 December 2026:
+// its WHAT, its lines broken as its feed breaks them, as the service gives it; the mockups'
+// Seattle's.
 const coastalFlood = {
     event: "Coastal Flood Advisory",
-    description: "* WHAT...For the Coastal Flood Advisory, minor coastal flooding.\nInundation of around 2.5 feet above ground level is possible\nalong shorelines and low-lying coastal areas. For the Coastal\nFlood Warning, significant coastal flooding expected. Inundation\nof 3 to 3.25 feet above ground level is possible along\nshorelines and low- lying coastal areas.\n\n* WHERE...Lowlands of Western Skagit and Northwestern Snohomish\nCounties, Downtown Everett / Marysville Area, Shoreline /\nLynnwood / South Everett Area, City of Seattle, Lowlands of\nPierce and Southern King Counties, Olympia and Southern Puget\nSound, Southern Hood Canal, Northern Hood Canal, Eastern\nKitsap County and Island County zones.\n\n* WHEN...For the Coastal Flood Advisory, until 3 PM PST this\nafternoon. For the Coastal Flood Warning, from 4 AM to 10 AM\nPST Saturday.\n\n* IMPACTS...Significant coastal flooding due to high tides and\nstorm surge is expected. This is expected to lead to numerous\nroad closures. Low lying property including homes, businesses,\nand some critical infrastructure may be inundated. Shoreline\nerosion or damage may occur.",
+    description: "For the Coastal Flood Advisory, minor coastal flooding.\nInundation of around 2.5 feet above ground level is possible\nalong shorelines and low-lying coastal areas. For the Coastal\nFlood Warning, significant coastal flooding expected. Inundation\nof 3 to 3.25 feet above ground level is possible along\nshorelines and low- lying coastal areas.",
     service: "NWS Seattle WA",
     level: null,
     sent: at(0, 19, 12),
@@ -259,7 +260,7 @@ const made = {
             sunrise: "09:21",
             sunset: "17:02",
             warnings: "unreachable"
-        }), city("Rio de Janeiro", "America/Sao_Paulo", -4, "partly", 27, {}), city("San Francisco Bay Area", "America/Los_Angeles", -9, "fog", 13, {
+        }), city("Rio de Janeiro", "America/Sao_Paulo", -4, "partly", 27, {}), city("Seattle–Tacoma–Bellevue", "America/Los_Angeles", -9, "fog", 13, {
             warning: coastalFlood,
             warningsFrom: "nws"
         }), city("Sydney", "Australia/Sydney", 10, "clear", 22, {}), city("Cairo", "Africa/Cairo", 1, "clear", 31, {

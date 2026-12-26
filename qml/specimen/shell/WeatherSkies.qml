@@ -101,7 +101,7 @@ K.Section {
             weather: "partly"
         },
         {
-            city: "San Francisco Bay Area",
+            city: "Seattle–Tacoma–Bellevue",
             time: "12:47",
             temperature: "13°",
             offset: "−9 h",
