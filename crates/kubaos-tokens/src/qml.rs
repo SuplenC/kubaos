@@ -574,6 +574,12 @@ fn types(out: &mut Writer, tokens: &Tokens) {
                 families.name(family)
             ));
         }
+        out.line("        // A kana or kanji KubaOS can't know, an app's name's initial: the whole family the");
+        out.line("        // system installs, where `jp` is cut to the words KubaOS writes itself.");
+        out.line(format!(
+            "        readonly property string jpNames: {:?}",
+            families.jp_names
+        ));
     });
     out.group(
         "    ",

@@ -274,6 +274,9 @@ pub struct Families {
     pub sans: String,
     pub mono: String,
     pub jp: String,
+    /// The family a kana or kanji the system can't know draws in: no type style's, so a field of
+    /// its own.
+    pub jp_names: String,
 }
 
 impl Families {

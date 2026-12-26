@@ -95,6 +95,14 @@ rec {
     };
   });
 
+  # M PLUS 1 Accents, the Japanese accents' font: M PLUS 1 Medium cut to the
+  # kana and kanji KubaOS writes itself, the very file kubaos-ui bundles
+  # (crates/kubaos-ui/assets/make-fonts.sh), so the shell draws its accents
+  # from the same letters as the iced apps and the mockups.
+  kubaos-accents-font = pkgs.runCommand "kubaos-accents-font" { } ''
+    install -Dm444 ${../crates/kubaos-ui/assets/fonts/MPLUS1-subset.ttf} $out/share/fonts/truetype/MPLUS1-Accents.ttf
+  '';
+
   # The Suites' toolchain manager, pinned with the release and unable to
   # update itself (home/curated/mise.nix). home/shell.nix installs it and
   # runs its shell hook.

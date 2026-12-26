@@ -201,12 +201,12 @@ Item {
         sourceComponent: Item {
             objectName: "initial"
 
-            // The letter's style in the family that draws it: M PLUS 1 for a kana or a kanji,
-            // which Geist doesn't draw, as iced picks it. Qt's own fallback skips a font that
-            // covers part of a language, as the kanji kubaos-ui bundles are, and on a machine with
-            // another CJK font installed would draw it in that one.
+            // The letter's style in the family that draws it: for a kana or a kanji, which Geist
+            // doesn't draw, the whole M PLUS 1 the system installs, as iced picks it, since an
+            // app's name can start with a character the bundled accents don't hold. Qt's own
+            // fallback would draw it in any CJK font the machine has.
             readonly property QtObject font: QtObject {
-                readonly property string family: root.japanese(root.letter) ? Tokens.font.jp : root.letterStyle.family
+                readonly property string family: root.japanese(root.letter) ? Tokens.font.jpNames : root.letterStyle.family
                 readonly property int weight: root.letterStyle.weight
                 readonly property int size: root.letterStyle.size
                 readonly property int line: root.letterStyle.line

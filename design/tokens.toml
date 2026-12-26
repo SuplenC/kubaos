@@ -441,7 +441,12 @@ canvas = [50, 21]
 [font.family]
 sans = "Geist"
 mono = "Geist Mono"
-jp = "M PLUS 1"
+# The Japanese accents: M PLUS 1 Medium cut to the kana and kanji KubaOS writes itself, bundled by
+# kubaos-ui and installed for the shell under a name of its own.
+jp = "M PLUS 1 Accents"
+# A kana or kanji KubaOS can't know, an app's name's initial: the whole M PLUS 1 the system
+# installs, at the weight its style asks for.
+jp_names = "M PLUS 1"
 
 # Type styles: size and line height in logical pixels, a weight and a family
 # from above. A single-line control's label takes the control's content box as

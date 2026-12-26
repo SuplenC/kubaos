@@ -5,9 +5,11 @@
 //! drawn into a picture or a test with no window) reads whatever fonts the machine has installed,
 //! or none: a table's numbers then run into each other. So every measure and shaping of the
 //! library's text goes through here, which loads [`FONTS`] first, and a width never depends on when
-//! it was taken or on the machine. A machine's own copy of one of the library's families goes: a
-//! font found by its family takes the first face that matches, which is an installed one where the
-//! machine has it, an `.otf` the subset's `.ttf` was cut from, say, whose rasters differ.
+//! it was taken or on the machine. A machine's own copy of one of the type styles' families goes:
+//! a font found by its family takes the first face that matches, which is an installed one where
+//! the machine has it, a variable Geist, say, whose rasters differ. The whole M PLUS 1 a machine
+//! installs is another family ([`crate::tokens::JP_NAMES`]) and stays, for the kana and kanji
+//! the library can't know.
 //!
 //! # Owns
 //!
@@ -113,3 +115,6 @@ pub(crate) fn fonts() -> RwLockWriteGuard<'static, FontSystem> {
     load_fonts();
     font_system().write().expect("font system lock poisoned")
 }
+
+#[cfg(test)]
+mod tests;

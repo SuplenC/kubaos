@@ -31,7 +31,7 @@ Item {
     QtObject {
         id: font
 
-        readonly property string family: tile.japanese(tile.letter) ? Tokens.font.jp : root.style.family
+        readonly property string family: tile.japanese(tile.letter) ? Tokens.font.jpNames : root.style.family
         readonly property int weight: root.style.weight
         readonly property int size: root.style.size
         readonly property int line: root.style.line

@@ -98,6 +98,27 @@ pub fn family_font(family: Family, weight: Weight) -> Font {
     }
 }
 
+/// The font a kana or kanji KubaOS can't know draws in at `weight`, an app's name's initial: the
+/// whole M PLUS 1 the system installs, and the fallback's where a machine has none.
+pub fn names_font(weight: Weight) -> Font {
+    Font {
+        family: font::Family::Name(crate::tokens::JP_NAMES),
+        ..family_font(Family::Jp, weight)
+    }
+}
+
+/// Whether `c` is a kana or a kanji, which M PLUS 1 draws and Geist doesn't: CJK's ideographs
+/// through Extension G (U+3134F), its compatibility ones, and full- and half-width kana.
+pub(crate) fn japanese(c: char) -> bool {
+    matches!(c,
+        '\u{3040}'..='\u{30ff}'
+        | '\u{3400}'..='\u{4dbf}'
+        | '\u{4e00}'..='\u{9fff}'
+        | '\u{f900}'..='\u{faff}'
+        | '\u{ff66}'..='\u{ff9f}'
+        | '\u{20000}'..='\u{3134f}')
+}
+
 /// The font a type style draws with.
 pub fn font(style: Type) -> Font {
     family_font(style.family(), style.weight())

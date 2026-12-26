@@ -84,9 +84,10 @@ Kōbō is the reference. Kuba designed it; the shell's look was inherited from s
 |---|---|
 | Geist (`sans`) | The interface. Geist 1.8.1 is also the system font (`geist-font` in the curated set), so the shell, the iced apps and GTK draw the same letters. |
 | Geist Mono (`mono`) | Anything typed or read by a machine: logs, paths, commands, the keys on keycaps, timings. The terminals too (on trial). |
-| M PLUS 1 (`jp`) | The Japanese accents above titles. |
+| M PLUS 1 Accents (`jp`) | The Japanese accents above titles, and every other kana and kanji KubaOS writes itself: M PLUS 1 Medium cut to the characters in the folders `crates/kubaos-ui/assets/accent-sources` names, under a name of its own (`kubaos-accents-font` in the curated set, for the shell). |
+| M PLUS 1 (`jp_names`) | A kana or kanji KubaOS can't know, at the weight its style asks for: an app's name's initial. The whole family, which the system installs; a machine without it draws the initial in its fallback. |
 
-`kubaos-ui` embeds the fonts it uses, so an app draws the same on a machine with none installed.
+`kubaos-ui` embeds the fonts its type styles use, so an app draws the same on a machine with none installed, and its own text loads them before it measures anything. A test holds the accents font to the sources: every kana and kanji written there has a glyph in it.
 
 **Sizes:** 11, 12, 13, 14, 16, 20, 24, 32, 48, 64, 80, 384 (`rules.font_sizes`). 64 is the hero's alone, 384 the lock screen's clock's at rest, and 80 the clock of the shell's lock surface as it is built. **Every line height is a multiple of 4**, so text boxes stay on the grid. `kubaos-tokens` refuses any other size, and any line height off the grid.
 
@@ -96,7 +97,7 @@ Kōbō is the reference. Kuba designed it; the shell's look was inherited from s
 |---|---|---|---|
 | `clock_rest` | 384 / 384 | light | The lock screen's clock at rest, with only the wallpaper round it: digits about 280 tall, which the city's cut-out may stand in front of. Its line is its size, so the digits sit on the grid wherever the wallpaper places them. |
 | `clock` | 80 / 88 | light | The clock of the shell's lock surface as it is built (`modules/lock/LockSurface.qml`), over its password field: a step above the hero, light like every big figure. The lock's mockup has no awake size of its own: its awake clock is the rest clock `scale.clock_awake` along its flight to the bar. The clock popup's time stays `hero_number`. |
-| `clock_place` | 20 / 24 | medium, M PLUS 1 | Where and which day in Japanese, the first half of the kicker above the lock screen's clock. |
+| `clock_place` | 20 / 24 | medium, M PLUS 1 Accents | Where and which day in Japanese, the first half of the kicker above the lock screen's clock. |
 | `clock_date` | 20 / 24 | medium | The date, the kicker's second half after where and which day: one line with `clock_place`, a style each since Geist draws no kanji. |
 | `hero` | 64 / 72 | semibold | Words at the hero size: Kōbō's welcome line and its done screen's headline, nothing else. The first and the last thing an install shows get the same size. |
 | `hero_number` | 64 / 72 | light | Numbers at the hero size: the install percent, the clock popup's time. Light, so a big figure doesn't shout. |
@@ -115,7 +116,7 @@ Kōbō is the reference. Kuba designed it; the shell's look was inherited from s
 | `label_number` | 12 / 16 | medium, tabular figures | A number that changes in place: a slider's value. |
 | `small` | 12 / 16 | regular | A note under a field, a subtitle under a row's title. |
 | `caption` | 11 / 16 | regular | What a key hint's key does, version lines, the smallest print. |
-| `accent` | 13 / 20 | medium, M PLUS 1 | The Japanese accent above a title. |
+| `accent` | 13 / 20 | medium, M PLUS 1 Accents | The Japanese accent above a title. |
 | `workspace_digit` | 13 / 20 | medium | The bar's workspace digit, the kanji's size, one weight lit or not. |
 | `mono` | 12 / 16 | regular, Geist Mono | Logs, device paths, timings. |
 | `keycap` | 11 / 20 | medium, Geist Mono | The key on a `Keycap`, on the keycap's 20 line so it centres in it. |

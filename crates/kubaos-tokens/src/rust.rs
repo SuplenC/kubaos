@@ -576,6 +576,10 @@ fn contrast(out: &mut Writer, tokens: &Tokens) {
 
 fn types(out: &mut Writer, tokens: &Tokens) {
     let families = &tokens.font.family;
+    out.line("/// The family a kana or kanji KubaOS can't know draws in, an app's name's initial: the whole");
+    out.line("/// family the system installs, where [`Family::Jp`] is cut to the words KubaOS writes itself.");
+    out.line(format!("pub const JP_NAMES: &str = {:?};", families.jp_names));
+    out.blank();
     scale(
         out,
         &Scale {

@@ -34,12 +34,11 @@ use unicode_segmentation::UnicodeSegmentation as _;
 
 use super::half_up;
 use crate::scale::Scale;
-use crate::text::family_font;
 use crate::text::font;
 use crate::text::ink;
 use crate::text::line_height;
+use crate::text::names_font;
 use crate::text::reshape;
-use crate::tokens::Family;
 use crate::tokens::Type;
 
 type Paragraph = <Renderer as text::Renderer>::Paragraph;
@@ -98,26 +97,19 @@ fn device(scale: Scale, logical: f32) -> f32 {
     scale.to_device(logical).round()
 }
 
-/// Whether `letter` is a kana or a kanji, which M PLUS 1 draws and Geist doesn't: CJK's
-/// ideographs through Extension G (U+3134F), its compatibility ones, and full- and half-width kana.
+/// Whether `letter` starts with a kana or a kanji.
 pub(super) fn japanese(letter: &str) -> bool {
-    letter.chars().next().is_some_and(|c| {
-        matches!(c,
-            '\u{3040}'..='\u{30ff}'
-            | '\u{3400}'..='\u{4dbf}'
-            | '\u{4e00}'..='\u{9fff}'
-            | '\u{f900}'..='\u{faff}'
-            | '\u{ff66}'..='\u{ff9f}'
-            | '\u{20000}'..='\u{3134f}')
-    })
+    letter.chars().next().is_some_and(crate::text::japanese)
 }
 
 impl Initial {
-    /// The font the letter is drawn in: its style's, or M PLUS 1 for a kana or a kanji, named
-    /// rather than left to the fallback, which on a machine with another CJK font draws it there.
+    /// The font the letter is drawn in: its style's, or for a kana or a kanji the whole M PLUS 1
+    /// the system installs at the style's weight, named rather than left to the fallback, which on
+    /// a machine with another CJK font draws it there. The bundled accents are cut to the words
+    /// KubaOS writes itself, and an app's name can start with any character.
     fn font(&self) -> iced::Font {
         if japanese(&self.letter) {
-            family_font(Family::Jp, self.style.weight())
+            names_font(self.style.weight())
         } else {
             font(self.style)
         }
