@@ -247,9 +247,10 @@ struct Drag {
     key: String,
     /// Where the pointer was, down the list, when the row was last where it is.
     from: f32,
-    /// Whether a move was sent that the order hasn't taken yet: until it has, the row's place is
-    /// the old one, and a second move would be sent from it.
-    sent: bool,
+    /// How far down the pointer a move sent and not yet answered takes the row. Until the owner
+    /// answers, the row's place is the old one and a second move would be sent from it; taken,
+    /// `from` goes on by it, and refused, the row is where it was and `from` stays.
+    sent: Option<f32>,
 }
 
 /// A row gliding to its place: how far from it it started, and when.
@@ -352,8 +353,12 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Rows<'_, M> {
             state.keys.clone_from(&self.keys);
             state.reordered = true;
             if let Some(drag) = &mut state.drag {
-                drag.sent = false;
+                drag.from += drag.sent.unwrap_or(0.0);
             }
+        }
+        // By the next view the owner has answered a move sent, taking it or not.
+        if let Some(drag) = &mut state.drag {
+            drag.sent = None;
         }
         tree.diff_children(&self.lines);
     }
@@ -443,7 +448,7 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Rows<'_, M> {
                     state.drag = Some(Drag {
                         key: key.clone(),
                         from: at.y,
-                        sent: false,
+                        sent: None,
                     });
                     shell.capture_event();
                     shell.request_redraw();
@@ -452,7 +457,7 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Rows<'_, M> {
             }
             Event::Mouse(mouse::Event::CursorMoved { .. }) if state.drag.is_some() => {
                 if let (Some(drag), Some(on_move)) = (&mut state.drag, &self.on_move)
-                    && !drag.sent
+                    && drag.sent.is_none()
                     // The cursor, not the event's position: a scrollable round the list hands it
                     // on scrolled, as the press read it, and levitated once it leaves.
                     && let Some(position) = cursor.land().position()
@@ -469,8 +474,7 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Rows<'_, M> {
                     if to != at {
                         #[expect(clippy::cast_precision_loss, reason = "a few rows")]
                         let moved = (to as f32 - at as f32) * pitch;
-                        drag.from += moved;
-                        drag.sent = true;
+                        drag.sent = Some(moved);
                         shell.publish(on_move(at, to));
                     }
                 }
