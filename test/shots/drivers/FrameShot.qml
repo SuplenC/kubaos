@@ -256,6 +256,13 @@ QtObject {
         } else if (driver.panel === "powermenu") {
             driver.powerDesktop();
             Panels.current = "powermenu";
+        } else if (driver.panel === "playersmenu") {
+            // Opened as a press on now playing's icon opens it, hung under that icon.
+            const playing = driver.find(root, it => typeof it.openMenu === "function" && it.players !== undefined);
+            if (playing)
+                playing.openMenu();
+            else
+                console.warn("shot: no now playing found");
         } else if (driver.panel !== "bar" && !(driver.panel === "counters" && driver.state === "none")) {
             Panels.current = driver.panel;
         }
@@ -309,7 +316,8 @@ QtObject {
             driver.grown.start();
         }
         if (driver.panel === "bar" && driver.state === "traymenu") {
-            const tray = driver.find(root, it => typeof it.openMenu === "function");
+            // Now playing opens a menu too: the tray alone has the ⋯'s list.
+            const tray = driver.find(root, it => typeof it.openMenu === "function" && typeof it.openList === "function");
             if (tray)
                 tray.openMenu(1);
             else
