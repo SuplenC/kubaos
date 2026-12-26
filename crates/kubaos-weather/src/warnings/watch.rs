@@ -242,10 +242,15 @@ impl Watcher {
             return Told::NoSource;
         }
         let key = key(place.point);
-        if let Some(kept) = self.kept.get(&key).filter(|kept| kept.fresh(now)) {
+        // A warning that has ended says nothing of what is in force now: the read due at its end
+        // does, and until it is back the card waits, or says the warnings can't be reached.
+        if let Some(kept) = self
+            .kept
+            .get(&key)
+            .filter(|kept| kept.fresh(now) && kept.ends().is_none_or(|ends| ends > now))
+        {
             return match &kept.read {
                 Read::Unmatched => Told::NoSource,
-                Read::Found(Some(warning)) if warning.ends <= now => Told::Read(None),
                 Read::Found(warning) => Told::Read(warning.clone()),
             };
         }

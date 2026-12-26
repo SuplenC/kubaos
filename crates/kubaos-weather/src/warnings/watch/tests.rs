@@ -359,7 +359,26 @@ fn a_warning_past_its_end_leaves_the_card_and_a_read_is_due_then() {
         "due at the end, before five minutes"
     );
     assert_eq!(watcher.next_change(just_before), Some(fog_ends()));
-    assert_eq!(watcher.told(&koszalin(), fog_ends()), Told::Read(None));
+    assert_eq!(
+        watcher.told(&koszalin(), fog_ends()),
+        Told::Checking,
+        "what is in force now waits for the read due at the end"
+    );
+}
+
+#[test]
+fn a_warning_that_ended_with_the_read_due_then_failed_is_out_of_reach() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = meteoalarm();
+    let mut watcher = watching(&koszalin());
+    let just_before = fog_ends() - 2 * MINUTE;
+    read(&mut watcher, &fetch, dir.path(), just_before);
+    fetch.offline(FEED);
+
+    read(&mut watcher, &fetch, dir.path(), fog_ends());
+
+    assert_eq!(watcher.told(&koszalin(), fog_ends()), Told::Unreachable);
+    assert_eq!(watcher.told(&koszalin(), fog_ends() + 5 * MINUTE), Told::Unreachable);
 }
 
 #[test]
