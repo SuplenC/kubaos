@@ -10,10 +10,10 @@ The shell's Audio panel: QML `AudioPanel` in `config/quickshell/modules/audio/`,
   - **Output:** the output's own device over the default's ("Default" while it follows), the balance's knob (Centre, Left N%, Right N%), and the apps playing, each an `IconTile`, its name over an inline `Select` of where it plays, and its own level.
   - **Input:** the mic's own device and the apps recording. A headset in Music has no mic: an `EmptyState` with "Switch to Calls" in the tab's place.
   - **Options:** noise suppression, echo cancellation and new devices taking over, a `List` of switch rows.
-- **The subtitle** says how things stand, the first case that holds, in this order: no output ("Nowhere to send the noise"), both muted, the output muted, an app recording from a muted mic, an app recording, the mic muted, a default with no mic, Music, Calls, the output past 100%, at 0%, a side or an app moved off the default, the balance off centre, an app playing, noise suppression on, and "Loud and clear" (`modules/audio/panel.js`).
+- **The subtitle** says how things stand, the first case that holds, in this order: no output ("Nowhere to send the noise"), both muted, the output muted, an app recording from a muted mic, an app recording, the mic muted, no mic to hear, Music, Calls, the output past 100%, at 0%, a side or an app moved off the default, the balance off centre, an app playing, noise suppression on, and "Loud and clear" (`modules/audio/panel.js`).
 
 ## The one default device
 
-Picking a default makes its output and its mic the defaults and clears each side's own; giving a side a device of its own keeps the default for the other. An app follows its side unless it is moved; moving it back to Default lets it follow again. The shell keeps the pick and each side's own in its state (`docs/CONTRACTS.md`, "Audio").
+Picking a default makes its output and its mic the defaults and clears each side's own; giving a side a device of its own keeps the default for the other. A default with no mic (a screen, the jack) keeps the mic in use live, and Input names it as its own device rather than "No mic on" the default; "No mic on" stands only when there is no mic to hear. An app follows its side unless it is moved; moving it back to Default lets it follow again. The shell keeps the pick and each side's own in its state (`docs/CONTRACTS.md`, "Audio").
 
 *Not built yet: an app moved to a device shows "Default" while that device is its side's default, since PipeWire doesn't say where a stream was sent once it plays there.*
