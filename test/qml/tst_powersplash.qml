@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import qs.services
 import qs.modules.powermenu
 
 // The power menu's sign: the splash's own pictures where the boot theme is installed, drawn at
@@ -10,8 +11,8 @@ TestCase {
 
     name: "PowerSplash"
     when: windowShown
-    width: 1600
-    height: 1000
+    width: Stills.screen.width
+    height: Stills.screen.height
     visible: true
 
     // Every number at its end: the black, and the whole sign lit.
