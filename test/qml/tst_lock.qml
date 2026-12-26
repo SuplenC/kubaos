@@ -379,6 +379,8 @@ TestCase {
     }
 
     function test_numbers_given_stand_over_the_phase_until_a_move_plays() {
+        // A move an earlier test left playing would stand in for the given numbers.
+        suite.playOut();
         lock.phase = "desktop";
         lock.given = {
             windows: 0,
