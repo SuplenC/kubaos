@@ -33,6 +33,8 @@ QtObject {
     property int stops: 0
     // Every turn of depth asked for, `{ path, on }`, in order, those refused while one runs too.
     property var depthCalls: []
+    // Pictures a test says have a cut-out, by path, with no files of it.
+    property var cut: []
 
     signal applied(string path, bool ok)
 
@@ -107,14 +109,14 @@ QtObject {
     function depthOf(path: string): var {
         const name = path.split("/").pop().replace(/\.[^.]+$/, "");
         const folder = `${Fixtures.depth}/${path.split("/").slice(-2, -1)[0]}/${name}.depth`;
-        const made = Fixtures.depth !== "" && ["shinjuku-purple-hour", "tokyo-tower-blue-hour"].includes(name);
+        const made = root.cut.includes(path) || Fixtures.depth !== "" && ["shinjuku-purple-hour", "tokyo-tower-blue-hour"].includes(name);
         const asked = root.depthAsked[path];
         return {
             made: made,
             flat: asked !== undefined ? !asked : root.flat[path] === true,
             pending: asked !== undefined,
-            cutout: made ? `${folder}/cutout.png` : "",
-            plate: made ? `${folder}/plate.png` : "",
+            cutout: made && !root.cut.includes(path) ? `${folder}/cutout.png` : "",
+            plate: made && !root.cut.includes(path) ? `${folder}/plate.png` : "",
             tint: ""
         };
     }

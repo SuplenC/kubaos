@@ -51,6 +51,25 @@ TestCase {
         anchors.fill: parent
     }
 
+    // How far the picture is stepped out, each time it moves while the gallery steps out.
+    property var outs: []
+
+    Connections {
+        target: picker
+
+        function onOutChanged(): void {
+            if (picker.leaving)
+                suite.outs = suite.outs.concat([picker.out]);
+        }
+    }
+
+    SignalSpy {
+        id: leavings
+
+        target: picker
+        signalName: "leavingChanged"
+    }
+
     Component {
         id: pickerMaker
 
@@ -122,6 +141,7 @@ TestCase {
         Wallpapers.sets = [];
         Wallpapers.stops = 0;
         Wallpapers.depthCalls = [];
+        Wallpapers.cut = [];
         Stills.holders = [];
         Stills.takes = 0;
         Theme.night = false;
@@ -275,13 +295,17 @@ TestCase {
         opened();
         keyClick(Qt.Key_Right);
         tryCompare(picker, "lit", 1, 5000);
+        leavings.clear();
+        suite.outs = [];
         keyClick(Qt.Key_Escape);
         keyClick(Qt.Key_Escape);
-        tryCompare(picker, "leaving", true, 5000);
-        const out = picker.out;
+        verify(picker.cancelling);
+        verify(!picker.leaving, "the second Esc stepped out before the walk back");
         tryCompare(picker, "open", false, 5000);
         compare(Wallpapers.sets, []);
-        verify(out < 1);
+        // Once stepping out, the picture only ever moves out: true as it starts, false as it shuts.
+        compare(leavings.count, 2);
+        verify(suite.outs.every((out, i) => i === 0 || out >= suite.outs[i - 1]), `out fell back: ${suite.outs}`);
     }
 
     function test_nothing_is_taken_while_a_cancel_walks_back() {
@@ -289,20 +313,51 @@ TestCase {
         keyClick(Qt.Key_Right);
         tryCompare(picker, "lit", 1, 5000);
         keyClick(Qt.Key_2);
+        // Esc while the view's move still plays, then keys once it has ended, before the walk
+        // back is over.
+        wait(K.Tokens.duration.long - K.Tokens.duration.short / 2);
         keyClick(Qt.Key_Escape);
-        wait(K.Tokens.duration.medium);
+        wait(K.Tokens.duration.long - K.Tokens.duration.short / 2);
+        verify(picker.cancelling && !picker.leaving);
         keyClick(Qt.Key_Right);
         keyClick(Qt.Key_Return);
+        compare(picker.front, suite.five[0]);
         tryCompare(picker, "open", false, 5000);
         compare(Wallpapers.sets, []);
     }
 
     function test_every_way_out_takes_the_room_away() {
-        opened();
-        verify(Theme.room !== null);
-        keyClick(Qt.Key_Escape);
-        tryCompare(picker, "open", false, 5000);
-        compare(Theme.room, null);
+        const ways = {
+            "Esc on the applied picture": () => keyClick(Qt.Key_Escape),
+            "Esc on another picture": () => {
+                keyClick(Qt.Key_Right);
+                tryCompare(picker, "lit", 1, 5000);
+                keyClick(Qt.Key_Escape);
+            },
+            "Esc from the full screen": () => {
+                keyClick(Qt.Key_F);
+                tryCompare(picker, "busy", false, 5000);
+                keyClick(Qt.Key_Escape);
+            },
+            "the panel closing": () => {
+                picker.shown = false;
+            },
+            "Apply": () => {
+                keyClick(Qt.Key_Right);
+                tryCompare(picker, "lit", 1, 5000);
+                keyClick(Qt.Key_Return);
+            }
+        };
+        for (const way of Object.keys(ways)) {
+            Wallpapers.current = suite.five[0];
+            opened();
+            verify(Theme.room !== null, way);
+            ways[way]();
+            tryCompare(picker, "open", false, 5000);
+            picker.shown = false;
+            tryCompare(picker, "applying", "");
+            compare(Theme.room, null, way);
+        }
     }
 
     function test_the_desktop_s_windows_are_taken_once_at_opening_and_let_go_on_every_way_out() {
@@ -372,13 +427,15 @@ TestCase {
     }
 
     function test_a_shutting_picker_leaves_another_s_room_alone() {
-        const other = {};
-        Theme.setRoom(other, {
-            primary: Tones.sky
-        });
-        Theme.setRoom(picker, null);
-        compare(Theme.room.primary, Tones.sky);
-        Theme.setRoom(other, null);
+        const other = createTemporaryObject(pickerMaker, suite);
+        other.shown = true;
+        tryCompare(other, "busy", false, 5000);
+        opened();
+        verify(Theme.roomOwner === picker);
+        other.shown = false;
+        tryCompare(other, "open", false, 5000);
+        verify(Theme.roomOwner === picker, "the other gallery shutting took this one's room");
+        verify(Theme.room !== null);
     }
 
     function test_the_night_scheme_wins_over_the_room() {
@@ -528,19 +585,18 @@ TestCase {
     }
 
     function test_d_waits_for_the_depth_it_asked_for() {
-        Wallpapers.flat = {
-            [suite.five[0]]: true
-        };
+        Wallpapers.cut = [suite.five[0]];
         Wallpapers.holdDepth = true;
         opened();
         keyClick(Qt.Key_D);
         verify(Wallpapers.depthOf(suite.five[0]).pending);
         keyClick(Qt.Key_D);
-        compare(Wallpapers.depthAsked, {
-            [suite.five[0]]: true
-        });
+        compare(Wallpapers.depthCalls, [{
+                path: suite.five[0],
+                on: false
+            }]);
         Wallpapers.finishDepth();
-        verify(!Wallpapers.depthOf(suite.five[0]).flat);
+        verify(Wallpapers.depthOf(suite.five[0]).flat);
     }
 
     function test_d_on_a_lock_fades_its_clock_out_and_back() {
