@@ -693,6 +693,31 @@ TestCase {
         verify(suite.asked("move_window_to")[0].startsWith('dot.workspaces.move_window_to("0xcode", 23'), suite.asked("move_window_to")[0]);
     }
 
+    function test_a_held_workspace_move_is_dropped_once_that_workspace_goes_into_the_slot() {
+        suite.open(suite.sixOf());
+        suite.liftSpace(22);
+        suite.intoSlot();
+        // The docs' workspace carried into the gap after the editor's: 22's delete goes first.
+        const docs = suite.keyOf(25);
+        suite.liftSpace(25);
+        suite.over({
+            kind: "between",
+            group: 2,
+            index: 1
+        });
+        Overview.drop(false);
+        compare(suite.asked("delete_workspace"), ['dot.workspaces.delete_workspace(22, "DP-2")']);
+        // Before Hyprland answers, the docs' workspace goes into the slot, drawn in its new place.
+        Overview.liftSpace(docs, suite.middle(suite.boxOf(docs)));
+        suite.intoSlot();
+        compare(Overview.pending.id, docs);
+        suite.hyprlandDeletes22();
+        tryCompare(Overview, "reading", null, 3000);
+        wait(K.Tokens.duration.micro);
+        compare(suite.asked("carry"), [], "a workspace waiting to be deleted is not moved");
+        compare(Overview.pending.id, docs, "and still waits in the slot");
+    }
+
     function test_a_workspace_whose_app_refuses_its_delete_comes_back() {
         suite.open(suite.everyday());
         suite.liftSpace(22);

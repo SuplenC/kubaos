@@ -717,6 +717,9 @@ Singleton {
             return desk;
         // Drawn where the person sees it; null when it rides a workspace that waits in the slot.
         const seen = Model.carryOn(desk, held);
+        // A workspace put in the slot since is to be deleted: its earlier move is dropped.
+        if (!seen && held.kind === "space")
+            return desk;
         let lit = held.lit;
         let placed = held.placed;
         // A workspace Hyprland had, gone since, is not stood in for by whatever moved into its
