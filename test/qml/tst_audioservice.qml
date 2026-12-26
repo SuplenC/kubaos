@@ -217,6 +217,24 @@ TestCase {
         compare(suite.service.ownInput, "");
     }
 
+    // The saved default is a headset not here, so the Default shown is the laptop's, PipeWire's
+    // output: an own output moves that output, and the Default stays the laptop's all the same.
+    function test_an_own_output_while_the_saved_default_is_away_keeps_the_default_shown() {
+        suite.start([suite.builtIn, suite.screen]);
+        ShellState.audioDefault = "phones";
+        Pipewire.nodes.values = [suite.speakers, suite.mic, suite.screenOut];
+        wait(0);
+        compare(suite.service.chosen.key, "speakers");
+
+        suite.service.setOwnOutput("screen");
+        Pipewire.defaultAudioSink = suite.screenOut;
+        wait(0);
+
+        compare(suite.service.chosen.key, "speakers");
+        compare(suite.service.ownOutput, "screen");
+        compare(suite.service.ownInput, "");
+    }
+
     // Asked for Calls, then Music again before the switch has ended: the mode last asked for is
     // what runs last, and what the panel shows meanwhile.
     function test_a_change_of_mind_during_a_switch_runs_after_it() {

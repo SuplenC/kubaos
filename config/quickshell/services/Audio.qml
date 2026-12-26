@@ -188,12 +188,13 @@ Singleton {
             root.setDefaultSource(input);
     }
 
-    // Gives the output a device of its own, or with "" back to the default's. With no default saved
-    // (it follows PipeWire's), the one it is over is saved with it, so the Default stays itself.
+    // Gives the output a device of its own, or with "" back to the default's. The default it is over,
+    // the one shown, is saved with it: with none saved, or one saved that is not listed, the shown
+    // one is PipeWire's, which the new output would move, so the Default stays itself.
     function setOwnOutput(name: string): void {
         const target = root.node(name || (root.chosen?.output?.node ?? ""));
         root.keep(Object.assign({}, root.defaultsState, {
-            default: root.defaultsState.default || (root.chosen?.key ?? ""),
+            default: root.chosen?.key || root.defaultsState.default,
             output: name
         }));
         if (target)
@@ -204,7 +205,7 @@ Singleton {
     function setOwnInput(name: string): void {
         const target = root.node(name || (root.chosen?.input?.node ?? ""));
         root.keep(Object.assign({}, root.defaultsState, {
-            default: root.defaultsState.default || (root.chosen?.key ?? ""),
+            default: root.chosen?.key || root.defaultsState.default,
             input: name
         }));
         if (target)
