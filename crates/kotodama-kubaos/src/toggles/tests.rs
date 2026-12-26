@@ -415,13 +415,49 @@ fn audio_device_lists_the_defaults_the_one_playing_first_the_built_in_set_as_one
 }
 
 #[test]
-fn using_a_default_sets_both_sides_through_dot_audio() {
+fn audio_device_marks_the_shells_default_in_use_not_the_one_playing() {
+    let mut runner = machine();
+    runner
+        .outputs
+        .insert("qs ipc call audio chosen".to_owned(), "speakers\n".to_owned());
+
+    let ran = Toggle::AudioDevice
+        .run(RUN, &none(), &mut FakeBus::default(), &runner)
+        .unwrap();
+
+    let rows = rows(ran);
+    assert_eq!(rows[0].0, "audio-device:speakers");
+    assert_eq!(rows[0].2, Some("In use".to_owned()));
+    assert!(!runner.ran().contains(&"wpctl status".to_owned()));
+}
+
+#[test]
+fn using_a_default_picks_it_through_the_shell() {
     let runner = FakeRunner::default();
 
     let ran = use_device("audio-device:bluez_output.AC_80_0A.1", &runner);
 
     assert_eq!(ran, Ok(Ran::Pop("audio-device".into())));
-    assert_eq!(runner.ran(), ["dot-audio device bluez_output.AC_80_0A.1"]);
+    assert_eq!(runner.ran(), ["qs ipc call audio device bluez_output.AC_80_0A.1"]);
+}
+
+#[test]
+fn with_no_shell_using_a_default_sets_both_sides_through_dot_audio() {
+    let runner = FakeRunner {
+        refusing: vec!["qs ipc call audio device bluez_output.AC_80_0A.1".to_owned()],
+        ..FakeRunner::default()
+    };
+
+    let ran = use_device("audio-device:bluez_output.AC_80_0A.1", &runner);
+
+    assert_eq!(ran, Ok(Ran::Pop("audio-device".into())));
+    assert_eq!(
+        runner.ran(),
+        [
+            "qs ipc call audio device bluez_output.AC_80_0A.1",
+            "dot-audio device bluez_output.AC_80_0A.1"
+        ]
+    );
 }
 
 #[test]

@@ -86,6 +86,8 @@ pub struct FakeRunner {
     pub outputs: BTreeMap<String, String>,
     /// Every program fails, saying this.
     pub failing: Option<String>,
+    /// These command lines fail, as a program that isn't there or won't answer does.
+    pub refusing: Vec<String>,
 }
 
 impl FakeRunner {
@@ -105,6 +107,12 @@ impl Runner for FakeRunner {
             return Err(RunError::Failed {
                 program: argv[0].clone(),
                 stderr: stderr.clone(),
+            });
+        }
+        if self.refusing.contains(&argv.join(" ")) {
+            return Err(RunError::Failed {
+                program: argv[0].clone(),
+                stderr: "refused".to_owned(),
             });
         }
         Ok(self.outputs.get(&argv.join(" ")).cloned().unwrap_or_default())

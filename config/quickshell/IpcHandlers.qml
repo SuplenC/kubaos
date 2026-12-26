@@ -37,6 +37,16 @@ Scope {
         function toggle(): void {
             Panels.toggle("audio");
         }
+
+        // The Command menu's Audio device: the panel's one default picked by its key, as the
+        // panel picks it, and the key of the one in use.
+        function device(key: string): void {
+            Audio.pickDefault(key);
+        }
+
+        function chosen(): string {
+            return Audio.chosen?.key ?? "";
+        }
     }
 
     IpcHandler {

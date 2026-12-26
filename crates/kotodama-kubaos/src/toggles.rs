@@ -354,8 +354,17 @@ pub fn use_device(id: &str, runner: &impl Runner) -> Result<Ran, String> {
     let not_a_device = || format!("`{id}` isn't an audio device");
     let (view, object) = id.split_once(':').ok_or_else(not_a_device)?;
     if view == Toggle::AudioDevice.id() && !object.is_empty() {
-        let done = Ran::Pop(view.to_owned());
-        return run_program(runner, &["dot-audio", "device", object], done);
+        // Through the shell, which keeps the Audio panel's one default over PipeWire's two; with
+        // no shell to answer, PipeWire's defaults alone.
+        let shell = run_program(
+            runner,
+            &["qs", "ipc", "call", "audio", "device", object],
+            Ran::Pop(view.to_owned()),
+        );
+        if shell.is_ok() {
+            return shell;
+        }
+        return run_program(runner, &["dot-audio", "device", object], Ran::Pop(view.to_owned()));
     }
     if view == Toggle::HeadsetCodec.id() && !object.is_empty() {
         let done = Ran::Pop(view.to_owned());
@@ -556,12 +565,21 @@ fn json(runner: &impl Runner, argv: &[&str]) -> Result<serde_json::Value, String
     serde_json::from_str(&text).map_err(|err| format!("{} answered what isn't JSON: {err}", argv.join(" ")))
 }
 
-/// The defaults `dot-audio devices` lists, each an output and the mic it brings, the one playing
-/// in use. The built-in speakers and mic are one default, the built-in set.
+/// The defaults `dot-audio devices` lists, each an output and the mic it brings, the shell's one
+/// default in use, or with no shell to say, the one playing. The built-in speakers and mic are one
+/// default, the built-in set.
 fn default_list(runner: &impl Runner) -> Result<Ran, String> {
     let status = json(runner, &["dot-audio", "devices", "--json"])?;
-    let playing = runner
-        .output(&["wpctl".to_owned(), "status".to_owned()])
+    let chosen = runner
+        .output(&["qs", "ipc", "call", "audio", "chosen"].map(str::to_owned))
+        .map(|key| key.trim().to_owned())
+        .ok()
+        .filter(|key| !key.is_empty());
+    // PipeWire's default output is asked for only with no shell to name its default.
+    let playing = chosen
+        .is_none()
+        .then(|| runner.output(&["wpctl".to_owned(), "status".to_owned()]).ok())
+        .flatten()
         .map(|status| audio::devices(&status, Direction::Output))
         .unwrap_or_default()
         .into_iter()
@@ -584,7 +602,10 @@ fn default_list(runner: &impl Runner) -> Result<Ran, String> {
                     Some(_) => "Plays and hears".to_owned(),
                     None => "No mic: the mic stays as it is".to_owned(),
                 }),
-                in_use: playing.is_some() && default["output"]["id"].as_u64() == playing.map(u64::from),
+                in_use: match &chosen {
+                    Some(chosen) => key == chosen,
+                    None => playing.is_some() && default["output"]["id"].as_u64() == playing.map(u64::from),
+                },
             })
         })
         .collect();
