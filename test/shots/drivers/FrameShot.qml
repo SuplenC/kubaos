@@ -33,7 +33,9 @@ import qs.modules.frame
 //                  tile's detail open, the local network let through), proxy-lan-off (the same,
 //                  the local network blocked), proxy-openvpn (the detail of an OpenVPN VPN)
 //   clock: "" (the clock view, four cities), weather (home's weather), city (Cairo's weather, a
-//          country with no warnings to read), day (home's weather on its third day), holiday
+//          country with no warnings to read), unreachable (Reykjavik's, its warnings out of reach),
+//          long-warning (the Bay Area's, a long warning cut to three lines), day (home's weather on
+//          its third day), holiday
 //          (1 November picked), long (the cities with the longest names), cities-0, cities-1,
 //          cities-2, cities-3, cities-6, cities-8 (that many cities), aged (a reading 2 h old),
 //          offline (no connection), nocity (no home city, four cities), empty (no home city, no
@@ -1039,9 +1041,13 @@ QtObject {
             nocity: "no city",
             empty: "no city"
         }[state] ?? "reading";
-        if (["weather", "day", "city"].includes(state) || state.startsWith("credit-") || state.startsWith("warnings-")) {
+        if (["weather", "day", "city", "unreachable", "long-warning"].includes(state) || state.startsWith("credit-") || state.startsWith("warnings-")) {
             Time.view = "weather";
-            Time.whose = state === "city" ? "Africa/Cairo" : "home";
+            Time.whose = ({
+                    city: "Africa/Cairo",
+                    unreachable: "Atlantic/Reykjavik",
+                    "long-warning": "America/Los_Angeles"
+                })[state] ?? "home";
         }
     }
 

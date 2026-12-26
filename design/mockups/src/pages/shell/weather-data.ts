@@ -43,11 +43,15 @@ export function symbolOf(weather: Weather, hour = 12): string {
 /** The tiles' symbols. */
 export const TILE_SYMBOLS = { wind: "air", humidity: "humidity", uv: "light_mode", air: "eco", sunrise: "sunrise", sunset: "sunset" } as const;
 
-/** An official warning: what, until when, and its source's words. */
+/** An official warning: what and until when, its source's words as its feed gives them, and its credit: the service, and for MeteoAlarm's the level and the time of issue. */
 export interface Warning {
   readonly title: string;
-  readonly body: string;
+  readonly words: string;
+  readonly credit: string;
 }
+
+/** The quiet line in a warning's place when the warnings can't be reached. */
+export const UNREACHABLE = "Can't reach the official warnings.";
 
 /** A city whose weather the clock shows. */
 export interface City {
@@ -63,8 +67,8 @@ export interface City {
   readonly feels: number;
   /** Its readings where they differ from its weather's typical ones. */
   readonly readings?: Partial<Readings>;
-  /** Its official warning now, none, or its country's having no source of them. */
-  readonly warning: Warning | "none" | { readonly noSource: string };
+  /** Its official warning now, none, its country's having no source of them, or the warnings out of reach. */
+  readonly warning: Warning | "none" | { readonly noSource: string } | "unreachable";
   /** Where its warnings come from, when the card credits it beside the forecast's source. */
   readonly warningsFrom?: "MeteoAlarm";
   /** Its weather each day from today, seven. */
@@ -86,7 +90,7 @@ export const HOME: City = {
   low: 7,
   feels: 10,
   readings: { wind: 5, humidity: 71, uv: 0, air: 32 },
-  warning: { title: "Strong wind until 06:00", body: "Gusts to 90 km/h. IMGW, level 2, issued 14:05." },
+  warning: { title: "Strong wind until 06:00", words: "Gusts to 90 km/h.", credit: "IMGW, level 2, issued 14:05." },
   warningsFrom: "MeteoAlarm",
   week: ["partly", "rain", "hail", "overcast", "clear", "fair", "partly"],
   sunrise: "06:24",
@@ -101,14 +105,22 @@ function city(name: string, iana: string, offset: number, weather: Weather, temp
   return { name, iana, offset, weather, temperature, high: temperature + 3, low: temperature - 5, feels: temperature - 2, warning: "none", week, sunrise: "06:40", sunset: "17:10", ...extra };
 }
 
+/** A long warning, as the National Weather Service wrote it on 25 December 2026, its lines broken as its feed breaks them. */
+const COASTAL_FLOOD: Warning = {
+  title: "Coastal Flood Advisory until 15:00",
+  words:
+    "* WHAT...For the Coastal Flood Advisory, minor coastal flooding.\nInundation of around 2.5 feet above ground level is possible\nalong shorelines and low-lying coastal areas. For the Coastal\nFlood Warning, significant coastal flooding expected. Inundation\nof 3 to 3.25 feet above ground level is possible along\nshorelines and low- lying coastal areas.\n\n* WHERE...Lowlands of Western Skagit and Northwestern Snohomish\nCounties, Downtown Everett / Marysville Area, Shoreline /\nLynnwood / South Everett Area, City of Seattle, Lowlands of\nPierce and Southern King Counties, Olympia and Southern Puget\nSound, Southern Hood Canal, Northern Hood Canal, Eastern\nKitsap County and Island County zones.\n\n* WHEN...For the Coastal Flood Advisory, until 3 PM PST this\nafternoon. For the Coastal Flood Warning, from 4 AM to 10 AM\nPST Saturday.\n\n* IMPACTS...Significant coastal flooding due to high tides and\nstorm surge is expected. This is expected to lead to numerous\nroad closures. Low lying property including homes, businesses,\nand some critical infrastructure may be inundated. Shoreline\nerosion or damage may occur.",
+  credit: "NWS Seattle WA.",
+};
+
 /** The other cities, in the order the clock lists them; eight is the most. */
 export const CITIES: readonly City[] = [
   city("Tokyo", "Asia/Tokyo", 8, "fair", 18, { sunrise: "05:58", sunset: "16:52" }),
   city("New York", "America/New_York", -5, "rain", 9, { readings: { rain: 2.5 } }),
   city("London", "Europe/London", -1, "overcast", 11),
-  city("Reykjavik", "Atlantic/Reykjavik", -1, "snow", -2, { sunrise: "09:21", sunset: "17:02" }),
+  city("Reykjavik", "Atlantic/Reykjavik", -1, "snow", -2, { sunrise: "09:21", sunset: "17:02", warning: "unreachable" }),
   city("Rio de Janeiro", "America/Sao_Paulo", -4, "partly", 27),
-  city("San Francisco Bay Area", "America/Los_Angeles", -9, "fog", 13),
+  city("San Francisco Bay Area", "America/Los_Angeles", -9, "fog", 13, { warning: COASTAL_FLOOD }),
   city("Sydney", "Australia/Sydney", 10, "clear", 22),
   city("Cairo", "Africa/Cairo", 1, "clear", 31, { warning: { noSource: "Egypt has no official weather warnings we can read." } }),
 ];

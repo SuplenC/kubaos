@@ -79,6 +79,8 @@ controlcenter-proxy-ovpn controlcenter  FrameShot   1176,0,424,1000   controlcen
 clock                    clock          FrameShot   400,0,800,800     clock
 clock-weather            clock          FrameShot   400,0,800,900     clock weather
 clock-city               clock          FrameShot   400,0,800,900     clock city
+clock-unreachable        clock          FrameShot   400,0,800,900     clock unreachable
+clock-long-warning       clock          FrameShot   400,0,800,900     clock long-warning
 clock-day                clock          FrameShot   400,0,800,900     clock day
 clock-credit-hover       clock          FrameShot   400,0,800,900     clock credit-hover
 clock-credit-key         clock          FrameShot   400,0,800,900     clock credit-key

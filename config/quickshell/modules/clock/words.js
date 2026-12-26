@@ -278,16 +278,21 @@ function clockThere(ms, city, how) {
     return Math.abs(ms - how.now.getTime()) < DAY ? time : `${Qt.locale().dayName(local.getDay(), SHORT)} ${time}`;
 }
 
+// How many lines of the banner's width a warning's words are kept to.
+const WARNING_LINES = 3;
+
 // `city`'s official warning as its banner says it: what and until when, then its words and, for
 // MeteoAlarm's, the national service, the level and the time of issue its terms ask to be shown
-// with it; the National Weather Service's names its office. Null with none.
+// with it (`credit`); the National Weather Service's names its office. Its banner's `body` is both,
+// the words cut to the room there is (`warningBody`). Null with none.
 function warningOf(city, how) {
     const warning = city.warning;
     if (!warning)
         return null;
     const until = clockThere(warning.ends, city, how);
     const issued = clockThere(warning.sent, city, how);
-    const words = warning.description === "" || /[.!?…]$/.test(warning.description) ? warning.description : `${warning.description}.`;
+    const said = warning.description.replace(/\s+/g, " ").trim();
+    const words = said === "" || /[.!?…]$/.test(said) ? said : `${said}.`;
     let credit;
     if (city.warningsFrom === "nws")
         credit = `${warning.service}.`;
@@ -297,8 +302,77 @@ function warningOf(city, how) {
         credit = `${warning.service}, level ${warning.level}, issued ${issued}.`;
     return {
         title: `${warning.event} until ${until}`,
-        body: words === "" ? credit : `${words} ${credit}`
+        words: words,
+        credit: credit
     };
+}
+
+// `warning`'s banner body across `width`, `advance` giving the width of some words: its words cut
+// to `WARNING_LINES` lines (`cutToLines`), then its credit whole.
+function warningBody(warning, width, advance) {
+    const words = cutToLines(warning.words, said => linesOf(said, width, advance) <= WARNING_LINES);
+    return words === "" ? warning.credit : `${words} ${warning.credit}`;
+}
+
+// `words` cut to what `fits` takes: all of them, or up to the end of the last whole sentence that
+// fits, or, where the first sentence alone doesn't, up to the last whole word that fits with an
+// ellipsis after it, a comma or a colon left at the cut going with it.
+function cutToLines(words, fits) {
+    if (words === "" || fits(words))
+        return words;
+    const ends = sentenceEnds(words);
+    const sentences = longestFitting(ends.length, count => fits(words.slice(0, ends[count - 1])));
+    if (sentences > 0)
+        return words.slice(0, ends[sentences - 1]);
+    const all = words.split(" ");
+    const cut = count => `${all.slice(0, count).join(" ").replace(/[,;:]$/, "")}…`;
+    return cut(Math.max(1, longestFitting(all.length - 1, count => fits(cut(count)))));
+}
+
+// Where each sentence in `words` ends, after its stop: a stop with a space after it and a capital
+// or a figure after that, so "Max. gusts" goes on, and the last character.
+function sentenceEnds(words) {
+    const ends = [];
+    for (let at = 0; at < words.length - 1; at++) {
+        if (!/[.!?…]/.test(words[at]) || words[at + 1] !== " ")
+            continue;
+        const next = words[at + 2] ?? "";
+        if (/[0-9]/.test(next) || next !== next.toLowerCase())
+            ends.push(at + 1);
+    }
+    return ends;
+}
+
+// The most of `count` things that `fits` takes, the fewest first: it takes every number up to some
+// and none past it.
+function longestFitting(count, fits) {
+    let low = 0;
+    let high = count;
+    while (low < high) {
+        const middle = Math.ceil((low + high) / 2);
+        if (fits(middle))
+            low = middle;
+        else
+            high = middle - 1;
+    }
+    return low;
+}
+
+// How many lines `words` take across `width`, broken between words as a wrapped text breaks them;
+// `advance` gives the width of some words.
+function linesOf(words, width, advance) {
+    let lines = 0;
+    let line = "";
+    for (const word of words.split(" ")) {
+        const longer = line === "" ? word : `${line} ${word}`;
+        if (line !== "" && advance(longer) > width) {
+            lines += 1;
+            line = word;
+        } else {
+            line = longer;
+        }
+    }
+    return line === "" ? lines : lines + 1;
 }
 
 // The quiet line in a warning's place: its country has no warnings the card reads, or they can't

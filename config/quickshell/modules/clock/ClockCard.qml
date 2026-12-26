@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import KubaOS.Components as K
+import "words.js" as Words
 
 // What the clock's card holds, in two views, from the words `words.js` makes: the clock view (the
 // time and the date beside home's weather card, the other cities' cards, the month and beside it
@@ -310,13 +311,18 @@ K.Container {
                 }
 
                 K.Banner {
-                    readonly property bool fillWidth: true
+                    id: warning
 
-                    visible: weatherView.told.warning !== null
+                    readonly property bool fillWidth: true
+                    readonly property var told: weatherView.told.warning
+
+                    visible: warning.told !== null
                     tone: "Warning"
                     icon: "warning"
-                    title: weatherView.told.warning?.title ?? ""
-                    body: weatherView.told.warning?.body ?? ""
+                    title: warning.told?.title ?? ""
+                    // A feed's words are plain: a bracket in them is no key.
+                    body: warning.told && warning.wordsWidth > 0 ? Words.warningBody(warning.told, warning.wordsWidth, said => K.Advances.of(K.Tokens.type.body, /[^\x00-\x7f]/.test(said), said)) : ""
+                    plain: true
                 }
 
                 K.Text {

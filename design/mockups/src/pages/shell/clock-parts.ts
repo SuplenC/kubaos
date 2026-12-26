@@ -27,7 +27,7 @@ import { container, equalShares, fill, filling, gap, grid, row, stack } from "..
 import { hang, sheet, swapViews } from "../../lib/sheet.ts";
 import { dayStrip } from "../../lib/day-strip.ts";
 import { focusRing } from "../../lib/focus.ts";
-import { clamped, text } from "../../lib/text.ts";
+import { advance, clamped, text, wrapped } from "../../lib/text.ts";
 import { floatingTooltip, tooltip } from "../../lib/tooltip.ts";
 import { cubic, durationMs } from "../../lib/tokens.ts";
 import { type CardSky, carry, cityCard, cityRow, type HomeState, homeWeatherCard, MOST_CITIES, type WeatherCard, weatherBanner, type WeatherBannerOptions } from "../../lib/weather-card.ts";
@@ -35,7 +35,7 @@ import { settings } from "../../site/settings.ts";
 import { setClockOpen } from "../../lib/clock-pill.ts";
 import { barScreen, EVERYDAY } from "./bar-parts.ts";
 import { TALL } from "./control-center-parts.ts";
-import { type City, CITIES, CONDITIONS, clockOf, dayName, dayRange, degrees, HOME, hourOf, hoursOf, offsetOf, readingsOf, symbolOf, tilesOf, UPDATED } from "./weather-data.ts";
+import { type City, CITIES, CONDITIONS, clockOf, dayName, dayRange, degrees, HOME, hourOf, hoursOf, offsetOf, readingsOf, symbolOf, tilesOf, UNREACHABLE, UPDATED, type Warning } from "./weather-data.ts";
 
 export { TALL };
 
@@ -268,6 +268,85 @@ function bannerOf(place: City, day: number): WeatherBannerOptions {
   return { sky: skyOf(place, day, 7), temperature: degrees(day === 0 ? place.temperature : high), condition: CONDITIONS[place.week[day]!], feels: degrees(r.feels), high: degrees(high), low: degrees(low) };
 }
 
+/** How many lines of the banner's width a warning's words are kept to. */
+const WARNING_LINES = 3;
+
+/**
+ * A warning's banner: its words as its feed gives them, plain, cut to `WARNING_LINES` lines of the
+ * room its words have (`cutToLines`), then its credit whole; cut again whenever that room changes.
+ */
+function warningBanner(warning: Warning): HTMLElement {
+  const said = warning.words.replace(/\s+/g, " ").trim();
+  const words = said === "" || /[.!?…]$/.test(said) ? said : `${said}.`;
+  const bodyOf = (room: number) => [cutToLines(words, (some) => linesOf(some, room) <= WARNING_LINES), warning.credit].filter((part) => part !== "").join(" ");
+  const box = banner({ tone: "Warning", icon: "warning", title: warning.title, body: bodyOf(Infinity), plain: true });
+  let body = box.querySelectorAll<HTMLElement>(".k-text")[1];
+  const room = body?.parentElement;
+  if (!body || !room) return box;
+  let width = -1;
+  new ResizeObserver(() => {
+    if (!body || room.clientWidth === width || room.clientWidth === 0) return;
+    width = room.clientWidth;
+    const scale = Number.parseFloat(getComputedStyle(room).getPropertyValue("--scale")) || 1;
+    const fresh = wrapped(bodyOf(width / scale), "body", "on_surface_variant");
+    body.replaceWith(fresh);
+    body = fresh;
+  }).observe(room);
+  return box;
+}
+
+/**
+ * `words` cut to what `fits` takes: all of them, or up to the end of the last whole sentence that
+ * fits, or, where the first sentence alone doesn't, up to the last whole word that fits with an
+ * ellipsis after it, a comma or a colon left at the cut going with it. `words.js`'s `cutToLines`.
+ */
+function cutToLines(words: string, fits: (some: string) => boolean): string {
+  if (words === "" || fits(words)) return words;
+  const ends = sentenceEnds(words);
+  const sentences = longestFitting(ends.length, (count) => fits(words.slice(0, ends[count - 1])));
+  if (sentences > 0) return words.slice(0, ends[sentences - 1]);
+  const all = words.split(" ");
+  const cut = (count: number) => `${all.slice(0, count).join(" ").replace(/[,;:]$/, "")}…`;
+  return cut(Math.max(1, longestFitting(all.length - 1, (count) => fits(cut(count)))));
+}
+
+/** Where each sentence in `words` ends, after its stop: a stop with a space and a capital or a figure after it, so "Max. gusts" goes on. */
+function sentenceEnds(words: string): number[] {
+  const ends: number[] = [];
+  for (let at = 0; at < words.length - 1; at++) {
+    if (!/[.!?…]/.test(words[at]!) || words[at + 1] !== " ") continue;
+    const next = words[at + 2] ?? "";
+    if (/[0-9]/.test(next) || next !== next.toLowerCase()) ends.push(at + 1);
+  }
+  return ends;
+}
+
+/** The most of `count` things that `fits` takes, the fewest first: it takes every number up to some and none past it. */
+function longestFitting(count: number, fits: (count: number) => boolean): number {
+  let low = 0;
+  let high = count;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (fits(middle)) low = middle;
+    else high = middle - 1;
+  }
+  return low;
+}
+
+/** How many lines `words` in `body` take across `room`, broken between words as a wrapped text breaks them. */
+function linesOf(words: string, room: number): number {
+  let lines = 0;
+  let line = "";
+  for (const word of words.split(" ")) {
+    const longer = line === "" ? word : `${line} ${word}`;
+    if (line !== "" && advance("body", longer) > room) {
+      lines += 1;
+      line = word;
+    } else line = longer;
+  }
+  return line === "" ? lines : lines + 1;
+}
+
 function weatherView(options: ClockOptions, back: () => void): View & { readonly banner: WeatherCard } {
   const place = placeOf(options.whose ?? "home");
   let day = options.day ?? 0;
@@ -275,8 +354,9 @@ function weatherView(options: ClockOptions, back: () => void): View & { readonly
   head.querySelector("button")?.addEventListener("click", () => options.live && back());
   const big = weatherBanner(bannerOf(place, day));
   const rows: HTMLElement[] = [head];
-  if (typeof place.warning === "object" && "title" in place.warning) rows.push(banner({ tone: "Warning", icon: "warning", title: place.warning.title, body: place.warning.body }));
+  if (typeof place.warning === "object" && "title" in place.warning) rows.push(warningBanner(place.warning));
   else if (typeof place.warning === "object") rows.push(filling(clamped(place.warning.noSource, "small", "on_surface_variant")));
+  else if (place.warning === "unreachable") rows.push(filling(clamped(UNREACHABLE, "small", "on_surface_variant")));
   let hours = hoursRow(place, day);
   let tiles = tilesRow(place, day);
   const week = dayStrip({

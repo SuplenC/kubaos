@@ -25,7 +25,7 @@ K.Section {
         })
 
     title: "Clock card"
-    description: "The bar's clock's card: the clock view with home's weather, the cities, the month and the picked day, today and a holiday; with no city to eight and the longest names; the reading old, offline and with no home city; and the weather view, home's on today and a later day, a city's whose country has no warnings to read, and the warnings' credit with its disclaimer."
+    description: "The bar's clock's card: the clock view with home's weather, the cities, the month and the picked day, today and a holiday; with no city to eight and the longest names; the reading old, offline and with no home city; and the weather view, home's on today and a later day, a city's whose country has no warnings to read, one whose warnings can't be reached and one with a long warning cut to three lines, and the warnings' credit with its disclaimer."
 
     K.Flow {
         gap: K.Tokens.space.s24
@@ -39,6 +39,16 @@ K.Section {
         Sample {
             view: "weather"
             whose: "Africa/Cairo"
+        }
+
+        Sample {
+            view: "weather"
+            whose: "Atlantic/Reykjavik"
+        }
+
+        Sample {
+            view: "weather"
+            whose: "America/Los_Angeles"
         }
 
         Sample {

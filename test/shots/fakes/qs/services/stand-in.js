@@ -212,6 +212,17 @@ function city(name, zone, offset, weather, temperature, extra) {
     };
 }
 
+// A long warning, as the National Weather Service wrote it on 25 December 2026, its lines broken
+// as its feed breaks them: the mockups' Bay Area's.
+const coastalFlood = {
+    event: "Coastal Flood Advisory",
+    description: "* WHAT...For the Coastal Flood Advisory, minor coastal flooding.\nInundation of around 2.5 feet above ground level is possible\nalong shorelines and low-lying coastal areas. For the Coastal\nFlood Warning, significant coastal flooding expected. Inundation\nof 3 to 3.25 feet above ground level is possible along\nshorelines and low- lying coastal areas.\n\n* WHERE...Lowlands of Western Skagit and Northwestern Snohomish\nCounties, Downtown Everett / Marysville Area, Shoreline /\nLynnwood / South Everett Area, City of Seattle, Lowlands of\nPierce and Southern King Counties, Olympia and Southern Puget\nSound, Southern Hood Canal, Northern Hood Canal, Eastern\nKitsap County and Island County zones.\n\n* WHEN...For the Coastal Flood Advisory, until 3 PM PST this\nafternoon. For the Coastal Flood Warning, from 4 AM to 10 AM\nPST Saturday.\n\n* IMPACTS...Significant coastal flooding due to high tides and\nstorm surge is expected. This is expected to lead to numerous\nroad closures. Low lying property including homes, businesses,\nand some critical infrastructure may be inundated. Shoreline\nerosion or damage may occur.",
+    service: "NWS Seattle WA",
+    level: null,
+    sent: at(0, 19, 12),
+    ends: at(1, 0, 0)
+};
+
 // Home and the cities, as the forecast gives them.
 const made = {
     home: city("Warsaw", "Europe/Warsaw", 0, "partly", 12, {
@@ -246,8 +257,12 @@ const made = {
             }
         }), city("London", "Europe/London", -1, "overcast", 11, {}), city("Reykjavik", "Atlantic/Reykjavik", -1, "snow", -2, {
             sunrise: "09:21",
-            sunset: "17:02"
-        }), city("Rio de Janeiro", "America/Sao_Paulo", -4, "partly", 27, {}), city("San Francisco Bay Area", "America/Los_Angeles", -9, "fog", 13, {}), city("Sydney", "Australia/Sydney", 10, "clear", 22, {}), city("Cairo", "Africa/Cairo", 1, "clear", 31, {
+            sunset: "17:02",
+            warnings: "unreachable"
+        }), city("Rio de Janeiro", "America/Sao_Paulo", -4, "partly", 27, {}), city("San Francisco Bay Area", "America/Los_Angeles", -9, "fog", 13, {
+            warning: coastalFlood,
+            warningsFrom: "nws"
+        }), city("Sydney", "Australia/Sydney", 10, "clear", 22, {}), city("Cairo", "Africa/Cairo", 1, "clear", 31, {
             country: "Egypt",
             warnings: "none"
         })]

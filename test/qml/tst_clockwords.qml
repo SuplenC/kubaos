@@ -91,7 +91,8 @@ TestCase {
     function test_a_warning_from_meteoalarm_names_its_service_its_level_and_its_time_of_issue() {
         compare(Words.warningOf(city({}), how), {
             title: "Strong wind until 06:00",
-            body: "Gusts to 90 km/h. IMGW, level 2, issued 14:05."
+            words: "Gusts to 90 km/h.",
+            credit: "IMGW, level 2, issued 14:05."
         });
     }
 
@@ -107,7 +108,7 @@ TestCase {
         plain.warning.level = null;
         plain.warning.description = "";
 
-        compare(Words.warningOf(plain, how).body, "IMGW, issued 14:05.");
+        compare(Words.warningBody(Words.warningOf(plain, how), 40, wide), "IMGW, issued 14:05.");
     }
 
     function test_a_national_weather_service_warning_names_only_its_office() {
@@ -118,7 +119,47 @@ TestCase {
         seattle.warning.description = "";
         seattle.warning.level = null;
 
-        compare(Words.warningOf(seattle, how).body, "NWS Seattle WA.");
+        compare(Words.warningBody(Words.warningOf(seattle, how), 40, wide), "NWS Seattle WA.");
+    }
+
+    // A width for the cut's tests: one for each character.
+    function wide(said) {
+        return said.length;
+    }
+
+    function test_a_warnings_words_are_one_line_of_text_however_its_feed_breaks_them() {
+        const broken = city({});
+        broken.warning.description = "Gusts to 90 km/h\nalong the coast.\n\nStay in";
+
+        compare(Words.warningOf(broken, how).words, "Gusts to 90 km/h along the coast. Stay in.");
+    }
+
+    function test_words_that_fit_their_lines_are_kept_whole() {
+        compare(Words.warningBody({
+            words: "Gusts to 90 km/h. Stay in.",
+            credit: "IMGW."
+        }, 10, wide), "Gusts to 90 km/h. Stay in. IMGW.");
+    }
+
+    function test_long_words_are_cut_at_the_last_whole_sentence_that_fits_and_the_credit_follows_whole() {
+        const said = {
+            words: "Gusts to 90 km/h. Trees may fall on roads. Stay away from the coast and from rivers.",
+            credit: "IMGW, level 2, issued 14:05."
+        };
+
+        compare(Words.warningBody(said, 20, wide), "Gusts to 90 km/h. Trees may fall on roads. IMGW, level 2, issued 14:05.");
+    }
+
+    function test_a_stop_before_a_small_letter_ends_no_sentence() {
+        const said = "Height over 1000 m. Max. gusts 85 km/h. In exposed places near the peaks up to 100 km/h.";
+
+        compare(Words.cutToLines(said, words => Words.linesOf(words, 20, wide) <= 3), "Height over 1000 m. Max. gusts 85 km/h.");
+    }
+
+    function test_a_first_sentence_too_long_is_cut_at_a_word_with_an_ellipsis() {
+        const said = "Heavy rain over the past week, combined with snow melt, has raised the threat of landslides across the west.";
+
+        compare(Words.cutToLines(said, words => Words.linesOf(words, 20, wide) <= 3), "Heavy rain over the past week, combined with snow melt, has…");
     }
 
     function test_no_warning_is_no_banner() {
