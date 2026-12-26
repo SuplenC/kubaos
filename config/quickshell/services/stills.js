@@ -1,7 +1,8 @@
 .pragma library
 
 // Which of Hyprland's windows a screen's still holds, where, and in what order, as
-// `services/Stills.qml` takes them.
+// `services/Stills.qml` takes them; and every window of every workspace, for a set of the whole
+// desk (the Overview's).
 
 // The windows of `clients` that show on `monitor`, each placed within it as Hyprland lays it out,
 // from the back: `{ index, x, y, width, height }`, `index` the window's place in `clients`.
@@ -73,4 +74,40 @@ function same(a, b) {
         const other = b[screen];
         return Array.isArray(other) && one.length === other.length && one.every((each, i) => each.address === other[i].address && each.x === other[i].x && each.y === other[i].y && each.width === other[i].width && each.height === other[i].height);
     });
+}
+
+// Every window of `clients` (as `placed` reads them) on a regular workspace, wherever it is shown
+// or not: `{ index, workspace, x, y, width, height, floating, used }`, the place in the layout's
+// logical pixels, `used` its `focusHistoryID`, the one used last first. A pinned window, which
+// follows its screen rather than a workspace, a hidden, an unmapped and an unplaced one are left
+// out, as `placed` leaves them.
+function everywhere(clients) {
+    const all = [];
+    clients.forEach((client, index) => {
+        if (!client || client.hidden === true || client.mapped === false || client.pinned === true)
+            return;
+        const id = client.workspace?.id ?? 0;
+        const at = client.at;
+        const size = client.size;
+        if (id <= 0 || !Array.isArray(at) || !Array.isArray(size) || size[0] <= 0 || size[1] <= 0)
+            return;
+        all.push({
+            index: index,
+            workspace: id,
+            x: at[0],
+            y: at[1],
+            width: size[0],
+            height: size[1],
+            floating: client.floating === true,
+            used: client.focusHistoryID ?? 0
+        });
+    });
+    all.sort((a, b) => a.used - b.used || a.index - b.index);
+    return all;
+}
+
+// Whether two sets of the whole desk hold the same windows on the same workspaces in the same
+// places and order.
+function sameEverywhere(a, b) {
+    return a.length === b.length && a.every((each, i) => each.address === b[i].address && each.workspace === b[i].workspace && each.x === b[i].x && each.y === b[i].y && each.width === b[i].width && each.height === b[i].height && each.floating === b[i].floating);
 }

@@ -11,7 +11,9 @@ import "stills.js" as Placed
 // a time, taken in one call: for each screen, the windows on the workspace it shows, each with its
 // Wayland handle and where Hyprland lays it out (`stills.js`). Nothing here captures: whoever
 // draws the set (`components/WindowStills.qml`) asks the compositor for one frame of each, into
-// its own window, so taking it costs a read of what Quickshell already holds.
+// its own window, so taking it costs a read of what Quickshell already holds. Beside it, a set of
+// the whole desk (`everywhere`): every window of every workspace, shown or not, for the Overview,
+// taken and let go on its own so the two never wait on each other.
 Singleton {
     id: root
 
@@ -50,6 +52,65 @@ Singleton {
         return root.taken[screen?.name ?? ""] ?? [];
     }
 
+    // Every window of every workspace, the one used last first: `{ toplevel, address, workspace,
+    // x, y, width, height, floating, used, title, app }`, the place in the layout's logical pixels.
+    // Empty until `takeEverywhere`.
+    property var everywhere: []
+    // Hyprland's client list read again as `takeEverywhere` asks, as `settling` is for `taken`.
+    property bool everywhereSettling: false
+    readonly property var readingEverywhere: root.everywhereSettling ? root.readEverywhere() : null
+
+    onReadingEverywhereChanged: {
+        if (root.readingEverywhere !== null && !Placed.sameEverywhere(root.readingEverywhere, root.everywhere))
+            root.everywhere = root.readingEverywhere;
+    }
+
+    // Takes the set of the whole desk as Hyprland has it now, and asks for its client list again;
+    // taken again, the windows move to where the new answer puts them.
+    function takeEverywhere(): void {
+        root.everywhere = root.readEverywhere();
+        root.everywhereSettling = true;
+        settleEverywhere.restart();
+        Hyprland.refreshToplevels();
+    }
+
+    // Lets the set of the whole desk go.
+    function forgetEverywhere(): void {
+        settleEverywhere.stop();
+        root.everywhereSettling = false;
+        root.everywhere = [];
+    }
+
+    // The Wayland handle of window `address` in the set of the whole desk, for its still; null for
+    // one the set does not hold.
+    function toplevelOf(address: string): var {
+        return root.everywhere.find(each => each.address === address)?.toplevel ?? null;
+    }
+
+    // Hyprland's events keep a window's workspace current between reads, so it is taken from them;
+    // the rest is the last read's.
+    function readEverywhere(): var {
+        const toplevels = Hyprland.toplevels.values;
+        const clients = toplevels.map(toplevel => toplevel.wayland && toplevel.lastIpcObject ? Object.assign({}, toplevel.lastIpcObject, {
+                workspace: {
+                    id: toplevel.workspace?.id ?? 0
+                }
+            }) : null);
+        return Placed.everywhere(clients).map(each => ({
+                    toplevel: toplevels[each.index].wayland,
+                    address: toplevels[each.index].address,
+                    workspace: each.workspace,
+                    x: each.x,
+                    y: each.y,
+                    width: each.width,
+                    height: each.height,
+                    floating: each.floating,
+                    used: each.used,
+                    title: toplevels[each.index].title,
+                    app: toplevels[each.index].lastIpcObject.class ?? ""
+                }));
+    }
+
     function read(): var {
         const toplevels = Hyprland.toplevels.values;
         const clients = toplevels.map(toplevel => toplevel.wayland ? toplevel.lastIpcObject : null);
@@ -83,5 +144,12 @@ Singleton {
 
         interval: K.Tokens.duration.short
         onTriggered: root.settling = false
+    }
+
+    Timer {
+        id: settleEverywhere
+
+        interval: K.Tokens.duration.short
+        onTriggered: root.everywhereSettling = false
     }
 }

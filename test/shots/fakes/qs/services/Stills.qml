@@ -6,7 +6,8 @@ import KubaOS.Components as K
 // Stand-in for Stills: the set taken of a desktop holding the Lock page's two windows, Files and
 // Terminal, tiled side by side `size.gap` from the bar's band, from the screen's edges and from
 // each other, each its share of the row in whole pixels and the last taking what is left. A shot
-// holds a window's capture back by its address (`late`).
+// holds a window's capture back by its address (`late`). The set of the whole desk holds nothing:
+// an Overview shot gives its own desk, its windows drawn as their surface.
 QtObject {
     id: root
 
@@ -56,5 +57,17 @@ QtObject {
 
     function on(screen: var): var {
         return root.taken;
+    }
+
+    readonly property var everywhere: []
+
+    function takeEverywhere(): void {
+    }
+
+    function forgetEverywhere(): void {
+    }
+
+    function toplevelOf(address: string): var {
+        return null;
     }
 }

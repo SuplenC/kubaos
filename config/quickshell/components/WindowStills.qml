@@ -1,13 +1,10 @@
 import QtQuick
-import Quickshell.Wayland
-import Quickshell.Widgets
 import KubaOS.Components as K
 
 // A screen's windows as stills: each window of a set `services/Stills.qml` took, where Hyprland
-// laid it out, a frozen capture of it on the shell's glass, cut to a window's corner. Each capture
-// is one frame the compositor copies into this window's texture, asked for as the window is made
-// here and never again, so nothing is copied while it shows. A window shows once its capture has
-// landed, and one whose capture never lands is left out: its place shows what is behind it.
+// laid it out, its still (`WindowStill.qml`) on the shell's glass, cut to a window's corner. A
+// window shows once its capture has landed, and one whose capture never lands is left out: its
+// place shows what is behind it.
 Item {
     id: root
 
@@ -26,7 +23,7 @@ Item {
             id: still
 
             required property var modelData
-            readonly property bool landed: capture.hasContent
+            readonly property bool landed: capture.landed
 
             x: K.Look.snap(still.modelData.x, root.dpr)
             y: K.Look.snap(still.modelData.y, root.dpr)
@@ -50,19 +47,12 @@ Item {
                 behind: still.visible ? root.behind : null
             }
 
-            ClippingRectangle {
+            WindowStill {
+                id: capture
+
                 anchors.fill: parent
                 radius: K.Tokens.radius.surface
-                color: "transparent"
-
-                ScreencopyView {
-                    id: capture
-
-                    anchors.fill: parent
-                    live: false
-                    paintCursor: false
-                    captureSource: still.modelData.toplevel
-                }
+                toplevel: still.modelData.toplevel
             }
         }
     }

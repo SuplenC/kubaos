@@ -1,14 +1,15 @@
 import QtQuick
-import Quickshell.Wayland
-import Quickshell.Widgets
 import KubaOS.Components as K
+import qs.services
+import qs.components
 import "overview.js" as Model
 
-// One window, seen from above: the picture of it taken as the Overview opened, frozen (a
-// `ScreencopyView` that is never live, so nothing is copied frame by frame), at its tile on its
-// workspace's miniature, its corner a window's at the scale it is drawn at. Carried, it rides under
-// the pointer or sits where its target would put it; let go, it glides to its new tile; in the
-// delete slot it waits there. Its workspace's focused window has the lit tube on its edge.
+// One window, seen from above: its still (`components/WindowStill.qml`), from the handle the set
+// of the whole desk holds (`Stills.everywhere`), taken as it first stands on this screen, at its
+// tile on its workspace's miniature, its corner a window's at the scale it is drawn at. Carried, it
+// rides under the pointer or sits where its target would put it; let go, it glides to its new
+// tile; in the delete slot it waits there. Its workspace's focused window has the lit tube on its
+// edge.
 Item {
     id: root
 
@@ -151,21 +152,19 @@ Item {
     readonly property real corner: Math.max(K.Tokens.radius.surface * root.zoom, K.Tokens.radius.control * (1 - root.fly) - K.Tokens.size.gap * root.zoom)
 
     // Its own surface under the picture, until the picture comes.
-    ClippingRectangle {
+    Rectangle {
         anchors.fill: parent
         radius: root.corner
         color: K.Tokens.color.surface
+    }
 
-        Loader {
-            anchors.fill: parent
-            active: root.seen && Overview.drawn
+    Loader {
+        anchors.fill: parent
+        active: root.seen && Overview.drawn
 
-            sourceComponent: ScreencopyView {
-                captureSource: Overview.toplevelOf(root.address)?.wayland ?? null
-                live: false
-                Component.onCompleted: captureFrame()
-                onCaptureSourceChanged: captureFrame()
-            }
+        sourceComponent: WindowStill {
+            radius: root.corner
+            toplevel: Stills.toplevelOf(root.address)
         }
     }
 

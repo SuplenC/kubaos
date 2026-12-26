@@ -132,7 +132,8 @@ Singleton {
         leaving.stop();
         binning.stop();
         root.binned = null;
-        Hyprland.refreshToplevels();
+        if (root.given === null)
+            Stills.takeEverywhere();
         root.press = null;
         root.carry = null;
         root.pending = null;
@@ -213,11 +214,16 @@ Singleton {
         }
     }
 
-    // The flight back into the desktop: `long`, or `short` reduced.
+    // The flight back into the desktop: `long`, or `short` reduced. Landed, the windows' set is let
+    // go, its stills gone with the miniatures.
     Timer {
         id: leaving
 
         interval: root.reduced ? K.Tokens.duration.short : K.Tokens.duration.long
+        onTriggered: {
+            if (root.given === null)
+                Stills.forgetEverywhere();
+        }
     }
 
     // ── The desk ──
@@ -241,19 +247,18 @@ Singleton {
                     id: each.id,
                     screen: Hypr.monitorNameOf(each)
                 }));
-        const windows = Hyprland.toplevels.values.filter(each => (each.workspace?.id ?? 0) > 0 && each.lastIpcObject?.pinned !== true && each.lastIpcObject?.hidden !== true && each.lastIpcObject?.mapped !== false && each.lastIpcObject?.at !== undefined).map(each => ({
+        const windows = Stills.everywhere.map(each => ({
                     address: each.address,
-                    space: each.workspace.id,
-                    x: each.lastIpcObject.at[0],
-                    // design-allow(size): the second of Hyprland's pair, an index, not a length.
-                    y: each.lastIpcObject.at[1],
-                    w: each.lastIpcObject.size[0],
-                    h: each.lastIpcObject.size[1],
-                    floating: each.lastIpcObject.floating === true,
+                    space: each.workspace,
+                    x: each.x,
+                    y: each.y,
+                    w: each.width,
+                    h: each.height,
+                    floating: each.floating,
                     title: each.title,
-                    app: each.lastIpcObject.class ?? "",
-                    seen: each.lastIpcObject.focusHistoryID ?? 0
-                })).sort((a, b) => a.seen - b.seen);
+                    app: each.app,
+                    seen: each.used
+                }));
         const shown = {};
         for (const monitor of monitors) {
             if (monitor.activeWorkspace)
@@ -313,9 +318,18 @@ Singleton {
 
         function onRawEvent(event: HyprlandEvent): void {
             if (["openwindow", "closewindow", "movewindowv2", "changefloatingmode", "workspacev2", "createworkspacev2", "destroyworkspacev2", "moveworkspacev2", "monitoraddedv2", "monitorremoved"].includes(event.name)) {
-                Hyprland.refreshToplevels();
+                Stills.takeEverywhere();
                 settle.restart();
             }
+        }
+    }
+
+    // The set's windows moved to where Hyprland's answer puts them: the desk read again.
+    Connections {
+        target: root.open && !root.given ? Stills : null
+
+        function onEverywhereChanged(): void {
+            settle.restart();
         }
     }
 
@@ -918,11 +932,6 @@ Singleton {
             h: was.own.h * fit.k,
             s: was.own.s * fit.k
         };
-    }
-
-    // The window `address` is, in Hyprland's list, for its picture.
-    function toplevelOf(address: string): var {
-        return Hyprland.toplevels.values.find(each => each.address === address) ?? null;
     }
 
     // The windows on what waits in the slot or is carried, drawn with it.

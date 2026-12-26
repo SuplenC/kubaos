@@ -151,4 +151,58 @@ TestCase {
             "DP-1": []
         }), "a window gone is a new set");
     }
+
+    function test_the_whole_desk_holds_every_regular_workspace_s_windows_the_one_used_last_first() {
+        const all = Stills.everywhere([client(2, {
+                focusHistoryID: 2
+            }), client(5, {
+                focusHistoryID: 0,
+                floating: true
+            }), client(-98), client(3, {
+                pinned: true
+            }), client(4, {
+                hidden: true
+            }), client(4, {
+                mapped: false
+            }), client(4, {
+                size: [0, 0]
+            }), client(7, {
+                focusHistoryID: 1
+            })]);
+
+        compare(all.map(each => each.index), [1, 7, 0]);
+        compare(all[0], {
+            index: 1,
+            workspace: 5,
+            // design-allow(size): a test's fixture, not a design value.
+            x: 1940,
+            // design-allow(size): a test's fixture, not a design value.
+            y: 60,
+            // design-allow(size): a test's fixture, not a design value.
+            width: 800,
+            // design-allow(size): a test's fixture, not a design value.
+            height: 600,
+            floating: true,
+            used: 0
+        });
+    }
+
+    function test_a_whole_desk_read_again_unchanged_is_the_same() {
+        const one = [{
+                address: "a",
+                workspace: 2,
+                x: 0,
+                y: 0,
+                width: 10,
+                height: 10,
+                floating: false
+            }];
+        const moved = [Object.assign({}, one[0], {
+                workspace: 3
+            })];
+
+        verify(Stills.sameEverywhere(one, JSON.parse(JSON.stringify(one))));
+        verify(!Stills.sameEverywhere(one, moved), "a window moved to another workspace is a new set");
+        verify(!Stills.sameEverywhere(one, []), "a window gone is a new set");
+    }
 }

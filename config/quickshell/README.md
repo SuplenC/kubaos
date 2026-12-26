@@ -106,13 +106,15 @@ services/               singletons, no UI
                         it keeps, what rings and its sound, the clock's tick (each second only
                         while something that counts shows: `watch`)
   Stills                the desktop's windows as a set of stills, taken as the session locks: each
-                        screen's windows, their Wayland handles and places (stills.js)
+                        screen's windows, their Wayland handles and places (stills.js); and a
+                        set of the whole desk, every workspace's windows, for the Overview
   Sysmon                the system monitor's stream (`kubaos-sysmon serve`, line JSON, paced by
                         the panel and the lock), the graphs' last minute, sysmon.toml (watched),
                         alerts as notifications, the readings' colour steps (sysmon.js)
 components/             blocks composed from KubaOS.Components
   PowerSlider           the power stops on a K.Slider
   WallpaperView         a still, or a video looping over its poster (desktop, lock screen, picker)
+  WindowStill           one window's still, a frozen capture of it cut to a corner
   WindowStills          a screen's set of window stills, one frozen capture of each on the glass
 modules/
   frame/                Frame (one layer per screen: the bar, every panel, input mask),
