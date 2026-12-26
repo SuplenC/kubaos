@@ -141,3 +141,6 @@ impl<'a, M: Clone + 'a> Task<M> {
         )
     }
 }
+
+#[cfg(test)]
+mod tests;

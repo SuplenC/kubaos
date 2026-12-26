@@ -90,6 +90,8 @@ struct Card<'a, M> {
 struct Lighting {
     done: bool,
     fade: Fade,
+    /// Whether a press began on it: only a release that ends one there acts.
+    pressed: bool,
 }
 
 /// Its padding: `space.s12` above and below, `space.s16` at its sides.
@@ -111,6 +113,7 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Card<'_, M> {
         tree::State::new(Lighting {
             done: self.done,
             fade: Fade::new(f32::from(u8::from(self.done)), Duration::Medium, Instant::now()),
+            pressed: false,
         })
     }
 
@@ -183,8 +186,19 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Card<'_, M> {
                     shell.request_redraw();
                 }
             }
-            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) if cursor.is_over(layout.bounds()) => {
-                if let Some(message) = self.on_press.clone() {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
+                if self.on_press.is_some() && cursor.is_over(layout.bounds()) && !shell.is_event_captured() =>
+            {
+                tree.state.downcast_mut::<Lighting>().pressed = true;
+                shell.capture_event();
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+                let state = tree.state.downcast_mut::<Lighting>();
+                let began = std::mem::take(&mut state.pressed);
+                if began
+                    && cursor.is_over(layout.bounds())
+                    && let Some(message) = self.on_press.clone()
+                {
                     shell.publish(message);
                     shell.capture_event();
                 }

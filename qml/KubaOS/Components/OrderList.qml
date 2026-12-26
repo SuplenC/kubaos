@@ -11,17 +11,20 @@ import KubaOS.Components as K
 // meanwhile onto `surface_container_highest` with the raised shadow, over the others; Alt with ↑ or
 // ↓ moves the row the keyboard is on a place, and it keeps the keyboard there. A row moved glides to
 // its new place and the row it passed to its own over `medium` on `standard_decel`, at once with
-// reduce motion. The list keeps the order itself and tells it (`moved`); each row keeps its own
-// delegate, so its switch and its focus go with it. Disabled, the whole list recedes over `short`
+// reduce motion. The list keeps the order itself and tells it (`moved`, `toggled`); each row keeps
+// its own delegate, so its switch and its focus go with it. An owner handing `items` back in the
+// order and with the switches the list told it keeps the rows as they are; any other `items` is
+// laid out afresh, in its own order. Disabled, the whole list recedes over `short`
 // to `opacity.disabled_content` and takes no pointer, its rows kept where they are. A row the
 // keyboard is on takes the cold tube round it.
 Item {
     id: root
 
-    // The things in their first order, each `{ name, on }`.
+    // The things, each `{ name, on }`.
     property var items: []
     property bool disabled: false
-    // The thing, by its place in `items`, drawn lifted whatever the pointer does: a sample of a drag.
+    // The thing, by its place in `items` as the list took them, drawn lifted whatever the pointer
+    // does: a sample of a drag.
     property int lifted: -1
 
     // A row moved from one place to another.
@@ -29,10 +32,12 @@ Item {
     // The switch of the row now at `place` turned.
     signal toggled(int place, bool on)
 
-    // Each thing's place now, and whether it is on, by its place in `items`.
-    property var places: root.items.map((_, i) => i)
-    property var ons: root.items.map(item => item.on)
-    // The thing being dragged, by its place in `items`, or -1.
+    // The things the rows show, `items` as the list last took them; each thing's place now, and
+    // whether it is on, by its place among them.
+    property var things: []
+    property var places: []
+    property var ons: []
+    // The thing being dragged, by its place among `things`, or -1.
     property int dragging: -1
     // Whether rows glide to their places: only while the order changes, never as the list is laid out.
     property bool gliding: false
@@ -51,10 +56,38 @@ Item {
             }
         })
 
+    // The things in their order now, each `{ name, on }`.
+    function ordered(): var {
+        const now = [];
+        root.things.forEach((thing, i) => {
+            now[root.places[i]] = {
+                name: thing.name,
+                on: root.ons[i]
+            };
+        });
+        return now;
+    }
+
+    // Takes `items` afresh, unless they are the order and the switches the list already shows.
+    function adopt(): void {
+        const now = root.ordered();
+        const echoed = root.items.length === now.length && root.items.every((item, place) => item.name === now[place].name && item.on === now[place].on);
+        if (echoed)
+            return;
+        root.things = root.items.map(item => ({
+                    name: item.name,
+                    on: item.on
+                }));
+        root.places = root.things.map((_, i) => i);
+        root.ons = root.things.map(thing => thing.on);
+        root.dragging = -1;
+        Qt.callLater(root.relayout);
+    }
+
     // Moves thing `item` `by` places, the others between closing up behind it.
     function move(item: int, by: int): void {
         const from = root.places[item];
-        const to = Math.max(0, Math.min(root.items.length - 1, from + by));
+        const to = Math.max(0, Math.min(root.things.length - 1, from + by));
         if (from === to)
             return;
         root.places = root.places.map((place, i) => {
@@ -94,7 +127,8 @@ Item {
     implicitWidth: Tokens.size.dialog
     onWidthChanged: root.relayout()
     onDprChanged: root.relayout()
-    onItemsChanged: Qt.callLater(root.relayout)
+    onItemsChanged: root.adopt()
+    Component.onCompleted: root.adopt()
     opacity: root.disabled ? Tokens.opacity.disabled_content : 1
 
     Behavior on opacity {
@@ -110,7 +144,7 @@ Item {
     Repeater {
         id: rowsRepeater
 
-        model: root.items.length
+        model: root.things.length
 
         delegate: Item {
             id: rowBox
@@ -229,7 +263,7 @@ Item {
                 K.Text {
                     readonly property bool fillWidth: true
 
-                    text: root.items[rowBox.index]?.name ?? ""
+                    text: root.things[rowBox.index]?.name ?? ""
                     style: Tokens.type.body
                     color: Tokens.color.on_surface
                 }
