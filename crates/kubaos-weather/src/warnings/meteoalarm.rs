@@ -260,17 +260,22 @@ pub struct Info {
     /// MeteoAlarm's level, 1 (green) to 4 (red), from its `awareness_level`, else from its
     /// severity, where Minor says nothing: Germany's yellow warnings are Minor.
     pub level: Option<u8>,
+    /// What it warns of, by the number of its `awareness_type` (`1` of `1; Wind`), which is the
+    /// same in every language.
+    pub hazard: Option<String>,
     /// Its onset and its end, in ms since the epoch, and its areas: their geocodes and polygons,
-    /// sorted. Two blocks with all three the same say one thing in two languages.
+    /// sorted. Two blocks with these, its level and its hazard the same say one thing in two
+    /// languages.
     pub onset: Option<i64>,
     pub expires: Option<i64>,
     pub areas: Vec<String>,
 }
 
 impl Info {
-    /// Whether `other` is this block in another language: the same level, times and areas.
+    /// Whether `other` is this block in another language: the same level, hazard, times and areas.
     pub fn says_as(&self, other: &Info) -> bool {
         self.level == other.level
+            && self.hazard == other.hazard
             && self.onset == other.onset
             && self.expires == other.expires
             && self.areas == other.areas
@@ -289,31 +294,35 @@ impl Alert {
         self.infos.get(index).or_else(|| self.infos.first())
     }
 
-    /// The words of block `index` in `language` (`pl`): of the blocks that say the same as it, the
-    /// one in that language, else in English, else the block itself.
+    /// The words of block `index` in `language` (`pl`): of the block itself and the blocks that say
+    /// the same as it, the one in that very language, else in its macrolanguage (Bokmål and
+    /// Nynorsk are both Norwegian), else in English, else the block itself; the block itself first
+    /// at each step.
     pub fn words(&self, index: usize, language: &str) -> Option<&Info> {
         let named = self.block(index)?;
-        let same = || self.infos.iter().filter(|info| info.says_as(named));
+        let blocks = || std::iter::once(named).chain(self.infos.iter().filter(|info| info.says_as(named)));
+        let exactly = |wanted: &str| blocks().find(|info| code(info).eq_ignore_ascii_case(wanted));
         Some(
-            same()
-                .find(|info| speaks(info, language))
-                .or_else(|| same().find(|info| speaks(info, "en")))
+            exactly(language)
+                .or_else(|| blocks().find(|info| macro_language(code(info)) == macro_language(language)))
+                .or_else(|| exactly("en"))
                 .unwrap_or(named),
         )
     }
 }
 
-/// Whether `info` is in `language`, a language's two letters. Norwegian Bokmål and Nynorsk are
-/// both Norwegian: a reader in `nb` or `nn` reads a block tagged `no`, as one in `no` reads theirs.
-fn speaks(info: &Info, language: &str) -> bool {
-    let macro_language = |code: &str| match code.to_ascii_lowercase().as_str() {
+/// `info`'s language, without its region (`pl` of `pl-PL`).
+fn code(info: &Info) -> &str {
+    info.language.split(['-', '_']).next().unwrap_or_default()
+}
+
+/// The macrolanguage of the language `code`: Norwegian (`no`) for Bokmål (`nb`) and Nynorsk
+/// (`nn`), else the language itself, in small letters.
+fn macro_language(code: &str) -> String {
+    match code.to_ascii_lowercase().as_str() {
         "nb" | "nn" => "no".to_owned(),
         other => other.to_owned(),
-    };
-    info.language
-        .split(['-', '_'])
-        .next()
-        .is_some_and(|code| code.eq_ignore_ascii_case(language) || macro_language(code) == macro_language(language))
+    }
 }
 
 /// The CAP document `body`.
@@ -341,6 +350,9 @@ pub fn alert(body: &[u8]) -> Result<Alert, ReadError> {
             event: field(info, "event"),
             description: field(info, "description"),
             level: awareness_level(info).or_else(|| severity_level(child_text(info, CAP, "severity")?)),
+            hazard: parameter(info, "awareness_type")
+                .and_then(|value| value.split(';').next())
+                .map(|number| number.trim().to_owned()),
             onset: child_text(info, CAP, "onset")
                 .or(child_text(info, CAP, "effective"))
                 .and_then(time),
@@ -378,12 +390,17 @@ fn info_areas(info: Node<'_, '_>) -> Vec<String> {
 
 /// The level of an `info`'s `awareness_level` parameter, `2; yellow; Moderate`.
 fn awareness_level(info: Node<'_, '_>) -> Option<u8> {
-    info.children()
-        .filter(|node| node.has_tag_name((CAP, "parameter")))
-        .find(|parameter| child_text(*parameter, CAP, "valueName") == Some("awareness_level"))
-        .and_then(|parameter| child_text(parameter, CAP, "value"))
+    parameter(info, "awareness_level")
         .and_then(|value| value.split(';').next()?.trim().parse().ok())
         .filter(|level| (1..=4).contains(level))
+}
+
+/// The value of `info`'s parameter `name`.
+fn parameter<'a>(info: Node<'a, '_>, name: &str) -> Option<&'a str> {
+    info.children()
+        .filter(|node| node.has_tag_name((CAP, "parameter")))
+        .find(|parameter| child_text(*parameter, CAP, "valueName") == Some(name))
+        .and_then(|parameter| child_text(parameter, CAP, "value"))
 }
 
 /// MeteoAlarm's level for a CAP severity, for a block with no `awareness_level`: Moderate yellow,

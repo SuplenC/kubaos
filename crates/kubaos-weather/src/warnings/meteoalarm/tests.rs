@@ -227,3 +227,42 @@ fn a_tag_closed_inside_quotes_or_an_instruction_does_not_hide_its_depth() {
         "a `>` in a value closes nothing"
     );
 }
+
+#[test]
+fn the_named_block_gives_its_own_words_when_it_is_in_the_readers_language() {
+    // The Polish block comes first; it is in English too now, with its Polish words.
+    let both_english = polish_with(&[("<language>pl-PL</language>", "<language>en-GB</language>")]);
+
+    assert_eq!(both_english.words(1, "en").expect("words").event, "Yellow Fog warning");
+    assert_eq!(
+        both_english.words(0, "en").expect("words").event,
+        "Żółty alert na gęsta mgła"
+    );
+}
+
+#[test]
+fn a_block_warning_of_another_hazard_is_another_warning() {
+    // The Polish block comes first.
+    let body = String::from_utf8(testing::CAP_POLAND.to_vec()).expect("text").replacen(
+        "<value>4; Fog</value>",
+        "<value>1; Wind</value>",
+        1,
+    );
+    let wind = alert(body.as_bytes()).expect("a CAP document");
+
+    assert_eq!(wind.words(1, "pl").expect("words").event, "Yellow Fog warning");
+}
+
+#[test]
+fn a_reader_in_nynorsk_reads_the_nynorsk_block_before_the_bokmal_one() {
+    // The Polish block comes first.
+    let body = String::from_utf8(testing::CAP_POLAND.to_vec())
+        .expect("text")
+        .replace("<language>pl-PL</language>", "<language>nb-NO</language>")
+        .replace("<language>en-GB</language>", "<language>nn-NO</language>");
+    let norwegian = alert(body.as_bytes()).expect("a CAP document");
+
+    assert_eq!(norwegian.words(0, "nn").expect("words").language, "nn-NO");
+    assert_eq!(norwegian.words(1, "nb").expect("words").language, "nb-NO");
+    assert_eq!(norwegian.words(0, "no").expect("words").language, "nb-NO");
+}
