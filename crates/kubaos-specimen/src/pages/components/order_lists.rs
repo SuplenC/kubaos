@@ -11,6 +11,7 @@
 
 use iced::Element;
 use kubaos_ui::Look;
+use kubaos_ui::component::order_list::Keyboard;
 use kubaos_ui::component::order_list::OrderList;
 use kubaos_ui::component::order_list::order_list;
 use kubaos_ui::layout::flow;
@@ -26,7 +27,7 @@ use crate::specimen::Message;
 pub const SECTION: Section = Section {
     title: "Order lists",
     lede: Some(
-        "Things in an order that matters, each offered or not: the web search's engines, a row lifted mid-drag, the first lifted, disabled, Google moved up, a name short, long and translated, two and five, and in a window.",
+        "Things in an order that matters, each offered or not: the web search's engines, a row lifted mid-drag, the first lifted, disabled, the keyboard on a row and on its switch, Google moved up, a name short, long and translated, two and five, and in a window.",
     ),
     view,
 };
@@ -65,6 +66,11 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
         sample(look, list(ENGINES).lifted(Some(1))),
         sample(look, list(ENGINES).lifted(Some(0))),
         sample(look, list(ENGINES).disabled(true)),
+        sample(look, list(ENGINES).keyboard(Some(Keyboard::Row(1)))),
+        sample(
+            look,
+            list(ENGINES).keyboard(Some(Keyboard::Switch { row: 1, pressed: false })),
+        ),
         sample(
             look,
             list([("Google", true), ("DuckDuckGo", true), ("Wikipedia", false)]),

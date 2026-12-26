@@ -16,7 +16,8 @@ import KubaOS.Components as K
 // order and with the switches the list told it keeps the rows as they are; any other `items` is
 // laid out afresh, in its own order. Disabled, the whole list recedes over `short`
 // to `opacity.disabled_content` and takes no pointer, its rows kept where they are. A row the
-// keyboard is on takes the cold tube round it.
+// keyboard is on takes the cold tube round it; Tab goes on to its switch, which lights as a switch
+// does, the row then taking no tube.
 Item {
     id: root
 
@@ -26,6 +27,10 @@ Item {
     // The thing, by its place in `items` as the list took them, drawn lifted whatever the pointer
     // does: a sample of a drag.
     property int lifted: -1
+    // The row, by its place, drawn with the keyboard on it whatever the focus is, and whether on
+    // its switch: a sample of the keyboard on either part.
+    property int keyboardRow: -1
+    property bool keyboardOnSwitch: false
 
     // A row moved from one place to another.
     signal moved(int from, int to)
@@ -302,6 +307,7 @@ Item {
                     id: rowSwitch
 
                     checked: root.ons[rowBox.index] ?? false
+                    focused: activeFocus || root.keyboardOnSwitch && root.keyboardRow === rowBox.place
                     Keys.onTabPressed: root.tab(rowBox.place, true, true)
                     Keys.onBacktabPressed: root.tab(rowBox.place, true, false)
                     onToggled: {
@@ -320,7 +326,7 @@ Item {
                 y: -tube
                 width: rowBox.width + tube * 2
                 height: rowBox.height + tube * 2
-                visible: rowBox.activeFocus
+                visible: rowBox.activeFocus || !root.keyboardOnSwitch && root.keyboardRow === rowBox.place
 
                 Repeater {
                     model: Math.ceil(Tokens.focus.near * root.dpr - 1e-3)

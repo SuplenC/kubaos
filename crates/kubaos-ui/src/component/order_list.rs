@@ -10,11 +10,12 @@
 //! `standard_decel`, at once with reduce motion. Disabled, the whole list recedes over `short` to
 //! `opacity.disabled_content` and takes no pointer, its rows kept where they are. A row the
 //! keyboard is on takes the cold tube round it; Alt with ↑ or ↓ moves it a place
-//! ([`moved_by_key`]).
+//! ([`moved_by_key`]). Tab goes on from a row to its switch, which then lights as a switch does
+//! and the row takes no tube ([`Keyboard`]).
 //!
 //! # Owns
 //!
-//! - [`order_list`], built up with [`OrderList`], and [`moved_by_key`].
+//! - [`order_list`], built up with [`OrderList`], [`Keyboard`] and [`moved_by_key`].
 //!
 //! # Not here
 //!
@@ -44,7 +45,16 @@ pub struct OrderList<'a, M> {
     on_toggle: Option<Toggled<'a, M>>,
     disabled: bool,
     lifted: Option<usize>,
-    focused: Option<usize>,
+    keyboard: Option<Keyboard>,
+}
+
+/// Which part of which row, by its place, has the keyboard.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Keyboard {
+    /// The row itself: the cold tube round it.
+    Row(usize),
+    /// The row's switch, lit as a switch is; held down while Space or Enter is.
+    Switch { row: usize, pressed: bool },
 }
 
 impl<M> std::fmt::Debug for OrderList<'_, M> {
@@ -53,7 +63,7 @@ impl<M> std::fmt::Debug for OrderList<'_, M> {
             .field("items", &self.items)
             .field("disabled", &self.disabled)
             .field("lifted", &self.lifted)
-            .field("focused", &self.focused)
+            .field("keyboard", &self.keyboard)
             .finish_non_exhaustive()
     }
 }
@@ -68,7 +78,7 @@ pub fn order_list<'a, M>(items: impl IntoIterator<Item = (impl Into<String>, boo
         on_toggle: None,
         disabled: false,
         lifted: None,
-        focused: None,
+        keyboard: None,
     }
 }
 
@@ -103,20 +113,26 @@ impl<'a, M: Clone + 'a> OrderList<'a, M> {
         OrderList { lifted, ..self }
     }
 
-    /// The row the keyboard is on.
+    /// Which part of which row has the keyboard.
     #[must_use]
-    pub fn focused(self, focused: Option<usize>) -> Self {
-        OrderList { focused, ..self }
+    pub fn keyboard(self, keyboard: Option<Keyboard>) -> Self {
+        OrderList { keyboard, ..self }
     }
 
     pub fn view(self, look: &Look) -> Element<'a, M> {
         let on_toggle = self.on_toggle;
+        let keyboard = self.keyboard;
         let rows = self
             .items
             .iter()
             .enumerate()
             .map(|(index, (name, on))| {
                 let mut toggle = switch(*on);
+                if let Some(Keyboard::Switch { row, pressed }) = keyboard
+                    && row == index
+                {
+                    toggle = toggle.focused(true).pressed(pressed);
+                }
                 if let Some(on_toggle) = &on_toggle {
                     toggle = toggle.on_toggle(on_toggle(index, !on));
                 }
@@ -131,7 +147,10 @@ impl<'a, M: Clone + 'a> OrderList<'a, M> {
             on_move: self.on_move,
             disabled: self.disabled,
             lifted: self.lifted,
-            focused: self.focused,
+            focused: match keyboard {
+                Some(Keyboard::Row(row)) => Some(row),
+                _ => None,
+            },
         };
         probe::component("OrderList", ["", "", ""], Fixed::HOLDS, Element::new(list))
     }

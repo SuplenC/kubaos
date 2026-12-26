@@ -12,7 +12,7 @@ A row each, `size.control_md` (40) tall, its sides 16 in, as a list row's are, s
 
 - **Lifted** (mid-drag): the row on `surface_container_highest` with the raised shadow (`space.s8` down, `space.s24` blur, `surface_container_lowest` at `opacity.scrim`), over the others.
 - **Disabled:** the whole list at `opacity.disabled_content`, taking no pointer, its rows kept where they are, so nothing jumps when what it depends on is turned back on.
-- **Focus:** a row takes the keyboard, the cold tube round it; its switch keeps its own.
+- **Focus:** a row takes the keyboard, the cold tube round it; on its switch, the switch lights as its own page says and the row takes no tube. `kubaos-ui` is told which part has it (`Keyboard::Row`, `Keyboard::Switch`).
 
 **Motion:** a row moved glides to its new place and the row it passed to its own, each over `medium` on `standard_decel`; reduce motion moves them at once.
 
