@@ -170,6 +170,11 @@ Singleton {
 
     onDepthSettingsChanged: root.depthAsked = Depth.stillAsked(root.depthAsked, root.depthSettings.skip, "")
 
+    // Every listed picture of every folder. Qt's JavaScript has no `Array.prototype.flat`.
+    function allImages(): var {
+        return [].concat(...Object.values(root.images));
+    }
+
     // Display name: file name without extension, dashes as spaces.
     function label(path: string): string {
         return path.split("/").pop().replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
@@ -269,7 +274,7 @@ Singleton {
     Process {
         id: sidecarReader
 
-        command: ["sh", "-c", 'for d; do [ -f "$d/depth.toml" ] && printf "\\036%s\\n" "$d" && cat "$d/depth.toml"; done; true', "sh", ...Object.values(root.images).flat().map(path => root.depthFolder(path))]
+        command: ["sh", "-c", 'for d; do [ -f "$d/depth.toml" ] && printf "\\036%s\\n" "$d" && cat "$d/depth.toml"; done; true', "sh", ...root.allImages().map(path => root.depthFolder(path))]
         stdout: StdioCollector {
             onStreamFinished: {
                 const byFolder = {};
@@ -278,7 +283,7 @@ Singleton {
                     byFolder[record.slice(0, line)] = record.slice(line + 1);
                 }
                 const read = {};
-                for (const path of Object.values(root.images).flat()) {
+                for (const path of root.allImages()) {
                     const found = byFolder[root.depthFolder(path)];
                     if (found !== undefined)
                         read[path] = Depth.sidecar(found);
