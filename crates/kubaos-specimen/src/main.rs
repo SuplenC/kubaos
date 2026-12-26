@@ -146,7 +146,7 @@ fn shots(dir: &Path, pages: &[Page]) -> ExitCode {
     for &page in pages {
         for mode in [Mode::Dark, Mode::Light] {
             for scale in Scale::SUPPORTED {
-                for part in Specimen::parts(page) {
+                for part in Specimen::parts(page).into_iter().filter(|part| part.is_pictured()) {
                     let specimen = Specimen {
                         page,
                         mode,

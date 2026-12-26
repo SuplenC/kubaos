@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use super::Part;
+use super::SECTIONS;
 use super::slug;
 
 #[test]
@@ -24,4 +25,13 @@ fn a_title_is_named_in_lower_case_with_hyphens_between_its_words() {
     );
     assert_eq!(slug("Kōbō's cards"), "k-b-s-cards");
     assert_eq!(slug("Step 2"), "step-2");
+}
+
+#[test]
+fn the_page_is_its_head_each_section_and_the_gaps() {
+    let parts: Vec<Part> = Part::each().collect();
+
+    assert_eq!(parts.len(), SECTIONS.len() + 2);
+    assert_eq!(parts.first(), Some(&Part::Head));
+    assert_eq!(parts.last(), Some(&Part::Gaps));
 }

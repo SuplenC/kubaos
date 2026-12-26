@@ -13,18 +13,21 @@ import KubaOS.Components as K
 // the page and opens the way it does there, where the next section is under it. The page is laid
 // out a part at a time, each a page of its own: its header (the components page's with the bar
 // above it), then each section of its list alone, made from the page's own file with the other
-// sections taken out, so a part is laid out as it is on the page. The whole components page is
-// about 90,000 pixels tall, and one render of it held gigabytes and took Qt minutes to take down.
+// sections taken out, so a part is laid out as it is on the page, and last, for the checks only,
+// the gaps: the header with the last two sections under it. The whole components page is about
+// 90,000 pixels tall, more than one render holds in memory or Qt takes down in good time.
 //
 // Once a part's layout has settled, its geometry frame is printed as one line starting `frame `,
-// named `PAGE-PART`, PART `head` or the section's title in lower case with hyphens, as
+// named `PAGE-PART`, PART `head`, `gaps` or the section's title in lower case with hyphens, as
 // `kubaos-specimen`'s `Part` names the iced one. With BANDS, the window is at most HEIGHT logical
 // pixels tall and the part is then grabbed down it a band at a time, into BANDS-PART-0.png,
 // BANDS-PART-1.png and on, each band with MARGIN of what is round it above and below, for the same
 // room; `shot PART WxH in N bands, still in T ms` then gives the part's size in device pixels,
 // their number and how long the part took to hold still, for `qml-specimen` to cut the margins off
 // and join them. A part shorter than a band is one band of its own height. After the last part,
-// `parts done N` says how many there were, and the runner ends the process.
+// `parts NAME…` lists the parts in the order they were laid out and `parts done N` says how many
+// there were, and the runner ends the process. A part that doesn't compile, settle or hold still
+// prints why and exits non-zero.
 Window {
     id: window
 
@@ -45,7 +48,9 @@ Window {
     readonly property int sectionCount: window.lines.filter(line => window.sectionLine.test(line)).length
     // A line of the page's list that places a section: `S.Buttons {`.
     readonly property var sectionLine: /^(\s*)S\.\w+ \{$/
-    // The part laid out: -1 for the header, then each section by its place in the list.
+    // The part laid out: -1 for the header, each section by its place in the list, then
+    // `sectionCount` for the gaps: the header with the last two sections under it, for the checks
+    // only, so the gaps between them are held as well.
     property int at: -1
     property Item reported: null
     property string partName: ""
@@ -67,8 +72,8 @@ Window {
         return request.responseText;
     }
 
-    // The page's file with every section of its list taken out but the one at `keep`, or every one
-    // for -1. Each line kept is listed in `from` by its line in the page's file, counted from 1,
+    // The page's file with every section of its list taken out but the one at `keep`, none for -1,
+    // or the last two for `sectionCount`. Each line kept is listed in `from` by its line in the page's file, counted from 1,
     // so an error in the part is told where it is in the page.
     function partText(keep: int, from: var): string {
         const kept = [];
@@ -81,7 +86,7 @@ Window {
                 continue;
             }
             const opened = window.sectionLine.exec(line);
-            if (opened && ++section !== keep) {
+            if (opened && !window.shows(keep, ++section)) {
                 closing = `${opened[1]}}`;
                 continue;
             }
@@ -89,6 +94,12 @@ Window {
             from.push(index + 1);
         }
         return kept.join("\n");
+    }
+
+    // Whether the part at `keep` shows the section at `section`: its own, or the last two for the
+    // gaps.
+    function shows(keep: int, section: int): bool {
+        return keep === window.sectionCount ? section >= keep - 2 : section === keep;
     }
 
     // What made a part fail to compile, a line an error, each where it is: in the page's own file
@@ -128,28 +139,30 @@ Window {
             part = Qt.createQmlObject(text, page, url);
         } catch (error) {
             // Nothing else would end the render: no timer runs until the part is made.
-            console.error(`${at < 0 ? "the head" : `section ${at + 1}`} of ${window.pageName} doesn't compile:\n${window.compileErrors(error, url, from)}`);
+            console.error(`${at < 0 ? "the head" : at === window.sectionCount ? "the gaps" : `section ${at + 1}`} of ${window.pageName} doesn't compile:\n${window.compileErrors(error, url, from)}`);
             Qt.exit(1);
             return;
         }
         part.width = Qt.binding(() => window.width);
-        part.head = at < 0;
+        part.head = at < 0 || at === window.sectionCount;
         if ("shownScale" in part)
             part.shownScale = window.devicePixelRatio;
         window.reported = part;
-        window.partName = at < 0 ? "head" : window.slug(part.firstSection?.title ?? "");
+        window.partName = at < 0 ? "head" : at === window.sectionCount ? "gaps" : window.slug(part.firstSection?.title ?? "");
         window.order.push(window.partName);
         settle.begin();
     }
 
-    // The part after the one laid out, or the end once each has been.
+    // The part after the one laid out, or the end once each has been. The shots draw no gaps: its
+    // sections are drawn on their own.
     function next(): void {
-        if (window.at + 1 < window.sectionCount) {
+        const last = window.bands === "" ? window.sectionCount : window.sectionCount - 1;
+        if (window.at < last) {
             window.make(window.at + 1);
             return;
         }
         console.log(`parts ${window.order.join(" ")}`);
-        console.log(`parts done ${window.sectionCount + 1}`);
+        console.log(`parts done ${window.order.length}`);
         Qt.quit();
     }
 

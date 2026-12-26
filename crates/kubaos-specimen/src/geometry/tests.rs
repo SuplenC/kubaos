@@ -54,7 +54,7 @@ fn the_probes_report_the_components_pages_buttons_texts_and_icons() {
     let texts = counted(&|role| matches!(role, Role::Text { content, .. } if !content.is_empty()));
     let icons = counted(&|role| matches!(role, Role::Icon { .. }));
 
-    assert_eq!(parts.len(), SECTIONS.len() + 1, "the head and each section");
+    assert_eq!(parts.len(), SECTIONS.len() + 2, "the head, each section and the gaps");
     assert!(buttons > 100, "{buttons} buttons");
     assert!(texts > 100, "{texts} texts");
     assert!(icons > 50, "{icons} icons");
@@ -235,7 +235,7 @@ fn qml_frames_written_from_the_iced_ones_are_the_same_parts() {
     let report = parity_with(&iced, dir.path()).expect("compare the frames");
 
     assert_eq!(report.differences, 0, "{:?}", report.lines);
-    assert_eq!(report.frames, SECTIONS.len() + 1);
+    assert_eq!(report.frames, SECTIONS.len() + 2);
 }
 
 #[test]

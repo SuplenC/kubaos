@@ -156,27 +156,41 @@ pub enum Part {
     Head,
     /// The section at this place in the page's order alone, with no bar and no header.
     Section(usize),
+    /// The bar and the page's header with the page's last two sections under them, so the gap
+    /// between the header and a section and the one between two sections are held as well. Laid
+    /// out for the checks only: its sections are pictured on their own.
+    Gaps,
 }
 
 impl Part {
-    /// The parts the page is laid out in, a part at a time: the head, then each section in its
-    /// place.
+    /// The parts the page is laid out in, a part at a time: the head, each section in its place,
+    /// then the gaps.
     pub fn each() -> impl Iterator<Item = Part> {
-        iter::once(Part::Head).chain((0..SECTIONS.len()).map(Part::Section))
+        iter::once(Part::Head)
+            .chain((0..SECTIONS.len()).map(Part::Section))
+            .chain(iter::once(Part::Gaps))
     }
 
     /// Whether the part shows the bar and the page's header.
     pub fn has_head(self) -> bool {
-        matches!(self, Part::Whole | Part::Head)
+        matches!(self, Part::Whole | Part::Head | Part::Gaps)
     }
 
-    /// The part's name in frame and file names: `head`, or the section's title in lower case,
-    /// each run of other characters than `a`–`z` and digits a hyphen. `qml/specimen/main.qml`
-    /// names the QML section's part the same way, from its title, which parity pairs them by.
+    /// Whether the screenshots draw the part: every one but the gaps, whose sections are drawn on
+    /// their own.
+    pub fn is_pictured(self) -> bool {
+        self != Part::Gaps
+    }
+
+    /// The part's name in frame and file names: `head`, `gaps`, or the section's title in lower
+    /// case, each run of other characters than `a`–`z` and digits a hyphen.
+    /// `qml/specimen/main.qml` names the QML section's part the same way, from its title, which
+    /// parity pairs them by.
     pub fn slug(self) -> String {
         match self {
             Part::Whole => String::new(),
             Part::Head => "head".to_owned(),
+            Part::Gaps => "gaps".to_owned(),
             Part::Section(at) => slug(SECTIONS[at].title),
         }
     }
@@ -193,12 +207,13 @@ fn slug(title: &str) -> String {
     words.join("-")
 }
 
-/// The sections `part` shows, one after another: every one, the one it is, or none.
+/// The sections `part` shows, one after another: every one, the one it is, the last two, or none.
 pub fn view<'a>(look: &Look, part: Part) -> Element<'a, Message> {
     let shown: &[Section] = match part {
         Part::Whole => SECTIONS,
         Part::Head => &[],
         Part::Section(at) => &SECTIONS[at..=at],
+        Part::Gaps => &SECTIONS[SECTIONS.len() - 2..],
     };
     stack(look, Space::S48)
         .extend(
