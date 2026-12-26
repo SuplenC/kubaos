@@ -17,12 +17,4 @@ impl App {
             self.form.disk_mode = Some(m);
         }
     }
-
-    pub(super) fn toggle_mode(&mut self) {
-        let m = match self.form.disk_mode {
-            Some(DiskMode::Whole) => DiskMode::FreeSpace,
-            _ => DiskMode::Whole,
-        };
-        self.pick_mode(m);
-    }
 }

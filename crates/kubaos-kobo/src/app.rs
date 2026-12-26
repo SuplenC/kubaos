@@ -1393,8 +1393,9 @@ impl App {
                     self.edit(Edit::Insert(" ".into()));
                     self.scroll_to_selection()
                 }
+                // The card with the keyboard is the picked one, so Space picks it again: nothing.
                 Some(F::DiskMode) => {
-                    self.toggle_mode();
+                    self.pick_mode(self.form.disk_mode.unwrap_or(DiskMode::Whole));
                     Task::none()
                 }
                 Some(F::Hold) => self.update_inner(Message::HoldStart),
@@ -1409,10 +1410,8 @@ impl App {
                     _ => PAGE,
                 };
                 match focus {
-                    Some(F::DiskMode) => {
-                        self.toggle_mode();
-                        Task::none()
-                    }
+                    // The two cards are one row: up and down have nowhere to go.
+                    Some(F::DiskMode) => Task::none(),
                     Some(f @ (F::WallpaperSet(_) | F::Wallpaper(..))) if matches!(k, Key::Up | Key::Down) => {
                         self.move_in_wallpapers(f, if d < 0 { Dir::Up } else { Dir::Down })
                     }
@@ -1446,6 +1445,9 @@ impl App {
                     Task::none()
                 } else if focus.is_some_and(F::lists) {
                     self.move_selection(if home { -100_000 } else { 100_000 })
+                } else if focus == Some(F::DiskMode) {
+                    self.pick_mode(if home { DiskMode::FreeSpace } else { DiskMode::Whole });
+                    Task::none()
                 } else {
                     Task::none()
                 }
