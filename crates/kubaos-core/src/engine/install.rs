@@ -1160,6 +1160,12 @@ impl<'a> Install<'a> {
             self.sh(&cmd)?;
         }
         self.progress(0.75, None);
+        // The image carries the GRUB theme for no screen in particular (the 1x one); this is the
+        // first boot's screen, so a HiDPI panel gets the 2x theme and its fonts before the first
+        // menu. /sys is bound into the target, where the theme reads the panel's size.
+        let theme = format!("source {PAYLOAD_KUBAOS}/system/lib.sh && install_grub_theme");
+        let cmd = self.chroot(&["bash", "-c", &theme]);
+        self.sh_stream(&cmd, Level::Debug)?;
         let cmd = self.chroot(&["update-grub"]);
         self.sh_stream(&cmd, Level::Debug)?;
         if !self.dry() && !self.r.exists(&self.t("/boot/grub/grub.cfg")) {
