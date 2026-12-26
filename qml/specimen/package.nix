@@ -1,7 +1,8 @@
 # `qml-specimen`: the QML specimen (qml/specimen/) laid out headless with Qt's
 # `qml` runtime, the Qt Quickshell loads, at every supported scale, light and
-# dark. The fonts are kubaos-ui's own and nothing else, so a page measures the
-# same on every machine and in the build sandbox.
+# dark. The fonts are kubaos-ui's own and the whole M PLUS 1 a KubaOS machine
+# installs, which an app's kana or kanji initial draws in, and nothing else, so
+# a page measures and draws the same on every machine and in the build sandbox.
 #
 #   qml-specimen frames DIR   each part's frame of the components page as
 #                             DIR/components-PART-MODE-SCALEx.json, and the parts' names in the
@@ -36,6 +37,7 @@
   coreutils,
   writeShellApplication,
   writeText,
+  mplus-outline-fonts,
   kubaos-components,
 }:
 let
@@ -77,12 +79,14 @@ let
   };
   # HAZARD: nixpkgs' `makeFontsConf` also lists the user's and the system's font directories and
   # /etc/fonts/conf.d. Outside the sandbox Qt then draws mono text in another, proportional font
-  # from those, so the frames and the screenshots differ from iced's.
+  # from those, so the frames and the screenshots differ from iced's. The whole M PLUS 1 is the
+  # initials' family (`font.family.jp_names`), as on a KubaOS machine and in the shots.
   fonts = writeText "kubaos-ui-fonts.conf" ''
     <?xml version="1.0"?>
     <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
     <fontconfig>
       <dir>${../../crates/kubaos-ui/assets/fonts}</dir>
+      <dir>${mplus-outline-fonts.githubRelease}/share/fonts</dir>
     </fontconfig>
   '';
   plugins = lib.makeSearchPath "lib/qt-6/plugins" [
