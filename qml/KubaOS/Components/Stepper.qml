@@ -85,7 +85,8 @@ K.Layout {
             readonly property string place: step.index < root.current ? "done" : step.index === root.current ? "current" : "todo"
             readonly property bool pressable: step.place === "done" && root.backs
             readonly property color ring: step.place === "done" ? Tokens.color.primary_fill : step.place === "current" ? Tokens.color.primary : Tokens.color.outline
-            readonly property color fill: step.place === "done" ? Tokens.color.primary_fill : "transparent"
+            // Unfilled is the done fill with no alpha, so the fill fades in its own hue, not through black.
+            readonly property color fill: step.place === "done" ? Tokens.color.primary_fill : K.Look.alpha(Tokens.color.primary_fill, 0)
             readonly property color number: step.place === "done" ? Tokens.color.on_primary_fill : step.place === "current" ? Tokens.color.primary : Tokens.color.on_surface_variant
             readonly property color ink: step.place === "done" ? Tokens.color.on_surface : step.place === "current" ? Tokens.color.primary_lit : Tokens.color.on_surface_variant
             // The current bead glows near at night, as the rail's lit symbols do; never by day.
@@ -232,7 +233,7 @@ K.Layout {
                 anchors.fill: parent
                 enabled: step.pressable
                 cursorShape: step.pressable ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onPressed: root.back(step.index)
+                onClicked: root.back(step.index)
             }
         }
     }

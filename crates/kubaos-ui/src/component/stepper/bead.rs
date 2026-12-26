@@ -86,17 +86,20 @@ impl Colours {
         let recipe = |r: &tokens::Recipe| color::recipe(&c, look.mode, r);
         // The current bead glows near at night, as the rail's lit symbols do; never by day.
         let night = if look.mode == Mode::Dark { 1.0 } else { 0.0 };
+        // Unfilled is the done fill with no alpha, so the fill fades in its own hue, not through
+        // black.
+        let unfilled = color::alpha(recipe(&tokens::PRIMARY_FILL), 0.0);
         match place {
             Place::Todo => Colours {
                 ring: c.outline,
-                fill: Color::TRANSPARENT,
+                fill: unfilled,
                 number: c.on_surface_variant,
                 label: c.on_surface_variant,
                 glow: 0.0,
             },
             Place::Current => Colours {
                 ring: c.primary,
-                fill: Color::TRANSPARENT,
+                fill: unfilled,
                 number: c.primary,
                 label: recipe(&tokens::PRIMARY_LIT),
                 glow: night,
@@ -158,6 +161,8 @@ struct State {
     to: Colours,
     place: Place,
     fade: Fade,
+    /// Whether a press began on it: only a release that ends one there goes back.
+    pressed: bool,
 }
 
 impl State {
@@ -183,6 +188,7 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Bead<'_, M> {
             to: colours,
             place: self.place,
             fade: Fade::new(1.0, Duration::Short, Instant::now()),
+            pressed: false,
         })
     }
 
@@ -275,8 +281,18 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Bead<'_, M> {
                     shell.request_redraw();
                 }
             }
-            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) if cursor.is_over(layout.bounds()) => {
-                if let Some(back) = self.on_back.clone() {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
+                if self.on_back.is_some() && cursor.is_over(layout.bounds()) && !shell.is_event_captured() =>
+            {
+                tree.state.downcast_mut::<State>().pressed = true;
+                shell.capture_event();
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+                let began = std::mem::take(&mut tree.state.downcast_mut::<State>().pressed);
+                if began
+                    && cursor.is_over(layout.bounds())
+                    && let Some(back) = self.on_back.clone()
+                {
                     shell.publish(back);
                     shell.capture_event();
                 }
