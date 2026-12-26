@@ -297,7 +297,7 @@ fn failed(err: &RunError) -> String {
         RunError::Start { source, .. } | RunError::Launch(source) => {
             format!("Files couldn't be started: {}", source.kind())
         }
-        RunError::Failed { .. } => "Files couldn't be started".to_owned(),
+        RunError::Failed { .. } | RunError::Late { .. } => "Files couldn't be started".to_owned(),
     }
 }
 

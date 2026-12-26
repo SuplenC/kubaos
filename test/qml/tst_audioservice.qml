@@ -373,6 +373,16 @@ TestCase {
         compare(suite.asked("dot-audio headset music phones"), 1);
     }
 
+    // The Command menu's pick answers whether the shell knew the key, so it can pick an unknown
+    // one through `dot-audio` instead.
+    function test_picking_a_default_says_whether_it_is_listed() {
+        suite.start([suite.builtIn, suite.headset]);
+
+        verify(suite.service.pickDefault("phones"));
+        verify(!suite.service.pickDefault("usb-dac"));
+        compare(ShellState.audioDefault, "phones");
+    }
+
     function test_a_level_dragged_to_zero_and_back_keeps_its_balance() {
         suite.start([suite.builtIn]);
 

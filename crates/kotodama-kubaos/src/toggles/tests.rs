@@ -432,13 +432,71 @@ fn audio_device_marks_the_shells_default_in_use_not_the_one_playing() {
 }
 
 #[test]
+fn a_shell_that_answers_late_leaves_the_one_playing_in_use() {
+    let mut runner = machine();
+    runner
+        .outputs
+        .insert("qs ipc call audio chosen".to_owned(), "speakers\n".to_owned());
+    runner.late = vec!["qs ipc call audio chosen".to_owned()];
+
+    let ran = Toggle::AudioDevice
+        .run(RUN, &none(), &mut FakeBus::default(), &runner)
+        .unwrap();
+
+    let rows = rows(ran);
+    assert_eq!(rows[0].0, "audio-device:phones");
+    assert_eq!(rows[0].2, Some("In use".to_owned()));
+}
+
+#[test]
 fn using_a_default_picks_it_through_the_shell() {
-    let runner = FakeRunner::default();
+    let runner = FakeRunner {
+        outputs: BTreeMap::from([(
+            "qs ipc call audio device bluez_output.AC_80_0A.1".to_owned(),
+            "bluez_output.AC_80_0A.1\n".to_owned(),
+        )]),
+        ..FakeRunner::default()
+    };
 
     let ran = use_device("audio-device:bluez_output.AC_80_0A.1", &runner);
 
     assert_eq!(ran, Ok(Ran::Pop("audio-device".into())));
     assert_eq!(runner.ran(), ["qs ipc call audio device bluez_output.AC_80_0A.1"]);
+}
+
+#[test]
+fn a_default_the_shell_does_not_know_yet_is_set_through_dot_audio() {
+    let runner = FakeRunner::default();
+
+    let ran = use_device("audio-device:bluez_output.AC_80_0A.1", &runner);
+
+    assert_eq!(ran, Ok(Ran::Pop("audio-device".into())));
+    assert_eq!(
+        runner.ran(),
+        [
+            "qs ipc call audio device bluez_output.AC_80_0A.1",
+            "dot-audio device bluez_output.AC_80_0A.1"
+        ]
+    );
+}
+
+#[test]
+fn a_shell_that_answers_late_leaves_the_default_to_dot_audio() {
+    let runner = FakeRunner {
+        late: vec!["qs ipc call audio device bluez_output.AC_80_0A.1".to_owned()],
+        ..FakeRunner::default()
+    };
+
+    let ran = use_device("audio-device:bluez_output.AC_80_0A.1", &runner);
+
+    assert_eq!(ran, Ok(Ran::Pop("audio-device".into())));
+    assert_eq!(
+        runner.ran(),
+        [
+            "qs ipc call audio device bluez_output.AC_80_0A.1",
+            "dot-audio device bluez_output.AC_80_0A.1"
+        ]
+    );
 }
 
 #[test]

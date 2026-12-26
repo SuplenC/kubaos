@@ -187,14 +187,15 @@ QtObject {
     }
 
     // As the real one: a default with no mic keeps the mic in use live, as the input's own.
-    function pickDefault(key: string): void {
+    function pickDefault(key: string): bool {
         const choice = root.defaults.find(d => d.key === key);
         if (!choice)
-            return;
+            return false;
         const state = Logic.pickedDefault(choice, root.source?.name ?? "");
         root.defaultKey = state.default;
         root.ownOutput = state.output;
         root.ownInput = state.input;
+        return true;
     }
 
     function setOwnOutput(name: string): void {

@@ -1,7 +1,9 @@
 //! The system toggles: Wi-Fi and Bluetooth over D-Bus (NetworkManager and
 //! BlueZ), audio through `wpctl` and `dot-audio` and brightness through `brightnessctl`. Each
-//! talks to the service or program itself, never to the shell, so it works
-//! with Quickshell down; the shell sees the change as it would any other.
+//! talks to the service or program itself, so it works with Quickshell down; the shell sees the
+//! change as it would any other. The audio default alone goes through the shell first, which keeps
+//! the Audio panel's one default over PipeWire's two, and falls back to `dot-audio` when the shell
+//! doesn't answer within [`SHELL_LIMIT`].
 //!
 //! # Owns
 //!
@@ -17,6 +19,7 @@
 //!   [`crate::power`].
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use kotodama_extension::Chain;
 use kotodama_protocol::Action;
@@ -33,6 +36,11 @@ use crate::audio::Direction;
 use crate::bus::Bus;
 use crate::bus::Property;
 use crate::run::Runner;
+
+/// How long the shell has to answer `qs ipc call audio`. A running shell answers in a few tens of
+/// milliseconds; one that is stuck, or still starting, must not hold up the Command menu, which
+/// waits on the answer to open the list or pick from it. Past it, there is no shell.
+const SHELL_LIMIT: Duration = Duration::from_millis(500);
 
 /// The Item kind of every toggle.
 pub const KIND: &str = "kubaos.toggle";
@@ -354,15 +362,13 @@ pub fn use_device(id: &str, runner: &impl Runner) -> Result<Ran, String> {
     let not_a_device = || format!("`{id}` isn't an audio device");
     let (view, object) = id.split_once(':').ok_or_else(not_a_device)?;
     if view == Toggle::AudioDevice.id() && !object.is_empty() {
-        // Through the shell, which keeps the Audio panel's one default over PipeWire's two; with
-        // no shell to answer, PipeWire's defaults alone.
-        let shell = run_program(
-            runner,
-            &["qs", "ipc", "call", "audio", "device", object],
-            Ran::Pop(view.to_owned()),
-        );
-        if shell.is_ok() {
-            return shell;
+        // Through the shell, which keeps the Audio panel's one default over PipeWire's two and
+        // answers the key it picked; with no shell to answer, or one whose device list doesn't
+        // hold the key yet, PipeWire's defaults alone.
+        let argv = ["qs", "ipc", "call", "audio", "device", object].map(str::to_owned);
+        let picked = runner.output_within(&argv, SHELL_LIMIT);
+        if picked.is_ok_and(|answer| answer.trim() == object) {
+            return Ok(Ran::Pop(view.to_owned()));
         }
         return run_program(runner, &["dot-audio", "device", object], Ran::Pop(view.to_owned()));
     }
@@ -571,7 +577,10 @@ fn json(runner: &impl Runner, argv: &[&str]) -> Result<serde_json::Value, String
 fn default_list(runner: &impl Runner) -> Result<Ran, String> {
     let status = json(runner, &["dot-audio", "devices", "--json"])?;
     let chosen = runner
-        .output(&["qs", "ipc", "call", "audio", "chosen"].map(str::to_owned))
+        .output_within(
+            &["qs", "ipc", "call", "audio", "chosen"].map(str::to_owned),
+            SHELL_LIMIT,
+        )
         .map(|key| key.trim().to_owned())
         .ok()
         .filter(|key| !key.is_empty());

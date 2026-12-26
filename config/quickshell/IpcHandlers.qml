@@ -39,9 +39,10 @@ Scope {
         }
 
         // The Command menu's Audio device: the panel's one default picked by its key, as the
-        // panel picks it, and the key of the one in use.
-        function device(key: string): void {
-            Audio.pickDefault(key);
+        // panel picks it, answering the key, or "" for one the shell's device list doesn't hold;
+        // and the key of the one in use.
+        function device(key: string): string {
+            return Audio.pickDefault(key) ? key : "";
         }
 
         function chosen(): string {

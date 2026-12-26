@@ -186,10 +186,11 @@ Singleton {
     }
 
     // Makes the default `key` names the output's, and its mic the input's: both sides follow it.
-    function pickDefault(key: string): void {
+    // False for a key the device list doesn't hold, which changes nothing.
+    function pickDefault(key: string): bool {
         const choice = root.defaults.find(d => d.key === key);
         if (!choice)
-            return;
+            return false;
         root.keep(Logic.pickedDefault(choice, root.source?.name ?? ""));
         const output = root.node(choice.output.node);
         if (output)
@@ -197,6 +198,7 @@ Singleton {
         const input = choice.input ? root.node(choice.input.node) : null;
         if (input)
             root.setDefaultSource(input);
+        return true;
     }
 
     // Gives the output a device of its own, or with "" back to the default's. The default it is over,

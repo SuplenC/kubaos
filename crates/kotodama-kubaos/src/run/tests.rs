@@ -26,6 +26,12 @@ impl Runner for Sandboxed {
         })
     }
 
+    fn output_within(&self, argv: &[String], limit: Duration) -> Result<String, RunError> {
+        super::output_within(argv, limit, |command| {
+            self.sandbox.confine(command);
+        })
+    }
+
     fn launch(&self, argv: &[String], delay: Duration) -> Result<(), RunError> {
         let sandbox = self.sandbox.clone();
         super::launch_after(argv, delay, move |argv| {
@@ -74,6 +80,35 @@ fn a_missing_program_cannot_start() {
 
     assert!(matches!(err, RunError::Start { .. }), "{err:?}");
     assert_eq!(err.to_string(), "couldn't start kubaos-no-such-program");
+}
+
+#[test]
+fn a_program_that_answers_within_its_limit_is_read_as_any_other() {
+    let runner = Sandboxed::new();
+
+    let output = runner.output_within(&argv(&["sh", "-c", "echo hello"]), Duration::from_secs(5));
+    let err = runner
+        .output_within(
+            &argv(&["sh", "-c", "echo 'no such key' >&2; exit 3"]),
+            Duration::from_secs(5),
+        )
+        .unwrap_err();
+
+    assert_eq!(output.unwrap(), "hello\n");
+    assert_eq!(err.to_string(), "sh failed: no such key");
+}
+
+#[test]
+fn a_program_past_its_limit_is_stopped_and_late() {
+    let begun = std::time::Instant::now();
+
+    let err = Sandboxed::new()
+        .output_within(&argv(&["sh", "-c", "sleep 10; echo late"]), Duration::from_millis(100))
+        .unwrap_err();
+
+    assert!(matches!(err, RunError::Late { .. }), "{err:?}");
+    assert_eq!(err.to_string(), "sh didn't answer within 100 ms");
+    assert!(begun.elapsed() < Duration::from_secs(5), "it waited for the program");
 }
 
 #[test]

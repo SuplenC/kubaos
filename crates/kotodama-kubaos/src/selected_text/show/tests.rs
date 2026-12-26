@@ -22,6 +22,10 @@ impl Runner for Quoting {
         })
     }
 
+    fn output_within(&self, argv: &[String], _limit: Duration) -> Result<String, RunError> {
+        self.output(argv)
+    }
+
     fn launch(&self, argv: &[String], _delay: Duration) -> Result<(), RunError> {
         Err(RunError::Launch(io::Error::new(
             io::ErrorKind::NotFound,
