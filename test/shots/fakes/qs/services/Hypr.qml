@@ -91,9 +91,10 @@ QtObject {
         return address.startsWith("0x") ? address : `0x${address}`;
     }
 
-    function moveWindowTo(address: string, id: int, beside: string, side: string): void {
-        const by = beside !== "" ? `, "${windowAddress(beside)}", "${side}"` : "";
-        workspaces(`move_window_to("${windowAddress(address)}", ${id}${by})`);
+    function moveWindowTo(address: string, id: int, beside: string, side: string, place: var): void {
+        const by = beside !== "" ? `"${windowAddress(beside)}", "${side}"` : "nil, nil";
+        const at = place ? `, ${Math.round(place.x)}, ${Math.round(place.y)}` : "";
+        workspaces(`move_window_to("${windowAddress(address)}", ${id}, ${by}${at})`);
     }
 
     function moveWindowBetween(monitor: var, address: string, block: int, index: int): void {

@@ -163,11 +163,13 @@ Singleton {
     }
 
     // The Overview's drops, through config/hypr/workspaces.lua: window `address` onto workspace
-    // `id`, beside window `beside` there on its `side` ("" for no window); onto a new workspace at
-    // place `index` (1 the first) of the group of `block`; after that group's last.
-    function moveWindowTo(address: string, id: int, beside: string, side: string): void {
-        const by = beside !== "" ? `, "${root.windowAddress(beside)}", "${side}"` : "";
-        root.workspaces(`move_window_to("${root.windowAddress(address)}", ${id}${by})`);
+    // `id`, beside window `beside` there on its `side` ("" for no window), or floating at `place`
+    // in the layout (null for where it is); onto a new workspace at place `index` (1 the first) of
+    // the group of `block`; after that group's last.
+    function moveWindowTo(address: string, id: int, beside: string, side: string, place: var): void {
+        const by = beside !== "" ? `"${root.windowAddress(beside)}", "${side}"` : "nil, nil";
+        const at = place ? `, ${Math.round(place.x)}, ${Math.round(place.y)}` : "";
+        root.workspaces(`move_window_to("${root.windowAddress(address)}", ${id}, ${by}${at})`);
     }
 
     function moveWindowBetween(monitor: HyprlandMonitor, address: string, block: int, index: int): void {
