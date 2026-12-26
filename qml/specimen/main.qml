@@ -422,12 +422,6 @@ Window {
             // more on a busy machine, and its rows are still arriving after it.
             if (settle.started === 0)
                 settle.started = Date.now();
-            if (Date.now() - settle.started > settle.longest) {
-                settle.stop();
-                console.error(`${window.pageName}-${window.partName} didn't settle: its reports still differed after ${settle.longest} ms`);
-                Qt.exit(1);
-                return;
-            }
             window.reported.relayout();
             const frame = window.frame();
             if (frame === null) {
@@ -437,6 +431,14 @@ Window {
             }
             const report = JSON.stringify(frame);
             if (report !== settle.last) {
+                // Judged on a report that differs, so a part that has just settled on a slow
+                // machine isn't failed for the time it took.
+                if (settle.last !== "" && Date.now() - settle.started > settle.longest) {
+                    settle.stop();
+                    console.error(`${window.pageName}-${window.partName} hadn't settled after ${settle.longest} ms: its reports still differed`);
+                    Qt.exit(1);
+                    return;
+                }
                 settle.last = report;
                 settle.since = Date.now();
                 return;
