@@ -44,7 +44,7 @@ use crate::tokens::Size;
 #[derive(Debug)]
 pub struct Switch<M> {
     on: bool,
-    progress: f32,
+    progress: Option<f32>,
     on_toggle: Option<M>,
     focused: bool,
     pressed: bool,
@@ -56,7 +56,7 @@ pub struct Switch<M> {
 pub fn switch<M>(on: bool) -> Switch<M> {
     Switch {
         on,
-        progress: 1.0,
+        progress: None,
         on_toggle: None,
         focused: false,
         pressed: false,
@@ -66,11 +66,12 @@ pub fn switch<M>(on: bool) -> Switch<M> {
 
 impl<'a, M: Clone + 'a> Switch<M> {
     /// How far it has gone toward its side while it moves, 0 to 1: the knob crosses and grows and
-    /// the colours fade with it, over `short`, as the app plays it.
+    /// the colours fade with it, as the app plays it. Without one it plays the move itself, over
+    /// `short`.
     #[must_use]
     pub fn progress(self, progress: f32) -> Self {
         Switch {
-            progress: progress.clamp(0.0, 1.0),
+            progress: Some(progress.clamp(0.0, 1.0)),
             ..self
         }
     }
@@ -113,13 +114,16 @@ impl<'a, M: Clone + 'a> Switch<M> {
 
     pub fn view(self, look: &Look) -> Element<'a, M> {
         let enabled = self.on_toggle.is_some();
-        let t = if self.on { self.progress } else { 1.0 - self.progress };
+        let t = self
+            .progress
+            .map(|progress| if self.on { progress } else { 1.0 - progress });
         let lit = self.focused && enabled;
         let space = widget::Space::new()
             .width(f32::from(Size::SwitchWidth.px()))
             .height(f32::from(Size::SwitchHeight.px()));
         let pressable = control(look, space, Radius::Full, Ink::steady(look.colors.outline))
             .face(Track::new(look, t))
+            .checked(self.on)
             .focused(lit)
             .key_pressed(self.pressed && lit)
             .on_press_maybe(self.on_toggle)
@@ -137,14 +141,15 @@ impl<'a, M: Clone + 'a> Switch<M> {
     }
 }
 
-/// The switch's track and knob, `t` of the way on.
+/// The switch's track and knob, `t` of the way on, or as far as the control has turned on where
+/// the app plays no move.
 struct Track {
-    t: f32,
+    t: Option<f32>,
     look: Look,
 }
 
 impl Track {
-    fn new(look: &Look, t: f32) -> Track {
+    fn new(look: &Look, t: Option<f32>) -> Track {
         Track { t, look: *look }
     }
 }
@@ -153,7 +158,7 @@ impl Face for Track {
     fn draw(&self, renderer: &mut Renderer, bounds: Rectangle, moment: Moment) {
         let c = &self.look.colors;
         let recipe = |r: &tokens::Recipe| color::recipe(c, self.look.mode, r);
-        let t = self.t;
+        let t = self.t.unwrap_or(moment.checked);
         let full = Border::default().rounded(bounds.height / 2.0);
         let mut quad = |bounds: Rectangle, border: Border, colour: Color, snap: bool| {
             renderer.fill_quad(
