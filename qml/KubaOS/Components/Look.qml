@@ -102,6 +102,15 @@ QtObject {
         return 1 - (1 - at(i)) / Math.max(1e-6, 1 - at(i + 1));
     }
 
+    // The opacity of band `i` of a near glow alone, as `glowBand` is of the whole one: a stepper's
+    // current bead, which glows near and not far. `kubaos-ui`'s `focus::bands` with the near fade.
+    function nearBand(i: int, dpr: real): real {
+        const count = Math.ceil(Tokens.focus.near * dpr - 1e-3);
+        const fade = d => d >= Tokens.focus.near ? 0 : Tokens.focus.near_opacity * Math.pow(1 - d / Tokens.focus.near, 2);
+        const at = i => i >= count ? 0 : Math.min(1, fade((i + 0.5) / dpr));
+        return 1 - (1 - at(i)) / Math.max(1e-6, 1 - at(i + 1));
+    }
+
     // A control's glow and lit content's as the blurs a thin line casts, each one's spread and its
     // opacity, the nearest first: `focus::line_glow`'s.
     readonly property var controlBlurs: [[Tokens.focus.near, Tokens.focus.near_opacity], [Tokens.focus.far, Tokens.focus.far_opacity]]

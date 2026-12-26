@@ -42,7 +42,7 @@ use crate::tokens::Size;
 use crate::tokens::Type;
 
 mod drawing;
-mod initial;
+pub(crate) mod initial;
 
 /// An icon tile's corner: the control's, the shape of what it sits in.
 const CORNER: Radius = Radius::Control;

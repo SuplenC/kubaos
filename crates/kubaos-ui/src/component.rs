@@ -17,8 +17,9 @@
 //!   ([`menu`]), a value asked for in a popover ([`prompt`]), counts that roll ([`rolling`]),
 //!   numbers that tick ([`figure`]), a timer's time left ([`ring`]), words that scroll in a fixed
 //!   room ([`marquee`]), the bar's items ([`pill`]), selects ([`select`]), tables ([`table`]),
-//!   collapsibles ([`collapsible`]), banners ([`banner`]), steps ([`step`]) and description lists
-//!   ([`description`]), and the shortcuts popover and its button ([`shortcuts`]).
+//!   collapsibles ([`collapsible`]), banners ([`banner`]), steps ([`step`]), a page's own steps
+//!   ([`stepper`]), things to try ([`task`]) and description lists ([`description`]), and the
+//!   shortcuts popover and its button ([`shortcuts`]).
 //!
 //! # Not here
 //!
@@ -49,6 +50,7 @@ pub mod marquee;
 pub mod media;
 pub mod menu;
 pub mod meter;
+pub mod order_list;
 pub mod picture;
 pub mod pill;
 pub mod progress;
@@ -62,9 +64,11 @@ pub mod skeleton;
 pub mod slider;
 mod status;
 pub mod step;
+pub mod stepper;
 pub mod switch;
 pub mod table;
 pub mod tabs;
+pub mod task;
 pub mod tile;
 pub mod toast;
 pub mod tooltip;

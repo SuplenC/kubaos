@@ -57,7 +57,7 @@ pub(super) fn letter<'a, M: 'a>(letter: String, style: Type, color: Color, scale
     Element::new(Initial {
         letter,
         style,
-        color,
+        color: Some(color),
         scale,
         reported: true,
     })
@@ -68,7 +68,19 @@ pub(super) fn painted<'a, M: 'a>(letter: String, style: Type, color: Color, scal
     Element::new(Initial {
         letter,
         style,
-        color,
+        color: Some(color),
+        scale,
+        reported: false,
+    })
+}
+
+/// [`painted`], in the text colour the widget round it draws with: a stepper's number, which fades
+/// with its bead.
+pub(crate) fn painted_inked<'a, M: 'a>(letter: String, style: Type, scale: Scale) -> Element<'a, M> {
+    Element::new(Initial {
+        letter,
+        style,
+        color: None,
         scale,
         reported: false,
     })
@@ -77,7 +89,8 @@ pub(super) fn painted<'a, M: 'a>(letter: String, style: Type, color: Color, scal
 struct Initial {
     letter: String,
     style: Type,
-    color: Color,
+    /// Its colour; `None` takes the text colour it is drawn with.
+    color: Option<Color>,
     scale: Scale,
     /// Whether the geometry check reads the letter's own box.
     reported: bool,
@@ -197,7 +210,7 @@ impl<M> Widget<M, Theme, Renderer> for Initial {
         tree: &Tree,
         renderer: &mut Renderer,
         _theme: &Theme,
-        _style: &renderer::Style,
+        style: &renderer::Style,
         layout: Layout<'_>,
         _cursor: mouse::Cursor,
         viewport: &Rectangle,
@@ -223,6 +236,11 @@ impl<M> Widget<M, Theme, Renderer> for Initial {
         // baseline, rounded, after. A top a hair under the whole pixel the baseline needs drops
         // the letter a row; half a pixel down keeps it on that pixel.
         let top = (baseline - laid + 0.5) / scale.factor();
-        renderer.fill_paragraph(paragraph, Point::new(bounds.x, top), self.color, *viewport);
+        renderer.fill_paragraph(
+            paragraph,
+            Point::new(bounds.x, top),
+            self.color.unwrap_or(style.text_color),
+            *viewport,
+        );
     }
 }
