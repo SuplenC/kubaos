@@ -86,7 +86,6 @@ K.Section {
         }
     ]
     readonly property var calm: ({
-            // design-allow(size): the page's uptime, 3 days and 4 hours, in seconds.
             uptime: 273600,
             battery: {
                 percentage: 0.87,
@@ -198,6 +197,7 @@ K.Section {
                         required property var modelData
                         required property int index
 
+                        // design-allow(size): two windows' shares beside the third, a count.
                         width: index < 2 ? row.share : row.width - 2 * (row.share + K.Tokens.size.gap)
                         glyph: modelData.glyph
                         title: modelData.title
