@@ -35,6 +35,8 @@ Item {
     property alias protagonists: bar.protagonists
     property alias antagonists: bar.antagonists
     property alias protagonistKinds: bar.protagonistKinds
+    // Its button bar's size, `Md` or `Sm`: a banner in a card of small buttons holds small ones.
+    property alias barSize: bar.size
     // One button beside the words in place of a bar under them.
     property alias aside: asideSlot.data
     // A line across the foot: how far a held button is.
