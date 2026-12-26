@@ -149,7 +149,7 @@ export default page<"rest">({
     { name: "Tip inside a card", for: "a line under its setting, the symbol first", sample: () => within(LIST, tipLine(SPACES, true)) },
     { name: "Tip inside, wrapping", for: "the rail down every line", sample: () => within("var(--size-find)", tipLine(RESIZE, true)) },
     { name: "Tip inside, no symbol", for: "the rail and the words alone", sample: () => within(LIST, tipLine(SPACES, false)) },
-    { name: "Plain words", for: "`plain`: a feed's words as they are, `[…]` and all, never a key", sample: () => plain(FEED) },
+    { name: "Plain words", for: "`plain`: a feed's words, `[…]` and all, never a key", sample: () => plain(FEED) },
   ]),
   sizes: [
     { name: "Regular", for: "a page's: subheading over body, `space.s16` in", sample: () => plain(SAMPLE.Info) },

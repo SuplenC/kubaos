@@ -74,7 +74,7 @@ export default page<Shown>({
     { name: "Home's weather", for: "the weather view, home's warning", sample: () => shot({ view: "weather", whose: "home" }) },
     { name: "A city's weather", for: "Cairo: no warnings source, one quiet line", sample: () => shot({ view: "weather", whose: 7 }) },
     { name: "Warnings out of reach", for: "Reykjavik: the warnings can't be read, the same quiet line", sample: () => shot({ view: "weather", whose: 3 }) },
-    { name: "A long warning", for: "the Bay Area: its words cut to three lines at a whole sentence, the service after them", sample: () => shot({ view: "weather", whose: 5 }) },
+    { name: "A long warning", for: "the Bay Area's, cut at a sentence to three lines, credit whole", sample: () => shot({ view: "weather", whose: 5 }) },
     { name: "The warnings' credit", for: "MeteoAlarm's disclaimer on its card", sample: () => shot({ view: "weather", whose: "home", tip: true }) },
     { name: "Another day", for: "Thursday picked: its banner, hours and tiles", sample: () => shot({ view: "weather", whose: "home", day: 2 }) },
     { name: "A holiday picked", for: "1 November, All Saints' Day", sample: () => shot({ picked: { year: 2026, month: 11, day: 1 } }) },
