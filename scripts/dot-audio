@@ -6,7 +6,9 @@
 #                                          the default output (else input) in
 #                                          Calls (HFP, its mic works; Calls
 #                                          also makes its mic the default
-#                                          input) or Music (A2DP, no mic)
+#                                          input) or Music (A2DP, no mic);
+#                                          one in that mode already stays
+#                                          as it is
 #   dot-audio headset status [--json]      print its mode, calls or music, or
 #                                          as JSON {"device": NAME, "mode":
 #                                          "calls"|"music", "codec": CODEC,
@@ -159,9 +161,14 @@ status() {
 # ---------------------------------------------------------------------------
 
 # The Bluetooth headset behind the default output, else the default input, as
-# one JSON object: its device id, name, current profile and the best profile
-# of each mode, by WirePlumber's priority, among those it has now. Nothing
-# when neither default is a Bluetooth device with both modes.
+# one JSON object: its device id, name, current profile, the best profile of
+# each mode by WirePlumber's priority among those it has now, each mode's
+# codecs best first with their profiles (`choices`), and whether the default
+# input is its own mic. PipeWire names the best codec's profile of a mode
+# bare (a2dp-sink, headset-head-unit) and the others by their codec
+# (a2dp-sink-aac); the bare one's codec is in its description ("codec LDAC")
+# or, while it runs, on its nodes. Nothing when neither default is a
+# Bluetooth device with both modes.
 headset_json() {
   pw-dump | jq -c '
     . as $all
@@ -176,10 +183,24 @@ headset_json() {
       def best($pattern):
         [.info.params.EnumProfile[]? | select(.name | test($pattern)) | select(.available != "no")]
         | max_by(.priority) // null;
-      # The codecs of the profiles named $prefix<codec> it has now, best first.
-      def codecs($prefix):
-        [.info.params.EnumProfile[]? | select(.name | startswith($prefix)) | select(.available != "no")]
-        | sort_by(-.priority) | map(.name | ltrimstr($prefix));
+      # A codec as profiles spell it: "aptX HD" is aptx_hd.
+      def spelled: ascii_downcase | gsub("[- ]"; "_");
+      # The codecs of the mode whose profiles are named $bare, best first, each
+      # {codec, name, index}, once each.
+      def choices($bare; $running):
+        (.info.params.Profile[0].name // "") as $current
+        | [.info.params.EnumProfile[]?
+            | select(.name == $bare or (.name | startswith($bare + "-")))
+            | select(.available != "no")]
+        | sort_by(-.priority)
+        | map({
+            codec: (if .name == $bare
+                    then ((.description // "") | capture("codec (?<c>[^)]+)\\)").c | spelled)
+                         // (if .name == $current then $running else null end)
+                    else .name | ltrimstr($bare + "-") end),
+            name, index})
+        | map(select(.codec != null))
+        | reduce .[] as $choice ([]; if any(.[]; .codec == $choice.codec) then . else . + [$choice] end);
       first(
         (default("default.audio.sink"), default("default.audio.source"))
         | node_device(.) as $id
@@ -188,32 +209,33 @@ headset_json() {
         | select(.info.props["device.api"] == "bluez5")
       )
       | (.id | tostring) as $device
+      # The codec its nodes run.
+      | (first($all[]
+          | select(.type == "PipeWire:Interface:Node" and (.info.props["device.id"] | tostring) == $device)
+          | .info.props["api.bluez5.codec"] // empty) // null) as $running
+      | ([default("default.audio.source")] | first // "") as $source
       | {
           id: .id,
           name: (.info.props["device.description"] // .info.props["device.alias"] // .info.props["device.name"]),
           current: (.info.params.Profile[0].name // null),
           calls: best("^(headset-head-unit|bap-duplex)"),
           music: best("^(a2dp-sink|bap-sink)"),
-          profiles: [.info.params.EnumProfile[]? | select(.available != "no") | {name, index}],
-          codecs: {calls: codecs("headset-head-unit-"), music: codecs("a2dp-sink-")},
-          # The codec its nodes run, for a profile that leaves the pick to the headset.
-          running: (first($all[]
-            | select(.type == "PipeWire:Interface:Node" and (.info.props["device.id"] | tostring) == $device)
-            | .info.props["api.bluez5.codec"] // empty) // null)
+          choices: {calls: choices("headset-head-unit"; $running), music: choices("a2dp-sink"; $running)},
+          running: $running,
+          mic_in_use: ($source != "" and ([node_device($source)] | first // "") == $device)
         }
+      | .codecs = (.choices | map_values(map(.codec)))
       | select(.calls != null and .music != null)
   '
 }
 
 # The jq function that names the codec a headset (headset_json) runs in a
-# mode: its profile's own, or for a profile that leaves the pick to the
-# headset (a2dp-sink), the one its nodes run.
+# mode: its current profile's, or the one its nodes run.
 # shellcheck disable=SC2016 # A jq program, whose $ are jq's.
 CODEC_OF='
-  def prefix($mode): if $mode == "music" then "a2dp-sink-" else "headset-head-unit-" end;
   def codec_of($headset; $mode):
     ($headset.current // "") as $profile
-    | if $profile | startswith(prefix($mode)) then $profile | ltrimstr(prefix($mode)) else $headset.running end;
+    | (first($headset.choices[$mode][]? | select(.name == $profile) | .codec) // $headset.running);
 '
 
 # mode_of PROFILE: calls, music, or nothing for a profile of neither (off).
@@ -279,17 +301,19 @@ headset() {
     current=$(mode_of "$(jq -r '.current // ""' <<<"$json")")
     if [[ $current == calls ]]; then want=music; else want=calls; fi
   fi
-  read -r id index profile < <(jq -r --arg mode "$want" '"\(.id) \(.[$mode].index) \(.[$mode].name)"' <<<"$json")
-  if [[ $(jq -r '.current // ""' <<<"$json") != "$profile" ]]; then
-    wpctl set-profile "$id" "$index"
-  fi
+  # In its mode already it stays as it is, the codec picked and the mic in use
+  # with it.
+  [[ $(mode_of "$(jq -r '.current // ""' <<<"$json")") != "$want" ]] || return 0
+  read -r id index < <(jq -r --arg mode "$want" '"\(.id) \(.[$mode].index)"' <<<"$json")
+  wpctl set-profile "$id" "$index"
   if [[ $want == calls ]]; then
     headset_mic "$id"
   fi
 }
 
-# codec CODEC: the headset's profile of CODEC in the mode it is in. Calls
-# brings its mic up again as the default input, as a new profile makes it anew.
+# codec CODEC: the headset's profile of CODEC in the mode it is in. A new
+# profile in Calls brings the headset's mic up anew, so while that mic was the
+# default input it is made the default again; another mic in use stays.
 codec() {
   local json mode want profile id index
   want=${1:-}
@@ -298,14 +322,12 @@ codec() {
   [[ -n $json ]] || die "the default output isn't a Bluetooth headset"
   mode=$(mode_of "$(jq -r '.current // ""' <<<"$json")")
   [[ -n $mode ]] || die "the headset is off: put it in Calls or Music first"
-  if [[ $mode == music ]]; then profile=a2dp-sink-$want; else profile=headset-head-unit-$want; fi
-  read -r id index < <(jq -r --arg profile "$profile" \
-    '"\(.id) \(first(.profiles[] | select(.name == $profile) | .index) // "")"' <<<"$json")
+  read -r id index profile < <(jq -r --arg mode "$mode" --arg want "$want" \
+    '"\(.id) \(first(.choices[$mode][] | select(.codec == $want) | "\(.index) \(.name)") // "")"' <<<"$json")
   [[ -n $index ]] || die "the headset has no $want in $mode mode"
-  if [[ $(jq -r '.current // ""' <<<"$json") != "$profile" ]]; then
-    wpctl set-profile "$id" "$index"
-  fi
-  if [[ $mode == calls ]]; then
+  [[ $(jq -r '.current // ""' <<<"$json") != "$profile" ]] || return 0
+  wpctl set-profile "$id" "$index"
+  if [[ $mode == calls && $(jq -r '.mic_in_use' <<<"$json") == true ]]; then
     headset_mic "$id"
   fi
 }

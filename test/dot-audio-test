@@ -22,25 +22,31 @@ trap 'rm -rf "$SCRATCH"' EXIT
 failed=0
 
 # The graph `pw-dump` prints: the default output, the device behind it and
-# its node. $1 is the device's API, $2 its current profile, $3 a microphone
-# node too (1) or not (0).
+# its nodes. $1 is the device's API, $2 its current profile, $3 a microphone
+# node too (1) or not (0), $4 the default input's node, if any. As PipeWire
+# names them, the best codec's profile of each mode carries the bare name
+# (a2dp-sink, LDAC; headset-head-unit, mSBC) and says its codec in its
+# description; the others are named by their codec.
 graph() {
-  jq -n --arg api "$1" --arg profile "$2" --argjson mic "$3" '[
+  jq -n --arg api "$1" --arg profile "$2" --argjson mic "$3" --arg source "${4:-}" '[
     {id: 0, type: "PipeWire:Interface:Metadata", props: {"metadata.name": "default"},
-     metadata: [{subject: 0, key: "default.audio.sink", type: "Spa:String:JSON", value: {name: "out.headset"}}]},
+     metadata: ([{subject: 0, key: "default.audio.sink", type: "Spa:String:JSON", value: {name: "out.headset"}}]
+       + if $source == "" then [] else [{subject: 0, key: "default.audio.source", type: "Spa:String:JSON", value: {name: $source}}] end)},
     {id: 40, type: "PipeWire:Interface:Device",
      info: {props: {"device.api": $api, "device.description": "WH-1000XM4"},
             params: {Profile: [{index: 9, name: $profile}],
                      EnumProfile: [
                        {index: 0, name: "off", priority: 0, available: "yes"},
-                       {index: 1, name: "a2dp-sink", priority: 18, available: "yes"},
-                       {index: 2, name: "a2dp-sink-aac", priority: 19, available: "yes"},
-                       {index: 6, name: "a2dp-sink-sbc", priority: 17, available: "yes"},
-                       {index: 3, name: "headset-head-unit-cvsd", priority: 1, available: "yes"},
-                       {index: 4, name: "headset-head-unit", priority: 2, available: "yes"},
-                       {index: 5, name: "headset-head-unit-msbc", priority: 3, available: "no"}]}}},
+                       {index: 1, name: "a2dp-sink", description: "High Fidelity Playback (A2DP Sink, codec LDAC)", priority: 20, available: "yes"},
+                       {index: 2, name: "a2dp-sink-aac", description: "High Fidelity Playback (A2DP Sink, codec AAC)", priority: 19, available: "yes"},
+                       {index: 6, name: "a2dp-sink-sbc", description: "High Fidelity Playback (A2DP Sink, codec SBC)", priority: 17, available: "yes"},
+                       {index: 7, name: "a2dp-sink-aptx_hd", description: "High Fidelity Playback (A2DP Sink, codec aptX HD)", priority: 16, available: "no"},
+                       {index: 3, name: "headset-head-unit-cvsd", description: "Headset Head Unit (HSP/HFP, codec CVSD)", priority: 1, available: "yes"},
+                       {index: 4, name: "headset-head-unit", description: "Headset Head Unit (HSP/HFP, codec mSBC)", priority: 3, available: "yes"}]}}},
     {id: 50, type: "PipeWire:Interface:Node",
-     info: {props: {"node.name": "out.headset", "device.id": 40, "media.class": "Audio/Sink", "api.bluez5.codec": "ldac"}}}
+     info: {props: {"node.name": "out.headset", "device.id": 40, "media.class": "Audio/Sink", "api.bluez5.codec": "ldac"}}},
+    {id: 52, type: "PipeWire:Interface:Node",
+     info: {props: {"node.name": "in.usb", "device.id": 60, "media.class": "Audio/Source"}}}
   ] + if $mic == 1 then [{id: 51, type: "PipeWire:Interface:Node",
      info: {props: {"node.name": "in.headset", "device.id": 40, "media.class": "Audio/Source"}}}] else [] end'
 }
@@ -82,7 +88,7 @@ setup() {
     if command -v "$tool" >/dev/null; then ln -s "$(command -v "$tool")" "$T/bin/$tool"; fi
   done
   graph bluez5 a2dp-sink-aac 0 >"$T/dump.json"
-  graph bluez5 headset-head-unit 1 >"$T/calls.json"
+  graph bluez5 headset-head-unit 1 in.headset >"$T/calls.json"
   echo "Value: false" >"$T/settings"
   cat >"$T/stubs/pw-dump" <<STUB
 #!$T/bin/bash
@@ -136,7 +142,7 @@ expect() {
 t_a_headset_in_music_reports_its_name_and_mode() {
   setup
 
-  expect "the JSON" "$(run_audio headset status --json)" '{"device":"WH-1000XM4","mode":"music","codec":"aac","codecs":{"calls":["cvsd"],"music":["aac","sbc"]}}'
+  expect "the JSON" "$(run_audio headset status --json)" '{"device":"WH-1000XM4","mode":"music","codec":"aac","codecs":{"calls":["msbc","cvsd"],"music":["ldac","aac","sbc"]}}'
   expect "the plain status" "$(run_audio headset status)" music
 }
 
@@ -147,11 +153,26 @@ t_without_a_bluetooth_headset_the_status_is_null() {
   expect "the JSON" "$(run_audio headset status --json)" '{"device":null,"mode":null,"codec":null,"codecs":{"calls":[],"music":[]}}'
 }
 
-t_a_profile_that_leaves_the_codec_to_the_headset_reports_the_one_it_runs() {
+t_the_best_codecs_bare_profile_is_named_from_its_description() {
   setup
   graph bluez5 a2dp-sink 0 >"$T/dump.json"
 
   expect "the codec" "$(run_audio headset status --json | jq -r .codec)" ldac
+}
+
+t_a_bare_profile_that_names_no_codec_is_the_one_its_nodes_run() {
+  setup
+  graph bluez5 a2dp-sink 0 | jq '(.[] | select(.id == 40) | .info.params.EnumProfile[] | select(.name == "a2dp-sink")).description = "High Fidelity Playback (A2DP Sink)"' >"$T/dump.json"
+
+  expect "the codec and the list" "$(run_audio headset status --json | jq -c '[.codec, .codecs.music]')" '["ldac",["ldac","aac","sbc"]]'
+}
+
+t_codec_takes_the_bare_profile_back_for_the_best_codec() {
+  setup
+
+  run_audio codec ldac
+
+  expect "the profile" "$(asked)" "wpctl set-profile 40 1"
 }
 
 t_codec_takes_its_profile_in_the_mode_the_headset_is_in() {
@@ -162,15 +183,33 @@ t_codec_takes_its_profile_in_the_mode_the_headset_is_in() {
   expect "the profile" "$(asked)" "wpctl set-profile 40 6"
 }
 
-t_codec_in_calls_brings_the_headsets_mic_back_as_the_default() {
+t_codec_in_calls_brings_the_headsets_mic_back_while_it_was_the_default() {
   setup
-  graph bluez5 headset-head-unit-msbc 1 >"$T/dump.json"
-  cp "$T/dump.json" "$T/calls.json"
+  graph bluez5 headset-head-unit 1 in.headset >"$T/dump.json"
 
   run_audio codec cvsd
 
   expect "the profile, then the default input" "$(asked)" "wpctl set-profile 40 3
 wpctl set-default 51"
+}
+
+t_codec_in_calls_leaves_another_mic_the_default() {
+  setup
+  graph bluez5 headset-head-unit 1 in.usb >"$T/dump.json"
+  graph bluez5 headset-head-unit-cvsd 1 in.usb >"$T/calls.json"
+
+  run_audio codec cvsd
+
+  expect "the profile alone" "$(asked)" "wpctl set-profile 40 3"
+}
+
+t_the_codec_running_already_changes_nothing() {
+  setup
+  graph bluez5 headset-head-unit 1 in.headset >"$T/dump.json"
+
+  run_audio codec msbc
+
+  expect "nothing asked" "$(asked)" ""
 }
 
 t_a_codec_the_headset_lacks_in_its_mode_fails_and_says_so() {
@@ -263,7 +302,16 @@ t_toggle_from_calls_goes_to_the_best_music_profile() {
 
   run_audio headset toggle
 
-  expect "the profile" "$(asked)" "wpctl set-profile 40 2"
+  expect "the profile" "$(asked)" "wpctl set-profile 40 1"
+}
+
+t_calls_in_calls_keeps_its_codec_and_the_mic() {
+  setup
+  graph bluez5 headset-head-unit-cvsd 1 in.usb >"$T/dump.json"
+
+  run_audio headset calls
+
+  expect "nothing asked" "$(asked)" ""
 }
 
 t_switching_without_a_headset_fails_and_says_so() {
