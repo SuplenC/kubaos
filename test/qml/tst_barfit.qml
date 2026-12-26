@@ -175,6 +175,26 @@ TestCase {
         verify(folded > gone && gone > 0, `folded at ${folded}, gone at ${gone}`);
     }
 
+    // The title's room as the bar lays it out is the one the fit counted: from the title's start to
+    // the clock, the clear space off it, or now playing and a gap either side.
+    function test_the_titles_room_is_the_fits() {
+        const plain = suite.bar(1920, {
+            doing: []
+        });
+        const playing = suite.bar(1920, {
+            doing: [],
+            playing: {
+                wide: 300,
+                folded: 128
+            }
+        });
+        const clock = plain.clock(true, "full", true, false);
+        const span = plain.left - clock.before - plain.start - plain.startRule(false);
+
+        compare(Fit.titleRoom(plain, span, 0), Fit.measure(plain, Fit.FULL).title);
+        compare(Fit.titleRoom(playing, span, 300), Fit.measure(playing, Fit.FULL).title);
+    }
+
     function test_now_playing_keeps_its_words_while_the_title_has_its_room() {
         const shown = Fit.fit(suite.playingBar(3840, 400));
 

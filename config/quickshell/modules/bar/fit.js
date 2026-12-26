@@ -105,6 +105,13 @@ function measure(bar, state) {
     };
 }
 
+// The window title's room, given `span`, from where it starts to the clock: the clock's clear space
+// off it, or with now playing after it, `playing` wide, now playing off it and `gap` either side,
+// as `measure` counts it.
+function titleRoom(bar, span, playing) {
+    return Math.max(0, playing > 0 ? span - playing - 2 * bar.gap : span - bar.clear);
+}
+
 // Whether now playing's words give way for the title: the left runs short of the clock's clear
 // space, or the title would have less room than its own width or the song's room, whichever is
 // less, or than the least it shows in. The title is never cut, or gone, for the song.

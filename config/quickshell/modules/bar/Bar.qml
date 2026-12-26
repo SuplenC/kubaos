@@ -63,9 +63,8 @@ Item {
     readonly property real out: root.band ? 0 : root.gap
     readonly property real pad: root.band ? root.gap : K.Tokens.space.s4
     readonly property real clear: K.Tokens.space.s40
-    // How far the title may reach: to the clock's clear space, less an island's ends and the gap
-    // between the two.
-    readonly property real titleReach: Math.max(0, middle.x + clock.x - start.x - left.x - title.x - root.clear - (root.islands ? 2 * root.pad + root.gap : 0))
+    // From the title's start to the clock, less an island's ends and the gap between the two.
+    readonly property real titleSpan: middle.x + clock.x - start.x - left.x - title.x - (root.islands ? 2 * root.pad + root.gap : 0)
     // Where the glass ends at the bottom, which the cards hang under, in every layout alike.
     readonly property real foot: root.band ? K.Tokens.size.bar : root.out + K.Tokens.size.bar_strip
     // The glass's pieces, for the window's input: one, or an island per group.
@@ -293,10 +292,13 @@ Item {
 
                 y: K.Look.centre(left.height - height, root.dpr)
                 visible: title.title !== "" && root.shown.title
-                // Up to the clock's clear space, and an island's ends and the gap between the two, or
-                // `space.s8` before now playing. In islands now playing follows the title, so its
-                // room is measured from the clock, never from now playing, which would only shrink.
-                room: !playing.shows ? root.titleReach : root.islands ? Math.max(0, root.titleReach - playing.width - K.Tokens.space.s8) : Math.max(0, playing.x - left.x - title.x - K.Tokens.space.s8)
+                // Up to the clock's clear space, or now playing and `space.s8` either side of it, as
+                // the bar's fit counts it. In islands now playing follows the title, so the room is
+                // measured from the clock, never from now playing, which would only shrink.
+                room: Fit.titleRoom({
+                    clear: root.clear,
+                    gap: K.Tokens.space.s8
+                }, root.titleSpan, playing.shows ? playing.width : 0)
                 screen: root.screen
             }
         }
