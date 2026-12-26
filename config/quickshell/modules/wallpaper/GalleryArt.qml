@@ -296,7 +296,8 @@ Item {
                 checked: root.depth.made && !root.depth.flat
                 // Turned off, it can be turned on again whatever is left of its cut-out.
                 enabled: root.depth.made || root.depth.flat
-                activeFocusOnTab: root.front
+                // Qt keeps a Tab stop on the control holding the keys: it goes once the gallery has them.
+                activeFocusOnTab: root.front || depthSwitch.activeFocus
                 onToggled: root.depthToggled()
 
                 K.Tooltip {

@@ -144,7 +144,8 @@ Item {
                         size: "Sm"
                         explained: true
                         enabled: root.canBefore
-                        activeFocusOnTab: root.full
+                        // Qt keeps a Tab stop on the control holding the keys: it goes once the gallery has them.
+                        activeFocusOnTab: root.full || beforeButton.activeFocus
                         onActivated: root.before()
 
                         K.Tooltip {
@@ -169,7 +170,8 @@ Item {
                         size: "Sm"
                         explained: true
                         enabled: root.canAfter
-                        activeFocusOnTab: root.full
+                        // Qt keeps a Tab stop on the control holding the keys: it goes once the gallery has them.
+                        activeFocusOnTab: root.full || afterButton.activeFocus
                         onActivated: root.after()
 
                         K.Tooltip {
@@ -214,7 +216,8 @@ Item {
                 kind: "Text"
                 size: "Sm"
                 icon: "desktop_windows"
-                activeFocusOnTab: !root.full
+                // Qt keeps a Tab stop on the control holding the keys: it goes once the gallery has them.
+                activeFocusOnTab: !root.full || fullButton.activeFocus
                 onActivated: root.stepped(true)
 
                 K.Tooltip {
@@ -236,7 +239,8 @@ Item {
                 kind: "Text"
                 size: "Sm"
                 explained: true
-                activeFocusOnTab: root.full
+                // Qt keeps a Tab stop on the control holding the keys: it goes once the gallery has them.
+                activeFocusOnTab: root.full || wallButton.activeFocus
                 onActivated: root.stepped(false)
 
                 K.Tooltip {
