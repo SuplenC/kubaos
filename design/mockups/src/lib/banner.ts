@@ -20,7 +20,7 @@
 // where it stands (`sentence` in `lib/keycap.ts`).
 
 import { icon } from "./icon.ts";
-import { sentence } from "./keycap.ts";
+import { keyed, sentence } from "./keycap.ts";
 import { filling, fillingPart, row, stack } from "./layout.ts";
 import { probe } from "./probe.ts";
 import { type StatusTone, statusBox } from "./status.ts";
@@ -87,8 +87,7 @@ function boxed(tone: StatusTone, small: boolean, options: BannerOptions): HTMLEl
  */
 function lineBox(tone: StatusTone, options: BannerOptions): HTMLElement {
   // Every line a keyed sentence's height, whether it names a key or not.
-  const said = sentence(options.body, "small", "on_surface_variant", options.plain);
-  said.classList.add("k-said");
+  const said = keyed(options.body, "small", "on_surface_variant", options.plain);
   // The symbol in a slot a line tall beside the words, so the lines they wrap to start where they do.
   const lead: HTMLElement[] = [];
   if (options.icon) {

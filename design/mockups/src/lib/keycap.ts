@@ -190,8 +190,15 @@ export function inline(...parts: Element[]): HTMLElement {
  * they are, a `[…]` in them words and never a key: words from outside, such as a feed's.
  */
 export function sentence(words: string, style: TypeStyle, color = "on_surface", plain = false): HTMLElement {
+  return !plain && /\[[^\]]+\]/.test(words) ? keyed(words, style, color) : wrapped(words, style, color);
+}
+
+/**
+ * `sentence`, its lines a keycap and `space.s4` tall whether it names a key or not: a banner's
+ * line, as the libraries lay one out whatever it says. A `plain` one names no keys.
+ */
+export function keyed(words: string, style: TypeStyle, color = "on_surface", plain = false): HTMLElement {
   const parts = plain ? [words] : words.split(/\[([^\]]+)\]/);
-  if (parts.length === 1) return wrapped(words, style, color);
   // A part holding its runs, each a text or a key measured alone, as the libraries hold a line of
   // runs: what it holds is its words, so two sentences are never the same parts.
   const element = probe(document.createElement("span"), { role: "component", name: "Sentence", variant: "", fixed: { width: false, height: false, holds: true } });
