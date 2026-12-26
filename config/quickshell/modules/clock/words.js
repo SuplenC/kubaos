@@ -316,7 +316,8 @@ function warningBody(warning, width, advance) {
 
 // `words` cut to what `fits` takes: all of them, or up to the end of the last whole sentence that
 // fits, or, where the first sentence alone doesn't, up to the last whole word that fits with an
-// ellipsis after it, a comma or a colon left at the cut going with it.
+// ellipsis after it, a comma or a colon left at the cut going with it; a first word that doesn't
+// fit alone is cut at its last character that does.
 function cutToLines(words, fits) {
     if (words === "" || fits(words))
         return words;
@@ -326,22 +327,43 @@ function cutToLines(words, fits) {
         return words.slice(0, ends[sentences - 1]);
     const all = words.split(" ");
     const cut = count => `${all.slice(0, count).join(" ").replace(/[,;:]$/, "")}…`;
-    return cut(Math.max(1, longestFitting(all.length - 1, count => fits(cut(count)))));
+    const whole = longestFitting(all.length - 1, count => fits(cut(count)));
+    if (whole > 0)
+        return cut(whole);
+    const letters = Array.from(all[0]);
+    const part = count => `${letters.slice(0, count).join("")}…`;
+    return part(Math.max(1, longestFitting(letters.length - 1, count => fits(part(count)))));
 }
 
-// Where each sentence in `words` ends, after its stop: a stop with a space after it and a capital
-// or a figure after that, so "Max. gusts" goes on, and the last character.
+// Where each sentence in `words` ends, after its stop, with a space after it and no small letter
+// after that, so "Max. gusts" goes on while a capital, a figure or a letter of a script with no
+// capitals starts a sentence. A full stop ends one only after a word of more than three letters
+// and no figure, so "ca. 10 cm", "26. Dezember" and "St. Gallen" go on too: one passed over only
+// makes the cut fall sooner, or at a word.
 function sentenceEnds(words) {
     const ends = [];
     for (let at = 0; at < words.length - 1; at++) {
         if (!/[.!?…]/.test(words[at]) || words[at + 1] !== " ")
             continue;
         const next = words[at + 2] ?? "";
-        if (/[0-9]/.test(next) || next !== next.toLowerCase())
-            ends.push(at + 1);
+        if (next !== next.toUpperCase())
+            continue;
+        if (words[at] === "." && !endsSentence(words.slice(words.lastIndexOf(" ", at) + 1, at)))
+            continue;
+        ends.push(at + 1);
     }
     return ends;
 }
+
+// Whether `word`, standing before a full stop, can end a sentence: more than three letters, and no
+// figure. A letter is any character but a figure, a space, a mark or a symbol, so every script's
+// count.
+function endsSentence(word) {
+    return !/[0-9]/.test(word) && word.replace(NOT_LETTERS, "").length > 3;
+}
+
+// What isn't a letter, for `endsSentence`.
+const NOT_LETTERS = /[\s0-9.,;:!?…()[\]{}"'«»„“”‘’‹›\/\\\-‐–—%°*+=<>&#@_|~^`$€£]/g;
 
 // The most of `count` things that `fits` takes, the fewest first: it takes every number up to some
 // and none past it.
@@ -358,19 +380,27 @@ function longestFitting(count, fits) {
     return low;
 }
 
-// How many lines `words` take across `width`, broken between words as a wrapped text breaks them;
-// `advance` gives the width of some words.
+// How many lines `words` take across `width`, broken between words as a wrapped text breaks them,
+// and a word wider than a line run on over as many as it takes; `advance` gives the width of some
+// words.
 function linesOf(words, width, advance) {
     let lines = 0;
     let line = "";
     for (const word of words.split(" ")) {
         const longer = line === "" ? word : `${line} ${word}`;
-        if (line !== "" && advance(longer) > width) {
-            lines += 1;
-            line = word;
-        } else {
+        if (advance(longer) <= width) {
             line = longer;
+            continue;
         }
+        if (line !== "")
+            lines += 1;
+        let rest = Array.from(word);
+        while (rest.length > 1 && advance(rest.join("")) > width) {
+            const taken = Math.max(1, longestFitting(rest.length - 1, count => advance(rest.slice(0, count).join("")) <= width));
+            lines += 1;
+            rest = rest.slice(taken);
+        }
+        line = rest.join("");
     }
     return line === "" ? lines : lines + 1;
 }

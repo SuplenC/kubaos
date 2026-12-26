@@ -151,9 +151,35 @@ TestCase {
     }
 
     function test_a_stop_before_a_small_letter_ends_no_sentence() {
-        const said = "Height over 1000 m. Max. gusts 85 km/h. In exposed places near the peaks up to 100 km/h.";
+        const said = "Snow over 1000 metres. Max. gusts below the peaks. In exposed places near the peaks up to 100 km/h.";
 
-        compare(Words.cutToLines(said, words => Words.linesOf(words, 20, wide) <= 3), "Height over 1000 m. Max. gusts 85 km/h.");
+        compare(Words.cutToLines(said, words => Words.linesOf(words, 20, wide) <= 3), "Snow over 1000 metres. Max. gusts below the peaks.");
+    }
+
+    function test_a_stop_after_a_short_word_or_a_figure_ends_no_sentence() {
+        const said = "Neuschnee ca. 10 cm. Böen max. 90 km/h im Bergland. Gilt ab dem 26. Dezember. Ab kl. 18 Uhr in St. Gallen auch Regen.";
+
+        compare(Words.sentenceEnds(said).map(end => said.slice(end - 9, end)), ["Bergland.", "Dezember."]);
+    }
+
+    function test_a_cut_never_stops_at_an_abbreviation_as_if_whole() {
+        const said = "Es fallen verbreitet Schneemengen von ca. 10 cm, in Staulagen bis 20 cm, auf allen Straßen.";
+
+        compare(Words.cutToLines(said, words => Words.linesOf(words, 20, wide) <= 3), "Es fallen verbreitet Schneemengen von ca. 10 cm, in Staulagen…");
+    }
+
+    function test_a_stop_before_a_letter_of_a_script_with_no_capitals_ends_a_sentence() {
+        const said = "צפוי ערפל כבד באזורי החוף. הנהגים מתבקשים לנסוע בזהירות. הראות תרד אל מתחת למאה מטרים.";
+
+        compare(Words.cutToLines(said, words => Words.linesOf(words, 30, wide) <= 2), "צפוי ערפל כבד באזורי החוף. הנהגים מתבקשים לנסוע בזהירות.");
+    }
+
+    function test_a_word_wider_than_a_line_takes_the_lines_it_runs_over() {
+        const run = "x".repeat(50);
+
+        compare(Words.linesOf(run, 20, wide), 3);
+        compare(Words.linesOf(`Go ${run} now`, 20, wide), 4);
+        compare(Words.cutToLines("y".repeat(100), words => Words.linesOf(words, 20, wide) <= 3), `${"y".repeat(59)}…`);
     }
 
     function test_a_first_sentence_too_long_is_cut_at_a_word_with_an_ellipsis() {
