@@ -48,7 +48,7 @@ use crate::specimen::Message;
 pub const SECTION: Section = Section {
     title: "Elevation",
     lede: Some(
-        "Each step of the ladder on its day fill, a role lighter at night, with its two shadows and its rim; a part with its own fill casting the glass's, a step's and the lifted shadow alone; a field's sunken edge; a shell card on the glass.",
+        "Each step of the ladder on its day fill, a role lighter at night, with its two shadows and its rim; a part with its own fill casting the glass's, a step's and the lifted shadow alone, and the glass lifted; a field's sunken edge; a shell card on the glass.",
     ),
     view,
 };
@@ -110,6 +110,19 @@ fn shadowed_sample<'a>(look: &Look, cast: Cast, variant: [&'static str; 3]) -> E
     )
 }
 
+/// The glass lifted off what it lay on, as a carried part is: a large control square at the
+/// control radius, casting the lifted shadow in place of the glass's two layers.
+fn lifted_glass_sample<'a>(look: &Look) -> Element<'a, Message> {
+    let side = Extent::Fixed(Size::ControlLg).length();
+    let content = widget::Space::new().width(side).height(side);
+    probe::component(
+        "Glass",
+        ["Lifted", "", ""],
+        Fixed::HOLDS,
+        glass(look, Radius::Control, content).lifted(),
+    )
+}
+
 /// A field's edge, the input recipe: words in its room, a rail wide and a regular control tall.
 fn sunken_sample<'a>(look: &Look) -> Element<'a, Message> {
     let c = look.colors;
@@ -165,6 +178,7 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
             shadowed_sample(look, Cast::Glass, ["Glass", "", ""]),
             shadowed_sample(look, Cast::Step(Step::Two), ["Step", "2", ""]),
             shadowed_sample(look, Cast::Lifted, ["Lifted", "", ""]),
+            lifted_glass_sample(look),
         ]))
         .push(sunken_sample(look))
         .push(glass_sample(look))

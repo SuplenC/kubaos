@@ -5,7 +5,7 @@ import KubaOS.Components as K
 // `crates/kubaos-specimen/src/pages/components/elevation.rs` draws with `kubaos-ui`, box for box.
 K.Section {
     title: "Elevation"
-    description: "Each step of the ladder on its day fill, a role lighter at night, with its two shadows and its rim; a part with its own fill casting the glass's, a step's and the lifted shadow alone; a field's sunken edge; a shell card on the glass."
+    description: "Each step of the ladder on its day fill, a role lighter at night, with its two shadows and its rim; a part with its own fill casting the glass's, a step's and the lifted shadow alone, and the glass lifted; a field's sunken edge; a shell card on the glass."
 
     K.Stack {
         gap: K.Tokens.space.s32
@@ -37,6 +37,26 @@ K.Section {
 
             ShadowedSample {
                 cast: "lifted"
+            }
+
+            // The glass lifted off what it lay on, as a carried part is: a large control square at
+            // the control radius, casting the lifted shadow in place of the glass's two layers.
+            K.Glass {
+                readonly property var probe: ({
+                        role: "component",
+                        name: "Glass",
+                        variant: "Lifted",
+                        fixed: {
+                            width: false,
+                            height: false,
+                            holds: true
+                        }
+                    })
+
+                implicitWidth: K.Tokens.size.control_lg
+                implicitHeight: K.Tokens.size.control_lg
+                radius: K.Tokens.radius.control
+                lifted: true
             }
         }
 

@@ -435,8 +435,8 @@ Each component reports its shared name, its variant (the words below that apply,
 | `Card`, `ChoiceCard` | none | none, holds content | content |
 | `Raised` | `Step` and its number, `0` (the plain surface), `1`, `2`, `3` or `4` | both | the caller's |
 | `Sunken` | `Soft`, `Input` or `Locked` | both | the caller's |
-| `Glass` | none | none, holds content | the caller's |
-| `Shadowed` | `Glass`, `Step` and its number, or `Lifted` | both | the caller's |
+| `Glass` | none, or `Lifted` (carried) | none, holds content | the caller's |
+| `Shadowed` | `Glass`, `Step` and its number, `1`, `2`, `3` or `4`, or `Lifted` | both | the caller's |
 | `Page`, `Container`, `Section` | none | none, holds content | none |
 | `EmptyState` | `action` | none | none |
 | `Header`, `Divider`, `Labelled`, `Note`, `KeyHints` | none | none | none |
