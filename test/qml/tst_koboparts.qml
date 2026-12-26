@@ -98,6 +98,7 @@ TestCase {
     function made(props) {
         const before = createTemporaryObject(beforeComponent, suite);
         const group = createTemporaryObject(groupComponent, suite, Object.assign({
+            // design-allow(size): a test's fixture, not a design value.
             y: 100
         }, props ?? {}));
         tryVerify(() => group.cards.length === 4);
