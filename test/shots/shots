@@ -10,7 +10,8 @@
 #         [--threshold PX]
 #                          renders AFTER (the working tree; for the shell, untracked files too) and BEFORE
 #                          (the merge base with REV, default origin/main), and writes the pairs
-#                          and changed.txt
+#                          and changed.txt; N renders at once, by default as many as the free
+#                          memory holds (`renders_beside`, `lib.sh`), at most one a core
 #   shots kobo [FLAGS]     the same for Kōbō's screens (its `shots` test tour)
 #   shots specimen [FLAGS] the same for the specimen's pages (kubaos-specimen and qml-specimen);
 #                          specimen/PAGE for one of them: type, colour, space, components, icons,
@@ -522,7 +523,7 @@ publish() {
 main() {
   local -a picked=() scales=() modes=()
   local ref=origin/main full=0 all=0
-  jobs=$(nproc)
+  jobs=$(renders_beside "$render_mb")
   threshold=32
   case ${1:-} in
   -h | --help) usage 0 ;;

@@ -20,6 +20,22 @@ keep_bases=4
 # and that of a branch changing the harness.
 keep_harnesses=2
 
+# One render of a shell surface, its Qt and its sway, holds up to about 1.9 GB: 24 at once took 45.
+render_mb=1900
+
+# renders_beside MB [MEMINFO]: how many renders holding MB each the memory free now holds
+# (MEMINFO's MemAvailable, /proc/meminfo's by default), at most one a core and at least one. The
+# cores alone once started 24 renders, which took 45 GB and got two agents killed.
+renders_beside() {
+  local per=$1 meminfo=${2:-/proc/meminfo} free n cores
+  free=$(awk '$1 == "MemAvailable:" { print int($2 / 1024) }' "$meminfo")
+  cores=$(nproc)
+  n=$((${free:-0} / per))
+  ((n <= cores)) || n=$cores
+  ((n >= 1)) || n=1
+  echo "$n"
+}
+
 # scenario_surfaces SCENARIOS: the shell's surfaces, one per line.
 scenario_surfaces() {
   awk '$1 !~ /^#/ && NF >= 4 { print $2 }' "$1" | sort -u
