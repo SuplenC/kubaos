@@ -42,8 +42,8 @@ const CALLS: AudioOptions = { device: HEADSET, mode: "calls" };
 const MUSIC: AudioOptions = { device: HEADSET, mode: "music" };
 /** A USB headset as the default: it plays and records at once, so no Calls or Music, no codec. */
 const USB: AudioOptions = { device: USB_HEADSET };
-/** A default with no mic and none picked for Input: the screen. */
-const NO_MIC: AudioOptions = { device: SCREEN, inputDevice: null };
+/** A default with no mic, the screen: the mic in use stays live, as Input's own device. */
+const NO_MIC: AudioOptions = { device: SCREEN, inputDevice: BUILT_IN_MIC };
 
 /** A machine with nothing that plays: the default's Select and the output's disabled. */
 const NO_OUTPUT: AudioOptions = { machine: [BUILT_IN_MIC], playing: [] };
@@ -65,7 +65,7 @@ const SAID: readonly AudioOptions[] = [
   { inputMuted: true, recording: RECORDING },
   { recording: RECORDING },
   { inputMuted: true },
-  NO_MIC,
+  NO_INPUT,
   MUSIC,
   CALLS,
   { output: 1.25 },
@@ -209,7 +209,7 @@ export default page<Shown>({
     { name: "Music mode, Input", for: "the headset's mic: EmptyState, Switch to Calls", sample: draw({ ...MUSIC, tab: 1 }) },
     { name: "Music mode, another mic", for: "Input enabled, the built-in mic picked", sample: draw({ ...MUSIC, inputDevice: BUILT_IN_MIC, ...INPUT }) },
     { name: "USB headset, Input", for: "Calls and Music disabled, no codec", sample: draw({ ...USB, ...INPUT }) },
-    { name: "A default with no mic", for: `Input: No mic on ${SCREEN.name}`, sample: draw({ ...NO_MIC, tab: 1 }) },
+    { name: "A default with no mic", for: `Input: ${BUILT_IN_MIC.name}, still live`, sample: draw({ ...NO_MIC, tab: 1 }) },
     { name: "No output device", for: "the Selects, volume and balance disabled", sample: draw(NO_OUTPUT) },
     { name: "No mic at all", for: "the mic's slider and the meter disabled", sample: draw(NO_INPUT) },
     { name: "No mic at all, Input", for: `disabled: No mic on ${SPEAKERS.name}`, sample: draw({ ...NO_INPUT, tab: 1 }) },

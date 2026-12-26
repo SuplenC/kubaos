@@ -7,7 +7,8 @@
 // The panel's subtitle, by its state: the first case that holds wins, so the order is the rule.
 // The last always holds, so the line is never empty. `heard` is `{ outputs, outputMuted,
 // micMuted, recording, playing, device, deviceMic, mode, level, moved, balance, noise }`:
-// `recording` and `playing` are the first app's name or "", `level` the output's 0 to 1.5,
+// `deviceMic` whether a mic is heard, the default's or the input's own, `recording` and
+// `playing` the first app's name or "", `level` the output's 0 to 1.5,
 // `balance` -1 (left) to 1 (right).
 const SUBTITLES = [
     {

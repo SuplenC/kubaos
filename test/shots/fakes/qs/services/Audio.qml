@@ -129,7 +129,9 @@ QtObject {
     property string defaultKey: root.speakers.name
     property string ownOutput: ""
     property string ownInput: ""
-    readonly property var chosen: root.defaults.find(d => d.key === root.defaultKey) ?? root.defaults[0] ?? null
+    readonly property var chosen: Logic.chosen({
+            default: root.defaultKey
+        }, root.defaults, "")
     readonly property var sink: root.node(root.ownOutput || (root.chosen?.output?.node ?? ""))
     readonly property var source: root.node(root.ownInput || (root.chosen?.input?.node ?? "")) ?? (root.chosen ? null : root.sources[0] ?? null)
     readonly property bool ready: true
@@ -149,6 +151,8 @@ QtObject {
     readonly property bool headset: root.sink?.kind === "bluetooth"
     readonly property string headsetDevice: root.headset ? root.sink.description : ""
     property string headsetMode: "calls"
+    // Nothing is under way here: the mode asked for is the one read.
+    readonly property string headsetModeRead: root.headsetMode
     readonly property var headsetCodecs: ({
             calls: ["msbc", "cvsd"],
             music: ["ldac", "aac", "sbc"]
@@ -183,10 +187,15 @@ QtObject {
         return [...root.outputs, ...root.inputs].find(d => d.node === name) ?? null;
     }
 
+    // As the real one: a default with no mic keeps the mic in use live, as the input's own.
     function pickDefault(key: string): void {
-        root.defaultKey = key;
-        root.ownOutput = "";
-        root.ownInput = "";
+        const choice = root.defaults.find(d => d.key === key);
+        if (!choice)
+            return;
+        const state = Logic.pickedDefault(choice, root.source?.name ?? "");
+        root.defaultKey = state.default;
+        root.ownOutput = state.output;
+        root.ownInput = state.input;
     }
 
     function setOwnOutput(name: string): void {
@@ -213,12 +222,13 @@ QtObject {
     }
 
     function setHeadsetCodec(codec: string): void {
-        root.headsetCodec = codec;
+        if (root.headset && codec !== "")
+            root.headsetCodec = codec;
     }
 
     function setVolume(v: real): void {
         root.muted = false;
-        root.volume = Math.max(0, Math.min(1, v));
+        root.volume = Logic.clamp(v, 1);
     }
 
     function stepVolume(steps: int): void {
@@ -228,7 +238,7 @@ QtObject {
 
     function setBoostedVolume(v: real): void {
         root.muted = false;
-        root.volume = Math.max(0, Math.min(root.boostMax, v));
+        root.volume = Logic.clamp(v, root.boostMax);
     }
 
     function toggleMute(): void {
@@ -240,7 +250,8 @@ QtObject {
     }
 
     function setInputVolume(v: real): void {
-        root.inputVolume = v;
+        root.inputMuted = false;
+        root.inputVolume = Logic.clamp(v, 1);
     }
 
     function toggleInputMute(): void {
@@ -254,7 +265,7 @@ QtObject {
     }
 
     function label(node: var): string {
-        return node.description;
+        return node?.description || node?.name || "Unknown device";
     }
 
     function kindOf(node: var): string {
@@ -283,7 +294,7 @@ QtObject {
 
     function setAppVolume(stream: var, v: real): void {
         stream.audio.muted = false;
-        stream.audio.volume = Math.max(0, Math.min(1, v));
+        stream.audio.volume = Logic.clamp(v, 1);
     }
 
     function setAppMuted(stream: var, muted: bool): void {
@@ -302,9 +313,12 @@ QtObject {
         stream.device = stream.isSink ? root.sink : root.source;
     }
 
+    // A new mode takes its own codec, its best.
     function setHeadsetMode(mode: string): void {
-        if (root.headset && (mode === "calls" || mode === "music"))
-            root.headsetMode = mode;
+        if (!root.headset || (mode !== "calls" && mode !== "music") || mode === root.headsetMode)
+            return;
+        root.headsetMode = mode;
+        root.headsetCodec = root.headsetCodecs[mode][0];
     }
 
     function refreshHeadset(): void {

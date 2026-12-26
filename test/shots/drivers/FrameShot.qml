@@ -59,10 +59,10 @@ import qs.modules.frame
 //              windows
 //   osd: volume, brightness
 //   audio: "" (the laptop's built-in set, Spotify and Firefox playing), calls (the Bluetooth
-//          headset in Calls, Discord recording), music (the headset in Music), music-input (its
+//          headset in Calls), music (the headset in Music), music-input (its
 //          Input tab: no mic in Music), input (the Input tab, Discord recording), options (the
 //          Options tab), usb (the USB headset), muted (the output and the mic muted), nomic (the
-//          screen, which brings no mic), nooutput (nothing that plays), noinput (nothing that
+//          screen, which brings no mic, the built-in mic staying live), nooutput (nothing that plays), noinput (nothing that
 //          records), short (a short screen, the body scrolling)
 //   playersmenu: now playing's players menu open under its icon
 //   notifications: "" (two popups, folded, one with actions and one without), unfolded (the
@@ -1176,7 +1176,7 @@ QtObject {
             Audio.sinks = [];
         if (state === "noinput")
             Audio.sources = [];
-        if (["calls", "input", "recording"].includes(state))
+        if (["input", "recording"].includes(state))
             Audio.inputApps = [Audio.discord];
         if (state === "muted") {
             Audio.muted = true;

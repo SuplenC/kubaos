@@ -266,7 +266,7 @@ export interface Heard {
   /** The first app listed as recording, and as playing. */
   readonly recording: App | undefined;
   readonly playing: App | undefined;
-  /** The default's name, as its Select names it, and whether it brings a mic. */
+  /** The default's name, as its Select names it, and whether a mic is heard: its own or Input's. */
   readonly device: string;
   readonly deviceMic: boolean;
   readonly mode: Mode | null;
@@ -302,7 +302,7 @@ export const SUBTITLES: readonly Subtitle[] = [
   { when: "Mic muted while an app records", holds: (h) => h.micMuted && h.recording !== undefined, line: (h) => `${h.recording!.name} sees lips, hears nothing` },
   { when: "An app is recording", holds: (h) => h.recording !== undefined, line: (h) => `${h.recording!.name} is all ears` },
   { when: "Mic muted", holds: (h) => h.micMuted, line: () => "Your secrets are safe" },
-  { when: "The default device has no mic", holds: (h) => !h.deviceMic, line: (h) => `${h.device} can't hear a thing` },
+  { when: "No mic to hear", holds: (h) => !h.deviceMic, line: (h) => `${h.device} can't hear a thing` },
   { when: "Headset in Music mode", holds: (h) => h.mode === "music", line: () => "All ears, no mouth" },
   { when: "Headset in Calls mode", holds: (h) => h.mode === "calls", line: () => "Ring ring, ready to talk" },
   { when: "Boosted past 100%", holds: (h) => h.level > 1, line: () => "Neighbours have been notified" },
@@ -323,7 +323,7 @@ function heard(options: AudioOptions, devices: Devices): Heard {
     recording: (options.recording ?? [])[0],
     playing: (options.playing ?? PLAYING)[0],
     device: devices.choice.name,
-    deviceMic: devices.defaultInput !== null,
+    deviceMic: !noMic(devices),
     mode: devices.mode,
     level: options.output ?? LEVEL,
     moved:

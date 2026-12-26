@@ -76,7 +76,9 @@ K.Sheet {
             recording: root.recording[0]?.name ?? "",
             playing: root.playing[0]?.name ?? "",
             device: root.chosen?.name ?? "",
-            deviceMic: (root.chosen?.input ?? null) !== null,
+            // A mic heard, the default's or the input's own: a default with no mic keeps the one
+            // in use live.
+            deviceMic: root.recordsFrom !== null,
             mode: root.mode,
             level: Audio.volume,
             moved: Panel.moved({
