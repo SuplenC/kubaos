@@ -114,4 +114,19 @@ TestCase {
 
         compare(list.ons, [false, true, false]);
     }
+
+    function test_tab_goes_top_to_bottom_by_place_after_a_move() {
+        const list = made(engines());
+        list.move(0, 1);
+        tryVerify(() => shown(list).join() === "Bing,Google,DuckDuckGo");
+        const bing = row(list, "Bing");
+        bing.forceActiveFocus();
+
+        keyClick(Qt.Key_Tab);
+        verify(bing.toggle.activeFocus, "the top row's switch comes after it");
+        keyClick(Qt.Key_Tab);
+        verify(row(list, "Google").activeFocus, "then the row under it");
+        keyClick(Qt.Key_Backtab);
+        verify(bing.toggle.activeFocus, "and back");
+    }
 }

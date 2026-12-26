@@ -105,6 +105,34 @@ Item {
         root.moved(from, to);
     }
 
+    // The row now at `place`.
+    function rowAt(place: int): Item {
+        for (let i = 0; i < rowsRepeater.count; i++) {
+            if (root.places[i] === place)
+                return rowsRepeater.itemAt(i);
+        }
+        return null;
+    }
+
+    // Moves the keyboard on from the row at `place`, or from its switch, top to bottom by place:
+    // each row, then its switch; past either end, out of the list, to what comes before or after
+    // it.
+    function tab(place: int, fromSwitch: bool, forward: bool): void {
+        const reason = forward ? Qt.TabFocusReason : Qt.BacktabFocusReason;
+        const at = place * 2 + (fromSwitch ? 1 : 0) + (forward ? 1 : -1);
+        if (at >= 0 && at < rowsRepeater.count * 2) {
+            const row = root.rowAt(Math.floor(at / 2));
+            (at % 2 === 0 ? row : row.toggle).forceActiveFocus(reason);
+            return;
+        }
+        // The focus chain runs through the rows in the order they were made: out of the list from
+        // the last stop made, or back from the first.
+        const edge = forward ? rowsRepeater.itemAt(rowsRepeater.count - 1).toggle : rowsRepeater.itemAt(0);
+        const out = edge.nextItemInFocusChain(forward);
+        if (out)
+            out.forceActiveFocus(reason);
+    }
+
     // Lays the rows out top to bottom in their order, each after the first with its hairline.
     function relayout(): void {
         const rows = [];
@@ -131,9 +159,8 @@ Item {
     Component.onCompleted: root.adopt()
     opacity: root.disabled ? Tokens.opacity.disabled_content : 1
 
+    // It recedes over `short` with reduce motion too: a fade, not a move.
     Behavior on opacity {
-        enabled: !K.Motion.reduced
-
         NumberAnimation {
             duration: Tokens.duration.short
             easing.type: Easing.BezierSpline
@@ -153,6 +180,7 @@ Item {
             readonly property int place: root.places[rowBox.index] ?? rowBox.index
             readonly property bool isLifted: root.dragging === rowBox.index || root.dragging < 0 && root.lifted === rowBox.index
             readonly property real edgeTop: rowBox.place > 0 ? K.Look.hairline(root.dpr) : 0
+            readonly property Item toggle: rowSwitch
 
             // Sizes the row to `width`, its hairline at its top.
             function lay(width: real): void {
@@ -172,6 +200,8 @@ Item {
                 event.accepted = true;
                 root.move(rowBox.index, event.key === Qt.Key_Up ? -1 : 1);
             }
+            Keys.onTabPressed: root.tab(rowBox.place, false, true)
+            Keys.onBacktabPressed: root.tab(rowBox.place, false, false)
             Component.onCompleted: Qt.callLater(root.relayout)
 
             Behavior on y {
@@ -269,7 +299,11 @@ Item {
                 }
 
                 K.Switch {
+                    id: rowSwitch
+
                     checked: root.ons[rowBox.index] ?? false
+                    Keys.onTabPressed: root.tab(rowBox.place, true, true)
+                    Keys.onBacktabPressed: root.tab(rowBox.place, true, false)
                     onToggled: {
                         const on = !root.ons[rowBox.index];
                         root.ons = root.ons.map((was, i) => i === rowBox.index ? on : was);
