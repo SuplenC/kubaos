@@ -84,6 +84,20 @@ let
       ../../config/quickshell/modules/powermenu/room.js
       ../../config/quickshell/modules/powermenu/facts.js
       (lib.fileset.fileFilter (file: lib.hasPrefix "sign-" file.name) ../../system/files/plymouth/kubaos)
+      # The Audio panel's inside and the bar's audio pills, which their sections draw as the shell does.
+      ../../config/quickshell/modules/audio/AudioView.qml
+      ../../config/quickshell/modules/audio/AppRow.qml
+      ../../config/quickshell/modules/bar/BarItem.qml
+      ../../config/quickshell/modules/bar/PillCircle.qml
+      ../../config/quickshell/modules/bar/MuteView.qml
+      ../../config/quickshell/modules/bar/PlayingView.qml
+      # The apps the audio samples play from.
+      ../../design/mockups/src/assets/apps/chromium.svg
+      ../../design/mockups/src/assets/apps/discord.svg
+      ../../design/mockups/src/assets/apps/firefox.svg
+      ../../design/mockups/src/assets/apps/spotify.svg
+      ../../design/mockups/src/assets/apps/strawberry.svg
+      ../../design/mockups/src/assets/apps/vscode-insiders.svg
     ];
   };
   # HAZARD: nixpkgs' `makeFontsConf` also lists the user's and the system's font directories and

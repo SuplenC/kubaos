@@ -94,6 +94,12 @@ K.Page {
 
             S.CountersParts {
             }
+
+            S.AudioPanels {
+            }
+
+            S.BarAudio {
+            }
         }
     }
 }
