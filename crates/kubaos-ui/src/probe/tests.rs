@@ -1,10 +1,7 @@
-use std::borrow::Cow;
-
 use iced::Element;
 use iced::Pixels;
 use iced::Renderer;
 use iced::Size;
-use iced::advanced::graphics::text::font_system;
 use iced::advanced::renderer::Headless;
 use iced_runtime::UserInterface;
 use iced_runtime::user_interface;
@@ -29,12 +26,7 @@ use crate::tokens::Space;
 
 /// `view`'s geometry tree, laid out headless `width` wide.
 fn tree(view: Element<'_, ()>) -> Node {
-    {
-        let mut system = font_system().write().expect("font system lock poisoned");
-        for font in crate::text::FONTS {
-            system.load_font(Cow::Borrowed(*font));
-        }
-    }
+    crate::text::load_fonts();
     let mut renderer = iced::futures::executor::block_on(<Renderer as Headless>::new(
         crate::text::default_font(),
         Pixels(f32::from(tokens::Type::Body.size())),

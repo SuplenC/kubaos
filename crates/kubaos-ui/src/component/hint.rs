@@ -146,10 +146,7 @@ pub fn bubble<'a, M: 'a>(look: &Look, label: &'a str) -> Element<'a, M> {
 /// A bubble's words, in `colour` or its overlay's, their box rounded up to whole device pixels as
 /// the bubble's is.
 fn words<'a, M: 'a>(look: &Look, label: impl IntoFragment<'a>, colour: Option<Color>) -> Element<'a, M> {
-    let shaped = widget::text(label)
-        .font(text::font(Type::Label))
-        .size(f32::from(Type::Label.size()))
-        .line_height(text::line_height(Type::Label));
+    let shaped = text::styled(label, Type::Label);
     let shaped = match colour {
         Some(colour) => shaped.color(colour),
         None => shaped,

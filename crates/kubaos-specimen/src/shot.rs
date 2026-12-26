@@ -102,8 +102,13 @@ pub enum Error {
 
 /// Loads [`fonts`] into the font system the renderers share. Once per process.
 pub fn load_fonts() {
+    kubaos_ui::text::load_fonts();
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the icon sets are the specimen's own, which the library does not load"
+    )]
     let mut system = font_system().write().expect("font system lock poisoned");
-    for font in fonts() {
+    for font in icons::FONTS {
         system.load_font(Cow::Borrowed(font));
     }
 }

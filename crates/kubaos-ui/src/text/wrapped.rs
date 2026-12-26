@@ -31,8 +31,7 @@ use iced::alignment::Horizontal;
 use iced::widget;
 
 use super::advance;
-use super::font;
-use super::line_height;
+use super::styled;
 use crate::look::Look;
 use crate::probe::Role;
 use crate::scale::Scale;
@@ -87,10 +86,7 @@ fn set<'a, M: 'a>(words: String, style: Type, color: Option<Color>, fit: Fit) ->
         Fit::Filling => (Horizontal::Left, Length::Fill),
         Fit::Natural => (Horizontal::Left, Length::Shrink),
     };
-    widget::text(words)
-        .font(font(style))
-        .size(f32::from(style.size()))
-        .line_height(line_height(style))
+    styled(words, style)
         .align_x(align)
         .width(width)
         .color_maybe(color)

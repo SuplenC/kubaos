@@ -1,11 +1,8 @@
-use std::borrow::Cow;
-
 use iced::Element;
 use iced::Length;
 use iced::Pixels;
 use iced::Renderer;
 use iced::Size;
-use iced::advanced::graphics::text::font_system;
 use iced::advanced::renderer::Headless;
 use iced::widget;
 use iced_runtime::UserInterface;
@@ -33,12 +30,7 @@ fn look() -> Look {
 
 /// The bar `bar` draws in a room `width` wide, as the geometry check reads it: the `ButtonBar`.
 fn laid(bar: ButtonBar<'_, ()>, width: f32) -> Node {
-    {
-        let mut system = font_system().write().expect("font system lock poisoned");
-        for font in crate::text::FONTS {
-            system.load_font(Cow::Borrowed(*font));
-        }
-    }
+    crate::text::load_fonts();
     let mut renderer = iced::futures::executor::block_on(<Renderer as Headless>::new(
         crate::text::default_font(),
         Pixels(f32::from(tokens::Type::Body.size())),

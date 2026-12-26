@@ -48,6 +48,7 @@ use crate::scale::Scale;
 use crate::snap::snapped;
 use crate::text::line;
 use crate::text::one_line;
+use crate::text::paragraph;
 use crate::text::text;
 use crate::tokens;
 use crate::tokens::Duration;
@@ -145,7 +146,7 @@ pub fn description_list<'a, M: 'a>(look: &Look, facts: impl IntoIterator<Item = 
     }
     let least = words
         .into_iter()
-        .map(|word| Paragraph::with_text(one_line(word, Type::Small)).min_width())
+        .map(|word| paragraph(one_line(word, Type::Small)).min_width())
         .fold(0.0, f32::max);
     let acting = lines.iter().any(|line| line.action);
     let view = Element::new(Facts {
@@ -158,8 +159,6 @@ pub fn description_list<'a, M: 'a>(look: &Look, facts: impl IntoIterator<Item = 
     let variant = if acting { "actions" } else { "" };
     probe::component("DescriptionList", [variant, "", ""], Fixed::NONE, view)
 }
-
-type Paragraph = <Renderer as iced::advanced::text::Renderer>::Paragraph;
 
 /// What a fact's line holds past its label and value.
 #[derive(Debug, Clone, Copy)]

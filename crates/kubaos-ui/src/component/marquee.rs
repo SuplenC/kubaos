@@ -59,6 +59,7 @@ use crate::scale::Scale;
 use crate::text::font;
 use crate::text::line;
 use crate::text::line_height;
+use crate::text::plain;
 use crate::tokens::Duration;
 use crate::tokens::Easing;
 use crate::tokens::Size;
@@ -179,7 +180,7 @@ impl Marquee {
 
 /// `part` shaped on one line.
 fn shaped(part: &Part) -> Plain<Paragraph> {
-    Plain::new(text::Text {
+    plain(text::Text {
         content: part.words.clone(),
         bounds: IcedSize::INFINITE,
         size: iced::Pixels(f32::from(part.style.size())),

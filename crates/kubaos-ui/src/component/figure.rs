@@ -20,7 +20,6 @@ use iced::advanced::Widget;
 use iced::advanced::layout;
 use iced::advanced::mouse;
 use iced::advanced::renderer;
-use iced::advanced::text;
 use iced::advanced::text::Paragraph as _;
 use iced::advanced::widget::Operation;
 use iced::advanced::widget::Tree;
@@ -33,10 +32,9 @@ use crate::probe::Role;
 use crate::scale::Scale;
 use crate::snap::snap;
 use crate::text::one_line;
+use crate::text::paragraph;
 use crate::text::tabular::Tabular;
 use crate::tokens::Type;
-
-type Paragraph = <Renderer as text::Renderer>::Paragraph;
 
 /// `words` in `style` and `color`, in a box as wide as the same words with every digit a 0, Geist's
 /// widest, starting at its left edge: what sits beside it holds still as its digits change. Only
@@ -110,7 +108,7 @@ impl<M> Widget<M, Theme, Renderer> for Held<'_, M> {
             measured.width = if self.style.tabular() {
                 Tabular::new(&self.widest, self.style).width()
             } else {
-                Paragraph::with_text(one_line(&self.widest, self.style)).min_width()
+                paragraph(one_line(&self.widest, self.style)).min_width()
             };
             measured.words.clone_from(&self.widest);
         }

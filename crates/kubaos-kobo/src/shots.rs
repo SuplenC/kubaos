@@ -10,7 +10,6 @@
 //! `GALLERY_PAYLOAD` names a payload directory with the wallpaper thumbnails
 //! (`wallpapers/<set>/<file>.jpg`); without it, the cards show their placeholder.
 
-use std::borrow::Cow;
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -24,7 +23,6 @@ use iced::Renderer;
 use iced::Size;
 use iced::Theme;
 use iced::advanced::clipboard;
-use iced::advanced::graphics::text::font_system;
 use iced::advanced::renderer;
 use iced::advanced::renderer::Headless;
 use iced::mouse;
@@ -92,13 +90,6 @@ impl Out {
             frames: Vec::new(),
             renderer: headless(),
         }
-    }
-}
-
-fn load_fonts() {
-    let mut system = font_system().write().expect("font system lock poisoned");
-    for font in kubaos_ui::text::FONTS {
-        system.load_font(Cow::Borrowed(font));
     }
 }
 
@@ -701,7 +692,7 @@ fn done_states(out: &mut Out) {
 
 /// Every stop and state, taken into `out`.
 fn every_screen(out: &mut Out) {
-    load_fonts();
+    kubaos_ui::text::load_fonts();
     install_tour(out);
     install_states(out);
     done_states(out);
@@ -767,7 +758,7 @@ fn done_frames() {
         .ok()
         .and_then(|f| f.parse().ok())
         .unwrap_or(30);
-    load_fonts();
+    kubaos_ui::text::load_fonts();
     let mut app = done_app(Duration::from_secs(108));
     settle_app(&mut app);
     let arrived = ago(app.now, Duration::from_secs(5));
@@ -803,7 +794,7 @@ fn boxes(node: &kubaos_geometry::Node) -> Vec<&kubaos_geometry::Node> {
 #[test]
 fn wallpapers_note_sits_in_the_footer_beside_continue() {
     use kubaos_geometry::Role;
-    load_fonts();
+    kubaos_ui::text::load_fonts();
     let mut app = app_with(Ok(demo_probe()));
     let _ = app.go(Screen::Wallpapers);
     settle_app(&mut app);

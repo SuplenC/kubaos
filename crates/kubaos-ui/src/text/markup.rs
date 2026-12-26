@@ -35,6 +35,7 @@ use iced::font;
 
 use super::font as style_font;
 use super::line_height;
+use super::paragraph;
 use crate::look::Look;
 use crate::probe::Tag;
 use crate::probe::probe;
@@ -246,7 +247,7 @@ impl Markup {
     /// `words` shaped in `run`'s look, all of the text's as its whole needs.
     fn shape(&self, run: &Run, words: &str) -> Paragraph {
         let plain = self.runs.iter().all(|run| run.words.is_ascii());
-        Paragraph::with_text(text::Text {
+        paragraph(text::Text {
             content: words,
             bounds: Size::INFINITE,
             size: Pixels(f32::from(self.style.size())),

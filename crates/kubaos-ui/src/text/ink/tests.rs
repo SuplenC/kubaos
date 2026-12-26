@@ -1,12 +1,8 @@
-use std::borrow::Cow;
 use std::fs;
 use std::path::Path;
 
-use iced::advanced::graphics::text::font_system;
-
 use super::digits;
 use super::mass;
-use crate::text::FONTS;
 use crate::text::font;
 use crate::tokens::Family;
 use crate::tokens::Type;
@@ -40,20 +36,12 @@ fn written(qml: &str) -> Vec<(&str, f32)> {
         .collect()
 }
 
-fn load_fonts() {
-    let mut system = font_system().write().expect("font system lock poisoned");
-    for font in FONTS {
-        system.load_font(Cow::Borrowed(font));
-    }
-}
-
 fn read(path: &str) -> String {
     fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).expect("the QML library's file")
 }
 
 #[test]
 fn qml_weighs_figures_as_iced_does() {
-    load_fonts();
     let qml = read(QML);
     let masses = written(&qml);
 
@@ -92,7 +80,6 @@ fn qml_weighs_figures_as_iced_does() {
 
 #[test]
 fn qml_weighs_glyphs_as_iced_does() {
-    load_fonts();
     let script = read(GLYPHS);
     let quoted = script
         .lines()

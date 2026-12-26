@@ -722,16 +722,17 @@ impl<M> Widget<M, Theme, Renderer> for Input<'_, M> {
         let room = self.room(node.bounds()).width;
         let style = self.style();
         let state = tree.state.downcast_mut::<InputState>();
-        state.value.update(type_style::one_line(&self.shown, style));
+        type_style::reshape(&mut state.value, type_style::one_line(&self.shown, style));
         let fitted = (self.field.placeholder.to_owned(), room.to_bits());
         if state.fitted != fitted {
-            state
-                .placeholder
-                .update(type_style::one_line(self.field.placeholder, style));
+            type_style::reshape(
+                &mut state.placeholder,
+                type_style::one_line(self.field.placeholder, style),
+            );
             state.hint = state.placeholder.min_width();
             if state.hint > room {
                 let cut = type_style::fit(self.field.placeholder, style, room);
-                state.placeholder.update(type_style::one_line(&cut, style));
+                type_style::reshape(&mut state.placeholder, type_style::one_line(&cut, style));
             }
             state.fitted = fitted;
         }

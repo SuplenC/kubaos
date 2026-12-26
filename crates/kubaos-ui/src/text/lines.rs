@@ -32,6 +32,8 @@ use iced::advanced::widget::tree;
 use super::ELLIPSIS;
 use super::Paragraph;
 use super::one_line;
+use super::paragraph;
+use super::reshape;
 use crate::probe::Tag;
 use crate::probe::probe;
 use crate::tokens::Type;
@@ -92,7 +94,7 @@ impl Lines {
 
     /// Whether `content` takes no more lines than it may, `room` wide.
     fn holds(&self, content: &str, room: f32) -> bool {
-        let needed = Paragraph::with_text(self.shaped(content, room)).min_height();
+        let needed = paragraph(self.shaped(content, room)).min_height();
         needed <= f32::from(self.most * self.style.line()) + 0.5
     }
 
@@ -137,7 +139,7 @@ impl<M> Widget<M, Theme, Renderer> for Lines {
         let room = limits.max().width;
         if state.room != Some(room.to_bits()) || state.content != self.content {
             state.words = self.fitted(room);
-            state.shown.update(self.shaped(&state.words, room));
+            reshape(&mut state.shown, self.shaped(&state.words, room));
             state.content.clone_from(&self.content);
             state.room = Some(room.to_bits());
         }

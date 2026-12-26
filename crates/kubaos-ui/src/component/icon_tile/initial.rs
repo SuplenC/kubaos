@@ -38,6 +38,7 @@ use crate::text::family_font;
 use crate::text::font;
 use crate::text::ink;
 use crate::text::line_height;
+use crate::text::reshape;
 use crate::tokens::Family;
 use crate::tokens::Type;
 
@@ -157,7 +158,7 @@ impl<M> Widget<M, Theme, Renderer> for Initial {
     fn layout(&mut self, tree: &mut Tree, _renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
         let state = tree.state.downcast_mut::<InitialState>();
         if state.letter != self.letter {
-            state.shown.update(self.shaped());
+            reshape(&mut state.shown, self.shaped());
             state.middle = ink::middle(self.font(), &self.letter);
             state.letter.clone_from(&self.letter);
         }

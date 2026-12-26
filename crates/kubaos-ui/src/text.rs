@@ -3,7 +3,8 @@
 //! # Owns
 //!
 //! - Turning a [`Type`] into an iced font, size and line height ([`text`], [`font`]), and the
-//!   bundled font files ([`FONTS`]).
+//!   bundled font files ([`FONTS`]), in iced's font system before any text is measured
+//!   ([`load_fonts`]).
 //! - [`line`]: one line that ends in an ellipsis where it doesn't fit, for boxes whose height is
 //!   fixed (a list row, a card's name); [`lines`]: a few, cut after a whole word.
 //! - [`inked`] and [`widest`]: a label in the colour its control gives it ([`crate::control`]), and
@@ -40,7 +41,6 @@ use iced::advanced::widget::Tree;
 use iced::advanced::widget::tree;
 use iced::alignment;
 use iced::font;
-use iced::widget;
 use iced::widget::text::IntoFragment;
 use iced::widget::text::LineHeight;
 
@@ -52,18 +52,26 @@ use crate::tokens::Weight;
 
 pub(crate) mod ink;
 mod lines;
+mod loaded;
 mod markup;
 pub(crate) mod tabular;
 pub(crate) mod wrapped;
 
 pub(crate) use lines::LinesState;
 pub use lines::lines;
+pub(crate) use loaded::fonts;
+pub use loaded::load_fonts;
+pub(crate) use loaded::paragraph;
+pub(crate) use loaded::plain;
+pub(crate) use loaded::reshape;
+pub(crate) use loaded::styled;
 pub(crate) use markup::MarkupState;
 pub use markup::markup;
 pub use wrapped::centred;
 
 /// Every font the type styles use, and the slants of the body's, for `iced::Settings::fonts`. An
-/// app loads them at start, so it draws the same on a machine with none installed.
+/// app loads them at start, so it draws the same on a machine with none installed; the library's
+/// own text loads them before it measures or shapes anything ([`load_fonts`]).
 pub const FONTS: &[&[u8]] = &[
     include_bytes!("../assets/fonts/Geist-Light.ttf"),
     include_bytes!("../assets/fonts/Geist-Regular.ttf"),
@@ -113,12 +121,7 @@ pub fn text<'a, M: 'a>(content: impl IntoFragment<'a>, style: Type, color: Color
     if breaks_astray(&content) {
         return wrapped::natural(content, style, Some(color));
     }
-    let shaped = widget::text(content)
-        .font(font(style))
-        .size(f32::from(style.size()))
-        .line_height(line_height(style))
-        .color(color);
-    probe(Tag::Text, shaped)
+    probe(Tag::Text, styled(content, style).color(color))
 }
 
 /// [`text`], `width` wide, its lines ending or centred as `align` says where it wraps.
@@ -129,13 +132,7 @@ pub(crate) fn aligned<'a, M: 'a>(
     align: alignment::Horizontal,
     width: Length,
 ) -> Element<'a, M> {
-    let shaped = widget::text(content)
-        .font(font(style))
-        .size(f32::from(style.size()))
-        .line_height(line_height(style))
-        .align_x(align)
-        .width(width)
-        .color(color);
+    let shaped = styled(content, style).align_x(align).width(width).color(color);
     probe(Tag::Text, shaped)
 }
 
@@ -151,11 +148,7 @@ pub fn inked<'a, M: 'a>(content: impl IntoFragment<'a>, style: Type) -> Element<
     if breaks_astray(&content) {
         return wrapped::natural(content, style, None);
     }
-    let shaped = widget::text(content)
-        .font(font(style))
-        .size(f32::from(style.size()))
-        .line_height(line_height(style));
-    probe(Tag::Text, shaped)
+    probe(Tag::Text, styled(content, style))
 }
 
 /// `shown` in `style`, in its control's label colour as [`inked`] is, in a box as wide as the
@@ -235,10 +228,10 @@ impl<M> Widget<M, Theme, Renderer> for Widest {
         let state = tree.state.downcast_mut::<WidestState>();
         let words = self.words();
         if state.words != words {
-            state.shown.update(self.shaped(&self.shown));
+            reshape(&mut state.shown, self.shaped(&self.shown));
             state.width = words
                 .iter()
-                .map(|each| Paragraph::with_text(self.shaped(each)).min_width())
+                .map(|each| paragraph(self.shaped(each)).min_width())
                 .fold(0.0, f32::max);
             state.words = words;
         }
@@ -395,7 +388,7 @@ pub(crate) fn one_line(content: &str, style: Type) -> text::Text<&str, Font> {
 
 /// How wide `content` is in `style`, on one line.
 pub(crate) fn advance(content: &str, style: Type) -> f32 {
-    Paragraph::with_text(one_line(content, style)).min_width()
+    paragraph(one_line(content, style)).min_width()
 }
 
 /// The longest start of `content` that fits in `room` with an ellipsis after it, for content that
@@ -434,11 +427,11 @@ impl<M> Widget<M, Theme, Renderer> for Line {
         let room = (limits.max().width - self.leave).max(0.0);
         if state.room != Some(room.to_bits()) || state.content != self.content {
             // Shaped whole first: most lines fit, and then that is the only shaping.
-            state.shown.update(self.shaped(&self.content));
+            reshape(&mut state.shown, self.shaped(&self.content));
             state.cut = state.shown.min_width() > room;
             if state.cut {
                 let cut = fit(&self.content, self.style, room);
-                state.shown.update(self.shaped(&cut));
+                reshape(&mut state.shown, self.shaped(&cut));
             }
             state.content.clone_from(&self.content);
             state.room = Some(room.to_bits());

@@ -18,12 +18,12 @@ use std::sync::Mutex;
 
 use iced::Font;
 use iced::advanced::graphics::text::cosmic_text;
-use iced::advanced::graphics::text::font_system;
 use iced::advanced::graphics::text::to_attributes;
 use iced::advanced::graphics::text::to_shaping;
 use iced::advanced::text::Shaping;
 
 use super::font;
+use super::fonts;
 use crate::tokens::Family;
 use crate::tokens::Type;
 use crate::tokens::Weight;
@@ -131,7 +131,7 @@ fn measure_mass(font: Font, words: &str) -> f32 {
 /// Reads the rasters of `words` at [`WEIGHED_AT`], `visit` taking each glyph's rows in turn: how
 /// far the row's top is below the baseline, above it negative, and its pixels' alphas.
 fn rows(font: Font, words: &str, mut visit: impl FnMut(i32, &[u8])) {
-    let mut system = font_system().write().expect("font system lock poisoned");
+    let mut system = fonts();
     let raw = system.raw();
     let mut buffer = cosmic_text::Buffer::new(raw, cosmic_text::Metrics::new(WEIGHED_AT, WEIGHED_AT * 2.0));
     buffer.set_size(raw, None, None);

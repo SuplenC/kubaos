@@ -61,6 +61,7 @@ use crate::motion::Tween;
 use crate::probe::Role;
 use crate::text::font;
 use crate::text::line_height;
+use crate::text::paragraph;
 use crate::text::tabular::Tabular;
 use crate::tokens::Duration;
 use crate::tokens::Easing;
@@ -234,7 +235,7 @@ impl Words {
 
 /// A label `content` in `style`, shaped on one line.
 fn shaped(content: &str, style: Type) -> Paragraph {
-    Paragraph::with_text(text::Text {
+    paragraph(text::Text {
         content,
         bounds: IcedSize::INFINITE,
         size: Pixels(f32::from(style.size())),

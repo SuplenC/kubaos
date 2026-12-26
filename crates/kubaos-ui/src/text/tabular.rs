@@ -20,10 +20,10 @@ use iced::advanced::Renderer as _;
 use iced::advanced::graphics::text::Raw;
 use iced::advanced::graphics::text::Renderer as _;
 use iced::advanced::graphics::text::cosmic_text;
-use iced::advanced::graphics::text::font_system;
 use iced::advanced::graphics::text::to_attributes;
 
 use super::font;
+use super::fonts;
 use crate::tokens::Type;
 
 /// A line of words in a style, its figures tabular.
@@ -36,7 +36,7 @@ pub(crate) struct Tabular {
 impl Tabular {
     /// `content` in `style`, on one line.
     pub(crate) fn new(content: &str, style: Type) -> Tabular {
-        let mut system = font_system().write().expect("font system lock poisoned");
+        let mut system = fonts();
         let raw = system.raw();
         let line = f32::from(style.line());
         let mut buffer = cosmic_text::Buffer::new(raw, cosmic_text::Metrics::new(f32::from(style.size()), line));

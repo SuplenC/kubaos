@@ -1,2 +1,11 @@
 # Names, not code: rustdoc may write them without backticks.
 doc-valid-idents = ["KubaOS", "PipeWire", "NetworkManager", "BlueZ", "XCursor", "XWayland", "UPower", "PCIe", "YubiKey", "YubiKeys", "WireGuard", "OpenVPN", "GVariant", "NVMe", "GameMode", "GSettings", "sched_ext", "scx_lavd", "MokManager", "BiRefNet", "ImageNet", "IoU", "MeteoAlarm", "GeoJSON", ".."]
+
+# A text measured or shaped before the library's fonts are in iced's font system reads the
+# machine's fonts, or none: `kubaos_ui::text`'s own calls load them first.
+disallowed-methods = [
+  { path = "iced_graphics::text::font_system", reason = "use `kubaos_ui::text::load_fonts` or the crate's `text::fonts`, which load the library's fonts first" },
+  { path = "iced_core::text::paragraph::Paragraph::with_text", reason = "use `text::paragraph`, which loads the library's fonts first" },
+  { path = "iced_core::text::paragraph::Plain::new", reason = "use `text::plain`, which loads the library's fonts first" },
+  { path = "iced_core::text::paragraph::Plain::update", reason = "use `text::reshape`, which loads the library's fonts first" },
+]

@@ -35,7 +35,7 @@ QtObject {
             "Geist|600|0123456789": 0.3636,
             "Geist Mono|400|0123456789": 0.3598,
             "Geist Mono|500|0123456789": 0.3604,
-            "M PLUS 1|500|一二三四五六七八九十": 0.3799
+            "M PLUS 1|500|一二三四五六七八九十": 0.3787
         })
 
     property Component metrics: Component {

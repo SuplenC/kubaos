@@ -34,7 +34,6 @@ use iced::advanced::renderer;
 use iced::advanced::widget::Operation;
 use iced::advanced::widget::Tree;
 use iced::advanced::widget::tree;
-use iced::widget;
 use iced::window;
 
 use crate::component::anchored::Card;
@@ -62,8 +61,7 @@ use crate::probe;
 use crate::probe::Fixed;
 use crate::probe::Tag;
 use crate::scale::Scale;
-use crate::text::font;
-use crate::text::line_height;
+use crate::text::styled;
 use crate::text::text;
 use crate::tokens::Size;
 use crate::tokens::Space;
@@ -140,10 +138,7 @@ impl<'a> Shortcuts<'a> {
 /// One row: what the keys do, filling the room the keycaps leave and wrapping in it, and the keys
 /// at the end; at least a compact row tall.
 fn shortcut<'a, M: 'a>(look: &Look, combination: &'a str, does: &'a str) -> Element<'a, M> {
-    let words = widget::text(does)
-        .font(font(Type::Body))
-        .size(f32::from(Type::Body.size()))
-        .line_height(line_height(Type::Body))
+    let words = styled(does, Type::Body)
         .color(look.colors.on_surface)
         .width(Length::Fill);
     let caps = row(look, Space::S4)

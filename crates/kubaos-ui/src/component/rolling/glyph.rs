@@ -25,7 +25,6 @@ use iced::advanced::Renderer as _;
 use iced::advanced::graphics::text::Raw;
 use iced::advanced::graphics::text::Renderer as _;
 use iced::advanced::graphics::text::cosmic_text;
-use iced::advanced::graphics::text::font_system;
 use iced::advanced::graphics::text::to_attributes;
 use iced::advanced::text;
 use iced::advanced::text::Paragraph as _;
@@ -33,10 +32,10 @@ use iced::alignment;
 
 use crate::scale::Scale;
 use crate::text::font;
+use crate::text::fonts;
 use crate::text::line_height;
+use crate::text::paragraph;
 use crate::tokens::Type;
-
-type Paragraph = <Renderer as text::Renderer>::Paragraph;
 
 /// Every figure one width, OpenType's `tnum`.
 const TABULAR: cosmic_text::FeatureTag = cosmic_text::FeatureTag::new(b"tnum");
@@ -55,7 +54,7 @@ impl Glyph {
         features.enable(TABULAR);
         let attributes = to_attributes(font(style)).font_features(features);
         let metrics = cosmic_text::Metrics::new(f32::from(style.size()), f32::from(style.line()));
-        let mut system = font_system().write().expect("font system lock poisoned");
+        let mut system = fonts();
         let raw = system.raw();
         let mut buffer = cosmic_text::Buffer::new(raw, metrics);
         buffer.set_size(raw, None, None);
@@ -119,7 +118,7 @@ pub(super) fn advance(style: Type, shown: char) -> f32 {
         shaping: text::Shaping::Auto,
         wrapping: text::Wrapping::None,
     };
-    Paragraph::with_text(shaped).min_width()
+    paragraph(shaped).min_width()
 }
 
 /// The advance of `shown` as `style` asks for it, tabular where its figures are.
