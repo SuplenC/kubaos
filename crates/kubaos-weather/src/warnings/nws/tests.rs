@@ -50,6 +50,14 @@ fn bullets_of_only_where_and_when_say_nothing() {
 }
 
 #[test]
+fn a_where_or_when_paragraph_ends_at_a_blank_line() {
+    assert_eq!(
+        words("* WHERE...Seattle.\n\n* WHEN...Until 3 PM.\n\nHeavy rain may flood low roads."),
+        "Heavy rain may flood low roads."
+    );
+}
+
+#[test]
 fn a_storm_warning_bulleted_its_own_way_says_its_text_as_it_is() {
     let tornado = "The National Weather Service in Norman has issued a\n\n\
         * Tornado Warning for...\n  Northwestern Cleveland County in central Oklahoma...\n\n\
