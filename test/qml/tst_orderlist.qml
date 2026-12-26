@@ -141,7 +141,7 @@ TestCase {
         compare(list.things.map(thing => thing.name), ["Google", "Bing", "DuckDuckGo"], "the rows are the ones it had");
         verify(google.activeFocus);
         keyClick(Qt.Key_Down, Qt.AltModifier);
-        tryVerify(() => shown(list).join() === "Bing,Google,DuckDuckGo", "Alt+Down moves Google");
+        tryVerify(() => shown(list).join() === "Bing,Google,DuckDuckGo", 5000, "Alt+Down moves Google");
     }
 
     function test_tab_comes_into_a_moved_list_at_its_ends_by_place() {
