@@ -23,6 +23,9 @@ Item {
     // along the screen's, so it keeps only its shadows, and a corner would show the desktop in the
     // screen's own.
     property bool flush: false
+    // Lifted off what it lay on, carried: it casts `shadow.lifted` in place of the glass's two
+    // layers.
+    property bool lifted: false
     // What lies behind it in its own window, which it blurs itself; null where the compositor blurs
     // what is behind the window. It must not hold the glass, which would blur itself.
     property Item behind: null
@@ -59,12 +62,12 @@ Item {
     BoxShadow {
         opacity: root.risen
         corner: root.corner
-        nearY: K.Tokens.shadow.glass_contact.y
-        nearBlur: K.Tokens.shadow.glass_contact.blur
-        nearOpacity: K.Tokens.shadow.glass_contact.opacity
-        farY: K.Tokens.shadow.glass.y
-        farBlur: K.Tokens.shadow.glass.blur
-        farOpacity: K.Tokens.shadow.glass.opacity
+        nearY: root.lifted ? 0 : K.Tokens.shadow.glass_contact.y
+        nearBlur: root.lifted ? 0 : K.Tokens.shadow.glass_contact.blur
+        nearOpacity: root.lifted ? 0 : K.Tokens.shadow.glass_contact.opacity
+        farY: root.lifted ? K.Tokens.shadow.lifted.y : K.Tokens.shadow.glass.y
+        farBlur: root.lifted ? K.Tokens.shadow.lifted.blur : K.Tokens.shadow.glass.blur
+        farOpacity: root.lifted ? K.Tokens.shadow.lifted.opacity : K.Tokens.shadow.glass.opacity
     }
 
     // What is behind, as the glass sees it: blurred `size.glass_blur`, a Gaussian's deviation as

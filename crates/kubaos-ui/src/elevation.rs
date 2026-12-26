@@ -418,6 +418,7 @@ pub struct Glass<'a, M> {
     content: Element<'a, M>,
     setting: Option<f32>,
     flush: bool,
+    lifted: bool,
     behind: Behind,
     shown: f32,
     rise: f32,
@@ -433,6 +434,7 @@ pub fn glass<'a, M: 'a>(look: &Look, corner: impl Into<Corner>, content: impl In
         content: content.into(),
         setting: None,
         flush: false,
+        lifted: false,
         behind: Behind::Compositor,
         shown: 1.0,
         rise: 0.0,
@@ -445,6 +447,7 @@ impl<M> fmt::Debug for Glass<'_, M> {
             .field("corner", &self.corner)
             .field("setting", &self.setting)
             .field("flush", &self.flush)
+            .field("lifted", &self.lifted)
             .field("behind", &self.behind)
             .finish_non_exhaustive()
     }
@@ -473,6 +476,13 @@ impl<'a, M: 'a> Glass<'a, M> {
     #[must_use]
     pub fn no_flush(self) -> Self {
         Glass { flush: false, ..self }
+    }
+
+    /// Lifted off what it lay on, carried: it casts `shadow.lifted` ([`Cast::Lifted`]) in place of
+    /// the glass's two layers.
+    #[must_use]
+    pub fn lifted(self) -> Self {
+        Glass { lifted: true, ..self }
     }
 
     /// Over `backdrop`, a picture under the glass, which it draws blurred under its tint, the
@@ -564,7 +574,7 @@ impl<M> Glass<'_, M> {
             width: look.hairline(),
         });
         let highlight = (night && !self.flush).then(|| color::alpha(c.on_surface, Opacity::GlassHighlight.value()));
-        let shadows = Cast::Glass.shadows(look);
+        let shadows = if self.lifted { Cast::Lifted } else { Cast::Glass }.shadows(look);
         Paint {
             corner: if self.flush { 0.0 } else { self.corner },
             fill: color::alpha(c.surface, alpha),
