@@ -3,7 +3,8 @@ import QtTest
 import "../../config/quickshell/services/inhibitors.js" as Inhibitors
 
 // What logind's inhibitor locks say: busctl's JSON answer read into locks, and of those the apps
-// that block a shut down, one per app.
+// that block a shut down, one per app with every process of it that holds one. Whether logind
+// answered at all is told apart from an answer of none.
 TestCase {
     name: "Inhibitors"
 
@@ -56,5 +57,19 @@ TestCase {
         const blocking = Inhibitors.blocking(locks);
         compare(blocking.map(each => each.who), ["Zed", "Files"]);
         compare(blocking[0].why, "unsaved");
+    }
+
+    function test_every_process_of_an_app_is_kept() {
+        const locks = Inhibitors.parse(answer([["shutdown", "Editor", "unsaved", "block", 1000, 4102], ["shutdown", "Editor", "also unsaved", "block", 1000, 4110], ["shutdown", "constructor", "a name like an object's", "block", 1000, 4120]]));
+        const blocking = Inhibitors.blocking(locks);
+        compare(blocking.map(each => each.who), ["Editor", "constructor"]);
+        compare(blocking[0].pids, [4102, 4110]);
+        compare(blocking[0].why, "unsaved");
+    }
+
+    function test_answered() {
+        verify(Inhibitors.answered(answer([])), "an answer of no locks is an answer");
+        verify(!Inhibitors.answered(""), "a failed call answers nothing");
+        verify(!Inhibitors.answered("{\"type\": \"s\"}"));
     }
 }

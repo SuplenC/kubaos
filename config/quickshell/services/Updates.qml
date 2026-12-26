@@ -24,16 +24,13 @@ Singleton {
     readonly property bool available: update !== "" || upgrade !== "" || aptSecurity > 0
     // An installed update waits for a restart to finish: Ubuntu's
     // /run/reboot-required, which a package that needs one leaves (a kernel,
-    // firmware), as `kubaos update` reports it.
+    // firmware), as `kubaos update` reports it. It names no release: any
+    // package may leave it.
     property bool restartWaits: false
-    // The release installed, `{ version, codename, … }`, from the
-    // `key=value` lines of /var/lib/kubaos/release.
-    property var release: ({})
 
-    // Reads again whether a restart waits, and the release installed.
+    // Reads again whether a restart waits.
     function readWaiting(): void {
         rebootFile.reload();
-        releaseFile.reload();
     }
 
     // In a terminal, so sudo's prompt and apt's output stay visible.
@@ -74,15 +71,6 @@ Singleton {
         printErrors: false
         onLoaded: root.restartWaits = true
         onLoadFailed: root.restartWaits = false
-    }
-
-    FileView {
-        id: releaseFile
-
-        path: "/var/lib/kubaos/release"
-        printErrors: false
-        onLoaded: root.release = root.parse(text())
-        onLoadFailed: root.release = {}
     }
 
     Process {

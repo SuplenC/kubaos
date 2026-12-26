@@ -1,7 +1,8 @@
 pragma Singleton
 import QtQuick
 
-// Stand-in for Panels: the drivers open a panel by setting `current` and `screen`.
+// Stand-in for Panels: the drivers open a panel by setting `current` and `screen`; a close is
+// only logged and counted (`closes`), for a test to close what it opened.
 QtObject {
     id: root
 
@@ -9,6 +10,7 @@ QtObject {
     property var screen: null
     // Opened by itself, leaving the keyboard where it was.
     property bool quiet: false
+    property int closes: 0
 
     signal closed
 
@@ -22,6 +24,7 @@ QtObject {
     }
 
     function close(): void {
+        root.closes += 1;
         console.log("panels: close");
         root.current = "";
         root.quiet = false;

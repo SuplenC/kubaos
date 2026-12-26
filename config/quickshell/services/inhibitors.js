@@ -25,14 +25,35 @@ function parse(text) {
             }));
 }
 
+// Whether `text` is an answer logind gave: busctl's JSON with its list of locks, however empty. A
+// failed call answers nothing, which says nothing about what blocks.
+function answered(text) {
+    try {
+        const answer = JSON.parse(text);
+        return Array.isArray(answer?.data) && Array.isArray(answer.data[0]);
+    } catch (e) {
+        return false;
+    }
+}
+
 // The apps that won't let the machine go: the locks that block a shut down (a delay only holds it a
-// moment, and idle or a key doesn't stop it), one per app, in the order logind lists them.
+// moment, and idle or a key doesn't stop it), one per app in the order logind lists them, each
+// `{ who, why, pid, pids }`: the first lock's reason and process, and every process of the app
+// that holds one.
 function blocking(locks) {
-    const seen = {};
-    return locks.filter(lock => {
-        if (lock.mode !== "block" || !lock.what.includes("shutdown") || seen[lock.who])
-            return false;
-        seen[lock.who] = true;
-        return true;
-    });
+    const apps = new Map();
+    for (const lock of locks) {
+        if (lock.mode !== "block" || !lock.what.includes("shutdown"))
+            continue;
+        const app = apps.get(lock.who);
+        if (app) {
+            if (!app.pids.includes(lock.pid))
+                app.pids.push(lock.pid);
+            continue;
+        }
+        apps.set(lock.who, Object.assign({}, lock, {
+            pids: [lock.pid]
+        }));
+    }
+    return [...apps.values()];
 }

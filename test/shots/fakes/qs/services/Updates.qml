@@ -1,8 +1,8 @@
 pragma Singleton
 import QtQuick
 
-// Stand-in for Updates: a KubaOS update waiting, and Shinjuku 0.1.3 installed, waiting for a
-// restart (a shot clears `restartWaits` for the menu with nothing waiting).
+// Stand-in for Updates: a KubaOS update waiting, and an installed one waiting for a restart (a
+// shot clears `restartWaits` for the menu with nothing waiting).
 QtObject {
     readonly property string stateFile: "/nonexistent/run/kubaos-updates.json"
     readonly property string update: "26.10.2"
@@ -11,10 +11,6 @@ QtObject {
     readonly property int aptSecurity: 0
     readonly property bool available: true
     property bool restartWaits: true
-    readonly property var release: ({
-            version: "0.1.3",
-            codename: "shinjuku"
-        })
 
     function readWaiting(): void {
     }

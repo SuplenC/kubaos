@@ -3,8 +3,9 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "session.js" as Start
 
-// Lock state, power actions, and how long the machine has been up.
+// Lock state, power actions, how long the machine has been up and how long its last start took.
 Singleton {
     id: root
 
@@ -12,6 +13,13 @@ Singleton {
     readonly property bool locked: persisted.locked
     // Seconds since boot, as last read (`readUptime`): the power menu reads it as it opens.
     property real uptime: 0
+    // How long the last start took by itself, in seconds, as systemd measured it (firmware,
+    // loader, kernel and userspace up to the desktop, as `systemd-analyze` adds them), or -1 when
+    // not known: unread, or on a machine whose disk waits for a passphrase as it starts, where the
+    // time a person took to type it is in the kernel's share.
+    property real startSeconds: -1
+    // Whether the disk asks for a passphrase as the machine starts (/etc/crypttab).
+    property bool asksAtStart: false
     // Locked from the power menu's look at Lock: `{ screen, look }`, the screen the menu was on and
     // the look's numbers, which that screen's lock starts from. Null otherwise.
     property var lockedFrom: null
@@ -43,6 +51,10 @@ Singleton {
         Quickshell.execDetached(["sh", "-c", `hyprctl dispatch 'hl.dsp.dpms({ action = "enable" })'; exec dot-hypr-lid sync`]);
     }
 
+    // The power menu's Reboot or Power off didn't go ahead: logind wouldn't take it (an app's lock,
+    // another user's session), and `dot-session` stopped nothing.
+    signal refused(string action)
+
     function suspend(): void {
         Quickshell.execDetached(["systemctl", "suspend"]);
     }
@@ -53,16 +65,64 @@ Singleton {
         Quickshell.execDetached(["dot-session", "leave", "logout"]);
     }
 
-    function reboot(): void {
-        Quickshell.execDetached(["dot-session", "leave", "reboot"]);
+    // Reboots or powers off once logind says it will take it, else stops nothing and says so
+    // (`refused`); `anyway`, past the apps' locks (Quit anyway).
+    function reboot(anyway: bool): void {
+        root.leave("reboot", anyway);
     }
 
-    function poweroff(): void {
-        Quickshell.execDetached(["dot-session", "leave", "poweroff"]);
+    function poweroff(anyway: bool): void {
+        root.leave("poweroff", anyway);
+    }
+
+    function leave(action: string, anyway: bool): void {
+        if (leaving.running)
+            return;
+        leaving.action = action;
+        leaving.command = ["dot-session", "leave", action].concat(anyway ? ["--anyway"] : []);
+        leaving.running = true;
     }
 
     function readUptime(): void {
         uptimeFile.reload();
+    }
+
+    // Reads again how long the last start took.
+    function readStart(): void {
+        crypttab.reload();
+        start.running = true;
+    }
+
+    Process {
+        id: leaving
+
+        property string action: ""
+
+        onExited: code => {
+            if (code !== 0)
+                root.refused(leaving.action);
+        }
+    }
+
+    // systemd's own clock of the last start, in microseconds: before the kernel (firmware, then
+    // the loader), and from the kernel to the desktop.
+    Process {
+        id: start
+
+        command: ["busctl", "--json=short", "get-property", "org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager", "FirmwareTimestampMonotonic", "FinishTimestampMonotonic"]
+        stdout: StdioCollector {
+            onStreamFinished: root.startSeconds = root.asksAtStart ? -1 : Start.startSeconds(text)
+        }
+    }
+
+    FileView {
+        id: crypttab
+
+        path: "/etc/crypttab"
+        printErrors: false
+        blockLoading: true
+        onLoaded: root.asksAtStart = Start.asksAtStart(crypttab.text())
+        onLoadFailed: root.asksAtStart = false
     }
 
     FileView {
