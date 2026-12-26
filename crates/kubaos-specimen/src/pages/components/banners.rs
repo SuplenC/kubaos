@@ -57,6 +57,7 @@ const BATTERY: &str = "12% left. Plug the damn thing in.";
 const SPACES: &str = "[Super] [Tab] goes to the next workspace.";
 const RESIZE: &str =
     "Hold [Super] and drag with the right button to resize a window from anywhere on it; the left button moves it.";
+const OVERVIEW: &str = "Drag a window with the left button, a whole workspace with the right button.";
 
 /// A feed's words, which name no keys: its brackets are words.
 const FEED: &str = "Gusts of 70 km/h [Bft 8] from the west.";
@@ -153,6 +154,7 @@ fn plain<'a>(look: &Look) -> Vec<Sample<'a>> {
         tip(SPACES),
         tip_line(SPACES),
         tip_line(RESIZE),
+        tip_line(OVERVIEW),
         line(BannerTone::Tip, SPACES),
         battery("").actions(button_bar(button("Install anyway").on_press(Message::Sample)).lead_as(Kind::Tonal)),
         banner(BannerTone::Warning, Icon::Warning, "Strong wind until 18:00", FEED).plain(),

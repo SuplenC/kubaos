@@ -16,6 +16,7 @@ K.Section {
     readonly property string resize: "Hold [Super] and drag with the right button to resize a window from anywhere on it; the left button moves it."
     // A feed's words, which name no keys: its brackets are words.
     readonly property string feed: "Gusts of 70 km/h [Bft 8] from the west."
+    readonly property string overview: "Drag a window with the left button, a whole workspace with the right button."
     // How far the held samples' bars are.
     readonly property real held: 0.4
 
@@ -185,6 +186,12 @@ K.Section {
             Plain {
                 TipLine {
                     body: section.resize
+                }
+            }
+
+            Plain {
+                TipLine {
+                    body: section.overview
                 }
             }
 
