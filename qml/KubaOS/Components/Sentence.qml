@@ -5,6 +5,8 @@ import KubaOS.Components as K
 // keycap where it stands in the line (`Hold [Super] and drag`), and the lines wrap between words.
 // One that names keys sets its lines a keycap and 4 apart, so they are as tall whether they hold a
 // key or not and two keys one over the other never touch; one that doesn't is plain wrapped text.
+// `plain` takes words as they are, a `[…]` in them words and never a key: words from outside, such
+// as a feed's.
 K.Layout {
     id: root
 
@@ -13,8 +15,10 @@ K.Layout {
     property color color: Tokens.color.on_surface
     // Its lines are a keycap and 4 apart even where it names no key.
     property bool evenLines: false
+    // Its words as they are: a `[…]` in them is words, never a key.
+    property bool plain: false
 
-    readonly property var cut: root.text.split(/\[([^\]]+)\]/)
+    readonly property var cut: root.plain ? [root.text] : root.text.split(/\[([^\]]+)\]/)
     readonly property bool keyed: root.evenLines || root.cut.length > 1
     // Its words, each with the space after it, and its keys.
     readonly property var runs: root.keyed ? root.cut.reduce((all, part, at) => all.concat(at % 2 === 1 ? [

@@ -45,8 +45,19 @@ pub fn sentence<'a, M: 'a>(look: &Look, words: &str, style: Type, color: Color) 
 
 /// [`sentence`], its lines a keycap and 4 apart whether it names a key or not.
 pub(crate) fn keyed<'a, M: 'a>(look: &Look, words: &str, style: Type, color: Color) -> Element<'a, M> {
+    runs(look, pieces(words), style, color)
+}
+
+/// `words` as they are, a `[…]` in them words and never a key, on lines a keycap and 4 apart as a
+/// [`keyed`] sentence's are: words from outside, such as a feed's, in a line beside keyed ones.
+pub(crate) fn even<'a, M: 'a>(look: &Look, words: &str, style: Type, color: Color) -> Element<'a, M> {
+    runs(look, split_words(words), style, color)
+}
+
+/// `pieces` laid out one after another, each line a keycap and 4 tall.
+fn runs<'a, M: 'a>(look: &Look, pieces: Vec<Piece>, style: Type, color: Color) -> Element<'a, M> {
     let middle = |tall: u16| look.scale.snap(f32::from(LINE - tall) / 2.0);
-    let runs = pieces(words)
+    let runs = pieces
         .into_iter()
         .map(|piece| match piece {
             Piece::Key(key) => Run {
@@ -204,6 +215,7 @@ impl<M> Widget<M, Theme, Renderer> for Runs<'_, M> {
 mod tests {
     use super::Piece;
     use super::pieces;
+    use super::split_words;
 
     fn word(said: &str) -> Piece {
         Piece::Word(said.to_owned())
@@ -228,6 +240,14 @@ mod tests {
                 word("to "),
                 word("go."),
             ]
+        );
+    }
+
+    #[test]
+    fn plain_words_keep_their_brackets_as_words() {
+        assert_eq!(
+            split_words("Gusts [Bft 8] now."),
+            [word("Gusts "), word("[Bft "), word("8] "), word("now.")]
         );
     }
 

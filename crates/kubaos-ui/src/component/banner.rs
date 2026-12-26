@@ -16,6 +16,7 @@
 //! - What broke and what to try next, with a log behind it: [`crate::component::error`]. A question
 //!   that stops everything: [`crate::component::dialog`].
 
+use iced::Color;
 use iced::Element;
 use iced::alignment;
 use iced::widget;
@@ -111,6 +112,8 @@ pub struct Banner<'a, M> {
     aside: Option<Element<'a, M>>,
     foot: Option<Element<'a, M>>,
     on: Role,
+    /// Its words as they are, a `[…]` in them never a key.
+    plain: bool,
 }
 
 impl<M> std::fmt::Debug for Banner<'_, M> {
@@ -144,6 +147,7 @@ pub fn banner<'a, M>(
         aside: None,
         foot: None,
         on: Role::Surface,
+        plain: false,
     }
 }
 
@@ -185,6 +189,13 @@ impl<'a, M: Clone + 'a> Banner<'a, M> {
             glyph: Some(glyph),
             ..self
         }
+    }
+
+    /// Its words as they are, a `[…]` in them words and never a key: words from outside, such as a
+    /// feed's, which name no keys.
+    #[must_use]
+    pub fn plain(self) -> Self {
+        Banner { plain: true, ..self }
     }
 
     /// What it lies on, a window's surface unless it is said: its fill is the role above.
@@ -261,13 +272,14 @@ impl<'a, M: Clone + 'a> Banner<'a, M> {
     fn regular(mut self, look: &Look) -> Element<'a, M> {
         let c = look.colors;
         let lines = self.lines();
+        let plain = self.plain;
         let words = stack(look, Space::S4)
             .width(Extent::Fill)
-            .push(sentence(look, &self.title, Type::Subheading, c.on_surface))
+            .push(worded(look, plain, &self.title, Type::Subheading, c.on_surface))
             .extend(
                 lines
                     .iter()
-                    .map(|said| sentence(look, said, Type::Body, c.on_surface_variant)),
+                    .map(|said| worded(look, plain, said, Type::Body, c.on_surface_variant)),
             );
         let mut said = row(look, Space::S16).width(Extent::Fill);
         if let Some(glyph) = self.glyph {
@@ -289,6 +301,7 @@ impl<'a, M: Clone + 'a> Banner<'a, M> {
     fn small_words(mut self, look: &Look) -> Element<'a, M> {
         let tone = self.tone.neon().tube(look);
         let lines = self.lines();
+        let plain = self.plain;
         let mut head = row(look, Space::S8).center();
         if let Some(glyph) = self.glyph {
             head = head.push(icon(look, glyph, Type::Label.icon(), tone));
@@ -299,14 +312,15 @@ impl<'a, M: Clone + 'a> Banner<'a, M> {
             .extend(
                 lines
                     .iter()
-                    .map(|said| sentence(look, said, Type::Small, look.colors.on_surface_variant)),
+                    .map(|said| worded(look, plain, said, Type::Small, look.colors.on_surface_variant)),
             );
         let content = stack(look, Space::S12).width(Extent::Fill).push(said);
         self.under(look, content)
     }
 
     fn one_line(self, look: &Look) -> Element<'a, M> {
-        let said = keycap::keyed(look, &self.body, Type::Small, look.colors.on_surface_variant);
+        let even = if self.plain { keycap::even } else { keycap::keyed };
+        let said = even(look, &self.body, Type::Small, look.colors.on_surface_variant);
         let mut line = row(look, Space::S8).width(Extent::Fill);
         if let Some(glyph) = self.glyph {
             // Two device pixels shorter than a line: a symbol's ink is heaviest at its foot, and set
@@ -332,5 +346,14 @@ impl<'a, M: Clone + 'a> Banner<'a, M> {
             content = content.push(foot);
         }
         content.into()
+    }
+}
+
+/// `words` as a banner's line: as they are when it is `plain`, else naming keys as `[Key]`.
+fn worded<'a, M: 'a>(look: &Look, plain: bool, words: &str, style: Type, color: Color) -> Element<'a, M> {
+    if plain {
+        text(words.to_owned(), style, color)
+    } else {
+        sentence(look, words, style, color)
     }
 }

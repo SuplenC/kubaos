@@ -12,7 +12,7 @@ A key drawn as a key: 20 tall (`keycap`), as a line of body text, so it sits inl
 
 Rust `keycap::sentence`; QML `Sentence`; `sentence` in the mockups' `lib/keycap.ts`.
 
-Keys in a sentence stand where the words name them ("Hold Super and drag…", written `[Super]`): the sentence is a line of runs, each word with the space after it and each key laid out on its own, so every one starts on a whole device pixel, and the lines break between them. Every line is a keycap and 4 tall (24) whether it names a key or not; each key stands at the top of its line and 2 down, its middle on the line's, and the words share one baseline. A [Banner](banner.md)'s lines name keys this way, a tip's most of all.
+Keys in a sentence stand where the words name them ("Hold Super and drag…", written `[Super]`): the sentence is a line of runs, each word with the space after it and each key laid out on its own, so every one starts on a whole device pixel, and the lines break between them. Every line is a keycap and 4 tall (24) whether it names a key or not; each key stands at the top of its line and 2 down, its middle on the line's, and the words share one baseline. A [Banner](banner.md)'s lines name keys this way, a tip's most of all. A `plain` sentence (QML `plain`, `sentence`'s `plain` in the mockups) takes its words as they are, a `[…]` in them words and never a key, for words from outside that name no keys.
 
 ## `KeyHints`
 

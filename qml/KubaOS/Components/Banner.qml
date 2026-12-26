@@ -10,7 +10,7 @@ import KubaOS.Components as K
 // (`aside`); its foot, a held button's bar, 16 under the rest. Small, outside a card: the symbol
 // and the title in the tone over `small` lines. Line, inside a card under the row it is about: the
 // rail and one `small` sentence alone. Any line names keys as `[Key]`, each a keycap where it
-// stands.
+// stands, unless it is `plain`.
 Item {
     id: root
 
@@ -26,6 +26,9 @@ Item {
     property string body: ""
     // More of the body, a paragraph each, 4 apart: the steps of what to do.
     property list<string> paragraphs
+    // Its words as they are, a `[…]` in them words and never a key: words from outside, such as a
+    // feed's, which name no keys.
+    property bool plain: false
     // The role it lies on, by its name.
     property string on: "surface"
     // Its button bar's buttons and the kinds it names, as `ButtonBar` takes them.
@@ -37,6 +40,8 @@ Item {
     // A line across the foot: how far a held button is.
     property alias foot: footSlot.data
 
+    // How wide a Regular one's words run, for words fitted to it.
+    readonly property real wordsWidth: words.width
     readonly property bool fillWidth: true
     readonly property bool regular: root.size === "Regular"
     readonly property bool small: root.size === "Small"
@@ -104,12 +109,15 @@ Item {
                     }
 
                     K.Stack {
+                        id: words
+
                         fill: true
                         gap: Tokens.space.s4
 
                         K.Sentence {
                             text: root.title
                             style: Tokens.type.subheading
+                            plain: root.plain
                         }
 
                         Repeater {
@@ -120,6 +128,7 @@ Item {
 
                                 text: modelData
                                 color: Tokens.color.on_surface_variant
+                                plain: root.plain
                             }
                         }
                     }
@@ -164,6 +173,7 @@ Item {
                         text: modelData
                         style: Tokens.type.small
                         color: Tokens.color.on_surface_variant
+                        plain: root.plain
                     }
                 }
             }
@@ -211,6 +221,7 @@ Item {
                 style: Tokens.type.small
                 color: Tokens.color.on_surface_variant
                 evenLines: true
+                plain: root.plain
             }
         }
     }

@@ -326,6 +326,7 @@ mod sentence;
 
 pub use prompt::KeyPrompt;
 pub use prompt::key_prompt;
+pub(crate) use sentence::even;
 pub(crate) use sentence::keyed;
 pub use sentence::sentence;
 

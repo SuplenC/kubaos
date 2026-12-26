@@ -186,10 +186,11 @@ export function inline(...parts: Element[]): HTMLElement {
  * keycap and `space.s4` apart, so every line is as tall whether it holds a key or not, and two keys
  * on lines one over the other never touch; one without is plain wrapped text. Its words are a text
  * each, as wide as the text rounds them, so every word and key starts on a whole device pixel, as
- * the libraries lay a line of runs; the line breaks between them.
+ * the libraries lay a line of runs; the line breaks between them. A `plain` one takes its words as
+ * they are, a `[…]` in them words and never a key: words from outside, such as a feed's.
  */
-export function sentence(words: string, style: TypeStyle, color = "on_surface"): HTMLElement {
-  const parts = words.split(/\[([^\]]+)\]/);
+export function sentence(words: string, style: TypeStyle, color = "on_surface", plain = false): HTMLElement {
+  const parts = plain ? [words] : words.split(/\[([^\]]+)\]/);
   if (parts.length === 1) return wrapped(words, style, color);
   // A part holding its runs, each a text or a key measured alone, as the libraries hold a line of
   // runs: what it holds is its words, so two sentences are never the same parts.

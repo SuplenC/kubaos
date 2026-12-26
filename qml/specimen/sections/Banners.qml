@@ -14,6 +14,8 @@ K.Section {
     readonly property string battery: "12% left. Plug the damn thing in."
     readonly property string spaces: "[Super] [Tab] goes to the next workspace."
     readonly property string resize: "Hold [Super] and drag with the right button to resize a window from anywhere on it; the left button moves it."
+    // A feed's words, which name no keys: its brackets are words.
+    readonly property string feed: "Gusts of 70 km/h [Bft 8] from the west."
     // How far the held samples' bars are.
     readonly property real held: 0.4
 
@@ -200,6 +202,16 @@ K.Section {
                             text: "Install anyway"
                         }
                     ]
+                }
+            }
+
+            Plain {
+                K.Banner {
+                    tone: "Warning"
+                    icon: "warning"
+                    title: "Strong wind until 18:00"
+                    body: section.feed
+                    plain: true
                 }
             }
 
