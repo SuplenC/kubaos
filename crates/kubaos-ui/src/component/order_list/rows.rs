@@ -245,7 +245,11 @@ pub(super) struct Rows<'a, M> {
 #[derive(Debug, Clone)]
 struct Drag {
     key: String,
+    /// Where the pointer was, down the list, when the row was last where it is.
     from: f32,
+    /// Whether a move was sent that the order hasn't taken yet: until it has, the row's place is
+    /// the old one, and a second move would be sent from it.
+    sent: bool,
 }
 
 /// A row gliding to its place: how far from it it started, and when.
@@ -347,6 +351,9 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Rows<'_, M> {
             tree.children = reordered;
             state.keys.clone_from(&self.keys);
             state.reordered = true;
+            if let Some(drag) = &mut state.drag {
+                drag.sent = false;
+            }
         }
         tree.diff_children(&self.lines);
     }
@@ -436,14 +443,19 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Rows<'_, M> {
                     state.drag = Some(Drag {
                         key: key.clone(),
                         from: at.y,
+                        sent: false,
                     });
                     shell.capture_event();
                     shell.request_redraw();
                     return;
                 }
             }
-            Event::Mouse(mouse::Event::CursorMoved { position }) => {
+            Event::Mouse(mouse::Event::CursorMoved { .. }) if state.drag.is_some() => {
                 if let (Some(drag), Some(on_move)) = (&mut state.drag, &self.on_move)
+                    && !drag.sent
+                    // The cursor, not the event's position: a scrollable round the list hands it
+                    // on scrolled, as the press read it, and levitated once it leaves.
+                    && let Some(position) = cursor.land().position()
                     && let Some(at) = self.keys.iter().position(|key| *key == drag.key)
                     && let Some(row) = layout.children().nth(at)
                 {
@@ -458,11 +470,12 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Rows<'_, M> {
                         #[expect(clippy::cast_precision_loss, reason = "a few rows")]
                         let moved = (to as f32 - at as f32) * pitch;
                         drag.from += moved;
+                        drag.sent = true;
                         shell.publish(on_move(at, to));
                     }
-                    shell.capture_event();
-                    return;
                 }
+                shell.capture_event();
+                return;
             }
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) if state.drag.is_some() => {
                 state.drag = None;
