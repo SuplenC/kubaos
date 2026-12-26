@@ -210,13 +210,15 @@ start_idle() {
 }
 
 # takes ACTION [anyway]: whether logind will reboot or power off now, asked
-# before anything stops (CanReboot, CanPowerOff): "yes", or with `anyway`
-# also "inhibited", an operation only an app's lock holds, which skipping the
-# locks gets past once polkit allows it
-# (system/files/polkit/50-kubaos-leave.rules). Anything else, or no answer,
-# is no.
+# before anything stops. Plain, logind must answer "yes" (CanReboot,
+# CanPowerOff) and no app may hold a block lock on shutdown (BlockInhibited):
+# systemd 259 answers "yes" despite such a lock wherever polkit lets the user
+# skip the locks, which system/files/polkit/50-kubaos-leave.rules does, and
+# the action is then refused. With `anyway` the locks are skipped, so "yes"
+# will do, or "inhibited", newer systemd's answer for an operation only a lock
+# holds. Anything else, or a read that fails, is no.
 takes() {
-  local method answer
+  local method answer blocked
   case "$1" in
     reboot) method=CanReboot ;;
     poweroff) method=CanPowerOff ;;
@@ -225,7 +227,16 @@ takes() {
     org.freedesktop.login1.Manager "$method" 2>/dev/null) || return 1
   answer=${answer#s }
   answer=${answer//\"/}
-  [[ $answer == yes || ($2 == anyway && $answer == inhibited) ]]
+  if [[ $2 == anyway ]]; then
+    [[ $answer == yes || $answer == inhibited ]]
+    return
+  fi
+  [[ $answer == yes ]] || return 1
+  blocked=$(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 \
+    org.freedesktop.login1.Manager BlockInhibited 2>/dev/null) || return 1
+  blocked=${blocked#s }
+  blocked=${blocked//\"/}
+  [[ :$blocked: != *:shutdown:* ]]
 }
 
 # leave ACTION [anyway]: the session's units (the portals, the polkit agent,

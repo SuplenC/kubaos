@@ -61,17 +61,26 @@ for tool in systemctl loginctl; do
 echo "$tool \$*" >>"$LEAVE/calls"
 STUB
 done
+# Answers the Can* call from $LEAVE/answer and BlockInhibited from $LEAVE/blocked, failing as
+# a bus that won't answer does where there is no such file. Builtins only: the PATH holds no cat.
 cat >"$LEAVE/bin/busctl" <<STUB
 #!$(command -v bash)
-echo "s \"\$(cat "$LEAVE/answer")\""
+case "\$1" in
+  call) [[ -e "$LEAVE/answer" ]] || exit 1; echo "s \"\$(<"$LEAVE/answer")\"" ;;
+  get-property) [[ -e "$LEAVE/blocked" ]] || exit 1; echo "s \"\$(<"$LEAVE/blocked")\"" ;;
+  *) exit 1 ;;
+esac
 STUB
 chmod +x "$LEAVE"/bin/*
 
-# leave ANSWER ARGS...: runs `dot-session leave ARGS...` with logind answering ANSWER; prints its
-# exit code, the calls in $LEAVE/calls.
+# leave ANSWER BLOCKED ARGS...: runs `dot-session leave ARGS...` with logind answering ANSWER to
+# Can* and BLOCKED to BlockInhibited, `-` for a read that fails; prints its exit code, the calls
+# in $LEAVE/calls.
 leave() {
-  printf '%s' "$1" >"$LEAVE/answer"
-  shift
+  rm -f "$LEAVE/answer" "$LEAVE/blocked"
+  [[ $1 == - ]] || printf '%s' "$1" >"$LEAVE/answer"
+  [[ $2 == - ]] || printf '%s' "$2" >"$LEAVE/blocked"
+  shift 2
   : >"$LEAVE/calls"
   local code=0
   PATH="$LEAVE/bin" XDG_RUNTIME_DIR="$SCRATCH/run" "$(command -v bash)" "$REPO/scripts/dot-session" leave "$@" >/dev/null 2>&1 || code=$?
@@ -88,15 +97,33 @@ check() {
   fi
 }
 
-code=$(leave inhibited poweroff)
-check "a power off an app's lock holds stops nothing" "$code $(tr '\n' ';' <"$LEAVE/calls")" "75 "
-code=$(leave inhibited poweroff --anyway)
-check "a power off past the locks stops the session, then skips them" "$code $(tr '\n' ';' <"$LEAVE/calls")" \
-  "0 systemctl --user stop graphical-session.target;systemctl --check-inhibitors=no poweroff;"
-code=$(leave challenge reboot --anyway)
-check "a reboot polkit would ask for stops nothing, even past the locks" "$code $(tr '\n' ';' <"$LEAVE/calls")" "75 "
-code=$(leave yes reboot)
-check "a reboot logind takes stops the session, then reboots" "$code $(tr '\n' ';' <"$LEAVE/calls")" \
-  "0 systemctl --user stop graphical-session.target;systemctl reboot;"
+calls() { tr '\n' ';' <"$LEAVE/calls"; }
+stops='systemctl --user stop graphical-session.target;'
+
+# systemd 259: "yes" while an app's block lock is listed, where polkit lets the user skip locks.
+code=$(leave yes shutdown poweroff)
+check "a power off an app's lock holds stops nothing, though logind says yes" "$code $(calls)" "75 "
+code=$(leave yes sleep:shutdown:idle reboot)
+check "a reboot a lock among others holds stops nothing" "$code $(calls)" "75 "
+code=$(leave yes shutdown poweroff --anyway)
+check "a power off past the locks stops the session, then skips them" "$code $(calls)" \
+  "0 ${stops}systemctl --check-inhibitors=no poweroff;"
+code=$(leave inhibited - reboot --anyway)
+check "a newer systemd's inhibited goes past the locks too" "$code $(calls)" \
+  "0 ${stops}systemctl --check-inhibitors=no reboot;"
+code=$(leave inhibited "" poweroff)
+check "an inhibited answer stops nothing without --anyway" "$code $(calls)" "75 "
+code=$(leave challenge "" reboot --anyway)
+check "a reboot polkit would ask for stops nothing, even past the locks" "$code $(calls)" "75 "
+code=$(leave yes - reboot)
+check "a reboot whose locks can't be read stops nothing" "$code $(calls)" "75 "
+code=$(leave - "" poweroff)
+check "a power off logind doesn't answer stops nothing" "$code $(calls)" "75 "
+code=$(leave yes sleep:handle-lid-switch reboot)
+check "a lock on sleep alone lets a reboot on" "$code $(calls)" "0 ${stops}systemctl reboot;"
+code=$(leave yes "" reboot)
+check "a reboot logind takes stops the session, then reboots" "$code $(calls)" "0 ${stops}systemctl reboot;"
+code=$(leave - - logout)
+check "a log out asks logind nothing" "$code $(calls)" "0 ${stops}loginctl terminate-session ;"
 exit "$bad"
 

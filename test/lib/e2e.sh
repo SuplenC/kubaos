@@ -4611,7 +4611,8 @@ c_inotify() {
 }
 
 # `dot-session leave`, with a systemctl and a loginctl that log their
-# arguments: the stop of graphical-session.target comes before the action.
+# arguments and a busctl that answers for logind: the stop of
+# graphical-session.target comes before the action.
 leave_order() {
   local dir action want cmd rc=0
   dir="$(mktemp -d)"
@@ -4619,6 +4620,9 @@ leave_order() {
     printf '#!/bin/sh\necho "%s $*" >>"%s/calls"\n' "$cmd" "$dir" >"$dir/$cmd"
     chmod 0755 "$dir/$cmd"
   done
+  # logind takes the action and no app holds a lock: the harness runs no logind to ask.
+  printf '#!/bin/sh\ncase "$1" in call) echo "s \\"yes\\"" ;; get-property) echo "s \\"\\"" ;; *) exit 1 ;; esac\n' >"$dir/busctl"
+  chmod 0755 "$dir/busctl"
   chown -R "$USER_NAME:" "$dir"
   for action in reboot poweroff logout; do
     rm -f "$dir/calls"
