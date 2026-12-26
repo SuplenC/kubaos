@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "watched.js" as Watched
 
 // Home's weather and the other cities', as the clock card and the bar's clock read it: plain data
 // in plain units, which they put into words and format in the user's locale. The shape is the
@@ -40,12 +41,7 @@ Singleton {
     // Whose weather the clock card shows, "home" or a clock's zone, whose official warnings are
     // read; empty while it shows none. Every screen's card shows the same, so it is worked out
     // here once.
-    readonly property string watching: {
-        if (Panels.current !== "clock" || Time.view !== "weather")
-            return "";
-        const city = Time.whose === "home" ? root.home : root.of(Time.whose);
-        return city ? Time.whose : "";
-    }
+    readonly property string watching: Watched.watched(Panels.current, Time.view, Time.whose, whose => (whose === "home" ? root.home : root.of(whose)) !== null)
 
     // How often the service may read: nobody sees the weather under the lock or with the screens
     // off, and the saver stops want fewer wake-ups.
