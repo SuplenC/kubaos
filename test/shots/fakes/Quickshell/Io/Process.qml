@@ -1,10 +1,12 @@
 import QtQuick
 
 // Stand-in for Process: it never runs anything. A command the shell reads state from gets the
-// answer a test gives (`Commands`), else a fixed one; any other finishes at once with nothing on
-// stdout, exiting 0 unless `exits` gives its code, or never starts (`unstartable`). Like
-// Quickshell's, it says it exited before it says it stopped. Each command it is asked to run is
-// written down in `Commands.asked`.
+// answer a test gives (`Commands`), else a fixed one, as things stood when its run began; any other
+// finishes with nothing on stdout, exiting 0 unless `exits` gives its code, or never starts
+// (`unstartable`). Like Quickshell's, it says it exited before it says it stopped. Each command it is asked to run is written down in
+// `Commands.asked`. A run a test holds (`Commands.held`) stays open until the test releases it,
+// and a request made meanwhile is kept and run after it, with the command as it is then, as
+// Quickshell's Process does.
 QtObject {
     id: process
 
@@ -32,27 +34,63 @@ QtObject {
         })
     readonly property var unstartable: ["dot-session leave reboot"]
 
-    function answer(): void {
-        const line = (process.command ?? []).join(" ");
-        Commands.asked = [...Commands.asked, line];
-        if (process.unstartable.includes(line)) {
+    // The run under way: its command line and the answer it took as it began.
+    property string line: ""
+    property string out: ""
+    property bool holding: false
+    property bool queued: false
+    readonly property Connections releases: Connections {
+        target: Commands
+
+        function onReleased(line: string): void {
+            if (process.holding && process.line === line)
+                process.finish();
+        }
+    }
+
+    // The run begins on the next turn of the event loop, as a real one does; a timer of its own
+    // goes with the process, so one destroyed first never begins.
+    readonly property Timer beginning: Timer {
+        interval: 0
+        onTriggered: process.begin()
+    }
+
+    function begin(): void {
+        process.line = (process.command ?? []).join(" ");
+        Commands.asked = [...Commands.asked, process.line];
+        if (process.unstartable.includes(process.line)) {
             process.running = false;
             return;
         }
-        const out = Commands.given[line] ?? process.answers[line] ?? "";
+        process.out = Commands.given[process.line] ?? process.answers[process.line] ?? "";
+        if (!Commands.held.includes(process.line)) {
+            process.finish();
+            return;
+        }
+        // Held, it shows as not running, so a request made meanwhile is seen and kept.
+        process.holding = true;
+        process.running = false;
+    }
+
+    function finish(): void {
+        process.holding = false;
         if (process.stdout?.streamFinished) {
-            process.stdout.text = out;
+            process.stdout.text = process.out;
             process.stdout.streamFinished();
         } else if (process.stdout?.read) {
-            for (const line of out.split("\n").filter(Boolean))
-                process.stdout.read(line);
+            for (const each of process.out.split("\n").filter(Boolean))
+                process.stdout.read(each);
         }
         if (process.stderr) {
             process.stderr.text = "";
             process.stderr.streamFinished();
         }
-        process.exited(process.exits[line] ?? 0, 0);
+        process.exited(process.exits[process.line] ?? 0, 0);
         process.running = false;
+        if (process.queued) {
+            process.queued = false;
+            process.running = true;
+        }
     }
 
     function exec(args: var): void {
@@ -68,11 +106,15 @@ QtObject {
     }
 
     onRunningChanged: {
-        if (running)
-            Qt.callLater(process.answer);
+        if (running && process.holding) {
+            process.queued = true;
+            process.running = false;
+        } else if (running) {
+            process.beginning.restart();
+        }
     }
     Component.onCompleted: {
         if (running)
-            Qt.callLater(process.answer);
+            process.beginning.restart();
     }
 }
