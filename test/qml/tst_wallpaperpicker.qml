@@ -176,6 +176,35 @@ TestCase {
         compare(Theme.room, null);
     }
 
+    function test_reopened_while_a_picture_is_applied_the_wall_calls_it_current() {
+        Wallpapers.holdSets = true;
+        opened();
+        keyClick(Qt.Key_Right);
+        tryCompare(picker, "lit", 1, 5000);
+        keyClick(Qt.Key_Return);
+        tryCompare(picker, "open", false, 5000);
+        picker.shown = false;
+        opened();
+        compare(picker.appliedPath, suite.five[1]);
+        compare(picker.front, suite.five[1]);
+        Wallpapers.finishSet(true);
+        compare(picker.appliedPath, suite.five[1]);
+    }
+
+    function test_reopened_while_a_picture_fails_to_apply_the_wall_calls_the_old_one_current() {
+        Wallpapers.holdSets = true;
+        opened();
+        keyClick(Qt.Key_Right);
+        tryCompare(picker, "lit", 1, 5000);
+        keyClick(Qt.Key_Return);
+        tryCompare(picker, "open", false, 5000);
+        picker.shown = false;
+        opened();
+        compare(picker.appliedPath, suite.five[1]);
+        Wallpapers.finishSet(false);
+        compare(picker.appliedPath, suite.five[0]);
+    }
+
     function test_a_listing_that_lands_while_open_keeps_the_picture_in_front() {
         opened();
         keyClick(Qt.Key_Right);

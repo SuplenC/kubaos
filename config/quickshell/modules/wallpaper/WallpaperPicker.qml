@@ -266,13 +266,15 @@ Item {
         Stills.take(root.holding);
         walkBack.stop();
         depthFade.stop();
+        // A picture still being applied as you come back in is the one on the wall's Current.
+        const landing = root.applying;
         root.release();
         Wallpapers.refresh();
         shortcuts.open = false;
         root.leaving = false;
         root.cancelling = false;
         root.askedView = "";
-        root.appliedPath = Wallpapers.current;
+        root.appliedPath = landing || Wallpapers.current;
         root.fronts = ({});
         root.seen = ({});
         root.floorName = "";
@@ -309,6 +311,15 @@ Item {
             barFade.fadeTo(1, root.reduced ? K.Tokens.duration.short : K.Tokens.duration.long, K.Tokens.easing.emphasized_decel, null);
             root.strikeAfter(root.reduced ? K.Tokens.duration.short : K.Tokens.duration.slow);
         });
+    }
+
+    // The wall's Current follows the wallpaper while the gallery is open: a picture applied before
+    // it opened lands, or fails, after.
+    function followApplied(): void {
+        if (!root.open || root.leaving || root.cancelling || root.appliedPath === Wallpapers.current)
+            return;
+        root.appliedPath = Wallpapers.current;
+        root.hung = root.floors.some(f => f.pictures.includes(root.appliedPath));
     }
 
     // Asks for the schemes of the floor you are on: the front first, then its neighbours, then the
@@ -699,11 +710,14 @@ Item {
         function onCurrentChanged(): void {
             if (root.applying !== "" && Wallpapers.current === root.applying)
                 root.release();
+            root.followApplied();
         }
 
         // `dot-theme set` has finished: failed, the old wallpaper and its colours come back at
         // once; done, they wait for the state file to say so, a little at most.
         function onApplied(path: string, ok: bool): void {
+            if (!ok)
+                root.followApplied();
             if (path !== root.applying)
                 return;
             if (!ok || Wallpapers.current === path)
