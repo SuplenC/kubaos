@@ -216,9 +216,10 @@ writeShellApplication {
         cat "$rt/sway.log" >&2
         exit 1
       fi
+      # Qt's swap of a picture for its `@2x` file is off, as shell.qml turns it off for the shell.
       "''${clean[@]}" WAYLAND_DISPLAY="$rt/wayland-1" QT_QPA_PLATFORM=wayland QSG_RENDER_LOOP=basic \
         QT_WAYLAND_DISABLE_WINDOWDECORATION=1 QT_FORCE_STDERR_LOGGING=1 QT_SCALE_FACTOR="$scale" \
-        QML_XHR_ALLOW_FILE_READ=1 QT_PLUGIN_PATH=${plugins} NIXPKGS_QT6_QML_IMPORT_PATH=${imports} \
+        QT_HIGHDPI_DISABLE_2X_IMAGE_LOADING=1 QML_XHR_ALLOW_FILE_READ=1 QT_PLUGIN_PATH=${plugins} NIXPKGS_QT6_QML_IMPORT_PATH=${imports} \
         "$@" >"$log" 2>&1 &
       render=$!
       ended "$log" "$render"
@@ -239,6 +240,8 @@ writeShellApplication {
       export FONTCONFIG_FILE=${fonts}
       export QT_FORCE_STDERR_LOGGING=1
       export QML_XHR_ALLOW_FILE_READ=1
+      # As shell.qml has it: no picture swapped for its `@2x` file.
+      export QT_HIGHDPI_DISABLE_2X_IMAGE_LOADING=1
       export HOME=''${HOME:-$(mktemp -d)}
       export XDG_RUNTIME_DIR=''${XDG_RUNTIME_DIR:-$(mktemp -d)}
       unset WAYLAND_DISPLAY DISPLAY QML_IMPORT_PATH QML2_IMPORT_PATH QT_QPA_PLATFORMTHEME \
