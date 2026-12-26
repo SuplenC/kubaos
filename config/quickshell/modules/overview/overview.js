@@ -256,13 +256,37 @@ function deskOf(input, m, before, reserved) {
     const used = {};
     for (const key of reserved ?? [])
         used[key] = true;
+    // Keys go first to the workspaces whose windows name one, then to an empty one by its id, then
+    // to the empty ones left in each group by order, from its empty ones before; only then a fresh
+    // one. A delete that shifts an empty workspace's id, or a group's stand-in that Hyprland keeps
+    // at its first id, keeps its key so.
+    for (const group of groups)
+        group.keys = group.places.map(id => {
+            const key = keyFor(before, id, bySpace[id] ?? [], used);
+            if (key !== null)
+                used[key] = true;
+            return key;
+        });
+    for (const group of groups) {
+        const was = before ? groupOfBlock(before, group.block) : null;
+        const spare = (was?.keys ?? []).filter(key => !used[key] && before.spaces[key]?.windows.length === 0);
+        group.keys = group.keys.map((key, at) => {
+            if (key !== null)
+                return key;
+            const handed = (bySpace[group.places[at]] ?? []).length === 0 ? spare.shift() : undefined;
+            if (handed !== undefined) {
+                used[handed] = true;
+                return handed;
+            }
+            desk.made += 1;
+            return `s${desk.made}`;
+        });
+    }
     for (const group of groups) {
         const screen = screenOfName(group.on);
-        for (const id of group.places) {
+        for (const [at, id] of group.places.entries()) {
             const list = (bySpace[id] ?? []).slice();
-            const key = keyFor(before, id, list, used, desk);
-            used[key] = true;
-            group.keys.push(key);
+            const key = group.keys[at];
             // Tiled in the order dwindle reads them, the floating ones over them; the first listed
             // was focused last.
             const ordered = list.slice().sort((a, b) => (a.floating ? 1 : 0) - (b.floating ? 1 : 0) || a.y - b.y || a.x - b.x);
@@ -298,8 +322,8 @@ function deskOf(input, m, before, reserved) {
 }
 
 // The key workspace `id` with `list` on it takes: the earlier desk's key that most of its windows
-// were under, else the key that had its id with no window carried off, else a fresh one.
-function keyFor(before, id, list, used, desk) {
+// were under, else the key that had its id with no window carried off; null for none.
+function keyFor(before, id, list, used) {
     if (before) {
         const counts = {};
         for (const w of list) {
@@ -314,8 +338,7 @@ function keyFor(before, id, list, used, desk) {
         if (same !== null && !used[same] && before.spaces[same].windows.length === 0)
             return same;
     }
-    desk.made += 1;
-    return `s${desk.made}`;
+    return null;
 }
 
 function screenNamed(desk, name) {
@@ -1062,8 +1085,9 @@ function copyOf(desk) {
 // window's room goes to its neighbour, and the focus on to the last window left. A screen left showing a taken workspace
 // shows its first group's first.
 //   taken  { window, space, index, rect, rects, focused } or
-//          { space, block, index, id, windows, screen, standIn, shown }: how it stood, to put it
-//          back, `shown` the screens that showed it
+//          { space, block, index, id, windows, screen, standIn, shown, unknown }: how it stood, to
+//          put it back, `shown` the screens that showed it, `unknown` when `id` is only drawn, not
+//          yet Hyprland's
 function take(desk, what, m) {
     const next = copyOf(desk);
     if (what.window !== undefined) {
@@ -1159,7 +1183,7 @@ function restore(desk, taken) {
 //                                 where its workspace now holds others too
 //   { call: "delete", id, screen } the workspace, as the bar's menu deletes one, its windows
 //                                 closing and those after it shifting down
-// Null when nothing it took is left.
+// Null when nothing it took is left, or when an empty workspace's id is only drawn (`unknown`).
 function deleteCall(taken, where) {
     if (taken.window !== undefined)
         return where[taken.window] !== undefined ? { call: "close", addresses: [taken.window] } : null;
@@ -1170,7 +1194,7 @@ function deleteCall(taken, where) {
         for (const address of left)
             counts[where[address]] = (counts[where[address]] ?? 0) + 1;
         id = Number(Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0]);
-    } else if (taken.windows.length > 0) {
+    } else if (taken.windows.length > 0 || taken.unknown === true) {
         return null;
     }
     const others = Object.keys(where).filter(address => where[address] === id && !taken.windows.includes(address));
@@ -1197,52 +1221,27 @@ function gone(addresses, where) {
     return addresses.every(address => where[address] === undefined);
 }
 
-// `carry` let go while a delete is still under way, held by keys rather than places so it can be
-// worked out again on the desk Hyprland gives after it: a place between two by the key it follows.
-function anchored(desk, carry) {
-    const target = carry.target;
-    if (target?.kind !== "between")
-        return carry;
-    const group = groupOfBlock(desk, target.group);
-    const after = group && target.index > 0 ? group.keys[target.index - 1] ?? null : null;
-    return Object.assign({}, carry, { target: Object.assign({}, target, { after }) });
+// What `held` carried (`{ kind, id }`), as it stands on `desk`, read again from Hyprland: where it
+// is from there, with no target yet; null when it is gone.
+function carryOn(desk, held) {
+    if (held.kind === "window") {
+        const window = desk.windows[held.id];
+        const group = window ? groupOfKey(desk, window.space) : null;
+        return group ? Object.assign({}, held, { from: window.space, fromIndex: group.keys.indexOf(window.space), target: null }) : null;
+    }
+    const group = groupOfKey(desk, held.id);
+    return group ? Object.assign({}, held, { from: group.block, fromIndex: group.keys.indexOf(held.id), target: null }) : null;
 }
 
-// An `anchored` carry on `desk`, read again from Hyprland: its place found again by the keys it was
-// held by, its own place where it stands now. Null when what it carries or where it goes is gone;
-// a window beside one that has gone lands on the whole workspace.
-function reanchored(desk, carry) {
-    const target = carry.target;
-    if (!target)
+// Where `carry` let go with the pointer at `point` lands on `desk`, by the same hit test a carry
+// in hand takes: null over nothing, the delete slot's reach or a group that refuses it.
+function targetOn(desk, carry, point, m) {
+    const views = viewsOf(desk, carry, m);
+    const view = viewUnder(views, point);
+    if (!view || overBin(view, point, onScreen(m, view.screen)))
         return null;
-    let fromIndex = carry.fromIndex;
-    if (carry.kind === "window") {
-        if (!desk.windows[carry.id])
-            return null;
-    } else {
-        const group = groupOfKey(desk, carry.id);
-        if (!group)
-            return null;
-        fromIndex = group.keys.indexOf(carry.id);
-    }
-    let next = target;
-    if (target.kind === "space") {
-        if (!groupOfKey(desk, target.space))
-            return null;
-        if (target.at && !desk.windows[target.at.window])
-            next = Object.assign({}, target, { at: null });
-    } else if (target.kind === "between") {
-        const group = groupOfBlock(desk, target.group);
-        if (!group)
-            return null;
-        const index = target.after === null ? 0 : group.keys.indexOf(target.after) + 1;
-        if (target.after !== null && index === 0)
-            return null;
-        next = Object.assign({}, target, { index });
-    } else if (target.kind === "plus" && !groupOfBlock(desk, target.group)) {
-        return null;
-    }
-    return Object.assign({}, carry, { fromIndex, target: next });
+    const target = carry.kind === "window" ? windowTarget(desk, views, point, carry, m) : spaceTarget(desk, views, point, carry, zonesOf(desk, carry, m), m);
+    return target && target.kind !== "refused" ? target : null;
 }
 
 // ── The keyboard ──────────────────────────────────────────────────────────────────────────────

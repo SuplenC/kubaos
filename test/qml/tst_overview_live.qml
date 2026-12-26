@@ -30,10 +30,30 @@ TestCase {
             dpr: 1
         })
 
+    readonly property var dp1: ({
+            name: "DP-1",
+            // design-allow(size): a test's fixture, not a design value.
+            x: 2560,
+            y: 0,
+            // design-allow(size): a test's fixture, not a design value.
+            width: 2560,
+            // design-allow(size): a test's fixture, not a design value.
+            height: 1440,
+            own: 1,
+            primary: false,
+            dpr: 1
+        })
+
     HyprlandMonitor {
         id: monitor
 
         name: "DP-2"
+    }
+
+    HyprlandMonitor {
+        id: other
+
+        name: "DP-1"
     }
 
     function area() {
@@ -122,8 +142,13 @@ TestCase {
         return Hypr.asked.filter(each => each.startsWith(`dot.workspaces.${prefix}`));
     }
 
+    // The pointer over the middle of workspace `id`'s miniature.
+    function overSpace(id) {
+        Overview.moveTo(suite.middle(suite.boxOf(suite.keyOf(id))));
+    }
+
     function open(desk) {
-        Hyprland.others = [monitor];
+        Hyprland.others = [monitor, other];
         Hypr.asked = [];
         Hypr.went = [];
         Overview.answers = true;
@@ -136,6 +161,7 @@ TestCase {
         if (Overview.open)
             Overview.hide("", "", null);
         tryCompare(Overview, "reading", null, 3000);
+        Session.locked = true;
         Overview.answers = false;
         Overview.given = null;
         Hyprland.others = [];
@@ -305,5 +331,249 @@ TestCase {
         Panels.current = "powermenu";
         suite.open(suite.everyday());
         compare(Panels.current, "");
+    }
+
+    function test_a_window_a_held_drop_drew_on_a_workspace_is_not_closed_with_it() {
+        // The pointer drops "solo", alone on 21, on the game while the pull requests' delete is
+        // unanswered; the game goes into the slot before Hyprland answers. Hyprland never moved
+        // "solo", so the game's delete closes the game alone.
+        suite.open(suite.given([suite.win("solo", 21, suite.area()), suite.win("pr", 22, suite.area()), suite.win("game", 23, suite.area()), suite.win("files", 24, suite.area())], [21, 22, 23, 24, 25]));
+        suite.liftSpace(22);
+        suite.intoSlot();
+        suite.liftWindow("solo");
+        suite.overSpace(23);
+        Overview.drop(false);
+        compare(suite.asked("delete_workspace"), ['dot.workspaces.delete_workspace(22, "DP-2")']);
+        const game = Overview.desk.windows.game.space;
+        Overview.liftSpace(game, suite.middle(suite.boxOf(game)));
+        suite.intoSlot();
+        compare(Overview.pending.taken.windows, ["game"], "what the game's delete closes is what Hyprland has on it");
+        // Hyprland closes the pull requests and moves the game and the files down a place.
+        Overview.given = suite.given([suite.win("solo", 21, suite.area()), suite.win("game", 22, suite.area()), suite.win("files", 23, suite.area())], [21, 22, 23, 24]);
+        tryCompare(Overview, "reading", null, 3000);
+        Overview.key("Escape", false);
+        compare(suite.asked("close_window"), [], "solo stays open");
+        compare(suite.asked("delete_workspace"), ['dot.workspaces.delete_workspace(22, "DP-2")', 'dot.workspaces.delete_workspace(22, "DP-2")'], "the game's workspace goes, where Hyprland has it");
+    }
+
+    function test_a_drop_after_an_empty_workspace_s_delete_waits_for_hyprland() {
+        // The shown 22 is empty; its delete closes nothing, so only Hyprland's answer ends the wait.
+        const halves = Model.halves(suite.area(), K.Tokens.size.gap);
+        const desk = suite.given([suite.win("code", 21, halves.first), suite.win("term", 21, halves.second), suite.win("game", 23, suite.area()), suite.win("files", 24, suite.area())], [21, 22, 23, 24, 25]);
+        desk.shown = {
+            "DP-2": 22
+        };
+        suite.open(desk);
+        suite.liftSpace(22);
+        suite.intoSlot();
+        suite.liftWindow("code");
+        suite.overSpace(24);
+        Overview.drop(false);
+        compare(suite.asked("delete_workspace"), ['dot.workspaces.delete_workspace(22, "DP-2")']);
+        wait(K.Tokens.duration.short);
+        compare(suite.asked("move_window_to"), [], "nothing is moved before Hyprland has answered");
+        const after = suite.given([suite.win("code", 21, halves.first), suite.win("term", 21, halves.second), suite.win("game", 22, suite.area()), suite.win("files", 23, suite.area())], [21, 22, 23, 24]);
+        after.shown = {
+            "DP-2": 22
+        };
+        Overview.given = after;
+        tryVerify(() => suite.asked("move_window_to").length === 1, 2000);
+        verify(suite.asked("move_window_to")[0].startsWith('dot.workspaces.move_window_to("0xcode", 23'), suite.asked("move_window_to")[0]);
+    }
+
+    function test_a_drop_on_the_empty_workspace_a_delete_renumbers_lands_there() {
+        // 23, empty and shown, is the place after 22; 22's delete makes it 22.
+        const halves = Model.halves(suite.area(), K.Tokens.size.gap);
+        const desk = suite.given([suite.win("code", 21, halves.first), suite.win("term", 21, halves.second), suite.win("pr", 22, suite.area())], [21, 22, 23]);
+        desk.shown = {
+            "DP-2": 23
+        };
+        suite.open(desk);
+        suite.liftSpace(22);
+        suite.intoSlot();
+        suite.liftWindow("term");
+        suite.overSpace(23);
+        Overview.drop(false);
+        compare(suite.asked("move_window_to"), []);
+        const after = suite.given([suite.win("code", 21, halves.first), suite.win("term", 21, halves.second)], [21, 22]);
+        after.shown = {
+            "DP-2": 22
+        };
+        Overview.given = after;
+        tryVerify(() => suite.asked("move_window_to").length === 1, 2000);
+        verify(suite.asked("move_window_to")[0].startsWith('dot.workspaces.move_window_to("0xterm", 22'), suite.asked("move_window_to")[0]);
+    }
+
+    function test_a_drop_on_a_group_s_stand_in_lands_on_the_workspace_hyprland_keeps() {
+        // DP-1's group has the docs alone on 11; in the slot, an empty stand-in takes its place,
+        // and Hyprland keeps 11, emptied.
+        const desk = suite.everyday([suite.win("docs", 11, suite.area())]);
+        desk.windows[desk.windows.length - 1].x += suite.dp1.x;
+        desk.screens = [suite.dp2, suite.dp1];
+        desk.workspaces = desk.workspaces.concat([{
+                id: 11,
+                screen: "DP-1"
+            }]);
+        desk.shown["DP-1"] = 11;
+        suite.open(desk);
+        suite.liftSpace(11);
+        Overview.moveTo(suite.middle(Model.slotBox(Model.viewOf(Overview.views, "DP-1"), null, suite.m)));
+        Overview.drop(false);
+        const standIn = Model.groupOfBlock(Overview.desk, 1).keys[0];
+        suite.liftWindow("files");
+        Overview.moveTo(suite.middle(suite.boxOf(standIn)));
+        Overview.drop(false);
+        compare(suite.asked("delete_workspace"), ['dot.workspaces.delete_workspace(11, "DP-1")']);
+        const after = suite.everyday();
+        after.screens = [suite.dp2, suite.dp1];
+        after.workspaces = after.workspaces.concat([{
+                id: 11,
+                screen: "DP-1"
+            }]);
+        after.shown["DP-1"] = 11;
+        Overview.given = after;
+        tryVerify(() => suite.asked("move_window_to").length === 1, 2000);
+        verify(suite.asked("move_window_to")[0].startsWith('dot.workspaces.move_window_to("0xfiles", 11'), suite.asked("move_window_to")[0]);
+        compare(suite.keyOf(11), standIn, "the stand-in's key goes to the workspace Hyprland kept");
+    }
+
+    function test_a_drop_on_a_group_s_slot_after_a_delete_waits_and_goes_after_its_last() {
+        suite.open(suite.everyday());
+        suite.liftSpace(22);
+        suite.intoSlot();
+        suite.liftWindow("code");
+        suite.over({
+            kind: "plus",
+            group: 2
+        });
+        Overview.drop(false);
+        compare(suite.asked("move_window_after"), [], "nothing is asked before Hyprland has answered");
+        const halves = Model.halves(suite.area(), K.Tokens.size.gap);
+        Overview.given = suite.given([suite.win("code", 21, halves.first), suite.win("term", 21, halves.second), suite.win("game", 22, suite.area()), suite.win("files", 23, suite.area())], [21, 22, 23, 24]);
+        tryVerify(() => suite.asked("move_window_after").length === 1, 2000);
+        compare(suite.asked("move_window_after"), ['dot.workspaces.move_window_after("0xcode", 2, "DP-2")']);
+    }
+
+    function test_a_held_drop_with_nothing_under_it_any_more_goes_home() {
+        // The files are the last of four; the pull requests' delete and the game's app quitting
+        // leave two, so nothing is under the place the files were drawn.
+        suite.open(suite.everyday());
+        suite.liftSpace(22);
+        suite.intoSlot();
+        suite.liftWindow("code");
+        suite.overSpace(24);
+        Overview.drop(false);
+        const halves = Model.halves(suite.area(), K.Tokens.size.gap);
+        Overview.given = suite.given([suite.win("code", 21, halves.first), suite.win("term", 21, halves.second), suite.win("files", 22, suite.area())], [21, 22, 23]);
+        tryCompare(Overview, "reading", null, 3000);
+        wait(K.Tokens.duration.micro);
+        compare(suite.asked("move_window_to"), [], "nothing is asked");
+        compare(Overview.desk.windows.code.space, suite.keyOf(21), "the window is back where Hyprland has it");
+        compare(Overview.landing, {
+            kind: "window",
+            id: "code"
+        }, "and glides there");
+    }
+
+    function test_a_workspace_whose_app_refuses_its_delete_comes_back() {
+        suite.open(suite.everyday());
+        suite.liftSpace(22);
+        suite.intoSlot();
+        Overview.confirmPending();
+        compare(suite.asked("delete_workspace"), ['dot.workspaces.delete_workspace(22, "DP-2")']);
+        // The pull requests ask to save their work: Hyprland changes nothing.
+        tryCompare(Overview, "reading", null, 3000);
+        wait(K.Tokens.duration.medium + K.Tokens.duration.micro);
+        const key = suite.keyOf(22);
+        verify(key !== null, "22 is back in the grid");
+        compare(Overview.desk.spaces[key].windows, ["pr"]);
+    }
+
+    function test_closing_into_a_workspace_while_a_delete_waits_flies_out_that_one() {
+        suite.open(suite.everyday());
+        const game = suite.keyOf(23);
+        suite.liftWindow("pr");
+        suite.intoSlot();
+        Overview.hide(game, "", null);
+        compare(Overview.desk.shown["DP-2"], game);
+        // The pull requests close; Hyprland still shows 21 until the focus it is asked for lands.
+        Overview.given = suite.given(suite.everyday().windows.filter(each => each.address !== "pr"), [21, 22, 23, 24, 25]);
+        tryCompare(Overview, "reading", null, 3000);
+        compare(Overview.desk.shown["DP-2"], game, "the miniature flying out is still the game's");
+        tryVerify(() => Hypr.went.length === 1, 2000);
+        compare(Hypr.went[0], {
+            monitor: "DP-2",
+            id: 23
+        });
+    }
+
+    function test_reopening_during_a_delete_drops_what_the_last_session_asked() {
+        suite.open(suite.everyday());
+        suite.liftSpace(22);
+        suite.intoSlot();
+        Overview.hide(suite.keyOf(23), "", null);
+        wait(K.Tokens.duration.swap_lag + K.Tokens.duration.micro);
+        verify(Overview.reading !== null, "the delete is still under way");
+        Overview.show();
+        tryCompare(Overview, "open", true);
+        const halves = Model.halves(suite.area(), K.Tokens.size.gap);
+        Overview.given = suite.given([suite.win("code", 21, halves.first), suite.win("term", 21, halves.second), suite.win("game", 22, suite.area()), suite.win("files", 23, suite.area())], [21, 22, 23, 24]);
+        tryCompare(Overview, "reading", null, 3000);
+        wait(K.Tokens.duration.micro);
+        compare(Hypr.went, [], "the closed session's focus never reaches the reopened one");
+        verify(Overview.open);
+        compare(Overview.desk.spaces[suite.keyOf(22)].windows, ["game"], "the desk is Hyprland's");
+    }
+
+    function test_a_cancelled_carry_over_a_waiting_thing_runs_its_time_again() {
+        suite.open(suite.everyday());
+        suite.liftWindow("pr");
+        suite.intoSlot();
+        suite.liftWindow("code");
+        Overview.moveTo(suite.middle(Model.slotBox(Model.viewOf(Overview.views, "DP-2"), null, suite.m)));
+        verify(Overview.pending.covered, "covered, its time stands still");
+        Overview.drop(true);
+        compare(Overview.pending.covered, false);
+        tryCompare(Overview, "pending", null, K.Tokens.duration.undo + K.Tokens.duration.slow);
+        compare(suite.asked("close_window"), ['dot.workspaces.close_window("0xpr")'], "its time ran out again");
+    }
+
+    function test_locking_closes_it_and_deletes_what_waits() {
+        suite.open(suite.everyday());
+        suite.liftWindow("pr");
+        suite.intoSlot();
+        Session.locked = false;
+        Session.locked = true;
+        compare(Overview.open, false);
+        compare(suite.asked("close_window"), ['dot.workspaces.close_window("0xpr")']);
+    }
+
+    function test_the_other_button_changes_nothing_of_a_press() {
+        suite.open(suite.everyday());
+        const box = suite.boxOf(suite.keyOf(22));
+        const at = suite.middle(box);
+        Overview.pressAt(at, false);
+        Overview.pressAt(at, true);
+        compare(Overview.press.right, false, "a second button pressed leaves the first press");
+        Overview.releaseAt(at, true);
+        verify(Overview.press !== null, "the other button let go leaves the press going");
+        Overview.dragTo(Qt.point(at.x + K.Tokens.space.s48, at.y));
+        compare(Overview.carry?.kind, "window", "the left press drags the window under it");
+        Overview.releaseAt(Qt.point(at.x + K.Tokens.space.s48, at.y), false);
+    }
+
+    function test_reopening_as_a_deleted_thing_shrinks_leaves_the_new_desk_whole() {
+        suite.open(suite.everyday());
+        suite.liftSpace(22);
+        suite.intoSlot();
+        Overview.confirmPending();
+        verify(Overview.binned !== null);
+        Overview.hide("", "", null);
+        Overview.show();
+        tryCompare(Overview, "open", true);
+        compare(Overview.binned, null, "nothing of the new desk is drawn shrinking");
+        const keys = Overview.keys.slice();
+        wait(K.Tokens.duration.medium + K.Tokens.duration.micro);
+        compare(Overview.keys, keys, "and nothing leaves it when the old one would have shrunk away");
     }
 }

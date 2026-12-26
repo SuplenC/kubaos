@@ -138,6 +138,13 @@ Singleton {
         leaving.stop();
         binning.stop();
         root.binned = null;
+        // What the last session left waiting is its own: the focus it closed into, what was asked
+        // after the read, and the drops held for it never reach this one, whose keys are numbered
+        // afresh. A read still under way ends on this session's desk.
+        focusing.stop();
+        focusing.asks = [];
+        root.afterReads = [];
+        root.unheld = null;
         if (root.given === null)
             Stills.takeEverywhere();
         root.press = null;
@@ -182,11 +189,20 @@ Singleton {
                 next.shown[screen.name] = into;
                 next.focused = screen.name;
                 root.desk = next;
+                // The desk read after a delete still has the screen showing what it showed: the one
+                // closed into is drawn shown, so the flight out keeps its miniature.
                 asks.push(desk => {
+                    if (!desk)
+                        return desk;
                     const id = Model.idOf(desk, into);
                     const on = Model.screenOfKey(desk, into);
-                    if (id > 0 && on)
-                        Hypr.focusOn(root.monitorOf(on.name), id);
+                    if (!(id > 0 && on))
+                        return desk;
+                    Hypr.focusOn(root.monitorOf(on.name), id);
+                    const shown = Model.copyOf(desk);
+                    shown.shown[on.name] = into;
+                    shown.focused = on.name;
+                    return shown;
                 });
             }
         }
@@ -217,12 +233,13 @@ Singleton {
         }
     }
 
-    // A lock closes it, deleting what waits as closing does; the lock's own stills are its own.
+    // A lock closes it, deleting what waits as closing does; the lock's own stills are its own. A
+    // shot's desk stays drawn; a test's that answers as Hyprland closes as Hyprland's would.
     Connections {
         target: Session
 
         function onLockedChanged(): void {
-            if (Session.locked && root.given === null)
+            if (Session.locked && (root.given === null || root.answers))
                 root.hide("", "", null);
         }
     }
@@ -303,9 +320,10 @@ Singleton {
 
     // The desk as Hyprland has it now, the keys handed on. What waits in the slot stays out, noted
     // again as it now stands, but what its delete closes stays what was on it when it was let go
-    // there: a window that opened on it since is not the person's choice. A thing deleted from the
-    // slot keeps its key, never handed on, and its windows Hyprland has closed, until it has shrunk
-    // out of sight (`binning`).
+    // there: a window that opened on it since is not the person's choice, and one Hyprland has on
+    // another workspace was only drawn there by a drop not yet sent. A thing deleted from the slot
+    // keeps its key, never handed on, and its windows Hyprland has closed, until it has shrunk out
+    // of sight (`binning`).
     function rebuilt(): var {
         // Keys are handed on from the desk as Hyprland last gave it: one a held drop is drawn on
         // already would hand them to windows Hyprland has not moved yet.
@@ -328,7 +346,7 @@ Singleton {
                 next = taken.desk;
                 root.pending = Object.assign({}, pending, {
                     taken: pending.kind === "space" ? Object.assign({}, taken.taken, {
-                        windows: pending.taken.windows
+                        windows: pending.taken.windows.filter(address => !next.windows[address] || next.windows[address].space === pending.id)
                     }) : taken.taken
                 });
             } else {
@@ -354,7 +372,8 @@ Singleton {
     }
 
     // A delete or a close sent, and nothing since worked out on a guess of how Hyprland answers it:
-    // `{ addresses, until }`, the windows it closes. Once they have gone, or by `until` for an app
+    // `{ addresses, until, deleted, sent, last }`, the windows it closes, and for a workspace's
+    // delete Hyprland as it stood when it was sent and at the last look (`answerNow`). Once they have gone, or by `until` for an app
     // that keeps one open, the desk is read again and what waited for it runs on that desk
     // (`afterReads`, each given the desk and returning it as it leaves it, or nothing).
     property var reading: null
@@ -379,8 +398,17 @@ Singleton {
         }
         if (root.carry)
             return;
-        if (Date.now() < was.until && !Model.gone(was.addresses, root.whereNow()))
-            return;
+        if (Date.now() < was.until) {
+            if (!Model.gone(was.addresses, root.whereNow()))
+                return;
+            if (was.deleted) {
+                const now = root.answerNow();
+                const answered = now !== was.sent && now === was.last;
+                was.last = now;
+                if (!answered)
+                    return;
+            }
+        }
         reader.stop();
         root.reading = null;
         root.reread();
@@ -568,12 +596,12 @@ Singleton {
             target = Model.spaceTarget(root.desk, root.views, point, carry, root.zones, root.m);
         if (inReach !== root.binning) {
             root.binning = inReach;
-            // What waits in the slot, covered, has its time stand still; uncovered, it runs again
-            // from full.
+            // What waits in the slot, covered, has its time stand still where it stood; uncovered,
+            // it runs again from full.
             if (root.pending) {
                 root.pending = Object.assign({}, root.pending, {
                     covered: inReach,
-                    left: 1
+                    left: inReach ? root.pending.left ?? 1 : 1
                 });
                 if (inReach)
                     undo.stop();
@@ -602,13 +630,20 @@ Singleton {
             root.putInSlot(carry);
             return;
         }
-        const placed = carry.kind === "window" && carry.target?.kind === "space" ? root.placedRect(carry) : null;
+        const placed = carry.kind === "window" && carry.target?.kind === "space" ? root.placedRect(carry, root.views, root.pointer, root.desk) : null;
         // A workspace waiting to be deleted still holds its id in Hyprland, so any move is made
         // once it is gone, on the ids Hyprland then gives.
         if (!cancel && root.pending?.kind === "space" && Model.callOf(root.desk, carry, placed, root.m))
             root.confirmPending();
         const call = cancel ? null : Model.callOf(root.desk, carry, placed, root.m);
-        const held = call && root.reading ? Model.anchored(root.desk, carry) : null;
+        // Held for a delete under way, a drop keeps only what it carried and where the pointer let
+        // go: its target is found again there on the desk Hyprland gives after it.
+        const held = call && root.reading ? {
+            kind: carry.kind,
+            id: carry.id,
+            grab: carry.grab,
+            point: root.pointer
+        } : null;
         const next = cancel ? null : Model.applied(root.desk, carry, placed, root.m);
         if (held && !root.unheld)
             root.unheld = {
@@ -627,13 +662,14 @@ Singleton {
         if (root.pending?.covered) {
             root.pending = Object.assign({}, root.pending, {
                 covered: false,
+                left: 1,
                 started: Date.now()
             });
             undo.restart();
         }
         if (held) {
             // Drawn where it lands now, asked for once the delete under way has been answered.
-            root.afterReads = root.afterReads.concat([desk => root.dropOn(desk, held, placed)]);
+            root.afterReads = root.afterReads.concat([desk => root.dropOn(desk, held)]);
             root.readIfDone();
         } else if (call) {
             root.ask(call, carry, root.desk);
@@ -643,32 +679,47 @@ Singleton {
     }
 
     // A drop that waited for a delete, worked out again on `desk` as Hyprland gives it after it:
-    // the desk as it leaves it.
-    function dropOn(desk: var, carry: var, placed: var): var {
-        const again = desk ? Model.reanchored(desk, carry) : null;
-        if (!again)
+    // what is under the place the pointer let go, by the hit test a drop in hand takes, never a key
+    // of the desk before. Nothing there that takes it, it glides back where it is and nothing is
+    // asked. The desk as it leaves it.
+    function dropOn(desk: var, held: var): var {
+        const carry = desk ? Model.carryOn(desk, held) : null;
+        if (!carry)
             return desk;
-        const call = Model.callOf(desk, again, placed, root.m);
-        if (call)
-            root.ask(call, again, desk);
+        const target = Model.targetOn(desk, carry, held.point, root.m);
+        const again = Object.assign({}, carry, {
+            target
+        });
+        const placed = again.kind === "window" && target?.kind === "space" ? root.placedRect(again, Model.viewsOf(desk, carry, root.m), held.point, desk) : null;
+        const call = target ? Model.callOf(desk, again, placed, root.m) : null;
+        if (!call) {
+            root.moving("land", held.id);
+            root.landing = {
+                kind: held.kind,
+                id: held.id
+            };
+            return desk;
+        }
+        root.ask(call, again, desk);
         return Model.applied(desk, again, placed, root.m) ?? desk;
     }
 
-    // Where a carried floating window let go on a workspace floats: where it was drawn, on that
-    // workspace's desktop; null for a tiled one, which tiles.
-    function placedRect(carry: var): var {
-        const window = root.desk.windows[carry.id];
+    // Where a carried floating window let go on a workspace with the pointer at `point` floats:
+    // where it was drawn, on that workspace's desktop as `views` draw it; null for a tiled one,
+    // which tiles.
+    function placedRect(carry: var, views: var, point: point, desk: var): var {
+        const window = desk.windows[carry.id];
         if (!window?.floating)
             return null;
-        const box = Model.worldBox(root.views, carry.target);
+        const box = Model.worldBox(views, carry.target);
         if (!box)
             return null;
         const w = window.rect.w;
         const h = window.rect.h;
         const s = box.s;
         return {
-            x: Math.round((root.pointer.x - box.x) / s - carry.grab.x * w),
-            y: Math.round((root.pointer.y - box.y) / s - carry.grab.y * h),
+            x: Math.round((point.x - box.x) / s - carry.grab.x * w),
+            y: Math.round((point.y - box.y) / s - carry.grab.y * h),
             w,
             h
         };
@@ -710,6 +761,15 @@ Singleton {
         };
         const before = root.desk;
         const taken = Model.take(before, what, root.m);
+        // What its delete closes is what Hyprland has on it, never what a held drop drew there: a
+        // workspace only such a drop made has no id of Hyprland's to delete by.
+        if (carry.kind === "space" && root.unheld) {
+            const hyprland = root.unheld.desk;
+            taken.taken = Object.assign({}, taken.taken, {
+                windows: taken.taken.windows.filter(address => hyprland.windows[address]?.space === carry.id),
+                unknown: Model.groupOfKey(hyprland, carry.id) === null || Model.idOf(hyprland, carry.id) !== taken.taken.id
+            });
+        }
         root.moving("land", carry.id);
         root.pending = {
             kind: carry.kind,
@@ -740,17 +800,20 @@ Singleton {
         if (!was)
             return;
         undo.stop();
-        root.pending = null;
+        // Binned before it stops waiting, so it is never neither for a moment and shrinks where it
+        // is drawn, in the slot.
         root.binned = {
             kind: was.kind,
             id: was.id
         };
+        root.pending = null;
         binning.restart();
         const call = Model.deleteCall(was.taken, root.whereNow());
         if (!call) {
             settle.restart();
             return;
         }
+        const sent = root.answerNow();
         if (call.call === "close") {
             for (const address of call.addresses)
                 Hypr.closeWindow(address);
@@ -758,12 +821,23 @@ Singleton {
             Hypr.deleteWorkspace(root.monitorOf(call.screen), call.id);
         }
         // How Hyprland numbers the workspaces after it, and whether every window closes, is read
-        // from it, never worked out: nothing more is asked until then.
+        // from it, never worked out: nothing more is asked until then. A workspace's delete is
+        // answered once Hyprland's workspaces and windows stand otherwise than when it was sent and
+        // have stood still since, which an empty one's needs as much as one with windows.
         root.reading = {
             addresses: call.call === "close" ? call.addresses : was.taken.windows,
-            until: Date.now() + K.Tokens.duration.slow
+            until: Date.now() + K.Tokens.duration.slow,
+            deleted: call.call === "delete",
+            sent,
+            last: sent
         };
         reader.restart();
+    }
+
+    // Hyprland's workspaces and where each window is, as one string to tell its answer by.
+    function answerNow(): string {
+        const ids = root.given ? root.given.workspaces.map(each => each.id) : Hyprland.workspaces.values.filter(each => each.id > 0).map(each => each.id);
+        return JSON.stringify([ids.slice().sort((a, b) => a - b), root.whereNow()]);
     }
 
     // The workspace each window is on now, by its address (`Model.whereOf`): Hyprland's, or a

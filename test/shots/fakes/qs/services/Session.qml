@@ -1,9 +1,10 @@
 pragma Singleton
 import QtQuick
 
-// Stand-in for Session: locked, up 3 days and 4 hours, and every action only logged.
+// Stand-in for Session: locked, up 3 days and 4 hours, and every action only logged. A test may
+// unlock and lock it again.
 QtObject {
-    readonly property bool locked: true
+    property bool locked: true
     readonly property real uptime: 274000
 
     function readUptime(): void {

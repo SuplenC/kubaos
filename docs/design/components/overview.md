@@ -47,7 +47,7 @@ The left button drags a window, the right button a whole workspace; a press that
 
 ## The delete slot
 
-While something is carried, the delete slot arrives in the bottom right corner of the screen under the pointer, its line full red and its glass warmed. Pulled into its reach the thing is held in it, solid red; let go there, it waits in the slot for `duration.undo` as the slot's timer runs out, then the window closes or the workspace is deleted (the bar's Delete workspace: its windows close and the ones after it shift down). Dragged back out it is carried again, its timer gone. A second one dropped over it covers it, whose time stands still until the second is let go; then the first goes and the second waits afresh. Closing the Overview while one waits, or the session locking, which closes it, deletes it at once, as its timer would have; while a workspace waits, a move made elsewhere deletes it first. What a delete closes is fixed as it is let go there: a window that opens on a waiting workspace stays open, and keeps the workspace. A delete finds its workspace by those windows, wherever they are by then, so it never takes another's. Once a delete or a close is sent, the desk is read again from Hyprland before anything more is asked of it: a drop, a new workspace or a workspace to go to meanwhile waits for that read, then is worked out on the ids Hyprland gives, so none lands on a guess of how it numbered the rest, and a window whose app would not close comes back. A pinned window and a tab not shown are on no workspace, for the Overview as for the bar.
+While something is carried, the delete slot arrives in the bottom right corner of the screen under the pointer, its line full red and its glass warmed. Pulled into its reach the thing is held in it, solid red; let go there, it waits in the slot for `duration.undo` as the slot's timer runs out, then the window closes or the workspace is deleted (the bar's Delete workspace: its windows close and the ones after it shift down). Dragged back out it is carried again, its timer gone. A second one dropped over it covers it, whose time stands still until the second is let go; then the first goes and the second waits afresh. Closing the Overview while one waits, or the session locking, which closes it, deletes it at once, as its timer would have; while a workspace waits, a move made elsewhere deletes it first. What a delete closes is fixed as it is let go there: a window that opens on a waiting workspace stays open, and keeps the workspace. A delete finds its workspace by those windows, wherever they are by then, so it never takes another's. Once a delete or a close is sent, the desk is read again from Hyprland before anything more is asked of it: the read waits until the windows it closes have gone and Hyprland's workspaces stand otherwise than when it was sent, an empty workspace's delete as much as one with windows, or `duration.slow` at most. A drop, a new workspace or a workspace to go to meanwhile waits for that read, then is worked out on the desk Hyprland gives: a drop lands on whatever is under the place the pointer let go there, by the same hit test as a drop in hand, and with nothing there to take it glides back where it is and asks nothing; none lands on a guess of how Hyprland numbered the rest, and a window whose app would not close comes back. What a workspace in the slot closes is what Hyprland has on it, never a window a drop still waiting for that read was drawn onto. Reopened before the read ends, the Overview draws Hyprland's desk afresh, and nothing the closed one asked for reaches it. A pinned window and a tab not shown are on no workspace, for the Overview as for the bar.
 
 ## The keys
 
@@ -60,7 +60,7 @@ While something is carried, the delete slot arrives in the bottom right corner o
 | Enter | Goes to the lit workspace: it grows into the screen |
 | Esc | Puts a carried thing back, or closes |
 
-There is no stop for Tab: the arrows move the keyboard across screens. It opens on the focused screen's shown workspace, its tube off until a key. It takes the keyboard as a panel does, so opening it while a panel is open closes the panel first, as opening one panel closes another; only the surface on the screen the keyboard is on takes a key, and a panel opened over it holds the keys until it closes.
+There is no stop for Tab: the arrows move the keyboard across screens. It opens on the focused screen's shown workspace, its tube off until a key. It takes the keyboard as a panel does, so opening it while a panel is open closes the panel first, as opening one panel closes another, the time-keeping sheet that opened by itself for a ringing alarm or timer among them, which stops the ring as another panel opening over it does; only the surface on the screen the keyboard is on takes a key, and a panel opened over it holds the keys until it closes.
 
 ## The tip
 
@@ -73,3 +73,10 @@ Opening, the screen's own workspace flies from the whole screen into its miniatu
 ## Reduce motion
 
 Opening and closing fade over `short`, and nothing glides: what moves is where it goes at once.
+
+## Not verified yet
+
+What only a real session can show, to try on one:
+
+- **A drop beside a window splits that window.** On one workspace open three tiled windows, A, B and C, in that order, with C focused. In the Overview drop A on the left half of C: A must land left of C, not of B. Again with a floating window over the middle of C, and with A coming from another workspace that it filled.
+- **The keyboard with a prompt open.** With polkit's prompt or the Command menu open, open the Overview: the prompt must still take typing, and the Overview its keys once the prompt closes.
