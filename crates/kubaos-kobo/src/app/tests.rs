@@ -1159,3 +1159,22 @@ fn home_on_an_unavailable_install_alongside_keeps_the_disk_whole() {
 
     assert_eq!(app.form.disk_mode, Some(DiskMode::Whole));
 }
+
+#[test]
+fn the_disk_already_selected_keeps_its_picked_mode() {
+    // The top row's disk has another system on it, so its own default is to install alongside.
+    let mut app = disk_screen("/dev/nvme0n1");
+    let _ = app.update_inner(Message::DiskModePick(DiskMode::Whole));
+    app.set_focus(Some(F::DiskList));
+
+    press(&mut app, &[Key::Up, Key::Home { shift: false }]);
+    assert_eq!(app.form.disk.as_deref(), Some("/dev/nvme0n1"));
+    assert_eq!(app.form.disk_mode, Some(DiskMode::Whole), "the keys at the top row");
+
+    let _ = app.update_inner(Message::Pick(List::Disk, "/dev/nvme0n1".into()));
+    assert_eq!(app.form.disk_mode, Some(DiskMode::Whole), "a click on the selected row");
+
+    let _ = app.update_inner(Message::Pick(List::Disk, "/dev/sda".into()));
+    let _ = app.update_inner(Message::Pick(List::Disk, "/dev/nvme0n1".into()));
+    assert_eq!(app.form.disk_mode, Some(DiskMode::FreeSpace), "another disk and back takes the default");
+}

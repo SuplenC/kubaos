@@ -1651,6 +1651,11 @@ impl App {
                 self.form.wifi_psk.clear();
             }
             List::Disk => {
+                // The same disk again keeps the mode picked for it: only another disk has its
+                // own default.
+                if self.form.disk.as_ref() == Some(&v) {
+                    return;
+                }
                 self.form.disk = Some(v);
                 if let Some(p) = self.ready_probe() {
                     let mode = self.form.selected_disk(p).map(|d| d.default_mode(p));
