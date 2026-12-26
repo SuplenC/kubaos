@@ -76,6 +76,9 @@ Item {
     // Applied by Enter, until `dot-theme` has made it the desktop's: the desktop shows it and the
     // shell keeps its colours till then.
     property string applying: ""
+    // A picture `dot-theme set` was still applying as the gallery opened again, until it lands or
+    // fails.
+    property string landing: ""
     // What this one put in `Wallpapers.preview`, which only it takes back out.
     property string previewed: ""
     // A view asked for from outside (`qs ipc call wallpaper view`) while a move plays.
@@ -272,14 +275,14 @@ Item {
         walkBack.stop();
         depthFade.stop();
         // A picture still being applied as you come back in is the one on the wall's Current.
-        const landing = root.applying;
+        root.landing = root.applying || root.landing;
         root.release();
         Wallpapers.refresh();
         shortcuts.open = false;
         root.leaving = false;
         root.cancelling = false;
         root.askedView = "";
-        root.appliedPath = landing || Wallpapers.current;
+        root.appliedPath = root.landing || Wallpapers.current;
         root.fronts = ({});
         root.seen = ({});
         root.floorName = "";
@@ -523,9 +526,15 @@ Item {
         if (!root.open || root.busy || root.cancelling || root.front === "")
             return;
         const path = root.front;
-        root.applying = path === Wallpapers.current ? "" : path;
+        const landing = root.landing;
+        // The picture still landing is held, not sent again; the one it replaces is sent again
+        // behind it and held, or the one landing would win.
+        root.applying = path === Wallpapers.current && landing === "" ? "" : path;
         root.litPath = path;
-        root.leave(() => Wallpapers.set(path), path);
+        root.leave(() => {
+            if (path !== landing)
+                Wallpapers.set(path);
+        }, path);
     }
 
     // Esc: the lamp goes off, the wall walks back to the picture you had in the dark, then steps
@@ -542,7 +551,7 @@ Item {
         root.lightsOff();
         const level = root.floors.findIndex(f => f.pictures.includes(root.appliedPath));
         if (level < 0 || root.front === root.appliedPath) {
-            root.leave(() => {}, "");
+            root.leaveApplied();
             return;
         }
         const walk = () => {
@@ -557,6 +566,14 @@ Item {
         root.full = false;
         root.stepTime = root.reduced ? K.Tokens.duration.short : K.Tokens.duration.long;
         root.stepTo(0, K.Tokens.duration.long, walk);
+    }
+
+    // Steps out onto the applied picture: one still landing is held as the desktop's picture until
+    // it lands or fails, so the desktop never shows the one it replaces in between.
+    function leaveApplied(): void {
+        const held = root.landing !== "" && root.landing === root.appliedPath ? root.landing : "";
+        root.applying = held;
+        root.leave(() => {}, held);
     }
 
     // Steps the picture in front of you out to the desktop and shuts, `then` once it has; with no
@@ -718,6 +735,8 @@ Item {
         target: Wallpapers
 
         function onCurrentChanged(): void {
+            if (Wallpapers.current === root.landing)
+                root.landing = "";
             if (root.applying !== "" && Wallpapers.current === root.applying)
                 root.release();
             root.followApplied();
@@ -726,6 +745,8 @@ Item {
         // `dot-theme set` has finished: failed, the old wallpaper and its colours come back at
         // once; done, they wait for the state file to say so, a little at most.
         function onApplied(path: string, ok: bool): void {
+            if (path === root.landing)
+                root.landing = "";
             if (!ok)
                 root.followApplied();
             if (path !== root.applying)
@@ -765,7 +786,7 @@ Item {
         id: walkBack
 
         interval: root.reduced ? K.Tokens.duration.short : K.Tokens.duration.long
-        onTriggered: root.leave(() => {}, "")
+        onTriggered: root.leaveApplied()
     }
 
     // D on a lock: the clock out over `short`, the city settling over `long`, the clock back.

@@ -149,6 +149,8 @@ TestCase {
         Wallpapers.stops = 0;
         Wallpapers.depthCalls = [];
         Wallpapers.cut = [];
+        // The stand-in answers only the last set, so a set left landing by a test is let go here.
+        picker.landing = "";
         Stills.holders = [];
         Stills.takes = 0;
         Theme.night = false;
@@ -230,6 +232,49 @@ TestCase {
         compare(picker.appliedPath, suite.five[1]);
         Wallpapers.finishSet(false);
         compare(picker.appliedPath, suite.five[0]);
+    }
+
+    // Applies the picture after the current one and opens again before `dot-theme set` is done.
+    function reopenedWhileLanding(): void {
+        Wallpapers.holdSets = true;
+        opened();
+        keyClick(Qt.Key_Right);
+        tryCompare(picker, "lit", 1, 5000);
+        keyClick(Qt.Key_Return);
+        tryCompare(picker, "open", false, 5000);
+        picker.shown = false;
+        opened();
+    }
+
+    function test_left_before_the_picture_lands_the_desktop_holds_it() {
+        reopenedWhileLanding();
+        keyClick(Qt.Key_Escape);
+        tryCompare(picker, "open", false, 5000);
+        compare(Wallpapers.preview, suite.five[1]);
+        Wallpapers.finishSet(true);
+        compare(Wallpapers.preview, "");
+        compare(Wallpapers.sets, [suite.five[1]]);
+    }
+
+    function test_the_picture_landing_applied_again_is_not_sent_twice() {
+        reopenedWhileLanding();
+        keyClick(Qt.Key_Return);
+        tryCompare(picker, "open", false, 5000);
+        compare(Wallpapers.sets, [suite.five[1]]);
+        compare(Wallpapers.preview, suite.five[1]);
+        Wallpapers.finishSet(true);
+        compare(Wallpapers.preview, "");
+    }
+
+    function test_the_old_picture_applied_while_another_lands_is_sent_behind_it_and_held() {
+        reopenedWhileLanding();
+        keyClick(Qt.Key_Left);
+        tryCompare(picker, "lit", 1, 5000);
+        keyClick(Qt.Key_Return);
+        tryCompare(picker, "open", false, 5000);
+        compare(Wallpapers.sets, [suite.five[1], suite.five[0]]);
+        compare(Wallpapers.preview, suite.five[0]);
+        compare(picker.applying, suite.five[0]);
     }
 
     function test_a_listing_that_lands_while_open_keeps_the_picture_in_front() {
