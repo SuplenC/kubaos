@@ -604,6 +604,9 @@ fn install_states(out: &mut Out) {
     app.form.encrypt = false;
     take_app(out, "disk-too-small", &mut app);
     app.form.encrypt = true;
+    // A disk with no room beside what it holds: installing alongside is not offered.
+    let _ = app.update_inner(Message::Pick(List::Disk, "/dev/sda".into()));
+    take_app(out, "disk-whole-only", &mut app);
     let _ = app.update_inner(Message::Pick(List::Disk, "/dev/nvme0n1".into()));
 
     app.form.git_email = "not-an-email".into();
