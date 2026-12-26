@@ -298,6 +298,8 @@ K.Pressable {
             }
 
             K.Text {
+                readonly property bool fillWidth: true
+
                 visible: root.subtitle !== ""
                 text: root.subtitle
                 style: Tokens.type.small
