@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Shapes
 import KubaOS.Components as K
 import "gallery.js" as Gallery
 
@@ -59,69 +58,16 @@ Item {
         }
     }
 
-    // The light: a circle of the reach across, its gradient fallen to a quarter at the falloff,
-    // drawn squashed to the reach down. Nothing draws while it has no strength.
-    Shape {
+    // The light: the reach across and down, fallen to a quarter at the falloff, dithered so its
+    // faint levels over the dark wall don't show as rings. Nothing draws while it has no strength.
+    K.RadialLight {
         x: -root.lightWidth
-        y: -root.lightWidth
+        y: -root.lightHeight
         width: root.lightWidth * 2
-        height: root.lightWidth * 2
-        visible: root.strength > 0
-        preferredRendererType: Shape.CurveRenderer
-        transform: Scale {
-            origin.x: root.lightWidth
-            origin.y: root.lightWidth
-            yScale: root.lightWidth > 0 ? root.lightHeight / root.lightWidth : 1
-        }
-
-        ShapePath {
-            startX: 0
-            startY: 0
-            // design-allow(size): -1 is Shape's own word for no stroke, not a size
-            strokeWidth: -1
-            fillGradient: RadialGradient {
-                centerX: root.lightWidth
-                centerY: root.lightWidth
-                centerRadius: root.lightWidth
-                focalX: root.lightWidth
-                focalY: root.lightWidth
-
-                GradientStop {
-                    position: 0
-                    color: K.Look.alpha(root.light, root.strength)
-                }
-
-                GradientStop {
-                    position: K.Tokens.scale.gallery_light_falloff
-                    color: K.Look.alpha(root.light, root.strength / 4)
-                }
-
-                GradientStop {
-                    position: 1
-                    color: K.Look.alpha(root.light, 0)
-                }
-            }
-
-            PathLine {
-                x: root.lightWidth * 2
-                y: 0
-            }
-
-            PathLine {
-                x: root.lightWidth * 2
-                y: root.lightWidth * 2
-            }
-
-            PathLine {
-                x: 0
-                y: root.lightWidth * 2
-            }
-
-            PathLine {
-                x: 0
-                y: 0
-            }
-        }
+        height: root.lightHeight * 2
+        color: root.light
+        strength: root.strength * root.light.a
+        falloff: K.Tokens.scale.gallery_light_falloff
     }
 
     Item {

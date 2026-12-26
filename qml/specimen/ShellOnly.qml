@@ -62,6 +62,9 @@ K.Page {
             S.PowerMenus {
             }
 
+            S.CastLights {
+            }
+
             S.NotificationCards {
             }
 
