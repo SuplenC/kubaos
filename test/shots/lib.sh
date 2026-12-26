@@ -20,7 +20,8 @@ keep_bases=4
 # and that of a branch changing the harness.
 keep_harnesses=2
 
-# One render of a shell surface, its Qt and its sway, holds up to about 1.9 GB: 24 at once took 45.
+# One render of a shell surface, its Qt and its sway, holds up to about 1.9 GB.
+# shellcheck disable=SC2034 # read by `shots`, which sources this file
 render_mb=1900
 
 # renders_beside MB [MEMINFO]: how many renders holding MB each the memory free now holds
