@@ -913,7 +913,8 @@ pub fn lit_content<'a, M: 'a>(
         focused,
         tone,
         which,
-        follows: false,
+        light: Following::Own,
+        ink: None,
     }
 }
 
@@ -925,7 +926,19 @@ pub struct LitContent<'a, M> {
     focused: bool,
     tone: Tone,
     which: ContentGlow,
-    follows: bool,
+    light: Following,
+    ink: Option<(Color, Color)>,
+}
+
+/// What lit content's light follows.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Following {
+    /// Its own fade as it is lit, over `short` on `standard`.
+    Own,
+    /// The light of the lit surface round it ([`lending`]).
+    Surface,
+    /// A level its owner keeps, 0 to 1.
+    At(f32),
 }
 
 impl<M> LitContent<'_, M> {
@@ -933,7 +946,29 @@ impl<M> LitContent<'_, M> {
     /// fading on its own: a picked lg choice card's symbol, title and mark.
     #[must_use]
     pub(crate) fn follows_surface(self) -> Self {
-        LitContent { follows: true, ..self }
+        LitContent {
+            light: Following::Surface,
+            ..self
+        }
+    }
+
+    /// Lit `level` of the way, 0 to 1, as its owner moves it, rather than fading on its own.
+    #[must_use]
+    pub(crate) fn at(self, level: f32) -> Self {
+        LitContent {
+            light: Following::At(level.clamp(0.0, 1.0)),
+            ..self
+        }
+    }
+
+    /// The content inked `rest` unlit and `lit` lit, mixed by its light, so its colour and its glow
+    /// move together: content that takes its control's ink ([`crate::icon::inked`]).
+    #[must_use]
+    pub(crate) fn inked(self, rest: Color, lit: Color) -> Self {
+        LitContent {
+            ink: Some((rest, lit)),
+            ..self
+        }
     }
 }
 
@@ -963,7 +998,8 @@ impl<M> std::fmt::Debug for LitContent<'_, M> {
             .field("focused", &self.focused)
             .field("tone", &self.tone)
             .field("which", &self.which)
-            .field("follows", &self.follows)
+            .field("light", &self.light)
+            .field("ink", &self.ink)
             .finish_non_exhaustive()
     }
 }
@@ -977,7 +1013,8 @@ impl<'a, M: 'a> From<LitContent<'a, M>> for Element<'a, M> {
             rings: content_rings(lit.look.scale, lit.which),
             signs: lit.look.signs(),
             focused: lit.focused,
-            follows: lit.follows,
+            light: lit.light,
+            ink: lit.ink,
             scale: lit.look.scale,
             motion: lit.look.motion,
         })
@@ -991,7 +1028,8 @@ struct Glowing<'a, M> {
     rings: Vec<(f32, f32)>,
     signs: f32,
     focused: bool,
-    follows: bool,
+    light: Following,
+    ink: Option<(Color, Color)>,
     scale: Scale,
     motion: Motion,
 }
@@ -1175,10 +1213,10 @@ impl<M> Widget<M, Theme, Renderer> for Glowing<'_, M> {
         let Some(content) = layout.children().next() else {
             return;
         };
-        let light = if self.follows {
-            surface_light()
-        } else {
-            tree.state.downcast_ref::<Light>().value(self.motion, Instant::now())
+        let light = match self.light {
+            Following::Own => tree.state.downcast_ref::<Light>().value(self.motion, Instant::now()),
+            Following::Surface => surface_light(),
+            Following::At(level) => level,
         };
         let lit = light * self.signs;
         if lit > 0.0 {
@@ -1200,9 +1238,18 @@ impl<M> Widget<M, Theme, Renderer> for Glowing<'_, M> {
                 }
             }
         }
-        self.content
-            .as_widget()
-            .draw(&tree.children[0], renderer, theme, style, content, cursor, viewport);
+        let inked = self.ink.map(|(rest, lit)| renderer::Style {
+            text_color: color::mix(rest, lit, light),
+        });
+        self.content.as_widget().draw(
+            &tree.children[0],
+            renderer,
+            theme,
+            inked.as_ref().unwrap_or(style),
+            content,
+            cursor,
+            viewport,
+        );
     }
 }
 

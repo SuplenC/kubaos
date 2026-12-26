@@ -36,7 +36,7 @@ use crate::focus::Drawn;
 use crate::focus::Tone;
 use crate::focus::lit_content;
 use crate::icon::Icon;
-use crate::icon::icon;
+use crate::icon::inked;
 use crate::look::Look;
 use crate::motion::Motion;
 use crate::motion::ease;
@@ -45,25 +45,37 @@ use crate::tokens::Easing;
 use crate::tokens::IconSize;
 use crate::tokens::Opacity;
 
-/// `glyph` at `size` in `ink`, glowing as a control does once `lit`, and humming while `humming`.
+/// How a bead is inked and lit: `rest` unlit, `lit` lit, its glow a control's, the two moving
+/// together.
+pub(super) struct Inks {
+    pub rest: Color,
+    pub lit: Color,
+}
+
+/// `glyph` at `size`, lit once `reached` (over `short`, or at `level` where its owner keeps one),
+/// its ink and its glow moving together, and humming while `humming`.
 pub(super) fn bead<'a, M: 'a>(
     look: &Look,
     glyph: Icon,
     size: IconSize,
-    ink: Color,
-    lit: bool,
+    inks: Inks,
+    reached: bool,
+    level: Option<f32>,
     humming: bool,
 ) -> Element<'a, M> {
-    let symbol = icon(look, glyph, size, ink);
-    let glowing: Element<'a, M> = lit_content(
+    let glowing = lit_content(
         look,
-        symbol,
+        inked(look, glyph, size),
         Drawn::Symbol(glyph, size),
-        lit,
+        reached,
         Tone::Accent,
         ContentGlow::Control,
     )
-    .into();
+    .inked(inks.rest, inks.lit);
+    let glowing: Element<'a, M> = match level {
+        Some(level) => glowing.at(level).into(),
+        None => glowing.into(),
+    };
     if !humming || look.motion.is_reduced() {
         return glowing;
     }

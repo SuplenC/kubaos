@@ -19,7 +19,8 @@ Item {
     // The tone the glow lights in, as `FocusRing`'s.
     property string tone: "accent"
     // `content` for content drawn in its tone with nothing under it, `label` for a label on a fill,
-    // `near` for words lit as the neon is, glowing as far as a control's near glow.
+    // `near` for words lit as the neon is, glowing as far as a control's near glow, `control` for a
+    // sign lit on its own (a reached step's bead), a control's whole glow, near and far.
     property string which: "content"
     // How brightly the signs burn, 0 to 1.
     property real signs: K.Look.signs
@@ -54,7 +55,7 @@ Item {
             return c.primary;
         }
     }
-    readonly property real reach: root.which === "label" ? Tokens.focus.label_near : root.which === "near" ? Tokens.focus.near : Tokens.focus.content_near
+    readonly property real reach: root.which === "label" ? Tokens.focus.label_near : root.which === "near" ? Tokens.focus.near : root.which === "control" ? Tokens.focus.far : Tokens.focus.content_near
     readonly property real strength: root.which === "label" ? Tokens.focus.label_glow : root.which === "near" ? Tokens.focus.near_opacity : Tokens.focus.content_glow
     readonly property int bands: Math.ceil(root.reach * root.dpr - 1e-3)
     // The sides' and corners' directions, as how far across and down for each device pixel out.
@@ -63,10 +64,16 @@ Item {
                 down
             }))
 
-    // The glow at the middle of the `i`th device pixel out.
+    // The glow at the middle of the `i`th device pixel out: a control's, the near and the far laid
+    // over each other.
     function at(i: int): real {
         const d = (i + 0.5) / root.dpr;
-        return i >= root.bands || d >= root.reach ? 0 : root.strength * Math.pow(1 - d / root.reach, 2);
+        const fade = (reach, strength) => d >= reach ? 0 : strength * Math.pow(1 - d / reach, 2);
+        if (i >= root.bands)
+            return 0;
+        if (root.which === "control")
+            return 1 - (1 - fade(Tokens.focus.near, Tokens.focus.near_opacity)) * (1 - fade(Tokens.focus.far, Tokens.focus.far_opacity));
+        return fade(root.reach, root.strength);
     }
 
     // The `i`th band's opacity: what takes the glow from the next pixel out's to its own, shared by

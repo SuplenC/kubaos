@@ -165,7 +165,8 @@ fn rail<'a>(app: &'a App, look: &Look) -> El<'a> {
             step(s.rail_label())
                 .icon(step_icon(*s))
                 .failed(failed)
-                .running(current && *s == Screen::Installing)
+                // A failed install's work has stopped.
+                .running(current && *s == Screen::Installing && !failed)
                 .state(state)
                 .mark()
                 .rail()

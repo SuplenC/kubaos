@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import KubaOS.Components as K
 
 // One step of a stepper or a checklist: `kubaos-ui`'s `step::step`. An optional symbol, a
@@ -16,8 +15,8 @@ import KubaOS.Components as K
 // well's `radius.row`, or Kōbō's rail's (`radius.surface` less `space.s12`).
 //
 // In a rail the symbol is a bead: unlit in the muted ink until its step is reached, then
-// `primary`, glowing near and far at night while the signs are on, the current one humming while
-// its work runs (down to `opacity.hum` and back over `hum` each way on `standard`, still with
+// `primary`, glowing near and far at night while the signs are on, humming while its work runs,
+// a failed one's too (down to `opacity.hum` and back over `hum` each way on `standard`, still with
 // reduce motion); the current row there is a quiet fill, `on_surface` at `opacity.hover`, its
 // words as they rest. A step that failed shows `error` in `error` for its symbol, unlit. A
 // `pressable` step is a control: focused from the keyboard, the accent's tube inside its edge with
@@ -45,8 +44,19 @@ K.Pressable {
     property bool selected: false
     // The step failed: its symbol is `error`, in `error`.
     property bool failed: false
-    // The current step's work is running: in a rail, its symbol hums.
+    // Its work is running: in a rail, its symbol hums.
     property bool running: false
+    // How lit a rail step's bead is, 0 to 1, its ink and its glow together: lighting as its step is
+    // reached, over `short`, unless its owner keeps it.
+    property real light: root.rail && root.reached && !root.failed ? 1 : 0
+
+    Behavior on light {
+        NumberAnimation {
+            duration: Tokens.duration.short
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Tokens.easing.standard
+        }
+    }
     // Whether it takes a press.
     property bool pressable: false
     // How brightly the signs burn, 0 to 1: the scene's, unless a sample shows another.
@@ -137,9 +147,7 @@ K.Pressable {
             id: symbol
 
             readonly property int size: root.subtitle === "" ? Tokens.type.body_strong.icon : Tokens.icon.two_line
-            readonly property color ink: root.failed ? Tokens.color.error : !root.rail ? root.main : root.reached ? Tokens.color.primary : root.muted
-            // A reached step's bead glows at night, as a lit control does.
-            readonly property real glow: root.rail && root.reached && !root.failed ? root.signs : 0
+            readonly property color ink: root.failed ? Tokens.color.error : !root.rail ? root.main : K.Look.mix(root.muted, Tokens.color.primary, root.light)
 
             visible: root.symbolName !== ""
             implicitWidth: symbol.size
@@ -151,9 +159,9 @@ K.Pressable {
                 name: root.symbolName
                 size: symbol.size
                 color: symbol.ink
-                // The current step's bead hums while its work runs.
+                // A rail step's bead hums while its work runs, and only while it shows.
                 SequentialAnimation on opacity {
-                    running: root.rail && root.running && root.status === "current" && !K.Motion.reduced
+                    running: root.rail && root.running && root.visible && !K.Motion.reduced
                     loops: Animation.Infinite
                     onStopped: glyph.opacity = 1
 
@@ -172,28 +180,16 @@ K.Pressable {
                     }
                 }
 
-                layer.enabled: symbol.glow > 0
-                // The near glow and the far one, as CSS's two drop shadows: at multiplier 1,
-                // MultiEffect spreads a shadow as far as CSS's of the same radius.
-                layer.effect: MultiEffect {
-                    shadowEnabled: true
-                    shadowColor: Tokens.color.primary
-                    shadowOpacity: Tokens.focus.near_opacity * symbol.glow
-                    shadowBlur: 1
-                    blurMax: Tokens.focus.near
-                    blurMultiplier: 1
-                    shadowHorizontalOffset: 0
-                    shadowVerticalOffset: 0
-                    layer.enabled: true
-                    layer.effect: MultiEffect {
-                        shadowEnabled: true
-                        shadowColor: Tokens.color.primary
-                        shadowOpacity: Tokens.focus.far_opacity * symbol.glow
-                        shadowBlur: 1
-                        blurMax: Tokens.focus.far
-                        blurMultiplier: 1
-                        shadowHorizontalOffset: 0
-                        shadowVerticalOffset: 0
+                // A reached step's bead glows at night as a lit control does, near and far, as far
+                // as it is lit.
+                K.LitContent {
+                    follows: true
+                    light: root.rail && !root.failed ? root.light : 0
+                    which: "control"
+                    signs: root.signs
+                    copy: K.Icon {
+                        name: glyph.name
+                        size: glyph.size
                     }
                 }
             }

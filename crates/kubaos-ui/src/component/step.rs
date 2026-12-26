@@ -13,13 +13,13 @@
 //! well's `radius.row`, or Kōbō's rail's (`radius.surface` less `space.s12`).
 //!
 //! In a rail the state is a mark at the end, and the symbol is a bead: unlit in the muted ink until
-//! its step is reached, then `primary`, glowing near and far at night while the signs are on, the
-//! current one humming while its work runs (down to `opacity.hum` and back over `hum` each way on
-//! `standard`, still with reduce motion); the current row there is a quiet fill, `on_surface` at
-//! `opacity.hover`, its words as they rest. A step that failed shows `error` in `error` for its
-//! symbol, unlit. A pressable step is a control: focused from the keyboard, the accent's tube
-//! inside its edge with the glow outside at night; hovered and pressed, the state layer over its
-//! fill.
+//! its step is reached, then `primary`, glowing near and far at night while the signs are on,
+//! humming while its work runs, a failed one's too (down to `opacity.hum` and back over `hum` each
+//! way on `standard`, still with reduce motion); the current row there is a quiet fill,
+//! `on_surface` at `opacity.hover`, its words as they rest. A step that failed shows `error` in
+//! `error` for its symbol, unlit. A pressable step is a control: focused from the keyboard, the
+//! accent's tube inside its edge with the glow outside at night; hovered and pressed, the state
+//! layer over its fill.
 //!
 //! # Owns
 //!
@@ -47,6 +47,7 @@ use iced::Size as Room;
 use iced::widget;
 use iced::widget::container;
 
+use self::bead::Inks;
 use self::bead::bead;
 use self::least::at_least;
 use crate::color;
@@ -133,6 +134,7 @@ pub struct Step<M> {
     selected: bool,
     failed: bool,
     running: bool,
+    light: Option<f32>,
     focused: bool,
     key_pressed: bool,
     preview: Option<Preview>,
@@ -152,6 +154,7 @@ pub fn step<M>(title: impl Into<String>) -> Step<M> {
         selected: false,
         failed: false,
         running: false,
+        light: None,
         focused: false,
         key_pressed: false,
         preview: None,
@@ -219,10 +222,20 @@ impl<M: Clone> Step<M> {
         Step { failed, ..self }
     }
 
-    /// The current step's work is running (the install): in a rail, its symbol hums.
+    /// Its work is running (the install): in a rail, its symbol hums.
     #[must_use]
     pub fn running(self, running: bool) -> Self {
         Step { running, ..self }
+    }
+
+    /// How lit a rail step's bead is, 0 to 1, its ink and its glow together, kept by its owner:
+    /// without one it lights as its step is reached, over `short`.
+    #[must_use]
+    pub fn light(self, level: f32) -> Self {
+        Step {
+            light: Some(level),
+            ..self
+        }
     }
 
     /// Whether the keyboard is on a pressable step.
@@ -327,16 +340,25 @@ impl<M: Clone> Step<M> {
             } else {
                 Type::BodyStrong.icon()
             };
-            if self.failed {
-                return content.push(icon(look, glyph, size, c.error));
-            }
             if !self.rail {
-                return content.push(icon(look, glyph, size, main));
+                return content.push(icon(look, glyph, size, if self.failed { c.error } else { main }));
             }
-            let reached = self.state.reached();
-            let ink = if reached { c.primary } else { muted };
-            let humming = self.running && self.state == StepState::Current;
-            content.push(bead(look, glyph, size, ink, reached, humming))
+            // A rail's symbol is a bead, a failed one's too: it lights once reached, a failed one
+            // never, and hums while its work runs.
+            let reached = self.state.reached() && !self.failed;
+            let inks = if self.failed {
+                Inks {
+                    rest: c.error,
+                    lit: c.error,
+                }
+            } else {
+                Inks {
+                    rest: muted,
+                    lit: c.primary,
+                }
+            };
+            let level = if self.failed { Some(0.0) } else { self.light };
+            content.push(bead(look, glyph, size, inks, reached, level, self.running))
         };
         let chip = || state_chip(look, self.state, self.words, selected);
         let held: Element<'a, M> = if self.mark {

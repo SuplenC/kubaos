@@ -17,3 +17,5 @@ A row each, `size.control_md` (40) tall, its sides 16 in, as a list row's are, s
 **Motion:** a row moved glides to its new place and the row it passed to its own, each over `medium` on `standard_decel`; reduce motion moves them at once.
 
 **Keys:** Tab reaches each row, then its switch. Alt+↑ and Alt+↓ move the focused row a place, the focus moving with it. A row is dragged by its handle, a place at a time as the pointer passes a row's height.
+
+**The order:** the owner keeps it. A move is told as a row's place before and after (`on_move`, `moved`), a switch as the row's place and its new value (`on_toggle`, `toggled`). In `kubaos-ui` the list draws the order it is given, so the owner moves its things and hands them back. QML's list moves its rows itself as it tells the move: handed back `items` in that order and with those switches, it keeps its rows, each with its own switch and focus; any other `items` it lays out afresh, in their own order.
