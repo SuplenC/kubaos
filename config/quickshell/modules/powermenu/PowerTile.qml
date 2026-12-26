@@ -24,11 +24,13 @@ K.Pressable {
     // Where its tooltip sits across it: "start" or, near the card's end, "end".
     property string tipHeld: "start"
     property bool tipShown: false
+    // It takes no hold while the card asks first or an action is under way, and looks as it did.
+    property bool still: false
     // How far the tint has filled it, 0 to 1.
     property real hold: 0
 
     readonly property bool lit: root.focused && root.enabled
-    readonly property bool holding: root.held && root.enabled && (root.keyDown || (root.pointerDown && root.pointerOver))
+    readonly property bool holding: root.held && root.enabled && !root.still && (root.keyDown || (root.pointerDown && root.pointerOver))
 
     // Held to the end.
     signal committed

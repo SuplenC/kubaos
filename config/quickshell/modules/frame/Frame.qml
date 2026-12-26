@@ -209,13 +209,23 @@ Scope {
             onTriggered: root.peeking = onBar.hovered
         }
 
+        // The power menu's desktop: the stills of this screen's windows and the lights over them,
+        // under the bar and the menu's card, while the menu is open and until its move ends.
+        PowerRoom {
+            id: powerRoom
+
+            anchors.fill: parent
+            screen: root.screen
+        }
+
         K.Desk {
             id: desk
 
             anchors.fill: parent
             barFoot: bar.foot
-            // Far enough that its shadow is off the screen too.
-            barLift: (1 - root.reveal) * (bar.foot + K.Tokens.shadow.glass.y + K.Tokens.shadow.glass.blur)
+            // Far enough that its shadow is off the screen too. The power menu's room slides it
+            // up for Lock's look and as the room goes down.
+            barLift: (1 - root.reveal * (powerRoom.active ? powerRoom.n.barred : 1)) * (bar.foot + K.Tokens.shadow.glass.y + K.Tokens.shadow.glass.blur)
 
             bar: Bar {
                 id: bar
@@ -225,6 +235,7 @@ Scope {
                 screen: root.screen
                 window: root
                 layout: Settings.barLayout
+                opacity: powerRoom.active ? powerRoom.n.bar : 1
 
                 HoverHandler {
                     id: onBar
@@ -303,6 +314,7 @@ Scope {
                     id: powerMenu
 
                     desk: desk
+                    room: powerRoom
                     shown: root.panel === "powermenu"
                 }
 
@@ -351,6 +363,27 @@ Scope {
                     }
                 }
             }
+        }
+
+        // At Lock's look the bar's time hands over to the clock flying out of it.
+        Binding {
+            target: bar.clock
+            property: "timeShown"
+            value: powerRoom.n.barTime
+            when: powerRoom.active
+        }
+
+        Binding {
+            target: bar.clock
+            property: "aroundShown"
+            value: powerRoom.n.around
+            when: powerRoom.active
+        }
+
+        // Over everything, the bar included: the black and the boot splash's sign.
+        PowerSplash {
+            anchors.fill: parent
+            numbers: powerRoom.n
         }
     }
 

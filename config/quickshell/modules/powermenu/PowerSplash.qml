@@ -1,0 +1,64 @@
+import QtQuick
+import KubaOS.Components as K
+
+// The black and the boot splash's sign over everything once Restart or Shut down is held to the
+// end (`PowerRoom`'s numbers): the sign comes up lit as the room goes dark, then goes out a group
+// of tubes at a time, OS first and ク last, and the screen stays black. The sign is the splash's
+// own pictures (`system/files/plymouth/kubaos/`, installed as the Plymouth theme): the dead glass
+// and a layer of tubes per group, drawn at the size the splash draws them, in device pixels at 1,
+// or at 2 on a screen `boot.plymouth_2x_from` device pixels tall or taller, in the exact centre of
+// the screen, so the sign never moves between the shell and the splash.
+Item {
+    id: root
+
+    // The room's numbers: `splash`, `black`, `sign`, `glass` and each group's.
+    required property var numbers
+    // Where the splash's pictures are: the installed Plymouth theme.
+    property string folder: "/usr/share/plymouth/themes/kubaos"
+
+    readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
+    readonly property string suffix: root.height * root.dpr >= K.Tokens.boot.plymouth_2x_from ? "@2x" : ""
+    // The sign's size in logical pixels: its pictures' own, in device pixels.
+    readonly property real signWidth: glass.sourceSize.width / root.dpr
+    readonly property real signHeight: glass.sourceSize.height / root.dpr
+
+    visible: root.numbers.splash > 0
+    opacity: root.numbers.splash
+
+    Rectangle {
+        anchors.fill: parent
+        color: K.Tokens.color.scrim
+        opacity: root.numbers.black
+    }
+
+    // On whole device pixels, a tie toward the start as the splash's `Math.Int` puts it.
+    Item {
+        x: Math.floor((root.width - root.signWidth) / 2 * root.dpr) / root.dpr
+        y: Math.floor((root.height - root.signHeight) / 2 * root.dpr) / root.dpr
+        width: root.signWidth
+        height: root.signHeight
+        opacity: root.numbers.sign
+
+        Image {
+            id: glass
+
+            anchors.fill: parent
+            source: `file://${root.folder}/sign-base${root.suffix}.png`
+            opacity: root.numbers.glass
+            smooth: false
+        }
+
+        Repeater {
+            model: ["ku", "ba", "dakuten", "kuba", "os"]
+
+            delegate: Image {
+                required property string modelData
+
+                anchors.fill: parent
+                source: `file://${root.folder}/sign-${modelData}${root.suffix}.png`
+                opacity: root.numbers[modelData] ?? 1
+                smooth: false
+            }
+        }
+    }
+}
