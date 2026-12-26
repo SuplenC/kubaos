@@ -29,10 +29,13 @@ use iced::widget::text::IntoFragment;
 
 use crate::color;
 use crate::component::button::Preview;
+use crate::control::Control;
 use crate::control::Face;
 use crate::control::Ink;
 use crate::control::Moment;
 use crate::control::control;
+use crate::fade::Timing;
+use crate::fade::fading;
 use crate::focus::Tone;
 use crate::focus::focus_ring;
 use crate::icon::Icon;
@@ -45,6 +48,8 @@ use crate::probe::Fixed;
 use crate::snap::centre;
 use crate::text::text;
 use crate::tokens;
+use crate::tokens::Duration;
+use crate::tokens::Easing;
 use crate::tokens::IconSize;
 use crate::tokens::Opacity;
 use crate::tokens::Radius;
@@ -230,45 +235,67 @@ impl<'a, M: Clone + 'a> Check<'a, M> {
     }
 }
 
-/// A checkbox's box on its own, `ticked` or not, for a part that is the control: a list's row or a
-/// choice card.
+/// A checkbox's box on its own, `ticked` or not, for a part that is the control: a list's row. Its
+/// tick comes and goes at once, as a checkbox's does.
 pub(crate) fn box_alone<'a, M: Clone + 'a>(look: &Look, ticked: bool, enabled: bool) -> Element<'a, M> {
-    alone(
-        look,
-        Mark::Tick(if ticked { Tick::Full } else { Tick::Empty }),
-        enabled,
-        ticked,
-    )
+    alone(look, Mark::Tick(tick_of(ticked)), enabled, Shows::Cut).into()
+}
+
+/// A checkbox's box on its own for a part that is the control, a choice card, its tick fading with
+/// the box as it is `ticked` or not.
+pub(crate) fn box_fading<'a, M: Clone + 'a>(look: &Look, ticked: bool, enabled: bool) -> Control<'a, M> {
+    alone(look, Mark::Tick(tick_of(ticked)), enabled, Shows::Fades)
 }
 
 /// A radio's disc on its own, `picked` or not, for a part that is the control: a choice card.
-pub(crate) fn disc_alone<'a, M: Clone + 'a>(look: &Look, picked: bool, enabled: bool) -> Element<'a, M> {
-    alone(look, Mark::Dot(picked), enabled, false)
+pub(crate) fn disc_alone<'a, M: Clone + 'a>(look: &Look, picked: bool, enabled: bool) -> Control<'a, M> {
+    alone(look, Mark::Dot(picked), enabled, Shows::Cut)
 }
 
-/// `mark`'s box or disc on its own, fading as it is picked, with the tick where `tick`: the
+fn tick_of(ticked: bool) -> Tick {
+    if ticked { Tick::Full } else { Tick::Empty }
+}
+
+/// How a lone box's tick comes and goes.
+#[derive(Clone, Copy)]
+enum Shows {
+    /// There only while ticked.
+    Cut,
+    /// Fading in and out over the box's own fade, and said nowhere once gone, as a clear part is.
+    Fades,
+}
+
+/// `mark`'s box or disc on its own, fading as it is picked, with its tick as `shows` says: the
 /// control is the part round it.
-fn alone<'a, M: Clone + 'a>(look: &Look, mark: Mark, enabled: bool, tick: bool) -> Element<'a, M> {
+fn alone<'a, M: Clone + 'a>(look: &Look, mark: Mark, enabled: bool, shows: Shows) -> Control<'a, M> {
     let recipe = |r: &tokens::Recipe| color::recipe(&look.colors, look.mode, r);
     let side = f32::from(Size::Check.px());
     let picked = mark.picked();
-    let tick: Element<'a, M> = if tick {
-        centre(look.scale, inked(look, Icon::Check, IconSize::S16))
-    } else {
-        widget::Space::new().into()
+    let ticked = mark == Mark::Tick(Tick::Full);
+    let mark_ink = Ink::steady(recipe(&tokens::ON_PRIMARY_FILL));
+    let (tick, off_ink): (Element<'a, M>, Ink) = match shows {
+        Shows::Cut if ticked => (
+            centre(look.scale, inked(look, Icon::Check, IconSize::S16)),
+            Ink::steady(Color::TRANSPARENT),
+        ),
+        Shows::Cut => (widget::Space::new().into(), Ink::steady(Color::TRANSPARENT)),
+        // The fade is the tick's opacity, so its ink stays as it is rather than fading twice.
+        Shows::Fades => {
+            let fade = (Duration::Short, Easing::Standard);
+            let timing = Timing {
+                comes: fade,
+                goes: fade,
+            };
+            let tick = centre(look.scale, inked(look, Icon::Check, IconSize::S16));
+            (fading(look, tick, ticked, timing).into(), mark_ink)
+        }
     };
     let content = widget::container(tick).width(side).height(side);
-    control(
-        look,
-        content,
-        mark.corner(),
-        Ink::steady(recipe(&tokens::ON_PRIMARY_FILL)),
-    )
-    .face(Shape::new(look, mark))
-    .checked(picked)
-    .off_ink(Ink::steady(Color::TRANSPARENT))
-    .enabled(enabled)
-    .into()
+    control(look, content, mark.corner(), mark_ink)
+        .face(Shape::new(look, mark))
+        .checked(picked)
+        .off_ink(off_ink)
+        .enabled(enabled)
 }
 
 /// The box or the disc at the control's start, with a checkbox's dash or a radio's dot.

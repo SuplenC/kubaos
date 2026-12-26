@@ -28,6 +28,7 @@
 //!   takes in each state: the control (a [`crate::component::button`]'s kinds).
 //! - Which control has focus, and whether a key holds it: the app.
 
+use std::cell::Cell;
 use std::slice;
 use std::time::Instant;
 
@@ -195,6 +196,7 @@ pub fn control<'a, M: 'a>(
         press_picks: false,
         dims_ink: false,
         part: false,
+        follows: false,
         face: None,
         checked: None,
         focused: false,
@@ -227,6 +229,7 @@ pub struct Control<'a, M> {
     press_picks: bool,
     dims_ink: bool,
     part: bool,
+    follows: bool,
     face: Option<Box<dyn Face + 'a>>,
     checked: Option<bool>,
     focused: bool,
@@ -345,6 +348,17 @@ impl<'a, M: Clone + 'a> Control<'a, M> {
         Control { part: true, ..self }
     }
 
+    /// A part that is hovered and pressed as the control round it is, its fill or face showing
+    /// that one's pointer and press as its own: a choice card's mark.
+    #[must_use]
+    pub fn follows(self) -> Self {
+        Control {
+            part: true,
+            follows: true,
+            ..self
+        }
+    }
+
     /// Whether the keyboard is on it.
     #[must_use]
     pub fn focused(self, focused: bool) -> Self {
@@ -439,6 +453,7 @@ impl<'a, M: Clone + 'a> From<Control<'a, M>> for Element<'a, M> {
             press_picks: control.press_picks,
             dims_ink: control.dims_ink,
             part: control.part,
+            follows: control.follows,
             face: control.face,
             checked: control.checked,
             enabled,
@@ -561,6 +576,7 @@ struct Pressable<'a, M> {
     press_picks: bool,
     dims_ink: bool,
     part: bool,
+    follows: bool,
     face: Option<Box<dyn Face + 'a>>,
     checked: Option<bool>,
     enabled: bool,
@@ -572,6 +588,13 @@ struct Pressable<'a, M> {
     ring: Option<HoldRing>,
     pin: Option<Pin>,
     least: f32,
+}
+
+thread_local! {
+    /// The hover and press of the control whose content is being drawn, which a part that
+    /// [`Control::follows`] it shows as its own. Drawing is on one thread, one control inside
+    /// another, so each lends its own to what it holds and gives the outer one's back after.
+    static AROUND: Cell<(f32, f32)> = const { Cell::new((0.0, 0.0)) };
 }
 
 /// A control's pointer, press, light and hold.
@@ -914,8 +937,12 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Pressable<'_, M> {
         let state = tree.state.downcast_ref::<State>();
         let signs = self.look.signs();
         let lit = state.light.value(motion, now);
-        let press = state.press.value(motion, now);
-        let rise = rise(state.hover.value(motion, now), press);
+        let (hover, press) = if self.follows {
+            AROUND.get()
+        } else {
+            (state.hover.value(motion, now), state.press.value(motion, now))
+        };
+        let rise = rise(hover, press);
         let picked = state.checked.value(motion, now);
         let checked = if self.press_picks { picked.max(press) } else { picked };
         let (fill, ink) = self.shown(lit, signs, rise, checked, style.text_color);
@@ -952,9 +979,11 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Pressable<'_, M> {
             }
         }
         let inked = renderer::Style { text_color: ink };
+        let lent = AROUND.replace((hover, press));
         self.content
             .as_widget()
             .draw(&tree.children[0], renderer, theme, &inked, content, cursor, viewport);
+        AROUND.set(lent);
         let (held, hold_fill) = match (self.held, &self.hold) {
             (Some((held, fill)), _) => (held, fill),
             (None, Some((_, fill))) => (state.holding.value(motion, now), *fill),

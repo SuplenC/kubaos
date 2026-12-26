@@ -3,7 +3,8 @@
 //! # Owns
 //!
 //! - [`lit_card`]: the card's fill, touched with the accent as it is lit, the tube in `primary`
-//!   inside its edge, the glow outside it and round its tile at night, and the strike.
+//!   inside its edge, the glow outside it and round its tile at night, and the strike, its light
+//!   lent to what it holds ([`focus::lending`]).
 //!
 //! # Not here
 //!
@@ -272,9 +273,12 @@ impl<M> Widget<M, Theme, Renderer> for Light<'_, M> {
             rings(renderer, look, tile, Radius::Control, c.primary, glow, &far);
         }
         if let Some(content) = layout.children().next() {
-            self.content
-                .as_widget()
-                .draw(&tree.children[0], renderer, theme, style, content, cursor, viewport);
+            // Its tile, its foot and the glow round its symbol, title and mark light with it.
+            focus::lending(lit, || {
+                self.content
+                    .as_widget()
+                    .draw(&tree.children[0], renderer, theme, style, content, cursor, viewport);
+            });
         }
         if lit > 0.0 {
             let tube = Border {

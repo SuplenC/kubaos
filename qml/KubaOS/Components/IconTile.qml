@@ -34,8 +34,10 @@ Item {
     // layout's star.
     property bool accent: false
     // How far it is lit, 0 to 1: a picked lg choice card's tile, tinted `primary` at `opacity.tint`
-    // and its symbol in `primary`.
+    // and its symbol in `primary`, glowing near.
     property real lit: 0
+    // How brightly the signs burn, 0 to 1, for a lit tile's glow.
+    property real signs: K.Look.signs
     // On a dialog, who asks: the dialog's glass is the highest container at night, so the tile
     // steps down to `surface_container` there; by day the glass is a step from the tile's own fill,
     // too close to read, so the tile is `outline_variant` with its symbol or initial in
@@ -175,12 +177,26 @@ Item {
     }
 
     K.Icon {
+        id: symbol
+
         x: K.Look.snap((root.side - width) / 2, root.dpr)
         y: K.Look.snap((root.side - height) / 2, root.dpr)
         visible: !root.pictured && !root.counts && root.icon !== ""
         name: root.icon
         size: root.glyph
         color: root.ink
+
+        // Lit with a picked lg choice card, it glows near as far as the card's light.
+        K.LitContent {
+            follows: true
+            light: root.lit
+            which: "near"
+            signs: root.signs
+            copy: K.Icon {
+                name: symbol.name
+                size: symbol.size
+            }
+        }
     }
 
     K.Text {

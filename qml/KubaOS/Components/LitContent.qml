@@ -12,6 +12,10 @@ Item {
 
     // Whether the control is lit.
     property bool shown: false
+    // Whether it follows the light of a lit surface it lies on (`light`, 0 to 1), striking on with
+    // it, rather than fading on its own: a picked lg choice card's symbol, title and mark.
+    property bool follows: false
+    property real light: 0
     // The tone the glow lights in, as `FocusRing`'s.
     property string tone: "accent"
     // `content` for content drawn in its tone with nothing under it, `label` for a label on a fill,
@@ -73,10 +77,12 @@ Item {
 
     anchors.fill: parent
     z: -1
-    opacity: root.shown ? 1 : 0
+    opacity: root.follows ? root.light : root.shown ? 1 : 0
     visible: root.opacity > 0 && root.signs > 0
 
     Behavior on opacity {
+        enabled: !root.follows
+
         NumberAnimation {
             duration: Tokens.duration.short
             easing.type: Easing.BezierSpline

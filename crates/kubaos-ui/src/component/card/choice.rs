@@ -1,7 +1,8 @@
 //! Choice cards: one of a set to pick from, saying what each choice means.
 //!
 //! Picked as radios (one of the set) or as checkboxes (any of it), a card's mark at the end of its
-//! title's first line is a radio's disc or a checkbox's box. Picked or pressed, its title and
+//! title's first line is a radio's disc or a checkbox's box, lit, hovered and pressed with the
+//! card, a checkbox's tick fading in and out with its box. Picked or pressed, its title and
 //! symbol are the accent's words (`primary_lit`), fading over `short`, with the label glow round
 //! them at night while the signs are on; its tube is cold, since the accent already means picked.
 //! Disabled, it keeps its resting surface and its words, symbol and mark go grey.
@@ -9,9 +10,10 @@
 //! An lg card is a page's whole question: its symbol on an lg icon tile with the mark at the line's
 //! end, its title in `heading` over its line in `body`, and what picking it brings at its foot.
 //! Picked, it is lit as the neon is: the tube in `primary` inside its edge, glowing near and far at
-//! night, its tile tinted and its fill touched with the accent; it strikes on through
-//! `neon.strike` over `strike` (over `short`, without the flicker; at once with reduce motion) and
-//! goes out over `short`.
+//! night, its tile tinted and glowing far, its symbol, its title and its box glowing near, its
+//! foot's symbols lit and its fill touched with the accent, each as far as its light; it strikes
+//! on through `neon.strike` over `strike` (over `short`, without the flicker; at once with reduce
+//! motion) and goes out over `short`.
 //!
 //! # Owns
 //!
@@ -33,7 +35,7 @@ use iced::widget::container;
 use self::light::lit_card;
 use crate::color;
 use crate::component::button::Preview;
-use crate::component::check::box_alone;
+use crate::component::check::box_fading;
 use crate::component::check::disc_alone;
 use crate::component::icon_tile::TileSize;
 use crate::component::icon_tile::icon_tile;
@@ -41,6 +43,7 @@ use crate::control::Ink;
 use crate::control::control;
 use crate::elevation::Sunken;
 use crate::elevation::above;
+use crate::focus;
 use crate::focus::ContentGlow;
 use crate::focus::Drawn;
 use crate::focus::Tone;
@@ -291,18 +294,22 @@ impl<M: Clone> ChoiceCard<M> {
         };
         let mark = self.mark.then(|| self.mark_slot(look, enabled));
         if lg {
-            let badge = icon_tile(self.glyph.unwrap_or(Icon::Check), TileSize::Lg);
-            let badge = if self.picked && enabled { badge.lit() } else { badge };
+            // Its tile lights as far as the card does.
+            let badge = icon_tile(self.glyph.unwrap_or(Icon::Check), TileSize::Lg).lit();
             let lead = row(look, Gap::NONE).width(Extent::Fill).push(badge.view(look));
             let lead = match mark {
                 Some(mark) => lead.push(fill()).push(mark),
                 None => lead,
             };
-            let title = glowing(
+            let title = lit_content(
+                look,
                 inked_filling(self.title.clone(), Type::Heading),
                 Drawn::Wrapped(self.title.clone(), Type::Heading),
+                true,
+                Tone::Accent,
                 ContentGlow::Near,
-            );
+            )
+            .follows_surface();
             let mut named = stack(look, Space::S4).width(Extent::Fill).push(title);
             if let Some(subtitle) = self.subtitle.clone() {
                 named = named.push(filling_text(subtitle, Type::Body, subtitle_ink));
@@ -313,15 +320,16 @@ impl<M: Clone> ChoiceCard<M> {
                 .push(lead)
                 .push(named);
             if !self.foot.is_empty() {
-                let foot_ink = if self.picked && enabled {
-                    c.primary
-                } else {
-                    c.on_surface_variant
+                // Each line's symbol lights as far as the card does, mixed as it is drawn.
+                let lit_ink = move |_: &iced::Theme| container::Style {
+                    text_color: Some(color::mix(c.on_surface_variant, c.primary, focus::surface_light())),
+                    ..container::Style::default()
                 };
                 let lines = self.foot.iter().map(|(glyph, words)| {
+                    let symbol = widget::container(icon::inked(look, *glyph, Type::Small.icon())).style(lit_ink);
                     row(look, Space::S8)
                         .center()
-                        .push(icon::icon(look, *glyph, Type::Small.icon(), foot_ink))
+                        .push(symbol)
                         .push(text::text(words.clone(), Type::Small, c.on_surface_variant))
                         .into()
                 });
@@ -371,7 +379,21 @@ impl<M: Clone> ChoiceCard<M> {
     {
         let mark = match self.picks {
             Picks::One => disc_alone(look, self.picked, enabled),
-            Picks::Many => box_alone(look, self.picked, enabled),
+            Picks::Many => box_fading(look, self.picked, enabled),
+        };
+        // Lit, hovered and pressed with the card, as its own box would be.
+        let mark = mark.follows().focused(self.focused && enabled);
+        let corner = match self.picks {
+            Picks::One => Radius::Full,
+            Picks::Many => Radius::Small,
+        };
+        // An lg card's box glows near as far as the card is lit.
+        let mark: Element<'a, M> = if self.size == ChoiceSize::Lg {
+            lit_content(look, mark, Drawn::Box(corner), true, Tone::Accent, ContentGlow::Near)
+                .follows_surface()
+                .into()
+        } else {
+            mark.into()
         };
         let line = f32::from(Type::Subheading.line());
         let side = f32::from(Size::Check.px());

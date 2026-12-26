@@ -32,6 +32,7 @@
 //! - A control's own fills and labels in each state: the control.
 //! - The stutter and reduce-motion settings: [`Motion`], which the app puts in its [`Look`].
 
+use std::cell::Cell;
 use std::slice;
 use std::time::Instant;
 
@@ -82,6 +83,7 @@ use crate::tokens;
 use crate::tokens::Duration;
 use crate::tokens::Easing;
 use crate::tokens::IconSize;
+use crate::tokens::Radius;
 use crate::tokens::Type;
 
 /// The tone a control's neon lights in: its own, so focus never hides what a control is for or
@@ -879,6 +881,8 @@ pub enum Drawn {
     /// A morphing symbol at a size, as [`crate::icon::morphing`] draws it: its glow follows its
     /// shapes where they stand.
     Morph(Morph, IconSize),
+    /// A box filling its bounds at a corner: a checkbox's box or a radio's disc.
+    Box(Radius),
 }
 
 impl Drawn {
@@ -909,6 +913,7 @@ pub fn lit_content<'a, M: 'a>(
         focused,
         tone,
         which,
+        follows: false,
     }
 }
 
@@ -920,6 +925,35 @@ pub struct LitContent<'a, M> {
     focused: bool,
     tone: Tone,
     which: ContentGlow,
+    follows: bool,
+}
+
+impl<M> LitContent<'_, M> {
+    /// Lit as far as the lit surface round it is ([`lending`]), striking on with it, rather than
+    /// fading on its own: a picked lg choice card's symbol, title and mark.
+    #[must_use]
+    pub(crate) fn follows_surface(self) -> Self {
+        LitContent { follows: true, ..self }
+    }
+}
+
+thread_local! {
+    /// How lit the lit surface being drawn is, which the parts that follow it take as their own.
+    /// Drawing is on one thread, one widget inside another, so a surface lends its light to what
+    /// it holds and gives back the one round it after.
+    static SURFACE: Cell<Option<f32>> = const { Cell::new(None) };
+}
+
+/// Runs `draw` with `lit` lent to what it draws, as the light of the surface it lies on.
+pub(crate) fn lending(lit: f32, draw: impl FnOnce()) {
+    let round = SURFACE.replace(Some(lit));
+    draw();
+    SURFACE.set(round);
+}
+
+/// How lit the surface being drawn is, 0 to 1: all of it where nothing lends a light.
+pub(crate) fn surface_light() -> f32 {
+    SURFACE.get().unwrap_or(1.0)
 }
 
 impl<M> std::fmt::Debug for LitContent<'_, M> {
@@ -929,6 +963,7 @@ impl<M> std::fmt::Debug for LitContent<'_, M> {
             .field("focused", &self.focused)
             .field("tone", &self.tone)
             .field("which", &self.which)
+            .field("follows", &self.follows)
             .finish_non_exhaustive()
     }
 }
@@ -942,6 +977,7 @@ impl<'a, M: 'a> From<LitContent<'a, M>> for Element<'a, M> {
             rings: content_rings(lit.look.scale, lit.which),
             signs: lit.look.signs(),
             focused: lit.focused,
+            follows: lit.follows,
             scale: lit.look.scale,
             motion: lit.look.motion,
         })
@@ -955,6 +991,7 @@ struct Glowing<'a, M> {
     rings: Vec<(f32, f32)>,
     signs: f32,
     focused: bool,
+    follows: bool,
     scale: Scale,
     motion: Motion,
 }
@@ -1015,6 +1052,15 @@ impl<M> Glowing<'_, M> {
                 clip,
             ),
             Drawn::Morph(pair, size) => pair.fill(renderer, at, f32::from(size.px()), morphed, color),
+            Drawn::Box(corner) => renderer.fill_quad(
+                renderer::Quad {
+                    bounds,
+                    border: Border::default().rounded(radius(*corner)),
+                    snap: true,
+                    ..renderer::Quad::default()
+                },
+                Background::Color(color),
+            ),
         }
     }
 }
@@ -1129,7 +1175,12 @@ impl<M> Widget<M, Theme, Renderer> for Glowing<'_, M> {
         let Some(content) = layout.children().next() else {
             return;
         };
-        let lit = tree.state.downcast_ref::<Light>().value(self.motion, Instant::now()) * self.signs;
+        let light = if self.follows {
+            surface_light()
+        } else {
+            tree.state.downcast_ref::<Light>().value(self.motion, Instant::now())
+        };
+        let lit = light * self.signs;
         if lit > 0.0 {
             let bounds = content.bounds();
             let drawn = self.drawn.cut(bounds.width);

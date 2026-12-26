@@ -14,7 +14,8 @@ import KubaOS.Components as K
 // end, its title in `heading` over its line in `body`, and what picking it brings at its foot
 // (`foot`, `{glyph, label}` a line). Picked, it is lit as the neon is: the tube in `primary` inside
 // its edge, glowing near and far at night while the signs are on, its tile tinted and glowing far,
-// its title glowing near and its fill touched with the accent; it strikes on through `neon.strike`
+// its symbol, its title and its box glowing near, its foot's symbols lit and its fill touched with
+// the accent, each as far as its light; it strikes on through `neon.strike`
 // over `strike` (over `short` without the flicker, at once with reduce motion) and goes out over
 // `short`.
 //
@@ -316,6 +317,7 @@ K.Pressable {
                 size: "Lg"
                 icon: root.glyph === "" ? "check" : root.glyph
                 lit: root.lightness
+                signs: root.signs
             }
 
             K.Fill {
@@ -436,6 +438,8 @@ K.Pressable {
 
         K.LitContent {
             shown: root.checked && root.enabled
+            follows: root.lg
+            light: root.lightness
             which: words.which
             signs: root.signs
             copy: K.Text {
@@ -475,13 +479,26 @@ K.Pressable {
             }
 
             K.Icon {
-                visible: root.picks === "many" && root.checked
+                visible: root.picks === "many"
                 x: K.Look.snap((Tokens.size.check - Tokens.icon.s16) / 2, root.dpr)
                 y: K.Look.snap((Tokens.size.check - Tokens.icon.s16) / 2, root.dpr)
                 opacity: shape.shown
                 name: "check"
                 size: Tokens.icon.s16
                 color: shape.mark
+            }
+
+            // An lg card's box glows near as far as the card is lit.
+            K.LitContent {
+                follows: true
+                light: root.lightness
+                which: "near"
+                signs: root.signs
+                copy: Rectangle {
+                    width: Tokens.size.check
+                    height: Tokens.size.check
+                    radius: shape.radius
+                }
             }
         }
     }

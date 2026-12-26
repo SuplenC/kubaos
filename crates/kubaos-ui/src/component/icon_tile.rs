@@ -26,8 +26,14 @@ use iced::widget::svg;
 
 use self::drawing::Source;
 use crate::color;
+use crate::focus;
+use crate::focus::ContentGlow;
+use crate::focus::Drawn;
+use crate::focus::Tone;
+use crate::focus::lit_content;
 use crate::icon::Icon;
 use crate::icon::icon;
+use crate::icon::inked;
 use crate::look::Look;
 use crate::look::radius;
 use crate::probe;
@@ -236,7 +242,8 @@ impl IconTile {
     }
 
     /// Lit with the picked lg choice card it leads: the accent at `opacity.tint` over its fill,
-    /// its symbol in the accent.
+    /// its symbol in the accent, glowing near, each as far as the card's light
+    /// ([`focus::surface_light`]).
     #[must_use]
     pub(crate) fn lit(self) -> Self {
         IconTile {
@@ -259,6 +266,7 @@ impl IconTile {
 
     pub fn view<'a, M: 'a>(self, look: &Look) -> Element<'a, M> {
         let c = look.colors;
+        let lit = self.tint == Tint::Lit;
         let (tint, ink) = match (self.tint, look.mode) {
             (Tint::Danger, _) => (c.error, c.on_error),
             (Tint::OnDialog, Mode::Dark) => (c.surface_container, c.on_surface_variant),
@@ -287,17 +295,39 @@ impl IconTile {
                 .border_radius(corner)
                 .opacity(shown)
                 .into(),
+            (None, Mark::Symbol(glyph)) if lit => {
+                let size = self.size.icon();
+                let glowing = lit_content(
+                    look,
+                    inked(look, glyph, size),
+                    Drawn::Symbol(glyph, size),
+                    true,
+                    Tone::Accent,
+                    ContentGlow::Near,
+                );
+                centre(look.scale, glowing.follows_surface())
+            }
             (None, Mark::Symbol(glyph)) => centre(look.scale, icon(look, glyph, self.size.icon(), ink)),
             (None, Mark::Initial(letter)) => initial::letter(letter, self.size.initial(), ink, look.scale),
         };
-        let tile = widget::container(inside)
-            .width(side)
-            .height(side)
-            .style(move |_theme| container::Style {
+        let tile = widget::container(inside).width(side).height(side).style(move |_theme| {
+            // A lit tile's colours are mixed as it is drawn, from the light round it.
+            let (tint, ink) = if lit {
+                let light = focus::surface_light();
+                (
+                    color::mix(c.surface_container_highest, tint, light),
+                    color::mix(c.on_surface_variant, ink, light),
+                )
+            } else {
+                (tint, ink)
+            };
+            container::Style {
                 background: Some(Background::Color(tint)),
                 border: Border::default().rounded(corner),
+                text_color: Some(ink),
                 ..container::Style::default()
-            });
+            }
+        });
         let variant = if initials { "initials" } else { "" };
         probe::component("IconTile", [self.size.name(), variant, ""], Fixed::BOTH, tile)
     }
