@@ -658,6 +658,17 @@
   padding-left: var(--space-s8);
 }
 
+/* Never wider than its room: its label, cut at an ellipsis, gives way. */
+.k-chip {
+  max-width: 100%;
+}
+
+.k-chip > .k-row,
+.k-chip > .k-row > .k-text {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
 /* A chip of its symbol alone: a square, the symbol centred in it. */
 .k-chip[data-icon-only] {
   justify-content: center;
