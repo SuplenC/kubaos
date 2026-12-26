@@ -57,6 +57,7 @@ TestCase {
         lock.moment = "rest";
         lock.picture = "";
         lock.phase = "rest";
+        lock.given = {};
         lock.field.text = "";
         lock.forceActiveFocus();
         submitted.clear();
@@ -375,6 +376,63 @@ TestCase {
         compare(lock.playing, "waking");
         suite.playOut();
         compare(lock.phase, "awake");
+    }
+
+    function test_numbers_given_stand_over_the_phase_until_a_move_plays() {
+        lock.phase = "desktop";
+        lock.given = {
+            windows: 0,
+            wake: 1
+        };
+
+        compare(lock.n.windows, 0);
+        compare(lock.n.wake, 1);
+        compare(lock.n.barred, 1, "what isn't given is the phase's");
+
+        lock.lockIn(false);
+
+        compare(lock.given, {});
+        compare(lock.n.windows, 0, "the move starts from where the given numbers stood");
+    }
+
+    function test_locked_from_the_power_menus_look_it_settles_to_rest_data() {
+        return [
+            {
+                tag: "moving",
+                reduced: false
+            },
+            {
+                tag: "reduced",
+                reduced: true
+            }
+        ];
+    }
+
+    function test_locked_from_the_power_menus_look_it_settles_to_rest(data) {
+        K.Motion.reduced = data.reduced;
+        lock.phase = "desktop";
+
+        lock.lockFrom({
+            wake: 1,
+            dim: 1,
+            lift: 1,
+            dock: 0,
+            push: 1,
+            barred: 0,
+            windows: 0,
+            clock: 1,
+            kicker: 0,
+            barTime: 0,
+            around: 0
+        });
+
+        compare(lock.playing, "settling");
+        compare(lock.n.windows, 0);
+        suite.playOut();
+        compare(lock.phase, "rest");
+        compare(lock.n.wake, 0);
+        compare(lock.n.kicker, 1);
+        compare(lock.n.windows, 0);
     }
 
     function test_locking_still_goes_straight_to_rest() {

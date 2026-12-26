@@ -57,6 +57,16 @@ function restingReduced() {
     return [track("entry", 1, 0, "short", "standard"), track("dim", 1, 0, "short", "standard"), track("wake", 1, 0, "short", "standard"), track("clock", 1, 0, "short", "standard"), track("lift", 1, 0, "instant", "standard", "short"), track("reveal", 1, 0, "instant", "standard", "short"), track("clock", 0, 1, "short", "standard", "short")];
 }
 
+// From the power menu's look at Lock, the lock awake with no field: back to rest, as from awake,
+// the kicker coming in.
+function settling() {
+    return resting().concat([track("kicker", 0, 1, "short", "standard", "medium")]);
+}
+
+function settlingReduced() {
+    return restingReduced().concat([track("kicker", 0, 1, "short", "standard")]);
+}
+
 function locking() {
     return [track("windows", 1, 0, "medium", "emphasized_accel"), track("size", 1, "behind", "medium", "emphasized_accel"), track("barred", 1, 0, "medium", "emphasized_accel"), track("clock", 0, 1, "instant", "standard"), track("barTime", 1, 0, "micro", "standard"), track("around", 1, 0, "micro", "standard"), track("dock", 1, 0, "long", "emphasized_decel", "micro"), track("push", 0, 1, "long", "emphasized_decel", "micro"), track("kicker", 0, 1, "short", "standard", ["micro", "medium"])];
 }
@@ -130,6 +140,11 @@ const MOVES = {
     locking: {
         tracks: locking,
         reduced: lockingReduced,
+        ends: "rest"
+    },
+    settling: {
+        tracks: settling,
+        reduced: settlingReduced,
         ends: "rest"
     },
     waking: {

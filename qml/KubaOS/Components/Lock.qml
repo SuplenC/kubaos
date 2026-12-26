@@ -110,6 +110,13 @@ Item {
         root.play("locking");
     }
 
+    // Locked from the power menu's look at Lock: from where `look` (its numbers) stands, the
+    // blur and the dim clear and the clock goes the rest of the way home, its kicker coming in.
+    function lockFrom(look: var): void {
+        root.given = look;
+        root.play("settling");
+    }
+
     // Wakes it, `typed` landing in the field as its first character. A key while it locks or goes
     // back to rest wakes it from where it is.
     function wake(typed: string): void {
@@ -205,8 +212,13 @@ Item {
         };
     }
 
+    // Numbers its owner stands it at, over those of `phase`, until a move of its own plays: the
+    // power menu's desktop moves the picture, the clock and the still by its own moves, and the
+    // lock taken from the menu's look starts from where the look left them.
+    property var given: ({})
+
     // The numbers now: a move's frame, or still.
-    readonly property var n: player.move !== "" ? player.numbers : root.standing(root.phase)
+    readonly property var n: player.move !== "" ? player.numbers : Object.assign(root.standing(root.phase), root.given)
 
     // The rest clock, the screen's share: on a wide screen `scale.lock_clock` of its height, at most
     // `scale.lock_clock_width` of its width; on a portrait one as large as fits its widest time in
@@ -432,6 +444,7 @@ Item {
                 }
             }
             player.from = Object.assign({}, now);
+            root.given = {};
             // The numbers stand where they are before the move is named, so nothing reads it empty.
             player.numbers = player.from;
             player.tracks = tracks;
