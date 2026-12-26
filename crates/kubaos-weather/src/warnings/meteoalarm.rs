@@ -250,9 +250,12 @@ pub struct Info {
 }
 
 impl Info {
-    /// Whether `other` is this block in another language: the same times and the same areas.
+    /// Whether `other` is this block in another language: the same level, times and areas.
     pub fn says_as(&self, other: &Info) -> bool {
-        self.onset == other.onset && self.expires == other.expires && self.areas == other.areas
+        self.level == other.level
+            && self.onset == other.onset
+            && self.expires == other.expires
+            && self.areas == other.areas
     }
 
     /// Whether it says no particular awareness is required: MeteoAlarm's level 1, green, which is

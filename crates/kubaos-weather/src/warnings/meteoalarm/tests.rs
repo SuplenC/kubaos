@@ -162,6 +162,20 @@ fn the_words_come_from_a_block_that_says_the_same_as_the_one_named() {
 }
 
 #[test]
+fn a_block_at_another_level_is_another_warning() {
+    // The Polish block comes first.
+    let body = String::from_utf8(testing::CAP_POLAND.to_vec()).expect("text").replacen(
+        "<value>2; yellow; Moderate</value>",
+        "<value>3; orange; Severe</value>",
+        1,
+    );
+    let orange = alert(body.as_bytes()).expect("a CAP document");
+
+    assert_eq!(orange.block(0).expect("the Polish block").level, Some(3));
+    assert_eq!(orange.words(1, "pl").expect("words").event, "Yellow Fog warning");
+}
+
+#[test]
 fn an_entry_names_the_info_block_it_stands_for() {
     let entries = feed(testing::FEED_POLAND).expect("a feed");
 
