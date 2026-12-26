@@ -15,6 +15,7 @@ Before/after screenshots of a UI change don't need Docker: `just shots` renders 
 | Command | What |
 |---|---|
 | `just e2e [CHECK...]` | `test/run build`, `test/run warm`, then `test/run e2e`, `--only` the checks named |
+| `just lua-test` | The Hyprland config's Lua tests, every `test/lua/*_test.lua` (the `lua`, `workspaces`, `power` and other checks below run them in the image), under the dev shell's Lua 5.5 against the checkout, with no image: fails when any file fails |
 | `test/run build [--progress=plain] [--no-cache]` | Build the checkout's image, `dotfiles-test:<id>` (below, "Concurrent runs") |
 | `test/run warm` | Realise the `kuba@vm` generation, the home-manager CLI, nixpkgs' `pam_u2f`, `fprintd`, `pamtester` and Chromium into the `dotfiles-nix` volume, then switch once |
 | `test/run e2e [--only a,b] [--keep]` | Every check below, a PASS/FAIL table, exit 1 on any failure. `--keep` leaves the container for `docker exec -it dotfiles-test-e2e-<id> bash`, the name it prints (logs in `/tmp/dotfiles-test/`) |

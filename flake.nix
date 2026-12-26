@@ -261,6 +261,8 @@
               # The Apps catalog's user hooks read T3 Code's JSON with jq, as every KubaOS home
               # has it (home/cli.nix); their tests run them here.
               pkgs.jq
+              # `just lua-test`: the Lua 5.5 that Hyprland runs its config in.
+              pkgs.lua5_5
               pkgs.nodejs_24
               home-manager.packages.${pkgs.stdenv.hostPlatform.system}.default
             ];
