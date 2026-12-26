@@ -1,6 +1,7 @@
 use super::*;
 use crate::testing;
 use crate::testing::at;
+use crate::warnings::sources;
 
 #[test]
 fn a_feed_lists_each_warning_with_its_areas_times_and_document() {
@@ -84,20 +85,116 @@ fn a_cap_document_holds_its_words_in_each_language_with_its_level() {
     assert_eq!(alert.sender, "https://www.imgw.pl");
     assert_eq!(alert.sent, at("2026-12-25T11:10:00Z"));
     assert_eq!(alert.infos.len(), 2);
-    assert_eq!(alert.level(), Some(2));
-    let polish = alert.info_in("pl").expect("Polish");
+    assert_eq!(alert.block(1).expect("the English block").level, Some(2));
+    let polish = alert.words(1, "pl").expect("Polish");
     assert_eq!(polish.event, "Żółty alert na gęsta mgła");
-    let english = alert.info_in("de").expect("English, for a language it lacks");
+    let english = alert.words(1, "de").expect("English, for a language it lacks");
     assert_eq!(english.event, "Yellow Fog warning");
     assert!(english.description.starts_with("It is forecasted dense fog"));
 }
 
+/// The Polish document with `from` replaced by `to`.
+fn polish_with(changes: &[(&str, &str)]) -> Alert {
+    let mut body = String::from_utf8(testing::CAP_POLAND.to_vec()).expect("text");
+    for (from, to) in changes {
+        assert!(body.contains(from), "{from}");
+        body = body.replace(from, to);
+    }
+    alert(body.as_bytes()).expect("a CAP document")
+}
+
 #[test]
 fn a_level_falls_back_on_the_severity() {
-    let body = String::from_utf8(testing::CAP_POLAND.to_vec())
-        .expect("text")
-        .replace("<valueName>awareness_level</valueName>", "<valueName>other</valueName>")
-        .replace("<severity>Moderate</severity>", "<severity>Severe</severity>");
+    let severe = polish_with(&[
+        ("<valueName>awareness_level</valueName>", "<valueName>other</valueName>"),
+        ("<severity>Moderate</severity>", "<severity>Severe</severity>"),
+    ]);
 
-    assert_eq!(alert(body.as_bytes()).expect("a CAP document").level(), Some(3));
+    assert_eq!(severe.block(0).expect("a block").level, Some(3));
+}
+
+#[test]
+fn a_minor_severity_alone_is_no_level_and_never_green() {
+    let minor = polish_with(&[
+        ("<valueName>awareness_level</valueName>", "<valueName>other</valueName>"),
+        ("<severity>Moderate</severity>", "<severity>Minor</severity>"),
+    ]);
+    let block = minor.block(0).expect("a block");
+
+    assert_eq!(block.level, None);
+    assert!(!block.green());
+}
+
+#[test]
+fn an_awareness_level_of_one_is_green() {
+    let green = polish_with(&[("2; yellow; Moderate", "1; green; Minor")]);
+
+    assert!(green.block(0).expect("a block").green());
+}
+
+#[test]
+fn a_reader_in_bokmal_or_nynorsk_reads_a_block_in_norwegian() {
+    let norwegian = polish_with(&[("<language>pl-PL</language>", "<language>no</language>")]);
+
+    assert_eq!(
+        norwegian.words(1, "nb").expect("words").event,
+        "Żółty alert na gęsta mgła"
+    );
+    assert_eq!(
+        norwegian.words(1, "nn").expect("words").event,
+        "Żółty alert na gęsta mgła"
+    );
+    assert_eq!(norwegian.words(1, "sv").expect("words").event, "Yellow Fog warning");
+}
+
+#[test]
+fn the_words_come_from_a_block_that_says_the_same_as_the_one_named() {
+    let later = polish_with(&[(
+        "<expires>2026-12-26T12:00:00+01:00</expires>\n    <senderName>IMGW-PIB Centralne",
+        "<expires>2026-12-27T12:00:00+01:00</expires>\n    <senderName>IMGW-PIB Centralne",
+    )]);
+
+    assert_eq!(
+        later.words(1, "pl").expect("words").event,
+        "Yellow Fog warning",
+        "the Polish block ends a day later: it says something else"
+    );
+}
+
+#[test]
+fn an_entry_names_the_info_block_it_stands_for() {
+    let entries = feed(testing::FEED_POLAND).expect("a feed");
+
+    assert!(entries.iter().all(|entry| entry.info == 1));
+    assert_eq!(feed(testing::FEED_NETHERLANDS).expect("a feed")[0].info, 0);
+}
+
+#[test]
+fn an_entry_whose_document_is_not_meteoalarms_is_left_out() {
+    let body = String::from_utf8(testing::FEED_POLAND.to_vec())
+        .expect("text")
+        .replacen(
+            "https://feeds.meteoalarm.org/api/v1/warnings/feeds-poland/e0d74568",
+            "https://elsewhere.example/{a,b}/e0d74568",
+            1,
+        );
+
+    let entries = feed(body.as_bytes()).expect("a feed");
+
+    assert_eq!(entries.len(), 2);
+    assert!(
+        entries
+            .iter()
+            .all(|entry| entry.document.starts_with(sources::DOCUMENTS))
+    );
+}
+
+#[test]
+fn a_body_nested_too_deep_is_refused_before_it_is_parsed() {
+    let deep = format!("<feed>{}{}</feed>", "<a>".repeat(10_000), "</a>".repeat(10_000));
+    let shallow_enough = format!("<feed>{}{}</feed>", "<a>".repeat(40), "</a>".repeat(40));
+
+    assert!(matches!(feed(deep.as_bytes()), Err(ReadError::Deep)));
+    assert!(matches!(alert(deep.as_bytes()), Err(ReadError::Deep)));
+    assert!(matches!(feed(shallow_enough.as_bytes()), Err(ReadError::Shape(_))));
 }

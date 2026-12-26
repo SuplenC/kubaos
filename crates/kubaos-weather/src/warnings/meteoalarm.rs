@@ -20,6 +20,8 @@ use jiff::Timestamp;
 use roxmltree::Document;
 use roxmltree::Node;
 
+use super::sources;
+
 /// CAP 1.2's namespace, which the feed's warning fields are in.
 const CAP: &str = "urn:oasis:names:tc:emergency:cap:1.2";
 /// Atom's namespace.
@@ -31,6 +33,9 @@ pub struct Entry {
     /// The CAP area it stands for: its document and the area's place in it, the same for the
     /// entry that gives the area by `EMMA_ID` and the one that gives it by polygon.
     pub area: String,
+    /// The CAP document's info block it stands for (`index_info` in its id), whose level, times
+    /// and areas it gives.
+    pub info: usize,
     /// The areas it covers, by `EMMA_ID`, as its geocodes or the link to it on MeteoAlarm's map
     /// name them.
     pub areas: Vec<String>,
@@ -59,6 +64,44 @@ pub enum ReadError {
     Xml(#[source] roxmltree::Error),
     #[error("the answer is no {0}")]
     Shape(&'static str),
+    #[error("the answer is nested deeper than {DEPTH} elements")]
+    Deep,
+}
+
+/// The deepest nesting of elements a feed or a CAP document is read with: theirs is under ten,
+/// and the XML reader takes a frame of the stack for each level, on a thread with little of it.
+const DEPTH: usize = 64;
+
+/// Refuses `text` nested deeper than [`DEPTH`], read through once, before it is parsed. Comments,
+/// CDATA and declarations are passed over.
+fn shallow(text: &str) -> Result<(), ReadError> {
+    let mut depth = 0usize;
+    let mut rest = text;
+    while let Some(at) = rest.find('<') {
+        rest = &rest[at..];
+        let skip_to = |rest: &str, end: &str| rest.find(end).map_or(rest.len(), |at| at + end.len());
+        let step = if rest.starts_with("<!--") {
+            skip_to(rest, "-->")
+        } else if rest.starts_with("<![CDATA[") {
+            skip_to(rest, "]]>")
+        } else if rest.starts_with("<?") || rest.starts_with("<!") {
+            skip_to(rest, ">")
+        } else if rest.starts_with("</") {
+            depth = depth.saturating_sub(1);
+            skip_to(rest, ">")
+        } else {
+            let end = skip_to(rest, ">");
+            if !rest[..end].ends_with("/>") {
+                depth += 1;
+                if depth > DEPTH {
+                    return Err(ReadError::Deep);
+                }
+            }
+            end
+        };
+        rest = &rest[step..];
+    }
+    Ok(())
 }
 
 /// The warnings in the feed `body`. An entry missing its times or its document is left out.
@@ -68,6 +111,7 @@ pub enum ReadError {
 /// [`ReadError`] when the body isn't an Atom feed.
 pub fn feed(body: &[u8]) -> Result<Vec<Entry>, ReadError> {
     let text = std::str::from_utf8(body).map_err(|_| ReadError::Shape("text"))?;
+    shallow(text)?;
     let doc = Document::parse(text).map_err(ReadError::Xml)?;
     let root = doc.root_element();
     if !root.has_tag_name((ATOM, "feed")) {
@@ -91,7 +135,8 @@ fn read_entry(entry: Node<'_, '_>) -> Option<Entry> {
         .children()
         .filter(|node| node.has_tag_name((ATOM, "link")))
         .find(|link| link.attribute("type") == Some("application/cap+xml"))?
-        .attribute("href")?
+        .attribute("href")
+        .filter(|href| href.starts_with(sources::DOCUMENTS))?
         .to_owned();
     // A warning given by another code (France's, Bulgaria's and Hungary's NUTS) still names its
     // area's `EMMA_ID` in the link to it on MeteoAlarm's map.
@@ -119,16 +164,18 @@ fn read_entry(entry: Node<'_, '_>) -> Option<Entry> {
         .filter(|node| node.has_tag_name((CAP, "polygon")))
         .filter_map(|polygon| ring(polygon.text()?))
         .collect();
-    let area = entry
+    let id = entry
         .children()
         .find(|node| node.has_tag_name((ATOM, "id")))
-        .and_then(|id| id.text())
-        .map_or_else(
-            || format!("{document}#{}", cap("areaDesc").unwrap_or_default()),
-            area_of,
-        );
+        .and_then(|id| id.text());
+    let info = id.and_then(info_of).unwrap_or(0);
+    let area = id.map_or_else(
+        || format!("{document}#{}", cap("areaDesc").unwrap_or_default()),
+        area_of,
+    );
     Some(Entry {
         area,
+        info,
         areas,
         polygons,
         event: cap("event").unwrap_or_default().to_owned(),
@@ -150,6 +197,16 @@ fn area_of(id: &str) -> String {
         .filter(|param| !param.starts_with("index_polygon=") && !param.starts_with("index_geocode="))
         .collect();
     format!("{base}?{}", kept.join("&"))
+}
+
+/// The info block an entry's `id` names, `index_info=N`.
+fn info_of(id: &str) -> Option<usize> {
+    id.split_once('?')?
+        .1
+        .split('&')
+        .find_map(|param| param.strip_prefix("index_info="))?
+        .parse()
+        .ok()
 }
 
 /// A CAP polygon, `lat,lon lat,lon …`; none with fewer than three points or one that doesn't read.
@@ -175,37 +232,67 @@ pub struct Alert {
     pub infos: Vec<Info>,
 }
 
-/// A warning's words in one language.
+/// One info block of a warning: its words in one language, and what they are about.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Info {
     /// Its language, as CAP writes it (`pl-PL`, `en-GB`).
     pub language: String,
     pub event: String,
     pub description: String,
-    /// MeteoAlarm's level, 1 (green) to 4 (red), from its `awareness_level`, else its severity.
+    /// MeteoAlarm's level, 1 (green) to 4 (red), from its `awareness_level`, else from its
+    /// severity, where Minor says nothing: Germany's yellow warnings are Minor.
     pub level: Option<u8>,
+    /// Its onset and its end, in ms since the epoch, and its areas: their geocodes and polygons,
+    /// sorted. Two blocks with all three the same say one thing in two languages.
+    pub onset: Option<i64>,
+    pub expires: Option<i64>,
+    pub areas: Vec<String>,
+}
+
+impl Info {
+    /// Whether `other` is this block in another language: the same times and the same areas.
+    pub fn says_as(&self, other: &Info) -> bool {
+        self.onset == other.onset && self.expires == other.expires && self.areas == other.areas
+    }
+
+    /// Whether it says no particular awareness is required: MeteoAlarm's level 1, green, which is
+    /// no warning.
+    pub fn green(&self) -> bool {
+        self.level == Some(1)
+    }
 }
 
 impl Alert {
-    /// Its words in `language` (`pl`), else in English, else the first it has.
-    pub fn info_in(&self, language: &str) -> Option<&Info> {
-        let speaks = |info: &&Info, language: &str| {
-            info.language
-                .split(['-', '_'])
-                .next()
-                .is_some_and(|code| code.eq_ignore_ascii_case(language))
-        };
-        self.infos
-            .iter()
-            .find(|info| speaks(info, language))
-            .or_else(|| self.infos.iter().find(|info| speaks(info, "en")))
-            .or_else(|| self.infos.first())
+    /// Its block number `index`, as a feed entry names it; the first when it has no such block.
+    pub fn block(&self, index: usize) -> Option<&Info> {
+        self.infos.get(index).or_else(|| self.infos.first())
     }
 
-    /// Its level: its blocks' highest.
-    pub fn level(&self) -> Option<u8> {
-        self.infos.iter().filter_map(|info| info.level).max()
+    /// The words of block `index` in `language` (`pl`): of the blocks that say the same as it, the
+    /// one in that language, else in English, else the block itself.
+    pub fn words(&self, index: usize, language: &str) -> Option<&Info> {
+        let named = self.block(index)?;
+        let same = || self.infos.iter().filter(|info| info.says_as(named));
+        Some(
+            same()
+                .find(|info| speaks(info, language))
+                .or_else(|| same().find(|info| speaks(info, "en")))
+                .unwrap_or(named),
+        )
     }
+}
+
+/// Whether `info` is in `language`, a language's two letters. Norwegian Bokmål and Nynorsk are
+/// both Norwegian: a reader in `nb` or `nn` reads a block tagged `no`, as one in `no` reads theirs.
+fn speaks(info: &Info, language: &str) -> bool {
+    let macro_language = |code: &str| match code.to_ascii_lowercase().as_str() {
+        "nb" | "nn" => "no".to_owned(),
+        other => other.to_owned(),
+    };
+    info.language
+        .split(['-', '_'])
+        .next()
+        .is_some_and(|code| code.eq_ignore_ascii_case(language) || macro_language(code) == macro_language(language))
 }
 
 /// The CAP document `body`.
@@ -215,6 +302,7 @@ impl Alert {
 /// [`ReadError`] when the body isn't a CAP alert with a time of issue.
 pub fn alert(body: &[u8]) -> Result<Alert, ReadError> {
     let text = std::str::from_utf8(body).map_err(|_| ReadError::Shape("text"))?;
+    shallow(text)?;
     let doc = Document::parse(text).map_err(ReadError::Xml)?;
     let root = doc.root_element();
     if !root.has_tag_name((CAP, "alert")) {
@@ -232,6 +320,11 @@ pub fn alert(body: &[u8]) -> Result<Alert, ReadError> {
             event: field(info, "event"),
             description: field(info, "description"),
             level: awareness_level(info).or_else(|| severity_level(child_text(info, CAP, "severity")?)),
+            onset: child_text(info, CAP, "onset")
+                .or(child_text(info, CAP, "effective"))
+                .and_then(time),
+            expires: child_text(info, CAP, "expires").and_then(time),
+            areas: info_areas(info),
         })
         .collect();
     Ok(Alert {
@@ -239,6 +332,27 @@ pub fn alert(body: &[u8]) -> Result<Alert, ReadError> {
         sent,
         infos,
     })
+}
+
+/// The geocodes and polygons of an `info`'s areas, sorted, its area names left out: they are in its
+/// language.
+fn info_areas(info: Node<'_, '_>) -> Vec<String> {
+    let mut areas: Vec<String> = info
+        .children()
+        .filter(|node| node.has_tag_name((CAP, "area")))
+        .flat_map(|area| area.children())
+        .filter_map(|node| {
+            if node.has_tag_name((CAP, "geocode")) {
+                child_text(node, CAP, "value").map(str::to_owned)
+            } else if node.has_tag_name((CAP, "polygon")) {
+                node.text().map(|text| text.trim().to_owned())
+            } else {
+                None
+            }
+        })
+        .collect();
+    areas.sort();
+    areas
 }
 
 /// The level of an `info`'s `awareness_level` parameter, `2; yellow; Moderate`.
@@ -251,11 +365,11 @@ fn awareness_level(info: Node<'_, '_>) -> Option<u8> {
         .filter(|level| (1..=4).contains(level))
 }
 
-/// MeteoAlarm's level for a CAP severity: Minor is green, Moderate yellow, Severe orange, Extreme
-/// red.
+/// MeteoAlarm's level for a CAP severity, for a block with no `awareness_level`: Moderate yellow,
+/// Severe orange, Extreme red. Minor says nothing of it: Germany's yellow warnings are Minor, so it
+/// is never taken for green.
 pub fn severity_level(severity: &str) -> Option<u8> {
     match severity {
-        "Minor" => Some(1),
         "Moderate" => Some(2),
         "Severe" => Some(3),
         "Extreme" => Some(4),

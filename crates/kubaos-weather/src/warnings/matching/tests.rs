@@ -203,3 +203,55 @@ fn the_nws_shows_the_most_severe_alert_in_force() {
     assert_eq!(tomorrow.event, "Coastal Flood Warning");
     assert_eq!(pick_nws(&alerts, at("2026-12-27T00:00:00Z")), None);
 }
+
+#[test]
+fn a_green_all_clear_is_no_warning() {
+    let entries = meteoalarm::feed(testing::FEED_POLAND).expect("a feed");
+    let green_text = String::from_utf8(testing::CAP_POLAND.to_vec())
+        .expect("text")
+        .replace("2; yellow; Moderate", "1; green; Minor");
+    let green = meteoalarm::alert(green_text.as_bytes()).expect("a document");
+    let yellow = meteoalarm::alert(testing::CAP_POLAND).expect("a document");
+
+    assert_eq!(pick_meteoalarm(&[(&entries[0], &green)], poland(), "en"), None);
+    assert_eq!(
+        pick_meteoalarm(&[(&entries[0], &green), (&entries[1], &yellow)], poland(), "en")
+            .expect("the yellow one")
+            .level,
+        Some(2)
+    );
+}
+
+#[test]
+fn the_level_shown_is_the_named_blocks() {
+    let entries = meteoalarm::feed(testing::FEED_POLAND).expect("a feed");
+    // Only the Polish block, block 0, turns orange; the entry names block 1, the English one.
+    let text = String::from_utf8(testing::CAP_POLAND.to_vec()).expect("text").replacen(
+        "2; yellow; Moderate",
+        "3; orange; Severe",
+        1,
+    );
+    let alert = meteoalarm::alert(text.as_bytes()).expect("a document");
+
+    let shown = pick_meteoalarm(&[(&entries[0], &alert)], poland(), "en").expect("a warning");
+
+    assert_eq!(shown.level, Some(2));
+}
+
+#[test]
+fn the_blocks_of_one_document_are_held_apart() {
+    let entries = meteoalarm::feed(testing::FEED_POLAND).expect("a feed");
+    let mut other_block = entries[0].clone();
+    other_block.info = 0;
+    other_block.area = format!("{}-polish", entries[0].area);
+    let both = [entries[0].clone(), other_block];
+
+    let found = matched(
+        &both,
+        KOSZALIN,
+        Some(&polish_file(&["PL3261"])),
+        at("2026-12-26T02:00:00Z"),
+    );
+
+    assert_eq!(found.held.len(), 2);
+}

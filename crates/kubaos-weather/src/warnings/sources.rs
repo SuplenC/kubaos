@@ -23,6 +23,8 @@ pub const FEEDS: &str = "https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-at
 /// MeteoAlarm's Redistribution Hub, as the content API behind its site serves the page: it links
 /// the newest file of the areas' shapes, whose name carries its date.
 pub const HUB: &str = "https://cms-visualization.meteoalarm.org/api/v1/content-pages/redistribution-hub?locale=en";
+/// Where every warning's CAP document is: a document the feed links anywhere else is never read.
+pub const DOCUMENTS: &str = "https://feeds.meteoalarm.org/";
 /// The only host a file the hub links may be read from: MeteoAlarm's documents' repository.
 pub const FILES: &str = "https://gitlab.com/meteoalarm-pm-group/documents/";
 /// MeteoAlarm's site, which its terms ask every redistributing application to link.

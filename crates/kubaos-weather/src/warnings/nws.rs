@@ -86,7 +86,7 @@ pub fn alerts(body: &[u8]) -> Result<Vec<Alert>, ReadError> {
             let onset = alert.onset.or(alert.effective).as_deref().map_or(Some(sent), time)?;
             let ends = time(alert.ends.or(alert.expires).as_deref()?)?;
             Some(Alert {
-                rank: super::meteoalarm::severity_level(&alert.severity).unwrap_or(0),
+                rank: rank(&alert.severity),
                 event: alert.event,
                 office: alert.sender_name,
                 sent,
@@ -95,6 +95,17 @@ pub fn alerts(body: &[u8]) -> Result<Vec<Alert>, ReadError> {
             })
         })
         .collect())
+}
+
+/// How severe a CAP severity is, Unknown least.
+fn rank(severity: &str) -> u8 {
+    match severity {
+        "Minor" => 1,
+        "Moderate" => 2,
+        "Severe" => 3,
+        "Extreme" => 4,
+        _ => 0,
+    }
 }
 
 #[cfg(test)]

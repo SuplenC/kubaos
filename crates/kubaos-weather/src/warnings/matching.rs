@@ -25,6 +25,7 @@ use super::Warning;
 use super::areas;
 use super::meteoalarm::Alert;
 use super::meteoalarm::Entry;
+use super::meteoalarm::Info;
 use super::nws;
 use super::sources;
 use super::sources::Country;
@@ -42,7 +43,8 @@ pub struct Placed {
 /// The entries of a feed that hold for a place.
 #[derive(Debug, Default, PartialEq)]
 pub struct Matched<'a> {
-    /// The entries in force that cover it, one a CAP document, with the soonest end among them.
+    /// The entries in force that cover it, one for each info block of a CAP document, with the
+    /// soonest end among them.
     pub held: Vec<&'a Entry>,
     /// Whether a warning in force can't be placed: it gives no area, or only areas the file has no
     /// shape for, so it may or may not cover the place.
@@ -61,7 +63,7 @@ pub fn needs_areas(entries: &[Entry], now: i64) -> bool {
 /// has one and else by its `EMMA_ID`s through `placed`, the file's word on the point (none while
 /// the file isn't needed or can't be had: those areas are then unplaced).
 pub fn matched<'a>(entries: &'a [Entry], point: Point, placed: Option<&Placed>, now: i64) -> Matched<'a> {
-    let mut by_document: BTreeMap<&str, &Entry> = BTreeMap::new();
+    let mut by_block: BTreeMap<(&str, usize), &Entry> = BTreeMap::new();
     let mut unplaced = false;
     for entries in by_area(entries, now).into_values() {
         let holds = if polygons(&entries).next().is_some() {
@@ -85,8 +87,8 @@ pub fn matched<'a>(entries: &'a [Entry], point: Point, placed: Option<&Placed>, 
             continue;
         }
         for entry in entries {
-            by_document
-                .entry(&entry.document)
+            by_block
+                .entry((&entry.document, entry.info))
                 .and_modify(|kept| {
                     if entry.expires < kept.expires {
                         *kept = entry;
@@ -96,7 +98,7 @@ pub fn matched<'a>(entries: &'a [Entry], point: Point, placed: Option<&Placed>, 
         }
     }
     Matched {
-        held: by_document.into_values().collect(),
+        held: by_block.into_values().collect(),
         unplaced,
     }
 }
@@ -119,17 +121,24 @@ fn codes<'a>(entries: &'a [&'a Entry]) -> impl Iterator<Item = &'a String> {
 }
 
 /// The warning shown from MeteoAlarm's `found`, each entry with its CAP document, in `language`:
-/// the highest level, then the soonest to end; none when there are none.
+/// of those that are warnings (not green, level 1), the highest level, then the soonest to end;
+/// none when there are none. Each entry's level, times and words are those of the info block it
+/// names.
 pub fn pick_meteoalarm(found: &[(&Entry, &Alert)], country: &Country, language: &str) -> Option<Warning> {
-    let (entry, alert) = found
+    let (entry, alert, block) = found
         .iter()
-        .max_by_key(|(entry, alert)| (alert.level().unwrap_or(0), -entry.expires))?;
-    let info = alert.info_in(language);
+        .map(|(entry, alert)| (*entry, *alert, alert.block(entry.info)))
+        .filter(|(_, _, block)| !block.is_some_and(Info::green))
+        .max_by_key(|(entry, _, block)| (block.and_then(|block| block.level).unwrap_or(0), -entry.expires))?;
+    let words = alert.words(entry.info, language);
     Some(Warning {
-        event: info.map_or_else(|| entry.event.clone(), |info| info.event.clone()),
-        description: info.map(|info| info.description.clone()).unwrap_or_default(),
+        event: words
+            .map(|words| words.event.clone())
+            .filter(|event| !event.is_empty())
+            .unwrap_or_else(|| entry.event.clone()),
+        description: words.map(|words| words.description.clone()).unwrap_or_default(),
         service: sources::service_of_sender(country, &alert.sender).to_owned(),
-        level: alert.level(),
+        level: block.and_then(|block| block.level),
         sent: alert.sent,
         ends: entry.expires,
     })
