@@ -269,6 +269,23 @@ TestCase {
         compare(Commands.asked.filter(line => line.startsWith("dot-audio codec")), ["dot-audio codec aac", "dot-audio codec ldac"]);
     }
 
+    // Music asked for while Calls runs, then a codec: the codec waits for Music, which still runs.
+    function test_a_codec_picked_while_a_mode_waits_runs_after_it() {
+        suite.start([suite.builtIn], suite.headsetStatus("music"));
+        Commands.held = ["dot-audio headset calls"];
+
+        suite.service.setHeadsetMode("calls");
+        wait(0);
+        suite.service.setHeadsetMode("music");
+        suite.service.setHeadsetCodec("aac");
+        Commands.held = [];
+        Commands.release("dot-audio headset calls");
+        tryVerify(() => suite.asked("dot-audio codec aac") === 1);
+
+        const switches = Commands.asked.filter(line => !line.includes("status") && !line.includes("devices"));
+        compare(switches, ["dot-audio headset calls", "dot-audio headset music", "dot-audio codec aac"]);
+    }
+
     // A switch that fails leaves the mode as it is read, once the switch has settled.
     function test_the_mode_asked_for_gives_way_to_the_one_read_once_settled() {
         suite.start([suite.builtIn], suite.headsetStatus("music"));

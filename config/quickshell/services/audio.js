@@ -248,6 +248,16 @@ function chosen(state, defaults, sinkNode) {
     return defaults.find(d => d.key === state.default) ?? defaults.find(d => d.output?.node === sinkNode) ?? defaults[0] ?? null;
 }
 
+// The headset switches waiting while `running` runs, once `next` is asked for, each
+// `{ kind, command }`: a mode takes the place of all that waits, as a codec of the mode it leaves
+// is gone, and is dropped when it is the one running; a codec takes the place of a codec waiting,
+// after the mode it waits for.
+function waiting(queue, next, running) {
+    if (next.kind === "mode")
+        return next.command.join(" ") === (running ?? []).join(" ") ? [] : [next];
+    return [...queue.filter(w => w.kind === "mode"), next];
+}
+
 // The state after `choice` is picked as the default: both sides follow it. A default with no mic
 // keeps the mic that is in use, `sourceNode`, as the input's own, so the panel never says no mic
 // is heard while an app hears one.

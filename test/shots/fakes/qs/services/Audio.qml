@@ -152,8 +152,6 @@ QtObject {
     readonly property bool headset: root.sink?.kind === "bluetooth"
     readonly property string headsetDevice: root.headset ? root.sink.description : ""
     property string headsetMode: "calls"
-    // Nothing is under way here: the mode asked for is the one read.
-    readonly property string headsetModeRead: root.headsetMode
     readonly property var headsetCodecs: ({
             calls: ["msbc", "cvsd"],
             music: ["ldac", "aac", "sbc"]

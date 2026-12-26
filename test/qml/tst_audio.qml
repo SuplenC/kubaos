@@ -214,6 +214,32 @@ TestCase {
         });
     }
 
+    // Calls runs: Music waits, a codec after it, a second codec in the first's place, and Calls
+    // again leaves nothing waiting.
+    function test_a_switch_asked_for_while_one_runs_waits_in_its_place() {
+        const calls = ["dot-audio", "headset", "calls"];
+        const music = {
+            kind: "mode",
+            command: ["dot-audio", "headset", "music"]
+        };
+        const aac = {
+            kind: "codec",
+            command: ["dot-audio", "codec", "aac"]
+        };
+        const ldac = {
+            kind: "codec",
+            command: ["dot-audio", "codec", "ldac"]
+        };
+        let waiting = Audio.waiting([], music, calls);
+        waiting = Audio.waiting(waiting, aac, calls);
+        compare(waiting, [music, aac]);
+        compare(Audio.waiting(waiting, ldac, calls), [music, ldac]);
+        compare(Audio.waiting(waiting, {
+            kind: "mode",
+            command: calls
+        }, calls), []);
+    }
+
     function test_no_mode_or_no_answer_is_no_headset() {
         const none = {
             device: "",

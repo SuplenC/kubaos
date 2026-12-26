@@ -19,8 +19,9 @@ K.Sheet {
     readonly property var playsTo: Panel.playsTo(root.chosen, Audio.ownOutput, Audio.outputs)
     readonly property var recordsFrom: Panel.recordsFrom(root.chosen, Audio.ownInput, Audio.inputs)
     readonly property bool inputOff: Panel.micInMusic(root.mode, root.chosen, Audio.ownInput)
-    // The codecs of the mode the headset is in, read: one asked for has its codecs only once it is.
-    readonly property var codecs: root.mode === "" ? [] : Audio.headsetCodecs?.[Audio.headsetModeRead] ?? []
+    // The codecs of the mode the headset is in, or is on its way to: a codec picked meanwhile waits
+    // for that mode, so the one it leaves offers none.
+    readonly property var codecs: root.mode === "" ? [] : Audio.headsetCodecs?.[Audio.headsetMode] ?? []
     readonly property var playing: root.apps(Audio.outputApps, Audio.outputs, root.playsTo)
     readonly property var recording: root.apps(Audio.inputApps, Audio.inputs, root.recordsFrom)
 

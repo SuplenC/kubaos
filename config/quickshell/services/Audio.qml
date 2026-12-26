@@ -52,8 +52,6 @@ Singleton {
     // The chosen default's Bluetooth output, which the headset commands name; "" for the default
     // output's headset.
     readonly property string headsetNode: root.chosen?.kind === "bluetooth" ? (root.chosen.output?.node ?? "") : ""
-    // The mode as last read, whose codecs the headset has.
-    readonly property string headsetModeRead: root.headsetState.mode
 
     // The headset's codec, the one asked for while a switch to it is under way, and every codec of
     // each mode, best first.
@@ -99,6 +97,10 @@ Singleton {
             codec: ""
         })
     property bool switching: false
+    // Whether a headset switch runs, and the ones asked for meanwhile, to run after it in order
+    // (`Logic.waiting`).
+    property bool switchRuns: false
+    property var waiting: []
     property var deviceState: Logic.devicesStatus("")
     property var switches: ({})
     // The nodes the device list was last read for, so a stream coming or going reads nothing.
@@ -251,16 +253,23 @@ Singleton {
             return;
         root.ask({
             codec: codec
-        }, root.aimed(["dot-audio", "codec", codec]));
+        }, "codec", root.aimed(["dot-audio", "codec", codec]));
     }
 
-    // Runs a headset switch, keeping what it asks for; Quickshell runs one asked for while another
-    // runs after it.
-    function ask(what: var, command: var): void {
+    // Runs a headset switch, a "mode" or a "codec", keeping what it asks for; one asked for while
+    // another runs waits for it.
+    function ask(what: var, kind: string, command: var): void {
         root.asked = Object.assign({}, root.asked, what);
         root.switching = true;
-        headsetSwitch.command = command;
-        headsetSwitch.running = true;
+        if (root.switchRuns) {
+            root.waiting = Logic.waiting(root.waiting, {
+                kind: kind,
+                command: command
+            }, headsetSwitch.command);
+            return;
+        }
+        root.switchRuns = true;
+        headsetSwitch.exec(command);
     }
 
     function label(node: PwNode): string {
@@ -344,7 +353,7 @@ Singleton {
         root.ask({
             mode: mode,
             codec: ""
-        }, root.headsetCommand([mode]));
+        }, "mode", root.headsetCommand([mode]));
     }
 
     function refreshHeadset(): void {
@@ -420,12 +429,19 @@ Singleton {
         }
     }
 
-    // A switch is read as it ends, and once more a moment later, as a headset may settle its
-    // profile after `wpctl` returns.
+    // A switch waiting runs as the one before it ends; the last is read as it ends, and once more a
+    // moment later, as a headset may settle its profile after `wpctl` returns.
     Process {
         id: headsetSwitch
 
         onExited: {
+            const next = root.waiting[0];
+            if (next) {
+                root.waiting = root.waiting.slice(1);
+                headsetSwitch.exec(next.command);
+                return;
+            }
+            root.switchRuns = false;
             root.refreshHeadset();
             settled.restart();
         }
@@ -436,7 +452,7 @@ Singleton {
 
         interval: 1000
         onTriggered: {
-            root.switching = headsetSwitch.running;
+            root.switching = root.switchRuns;
             root.refreshHeadset();
         }
     }
