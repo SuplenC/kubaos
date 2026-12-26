@@ -65,6 +65,8 @@ export interface City {
   readonly readings?: Partial<Readings>;
   /** Its official warning now, none, or its country's having no source of them. */
   readonly warning: Warning | "none" | { readonly noSource: string };
+  /** Where its warnings come from, when the card credits it beside the forecast's source. */
+  readonly warningsFrom?: "MeteoAlarm";
   /** Its weather each day from today, seven. */
   readonly week: readonly [Weather, Weather, Weather, Weather, Weather, Weather, Weather];
   readonly sunrise: string;
@@ -84,7 +86,8 @@ export const HOME: City = {
   low: 7,
   feels: 10,
   readings: { wind: 5, humidity: 71, uv: 0, air: 32 },
-  warning: { title: "Strong wind until 06:00", body: "Gusts to 90 km/h. IMGW, level 2." },
+  warning: { title: "Strong wind until 06:00", body: "Gusts to 90 km/h. IMGW, level 2, issued 14:05." },
+  warningsFrom: "MeteoAlarm",
   week: ["partly", "rain", "hail", "overcast", "clear", "fair", "partly"],
   sunrise: "06:24",
   sunset: "16:18",

@@ -5,7 +5,7 @@
 // - The clock view: the time large and the date under it beside home's weather card; the other
 //   cities' cards; the month, and beside it the picked day.
 // - The weather view: Back and the city's name, its banner, its warning, twelve hours, six tiles,
-//   the week, and where the forecast comes from.
+//   the week, and where the forecast comes from, and its warnings where MeteoAlarm's are read.
 //
 // A press on a weather card turns the panel to that city's weather: the views change as a side
 // panel's content changes view (the clock view slides and fades out to the left, the weather view
@@ -23,11 +23,12 @@ import { calendar, type Day } from "../../lib/calendar.ts";
 import { card } from "../../lib/card.ts";
 import { descriptionList } from "../../lib/description.ts";
 import { icon } from "../../lib/icon.ts";
-import { container, equalShares, fill, filling, grid, row, stack } from "../../lib/layout.ts";
+import { container, equalShares, fill, filling, gap, grid, row, stack } from "../../lib/layout.ts";
 import { hang, sheet, swapViews } from "../../lib/sheet.ts";
 import { dayStrip } from "../../lib/day-strip.ts";
 import { focusRing } from "../../lib/focus.ts";
 import { clamped, text } from "../../lib/text.ts";
+import { floatingTooltip, tooltip } from "../../lib/tooltip.ts";
 import { cubic, durationMs } from "../../lib/tokens.ts";
 import { type CardSky, carry, cityCard, cityRow, type HomeState, homeWeatherCard, MOST_CITIES, type WeatherCard, weatherBanner, type WeatherBannerOptions } from "../../lib/weather-card.ts";
 import { settings } from "../../site/settings.ts";
@@ -71,6 +72,8 @@ export interface ClockOptions {
   readonly day?: number;
   /** Takes presses: the cards open the weather, Back goes back, the week and the month pick. */
   readonly live?: boolean;
+  /** The warnings' credit's card shown, as the pointer on it shows it. */
+  readonly tip?: boolean;
 }
 
 /** A duration token in milliseconds under the speed setting; none with reduced motion. */
@@ -295,7 +298,8 @@ function weatherView(options: ClockOptions, back: () => void): View & { readonly
   });
   const updated = text(`Updated ${UPDATED}`, "small", "on_surface_variant");
   updated.classList.add("ck-updated");
-  const foot = row(0, "centre", credit(), fill(), updated);
+  const credits = place.warningsFrom ? [credit(FORECAST_CREDIT), gap("s16"), warningsCredit(options.tip ?? false)] : [credit(FORECAST_CREDIT)];
+  const foot = row(0, "centre", ...credits, fill(), updated);
   rows.push(hours, tiles, week, filling(foot));
   const element = document.createElement("div");
   element.className = "ck-view";
@@ -303,24 +307,58 @@ function weatherView(options: ClockOptions, back: () => void): View & { readonly
   return { element, cards: [big], cardOf: () => null, rows, banner: big };
 }
 
+/** A source the weather view credits: its words, what a screen reader says of it, and its site. */
+interface Credit {
+  readonly words: string;
+  readonly label: string;
+  readonly site: string;
+}
+
 /** Where the weather's data comes from, which its licence asks the line to link to. */
-const SOURCE_SITE = "https://open-meteo.com";
+const FORECAST_CREDIT: Credit = {
+  words: "Weather from Open-Meteo, air from CAMS",
+  label: "Weather from Open-Meteo, air from CAMS: opens Open-Meteo's site",
+  site: "https://open-meteo.com",
+};
+
+/** Where the warnings come from, which MeteoAlarm's terms ask every application to link. */
+const WARNINGS_CREDIT: Credit = {
+  words: "Warnings from MeteoAlarm",
+  label: "Warnings from MeteoAlarm: opens MeteoAlarm's site",
+  site: "https://meteoalarm.org",
+};
+
+/** The disclaimer MeteoAlarm's terms ask every redistributor to publish, word for word, in its two sentences. */
+const DISCLAIMER = [
+  "Time delays between this website and the www.meteoalarm.org website are possible.",
+  "For the most up-to-date awareness information as published by the participating National Meteorological and Hydrological Services, please refer to www.meteoalarm.org.",
+] as const;
 
 /**
- * The weather view's credit to its sources, which their licences ask for beside the data: at rest
- * the plain line it was, `small` in `on_surface_variant`, with no shape, symbol or underline.
- * Under the pointer its words go to `on_surface`; with the keyboard it takes the focus ring, the
- * view's last stop, and Enter or Space opens Open-Meteo's site, as a press does. Where it and
- * "Updated" don't both fit, it ends in an ellipsis and "Updated" keeps its width.
+ * The warnings' credit, a line as the forecast's is, `space.s16` after it, with MeteoAlarm's
+ * disclaimer on its card while the pointer or the keyboard is on it, its end on the line's end.
+ * It keeps its width: the forecast's credit gives way first.
  */
-function credit(): HTMLElement {
+function warningsCredit(shown: boolean): HTMLElement {
+  return floatingTooltip(credit(WARNINGS_CREDIT), tooltip(DISCLAIMER[0], DISCLAIMER[1]), { side: "above", held: "end", shown });
+}
+
+/**
+ * The weather view's credit to a source, which its licence asks for beside the data: at rest
+ * the plain line it was, `small` in `on_surface_variant`, with no shape, symbol or underline.
+ * Under the pointer its words go to `on_surface`; with the keyboard it takes the focus ring, and
+ * Enter or Space opens the source's site, as a press does; the last credit is the view's last
+ * stop. Where the forecast's and "Updated" don't both fit, it ends in an ellipsis and "Updated"
+ * keeps its width.
+ */
+function credit(source: Credit): HTMLElement {
   const link = document.createElement("a");
   link.className = "ck-credit";
-  link.href = SOURCE_SITE;
+  link.href = source.site;
   link.target = "_blank";
   link.rel = "noopener";
-  link.setAttribute("aria-label", "Weather from Open-Meteo, air from CAMS: opens Open-Meteo's site");
-  const words = clamped("Weather from Open-Meteo, air from CAMS", "small", "on_surface_variant");
+  link.setAttribute("aria-label", source.label);
+  const words = clamped(source.words, "small", "on_surface_variant");
   words.style.color = "var(--words)";
   // The control reaches past the words by a control's padding, out of the layout's way, so the
   // line stands where it was and the ring stands off its words.
