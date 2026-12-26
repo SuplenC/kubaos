@@ -58,7 +58,8 @@ Quickshell hot-reloads on save. `~/.config/quickshell` is a read-only copy (`hom
 | `qs ipc call notifications toggle` | The notifications panel (SUPER+N) |
 | `qs ipc call notifications toggleDnd` / `dnd on\|off` | Do not disturb on/off |
 | `qs ipc call notifications clear` | Dismiss all notifications |
-| `qs ipc call controlcenter toggle` | Wi-Fi, Bluetooth, audio, power profile |
+| `qs ipc call controlcenter toggle` | Wi-Fi, Bluetooth, the output, power profile |
+| `qs ipc call audio toggle` | The Audio panel under the mute pill (SUPER+CTRL+A) |
 | `qs ipc call controlcenter bluetooth` | The control center on its Bluetooth tab, searching for devices |
 | `qs ipc call controlcenter keyboard` | The control center on its Keyboard tab |
 | `qs ipc call recorder toggle` / `stop` | Record the focused monitor / stop any recording or replay (`dot-hypr-record`) |
@@ -82,7 +83,9 @@ IpcHandlers.qml         qs ipc targets
 theme/Theme.qml         colors.json fed to the design tokens, and where the theme's state lives
 settings/Settings.qml   user knobs: wallpaper folders, wallpaper motion, lock loop, the bar's layout, the workspaces' marks, security key, fingerprint, polkit
 services/               singletons, no UI
-  Audio                 PipeWire default sink, volume, output list
+  Audio                 PipeWire's defaults, levels and streams, the devices and the one default
+                        device with each side's own (`dot-audio devices`, kept in ShellState),
+                        the headset's mode and codec, the switches, the mic's live level (audio.js)
   Brightness            /sys/class/backlight (watched) + brightnessctl
   Battery               UPower battery
   Power                 the power stops, from kubaos-power's file (power-profiles-daemon's profile without it)
@@ -128,15 +131,19 @@ modules/
                         Bell; Group and Rule (its groups and the hairline between two); BarItem, QuietItem
                         (one that folds into the ⋯, MoreItem): Tray, TimeKeepingPill, CountersPill,
                         IdleIndicator, KeyboardLayout, PreviewIndicator, ProxyIndicator, UpdateIndicator;
-                        SysmonPill and its compact SysmonRings, RecordingIndicator
+                        SysmonPill and its compact SysmonRings, RecordingIndicator; MutePill on MuteView,
+                        NowPlaying on PlayingView (with its players menu), each circle a PillCircle
   menu/                 Menu: the Command menu on KotodamaSearch, the library's ListDetail filled:
                         its keys, its Results and Views, its motion. ResultRow, ActionPanel (a
                         K.Popover holding a K.Menu), FormView, DetailView, IntroCard, Label (the
                         rows' text that changes with every key), words.js (glyphs, kinds,
                         shortcuts), Probe (test-only timing and state lines)
-  controlcenter/        ControlCenter, QuickToggles (K.Tile), CaptureRow, Sliders, Wi-Fi/Bluetooth lists in a K.ScrollingList, Audio lists in a Well,
+  controlcenter/        ControlCenter, QuickToggles (K.Tile), CaptureRow, Sliders, Wi-Fi/Bluetooth lists in a K.ScrollingList, OutputList in a Well,
                         KeyboardList + KeyboardAddView (its search, a KotodamaSearch in the layouts app),
                         ScanPulse (when a radio's tab scans for what is in range)
+  audio/                AudioPanel (the mute pill's Sheet, on the services): AudioView (what it holds,
+                        from what it is given, on the library's `PanelPage`), AppRow (an app's device and
+                        level), panel.js (the subtitle, the pickers, the balance)
   notifications/        NotificationPanel (on the library's `PanelPage`), Toasts (the popups, on the library's `PopupStack`, under the bell or beside an open card), NotificationPopup (one app's popups on the library's `NotificationPopup`, its actions run), Peek (the bell's peek), NotificationCard (a notification on the library's `NotificationCard`, its actions run and its time out hiding it; one app's several are the library's `NotificationGroup`), feed.js (the popups' groups, New and Earlier, the peek, a card's buttons, its words and its time), ToastProbe (tests)
   counters/             CountersSheet (the counters' pill's sheet, from the bar's corner): CounterRow,
                         CounterMenu (a row's menu, Auto reset in its place), HistoryPage,

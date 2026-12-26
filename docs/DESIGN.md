@@ -556,6 +556,7 @@ Each component has a page of its own under `design/components/`: its constructor
 - [Wallpaper picker](design/components/wallpaper-picker.md)
 - [Overview](design/components/overview.md)
 - [Power menu](design/components/power-menu.md)
+- [Audio panel](design/components/audio-panel.md)
 - [Pill](design/components/pill.md)
 - [ClockPill](design/components/clock-pill.md)
 - [Bar](design/components/bar.md)
