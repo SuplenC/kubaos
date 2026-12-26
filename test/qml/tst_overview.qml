@@ -317,7 +317,8 @@ TestCase {
 
         compare(carry.target, { kind: "space", space: game });
         compare(Model.tilesShown(desk, game, carry, suite.m).game, desk.windows.game.rect);
-        compare(Model.callOf(desk, carry), { call: "window", address: "chat", id: 23 });
+        const placed = { x: 300, y: 200, w: 800, h: 560 };
+        compare(Model.callOf(desk, carry, placed, suite.m), { call: "window", address: "chat", id: 23, x: suite.centre.x + 300, y: suite.centre.y + suite.m.bar + 200 });
     }
 
     function test_a_window_over_an_empty_workspace_sits_in_the_whole() {
@@ -342,7 +343,7 @@ TestCase {
         carry.target = Model.windowTarget(desk, all, gutter, carry, suite.m);
 
         compare(carry.target, { kind: "between", group: 2, index: 2 });
-        compare(Model.callOf(desk, carry), { call: "windowBetween", address: "term", block: 2, index: 3 });
+        compare(Model.callOf(desk, carry, null, suite.m), { call: "windowBetween", address: "term", block: 2, index: 3 });
     }
 
     function test_a_window_on_another_screen_s_slot_goes_after_that_group_s_last() {
@@ -353,7 +354,7 @@ TestCase {
         carry.target = Model.windowTarget(desk, all, suite.middle(Model.worldBox(all, { kind: "plus", group: 0 })), carry, suite.m);
 
         compare(carry.target, { kind: "plus", group: 0 });
-        compare(Model.callOf(desk, carry), { call: "windowAfter", address: "term", block: 0 });
+        compare(Model.callOf(desk, carry, null, suite.m), { call: "windowAfter", address: "term", block: 0 });
         compare(Model.tilesShown(desk, suite.keyOf(desk, 21), carry, suite.m).term, undefined);
     }
 
@@ -364,7 +365,7 @@ TestCase {
 
         carry.target = Model.windowTarget(desk, all, suite.sidePoint(desk, all, "discord", "bottom"), carry, suite.m);
 
-        compare(Model.callOf(desk, carry), { call: "window", address: "term", id: 12, beside: "discord", side: "bottom" });
+        compare(Model.callOf(desk, carry, null, suite.m), { call: "window", address: "term", id: 12, beside: "discord", side: "bottom" });
     }
 
     function test_a_full_group_refuses_a_new_workspace() {
@@ -377,7 +378,7 @@ TestCase {
         carry.target = Model.windowTarget(desk, all, { x: suite.centre.x + second.x - K.Tokens.space.s24 / 2, y: suite.centre.y + second.y + second.h / 2 }, carry, suite.m);
 
         compare(carry.target, { kind: "refused", group: 2 });
-        compare(Model.callOf(desk, carry), null);
+        compare(Model.callOf(desk, carry, null, suite.m), null);
     }
 
     function test_a_window_let_go_where_it_was_asks_nothing() {
@@ -385,9 +386,9 @@ TestCase {
         const carry = suite.carryWindow(desk, "term");
         carry.target = { kind: "space", space: suite.keyOf(desk, 21) };
 
-        compare(Model.callOf(desk, carry), null);
+        compare(Model.callOf(desk, carry, null, suite.m), null);
         carry.target = { kind: "space", space: suite.keyOf(desk, 21), at: { window: "code", side: "left" } };
-        compare(Model.callOf(desk, carry), { call: "window", address: "term", id: 21, beside: "code", side: "left" });
+        compare(Model.callOf(desk, carry, null, suite.m), { call: "window", address: "term", id: 21, beside: "code", side: "left" });
     }
 
     // ── Where a workspace would go ──
@@ -402,7 +403,7 @@ TestCase {
         carry.target = Model.spaceTarget(desk, all, Qt.point(suite.centre.x + section.places[1].x + section.places[1].w / 2, suite.centre.y + section.places[1].y + section.places[1].h / 2), carry, zones, suite.m);
 
         compare(carry.target, { kind: "between", group: 2, index: 1 });
-        compare(Model.callOf(desk, carry), { call: "carry", id: 24, block: 2, index: 2 });
+        compare(Model.callOf(desk, carry, null, suite.m), { call: "carry", id: 24, block: 2, index: 2 });
     }
 
     function test_a_workspace_to_another_screen_opens_a_room_in_its_group() {
@@ -416,7 +417,7 @@ TestCase {
 
         compare(carry.target, { kind: "between", group: 1, index: 1 });
         compare(Model.roomsNow(carry).length, 2);
-        compare(Model.callOf(desk, carry), { call: "carry", id: 24, block: 1, index: 2 });
+        compare(Model.callOf(desk, carry, null, suite.m), { call: "carry", id: 24, block: 1, index: 2 });
     }
 
     function test_a_workspace_into_a_small_group_s_slot_goes_after_its_last() {
@@ -428,7 +429,7 @@ TestCase {
         carry.target = Model.spaceTarget(desk, all, suite.middle(Model.worldBox(all, { kind: "plus", group: 3 })), carry, zones, suite.m);
 
         compare(carry.target, { kind: "plus", group: 3 });
-        compare(Model.callOf(desk, carry), { call: "toGroup", id: 24, block: 3 });
+        compare(Model.callOf(desk, carry, null, suite.m), { call: "toGroup", id: 24, block: 3 });
     }
 
     function test_a_workspace_s_own_group_s_slot_takes_nothing() {
@@ -450,7 +451,7 @@ TestCase {
         carry.target = Model.spaceTarget(desk, all, suite.middle(Model.worldBox(all, { kind: "space", space: suite.keyOf(desk, 23) })), carry, zones, suite.m);
 
         compare(carry.target, { kind: "refused", group: 2 });
-        compare(Model.callOf(desk, carry), null);
+        compare(Model.callOf(desk, carry, null, suite.m), null);
     }
 
     function test_a_workspace_let_go_at_its_own_place_asks_nothing() {
@@ -458,7 +459,7 @@ TestCase {
         const carry = suite.carrySpace(desk, 24);
         carry.target = { kind: "between", group: 2, index: 3 };
 
-        compare(Model.callOf(desk, carry), null);
+        compare(Model.callOf(desk, carry, null, suite.m), null);
     }
 
     // ── What letting go leaves ──
@@ -574,27 +575,145 @@ TestCase {
         compare(held.x, K.Tokens.space.s16);
     }
 
-    function test_a_window_taken_waits_and_closes_when_its_time_is_up() {
-        const desk = suite.three();
-        const result = Model.take(desk, { window: "term" });
-
-        compare(result.desk.spaces[suite.keyOf(desk, 21)].windows, ["code"]);
-        compare(desk.spaces[suite.keyOf(desk, 21)].windows, ["code", "term"]);
-        compare(Model.deleteCall(result.taken), { call: "close", address: "term" });
+    // Where each window is now, as Hyprland says: `desk`'s workspaces' ids.
+    function where(desk) {
+        const result = {};
+        for (const address of Object.keys(desk.windows))
+            result[address] = Model.idOf(desk, desk.windows[address].space);
+        return result;
     }
 
-    function test_a_workspace_taken_closes_up_its_group_and_is_deleted_by_its_id() {
+    function test_a_window_taken_waits_gives_its_room_on_and_closes_when_its_time_is_up() {
+        const desk = suite.three();
+        const code = suite.keyOf(desk, 21);
+        const result = Model.take(desk, { window: "term" }, suite.m);
+
+        compare(result.desk.spaces[code].windows, ["code"]);
+        compare(desk.spaces[code].windows, ["code", "term"]);
+        compare(result.desk.windows.code.rect, suite.area(suite.centre));
+        compare(result.desk.spaces[code].focused, "code");
+        compare(Model.deleteCall(result.taken, suite.where(desk)), { call: "close", addresses: ["term"] });
+        compare(Model.deleteCall(result.taken, {}), null);
+    }
+
+    function test_a_workspace_waiting_leaves_every_other_id_as_hyprland_has_it() {
+        const desk = suite.three();
+        const game = suite.keyOf(desk, 23);
+        const files = suite.keyOf(desk, 24);
+        const result = Model.take(desk, { space: game }, suite.m);
+
+        compare(Model.groupOfBlock(result.desk, 2).places, [21, 22, 24]);
+        compare(Model.idOf(result.desk, files), 24);
+        compare(Model.deleteCall(result.taken, suite.where(desk)), { call: "delete", id: 23, screen: "DP-2" });
+        compare(Model.groupOfBlock(Model.settled(result.desk, result.taken), 2).places, [21, 22, 23]);
+    }
+
+    function test_a_waiting_workspace_is_deleted_where_its_windows_are_now() {
+        const desk = suite.three();
+        const result = Model.take(desk, { space: suite.keyOf(desk, 24) }, suite.m);
+        const where = suite.where(desk);
+        // Its windows shifted onto 23 meanwhile, and the game onto 24.
+        where.files = 23;
+        where.nvim = 23;
+        where.video = 23;
+        where.game = 24;
+
+        compare(Model.deleteCall(result.taken, where), { call: "delete", id: 23, screen: "DP-2" });
+        // A window of another workspace come onto its id: its own windows close alone.
+        where.code = 23;
+        compare(Model.deleteCall(result.taken, where), { call: "close", addresses: ["files", "nvim", "video"] });
+    }
+
+    function test_an_empty_waiting_workspace_is_deleted_only_while_it_stays_empty() {
         const input = suite.threeInput();
         input.windows = input.windows.filter(w => w.address !== "game");
         input.shown["DP-2"] = 23;
         const desk = Model.deskOf(input, suite.m, null);
-        const gap = suite.keyOf(desk, 23);
-        const result = Model.take(desk, { space: gap });
+        const result = Model.take(desk, { space: suite.keyOf(desk, 23) }, suite.m);
+        const where = suite.where(desk);
 
-        compare(Model.groupOfBlock(result.desk, 2).places, [21, 22, 23]);
-        compare(Model.idOf(result.desk, suite.keyOf(desk, 24)), 23);
         compare(result.desk.shown["DP-2"], suite.keyOf(desk, 21));
-        compare(Model.deleteCall(result.taken), { call: "delete", id: 23, screen: "DP-2" });
+        compare(Model.deleteCall(result.taken, where), { call: "delete", id: 23, screen: "DP-2" });
+        where.term = 23;
+        compare(Model.deleteCall(result.taken, where), null);
+    }
+
+    function test_taking_a_thing_back_out_puts_back_only_it() {
+        const desk = suite.three();
+        const term = Model.take(desk, { window: "term" }, suite.m);
+        // A workspace carried meanwhile stays carried.
+        const carry = suite.carrySpace(term.desk, 24);
+        carry.target = { kind: "between", group: 2, index: 0 };
+        const moved = Model.applied(term.desk, carry, null, suite.m);
+        const back = Model.restore(moved, term.taken);
+
+        compare(Model.groupOfBlock(back, 2).keys[0], suite.keyOf(desk, 24));
+        compare(back.spaces[suite.keyOf(desk, 21)].windows, ["code", "term"]);
+        compare(back.windows.code.rect, desk.windows.code.rect);
+        compare(back.windows.term.rect, desk.windows.term.rect);
+
+        const game = Model.take(desk, { space: suite.keyOf(desk, 23) }, suite.m);
+        const again = Model.restore(game.desk, game.taken);
+        compare(Model.groupOfBlock(again, 2).keys, Model.groupOfBlock(desk, 2).keys);
+        compare(Model.groupOfBlock(again, 2).places, Model.groupOfBlock(desk, 2).places);
+    }
+
+    function test_a_tiled_window_let_go_in_the_half_it_has_asks_nothing() {
+        const desk = suite.three();
+        const carry = suite.carryWindow(desk, "term");
+        carry.target = { kind: "space", space: suite.keyOf(desk, 21), at: { window: "code", side: "right" } };
+
+        compare(Model.callOf(desk, carry, null, suite.m), null);
+    }
+
+    function test_a_floating_window_let_go_on_its_own_workspace_floats_there() {
+        const desk = suite.three();
+        const carry = suite.carryWindow(desk, "chat");
+        carry.target = { kind: "space", space: suite.keyOf(desk, 22) };
+        const r = desk.windows.chat.rect;
+
+        compare(Model.callOf(desk, carry, r, suite.m), null);
+        compare(Model.callOf(desk, carry, { x: r.x + 40, y: r.y, w: r.w, h: r.h }, suite.m), { call: "window", address: "chat", id: 22, x: suite.centre.x + r.x + 40, y: suite.centre.y + suite.m.bar + r.y });
+    }
+
+    function test_a_window_sent_by_the_keys_takes_a_half_of_the_focused_one() {
+        const desk = suite.three();
+        const carry = suite.carryWindow(desk, "term");
+        const pr = suite.keyOf(desk, 22);
+        carry.target = { kind: "space", space: pr };
+        const shown = Model.tilesShown(desk, pr, carry, suite.m);
+        const room = desk.windows.pr.rect;
+
+        verify(shown.term.w < suite.area(suite.centre).w);
+        compare(shown.term.x + shown.term.w, room.x + room.w);
+        compare(shown.pr.x, room.x);
+    }
+
+    function test_a_screens_own_group_stands_over_the_ones_waiting_there() {
+        const input = suite.threeInput();
+        input.screens = input.screens.filter(screen => screen.name === "DP-2");
+        for (const space of input.workspaces)
+            space.screen = "DP-2";
+        const desk = Model.deskOf(input, suite.m, null);
+
+        compare(Model.groupsOn(desk, "DP-2").map(group => group.block), [2, 0, 1, 3]);
+    }
+
+    function test_dwindle_gives_a_window_s_room_to_its_sibling_in_a_two_by_two() {
+        // Wide: cut left from right first, then each side top from bottom.
+        const rects = {
+            a: { x: 0, y: 0, w: 100, h: 50 },
+            b: { x: 0, y: 60, w: 100, h: 50 },
+            c: { x: 110, y: 0, w: 100, h: 50 },
+            d: { x: 110, y: 60, w: 100, h: 50 }
+        };
+
+        compare(Model.siblingsOf(rects, Object.assign({ key: "a" }, rects.a), 10), ["b"]);
+        compare(Model.closeUp(rects, "a", 10).b, { x: 0, y: 0, w: 100, h: 110 });
+        // Three: one left, two stacked right; the left one's room goes to both.
+        const three = { a: rects.a, c: rects.c, d: rects.d };
+        three.a = { x: 0, y: 0, w: 100, h: 110 };
+        compare(Model.siblingsOf(three, Object.assign({ key: "a" }, three.a), 10), ["c", "d"]);
     }
 
     // ── The keyboard ──

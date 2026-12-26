@@ -102,29 +102,42 @@ function near(a, b) {
     return Math.abs(a - b) <= 1;
 }
 
-// The windows that took the other half of `removed`'s box when dwindle split it: those on one side
-// of it whose bounds meet it across its whole edge. Of several sides, the first of right, bottom,
-// left and top; none, when its box was never split with a neighbour (it floats, or tiles alone).
+// Where `keys` part in two as dwindle split them: the edge between two sides, each window wholly on
+// one, `{ first, second }`; the cut along the bounds' longer side first, as dwindle splits a box;
+// null where no edge parts them.
+function cutOf(rects, keys) {
+    const bounds = boundsOf(keys.map(key => rects[key]));
+    const axes = bounds.w >= bounds.h ? [["x", "w"], ["y", "h"]] : [["y", "h"], ["x", "w"]];
+    for (const [at, size] of axes) {
+        const ends = keys.map(key => rects[key][at] + rects[key][size]).sort((a, b) => a - b);
+        for (const end of ends) {
+            const first = keys.filter(key => rects[key][at] + rects[key][size] <= end + 1);
+            const second = keys.filter(key => rects[key][at] >= end - 1 && !first.includes(key));
+            if (first.length > 0 && second.length > 0 && first.length + second.length === keys.length)
+                return { first, second };
+        }
+    }
+    return null;
+}
+
+// The windows that took the other half of `removed`'s box when dwindle split it, found by cutting
+// the workspace's tiles in two as dwindle split them, from the outside in, until `removed` stands
+// alone on its side: the windows on the other side are its sibling. None, when its box was never
+// split with a neighbour (it floats, or tiles alone).
 function siblingsOf(rects, removed, gap) {
-    const others = Object.keys(rects).filter(key => key !== removed.key);
-    const sides = [
-        { across: "y", start: r => r.x, edge: removed.x + removed.w + gap, ahead: r => r.x >= removed.x + removed.w },
-        { across: "x", start: r => r.y, edge: removed.y + removed.h + gap, ahead: r => r.y >= removed.y + removed.h },
-        { across: "y", start: r => r.x + r.w, edge: removed.x - gap, ahead: r => r.x + r.w <= removed.x },
-        { across: "x", start: r => r.y + r.h, edge: removed.y - gap, ahead: r => r.y + r.h <= removed.y }
-    ];
-    for (const side of sides) {
-        const along = side.across === "y" ? ["y", "h"] : ["x", "w"];
-        const keys = others.filter(key => {
-            const r = rects[key];
-            return side.ahead(r) && r[along[0]] >= removed[along[0]] - 1 && r[along[0]] + r[along[1]] <= removed[along[0]] + removed[along[1]] + 1;
-        });
-        if (keys.length === 0)
-            continue;
-        const bounds = boundsOf(keys.map(key => rects[key]));
-        const meets = near(side.start(bounds), side.edge) && near(bounds[along[0]], removed[along[0]]) && near(bounds[along[0]] + bounds[along[1]], removed[along[0]] + removed[along[1]]);
-        if (meets)
-            return keys;
+    let keys = Object.keys(rects);
+    if (!keys.includes(removed.key))
+        keys = keys.concat([removed.key]);
+    const all = Object.assign({}, rects, { [removed.key]: removed });
+    while (keys.length > 1) {
+        const cut = cutOf(all, keys);
+        if (!cut)
+            return [];
+        const mine = cut.first.includes(removed.key) ? cut.first : cut.second;
+        const other = mine === cut.first ? cut.second : cut.first;
+        if (mine.length === 1)
+            return other;
+        keys = mine;
     }
     return [];
 }
@@ -314,9 +327,11 @@ function groupOfBlock(desk, block) {
     return desk.groups.find(g => g.block === block) ?? null;
 }
 
-// The groups screen `name` shows, in its bar's order.
+// The groups screen `name` shows: its own first, then the ones waiting there in block order, as the
+// Overview stacks them, its own in the middle and the waiting ones under it.
 function groupsOn(desk, name) {
-    return desk.groups.filter(g => g.on === name);
+    const on = desk.groups.filter(g => g.on === name);
+    return on.filter(g => !g.waits).concat(on.filter(g => g.waits));
 }
 
 function screenOfKey(desk, key) {
@@ -621,10 +636,17 @@ function tilesShown(desk, key, carry, m) {
     return result;
 }
 
-// `tiles` with `window` tiled beside `at.window`, on the `at.side` half of its box; where nothing
-// else tiles, the whole room.
+// `tiles` with `window` tiled beside `at.window`, on the `at.side` half of its box. With no `at`
+// (a window sent by the keys), in the second half of the one focused there, as dwindle opens a
+// window beside the focused one, else of the last; where nothing else tiles, the whole room.
 function withPlaced(tiles, window, at, desk, key, m) {
     const next = Object.assign({}, tiles);
+    const others = Object.keys(next).filter(address => address !== window);
+    if (!at && others.length > 0) {
+        const focused = desk.spaces[key]?.focused;
+        const last = others.includes(focused) ? focused : others[others.length - 1];
+        at = { window: last, side: next[last].w >= next[last].h ? "right" : "bottom" };
+    }
     const beside = at ? next[at.window] : undefined;
     if (!beside) {
         const screen = screenOfKey(desk, key);
@@ -883,23 +905,42 @@ function nameOf(group) {
 
 // What letting go of `carry` at its target asks of Hyprland, as the bar's and the binds' calls
 // take it (`Hypr`, `config/hypr/workspaces.lua`), or null for nothing: a refusal, no target, a
-// window let go on its own workspace with no place to take, the delete slot (which waits first).
-//   { call: "window", address, id, beside?, side? }  onto workspace `id`, beside a window
+// move that changes nothing (a tiled window let go where it tiles already, a floating one where it
+// floats), the delete slot (which waits first). `placed` is where a floating window was let go,
+// on its workspace's desktop (`Overview.placedRect`).
+//   { call: "window", address, id, beside?, side?, x?, y? }  onto workspace `id`, beside a window,
+//                                                    or floating at `x`, `y` in the layout
 //   { call: "windowBetween", address, block, index } a new workspace at place `index` (1 the first)
 //   { call: "windowAfter", address, block }          a new workspace after the group's last
 //   { call: "carry", id, block, index }              the workspace to place `index` (1 the first)
 //   { call: "toGroup", id, block }                   the workspace after another group's last
-function callOf(desk, carry) {
+function callOf(desk, carry, placed, m) {
     const target = carry.target;
     if (!target || target.kind === "refused" || target.kind === "bin")
         return null;
     if (carry.kind === "window") {
-        const from = desk.windows[carry.id]?.space;
+        const window = desk.windows[carry.id];
+        if (!window)
+            return null;
+        const from = window.space;
         if (target.kind === "space") {
-            const floating = desk.windows[carry.id]?.floating === true;
-            if (target.space === from && (!target.at || floating || target.at.window === carry.id))
-                return null;
             const call = { call: "window", address: carry.id, id: idOf(desk, target.space) };
+            if (window.floating) {
+                if (!placed || target.space === from && placed.x === window.rect.x && placed.y === window.rect.y)
+                    return null;
+                const screen = screenOfKey(desk, target.space);
+                call.x = screen.x + placed.x;
+                call.y = screen.y + m.bar + placed.y;
+                return call;
+            }
+            if (target.space === from) {
+                if (!target.at || target.at.window === carry.id)
+                    return null;
+                const shown = tilesShown(desk, target.space, carry, m)[carry.id];
+                const r = window.rect;
+                if (shown && near(shown.x, r.x) && near(shown.y, r.y) && near(shown.w, r.w) && near(shown.h, r.h))
+                    return null;
+            }
             if (target.at && target.at.window !== carry.id) {
                 call.beside = target.at.window;
                 call.side = target.at.side;
@@ -929,7 +970,7 @@ function callOf(desk, carry) {
 // grown or shrunk to its count. A window's box on its new workspace is the one it was shown in,
 // `placed`, on that workspace's desktop. Null when nothing changes.
 function applied(desk, carry, placed, m) {
-    const call = callOf(desk, carry);
+    const call = callOf(desk, carry, placed, m);
     if (!call)
         return null;
     const next = copyOf(desk);
@@ -1007,41 +1048,140 @@ function copyOf(desk) {
 
 // ── The delete slot's wait ────────────────────────────────────────────────────────────────────
 
-// `what` (`{ window }` or `{ space }`) taken out of the desk into the delete slot, kept as it was
-// until its time is up, so taking it back out never reopens an app: `{ desk, taken }`. A screen
-// left showing it shows the first of its groups' workspaces.
-function take(desk, what) {
+// `what` (`{ window }` or `{ space }`) taken out of the desk into the delete slot until its time is
+// up, so taking it back out never reopens an app: `{ desk, taken }`. Hyprland still holds it all
+// the while, so every other workspace keeps its id: a workspace's own id is only left out of its
+// group's places, which close up once it is deleted (`settled`). A window's room goes to its
+// neighbour, and the focus on to the last window left. A screen left showing a taken workspace
+// shows its first group's first.
+//   taken  { window, space, index, rect, rects, focused } or
+//          { space, block, index, id, windows, screen, standIn }: how it stood, to put it back
+function take(desk, what, m) {
     const next = copyOf(desk);
     if (what.window !== undefined) {
         const window = next.windows[what.window];
         const space = next.spaces[window.space];
+        const taken = {
+            window: what.window,
+            space: window.space,
+            index: space.windows.indexOf(what.window),
+            rect: window.rect,
+            rects: tiledOf(desk, window.space),
+            focused: space.focused === what.window
+        };
         space.windows = space.windows.filter(each => each !== what.window);
-        return { desk: next, taken: { window: what.window, id: idOf(desk, window.space) } };
+        if (!window.floating) {
+            const left = closeUp(taken.rects, what.window, m.windowGap);
+            for (const address of Object.keys(left))
+                next.windows[address] = Object.assign({}, next.windows[address], { rect: left[address] });
+        }
+        if (taken.focused)
+            space.focused = space.windows.filter(each => !next.windows[each]?.floating).slice(-1)[0] ?? space.windows[0] ?? null;
+        return { desk: next, taken };
     }
     const group = groupOfKey(next, what.space);
     const id = idOf(desk, what.space);
+    const taken = {
+        space: what.space,
+        block: group.block,
+        index: group.keys.indexOf(what.space),
+        id,
+        windows: (desk.spaces[what.space]?.windows ?? []).slice(),
+        screen: group.on,
+        standIn: ""
+    };
     group.keys = group.keys.filter(key => key !== what.space);
-    group.places = placesFor(group.block, group.places, Math.max(1, group.keys.length));
+    group.places = group.places.filter(place => place !== id);
     if (group.keys.length === 0) {
+        // A group's only workspace stays, emptied: the slot stands for it meanwhile.
         next.made += 1;
-        const fresh = `s${next.made}`;
-        group.keys.push(fresh);
-        next.spaces[fresh] = { key: fresh, windows: [], focused: null };
+        taken.standIn = `s${next.made}`;
+        group.keys.push(taken.standIn);
+        group.places = [nextPlace(group.block, [id])];
+        next.spaces[taken.standIn] = { key: taken.standIn, windows: [], focused: null };
     }
     for (const name of Object.keys(next.shown)) {
         if (next.shown[name] === what.space)
             next.shown[name] = groupsOn(next, name)[0]?.keys[0] ?? next.shown[name];
     }
-    return { desk: next, taken: { space: what.space, id, screen: group.on } };
+    return { desk: next, taken };
 }
 
-// What deleting a taken thing asks of Hyprland once its time is up, or the Overview closes first:
-// `{ call: "close", address }` or `{ call: "delete", id, screen }`, as the bar's menu deletes a
-// workspace, its windows closing and those after it shifting down.
-function deleteCall(taken) {
+// `desk` with what `taken` took put back as it stood, and nothing else changed: a window back in
+// its workspace where that workspace still is, its neighbours given their old boxes back while
+// they are the ones it left; a workspace back at its place in its group, its id with it.
+function restore(desk, taken) {
+    const next = copyOf(desk);
+    if (taken.window !== undefined) {
+        const space = next.spaces[taken.space];
+        const window = next.windows[taken.window];
+        if (!space || !window)
+            return next;
+        space.windows.splice(Math.min(taken.index, space.windows.length), 0, taken.window);
+        next.windows[taken.window] = Object.assign({}, window, { space: taken.space, rect: taken.rect });
+        const now = Object.keys(tiledOf(next, taken.space)).sort();
+        if (JSON.stringify(now) === JSON.stringify(Object.keys(taken.rects).sort())) {
+            for (const address of now)
+                next.windows[address] = Object.assign({}, next.windows[address], { rect: taken.rects[address] });
+        }
+        if (taken.focused)
+            space.focused = taken.window;
+        return next;
+    }
+    const group = groupOfBlock(next, taken.block);
+    if (!group || !next.spaces[taken.space])
+        return next;
+    if (taken.standIn !== "" && group.keys.length === 1 && group.keys[0] === taken.standIn) {
+        group.keys = [];
+        group.places = [];
+        delete next.spaces[taken.standIn];
+    }
+    group.keys.splice(Math.min(taken.index, group.keys.length), 0, taken.space);
+    group.places = group.places.concat([taken.id]).sort((a, b) => a - b);
+    return next;
+}
+
+// `desk` once the workspace `taken` took is deleted: its group's places closed up over its id, as
+// Hyprland shifts the workspaces after it down a place.
+function settled(desk, taken) {
+    const next = copyOf(desk);
+    const group = groupOfBlock(next, taken.block);
+    if (!group)
+        return next;
+    if (taken.standIn !== "") {
+        group.places = [taken.id];
+        return next;
+    }
+    const all = group.places.concat([taken.id]).sort((a, b) => a - b);
+    group.places = all.slice(0, group.keys.length);
+    return next;
+}
+
+// What deleting a taken thing asks of Hyprland once its time is up, or the Overview closes first,
+// `where` the workspace each window is on now (`{ address: id }`), so nothing is deleted by an id
+// that has since come to hold something else:
+//   { call: "close", addresses }  the windows alone, the taken window, or a taken workspace's
+//                                 where its workspace now holds others too
+//   { call: "delete", id, screen } the workspace, as the bar's menu deletes one, its windows
+//                                 closing and those after it shifting down
+// Null when nothing it took is left.
+function deleteCall(taken, where) {
     if (taken.window !== undefined)
-        return { call: "close", address: taken.window };
-    return { call: "delete", id: taken.id, screen: taken.screen };
+        return where[taken.window] !== undefined ? { call: "close", addresses: [taken.window] } : null;
+    const left = taken.windows.filter(address => where[address] !== undefined);
+    let id = taken.id;
+    if (left.length > 0) {
+        const counts = {};
+        for (const address of left)
+            counts[where[address]] = (counts[where[address]] ?? 0) + 1;
+        id = Number(Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0]);
+    } else if (taken.windows.length > 0) {
+        return null;
+    }
+    const others = Object.keys(where).filter(address => where[address] === id && !taken.windows.includes(address));
+    if (others.length > 0)
+        return left.length > 0 ? { call: "close", addresses: left } : null;
+    return { call: "delete", id, screen: taken.screen };
 }
 
 // ── The keyboard ──────────────────────────────────────────────────────────────────────────────
