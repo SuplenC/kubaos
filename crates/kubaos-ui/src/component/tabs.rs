@@ -129,7 +129,8 @@ pub struct Tabs<'a, 'c, F> {
 }
 
 /// `choices` sharing one well equally, the `picked` one's stretch of its rail lit; `None` picks
-/// none, for a row that doesn't apply. A press sends `on_pick` with the choice's index. The row is
+/// none, for a row that doesn't apply. A press on a new choice sends `on_pick` with its index; the
+/// one already picked sends nothing, as the mockup's does. The row is
 /// one stop for the keyboard; its owner moves the pick with ← and → ([`previous`], [`next`]).
 pub fn tabs<'a, 'c, M, F: Fn(usize) -> M>(
     choices: &'c [Tab<'a>],
@@ -246,7 +247,9 @@ impl<'a, M: Clone + 'a, F: Fn(usize) -> M> Tabs<'a, '_, F> {
             .checked(picked)
             .press_picks()
             .dims_ink()
-            .on_press_maybe(enabled.then(|| (self.on_pick)(index)))
+            // The choice already picked still takes the press, and looks it, but says nothing new.
+            .enabled(enabled)
+            .on_press_maybe((enabled && !picked).then(|| (self.on_pick)(index)))
             .pin((self.held == Some(index)).then_some(Pin::Pressed));
         let Some(tip) = choice.tip else {
             return drawn.into();

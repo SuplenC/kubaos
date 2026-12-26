@@ -1,12 +1,20 @@
 use std::time::Duration;
 use std::time::Instant;
 
+use iced::Element;
+use iced::Size;
+use iced::widget;
+use iced_test::simulator::Simulator;
+
 use super::Tab;
 use super::next;
 use super::previous;
 use super::rail::Edges;
 use super::rail::Travel;
+use super::tabs;
 use super::well::shares;
+use crate::Look;
+use crate::Mode;
 use crate::motion::Motion;
 use crate::scale::Scale;
 
@@ -96,4 +104,28 @@ fn reduced_motion_puts_the_stretch_on_the_new_choice_at_once() {
     let travel = travel(at);
 
     assert_eq!(travel.edges(Motion::default().reduced(), at), travel.to);
+}
+
+/// The picks a click at `x` on a row of Calls and Music, Music picked, sends.
+fn clicked_at(x: f32) -> Vec<&'static str> {
+    let look = Look::new(Mode::Dark, Scale::X1);
+    let choices = [Tab::new("Calls"), Tab::new("Music")];
+    let row = tabs(&choices, 1, |index| ["calls", "music"][index]).view(&look);
+    let page: Element<'_, &'static str> = widget::container(row).width(400.0).into();
+    let mut ui = Simulator::with_size(iced::Settings::default(), Size::new(400.0, 100.0), page);
+    let on = iced::Point::new(x, 16.0);
+
+    ui.point_at(on);
+    let _ = ui.simulate([
+        iced::Event::Mouse(iced::mouse::Event::CursorMoved { position: on }),
+        iced::Event::Mouse(iced::mouse::Event::ButtonPressed(iced::mouse::Button::Left)),
+        iced::Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left)),
+    ]);
+    ui.into_messages().collect()
+}
+
+#[test]
+fn a_press_picks_a_new_choice_and_the_picked_one_says_nothing() {
+    assert_eq!(clicked_at(100.0), ["calls"]);
+    assert!(clicked_at(300.0).is_empty(), "{:?}", clicked_at(300.0));
 }
