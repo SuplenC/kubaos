@@ -71,6 +71,9 @@ FocusScope {
     // How much of it its owner lets show, open and in place: the power menu's card fades with the
     // room going dark. 1 unless its owner fades it.
     property real showing: 1
+    // What lies behind the card in its own window, which its glass blurs itself; null where the
+    // compositor blurs what is under the window. It must not hold the card.
+    property Item behind: null
     readonly property int travel: Tokens.space.s24
     default property alias content: body.data
 
@@ -112,7 +115,7 @@ FocusScope {
     property real progress: 0
     readonly property bool active: root.progress > 0.001
     // Whether it is between two states, and so cuts at its edge.
-    readonly property bool moving: root.progress < 1 || root.fade < 1 || root.leaving || root.moved < 1 || root.presence < 1 || root.shift !== 0
+    readonly property bool moving: root.progress < 1 || root.fade < 1 || root.leaving || root.moved < 1 || root.presence < 1 || root.shift !== 0 || root.showing < 1
     // The rectangle the card covers once fully open, in the desk's coordinates.
     readonly property rect area: Qt.rect(root.leftFor(root.centre, root.span), root.atTop ? root.topEdge : root.desk.height - root.gap - root.depth, root.span, root.depth)
     // How much of the card shows, its content with it.
@@ -540,6 +543,7 @@ FocusScope {
         height: root.height
         visible: root.active && !root.leaving
         opacity: root.contentOpacity
+        behind: root.behind
     }
 
     // The light under the item, on the bar's lower edge.
@@ -552,9 +556,10 @@ FocusScope {
         opacity: root.contentOpacity * root.lamp
     }
 
-    // Swallow clicks on the card so they don't reach the click-away catcher.
+    // Swallow clicks on the card so they don't reach the click-away catcher, while it shows.
     MouseArea {
         anchors.fill: parent
+        enabled: root.showing > 0
     }
 
     Item {

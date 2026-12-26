@@ -3,7 +3,8 @@ import QtTest
 import KubaOS.Components as K
 
 // A sheet with reduce motion: nothing moves. It stands where it goes and fades in, glass and
-// content together, and fades out before it closes.
+// content together, and fades out before it closes. Faded by its owner (`showing`), its content
+// fades as one, and a press where it lies passes through.
 TestCase {
     id: suite
 
@@ -109,5 +110,24 @@ TestCase {
         compare(sheet.y + sheet.height, suite.height - K.Tokens.size.gap);
 
         sheet.contentHeight = K.Tokens.size.panel;
+    }
+
+    function test_faded_by_its_owner_it_fades_as_one_and_lets_presses_through() {
+        sheet.shown = true;
+        tryCompare(sheet, "fade", 1, K.Tokens.duration.short * 4);
+        verify(!sheet.moving, "open and in place, its content draws as it is");
+
+        sheet.showing = 0.5;
+        verify(sheet.moving, "faded part-way, its content is drawn as one layer");
+        sheet.showing = 0;
+        let swallowing = null;
+        for (const kid of sheet.children) {
+            if (kid instanceof MouseArea)
+                swallowing = kid;
+        }
+        verify(swallowing !== null);
+        verify(!swallowing.enabled, "a press where the faded card lies passes through");
+        sheet.showing = 1;
+        verify(swallowing.enabled);
     }
 }
