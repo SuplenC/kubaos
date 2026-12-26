@@ -290,7 +290,7 @@ export default page<Shown>({
     { name: "Laptop alone", for: "its group, three waiting under it", sample: at({ desk: "laptop" }) },
     { name: "Ultrawide alone", for: "its group, three waiting", sample: at({ desk: "ultrawide" }) },
     { name: "The portrait screen", for: "External 1's group, upright", sample: at({ focus: "portrait" }) },
-    { name: "Crossing to another screen", for: "the terminal over the screens' edge", sample: at({ view: "desk", pin: { kind: "window", window: "w-term", to: { kind: "space", space: "s4" }, crossing: 0.55 } }) },
+    { name: "Crossing to another screen", for: "the terminal over the screens' edge", sample: at({ view: "desk", pin: { kind: "window", window: "w-term", to: { kind: "space", space: "s4" }, crossing: "edge" } }) },
     { name: "On another screen's slot", for: "a lone window in the laptop's new slot, lit", sample: at({ view: "desk", pin: { kind: "window", window: "w-term", to: { kind: "plus", group: "g-laptop" } } }) },
     { name: "Between two workspaces", for: "a window: a new workspace there", sample: at({ pin: { kind: "window", window: "w-term", to: { kind: "between", group: "g-ext2", index: 2 } } }) },
     { name: "A workspace to another screen", for: "the centre's 4 in the room the portrait's group opens", sample: at({ view: "desk", pin: { kind: "space", space: "s9", to: { kind: "between", group: "g-ext1", index: 1 } } }) },

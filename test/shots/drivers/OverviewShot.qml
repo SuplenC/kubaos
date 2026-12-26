@@ -25,7 +25,8 @@ import "../imports/qs/modules/overview/overview.js" as Model
 //                                between:BLOCK:INDEX, plus:BLOCK, refused:BLOCK, bin, edge (just
 //                                inside the delete slot's reach, far from it), loose (off every
 //                                place)
-//   cross=SHARE                  the pointer that share of the way from where it was lifted
+//   cross=edge                   the pointer on its way from where it was lifted to where it is,
+//                                where that line meets the edge of the screen it leaves
 //   drop                         let go
 //   left=SHARE                   what waits in the slot has that share of its time left
 //   pick                         what waits taken back out, carried half way back home
@@ -304,9 +305,15 @@ QtObject {
             } else if (name === "to") {
                 Overview.moveTo(driver.pointFor(value));
             } else if (name === "cross") {
+                // Still on the screen it leaves, at the edge it shares with the other, as the
+                // mockup's crossing stands.
                 const to = Overview.pointer;
-                const share = Number(value);
-                Overview.moveTo(Qt.point(driver.lifted.x + (to.x - driver.lifted.x) * share, driver.lifted.y + (to.y - driver.lifted.y) * share));
+                const from = driver.lifted;
+                const leaving = Model.viewUnder(Overview.views, from);
+                if (leaving && to.x !== from.x) {
+                    const edge = to.x < from.x ? leaving.at.x : leaving.at.x + leaving.size.w - 1;
+                    Overview.moveTo(Qt.point(edge, from.y + (to.y - from.y) * (edge - from.x) / (to.x - from.x)));
+                }
             } else if (name === "drop") {
                 Overview.drop(false);
             } else if (name === "left") {

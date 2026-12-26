@@ -55,7 +55,7 @@ export type Target =
 /** A still state drawn on the overview for a sample: the same moves a hand makes, finished. */
 export type Pin =
   | { readonly kind: "lit"; readonly space: string }
-  | { readonly kind: "window"; readonly window: string; readonly to: Target; readonly crossing?: number }
+  | { readonly kind: "window"; readonly window: string; readonly to: Target; readonly crossing?: "edge" }
   /** A workspace carried by its middle onto the middle of the place `to`: snapped in there. */
   | { readonly kind: "space"; readonly space: string; readonly to: Target }
   /** A window or a workspace carried toward the delete slot: `over`, pulled in with the pointer on
@@ -2270,7 +2270,7 @@ function engine(root: HTMLElement, options: OverviewOptions, redraw: (next: Over
     const start = centreOf({ window: pin.window });
     liftWindow(pin.window, start);
     const goal = pointOf(pin.to);
-    const towards = pin.crossing !== undefined ? crossingPoint(pin.window, goal, pin.crossing) : goal;
+    const towards = pin.crossing ? crossingPoint(goal) : goal;
     moveCarry(towards);
     settle();
   }
@@ -2352,10 +2352,18 @@ function engine(root: HTMLElement, options: OverviewOptions, redraw: (next: Over
     return binCentre();
   }
 
-  /** On its way from its workspace to `goal`, `share` of the way: crossing a screen's edge. */
-  function crossingPoint(_window: string, goal: Point, share: number): Point {
+  /**
+   * On its way from its workspace to `goal` on another screen: where the line between them meets
+   * the edge the screen it leaves shares with the other, still on the one it leaves.
+   */
+  function crossingPoint(goal: Point): Point {
     const from = carry?.point ?? goal;
-    return { x: from.x + (goal.x - from.x) * share, y: from.y + (goal.y - from.y) * share };
+    const under = (at: Point) => views.find((each) => at.x >= each.at.x && at.x < each.at.x + each.size.w && at.y >= each.at.y && at.y < each.at.y + each.size.h);
+    const leaving = under(from);
+    if (!leaving || goal.x === from.x) return from;
+    const edge = goal.x < from.x ? leaving.at.x : leaving.at.x + leaving.size.w - 1;
+    const share = (edge - from.x) / (goal.x - from.x);
+    return { x: edge, y: from.y + (goal.y - from.y) * share };
   }
 
   /** Every glide finished at once: a still sample's state as it stands once it has moved. */

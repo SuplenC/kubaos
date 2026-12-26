@@ -223,7 +223,7 @@ overview-crowded         overview       OverviewShot -                three scre
 overview-full            overview       OverviewShot -                three screen fill=full
 overview-gap             overview       OverviewShot -                three screen fill=gap
 overview-named           overview       OverviewShot -                laptop screen name=Living_room_television
-overview-crossing        overview       OverviewShot -                three desk window=term to=space:12 cross=0.55
+overview-crossing        overview       OverviewShot -                three desk window=term to=space:12 cross=edge
 overview-other-slot      overview       OverviewShot -                three desk window=term to=plus:0
 overview-between         overview       OverviewShot -                three screen window=term to=between:2:2
 overview-space-across    overview       OverviewShot -                three desk space=24 to=between:1:1
