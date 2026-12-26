@@ -163,12 +163,7 @@ pub(crate) fn aligned<'a, M: 'a>(
 
 /// [`inked`], as wide as its room: words that fill their row, as a choice card's title does.
 pub(crate) fn inked_filling<'a, M: 'a>(content: impl IntoFragment<'a>, style: Type) -> Element<'a, M> {
-    let shaped = widget::text(content)
-        .font(font(style))
-        .size(f32::from(style.size()))
-        .line_height(line_height(style))
-        .width(Length::Fill);
-    probe(Tag::Text, shaped)
+    probe(Tag::Text, styled(content, style).width(Length::Fill))
 }
 
 /// A type style's line height, in absolute pixels so it stays on the grid.
