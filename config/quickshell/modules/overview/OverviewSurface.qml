@@ -24,7 +24,7 @@ Item {
     // moves: Hyprland's, or, with none yet, the one the desk names.
     readonly property bool focusedScreen: Hypr.focusedScreen ? Hypr.focusedScreen.name === root.screenName : root.desk !== null && root.desk.focused === root.screenName
     // Whether its keys are the ones that take a key pressed now.
-    readonly property bool holdsKeys: keys.focus
+    readonly property bool holdsKeys: keys.activeFocus
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     // The miniatures drawn here, by key, for their windows to ride on.
     property var minis: ({})
@@ -389,11 +389,12 @@ Item {
     }
 
     // The keys, on the focused screen: the arrows walk the miniatures, Shift and an arrow carry the
-    // selected one's focused window that way, Enter goes there, Escape and W close.
+    // selected one's focused window that way, Enter goes there, Escape and W close. A panel opened
+    // over it has them while it is open, unless it opened by itself and hasn't been pressed.
     Item {
         id: keys
 
-        focus: Overview.open && root.focusedScreen
+        focus: Overview.open && root.focusedScreen && (Panels.current === "" || Panels.quiet)
         Keys.onPressed: event => {
             const names = {
                 [Qt.Key_Escape]: "Escape",
@@ -758,6 +759,9 @@ Item {
                 }
                 return;
             }
+            // Still empty: nothing waits to run.
+            if (!slot.pending)
+                return;
             if (slot.pending.covered) {
                 holding.pause();
             } else if (!Overview.still) {

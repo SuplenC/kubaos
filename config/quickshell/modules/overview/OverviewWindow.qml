@@ -59,14 +59,18 @@ Item {
     Glider {
         id: place
 
-        want: root.loose ? (root.looseBox ?? root.lastBox) : (root.attached ?? root.lastBox)
+        want: root.loose ? (root.looseBox ?? root.last.box) : (root.attached ?? root.last.box)
     }
 
-    property var lastBox: ({
-            x: 0,
-            y: 0,
-            w: 0,
-            h: 0
+    // The last box it was drawn in, where it stays while it has no box of its own to glide to. Kept
+    // inside an object no binding watches, so drawing it there never asks for it again.
+    readonly property var last: ({
+            box: {
+                x: 0,
+                y: 0,
+                w: 0,
+                h: 0
+            }
         })
     readonly property var drawn: place.now
     // The scale it is drawn at: its miniature's while it rides on it, its loose box's while carried
@@ -102,7 +106,7 @@ Item {
     }
     onDrawnChanged: {
         if (root.drawn.w > 0)
-            root.lastBox = root.drawn;
+            root.last.box = root.drawn;
     }
     Component.onCompleted: root.seen = root.onScreen
 

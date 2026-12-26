@@ -19,7 +19,7 @@ TestCase {
     // design-allow(size): a test's fixture, not a design value.
     height: 800
 
-    readonly property var left: ({
+    readonly property var west: ({
             name: "DP-1",
             x: 0,
             y: 0,
@@ -31,7 +31,7 @@ TestCase {
             primary: false,
             dpr: 1
         })
-    readonly property var right: ({
+    readonly property var east: ({
             name: "DP-2",
             // design-allow(size): a test's fixture, not a design value.
             x: 1600,
@@ -46,11 +46,11 @@ TestCase {
         })
 
     function win(address, space) {
-        const area = Model.tilingArea(suite.left.width, suite.left.height, Overview.m);
+        const area = Model.tilingArea(suite.west.width, suite.west.height, Overview.m);
         return {
             address,
             space,
-            x: (space > 20 ? suite.right.x : 0) + area.x,
+            x: (space > 20 ? suite.east.x : 0) + area.x,
             y: K.Tokens.size.bar + area.y,
             w: area.w,
             h: area.h,
@@ -84,7 +84,7 @@ TestCase {
             name: "DP-2"
         };
         Overview.given = {
-            screens: [suite.left, suite.right],
+            screens: [suite.west, suite.east],
             workspaces: [11, 12, 21, 22].map(id => ({
                         id,
                         screen: id > 20 ? "DP-2" : "DP-1"

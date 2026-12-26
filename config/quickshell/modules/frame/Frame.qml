@@ -237,9 +237,36 @@ Scope {
             }
 
             FocusScope {
+                id: panelKeys
+
                 anchors.fill: parent
                 focus: true
                 Keys.onEscapePressed: Panels.close()
+
+                // The Overview gives the keyboard back as it closes, and to a panel opened over it
+                // that takes the keyboard: its Escape closes the panel.
+                Connections {
+                    target: Overview
+
+                    function onOpenChanged(): void {
+                        if (!Overview.open)
+                            panelKeys.forceActiveFocus();
+                    }
+                }
+
+                Connections {
+                    target: Panels
+
+                    function onCurrentChanged(): void {
+                        if (Overview.open && Panels.current !== "" && !Panels.quiet)
+                            panelKeys.forceActiveFocus();
+                    }
+
+                    function onQuietChanged(): void {
+                        if (Overview.open && Panels.current !== "" && !Panels.quiet)
+                            panelKeys.forceActiveFocus();
+                    }
+                }
 
                 // With no popup to show, the bell's peek stands where they would, while the bar
                 // asks for it and no panel is open.
