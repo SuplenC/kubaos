@@ -73,8 +73,8 @@ Window {
     }
 
     // The page's file with every section of its list taken out but the one at `keep`, none for -1,
-    // or the last two for `sectionCount`. Each line kept is listed in `from` by its line in the page's file, counted from 1,
-    // so an error in the part is told where it is in the page.
+    // or the last two for `sectionCount`. Each line kept is listed in `from` by its line in the
+    // page's file, counted from 1, so an error in the part is told where it is in the page.
     function partText(keep: int, from: var): string {
         const kept = [];
         let section = -1;

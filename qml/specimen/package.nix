@@ -16,10 +16,10 @@
 # A page is laid out a part at a time (`main.qml`): PART is `head`, the page's header (the
 # components page's with the bar above it), a section's title in lower case with hyphens
 # (`components-icon-buttons-dark-1x.json`), or, in the frames only, `gaps`: the header with the
-# last two sections under it, so the gaps between them are held too. A render is one page at one scale and mode, its parts
-# one after another; the renders run side by side, as many as the free memory holds. Each fails
-# when a part doesn't compile, two parts share a name, or one pass over a part arranges a layout
-# more than twice.
+# last two sections under it, so the gaps between them are held too. A render is one page at one
+# scale and mode, its parts one after another; the renders run side by side, as many as the free
+# memory holds as each starts, and at most QML_SPECIMEN_JOBS. Each fails when a part doesn't
+# compile, two parts share a name, or one pass over a part arranges a layout more than twice.
 #
 # The frames are laid out on Qt's offscreen platform, which needs nothing but Qt. Its software
 # renderer draws no shader effects, so the shots are drawn the way the shell's are
