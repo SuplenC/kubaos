@@ -145,14 +145,28 @@ K.PanelPage {
         behind: root.glassBehind
     }
 
-    // The Apps card: a row per app, `space.s16` apart, or its empty line.
+    // The Apps card: a row per app, `space.s16` apart, or its empty line. A row lives as long as its
+    // app does, by the app's `key` (its stream; a sample's apps, which have none, by their place),
+    // so a new level or device reaches the row in place: the slider being dragged, an open menu
+    // and the keyboard's focus stay, and an app that goes shifts no other row under the pointer.
     component AppsCard: LabelledCard {
         id: apps
 
         property bool input: false
         property var model: []
+        readonly property var keys: apps.model.map((app, i) => ({
+                    key: String(app.key ?? i)
+                }))
+        readonly property ListModel rows: ListModel {}
+
+        // The app a row's `key` names, and its place, which the panel's signals say.
+        function at(key: string): int {
+            return apps.model.findIndex((app, i) => String(app.key ?? i) === key);
+        }
 
         label: qsTr("Apps")
+        onKeysChanged: K.Keyed.apply(apps.rows, apps.keys)
+        Component.onCompleted: K.Keyed.apply(apps.rows, apps.keys)
 
         K.Stack {
             fill: true
@@ -165,20 +179,22 @@ K.PanelPage {
             }
 
             Repeater {
-                model: apps.model
+                model: apps.rows
 
                 AppRow {
-                    required property var modelData
-                    required property int index
+                    id: row
 
-                    app: modelData
+                    required property string key
+                    readonly property int place: apps.at(row.key)
+
+                    app: apps.model[row.place] ?? ({})
                     input: apps.input
-                    pickerState: index === 0 ? root.appPicker : ""
+                    pickerState: row.place === 0 ? root.appPicker : ""
                     pointed: root.pointed
                     behind: root.glassBehind
-                    onPicked: pick => root.appPicked(apps.input, index, pick)
-                    onMoved: v => root.appMoved(apps.input, index, v)
-                    onMuteToggled: root.appMuteToggled(apps.input, index)
+                    onPicked: pick => root.appPicked(apps.input, row.place, pick)
+                    onMoved: v => root.appMoved(apps.input, row.place, v)
+                    onMuteToggled: root.appMuteToggled(apps.input, row.place)
                 }
             }
         }

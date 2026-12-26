@@ -160,6 +160,12 @@ function appPicker(devices, following, device, iconOf) {
     };
 }
 
+// The device an app linked to `linked` is on of its own: none while it is its side's, and none
+// while it is no listed device, as a filter in front of the default is.
+function appDevice(linked, side, devices) {
+    return linked === (side?.node ?? "") || !devices.some(d => d.node === linked) ? "" : linked;
+}
+
 // Whether the output, the mic or an app is on a device of its own, off its side's.
 function moved(state) {
     const output = state.ownOutput !== "" && state.ownOutput !== (state.chosen?.output?.node ?? "");

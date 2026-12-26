@@ -86,6 +86,44 @@ TestCase {
         return found;
     }
 
+    function app(key, name, level) {
+        return {
+            key: key,
+            name: name,
+            source: "",
+            picker: {
+                options: ["Default"],
+                icons: [""],
+                picks: [""],
+                picked: 0
+            },
+            level: level,
+            muted: false,
+            device: ""
+        };
+    }
+
+    // A row lives as long as its app's stream: a new level reaches the row in place, so the slider
+    // being dragged, an open menu and the keyboard's focus stay, and an app that goes shifts no
+    // other row's.
+    function test_an_app_row_outlives_a_change_to_its_app() {
+        const made = createTemporaryObject(view, suite, {
+            playing: [app(11, "Spotify", 0.5), app(12, "Firefox", 0.4)]
+        });
+        const [spotify, firefox] = rows(made, []);
+
+        made.playing = [app(11, "Spotify", 0.3), app(12, "Firefox", 0.4)];
+        const after = rows(made, []);
+        verify(after[0] === spotify);
+        compare(spotify.app.level, 0.3);
+
+        made.playing = [app(12, "Firefox", 0.4)];
+        wait(0);
+        const left = rows(made, []);
+        compare(left.length, 1);
+        verify(left[0] === firefox);
+    }
+
     // The Apps card's rows are the panel's: the first app's picker drawn as the panel says, and a
     // pick on a row reaching the panel with the app it was on.
     function test_an_app_row_answers_to_the_panel() {

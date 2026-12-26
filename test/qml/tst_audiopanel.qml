@@ -175,6 +175,16 @@ TestCase {
         compare(Panel.appPicker([suite.speakers, suite.phones], suite.phones, "speakers", suite.iconOf).picked, 1);
     }
 
+    // An app linked to a node that is no listed device (a filter in front of the default) follows.
+    function test_an_app_off_its_side_only_on_another_listed_device() {
+        const devices = [suite.speakers, suite.phones];
+
+        compare(Panel.appDevice("speakers", suite.speakers, devices), "");
+        compare(Panel.appDevice("phones", suite.speakers, devices), "phones");
+        compare(Panel.appDevice("kubaos.echo-cancellation.sink", suite.speakers, devices), "");
+        compare(Panel.appDevice("", suite.speakers, devices), "");
+    }
+
     function test_each_side_plays_to_its_own_device_over_the_defaults() {
         compare(Panel.playsTo(suite.builtIn, "", [suite.speakers, suite.phones]), suite.speakers);
         compare(Panel.playsTo(suite.builtIn, "phones", [suite.speakers, suite.phones]), suite.phones);

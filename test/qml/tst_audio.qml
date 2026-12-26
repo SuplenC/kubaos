@@ -60,6 +60,20 @@ TestCase {
         compare(Audio.apps([meter, video], false), []);
     }
 
+    // Noise suppression and echo cancellation capture and play for the apps behind them.
+    function test_kubaoss_own_filters_are_no_app() {
+        const named = (isSink, name) => Object.assign(stream(isSink, {}), {
+                name: name
+            });
+        const capture = named(false, "kubaos.noise-suppression.capture");
+        const echoCapture = named(false, "kubaos.echo-cancellation.capture");
+        const echoPlayback = named(true, "kubaos.echo-cancellation.playback");
+        const discord = named(false, "Discord");
+
+        compare(Audio.apps([capture, echoCapture, discord], false), [discord]);
+        compare(Audio.apps([echoPlayback], true), []);
+    }
+
     function test_an_app_is_named_by_its_application_name_then_its_binary() {
         compare(Audio.appName({
             "application.name": "Firefox",

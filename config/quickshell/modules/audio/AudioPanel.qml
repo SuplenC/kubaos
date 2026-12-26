@@ -27,14 +27,14 @@ K.Sheet {
         return Logic.kindIcon(kind, true);
     }
 
-    // Each stream as the view's app: the device it plays to is its own only when it isn't its
-    // side's.
+    // Each stream as the view's app, kept by its stream: the device it plays to is its own only
+    // when it is another listed device than its side's.
     function apps(streams: var, devices: var, side: var): var {
         return streams.map(stream => {
-            const linked = Audio.deviceOf(stream)?.name ?? "";
-            const own = linked === (side?.node ?? "") ? "" : linked;
+            const own = Panel.appDevice(Audio.deviceOf(stream)?.name ?? "", side, devices);
             const icon = Audio.appIcon(stream);
             return {
+                key: stream.id,
                 name: Audio.appName(stream),
                 source: icon === "" ? "" : Quickshell.iconPath(icon, true),
                 picker: Panel.appPicker(devices, side, own, root.iconOf),

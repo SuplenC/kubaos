@@ -12,10 +12,19 @@ function clamp(v, max) {
     return Math.max(0, Math.min(max, v));
 }
 
+// KubaOS's own filters (home/files/*.conf), whose streams capture and play for the apps behind
+// them.
+const FILTERS = ["kubaos.noise-suppression", "kubaos.echo-cancellation"];
+
+function isFilter(name) {
+    return FILTERS.some(filter => name === filter || (name ?? "").startsWith(filter + "."));
+}
+
 // An app's stream, playing (`output`) or recording. Peak meters (Quickshell's own, pavucontrol's)
-// are capture streams too, marked `stream.monitor`; they are no app.
+// are capture streams too, marked `stream.monitor`, and the filters' streams carry the apps' sound;
+// neither is an app.
 function isApp(node, output) {
-    return node.isStream && node.audio !== null && node.isSink === output && node.properties?.["stream.monitor"] !== "true";
+    return node.isStream && node.audio !== null && node.isSink === output && node.properties?.["stream.monitor"] !== "true" && !isFilter(node.name);
 }
 
 function apps(nodes, output) {

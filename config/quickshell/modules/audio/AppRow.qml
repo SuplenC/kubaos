@@ -3,7 +3,7 @@ import KubaOS.Components as K
 
 // One app in the Audio panel's Apps card: its tile, its name over its device (an inline Select,
 // "Default" while it follows its side's), centred on the tile, then its level across, its icon
-// muting it. `app` is `{ name, source, picker, level, muted }`.
+// muting it. `app` is `{ key, name, source, picker, level, muted }`.
 K.Stack {
     id: root
 
