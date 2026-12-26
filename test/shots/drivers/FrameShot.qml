@@ -58,6 +58,13 @@ import qs.modules.frame
 //              that many groups out), black (the sign gone), each on the Power menu page's three
 //              windows
 //   osd: volume, brightness
+//   audio: "" (the laptop's built-in set, Spotify and Firefox playing), calls (the Bluetooth
+//          headset in Calls, Discord recording), music (the headset in Music), music-input (its
+//          Input tab: no mic in Music), input (the Input tab, Discord recording), options (the
+//          Options tab), usb (the USB headset), muted (the output and the mic muted), nomic (the
+//          screen, which brings no mic), nooutput (nothing that plays), noinput (nothing that
+//          records), short (a short screen, the body scrolling)
+//   playersmenu: now playing's players menu open under its icon
 //   notifications: "" (two popups, folded, one with actions and one without), unfolded (the
 //                  one without actions unfolded), held (the stack held as the pointer on it holds
 //                  it, a third notification waiting), over (the panel opened over the popups),
@@ -97,7 +104,9 @@ import qs.modules.frame
 //        current, the numbers with only the shown one's), urgent (a workspace calling, and a
 //        borrowed one), hover-ITEM and press-ITEM (the edge light under an item, or the Command
 //        menu's button: command, workspaces, clock, recording, layout, sysmon, bell,
-//        status), command (the Command menu open), WIDTH, WIDTH-floating and WIDTH-islands (every
+//        status, mute, playing), muted (both sides of the mute pill muted), recording (an app
+//        recording: the mic's dot), nooutput (no output device), paused (now playing paused),
+//        command (the Command menu open), WIDTH, WIDTH-floating and WIDTH-islands (every
 //        item there is, on a screen that wide), more (the ⋯'s menu open on one 1024 wide),
 //        workspacemenu (workspace 1's menu open), workspacesubmenu (its Move to group open),
 //        workspacegroupmenu (Desk's menu open), workspacecarry (workspace 1 carried onto 2),
@@ -256,6 +265,8 @@ QtObject {
             driver.controlCenter(root);
         if (driver.panel === "sysmon" && ["scrolled", "process", "kill", "quotas"].includes(driver.state))
             sysmonPose.start();
+        if (driver.panel === "audio")
+            driver.audioTab(root);
         if (driver.panel === "powermenu" && driver.state !== "")
             powerPose.start();
         if (driver.panel === "counters" && !["", "stop", "long", "translated", "none"].includes(driver.state)) {
@@ -416,6 +427,8 @@ QtObject {
             recording: it => it.tone === "recording" && it.shows !== undefined,
             layout: it => it.symbol === "keyboard",
             sysmon: it => it.offering !== undefined,
+            mute: it => it.micOnly !== undefined,
+            playing: it => it.compact !== undefined && it.menuOpen !== undefined,
             bell: it => it.rested !== undefined,
             status: it => it.shownAt !== undefined
         }[item];
@@ -1132,6 +1145,50 @@ QtObject {
         }
     }
 
+    // The default device, the headset's mode, the levels and the apps an audio state shows, set
+    // before the frame exists; the bar's mute pill and now playing read the same.
+    function audioSample(): void {
+        const state = driver.state;
+        if (["calls", "music", "music-input"].includes(state))
+            Audio.pickDefault(Audio.headphones.name);
+        if (state.startsWith("music"))
+            Audio.headsetMode = "music";
+        if (state === "usb")
+            Audio.pickDefault(Audio.usbOut.name);
+        if (state === "nomic")
+            Audio.pickDefault(Audio.screen.name);
+        if (state === "nooutput")
+            Audio.sinks = [];
+        if (state === "noinput")
+            Audio.sources = [];
+        if (["calls", "input", "recording"].includes(state))
+            Audio.inputApps = [Audio.discord];
+        if (state === "muted") {
+            Audio.muted = true;
+            Audio.inputMuted = true;
+        }
+        if (state === "paused")
+            Players.spotify.isPlaying = false;
+        if (state === "short")
+            driver.screen.height = driver.shortScreen;
+    }
+
+    // The Audio panel on the tab its state shows.
+    function audioTab(root: Item): void {
+        const tab = ({
+                input: 1,
+                "music-input": 1,
+                options: 2
+            })[driver.state] ?? 0;
+        if (tab === 0)
+            return;
+        const panel = driver.find(root, it => it.playsTo !== undefined && it.tab !== undefined);
+        if (panel)
+            panel.tab = tab;
+        else
+            console.warn("shot: no Audio panel found");
+    }
+
     // The cities, the reading and the view a clock state shows, set before the frame exists.
     function clockSample(): void {
         const state = driver.state;
@@ -1164,6 +1221,8 @@ QtObject {
             driver.clockSample();
         if (driver.panel === "sysmon")
             driver.sysmonSample();
+        if (driver.panel === "audio" || driver.panel === "bar")
+            driver.audioSample();
         // Glasses of water at its stop, before the frame exists, so no row is drawn twice.
         if (driver.panel === "counters" && driver.state === "stop")
             Counters.list = Counters.list.map(c => c.stop > 0 ? Object.assign({}, c, {

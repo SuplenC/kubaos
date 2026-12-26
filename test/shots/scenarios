@@ -39,6 +39,14 @@ bar-hover-layout         bar            FrameShot   0,0,700,80        bar hover-
 bar-hover-status         bar            FrameShot   900,0,700,80      bar hover-status
 bar-hover-clock          bar            FrameShot   400,0,800,80      bar hover-clock
 bar-press-status         bar            FrameShot   900,0,700,80      bar press-status
+bar-hover-mute           bar            FrameShot   900,0,700,80      bar hover-mute
+bar-press-mute           bar            FrameShot   900,0,700,80      bar press-mute
+bar-hover-playing        bar            FrameShot   300,0,600,80      bar hover-playing
+bar-muted                bar            FrameShot   900,0,700,40      bar muted
+bar-recording            bar            FrameShot   900,0,700,40      bar recording
+bar-nooutput             bar            FrameShot   900,0,700,80      bar nooutput
+bar-paused               bar            FrameShot   300,0,600,40      bar paused
+bar-playersmenu          bar            FrameShot   300,0,600,360     playersmenu
 bar-more                 bar            FrameShot   512,0,512,480     bar more
 bar-3840                 bar            FrameShot   -                 bar 3840-floating
 bar-2560                 bar            FrameShot   -                 bar 2560-floating
@@ -157,6 +165,18 @@ powermenu-sign-0         powermenu      FrameShot   -                 powermenu 
 powermenu-sign-2         powermenu      FrameShot   -                 powermenu sign-2
 powermenu-sign-4         powermenu      FrameShot   -                 powermenu sign-4
 powermenu-black          powermenu      FrameShot   -                 powermenu black
+audio                    audio          FrameShot   1100,0,500,1000   audio
+audio-calls              audio          FrameShot   1100,0,500,1000   audio calls
+audio-music              audio          FrameShot   1100,0,500,1000   audio music
+audio-music-input        audio          FrameShot   1100,0,500,1000   audio music-input
+audio-input              audio          FrameShot   1100,0,500,1000   audio input
+audio-options            audio          FrameShot   1100,0,500,1000   audio options
+audio-usb                audio          FrameShot   1100,0,500,1000   audio usb
+audio-muted              audio          FrameShot   1100,0,500,1000   audio muted
+audio-nomic              audio          FrameShot   1100,0,500,1000   audio nomic
+audio-nooutput           audio          FrameShot   1100,0,500,1000   audio nooutput
+audio-noinput            audio          FrameShot   1100,0,500,1000   audio noinput
+audio-short              audio          FrameShot   1100,0,500,680    audio short
 osd                      osd            FrameShot   560,760,480,240   osd volume
 osd-brightness           osd            FrameShot   560,760,480,240   osd brightness
 notifications            notifications  FrameShot   1080,0,520,680    notifications

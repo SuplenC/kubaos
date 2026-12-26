@@ -42,6 +42,9 @@ shell+specimen/qml  test/shots/fakes/qs/services/stand-in.js
 powermenu           config/quickshell/modules/powermenu config/quickshell/modules/frame config/quickshell/modules/bar
 powermenu+specimen/qml config/quickshell/modules/powermenu/PowerCard.qml config/quickshell/modules/powermenu/PowerTile.qml config/quickshell/modules/powermenu/PowerBlocker.qml config/quickshell/modules/powermenu/PowerSplash.qml config/quickshell/modules/powermenu/room.js config/quickshell/modules/powermenu/facts.js system/files/plymouth/kubaos
 osd                 config/quickshell/modules/osd config/quickshell/modules/frame
+audio               config/quickshell/modules/audio config/quickshell/modules/frame config/quickshell/modules/bar config/quickshell/services/audio.js
+audio+specimen/qml  config/quickshell/modules/audio/AudioView.qml config/quickshell/modules/audio/AppRow.qml
+bar+audio+specimen/qml config/quickshell/modules/bar/BarItem.qml config/quickshell/modules/bar/PillCircle.qml config/quickshell/modules/bar/MuteView.qml config/quickshell/modules/bar/PlayingView.qml
 notifications       config/quickshell/modules/notifications config/quickshell/modules/frame config/quickshell/modules/bar
 counters            config/quickshell/modules/counters config/quickshell/modules/frame config/quickshell/modules/bar
 timekeeping         config/quickshell/modules/timekeeping config/quickshell/modules/frame config/quickshell/modules/bar
