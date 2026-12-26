@@ -49,8 +49,14 @@ import qs.modules.frame
 //           tooltip showing), bare (no GPU, battery or fan), scrolled (scrolled down to the processes, as a short screen shows them),
 //           process (a process's details, scrolled down to them), kill (its Kill asking first)
 //   wallpaper: settings
-//   powermenu: tip (the keyboard moved onto Shut down, its tooltip showing), held (Shut down held
-//              half way)
+//   powermenu: "" (opened on Lock, nothing played), tip (the keyboard moved onto Shut down, its
+//              tooltip showing), held (Shut down held half way), look-0 to look-4 (the keyboard on
+//              that tile, its look played out on the desktop: Lock, Suspend, Log out, Restart mid
+//              cycle, Shut down), calm (Restart with no update waiting), unsaved (Log out looked
+//              at while Zed and kitty won't quit), blocked (Shut down held to the end while they
+//              won't: the blocker), sign-0, sign-2, sign-4 (the room gone dark, the sign lit, then
+//              that many groups out), black (the sign gone), each on the Power menu page's three
+//              windows
 //   osd: volume, brightness
 //   notifications: "" (two popups, folded, one with actions and one without), unfolded (the
 //                  one without actions unfolded), held (the stack held as the pointer on it holds
@@ -238,6 +244,9 @@ QtObject {
                 driver.window.peek();
                 keepPeek.start();
             }
+        } else if (driver.panel === "powermenu") {
+            driver.powerDesktop();
+            Panels.current = "powermenu";
         } else if (driver.panel !== "bar" && !(driver.panel === "counters" && driver.state === "none")) {
             Panels.current = driver.panel;
         }
@@ -761,19 +770,102 @@ QtObject {
         onTriggered: driver.fanFirstGroup(driver.find(driver.window.contentItem, it => it.cards !== undefined && it.overhang !== undefined && it.has !== undefined))
     }
 
-    // The power menu's keyboard moved onto Shut down, its tooltip showing, or the tile held half
-    // way: pinned pressed and half filled, as no hold runs on to act.
+    // The Power menu page's desktop: kitty, Zed and Files side by side, each a third of the row in
+    // whole pixels, the last taking what is left; Zed and kitty won't quit in the states about them,
+    // and no update waits for the calm one.
+    function powerDesktop(): void {
+        const gap = K.Tokens.size.gap;
+        const row = Stills.screen.width - 2 * gap;
+        const share = Math.floor((row - 2 * gap) / 3);
+        const shown = [["0x6b1771", 4201, "kitty — ~/kubaos", "cargo build --release"], ["0x2ed001", 4202, "Zed — main.rs", "let menu = PowerMenu::new();"], ["0xf11e5", 4203, "Files — Pictures", "wallpapers, shots, notes.md"]];
+        Stills.windows = shown.map(([address, pid, title, line], i) => ({
+                    address: address,
+                    pid: pid,
+                    title: title,
+                    line: line,
+                    x: gap + i * (share + gap),
+                    width: i < 2 ? share : row - 2 * (share + gap)
+                }));
+        if (["unsaved", "blocked"].includes(driver.state))
+            Inhibitors.blocking = [
+                {
+                    who: "Zed",
+                    why: "Changes to main.rs aren't saved.",
+                    pid: 4202
+                },
+                {
+                    who: "kitty",
+                    why: "Still running cargo build.",
+                    pid: 4201
+                }
+            ];
+        if (driver.state === "calm")
+            Updates.restartWaits = false;
+    }
+
+    // The power menu posed once it has opened, through what PowerMenu.qml and PowerRoom.qml expose:
+    // the keyboard moved onto a tile and its look played out, the tile held half way (pinned pressed
+    // and half filled, as no hold runs on to act), the blocker up, or the room gone dark and held at
+    // a moment of the sign going out.
     property Timer powerPose: Timer {
         interval: 700
         onTriggered: {
             const menu = driver.find(driver.window.contentItem, it => it.keyHeld !== undefined && it.actions !== undefined);
-            if (!menu) {
+            const room = driver.find(driver.window.contentItem, it => typeof it.lockLook === "function");
+            if (!menu || !room) {
                 console.warn("shot: no power menu found");
                 return;
             }
+            const state = driver.state;
+            const looks = {
+                "look-0": 0,
+                "look-1": 1,
+                "look-2": 2,
+                "look-3": 3,
+                "look-4": 4,
+                calm: 3,
+                unsaved: 2
+            };
+            if (state in looks) {
+                const index = looks[state];
+                menu.keyed = true;
+                menu.current = index;
+                menu.look(index);
+                // As the page draws a look: no tooltip.
+                menu.keyed = false;
+                room.held = true;
+                // Restart's lights held at the bottom of their cycle, where they wait a `long`.
+                room.seek(index === 3 ? K.Tokens.duration.medium + K.Tokens.duration.long / 2 : 1e9);
+                return;
+            }
+            if (state === "blocked") {
+                menu.keyed = true;
+                menu.current = 4;
+                menu.look(4);
+                menu.commit(4);
+                room.held = true;
+                room.seek(1e9);
+                return;
+            }
+            if (state.startsWith("sign-") || state === "black") {
+                // The sign from the tree's own splash, staged beside the drivers.
+                const splash = driver.find(driver.window.contentItem, it => it.signWidth !== undefined && it.folder !== undefined);
+                if (splash)
+                    splash.folder = Qt.resolvedUrl("../plymouth").toString().replace("file://", "");
+                menu.current = 4;
+                menu.look(4);
+                room.held = true;
+                room.seek(1e9);
+                menu.proceed(4);
+                // The lit sign holds a `slow` after the room's `long`; a group goes out each `short`,
+                // over `medium`, and the glass after the last.
+                const out = state === "black" ? 1e9 : Number(state.slice(5));
+                room.seek(out === 0 ? K.Tokens.duration.long + K.Tokens.duration.slow / 2 : out > 5 ? out : K.Tokens.duration.long + K.Tokens.duration.slow + K.Tokens.duration.short * out + K.Tokens.duration.medium);
+                return;
+            }
             menu.current = 4;
-            menu.keyed = driver.state === "tip";
-            if (driver.state !== "held")
+            menu.keyed = state === "tip";
+            if (state !== "held")
                 return;
             const tile = driver.find(menu, it => it.committed !== undefined && it.name === "Shut down");
             tile.preview = "pressed";

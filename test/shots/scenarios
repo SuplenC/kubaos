@@ -144,6 +144,19 @@ wallpaper-settings       wallpaper      FrameShot   200,440,1200,560  wallpaper 
 powermenu                powermenu      FrameShot   400,640,800,360   powermenu
 powermenu-tip            powermenu      FrameShot   400,640,800,360   powermenu tip
 powermenu-held           powermenu      FrameShot   400,640,800,360   powermenu held
+powermenu-room           powermenu      FrameShot   -                 powermenu
+powermenu-lock           powermenu      FrameShot   -                 powermenu look-0
+powermenu-suspend        powermenu      FrameShot   -                 powermenu look-1
+powermenu-logout         powermenu      FrameShot   -                 powermenu look-2
+powermenu-restart        powermenu      FrameShot   -                 powermenu look-3
+powermenu-calm           powermenu      FrameShot   400,640,800,360   powermenu calm
+powermenu-shutdown       powermenu      FrameShot   -                 powermenu look-4
+powermenu-unsaved        powermenu      FrameShot   -                 powermenu unsaved
+powermenu-blocked        powermenu      FrameShot   -                 powermenu blocked
+powermenu-sign-0         powermenu      FrameShot   -                 powermenu sign-0
+powermenu-sign-2         powermenu      FrameShot   -                 powermenu sign-2
+powermenu-sign-4         powermenu      FrameShot   -                 powermenu sign-4
+powermenu-black          powermenu      FrameShot   -                 powermenu black
 osd                      osd            FrameShot   560,760,480,240   osd volume
 osd-brightness           osd            FrameShot   560,760,480,240   osd brightness
 notifications            notifications  FrameShot   1080,0,520,680    notifications

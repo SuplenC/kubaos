@@ -17,7 +17,9 @@ What can't run under Qt's own `qml` runtime is changed on the way: `WlrLayershel
 (an attached object QML can't stand in for) are dropped, and the files in STAND_INS are replaced
 by the harness's own (HARNESS/drivers/stand-ins): no video, no exclusive zones, no PAM.
 
-The drivers in HARNESS/drivers go to OUT/drivers.
+The drivers in HARNESS/drivers go to OUT/drivers, and TREE's boot splash sign (its pictures under
+system/files/plymouth/kubaos) to OUT/plymouth, where the power menu's dark draws it from in place of
+the installed theme.
 """
 
 import pathlib
@@ -84,6 +86,10 @@ def main() -> None:
     for f in (harness / "drivers").glob("*.qml"):
         shutil.copy(f, drivers)
         fill(drivers / f.name, wallpapers, icons)
+    plymouth = out / "plymouth"
+    plymouth.mkdir()
+    for f in (tree / "system/files/plymouth/kubaos").glob("sign-*.png"):
+        shutil.copy(f, plymouth)
 
 
 if __name__ == "__main__":
