@@ -161,11 +161,121 @@ TestCase {
             }
         });
 
-        compare(Gallery.schemeOf(text, "dark"), {
-            primary: Tones.night
+        compare(Gallery.schemesOf(text), {
+            dark: {
+                primary: Tones.night
+            },
+            light: {
+                primary: Tones.day
+            }
         });
-        compare(Gallery.schemeOf(text, "light").primary, Tones.day);
-        compare(Gallery.schemeOf("not json", "dark"), null);
+        compare(Gallery.schemesOf("not json"), null);
+        compare(Gallery.schemesOf("{}"), null);
+    }
+
+    function test_the_dark_room_has_every_colour_at_its_neutral_and_no_chroma() {
+        const room = Gallery.neutralRoom({
+            primary: 0.7,
+            surface: 0.2
+        });
+
+        fuzzyCompare(Gallery.oklch(room.primary).l, 0.7, 0.01);
+        fuzzyCompare(Gallery.oklch(room.surface).c, 0, 1e-3);
+    }
+
+    function test_only_the_walk_repeats_while_a_key_is_held() {
+        compare(["before", "after", "up", "down"].map(Gallery.repeats), [true, true, true, true]);
+        compare(["step", "depth", "wake", "apply", "cancel", "picture", ""].map(Gallery.repeats), [false, false, false, false, false, false, false]);
+    }
+
+    function test_a_listing_keeps_each_floor_s_picture_where_it_is_still_listed() {
+        const floors = [
+            {
+                name: "a",
+                pictures: ["/new", "/one", "/two"]
+            }
+        ];
+
+        compare(Gallery.remapped(floors, {
+            a: "/two"
+        }, {
+            a: 1
+        }, "/one"), {
+            a: "/two"
+        });
+    }
+
+    function test_a_listing_that_drops_a_floor_s_picture_takes_the_one_where_it_stood() {
+        const floors = [
+            {
+                name: "a",
+                pictures: ["/one", "/two"]
+            }
+        ];
+
+        compare(Gallery.remapped(floors, {
+            a: "/gone"
+        }, {
+            a: 4
+        }, "/one").a, "/two");
+    }
+
+    function test_a_floor_with_no_picture_yet_opens_on_the_applied_one_or_its_first() {
+        const floors = [
+            {
+                name: "a",
+                pictures: ["/one", "/two"]
+            },
+            {
+                name: "b",
+                pictures: ["/three"]
+            },
+            {
+                name: "c",
+                pictures: []
+            }
+        ];
+
+        compare(Gallery.remapped(floors, {}, {}, "/two"), {
+            a: "/two",
+            b: "/three",
+            c: ""
+        });
+    }
+
+    function test_each_scheme_is_asked_for_once_the_front_first() {
+        compare(Gallery.wanting(["/c", "/a"], ["/a", "/b", "/a", "/b", ""], {}, ""), ["/a", "/b", "/c"]);
+    }
+
+    function test_a_scheme_made_or_being_made_is_not_asked_for_again() {
+        compare(Gallery.wanting(["/c"], ["/a", "/b", "/c"], {
+            "/a": null
+        }, "/b"), ["/c"]);
+    }
+
+    function test_the_schemes_go_front_then_neighbours_then_the_floor() {
+        compare(Gallery.schemeOrder(["/0", "/1", "/2", "/3", "/4", "/5"], 2), ["/2", "/3", "/1", "/4", "/0", "/5"]);
+    }
+
+    function test_an_awake_lock_in_front_goes_to_the_picture_by_its_own_move() {
+        compare(Gallery.viewMove("lock", "picture", true, true), "awakeToPicture");
+        const tracks = Moves.tracksOf("awakeToPicture", false);
+        for (const number of ["wake", "dim", "reveal", "lift", "clock"])
+            verify(tracks.some(each => each.p === number && each.to === 0), number);
+        const lift = tracks.find(each => each.p === "lift");
+        compare(lift.cue, ["short"]);
+        compare(Moves.endsIn("awakeToPicture"), "picture");
+    }
+
+    function test_the_pictures_either_side_ease_back_under_the_desktop_by_one_push() {
+        compare(Moves.tracksOf("sideToDesktop", false).filter(each => each.p === "push").length, 1);
+    }
+
+    function test_reduced_the_side_moves_fade_the_clock_where_it_stands() {
+        const toLock = Moves.tracksOf("sideToLock", true).filter(each => each.p === "clock");
+        compare(toLock.map(each => each.cue[0]), ["short"]);
+        const toDesktop = Moves.tracksOf("sideToDesktop", true).filter(each => each.p === "dock");
+        compare(toDesktop.map(each => each.cue[0]), ["short"]);
     }
 
     function test_a_frame_s_roles_come_from_its_colours_through_the_tokens_sources() {

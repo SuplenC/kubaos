@@ -95,10 +95,13 @@ Scope {
             Panels.toggle("wallpaper");
         }
 
-        // The picker opened on a view: picture, desktop or lock.
+        // The picker opened on a view: picture, desktop or lock; already open, it goes to that view.
+        // Locked, nothing opens.
         function view(name: string): string {
             if (!["picture", "desktop", "lock"].includes(name))
                 return `unknown view '${name}': picture, desktop or lock`;
+            if (Session.locked)
+                return "locked: the wallpaper picker opens once the session is unlocked";
             Wallpapers.openOn = name;
             Panels.open("wallpaper");
             return name;

@@ -6,6 +6,7 @@ import Quickshell.Io
 import qs.settings
 import qs.theme
 import "../modules/lock/depth.js" as Depth
+import "../modules/wallpaper/gallery.js" as Gallery
 
 // Current wallpaper (from ~/.local/state/theme/wallpaper, written by dot-theme)
 // and the wallpapers available in each folder: stills, and videos that loop
@@ -15,8 +16,8 @@ import "../modules/lock/depth.js" as Depth
 // /usr/share/kubaos/wallpapers, then ~/Pictures/wallpapers.
 //
 // For the picker, each picture's colours and depth: its scheme, made once by `dot-theme scheme`
-// and asked for one picture at a time, never all at once; and its cut-out, plate and tint, as the
-// lock reads them (docs/CONTRACTS.md, "Wallpaper depth").
+// and asked for one picture at a time, never all at once, read once as it arrives; and its
+// cut-out, plate and tint, as the lock reads them (docs/CONTRACTS.md, "Wallpaper depth").
 Singleton {
     id: root
 
@@ -38,8 +39,9 @@ Singleton {
     property bool listed: false
     readonly property list<string> videoExtensions: ["mp4", "webm", "mkv", "mov"]
     readonly property list<string> imageExtensions: ["jpg", "jpeg", "png", "webp"]
-    // Each picture's scheme as `dot-theme scheme` keeps it, matugen's JSON, by path: only those
-    // asked for (`wantSchemes`) and made so far, "" for one that couldn't be made.
+    // Each picture's colours, `{ dark, light }` by matugen's names, as `dot-theme scheme` makes
+    // them, by path: only those asked for (`wantSchemes`) and made so far, null for one that
+    // couldn't be made.
     property var schemes: ({})
     // The pictures waiting for their scheme, the next first.
     property var schemesWanted: []
@@ -76,16 +78,27 @@ Singleton {
         return folders.find(f => f.dir && f.dir === dir)?.name ?? "";
     }
 
+    // Applies `path` (`dot-theme set`); `applied` says when it is done and whether it worked. One
+    // asked for while another runs follows it.
     function set(path: string): void {
-        Quickshell.execDetached(["dot-theme", "set", path]);
+        if (setter.running) {
+            setter.next = path;
+            return;
+        }
+        setter.path = path;
+        setter.running = true;
     }
 
-    // Asks for the schemes of `paths` not made yet, ahead of those already waiting: the picker
-    // names the picture in front of you first.
+    // Asks for the schemes of `paths` not made yet, each once, ahead of those already waiting: the
+    // picker names the picture in front of you first.
     function wantSchemes(paths: var): void {
-        const fresh = paths.filter(path => path !== "" && root.schemes[path] === undefined);
-        root.schemesWanted = fresh.concat(root.schemesWanted.filter(path => !fresh.includes(path)));
+        root.schemesWanted = Gallery.wanting(root.schemesWanted, paths, root.schemes, schemeMaker.running ? schemeMaker.path : "");
         root.nextScheme();
+    }
+
+    // No more schemes made for now: the one being made is kept, the rest wait to be asked again.
+    function stopSchemes(): void {
+        root.schemesWanted = [];
     }
 
     function nextScheme(): void {
@@ -105,7 +118,8 @@ Singleton {
     }
 
     // A picture's depth: whether it has a cut-out at all (`made`), whether it is turned off for it
-    // (`flat`), and the files and tint the lock draws while it is on.
+    // (`flat`, what was asked for while `kubaos depth` writes it), whether that is being written
+    // (`pending`), and the files and tint the lock draws while it is on.
     function depthOf(path: string): var {
         const made = root.sidecars[path] ?? Depth.sidecar("");
         const shipped = root.shipped(path);
@@ -113,18 +127,40 @@ Singleton {
         const layers = Depth.layers(path, shipped, root.depthFolder(path), Object.assign({}, settings, {
             skip: []
         }), made);
+        const asked = root.depthAsked[path];
         return {
             made: layers.cutout !== "",
-            flat: settings.skip.includes(path),
+            flat: asked !== undefined ? !asked : settings.skip.includes(path),
+            pending: asked !== undefined,
             cutout: layers.cutout,
             plate: layers.plate,
             tint: made.tint
         };
     }
 
-    // Turns a picture's depth on or off, for the lock as for the picker (`kubaos depth`).
+    // Turns a picture's depth on or off, for the lock as for the picker (`kubaos depth`), one at a
+    // time: asked again while one is written, it is not.
     function setDepth(path: string, on: bool): void {
-        Quickshell.execDetached(["kubaos", "depth", on ? "unskip" : "skip", path]);
+        if (depthSetter.running)
+            return;
+        root.depthAsked = Object.assign({}, root.depthAsked, {
+            [path]: on
+        });
+        depthSetter.path = path;
+        depthSetter.on = on;
+        depthSetter.running = true;
+    }
+
+    // What turning depth on or off asked for, by path, until the settings say it.
+    property var depthAsked: ({})
+
+    onDepthSettingsChanged: {
+        const asked = {};
+        for (const path of Object.keys(root.depthAsked)) {
+            if (root.depthSettings.skip.includes(path) === root.depthAsked[path])
+                asked[path] = root.depthAsked[path];
+        }
+        root.depthAsked = asked;
     }
 
     // Display name: file name without extension, dashes as spaces.
@@ -139,6 +175,9 @@ Singleton {
             args.push("-o", "-iname", `*.${e}`);
         return ["(", ...args.slice(1), ")"];
     }
+
+    // `dot-theme set` finished for `path`: `ok` when it was applied.
+    signal applied(string path, bool ok)
 
     // Posters must be known before the desktop draws a video's first frame.
     Component.onCompleted: refresh()
@@ -158,10 +197,14 @@ Singleton {
     Process {
         id: folderLister
 
+        // The folders the listing that follows is of, published with it, so nothing reads one
+        // folder's pictures under another's name.
+        property var found: []
+
         command: ["dot-theme", "folders"]
         stdout: StdioCollector {
             onStreamFinished: {
-                root.folders = text.split("\n").filter(Boolean).map(l => {
+                folderLister.found = text.split("\n").filter(Boolean).map(l => {
                     const [name, dir] = l.split("\t");
                     return {
                         name,
@@ -183,13 +226,14 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 const found = {};
-                for (const f of root.folders)
+                for (const f of folderLister.found)
                     found[f.name] = [];
                 for (const line of text.split("\n").filter(Boolean)) {
                     const tab = line.indexOf("\t");
                     found[line.slice(0, tab)]?.push(line.slice(tab + 1));
                 }
                 root.images = found;
+                root.folders = folderLister.found;
                 posterLister.running = true;
             }
         }
@@ -254,11 +298,57 @@ Singleton {
 
         command: ["sh", "-c", 'f=$(dot-theme scheme "$1") && cat "$f"', "sh", schemeMaker.path]
         stdout: StdioCollector {
-            // One that fails is kept as "", drawn in the tokens' own colours and not asked for again.
+            // One that fails is kept as null, drawn in the tokens' own colours and not asked for again.
             onStreamFinished: root.schemes = Object.assign({}, root.schemes, {
-                [schemeMaker.path]: text.trim()
+                [schemeMaker.path]: Gallery.schemesOf(text)
             })
         }
-        onExited: Qt.callLater(root.nextScheme)
+        // Making a video's scheme cuts its poster when it had none: the frame needs it listed.
+        onExited: {
+            if (root.isVideo(schemeMaker.path) && root.poster(schemeMaker.path) === "")
+                posterLister.running = true;
+            Qt.callLater(root.nextScheme);
+        }
+    }
+
+    Process {
+        id: setter
+
+        property string path: ""
+        property string next: ""
+
+        command: ["dot-theme", "set", setter.path]
+        onExited: code => {
+            const path = setter.path;
+            if (code === 0)
+                currentFile.reload();
+            root.applied(path, code === 0);
+            if (setter.next !== "") {
+                setter.path = setter.next;
+                setter.next = "";
+                setter.running = true;
+            }
+        }
+    }
+
+    // A change of a picture's depth; turned back on, its layers are read again, as the run that
+    // made them may have been stopped before it was done.
+    Process {
+        id: depthSetter
+
+        property string path: ""
+        property bool on: true
+
+        command: ["kubaos", "depth", depthSetter.on ? "unskip" : "skip", depthSetter.path]
+        onExited: code => {
+            if (code !== 0) {
+                const asked = Object.assign({}, root.depthAsked);
+                delete asked[depthSetter.path];
+                root.depthAsked = asked;
+            }
+            depthSettingsFile.reload();
+            if (depthSetter.on)
+                sidecarReader.running = true;
+        }
     }
 }

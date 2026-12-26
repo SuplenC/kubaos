@@ -24,6 +24,8 @@ Item {
     property bool canApply: true
     // The room under it, which its glass blurs.
     property Item behind: null
+    // What sees a key before the bar's own controls do: the gallery, whose keys come first.
+    property Item keysFirst: null
     property real stepTime: 0
     property var stepCurve: K.Tokens.easing.emphasized_decel
     readonly property var views: ["picture", "desktop", "lock"]
@@ -192,6 +194,7 @@ Item {
             keys: ["1", "2", "3"]
             hugs: true
             currentIndex: root.views.indexOf(root.view)
+            Keys.forwardTo: root.keysFirst ? [root.keysFirst] : []
             onPicked: index => root.picked(root.views[index])
         }
 

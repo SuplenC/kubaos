@@ -17,9 +17,14 @@ import "gallery.js" as Gallery
 // One number, how lit the room is (`lit`), drives the lamp over the picture you stopped at, its
 // light and the room's colours together: lights off while you walk, the lamp you stop at strikes.
 // The room's colours are the shell's own while it is open (`Theme.room`), so every part on it is
-// in the picture's colours as far as the room is lit.
+// in the picture's colours as far as the room is lit: dark and neutral until a lamp strikes, and
+// after Apply the applied picture's own, held until `dot-theme` has made it the desktop's.
 //
-// Keys go through `gallery.js`'s `action`; the bar is GalleryBar, the lamps GalleryLamp.
+// The picture in front of you on each floor is a path, not a place, so a listing that lands while
+// the gallery is open changes nothing you see. Shut, nothing of it is made but its bar.
+//
+// Keys go through `gallery.js`'s `action`, before any control's own; the bar is GalleryBar, the
+// lamps GalleryLamp.
 Item {
     id: root
 
@@ -33,11 +38,15 @@ Item {
     property bool open: false
     // Stepping out to the desktop to shut.
     property bool leaving: false
+    // Esc was pressed: on its way back to the wallpaper it opened on, taking nothing else.
+    property bool cancelling: false
     property string view: "picture"
     property bool full: false
-    property int folder: 0
-    // The picture in front of you on each floor, by its index.
-    property var ats: []
+    // The floor you are on, by its folder's name, and the picture in front of you on each floor,
+    // by its path (and where it stood, by index, for a listing that drops it).
+    property string floorName: ""
+    property var fronts: ({})
+    property var seen: ({})
     property bool awake: false
     // A move is playing that takes no other.
     property bool busy: false
@@ -47,14 +56,26 @@ Item {
     // How far the gallery has stepped out to the picture in front of you: 0 the wall, 1 that
     // picture filling the screen.
     property real out: 1
+    // How much of the room shows: it fades round a step with reduce motion, and in and out over a
+    // desktop whose wallpaper hangs on no floor.
+    property real roomShown: 1
     // How lit the room is, and the picture whose lamp lights it.
     property real lit: 0
     property string litPath: ""
     property real strikeAt: 0
-    // The wallpaper applied when it opened, which Esc goes back to.
+    // The wallpaper applied when it opened, which Esc goes back to, and whether it hangs on one of
+    // the floors: when it doesn't, no frame is the desktop, and the room fades in and out over it.
     property string appliedPath: ""
+    property bool hung: true
     // Opened by the bar's lead or a key, the bar's full-screen parts change over this time.
     property real stepTime: 0
+    // Applied by Enter, until `dot-theme` has made it the desktop's: the desktop shows it and the
+    // shell keeps its colours till then.
+    property string applying: ""
+    // What this one put in `Wallpapers.preview`, which only it takes back out.
+    property string previewed: ""
+    // A view asked for from outside (`qs ipc call wallpaper view`) while a move plays.
+    property string askedView: ""
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     readonly property bool reduced: K.Motion.reduced
@@ -83,15 +104,25 @@ Item {
                 dir: f.dir,
                 pictures: Wallpapers.images[f.name] ?? []
             }))
-    readonly property var front: root.floors[root.folder]?.pictures[root.ats[root.folder] ?? 0] ?? ""
+    readonly property int folder: Math.max(0, root.floors.findIndex(f => f.name === root.floorName))
+    // The picture in front of you on each floor, by its index.
+    readonly property var ats: root.floors.map(f => Math.max(0, f.pictures.indexOf(root.fronts[f.name] ?? "")))
+    readonly property string front: {
+        const floor = root.floors[root.folder];
+        const path = floor ? root.fronts[floor.name] ?? "" : "";
+        return floor && floor.pictures.includes(path) ? path : "";
+    }
     // The dark room's lightness for each of matugen's colours: the tokens' own palette's.
     readonly property var neutral: Gallery.neutralOf(K.Tokens.source, K.Tokens.palette[root.mode])
     // The room's colours: the lit picture's, as far as the room is lit, in steps fine enough that
-    // no step shows and few enough that a strike repaints the shell a handful of times.
-    readonly property var room: {
-        const colours = root.colours(root.litPath, root.mode);
-        return colours ? Gallery.roomOf(colours, root.neutral, Math.round(root.lit * 32) / 32) : null;
-    }
+    // no step shows and few enough that a strike repaints the shell a handful of times; dark and
+    // neutral while the lit picture has no scheme yet. After Apply, the applied picture's in full.
+    readonly property var litColours: root.colours(root.litPath, root.mode)
+    readonly property real litStep: root.applying !== "" ? 1 : Math.round(root.lit * 32) / 32
+    readonly property var darkRoom: Gallery.neutralRoom(root.neutral)
+    readonly property var room: root.litColours ? Gallery.roomOf(root.litColours, root.neutral, root.litStep) : root.darkRoom
+    readonly property bool canBefore: (root.ats[root.folder] ?? 0) > 0
+    readonly property bool canAfter: (root.ats[root.folder] ?? 0) < (root.floors[root.folder]?.pictures.length ?? 0) - 1
 
     visible: root.open || root.leaving
     focus: root.visible
@@ -103,14 +134,42 @@ Item {
             root.cancel();
     }
     onRoomChanged: {
-        if (root.visible)
-            Theme.room = root.room;
+        if (root.visible || root.applying !== "")
+            Theme.setRoom(root, root.room);
     }
+    // A scheme that lands after its lamp has struck brings the light up from none, rather than
+    // jumping from the dark room to its colours.
+    onLitColoursChanged: {
+        if (!root.litColours || !root.open || root.leaving || root.lit === 0)
+            return;
+        striking.stop();
+        root.lit = 0;
+        calmOn.start();
+    }
+    onFloorsChanged: {
+        if (!root.open)
+            return;
+        const was = root.front;
+        root.remap();
+        root.wantSchemes();
+        if (root.front !== was && !root.leaving && !root.cancelling) {
+            root.lightsOff();
+            root.strikeAfter(root.reduced ? K.Tokens.duration.short : K.Tokens.duration.long);
+        }
+        Qt.callLater(root.checkHold);
+    }
+    onBusyChanged: {
+        if (!root.busy)
+            Qt.callLater(root.takeAskedView);
+    }
+    onCanBeforeChanged: Qt.callLater(root.keepKeys)
+    onCanAfterChanged: Qt.callLater(root.keepKeys)
+    // Made again, a screen unplugged: what it held of the shell's colours and the desktop goes.
+    Component.onDestruction: root.release()
 
     // The colours of `path`'s scheme in `mode`, by matugen's names, or null before it is made.
     function colours(path: string, mode: string): var {
-        const text = Wallpapers.schemes[path] ?? "";
-        return text !== "" ? Gallery.schemeOf(text, mode) : null;
+        return Wallpapers.schemes[path]?.[mode] ?? null;
     }
 
     function artAt(level: int, index: int): var {
@@ -126,10 +185,31 @@ Item {
         return level === root.folder && index === (root.ats[level] ?? 0);
     }
 
-    function setAt(level: int, index: int): void {
-        const ats = root.ats.slice();
-        ats[level] = index;
-        root.ats = ats;
+    // `path` the picture in front of you on floor `level`.
+    function setFront(level: int, path: string): void {
+        const floor = root.floors[level];
+        if (!floor)
+            return;
+        root.fronts = Object.assign({}, root.fronts, {
+            [floor.name]: path
+        });
+        root.seen = Object.assign({}, root.seen, {
+            [floor.name]: Math.max(0, floor.pictures.indexOf(path))
+        });
+    }
+
+    // The fronts again for the listing as it is now: each the picture it was where that is still
+    // listed (`gallery.js`'s `remapped`); a floor gone, the applied picture's, or the first.
+    function remap(): void {
+        root.fronts = Gallery.remapped(root.floors, root.fronts, root.seen, root.appliedPath);
+        const seen = {};
+        for (const floor of root.floors)
+            seen[floor.name] = Math.max(0, floor.pictures.indexOf(root.fronts[floor.name]));
+        root.seen = seen;
+        if (!root.floors.some(f => f.name === root.floorName)) {
+            const applied = root.floors.find(f => f.pictures.includes(root.appliedPath));
+            root.floorName = applied?.name ?? root.floors[0]?.name ?? "";
+        }
     }
 
     // Every made frame, with whether it is the one in front.
@@ -149,47 +229,73 @@ Item {
         return made;
     }
 
+    // The keyboard back on the gallery when the control that had it has gone, or been disabled
+    // under it: Qt hands it to the window's focus scope, whose keys aren't the gallery's.
+    function keepKeys(): void {
+        if (!root.open)
+            return;
+        let at = root.Window.activeFocusItem;
+        while (at && at !== root)
+            at = at.parent;
+        if (!at)
+            root.forceActiveFocus();
+    }
+
     // Opening: the live desktop steps back into its frame as the wall builds round it in a dark
-    // room; the lamp strikes as it lands.
+    // room; the lamp strikes as it lands. A desktop whose wallpaper hangs on no floor has no frame
+    // to step back into: the room fades in over it.
     function opening(): void {
+        walkBack.stop();
+        depthFade.stop();
+        root.release();
         Wallpapers.refresh();
+        shortcuts.open = false;
         root.leaving = false;
+        root.cancelling = false;
+        root.askedView = "";
         root.appliedPath = Wallpapers.current;
-        const applied = Wallpapers.folderOf(root.appliedPath);
-        root.folder = Math.max(0, root.floors.findIndex(f => f.name === applied));
-        root.ats = root.floors.map(f => Math.max(0, f.pictures.indexOf(root.appliedPath)));
+        root.fronts = ({});
+        root.seen = ({});
+        root.floorName = "";
+        root.remap();
+        root.hung = root.floors.some(f => f.pictures.includes(root.appliedPath));
         const asked = Wallpapers.openOn;
         Wallpapers.openOn = "";
         root.view = "desktop";
         root.full = false;
         root.awake = false;
         root.stepTime = 0;
-        root.out = 1;
+        root.out = root.hung ? 1 : 0;
+        root.roomShown = root.hung ? 1 : 0;
         root.lit = 0;
-        root.litPath = "";
-        root.covering = !root.reduced;
+        root.litPath = root.appliedPath;
+        root.covering = root.hung && !root.reduced;
         root.busy = true;
         root.open = true;
         root.forceActiveFocus();
         root.wantSchemes();
-        Theme.room = root.room;
+        Theme.setRoom(root, root.room);
         Qt.callLater(() => {
+            if (!root.open || root.leaving)
+                return;
             root.playViews(["picture", "desktop", "lock"].includes(asked) ? asked : "picture");
-            root.stepTo(0, K.Tokens.duration.slow, () => {
+            const landed = () => {
                 root.covering = false;
                 root.busy = false;
-            });
-            barFade.fadeTo(1, root.reduced ? K.Tokens.duration.short : K.Tokens.duration.long, K.Tokens.easing.emphasized_decel);
+            };
+            if (root.hung)
+                root.stepTo(0, K.Tokens.duration.slow, landed);
+            else
+                root.fadeRoom(1, landed);
+            barFade.fadeTo(1, root.reduced ? K.Tokens.duration.short : K.Tokens.duration.long, K.Tokens.easing.emphasized_decel, null);
             root.strikeAfter(root.reduced ? K.Tokens.duration.short : K.Tokens.duration.slow);
         });
     }
 
-    // Asks for the schemes of the pictures near the front first, then the rest of the floor.
+    // Asks for the schemes of the floor you are on: the front first, then its neighbours, then the
+    // rest of the floor.
     function wantSchemes(): void {
-        const pictures = root.floors[root.folder]?.pictures ?? [];
-        const at = root.ats[root.folder] ?? 0;
-        const near = [0, 1, -1, 2, -2].map(by => pictures[at + by]).filter(Boolean);
-        Wallpapers.wantSchemes(near.concat(pictures, ...root.floors.map(f => f.pictures)));
+        Wallpapers.wantSchemes(Gallery.schemeOrder(root.floors[root.folder]?.pictures ?? [], root.ats[root.folder] ?? 0));
     }
 
     // Every frame from the view it is in to `to`: the one in front with the Lock's own move.
@@ -205,23 +311,45 @@ Item {
     }
 
     function setView(to: string): void {
-        if (!root.open || root.busy || to === root.view || root.front === "")
+        if (!root.open || root.busy || root.cancelling || to === root.view || root.front === "")
             return;
         root.playViews(to);
         root.holdFor(root.frontArt()?.lock);
     }
 
-    // Busy until the front frame's move has ended.
+    // A view asked for from outside, once no move plays.
+    function takeAskedView(): void {
+        if (root.askedView === "" || !root.open || root.busy || root.leaving || root.cancelling)
+            return;
+        const asked = root.askedView;
+        root.askedView = "";
+        root.setView(asked);
+    }
+
+    // Busy until the front frame's move has ended, or its frame has gone.
     function holdFor(lock: var): void {
         if (!lock || lock.playing === "")
             return;
         root.busy = true;
         moveEnd.target = lock;
+        moveEnd.holding = true;
+    }
+
+    function moveEnded(): void {
+        moveEnd.target = null;
+        moveEnd.holding = false;
+        root.busy = false;
+    }
+
+    // A frame whose move held the gallery has gone (a listing dropped it): nothing will end it.
+    function checkHold(): void {
+        if (moveEnd.holding && !root.frames().some(each => each.art.lock === moveEnd.target))
+            root.moveEnded();
     }
 
     function wake(on: bool): void {
         const lock = root.frontArt()?.lock;
-        if (!root.open || root.busy || root.view !== "lock" || on === root.awake || !lock)
+        if (!root.open || root.busy || root.cancelling || root.view !== "lock" || on === root.awake || !lock)
             return;
         root.awake = on;
         if (on)
@@ -233,7 +361,8 @@ Item {
 
     // Stepping out to the full screen and back: the room grows round the picture in front of you.
     function step(full: bool): void {
-        if (!root.open || root.busy || full === root.full || root.front === "")
+        root.forceActiveFocus();
+        if (!root.open || root.busy || root.cancelling || full === root.full || root.front === "")
             return;
         root.busy = true;
         root.full = full;
@@ -247,6 +376,7 @@ Item {
     function stepTo(to: real, duration: int, done: var): void {
         stepping.stop();
         roomFade.stop();
+        fadingRoom.stop();
         stepping.done = done;
         if (root.reduced) {
             roomFade.to = to;
@@ -259,9 +389,20 @@ Item {
         stepping.start();
     }
 
+    // The room faded in or out over the desktop, `done` once it has.
+    function fadeRoom(to: real, done: var): void {
+        stepping.stop();
+        roomFade.stop();
+        fadingRoom.stop();
+        stepping.done = done;
+        fadingRoom.to = to;
+        fadingRoom.duration = root.reduced ? K.Tokens.duration.short : to > 0 ? K.Tokens.duration.slow : K.Tokens.duration.long;
+        fadingRoom.start();
+    }
+
     function move(by: int): void {
         const pictures = root.floors[root.folder]?.pictures ?? [];
-        if (!root.open || root.busy || pictures.length === 0)
+        if (!root.open || root.busy || root.cancelling || pictures.length === 0)
             return;
         const to = Gallery.stepped(root.ats[root.folder] ?? 0, by, pictures.length);
         if (to < 0)
@@ -273,28 +414,39 @@ Item {
                 lock.phase = "rest";
         }
         root.lightsOff();
-        root.setAt(root.folder, to);
+        root.setFront(root.folder, pictures[to]);
         root.wantSchemes();
         root.strikeAfter(root.reduced ? K.Tokens.duration.short : K.Tokens.duration.long);
     }
 
     function pickFolder(level: int): void {
-        if (!root.open || root.busy || level === root.folder || !Gallery.canGoTo(level, root.floors.map(f => ({
+        if (!root.open || root.busy || root.cancelling || level === root.folder || !Gallery.canGoTo(level, root.floors.map(f => ({
                     count: f.pictures.length
                 })), root.view, root.full))
             return;
         root.lightsOff();
-        root.folder = level;
+        root.floorName = root.floors[level].name;
         root.wantSchemes();
         root.strikeAfter(root.reduced ? K.Tokens.duration.short : K.Tokens.duration.long);
     }
 
-    // D: the city settles onto the sky or lifts off it, kept for the lock too.
+    // D: the city settles onto the sky or lifts off it, kept for the lock too. On the Lock view the
+    // clock fades out, the city settles and the clock fades back, so it never jumps across the
+    // roofs in full view.
     function toggleDepth(): void {
         const depth = Wallpapers.depthOf(root.front);
-        if (!root.open || root.busy || !depth.made)
+        if (!root.open || root.busy || root.cancelling || !(depth.made || depth.flat) || depth.pending)
             return;
-        Wallpapers.setDepth(root.front, depth.flat);
+        const lock = root.frontArt()?.lock;
+        if (root.view !== "lock" || !lock) {
+            Wallpapers.setDepth(root.front, depth.flat);
+            return;
+        }
+        root.busy = true;
+        depthFade.lock = lock;
+        depthFade.path = root.front;
+        depthFade.on = depth.flat;
+        depthFade.start();
     }
 
     // The lamp goes off with a quick drop over `short`, and the room goes dark and neutral.
@@ -317,7 +469,7 @@ Item {
     // The lamp over the picture in front of you strikes on: the sign's flicker over `strike`, its
     // steps as fades with Steady, a fade over `short` with reduce motion.
     function strike(): void {
-        if (!root.open || root.front === "" || root.leaving)
+        if (!root.open || root.front === "" || root.leaving || root.cancelling)
             return;
         dimming.stop();
         root.litPath = root.front;
@@ -327,58 +479,105 @@ Item {
             striking.start();
     }
 
-    // Enter: the lamp goes off as the picture in front of you grows into the desktop.
+    // Enter: the lamp goes off as the picture in front of you grows into the desktop, which shows
+    // it from then on, in its colours, until it is applied.
     function apply(): void {
-        if (!root.open || root.busy || root.front === "")
+        if (!root.open || root.busy || root.cancelling || root.front === "")
             return;
         const path = root.front;
+        root.applying = path === Wallpapers.current ? "" : path;
+        root.litPath = path;
         root.leave(() => Wallpapers.set(path), path);
     }
 
     // Esc: the lamp goes off, the wall walks back to the picture you had in the dark, then steps
-    // it out: the old wallpaper is back.
+    // it out: the old wallpaper is back. From the full screen it steps back to the wall first.
     function cancel(): void {
-        if (!root.open || root.leaving)
+        if (!root.open || root.leaving || root.cancelling)
             return;
-        const level = root.floors.findIndex(f => f.pictures.includes(root.appliedPath));
-        const back = level >= 0 && (level !== root.folder || root.ats[level] !== root.floors[level].pictures.indexOf(root.appliedPath));
+        root.cancelling = true;
+        shortcuts.open = false;
+        // What was playing ends on its own, but hands nothing back: the cancel holds the gallery.
+        moveEnd.target = null;
+        moveEnd.holding = false;
         root.busy = true;
         root.lightsOff();
-        if (back) {
-            root.folder = level;
-            root.setAt(level, root.floors[level].pictures.indexOf(root.appliedPath));
-            walkBack.start();
-        } else {
+        const level = root.floors.findIndex(f => f.pictures.includes(root.appliedPath));
+        if (level < 0 || root.front === root.appliedPath) {
             root.leave(() => {}, "");
+            return;
         }
+        const walk = () => {
+            root.floorName = root.floors[level].name;
+            root.setFront(level, root.appliedPath);
+            walkBack.start();
+        };
+        if (!root.full) {
+            walk();
+            return;
+        }
+        root.full = false;
+        root.stepTime = root.reduced ? K.Tokens.duration.short : K.Tokens.duration.long;
+        root.stepTo(0, K.Tokens.duration.long, walk);
     }
 
-    // Steps the picture in front of you out to the desktop and shuts, `then` once it has.
+    // Steps the picture in front of you out to the desktop and shuts, `then` once it has; with no
+    // frame to step out of, the room fades. From the full screen the controls fade over `short`
+    // first: the picture already fills the screen and can't cover them.
     function leave(then: var, preview: string): void {
+        walkBack.stop();
+        shortcuts.open = false;
         root.busy = true;
         root.leaving = true;
         root.lightsOff();
+        root.previewed = preview;
         Wallpapers.preview = preview;
-        root.covering = !root.reduced;
-        root.stepTime = root.reduced ? K.Tokens.duration.short : K.Tokens.duration.slow;
-        root.full = false;
-        root.playViews("desktop");
-        barFade.fadeTo(0, root.reduced ? K.Tokens.duration.short : K.Tokens.duration.medium, K.Tokens.easing.emphasized_accel);
-        root.stepTo(1, K.Tokens.duration.slow, () => {
-            then();
-            root.shut();
-        });
+        const steps = preview !== "" || root.hung;
+        const go = () => {
+            root.covering = steps && !root.reduced;
+            root.stepTime = root.reduced ? K.Tokens.duration.short : K.Tokens.duration.slow;
+            root.full = false;
+            root.playViews("desktop");
+            barFade.fadeTo(0, root.reduced ? K.Tokens.duration.short : K.Tokens.duration.medium, K.Tokens.easing.emphasized_accel, null);
+            const shut = () => {
+                then();
+                root.shut();
+            };
+            if (steps)
+                root.stepTo(1, K.Tokens.duration.slow, shut);
+            else
+                root.fadeRoom(0, shut);
+        };
+        if (root.full && !root.reduced)
+            barFade.fadeTo(0, K.Tokens.duration.short, K.Tokens.easing.standard, go);
+        else
+            go();
     }
 
     function shut(): void {
         root.open = false;
         root.leaving = false;
+        root.cancelling = false;
         root.busy = false;
         root.covering = false;
-        Theme.room = null;
-        Wallpapers.preview = "";
+        moveEnd.target = null;
+        moveEnd.holding = false;
+        Wallpapers.stopSchemes();
+        if (root.applying === "")
+            root.release();
         if (root.shown)
             Panels.close();
+    }
+
+    // The shell's colours and the desktop's picture back to the applied wallpaper's: what this
+    // one set of them, and only that.
+    function release(): void {
+        holdLimit.stop();
+        root.applying = "";
+        Theme.setRoom(root, null);
+        if (root.previewed !== "" && Wallpapers.preview === root.previewed)
+            Wallpapers.preview = "";
+        root.previewed = "";
     }
 
     // How lit the room is through a strike.
@@ -387,14 +586,25 @@ Item {
             root.lit = Gallery.strikeAt(K.Tokens.neon.strike, K.Motion.stutter, root.strikeAt);
     }
 
-    Keys.onPressed: event => {
-        if (shortcuts.take(event)) {
+    Keys.onPressed: event => root.press(event)
+
+    // What a key does on the gallery: `event` a key event, or one like it (`key`, `text`,
+    // `isAutoRepeat`), accepted when it is the gallery's.
+    function press(event: var): void {
+        const action = Gallery.action(event.key, event.text, root.activeFocus, root.keys);
+        // A held key repeats only the walk; held, `?` or a toggle would flip back and forth.
+        if (event.isAutoRepeat && !Gallery.repeats(action)) {
+            event.accepted = action !== "" || event.text === "?";
+            return;
+        }
+        if ((event.text === "?" || event.key === Qt.Key_Escape) && shortcuts.take(event)) {
             event.accepted = true;
             return;
         }
-        if (!root.open || root.leaving)
+        if (!root.open || root.leaving || root.cancelling) {
+            event.accepted = action !== "";
             return;
-        const action = Gallery.action(event.key, event.text, root.activeFocus, root.keys);
+        }
         switch (action) {
         case "before":
             root.move(-1);
@@ -437,12 +647,49 @@ Item {
     Connections {
         id: moveEnd
 
+        // Whether a move holds the gallery busy till it ends.
+        property bool holding: false
+
         target: null
 
         function onFinished(): void {
-            moveEnd.target = null;
-            root.busy = false;
+            root.moveEnded();
         }
+    }
+
+    Connections {
+        target: Wallpapers
+
+        function onCurrentChanged(): void {
+            if (root.applying !== "" && Wallpapers.current === root.applying)
+                root.release();
+        }
+
+        // `dot-theme set` has finished: failed, the old wallpaper and its colours come back at
+        // once; done, they wait for the state file to say so, a little at most.
+        function onApplied(path: string, ok: bool): void {
+            if (path !== root.applying)
+                return;
+            if (!ok || Wallpapers.current === path)
+                root.release();
+            else
+                holdLimit.restart();
+        }
+
+        function onOpenOnChanged(): void {
+            if (!root.open || root.leaving || root.cancelling || Wallpapers.openOn === "")
+                return;
+            root.askedView = Wallpapers.openOn;
+            Wallpapers.openOn = "";
+            root.takeAskedView();
+        }
+    }
+
+    Timer {
+        id: holdLimit
+
+        interval: K.Tokens.duration.slow
+        onTriggered: root.release()
     }
 
     Timer {
@@ -457,6 +704,46 @@ Item {
 
         interval: root.reduced ? K.Tokens.duration.short : K.Tokens.duration.long
         onTriggered: root.leave(() => {}, "")
+    }
+
+    // D on a lock: the clock out over `short`, the city settling over `long`, the clock back.
+    SequentialAnimation {
+        id: depthFade
+
+        property var lock: null
+        property string path: ""
+        property bool on: false
+
+        NumberAnimation {
+            target: depthFade.lock
+            property: "clockShown"
+            to: 0
+            duration: K.Tokens.duration.short
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: K.Tokens.easing.standard
+        }
+
+        ScriptAction {
+            script: Wallpapers.setDepth(depthFade.path, depthFade.on)
+        }
+
+        PauseAnimation {
+            duration: K.Tokens.duration.long
+        }
+
+        NumberAnimation {
+            target: depthFade.lock
+            property: "clockShown"
+            to: 1
+            duration: K.Tokens.duration.short
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: K.Tokens.easing.standard
+        }
+
+        onFinished: {
+            if (root.open && !root.leaving && !root.cancelling)
+                root.busy = false;
+        }
     }
 
     NumberAnimation {
@@ -511,8 +798,8 @@ Item {
         property real to: 0
 
         NumberAnimation {
-            target: room
-            property: "opacity"
+            target: root
+            property: "roomShown"
             to: 0
             duration: K.Tokens.duration.short
             easing.type: Easing.BezierSpline
@@ -524,14 +811,25 @@ Item {
         }
 
         NumberAnimation {
-            target: room
-            property: "opacity"
+            target: root
+            property: "roomShown"
             to: 1
             duration: K.Tokens.duration.short
             easing.type: Easing.BezierSpline
             easing.bezierCurve: K.Tokens.easing.standard
         }
 
+        onFinished: stepping.done?.()
+    }
+
+    // The room in or out over a desktop it has no frame of.
+    NumberAnimation {
+        id: fadingRoom
+
+        target: root
+        property: "roomShown"
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: K.Tokens.easing.standard
         onFinished: stepping.done?.()
     }
 
@@ -573,6 +871,7 @@ Item {
         id: room
 
         anchors.fill: parent
+        opacity: root.roomShown
         transform: [
             Scale {
                 origin.x: root.width / 2
@@ -614,7 +913,8 @@ Item {
             Repeater {
                 id: floorRepeater
 
-                model: root.floors.length
+                // Shut, nothing of the wall is made.
+                model: root.visible ? root.floors.length : 0
 
                 Item {
                     id: floor
@@ -663,7 +963,7 @@ Item {
                                 x: (root.width - root.picWidth) / 2 + index * root.pitch + root.picWidth / 2
                                 y: root.picTop - K.Tokens.space.s32 + K.Tokens.space.s4 / 2
                                 visible: floor.near && Math.abs(index - floor.at) <= 2
-                                tone: root.colours(modelData, root.mode)?.primary ?? ""
+                                tone: visible ? root.colours(modelData, root.mode)?.primary ?? "" : ""
                                 front: root.isFront(floor.level, index)
                                 lamp: modelData !== "" && modelData === root.litPath && floor.level === root.folder ? root.lit : 0
                                 screenWidth: root.width
@@ -688,9 +988,9 @@ Item {
                                 folderDir: floor.info.dir
                                 front: root.isFront(floor.level, index)
                                 aside: Math.max(-1, Math.min(1, index - floor.at))
-                                live: floor.near && Math.abs(index - floor.at) <= 2
+                                live: root.open && floor.near && Math.abs(index - floor.at) <= 2
                                 visible: floor.near && Math.abs(index - floor.at) <= 2
-                                scheme: Gallery.rolesOf(root.colours(modelData, root.view === "desktop" ? root.mode : "dark"), K.Tokens.source)
+                                scheme: live ? Gallery.rolesOf(root.colours(modelData, root.view === "desktop" ? root.mode : "dark"), K.Tokens.source) : ({})
                                 depth: Wallpapers.depthOf(modelData)
                                 applied: modelData === root.appliedPath
                                 video: modelData !== "" && Wallpapers.isVideo(modelData)
@@ -701,9 +1001,9 @@ Item {
                                 zoom: root.zoom
                                 screenWidth: root.width
                                 screenHeight: root.height
-                                phase: root.leaving || !root.open || root.covering ? "desktop" : Gallery.phaseOf(root.view, root.isFront(floor.level, index), root.awake)
+                                phase: Gallery.phaseOf(root.view, root.isFront(floor.level, index), root.awake)
                                 onClicked: {
-                                    if (!root.open || root.busy)
+                                    if (!root.open || root.busy || root.cancelling)
                                         return;
                                     if (front)
                                         root.step(!root.full);
@@ -711,6 +1011,7 @@ Item {
                                         root.move(index - floor.at);
                                 }
                                 onDepthToggled: root.toggleDepth()
+                                onLockGone: Qt.callLater(root.checkHold)
                             }
                         }
                     }
@@ -725,7 +1026,7 @@ Item {
             width: K.Tokens.size.panel / 2
 
             Repeater {
-                model: root.floors.length
+                model: root.visible ? root.floors.length : 0
 
                 K.ListRow {
                     required property int index
@@ -759,8 +1060,10 @@ Item {
 
             property real shown: 0
 
-            function fadeTo(to: real, duration: int, curve: var): void {
+            // To `to` over `duration` on `curve`, `done` once there.
+            function fadeTo(to: real, duration: int, curve: var, done: var): void {
                 fading.stop();
+                fading.done = done;
                 fading.to = to;
                 fading.duration = duration;
                 fading.easing.bezierCurve = root.reduced ? K.Tokens.easing.standard : curve;
@@ -771,9 +1074,16 @@ Item {
         NumberAnimation {
             id: fading
 
+            property var done: null
+
             target: barFade
             property: "shown"
             easing.type: Easing.BezierSpline
+            onFinished: {
+                const done = fading.done;
+                fading.done = null;
+                done?.();
+            }
         }
 
         GalleryBar {
@@ -791,8 +1101,9 @@ Item {
             awake: root.awake
             canApply: root.front !== ""
             name: Gallery.nameOf(root.front)
-            canBefore: (root.ats[root.folder] ?? 0) > 0
-            canAfter: (root.ats[root.folder] ?? 0) < (root.floors[root.folder]?.pictures.length ?? 0) - 1
+            canBefore: root.canBefore
+            canAfter: root.canAfter
+            keysFirst: root
             stepTime: root.stepTime
             onBefore: root.move(-1)
             onAfter: root.move(1)
@@ -805,6 +1116,8 @@ Item {
             property real lift: bar.lifted
 
             Behavior on lift {
+                enabled: !root.reduced
+
                 NumberAnimation {
                     duration: K.Tokens.duration.long
                     easing.type: Easing.BezierSpline

@@ -37,6 +37,53 @@ function action(key, text, own, keys) {
     return "";
 }
 
+// Whether a held key's repeats go on doing `action`: only the walk along the wall and between the
+// floors does; a held key that flips something would flip it back and forth.
+function repeats(action) {
+    return action === "before" || action === "after" || action === "up" || action === "down";
+}
+
+// The picture in front of you on each floor, by the floor's name, for the listing `floors` (each
+// `{ name, pictures }`): the one it was where it is still listed, else the one now where it stood
+// (`seen`, by name, held to the floor's end), else `applied` on its floor, else the floor's first.
+// The gallery keeps the picture, not its place, so a listing that lands while it is open changes
+// nothing you see.
+function remapped(floors, fronts, seen, applied) {
+    const made = {};
+    for (const floor of floors) {
+        const pictures = floor.pictures;
+        const was = fronts[floor.name];
+        if (was !== undefined && pictures.includes(was))
+            made[floor.name] = was;
+        else if (was !== undefined && seen[floor.name] !== undefined && pictures.length > 0)
+            made[floor.name] = pictures[Math.min(seen[floor.name], pictures.length - 1)];
+        else if (pictures.includes(applied))
+            made[floor.name] = applied;
+        else
+            made[floor.name] = pictures[0] ?? "";
+    }
+    return made;
+}
+
+// The pictures waiting for their scheme once `paths` are asked for, the next first: `paths` in
+// their order, each once, ahead of those already `waiting`, none `made` already nor the one
+// `making` now.
+function wanting(waiting, paths, made, making) {
+    const fresh = [];
+    for (const path of paths) {
+        if (path !== "" && path !== making && made[path] === undefined && !fresh.includes(path))
+            fresh.push(path);
+    }
+    return fresh.concat(waiting.filter(path => !fresh.includes(path) && path !== making && made[path] === undefined));
+}
+
+// What the gallery asks schemes for on floor `pictures` with `at` in front: the front, then its
+// neighbours nearest first, then the rest of the floor.
+function schemeOrder(pictures, at) {
+    const near = [0, 1, -1, 2, -2].map(by => pictures[at + by]).filter(path => path !== undefined && path !== "");
+    return near.concat(pictures.filter(path => path !== "" && !near.includes(path)));
+}
+
 // The picture `by` along from `at` on a floor of `count`, held to its ends; -1 when it doesn't move.
 function stepped(at, by, count) {
     if (count === 0)
@@ -134,7 +181,7 @@ function viewMove(from, to, main, awake) {
     if (from === "picture" && to === "lock")
         return main ? "pictureToLock" : "pictureToLockSide";
     if (from === "lock" && to === "picture")
-        return main ? "lockToPicture" : "lockToPictureSide";
+        return main ? (awake ? "awakeToPicture" : "lockToPicture") : "lockToPictureSide";
     return "";
 }
 
@@ -154,9 +201,10 @@ function strikeAt(steps, flicker, t) {
     return points[i] + (points[i + 1] - points[i]) * (at - i);
 }
 
-// The colours of `mode` ("dark" or "light") in matugen's JSON of a picture (`dot-theme scheme`), by
-// matugen's names as `colors.json` holds them; null for JSON that isn't one.
-function schemeOf(text, mode) {
+// A picture's colours in matugen's JSON of it (`dot-theme scheme`), `{ dark, light }`, each by
+// matugen's names as `colors.json` holds them; null for JSON that isn't one. Read once, as it
+// arrives.
+function schemesOf(text) {
     let read;
     try {
         read = JSON.parse(text);
@@ -166,13 +214,34 @@ function schemeOf(text, mode) {
     const colours = read && read.colors;
     if (!colours || typeof colours !== "object")
         return null;
-    const made = {};
+    const made = {
+        dark: {},
+        light: {}
+    };
+    let found = false;
     for (const name of Object.keys(colours)) {
-        const each = colours[name] && colours[name][mode];
-        if (each && /^#[0-9a-fA-F]{6}$/.test(each.color))
-            made[name] = each.color;
+        for (const mode of ["dark", "light"]) {
+            const each = colours[name] && colours[name][mode];
+            if (each && /^#[0-9a-fA-F]{6}$/.test(each.color)) {
+                made[mode][name] = each.color;
+                found = true;
+            }
+        }
     }
-    return Object.keys(made).length > 0 ? made : null;
+    return found ? made : null;
+}
+
+// The dark room before any lamp has struck: every one of matugen's colours at its `neutral`
+// lightness and no chroma, the same for every picture.
+function neutralRoom(neutral) {
+    const made = {};
+    for (const name of Object.keys(neutral))
+        made[name] = hexOf({
+            l: neutral[name],
+            c: 0,
+            h: 0
+        });
+    return made;
 }
 
 // The roles a picture's frame draws in (`Lock.scheme`), by the roles' names, from its colours by

@@ -54,13 +54,13 @@ in
   # The screenshots' stand-ins (test/shots/fakes) take Quickshell's, Kotodama's and the services'
   # place, so a module of the shell can be tested on its own: the Command menu's Action panel and
   # forms, a notification's menu, the system monitor's readings, the power menu's holds, the
-  # Overview and the keys round the frame's panels. The shell's own components and modules are
-  # `qs.components` and `qs.modules.<name>`, each with a qmldir made as `test/shots/stage.py` makes
-  # it, since Quickshell names them and Qt's runner doesn't; a module's `WlrLayershell` bindings are
-  # dropped as the harness drops them; the services' scripts sit beside the stand-ins that read them,
-  # as the stage puts them. The audio service itself is `AudioService`'s `Audio`, a type a test
-  # makes anew, on the stand-ins for PipeWire, its commands and ShellState. Offscreen, as the
-  # sandbox has no display.
+  # Overview, the keys round the frame's panels and the wallpaper picker. The shell's own
+  # components, theme and modules are `qs.components`, `qs.theme` and `qs.modules.<name>`, each
+  # with a qmldir made as `test/shots/stage.py` makes it, since Quickshell names them and Qt's
+  # runner doesn't; a module's `WlrLayershell` bindings are dropped as the harness drops them; the
+  # services' scripts sit beside the stand-ins that read them, as the stage puts them. The audio
+  # service itself is `AudioService`'s `Audio`, a type a test makes anew, on the stand-ins for
+  # PipeWire, its commands and ShellState. Offscreen, as the sandbox has no display.
   qml-logic =
     pkgs.runCommand "kubaos-qml-logic"
       {
@@ -107,6 +107,8 @@ in
           } > "$dest/qmldir"
         }
         module components qs.components
+        # The shell's theme, which the wallpaper picker sets its room's colours on.
+        module theme qs.theme
         # The real Session service, beside UnderWay and the stand-in Panels it closes, as the module
         # RealSession: its lock and its power actions, against the stand-in Quickshell.
         real=$PWD/imports/RealSession

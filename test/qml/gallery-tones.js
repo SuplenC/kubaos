@@ -16,3 +16,5 @@ var sky = "#9dcbf6";
 var slate = "#7c93b0";
 var sand = "#d0c4bb";
 var paper = "#eadfd8";
+// One primary for each of a floor's five pictures, told apart.
+var lamps = ["#ff8a65", "#64b5f6", "#81c784", "#ba68c8", "#ffd54f"];

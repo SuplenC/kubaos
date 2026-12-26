@@ -60,6 +60,8 @@ Item {
 
     signal clicked
     signal depthToggled
+    // Its template has gone: a move it played ends with it.
+    signal lockGone
 
     width: root.screenWidth * root.share
     height: root.screenHeight * root.share
@@ -97,6 +99,8 @@ Item {
         readonly property int step: root.front ? 4 : 1
 
         Behavior on scale {
+            enabled: !K.Motion.reduced
+
             NumberAnimation {
                 duration: K.Tokens.duration.long
                 easing.type: Easing.BezierSpline
@@ -121,11 +125,21 @@ Item {
             farOpacity: K.Tokens.elevation.ambient.opacity * (1 - root.out)
         }
 
+        // The picture's lock laid out and drawn at the screen's size, then scaled into the frame as
+        // one texture, sampled smoothly: its words and hairlines are drawn on the screen's own
+        // pixels, so they hold at any scale the wall or the full screen puts them at.
         ClippingRectangle {
-            anchors.fill: parent
-            radius: frame.radius
+            width: root.screenWidth
+            height: root.screenHeight
+            transformOrigin: Item.TopLeft
+            scale: root.share
+            // design-allow(radius): the frame's corner, at the screen's size it is drawn at
+            radius: frame.radius / root.share
             color: root.empty ? "transparent" : K.Tokens.color.surface_container
             visible: !root.empty
+            layer.enabled: lockLoader.active
+            layer.smooth: true
+            layer.mipmap: true
 
             Loader {
                 id: lockLoader
@@ -134,8 +148,6 @@ Item {
                 sourceComponent: K.Lock {
                     width: root.screenWidth
                     height: root.screenHeight
-                    transformOrigin: Item.TopLeft
-                    scale: root.share
                     scheme: root.scheme
                     picture: root.still !== "" ? `file://${root.still}` : ""
                     cutout: root.depth.cutout !== "" ? `file://${root.depth.cutout}` : ""
@@ -158,6 +170,7 @@ Item {
                     temperature: root.clock.temperature ?? ""
                     periods: root.clock.periods ?? []
                     Component.onCompleted: phase = root.phase
+                    Component.onDestruction: root.lockGone()
 
                     // Where the user's windows' stills are handed to a frame: each a still of one
                     // window, placed where Hyprland says it is on the screen. None are captured yet.
@@ -256,7 +269,7 @@ Item {
                 align: "centre"
 
                 Repeater {
-                    model: Gallery.chips(root.applied, root.video, root.depth.made, root.depth.flat, K.Motion.reduced)
+                    model: Gallery.chips(root.applied, root.video, root.depth.made || root.depth.flat, root.depth.flat, K.Motion.reduced)
 
                     K.Chip {
                         required property var modelData
@@ -281,7 +294,8 @@ Item {
                 id: depthSwitch
 
                 checked: root.depth.made && !root.depth.flat
-                enabled: root.depth.made
+                // Turned off, it can be turned on again whatever is left of its cut-out.
+                enabled: root.depth.made || root.depth.flat
                 activeFocusOnTab: root.front
                 onToggled: root.depthToggled()
 
@@ -301,7 +315,7 @@ Item {
                 }
 
                 K.Text {
-                    text: Gallery.depthWords(root.depth.made, root.depth.flat)
+                    text: Gallery.depthWords(root.depth.made || root.depth.flat, root.depth.flat)
                     style: K.Tokens.type.small
                     color: K.Tokens.color.on_surface_variant
                 }
