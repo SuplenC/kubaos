@@ -18,7 +18,8 @@
 #   dot-theme scheme <file>       make <file>'s colours once, both modes, without applying
 #                                 them, and print where: $STATE/schemes/<md5 of the path>.json,
 #                                 matugen's JSON (the wallpaper picker draws each picture in its
-#                                 own). Made again only when the picture is newer.
+#                                 own). Made again when the picture, its poster, the
+#                                 scheme type, matugen or its config changed.
 #
 # The colours are dark; DOT_THEME_MODE=light makes them light for that run.
 set -euo pipefail
