@@ -50,7 +50,7 @@ TestCase {
         return {
             address,
             space,
-            x: (space > 20 ? suite.east.x : 0) + area.x,
+            x: (Model.blockOf(space) === suite.east.own ? suite.east.x : 0) + area.x,
             y: K.Tokens.size.bar + area.y,
             w: area.w,
             h: area.h,
@@ -87,7 +87,7 @@ TestCase {
             screens: [suite.west, suite.east],
             workspaces: [11, 12, 21, 22].map(id => ({
                         id,
-                        screen: id > 20 ? "DP-2" : "DP-1"
+                        screen: Model.blockOf(id) === suite.east.own ? "DP-2" : "DP-1"
                     })),
             windows: [suite.win("docs", 11), suite.win("code", 21), suite.win("pr", 22)],
             shown: {

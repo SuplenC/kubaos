@@ -60,7 +60,7 @@ While something is carried, the delete slot arrives in the bottom right corner o
 | Enter | Goes to the lit workspace: it grows into the screen |
 | Esc | Puts a carried thing back, or closes |
 
-There is no stop for Tab: the arrows move the keyboard across screens. It opens on the focused screen's shown workspace, its tube off until a key.
+There is no stop for Tab: the arrows move the keyboard across screens. It opens on the focused screen's shown workspace, its tube off until a key. It takes the keyboard as a panel does, so opening it while a panel is open closes the panel first, as opening one panel closes another; only the surface on the screen the keyboard is on takes a key, and a panel opened over it holds the keys until it closes.
 
 ## The tip
 
