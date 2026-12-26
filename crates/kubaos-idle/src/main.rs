@@ -905,8 +905,10 @@ fn schedule_fire(action: &str, at: &str) -> Result<(), String> {
 /// wouldn't take it. Nothing was stopped, and nothing is scheduled any more.
 fn schedule_refused(action: &str) -> Result<(), String> {
     let action = Action::from_name(action).ok_or_else(|| format!("`{action}` isn't an action"))?;
-    let body = format!("Couldn't {}: an app is holding it back, or the system refused.", action.noun());
-    println!("{body}");
+    let body = format!(
+        "Couldn't {}: an app is holding it back, or the system refused.",
+        action.noun()
+    );
     notify(Toast::Scheduled(action), &body, true);
     Ok(())
 }

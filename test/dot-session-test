@@ -71,7 +71,7 @@ case "\$1" in
   *) exit 1 ;;
 esac
 STUB
-chmod +x "$LEAVE"/bin/*
+chmod +x "$LEAVE/bin/systemctl" "$LEAVE/bin/loginctl" "$LEAVE/bin/busctl"
 
 # leave ANSWER BLOCKED ARGS...: runs `dot-session leave ARGS...` with logind answering ANSWER to
 # Can* and BLOCKED to BlockInhibited, `-` for a read that fails, and no session id whatever the
@@ -83,7 +83,7 @@ leave() {
   shift 2
   : >"$LEAVE/calls"
   local code=0
-  PATH="$LEAVE/bin" XDG_RUNTIME_DIR="$SCRATCH/run" XDG_SESSION_ID= "$(command -v bash)" "$REPO/scripts/dot-session" leave "$@" >/dev/null 2>&1 || code=$?
+  PATH="$LEAVE/bin" XDG_RUNTIME_DIR="$SCRATCH/run" XDG_SESSION_ID='' "$(command -v bash)" "$REPO/scripts/dot-session" leave "$@" >/dev/null 2>&1 || code=$?
   echo "$code"
 }
 
