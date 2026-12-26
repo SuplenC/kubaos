@@ -49,6 +49,8 @@ Window {
     property int at: -1
     property Item reported: null
     property string partName: ""
+    // The parts' names in the order they were laid out, which `parts NAME…` reports at the end.
+    property var order: []
 
     width: window.pageWidth
     // A part with its margins inside a band is grabbed in one band of its own height, in whole
@@ -136,6 +138,7 @@ Window {
             part.shownScale = window.devicePixelRatio;
         window.reported = part;
         window.partName = at < 0 ? "head" : window.slug(part.firstSection?.title ?? "");
+        window.order.push(window.partName);
         settle.begin();
     }
 
@@ -145,6 +148,7 @@ Window {
             window.make(window.at + 1);
             return;
         }
+        console.log(`parts ${window.order.join(" ")}`);
         console.log(`parts done ${window.sectionCount + 1}`);
         Qt.quit();
     }

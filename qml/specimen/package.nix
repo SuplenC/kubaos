@@ -4,17 +4,20 @@
 # same on every machine and in the build sandbox.
 #
 #   qml-specimen frames DIR   each part's frame of the components page as
-#                             DIR/components-PART-MODE-SCALEx.json
+#                             DIR/components-PART-MODE-SCALEx.json, and the parts' names in the
+#                             order they were laid out as DIR/components-MODE-SCALEx.parts
 #   qml-specimen shell-frames DIR
 #                             the "Shell only" page's, as DIR/shell-only-PART-MODE-SCALEx.json
+#                             and DIR/shell-only-MODE-SCALEx.parts
 #   qml-specimen shots DIR    each part of both pages as DIR/PAGE-PART-MODE-SCALEx.png
 #   qml-specimen self-test    checks a shot's render can't reach the desktop session
 #
 # A page is laid out a part at a time (`main.qml`): PART is `head`, the page's header (the
 # components page's with the bar above it), or a section's title in lower case with hyphens
 # (`components-icon-buttons-dark-1x.json`). A render is one page at one scale and mode, its parts
-# one after another; the renders run side by side, as many as the free memory holds. Either fails
-# when one pass over a part arranges a layout more than twice.
+# one after another; the renders run side by side, as many as the free memory holds. Each fails
+# when a part doesn't compile, two parts share a name, or one pass over a part arranges a layout
+# more than twice.
 #
 # The frames are laid out on Qt's offscreen platform, which needs nothing but Qt. Its software
 # renderer draws no shader effects, so the shots are drawn the way the shell's are
@@ -340,6 +343,14 @@ writeShellApplication {
         echo "qml-specimen: $name reported $frames frames of its $count parts" >&2
         exit 1
       fi
+      # The parts' names in the order they were laid out. A part is a file by its name, so two of
+      # one name would leave one file and hide the other.
+      order=$(sed -n 's/^.*: parts \([a-z0-9 -]*\)$/\1/p' "$log" | grep -v '^done [0-9]*$' | tr ' ' '\n')
+      twice=$(sort <<<"$order" | uniq -d)
+      if [[ -n $twice ]]; then
+        echo "qml-specimen: two sections of $page share a name, from their titles: $(tr '\n' ' ' <<<"$twice"); each section needs a title of its own" >&2
+        exit 1
+      fi
       # One pass over a part arranges each layout once; twice is the most a layout may take, when
       # a child learns only as it lays out that it fills.
       measured=0
@@ -360,6 +371,8 @@ writeShellApplication {
           echo "$frame" >"$dir/$part-$at.json"
           echo "$dir/$part-$at.json"
         done < <(sed -n 's/^.*frame {/{/p' "$log")
+        echo "$order" >"$dir/$name.parts"
+        echo "$dir/$name.parts"
         continue
       fi
       # Each part's bands, top to bottom, their margins cut off, cut to the part's size in device

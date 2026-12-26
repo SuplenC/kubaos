@@ -63,8 +63,10 @@ check  the same pages, light and dark at every scale, the components page a part
        `kubaos-design geometry` reads
 parity the components page as `KubaOS.Components` draws it (qml/specimen/), a part at a time,
        read from DIR as components-PART-MODE-SCALEx.json for every part in both modes at every
-       scale: each frame held to the geometry rules and to the iced part's boxes, node for node;
-       exit 1 on any difference, or on a part one side lays out and the other hasn't
+       scale: each frame held to the geometry rules and to the iced part's boxes, node for node,
+       and the list of parts in components-MODE-SCALEx.parts to the iced page's; exit 1 on any
+       difference, a part one side lays out and the other hasn't, a name twice, or a part out of
+       place
 mockup the mockup site's frames in DIR (PAGE-MODE-SCALEx.json, from design/mockups'
        scripts/render.ts), each held to the geometry rules, and each of its components to its twin
        on the specimen's pages, of the same name, variant and words at the same mode and scale,
