@@ -784,6 +784,7 @@ QtObject {
                     title: title,
                     line: line,
                     x: gap + i * (share + gap),
+                    // design-allow(size): two windows' shares beside the third, a count.
                     width: i < 2 ? share : row - 2 * (share + gap)
                 }));
         if (["unsaved", "blocked"].includes(driver.state))

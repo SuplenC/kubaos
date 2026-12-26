@@ -104,6 +104,7 @@ K.Sheet {
     // HAZARD: keep the size unanimated as it opens. A layout arranges itself only once it is shown,
     // so the first opening learns the card's height as it starts, and animating it grows the card
     // while it fades in. Once open, it settles into the blocker's height over `medium`.
+    // design-allow(size): a progress, the opening done, not a size.
     animateSize: root.progress >= 1
     onOpened: {
         root.current = 0;

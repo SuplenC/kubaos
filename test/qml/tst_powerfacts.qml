@@ -23,7 +23,6 @@ TestCase {
 
     function known(extra) {
         return Object.assign({
-            // design-allow(size): a test's fixture, not a design value.
             uptime: 273600,
             battery: null,
             windows: 3,
