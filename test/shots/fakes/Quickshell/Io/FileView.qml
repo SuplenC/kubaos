@@ -1,7 +1,10 @@
 import QtQuick
 
-// Stand-in for FileView: every file reads as missing, so nothing on the machine reaches a shot.
+// Stand-in for FileView: every file reads as missing, so nothing on the machine reaches a shot;
+// read again, it says so.
 QtObject {
+    id: view
+
     property string path
     property bool watchChanges
     property bool printErrors
@@ -16,6 +19,7 @@ QtObject {
     signal saveFailed(var error)
 
     function reload(): void {
+        Qt.callLater(() => view.loadFailed(2));
     }
 
     function text(): string {

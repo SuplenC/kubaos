@@ -7,6 +7,8 @@ import QtQuick
 // event loop, sends `exited` before `running` turns false, and runs a request made meanwhile after
 // it, with the command as it is then. Each command it is asked to run is written down in
 // `Commands.asked`. A run a test holds (`Commands.held`) stays open until the test releases it.
+// While a test holds every run (`Held`), each stays open, running as the real one does, until the
+// test ends it with what it printed and its exit code.
 //
 // Where it parts from the real one: QML hears `running = true` only as a change, so a held run
 // reads as not running, for a request made while it is held to be heard; one made while a run that
@@ -44,6 +46,8 @@ QtObject {
     property string out: ""
     property bool active: false
     property bool holding: false
+    // The exit code `Held` ends the run with, -1 for its own.
+    property int heldCode: -1
     property bool queued: false
     // While a run begins, when `running` is its own doing, not a request.
     property bool starting: false
@@ -73,6 +77,13 @@ QtObject {
         }
         process.active = true;
         process.starting = true;
+        if (Held.holding) {
+            if (!process.running)
+                process.running = true;
+            process.starting = false;
+            Held.hold(process);
+            return;
+        }
         process.out = Commands.given[process.line] ?? process.answers[process.line] ?? "";
         process.holding = Commands.held.includes(process.line);
         // Only a change is written, so a binding on `running` stays.
@@ -81,6 +92,13 @@ QtObject {
         process.starting = false;
         if (!process.holding)
             process.ends.restart();
+    }
+
+    // Ends a run `Held` holds as though it printed `out` and exited with `code`.
+    function end(out: string, code: int): void {
+        process.out = out;
+        process.heldCode = code;
+        process.finish();
     }
 
     function finish(): void {
@@ -97,7 +115,9 @@ QtObject {
             process.stderr.streamFinished();
         }
         process.active = false;
-        process.exited(process.exits[process.line] ?? 0, 0);
+        const code = process.heldCode >= 0 ? process.heldCode : process.exits[process.line] ?? 0;
+        process.heldCode = -1;
+        process.exited(code, 0);
         if (!process.active)
             process.running = false;
         if (process.queued && !process.active) {

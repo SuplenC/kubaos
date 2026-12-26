@@ -121,6 +121,19 @@ in
           name=$(basename "$dir")
           module "modules/$name" "qs.modules.$name"
         done
+        # The shell's own Wallpapers and Stills services, run on the stand-ins: their folder
+        # beside the shell's others, so its scripts import as Quickshell imports them, and a
+        # qmldir naming it a singleton, which Qt's runner reads only from a module.
+        shell=$PWD/imports/kubaos/shell
+        mkdir -p $shell
+        cp -r ${src}/config/quickshell/services ${src}/config/quickshell/modules $shell
+        chmod -R u+w $shell
+        {
+          echo "module kubaos.shell.services"
+          echo "singleton Wallpapers 1.0 Wallpapers.qml"
+          echo "singleton Stills 1.0 Stills.qml"
+          echo "singleton Hypr 1.0 Hypr.qml"
+        } > $shell/services/qmldir
         # The ratio a run draws at, `QmlRun.Run.ratio`, so a test drawn at another can tell it isn't.
         ratio() {
           mkdir -p "$PWD/ratio-$1/QmlRun"
