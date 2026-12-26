@@ -137,8 +137,10 @@ Item {
         else if (root.open && !root.leaving)
             root.cancel();
     }
+    // Only the gallery on show sets the room: one still stepping out after the panel moved to
+    // another screen would take it from the gallery opening there.
     onRoomChanged: {
-        if (root.visible || root.applying !== "")
+        if (root.visible && root.shown || root.applying !== "")
             Theme.setRoom(root, root.room);
     }
     // A scheme that lands after its lamp has struck brings the light up from none, rather than
