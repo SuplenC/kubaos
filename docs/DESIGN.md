@@ -854,7 +854,7 @@ Bounds are logical pixels from the page's top left. The roles are `box` (a toolk
 
 ```text
 $ just design-parity
-kubaos-specimen parity: 440 frame(s), 0 difference(s), 0 finding(s)
+kubaos-specimen parity: 472 frame(s), 0 difference(s), 0 finding(s)
 ```
 
 A difference names the frame, the node's box in each toolkit, and where it sits in the iced page; ten are listed per frame, and the count says how many there are:
