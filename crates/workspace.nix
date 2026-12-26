@@ -44,6 +44,9 @@ let
     kubaos-kobo = [ ../design/tokens.toml ];
     kubaos-specimen = [
       ./kubaos-kobo/assets/logo/kubaos-mark.svg
+      ./kubaos-kobo/assets/logo/kubaos-sign-1024.png
+      ./kubaos-kobo/assets/wallpaper.jpg
+      ./kubaos-kobo/assets/wallpaper-blur.jpg
       ../design/mockups/src/assets/apps/steam.svg
       ../design/mockups/src/assets/icon-tile
       ../branding/png/kubaos-icon-128.png
