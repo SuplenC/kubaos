@@ -320,3 +320,6 @@ impl Operation for Audit {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

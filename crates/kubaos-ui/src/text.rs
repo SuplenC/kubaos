@@ -72,7 +72,11 @@ pub use wrapped::centred;
 /// Every font the type styles use, and the slants of the body's, for `iced::Settings::fonts`. An
 /// app loads them at start, so it draws the same on a machine with none installed; the library's
 /// own text loads them before it measures or shapes anything ([`load_fonts`]).
-pub const FONTS: &[&[u8]] = &[
+///
+/// A static, so every crate passes iced the same bytes at the same address, by which iced knows
+/// a font it has loaded: a constant is copied into each crate that names it, and each copy would
+/// load again.
+pub static FONTS: &[&[u8]] = &[
     include_bytes!("../assets/fonts/Geist-Light.ttf"),
     include_bytes!("../assets/fonts/Geist-Regular.ttf"),
     include_bytes!("../assets/fonts/Geist-Medium.ttf"),
