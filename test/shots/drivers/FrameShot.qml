@@ -37,7 +37,9 @@ import qs.modules.frame
 //          (1 November picked), long (the cities with the longest names), cities-0, cities-1,
 //          cities-2, cities-3, cities-6, cities-8 (that many cities), aged (a reading 2 h old),
 //          offline (no connection), nocity (no home city, four cities), empty (no home city, no
-//          city)
+//          city), credit-hover, credit-key (home's weather, the forecast's credit under the
+//          pointer, with the keyboard on it), warnings-hover, warnings-key (the same for the
+//          warnings' credit, its disclaimer showing)
 //   sysmon: "" (a disk close to full: Breaking a sweat), fine (every reading fine), critical (the
 //           CPU over its limit), loading (opened on a light sample: the readings and
 //           processes a detailed one brings are placeholders), cached (opened again on the engine's
@@ -261,7 +263,7 @@ QtObject {
                 console.warn("shot: no clock card found");
             if (driver.state === "day" || driver.state === "holiday")
                 clockPose.start();
-            if (driver.state.startsWith("credit-"))
+            if (driver.state.startsWith("credit-") || driver.state.startsWith("warnings-"))
                 creditPose.start();
         }
         if (driver.panel === "bar" && /^(hover|press)-/.test(driver.state))
@@ -807,14 +809,16 @@ QtObject {
     }
 
     // The weather view's source line under the pointer or with the keyboard on it, once the view
-    // has shown it: the control that gives way in the view's foot.
+    // has shown it: the forecast's, the control that gives way in the view's foot (`credit-`), or
+    // the warnings' beside it, which holds MeteoAlarm's disclaimer (`warnings-`).
     property Timer creditPose: Timer {
         property int tries: 0
 
         interval: 50
         repeat: true
         onTriggered: {
-            const credit = driver.find(driver.window.contentItem, it => it.activated !== undefined && it.preview !== undefined && it.parent?.parent?.yields === it.parent);
+            const warnings = driver.state.startsWith("warnings-");
+            const credit = driver.find(driver.window.contentItem, it => it.activated !== undefined && it.preview !== undefined && Boolean(it.parent?.parent?.yields) && (it.parent.parent.yields === it.parent) !== warnings);
             if (!credit || !credit.visible) {
                 if (++tries === 100) {
                     stop();
@@ -823,7 +827,7 @@ QtObject {
                 return;
             }
             stop();
-            if (driver.state === "credit-hover")
+            if (driver.state.endsWith("-hover"))
                 credit.preview = "hovered";
             else
                 credit.forceActiveFocus(Qt.TabFocusReason);
@@ -1035,7 +1039,7 @@ QtObject {
             nocity: "no city",
             empty: "no city"
         }[state] ?? "reading";
-        if (["weather", "day", "city", "credit-hover", "credit-key"].includes(state)) {
+        if (["weather", "day", "city"].includes(state) || state.startsWith("credit-") || state.startsWith("warnings-")) {
             Time.view = "weather";
             Time.whose = state === "city" ? "Africa/Cairo" : "home";
         }

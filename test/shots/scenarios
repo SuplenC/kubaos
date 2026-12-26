@@ -82,6 +82,8 @@ clock-city               clock          FrameShot   400,0,800,900     clock city
 clock-day                clock          FrameShot   400,0,800,900     clock day
 clock-credit-hover       clock          FrameShot   400,0,800,900     clock credit-hover
 clock-credit-key         clock          FrameShot   400,0,800,900     clock credit-key
+clock-warnings-hover     clock          FrameShot   400,0,800,900     clock warnings-hover
+clock-warnings-key       clock          FrameShot   400,0,800,900     clock warnings-key
 clock-holiday            clock          FrameShot   400,0,800,800     clock holiday
 clock-long               clock          FrameShot   400,0,800,800     clock long
 clock-cities-0           clock          FrameShot   400,0,800,800     clock cities-0
