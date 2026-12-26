@@ -38,8 +38,14 @@ Singleton {
     // The units to show it in: `temperature` "c" or "f", `wind` "km/h", "m/s" or "mph".
     readonly property var units: state.units ?? ({ temperature: "c", wind: "km/h" })
     // Whose weather the clock card shows, "home" or a clock's zone, whose official warnings are
-    // read; empty while it shows none. `ClockPopup` sets it.
-    property string watching: ""
+    // read; empty while it shows none. Every screen's card shows the same, so it is worked out
+    // here once.
+    readonly property string watching: {
+        if (Panels.current !== "clock" || Time.view !== "weather")
+            return "";
+        const city = Time.whose === "home" ? root.home : root.of(Time.whose);
+        return city ? Time.whose : "";
+    }
 
     // How often the service may read: nobody sees the weather under the lock or with the screens
     // off, and the saver stops want fewer wake-ups.

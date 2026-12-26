@@ -19,7 +19,7 @@ QtObject {
     readonly property var source: root.held.source
     readonly property var cities: root.held.cities
     // Whose warnings the clock card would have read; the stand-in reads none.
-    property string watching: ""
+    readonly property string watching: ""
     readonly property bool on: true
     readonly property bool bar: true
     readonly property var units: ({
