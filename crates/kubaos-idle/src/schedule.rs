@@ -131,6 +131,16 @@ impl Action {
             Action::Reboot => &["dot-session", "leave", "reboot"],
         }
     }
+
+    /// The shell line it runs in the session: its command, and for a shut down or a reboot,
+    /// which `dot-session` refuses while an app holds a lock, the toast that says so.
+    pub fn session_line(self) -> String {
+        let command = self.command().join(" ");
+        match self {
+            Action::Shutdown | Action::Reboot => format!("{command} || kubaos-idle schedule refused {}", self.name()),
+            Action::Lock | Action::Suspend => command,
+        }
+    }
 }
 
 /// One transient timer: its unit, when it fires, and the program it runs.

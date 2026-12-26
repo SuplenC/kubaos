@@ -154,6 +154,7 @@ fn main() -> ExitCode {
         ["schedule" | "lock", "cancel"] => report(Toast::Scheduled(Action::Lock), schedule_cancel()),
         ["schedule", "fire", action, at] => report(Toast::Idle, schedule_fire(action, at)),
         ["schedule", "warn", secs, action, at] => report(Toast::Idle, schedule_warn(secs, action, at)),
+        ["schedule", "refused", action] => report(Toast::Idle, schedule_refused(action)),
         ["schedule", action, when, rest @ ..] | [action @ "lock", when, rest @ ..] if !rest.is_empty() => {
             let Some(action) = Action::from_name(action) else {
                 eprintln!("{USAGE}");
@@ -894,8 +895,20 @@ fn schedule_fire(action: &str, at: &str) -> Result<(), String> {
             _ => run(Command::new(action.command()[0]).args(&action.command()[1..])),
         };
     };
-    let exec = format!("hl.dsp.exec_cmd([[{}]])", action.command().join(" "));
+    // Hyprland runs it through a shell, so a refused shut down or reboot still says so: the
+    // schedule is cleared already, and nothing tries again.
+    let exec = format!("hl.dsp.exec_cmd([[{}]])", action.session_line());
     run(Command::new("hyprctl").args(["-i", &signature, "dispatch", &exec]))
+}
+
+/// A scheduled shut down or reboot that `dot-session` refused: an app holds a lock, or logind
+/// wouldn't take it. Nothing was stopped, and nothing is scheduled any more.
+fn schedule_refused(action: &str) -> Result<(), String> {
+    let action = Action::from_name(action).ok_or_else(|| format!("`{action}` isn't an action"))?;
+    let body = format!("Couldn't {}: an app is holding it back, or the system refused.", action.noun());
+    println!("{body}");
+    notify(Toast::Scheduled(action), &body, true);
+    Ok(())
 }
 
 /// A heads-up `secs` before `action` at `at`, with a Cancel button. It waits for the toast, so a
