@@ -13,7 +13,7 @@ QtObject {
     property bool reading: false
     // Whether a read answers at once.
     property bool answers: true
-    // Whether a read fails: nothing known.
+    // Whether a read fails: nothing known, and `blocking` kept as the last answer gave it.
     property bool fails: false
     // How many reads were asked for.
     property int reads: 0
@@ -31,10 +31,8 @@ QtObject {
 
     function answer(): void {
         root.known = !root.fails;
-        if (root.next !== null)
+        if (root.next !== null && !root.fails)
             root.blocking = root.next;
-        if (root.fails)
-            root.blocking = [];
         root.reading = false;
         root.read();
     }

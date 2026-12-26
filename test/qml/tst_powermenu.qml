@@ -3,6 +3,7 @@ import QtTest
 import KubaOS.Components as K
 import qs.services
 import qs.modules.powermenu
+import "../../config/quickshell/modules/powermenu/facts.js" as Facts
 
 // The power menu driven as it is used, with keys and presses on its tiles and its blocker, over
 // its desktop, as the frame holds them: the action held is the one that runs, once; nothing of the
@@ -141,6 +142,7 @@ TestCase {
         Inhibitors.blocking = [];
         Inhibitors.answers = true;
         Inhibitors.fails = false;
+        Inhibitors.known = true;
         Inhibitors.next = null;
         Inhibitors.reading = false;
         // The pointer off the card, so no tile is pointed at as it opens.
@@ -398,6 +400,82 @@ TestCase {
         Inhibitors.refresh();
 
         verify(!menu.blocked, "none left, back to the tiles");
+        compare(Session.calls, []);
+    }
+
+    function test_closed_from_the_blocker_with_the_pointer_still_down_leaves_nothing() {
+        Inhibitors.blocking = suite.zedAndKitty;
+        const shut = tile("Shut down");
+        mouseMove(shut, shut.width / 2, shut.height / 2);
+        mousePress(shut, shut.width / 2, shut.height / 2);
+        tryVerify(() => menu.blocked, hold * 3);
+
+        // Closed as Super Escape closes it, the button still down on the tile.
+        menu.shown = false;
+
+        tryVerify(() => !room.active, moveEnds, `the room stood down, still playing "${room.playing}"`);
+        mouseRelease(shut, shut.width / 2, shut.height / 2);
+        compare(Session.calls, []);
+    }
+
+    function test_the_pointer_onto_another_tile_as_the_card_fades_leaves_nothing() {
+        const restart = tile("Restart");
+
+        // Closed as another panel takes over, the card still fading under the pointer.
+        menu.shown = false;
+        mouseMove(restart, restart.width / 2, restart.height / 2);
+
+        tryVerify(() => !room.active, moveEnds, `the room stood down, still playing "${room.playing}"`);
+        compare(menu.looked, -1, "nothing was looked at");
+    }
+
+    function test_locks_that_cant_be_read_are_read_again_and_log_out_goes_on_once_they_are() {
+        Inhibitors.fails = true;
+        Inhibitors.answers = false;
+        keyPress(Qt.Key_O);
+        tryVerify(() => menu.waiting, hold * 3, "the hold's end waits on the read");
+        Inhibitors.answer();
+        verify(menu.waiting, "failed, they are read once more");
+        verify(Inhibitors.reading);
+
+        Inhibitors.fails = false;
+        Inhibitors.answer();
+        keyRelease(Qt.Key_O);
+
+        tryVerify(() => calls("logout").length === 1, moveEnds);
+    }
+
+    function test_locks_that_cant_be_read_twice_leave_log_out_on_the_tiles() {
+        Inhibitors.fails = true;
+        Inhibitors.blocking = suite.zedAndKitty;
+        keyPress(Qt.Key_O);
+        tryVerify(() => menu.unchecked, hold * 3, "the hold ran to its end");
+        const reads = Inhibitors.reads;
+        wait(hold * 3 / 2);
+        compare(Inhibitors.reads, reads, "held on, the tile takes no second hold");
+        keyRelease(Qt.Key_O);
+
+        verify(!menu.dark, "nothing goes dark");
+        verify(!menu.blocked, "no apps are named that weren't read");
+        compare(menu.said, Facts.unchecked());
+        wait(moveEnds / 2);
+        compare(Session.calls, [], "Log out didn't run");
+
+        keyClick(Qt.Key_Left);
+        verify(menu.said !== Facts.unchecked(), "moving on, the line is the tile's again");
+    }
+
+    function test_a_read_that_fails_under_the_blocker_keeps_it() {
+        Inhibitors.blocking = suite.zedAndKitty;
+        holdKey(Qt.Key_D);
+        keyRelease(Qt.Key_D);
+        verify(menu.blocked);
+
+        Inhibitors.fails = true;
+        Inhibitors.refresh();
+
+        verify(menu.blocked, "a failed read is no app quitting");
+        compare(menu.blocking.length, 2, "the last list stays");
         compare(Session.calls, []);
     }
 

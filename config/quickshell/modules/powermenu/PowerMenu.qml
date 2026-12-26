@@ -92,7 +92,14 @@ K.Sheet {
     // The chosen action runs past the apps' locks: Quit anyway.
     property bool anyway: false
 
-    readonly property var blocking: Inhibitors.blocking
+    // A held action that met locks that couldn't be read, read again once.
+    property bool retried: false
+    // The locks couldn't be read for the action held: back on the tiles, the line says so until
+    // the person moves on or holds again.
+    property bool unchecked: false
+    // The apps that won't quit, as read: none while they can't be read, but the blocker keeps the
+    // last list through a read that fails.
+    readonly property var blocking: Inhibitors.known || root.blocked ? Inhibitors.blocking : []
     // Hyprland's windows, `{ address, pid, focus, app }`, for Show: on every workspace and screen.
     readonly property var everyWindow: Hyprland.toplevels.values.map(each => ({
                 address: each.address,
@@ -145,6 +152,8 @@ K.Sheet {
         root.keyed = false;
         root.chosen = -1;
         root.waiting = false;
+        root.retried = false;
+        root.unchecked = false;
         root.blocked = false;
         root.acting = false;
         root.dark = false;
@@ -164,11 +173,11 @@ K.Sheet {
         rereading.stop();
         root.waiting = false;
         root.keyHeld = -1;
+        root.blocked = false;
         if (root.dark)
             root.room.reveal();
         else if (!Session.locked)
             root.room.close(root.looked);
-        root.blocked = false;
         root.dark = false;
     }
 
@@ -188,12 +197,15 @@ K.Sheet {
             return Facts.waitingOn(root.blocking.length);
         if (root.holding === root.current && root.actions[root.current].held)
             return Facts.holding(root.current);
+        if (root.unchecked)
+            return Facts.unchecked();
         return Facts.lead(root.current, root.known);
     }
 
-    // Plays the action at `index` on the desktop, coming from the one played before.
+    // Plays the action at `index` on the desktop, coming from the one played before. Closed, the
+    // room plays its closing, which nothing replaces.
     function look(index: int): void {
-        if (root.looked === index)
+        if (!root.shown || root.looked === index)
             return;
         root.room.look(index, root.looked);
         root.looked = index;
@@ -261,11 +273,26 @@ K.Sheet {
         root.decide();
     }
 
-    // The chosen action, now that what holds it is read: asks first, or goes.
+    // The chosen action, now that what holds it is read: asks first, or goes. Locks that couldn't
+    // be read are read once more; still not read, nothing goes and the tiles come back.
     function decide(): void {
         root.waiting = false;
         if (!root.shown || root.chosen < 0)
             return;
+        if (!Inhibitors.known) {
+            if (!root.retried) {
+                root.retried = true;
+                root.waiting = true;
+                Inhibitors.refresh();
+                return;
+            }
+            root.retried = false;
+            root.unchecked = true;
+            root.room.letGo(root.chosen);
+            root.chosen = -1;
+            return;
+        }
+        root.retried = false;
         if (root.blocking.length > 0) {
             root.blocked = true;
             root.room.letGo(root.chosen);
@@ -313,6 +340,7 @@ K.Sheet {
 
     // The keyboard onto a tile plays its action; the pointer too.
     onCurrentChanged: {
+        root.unchecked = false;
         if (root.shown && root.keyed && !root.acting && !root.blocked)
             root.look(root.current);
     }
@@ -357,11 +385,11 @@ K.Sheet {
         target: Inhibitors
 
         // The apps that won't quit, read: a hold that ended while they were read goes on, and the
-        // blocker goes back to the tiles once none is left.
+        // blocker goes back to the tiles once none is left; a read that fails changes nothing.
         function onRead(): void {
             if (root.waiting)
                 root.decide();
-            else if (root.blocked && root.blocking.length === 0)
+            else if (root.blocked && Inhibitors.known && root.blocking.length === 0)
                 root.unblock();
         }
     }
@@ -485,7 +513,10 @@ K.Sheet {
         onHolding: (index, held) => {
             if (held) {
                 // The tile held is the action: the keyboard comes onto it, and the apps that won't
-                // quit are read again for its end.
+                // quit are read again for its end. Closed, nothing starts.
+                if (!root.shown)
+                    return;
+                root.unchecked = false;
                 root.keyed = true;
                 root.current = index;
                 root.holding = index;
@@ -499,7 +530,7 @@ K.Sheet {
             }
         }
         onPointed: index => {
-            if (root.holding < 0 && !root.acting && !root.blocked && !root.waiting) {
+            if (root.shown && root.holding < 0 && !root.acting && !root.blocked && !root.waiting) {
                 root.keyed = true;
                 root.current = index;
                 root.look(index);

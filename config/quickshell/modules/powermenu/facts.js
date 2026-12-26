@@ -39,6 +39,11 @@ function holding(index) {
     return ["", "", "Keep holding to log out.", "Keep holding. Once the sign's up, it's restarting.", "Keep holding. Once the sign's up, it's going down."][index] ?? "";
 }
 
+// The line once the apps' locks couldn't be read for a held action, which then didn't run.
+function unchecked() {
+    return "Couldn't check which apps won't quit.";
+}
+
 // The line once a held action meets `count` apps that won't quit.
 function waitingOn(count) {
     return count === 1 ? "Waiting on 1 app. It won't quit on its own." : `Waiting on ${count} apps. They won't quit on their own.`;

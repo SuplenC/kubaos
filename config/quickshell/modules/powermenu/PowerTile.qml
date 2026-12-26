@@ -30,7 +30,11 @@ K.Pressable {
     property real hold: 0
 
     readonly property bool lit: root.focused && root.enabled
-    readonly property bool holding: root.held && root.enabled && !root.still && (root.keyDown || (root.pointerDown && root.pointerOver))
+    // Held to its end and not let go since: it takes no second hold until the key or the button
+    // comes up, whatever the card does meanwhile.
+    property bool spent: false
+    readonly property bool down: root.keyDown || root.pointerDown
+    readonly property bool holding: root.held && root.enabled && !root.still && !root.spent && (root.keyDown || (root.pointerDown && root.pointerOver))
 
     // Held to the end.
     signal committed
@@ -58,6 +62,10 @@ K.Pressable {
     Accessible.name: root.name
     Accessible.role: Accessible.Button
 
+    onDownChanged: {
+        if (!root.down)
+            root.spent = false;
+    }
     onHoldingChanged: {
         if (root.holding)
             root.fill();
@@ -75,6 +83,7 @@ K.Pressable {
             if (!root.holding || root.hold < 1)
                 return;
             root.hold = 0;
+            root.spent = true;
             root.committed();
         }
     }

@@ -9,12 +9,13 @@ import "inhibitors.js" as Locks
 // (`inhibitors.js`), which an app takes while it holds work it would lose (an editor's unsaved
 // file, a running upgrade). Read when asked, with one bus call: as the power menu opens, as a held
 // action starts, and while the menu waits on them; logind says nothing when a lock is taken or let
-// go. A call that fails or doesn't answer leaves them not known, never "none".
+// go. A call that fails or doesn't answer leaves them not known, never "none", and keeps the list
+// the last answer gave.
 Singleton {
     id: root
 
-    // `{ who, why, pid, pids, … }` for each app holding a blocking lock, as last read; empty while
-    // not known.
+    // `{ who, why, pid, pids, … }` for each app holding a blocking lock, as the last read that
+    // answered gave them; empty until one has.
     property var blocking: []
     // Whether the last read answered: until it does, or when it failed, what blocks isn't known.
     property bool known: false
@@ -42,7 +43,8 @@ Singleton {
             if (!reader.heard || reader.code < 0)
                 return;
             root.known = reader.code === 0 && Locks.answered(reader.answer);
-            root.blocking = root.known ? Locks.blocking(Locks.parse(reader.answer)) : [];
+            if (root.known)
+                root.blocking = Locks.blocking(Locks.parse(reader.answer));
             root.read();
         }
 
