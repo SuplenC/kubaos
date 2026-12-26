@@ -97,22 +97,26 @@ fn device(scale: Scale, logical: f32) -> f32 {
     scale.to_device(logical).round()
 }
 
+/// The font `letter` is drawn in, in `style`: the style's, or for a kana or a kanji the whole
+/// M PLUS 1 the system installs at the style's weight, named rather than left to the fallback,
+/// which on a machine with another CJK font draws it there. The bundled accents are cut to the
+/// words KubaOS writes itself, and an app's name can start with any character.
+pub(super) fn letter_font(letter: &str, style: Type) -> iced::Font {
+    if japanese(letter) {
+        names_font(style.weight())
+    } else {
+        font(style)
+    }
+}
+
 /// Whether `letter` starts with a kana or a kanji.
 pub(super) fn japanese(letter: &str) -> bool {
     letter.chars().next().is_some_and(crate::text::japanese)
 }
 
 impl Initial {
-    /// The font the letter is drawn in: its style's, or for a kana or a kanji the whole M PLUS 1
-    /// the system installs at the style's weight, named rather than left to the fallback, which on
-    /// a machine with another CJK font draws it there. The bundled accents are cut to the words
-    /// KubaOS writes itself, and an app's name can start with any character.
     fn font(&self) -> iced::Font {
-        if japanese(&self.letter) {
-            names_font(self.style.weight())
-        } else {
-            font(self.style)
-        }
+        letter_font(&self.letter, self.style)
     }
 
     fn shaped(&self) -> text::Text<&str, iced::Font> {

@@ -16,6 +16,7 @@ use kubaos_geometry::Role;
 use super::TileSize;
 use super::icon_tile;
 use super::initial::initial;
+use super::initial::letter_font;
 use super::initial_tile;
 use crate::icon::Icon;
 use crate::look::Look;
@@ -133,6 +134,20 @@ fn a_kana_or_kanji_initial_is_drawn_in_the_japanese_family() {
     assert!(super::initial::japanese("\u{20b9f}"));
     assert!(!super::initial::japanese("B"));
     assert!(!super::initial::japanese("हि"));
+}
+
+#[test]
+fn a_kana_or_kanji_initial_asks_for_the_installed_m_plus_1_at_its_style_s_weight() {
+    for size in [TileSize::Sm, TileSize::Md, TileSize::Lg] {
+        let style = size.initial();
+
+        assert_eq!(
+            letter_font("日", style),
+            crate::text::names_font(style.weight()),
+            "{size:?}"
+        );
+        assert_eq!(letter_font("B", style), crate::text::font(style), "{size:?}");
+    }
 }
 
 #[test]
