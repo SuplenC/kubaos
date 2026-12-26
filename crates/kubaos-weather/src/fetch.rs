@@ -148,6 +148,8 @@ impl Fetch for Curl {
         let mut command = (self.command)();
         command
             .args(["--silent", "--show-error", "--proto", "=https"])
+            // A URL is asked as it is: braces and brackets in one from a feed never make it many.
+            .arg("--globoff")
             .args([
                 "--max-time",
                 &limits.seconds.to_string(),

@@ -33,6 +33,10 @@ fn a_good_answer_is_the_body_and_the_request_names_nothing_of_the_machine() {
     let call = sandbox.calls().join("\n");
     assert!(call.contains("--user-agent weather-client/1.0"), "{call}");
     assert!(call.contains("--proto =https"), "{call}");
+    assert!(
+        call.contains("--globoff"),
+        "a URL is asked as it is, never as a pattern: {call}"
+    );
     assert!(call.contains("--max-time 20"), "{call}");
     assert!(!call.contains("--location"), "no redirect is followed: {call}");
     assert!(call.contains("latitude=52.52000&longitude=13.41000"), "{call}");
