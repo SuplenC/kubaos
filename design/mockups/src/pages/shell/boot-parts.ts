@@ -205,8 +205,8 @@ export function drawPrompt(room: HTMLElement, prompt: Prompt, typed = 0, hint = 
 }
 
 /**
- * GRUB's text screens, as today's theme draws them: the terminal's box, a hairline at the surface
- * radius, `8%` in and `84%` wide, in `mono`, with the menu's key hints under it.
+ * GRUB's text screens: its terminal over the whole screen, with no box, in `mono`. GRUB starts its
+ * words a line down and at the screen's very edge, and keeps the editor's help at the foot.
  */
 function terminal(scene: "shell" | "edit"): HTMLElement {
   const box = document.createElement("span");
@@ -219,6 +219,7 @@ function terminal(scene: "shell" | "edit"): HTMLElement {
   };
   if (scene === "shell") {
     box.append(
+      line(""),
       line("GNU GRUB  version 2.12", "boot-terminal-head"),
       line("   Minimal BASH-like line editing is supported. For the first word, TAB lists possible command completions. Anywhere else TAB lists possible device or file completions. To enable less(1)-like paging, \"set pager=1\". ESC at any time exits."),
       line(""),
@@ -226,8 +227,10 @@ function terminal(scene: "shell" | "edit"): HTMLElement {
     );
   } else {
     box.append(
+      line(""),
       line("GNU GRUB  version 2.12", "boot-terminal-head"),
-      line("setparams 'KubaOS Shinjuku'"),
+      line(""),
+      line(" setparams 'KubaOS Shinjuku'"),
       line(""),
       line("        recordfail"),
       line("        load_video"),
@@ -238,8 +241,8 @@ function terminal(scene: "shell" | "edit"): HTMLElement {
       line("        search --no-floppy --fs-uuid --set=root 3f2a9c1e-5b7d-4e0a-9c42-8d1f6e2b7a90"),
       line("        linux /@/boot/vmlinuz-6.17.0-14-generic root=/dev/mapper/cryptroot ro rootflags=subvol=@ quiet splash $vt_handoff"),
       line("        initrd /@/boot/initrd.img-6.17.0-14-generic"),
+      line("      Minimum Emacs-like screen editing is supported. TAB lists completions. Press Ctrl-x or F10 to boot, Ctrl-c or F2 for a command-line or ESC to discard edits and return to the GRUB menu.", "boot-terminal-foot"),
       line(""),
-      line("      Minimum Emacs-like screen editing is supported. TAB lists completions. Press Ctrl-x or F10 to boot, Ctrl-c or F2 for a command-line or ESC to discard edits and return to the GRUB menu."),
     );
   }
   return box;
@@ -276,23 +279,21 @@ export function screen(drawn: Drawn = {}): Screen {
   const foot = document.createElement("span");
   foot.className = "boot-foot";
   foot.append(countdown, keyHints(GRUB_HINTS));
-  const lit = scene === "menu" || scene === "chosen" ? 0 : (drawn.lit ?? GROUPS.length);
+  const textScreen = scene === "shell" || scene === "edit";
+  const lit = scene === "menu" || scene === "chosen" || textScreen ? 0 : (drawn.lit ?? GROUPS.length);
   const room = neonRoom(lit, menu, prompt);
   // GRUB's menu, its countdown and its hints are the primary screen's alone, as the field is.
   const primary = drawn.primary ?? true;
   if (!primary) menu.replaceChildren();
   splash.append(room, ...(primary ? [foot] : []));
-  if (scene === "shell" || scene === "edit") {
-    room.style.opacity = "0";
-    menu.style.opacity = "0";
-    countdown.style.visibility = "hidden";
-    splash.append(terminal(scene));
-  }
+  // A text screen is GRUB's terminal, which draws its words on the backdrop: the unlit sign stays
+  // behind them, and the theme's menu, countdown and key hints are gone.
+  if (textScreen) splash.append(terminal(scene));
   // The splash draws no menu: the field stands right under the sign, not under the menu's room.
-  if (scene === "splash" || scene === "shell" || scene === "edit") menu.replaceChildren();
+  if (scene === "splash" || textScreen) menu.replaceChildren();
   if (scene !== "menu") {
     menu.style.opacity = "0";
-    if (scene !== "shell" && scene !== "edit") foot.style.opacity = "0";
+    foot.style.opacity = "0";
   }
   if (scene === "black") room.style.opacity = "0";
   element.append(splash);

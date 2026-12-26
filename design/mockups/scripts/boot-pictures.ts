@@ -260,7 +260,7 @@ async function measure(page: Page, name: string): Promise<number> {
 /**
  * GRUB's pictures: the key hints, the lit entry's box and the box an entry not lit keeps (GRUB
  * puts an entry's words inside its box's borders, so every entry needs the same ones), and the
- * text screens' box, its corners the surface radius.
+ * backdrop.
  */
 async function grub(page: Page, origin: string, scale: number, suffix: string): Promise<void> {
   const out = (name: string) => path.join(GRUB, `${name}${suffix}`);
