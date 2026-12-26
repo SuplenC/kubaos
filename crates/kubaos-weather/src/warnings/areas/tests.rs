@@ -132,3 +132,30 @@ fn a_cap_polygon_holds_the_points_inside_it() {
         }
     ));
 }
+
+#[test]
+fn a_feature_that_is_no_polygon_is_left_out_and_the_rest_read() {
+    let with_point = String::from_utf8(testing::AREAS.to_vec()).expect("text").replacen(
+        "\"features\":[",
+        "\"features\":[{\"type\":\"Feature\",\"properties\":{\"code\":\"XX001\",\"country\":\"XX\"},\
+         \"geometry\":{\"type\":\"Point\",\"coordinates\":[16.0,54.0]}},\
+         {\"type\":\"Feature\",\"properties\":{\"code\":\"XX002\",\"country\":\"XX\"},\
+         \"geometry\":{\"type\":\"LineString\",\"coordinates\":[[16.0,54.0],[17.0,55.0]]}},",
+        1,
+    );
+
+    let kept = compact(with_point.as_bytes()).expect("the areas read");
+
+    let held = super::codes(&kept).expect("the kept areas read");
+    assert!(!held.contains("XX001") && !held.contains("XX002"));
+    assert!(held.contains("PL3261"));
+    assert_eq!(codes(&kept, KOSZALIN), ["PL3261"]);
+}
+
+#[test]
+fn the_codes_of_kept_areas_cut_short_are_refused() {
+    let kept = compact(testing::AREAS).expect("areas");
+
+    assert!(super::codes(&kept[..kept.len() / 2]).is_err());
+    assert!(super::codes(b"something else").is_err());
+}

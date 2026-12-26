@@ -59,7 +59,7 @@ struct Collection {
 #[derive(Deserialize)]
 struct Feature {
     properties: Properties,
-    geometry: Option<Geometry>,
+    geometry: Option<AnyGeometry>,
 }
 
 #[derive(Deserialize)]
@@ -69,17 +69,25 @@ struct Properties {
     country: String,
 }
 
+/// A feature's geometry: a shape an area can be, or anything else (a point, a line, a polygon that
+/// doesn't read), which is passed over whatever its coordinates hold.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum AnyGeometry {
+    Shape(Geometry),
+    Other(serde::de::IgnoredAny),
+}
+
 /// GeoJSON's shapes, as longitude and latitude.
 #[derive(Deserialize)]
 #[serde(tag = "type", content = "coordinates")]
 enum Geometry {
     Polygon(Vec<Vec<[f64; 2]>>),
     MultiPolygon(Vec<Vec<Vec<[f64; 2]>>>),
-    #[serde(other)]
-    Other,
 }
 
-/// The small form of MeteoAlarm's GeoJSON `body`; a feature with no polygon is left out.
+/// The small form of MeteoAlarm's GeoJSON `body`; a feature with no polygon, or one that doesn't
+/// read, is left out.
 ///
 /// # Errors
 ///
@@ -89,9 +97,9 @@ pub fn compact(body: &[u8]) -> Result<Vec<u8>, AreasError> {
     let mut areas = Vec::new();
     for feature in collection.features {
         let polygons = match feature.geometry {
-            Some(Geometry::Polygon(polygon)) => vec![polygon],
-            Some(Geometry::MultiPolygon(polygons)) => polygons,
-            Some(Geometry::Other) | None => continue,
+            Some(AnyGeometry::Shape(Geometry::Polygon(polygon))) => vec![polygon],
+            Some(AnyGeometry::Shape(Geometry::MultiPolygon(polygons))) => polygons,
+            Some(AnyGeometry::Other(_)) | None => continue,
         };
         let polygons: Vec<Vec<Vec<[i32; 2]>>> = polygons
             .iter()
