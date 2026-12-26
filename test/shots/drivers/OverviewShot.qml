@@ -26,7 +26,10 @@ import "../imports/qs/modules/overview/overview.js" as Model
 //   cross=SHARE                  the pointer that share of the way from where it was lifted
 //   drop                         let go
 //   left=SHARE                   what waits in the slot has that share of its time left
-//   pick                         what waits taken back out
+//   pick                         what waits taken back out, carried half way back home
+//   keys                         the keyboard on each screen in turn, then Escape: only that
+//                                screen's surface holds the keys, Escape closes, and a window
+//                                waiting in the slot is closed at once (a miss warns)
 QtObject {
     id: driver
 
@@ -307,8 +310,34 @@ QtObject {
                     left: Number(value)
                 });
             } else if (name === "pick") {
+                // Taken back out and carried half way back toward the workspace it came from.
                 const view = Model.viewOf(Overview.views, Overview.pending.screen);
-                Overview.pickUp(driver.middle(Model.slotBox(view, Overview.pendingShape(), driver.m)));
+                const slot = driver.middle(Model.slotBox(view, Overview.pendingShape(), driver.m));
+                const from = Overview.pending.kind === "window" ? Overview.pending.taken.space : Overview.pending.id;
+                Overview.pickUp(slot);
+                const home = driver.middle(Model.worldBox(Overview.views, {
+                    kind: "space",
+                    space: from
+                }));
+                Overview.moveTo(Qt.point((slot.x + home.x) / 2, (slot.y + home.y) / 2));
+            } else if (name === "keys") {
+                // The keyboard moved to each screen in turn: its keys alone take a key there, and
+                // Escape there closes the Overview. A miss is a warning, which fails the shots.
+                for (const screen of Overview.desk.screens) {
+                    Hypr.focusedScreen = {
+                        name: screen.name
+                    };
+                    for (const surface of driver.surfaces) {
+                        if (surface.holdsKeys !== (surface.screenName === screen.name))
+                            console.warn(`overview: the keys of ${surface.screenName} with the keyboard on ${screen.name}`);
+                    }
+                }
+                const waiting = Overview.pending?.kind === "window" ? Overview.pending.id : "";
+                Overview.key("Escape", false);
+                if (Overview.open)
+                    console.warn("overview: Escape left it open");
+                if (waiting !== "" && !Hypr.asked.includes(`dot.workspaces.close_window("${Hypr.windowAddress(waiting)}")`))
+                    console.warn(`overview: closing left ${waiting} waiting`);
             } else if (name === "learned") {
                 Overview.learned = value.split(",");
                 Overview.tipGone = false;
@@ -364,8 +393,11 @@ QtObject {
                     clip: true
 
                     OverviewSurface {
+                        id: surface
+
                         anchors.fill: parent
                         screenName: screenItem.modelData.screen.name
+                        Component.onCompleted: driver.surfaces = driver.surfaces.concat([surface])
                     }
                 }
             }

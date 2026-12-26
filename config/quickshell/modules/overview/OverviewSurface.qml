@@ -21,8 +21,10 @@ Item {
     readonly property var view: Model.viewOf(Overview.views, root.screenName)
     readonly property point at: root.view ? Qt.point(root.view.at.x, root.view.at.y) : Qt.point(0, 0)
     // The screen the keyboard is on now, which the frame gives the keyboard to as the pointer moves:
-    // Hyprland's, or the one a shot's desk names.
-    readonly property bool focusedScreen: Overview.given !== null ? root.desk !== null && root.desk.focused === root.screenName : Hypr.focusedScreen?.name === root.screenName
+    // Hyprland's, or, with none yet, the one the desk names.
+    readonly property bool focusedScreen: Hypr.focusedScreen ? Hypr.focusedScreen.name === root.screenName : root.desk !== null && root.desk.focused === root.screenName
+    // Whether its keys are the ones that take a key pressed now.
+    readonly property bool holdsKeys: keys.focus
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     // The miniatures drawn here, by key, for their windows to ride on.
     property var minis: ({})
