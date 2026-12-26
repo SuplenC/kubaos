@@ -25,7 +25,7 @@ K.Section {
         })
 
     title: "Clock card"
-    description: "The bar's clock's card: the clock view with home's weather, the cities, the month and the picked day, today and a holiday; with no city to eight and the longest names; the reading old, offline and with no home city; and the weather view, home's on today and a later day, and a city's whose country has no warnings to read."
+    description: "The bar's clock's card: the clock view with home's weather, the cities, the month and the picked day, today and a holiday; with no city to eight and the longest names; the reading old, offline and with no home city; and the weather view, home's on today and a later day, a city's whose country has no warnings to read, and the warnings' credit with its disclaimer."
 
     K.Flow {
         gap: K.Tokens.space.s24
@@ -39,6 +39,11 @@ K.Section {
         Sample {
             view: "weather"
             whose: "Africa/Cairo"
+        }
+
+        Sample {
+            view: "weather"
+            tip: true
         }
 
         Sample {
@@ -83,7 +88,8 @@ K.Section {
     }
 
     // The card in one state: what `Weather` holds (`shown`), the cities (the first `count`, or
-    // `order`), the view and whose it is, the weather view's day, and the day picked in the month.
+    // `order`), the view and whose it is, the weather view's day, the day picked in the month, and
+    // whether the warnings' credit holds its disclaimer open (`tip`).
     component Sample: Corner {
         id: sample
 
@@ -94,6 +100,7 @@ K.Section {
         property string whose: "home"
         property int day: 0
         property string picked: root.today
+        property bool tip: false
 
         readonly property var weather: Object.assign(StandIn.weather(sample.shown), {
                 of: zone => StandIn.weather(sample.shown).cities.find(city => city.zone === zone) ?? null
@@ -115,6 +122,7 @@ K.Section {
             view: sample.view
             whose: sample.clocks.findIndex(clock => clock.name === sample.whose)
             moment: root.held
+            tipShown: sample.tip
             clock: Words.clockView(sample.clocks, sample.weather, sample.month, StandIn.day(sample.picked), root.today, root.how)
             weather: sample.view === "weather" ? Words.weatherView(sample.city, sample.day, sample.weather, root.how) : null
         }

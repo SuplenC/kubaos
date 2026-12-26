@@ -205,7 +205,8 @@ function city(name, zone, offset, weather, temperature, extra) {
         feels: feels,
         readings: days[0].readings,
         warning: extra.warning ?? null,
-        warnings: extra.country === undefined,
+        warnings: extra.warnings ?? "read",
+        warningsFrom: extra.warningsFrom ?? "",
         country: extra.country ?? "",
         days: days
     };
@@ -224,9 +225,14 @@ const made = {
             air: 32
         },
         warning: {
-            title: "Strong wind until 06:00",
-            body: "Gusts to 90 km/h. IMGW, level 2."
+            event: "Strong wind",
+            description: "Gusts to 90 km/h.",
+            service: "IMGW",
+            level: 2,
+            sent: at(0, 14, 5),
+            ends: at(1, 6, 0)
         },
+        warningsFrom: "meteoalarm",
         week: ["partly", "rain", "hail", "overcast", "clear", "fair", "partly"],
         sunrise: "06:24",
         sunset: "16:18"
@@ -242,7 +248,8 @@ const made = {
             sunrise: "09:21",
             sunset: "17:02"
         }), city("Rio de Janeiro", "America/Sao_Paulo", -4, "partly", 27, {}), city("San Francisco Bay Area", "America/Los_Angeles", -9, "fog", 13, {}), city("Sydney", "Australia/Sydney", 10, "clear", 22, {}), city("Cairo", "Africa/Cairo", 1, "clear", 31, {
-            country: "Egypt"
+            country: "Egypt",
+            warnings: "none"
         })]
 };
 
@@ -256,7 +263,12 @@ function weather(shown) {
         source: {
             weather: "Open-Meteo",
             air: "CAMS",
-            site: "https://open-meteo.com"
+            site: "https://open-meteo.com",
+            warnings: {
+                name: "MeteoAlarm",
+                site: "https://meteoalarm.org",
+                disclaimer: "Time delays between this website and the www.meteoalarm.org website are possible. For the most up-to-date awareness information as published by the participating National Meteorological and Hydrological Services, please refer to www.meteoalarm.org."
+            }
         },
         cities: made.cities
     };
