@@ -872,9 +872,11 @@ Singleton {
         undo.stop();
         // Binned before it stops waiting, so it is never neither for a moment and shrinks where it
         // is drawn, in the slot.
+        // Covered, it stays out of sight as it goes.
         root.binned = {
             kind: was.kind,
-            id: was.id
+            id: was.id,
+            covered: was.covered === true
         };
         root.pending = null;
         binning.restart();

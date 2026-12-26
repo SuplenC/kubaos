@@ -138,7 +138,7 @@ Item {
     // How far it has gone, deleted from the slot, 0 to 1.
     property real gone: root.binned ? 1 : 0
 
-    opacity: (1 - root.gone) * root.arrive * (Overview.pending?.covered && root.waiting ? 0 : 1)
+    opacity: (1 - root.gone) * root.arrive * (Overview.pending?.covered && root.waiting || root.binned && Overview.binned.covered ? 0 : 1)
     scale: (1 - root.gone) * (K.Tokens.scale.behind + (1 - K.Tokens.scale.behind) * root.arrive)
     visible: root.view !== null && root.opacity > 0
 
@@ -191,11 +191,12 @@ Item {
         }
     }
 
-    // Deleted from the slot, it shrinks to nothing about its middle as it fades, over `medium`.
+    // Deleted from the slot, it shrinks to nothing about its middle as it fades, over `medium`;
+    // reduced, it is gone at once.
     Behavior on gone {
         id: going
 
-        enabled: !Overview.still
+        enabled: !Overview.still && !Overview.reduced
 
         NumberAnimation {
             duration: going.targetValue > 0 ? K.Tokens.duration.medium : K.Tokens.duration.instant
