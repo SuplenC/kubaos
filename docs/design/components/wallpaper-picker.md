@@ -2,7 +2,7 @@
 
 The shell's wallpaper picker: QML `WallpaperPicker` in `config/quickshell/modules/wallpaper/`, opened by Super+Ctrl+Space, the control center's Wallpaper and the Command menu. Its mockup page is the source of truth: Shell surfaces, Wallpaper picker, in `design/mockups/`. It is built from the library: the `Lock` template, `DepthPicture`, `Tabs`, `Button`, `ButtonBar`, `IconButton`, `Chip`, `Switch`, `List`, `EmptyState`, `Shortcuts` and `Tooltip`.
 
-*Not built yet: nothing captures the windows, so the Desktop and Lock frames show none (GalleryArt's `windows` is where their stills go); a desktop frame's bar is the `Lock` template's, its clock pill alone; a video's frame shows its poster, its loop not playing; and the lock clock's editor (Clock, E, in the Lock view) isn't there, as it needs the `ColourPicker` neither library has yet and a `Lock` that takes a clock's place, size, colour, glow and date per screen shape.*
+*Not built yet: a desktop frame's bar is the `Lock` template's, its clock pill alone, without the status items at its end: those are the shell bar's own, each bound to its service and to the bar's window, and the template has no place for them; a video's frame shows its poster, its loop not playing; and the lock clock's editor (Clock, E, in the Lock view) isn't there, as it needs the `ColourPicker` neither library has yet and a `Lock` that takes a clock's place, size, colour, glow and date per screen shape.*
 
 ## The wall
 
@@ -55,9 +55,10 @@ Every move is a fade over `short`: the room fades out and in round a step, the b
 
 ## The real desktop in the frames
 
-The Desktop and Lock views show the user's own windows as stills, one set shared by every frame:
+The Desktop and Lock views show the user's own windows as stills, one set every frame draws:
 
-- **On opening, synchronously,** the picker asks for a frozen capture of each window on the workspace (Quickshell's `ScreencopyView`, not live, placed where Hyprland says each window is): a request, under a millisecond each, so the opening move starts at once.
-- **During the opening move** (about 1.1 s), the GPU copies each capture into a texture, about 1 to 3 ms a window and about 15 MB for a full-screen one at 2560 by 1440; drawing it at a frame's scale is a transform when drawn, at no further cost.
-- **Until they land,** a frame shows the picture, the frame and the bar, drawn live in its colours, and each window fades in over `slow` as its still lands. The desktop the picker opens from keeps its own windows throughout.
+- **On opening, synchronously, before the room covers the desktop,** the picker takes the desktop's set (`Stills.take`, under `wallpaper-<screen>`) and asks for one frozen capture of each window on the workspace (Quickshell's `ScreencopyView`, not live, placed where Hyprland says each window is): a request, under a millisecond each, so the opening move starts at once.
+- **During the opening move** (about 1.1 s), the GPU copies each capture into a texture, about 1 to 3 ms a window and about 15 MB for a full-screen one at 2560 by 1440. A window is captured once however many frames show it: each frame lays the one capture on its own glass over its own picture, drawn into a texture of its own at the window's size once, and scaled into the frame as a transform.
+- **Until they land,** a frame shows the picture, the frame and the bar, drawn live in its colours, and each window fades in over `slow` as its still lands. The desktop the picker opens from keeps its own windows throughout: its frame shows them as they land, from the first frame, so the live desktop steps back into its frame with them, and Cancel steps it out with them.
 - **Never live:** a live capture would copy every window every frame while nobody works in them. The Lock's locking plays on the same stills.
+- **Let go as it shuts,** on every way out and when its screen goes (`Stills.forget`); the set itself goes only once nobody holds it, so the session locking while the gallery shuts keeps its windows.

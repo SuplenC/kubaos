@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Widgets
 import KubaOS.Components as K
 
 // A screen's windows as stills: each window of a set `services/Stills.qml` took, where Hyprland
@@ -9,6 +10,10 @@ import KubaOS.Components as K
 // What plays on the still (the power menu's desktop) dresses each window by its address: it
 // fades, drops, and for one that won't quit lights its `warning` tube and says why on a chip in its
 // corner.
+//
+// A set drawn in many places at once, as the wallpaper picker's frames draw it, is captured once:
+// one WindowStills holds the captures (`bare`) and the others draw them (`captures`), each on its
+// own glass over its own picture.
 Item {
     id: root
 
@@ -22,16 +27,32 @@ Item {
     // `space.s64`, and for one that won't quit its tube and its chip, lit from 0 to 1, and the chip's
     // words. A window it doesn't name stands as it was taken.
     property var looks: ({})
+    // The stills whose captures these draw, the same windows in the same order; null, these
+    // capture their own.
+    property Item captures: null
+    // Only the captures, for others to draw: no glass, and nothing of its own on show.
+    property bool bare: false
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
+    // How many of its windows are made here, so those drawing its captures look again as they are.
+    readonly property int made: stills.count
+
+    // The capture of the window at `index`, or null before it is made.
+    function captureAt(index: int): Item {
+        return stills.itemAt(index)?.capture ?? null;
+    }
 
     Repeater {
+        id: stills
+
         model: root.windows
 
         delegate: Item {
             id: still
 
             required property var modelData
-            readonly property bool landed: capture.landed
+            required property int index
+            readonly property Item capture: root.captures ? (root.captures.made > still.index ? root.captures.captureAt(still.index) : null) : (own.item ?? null)
+            readonly property bool landed: still.capture?.landed ?? false
             readonly property var look: root.looks[still.modelData.address] ?? null
             readonly property real refuse: still.look?.refuse ?? 0
 
@@ -39,7 +60,7 @@ Item {
             y: K.Look.snap(still.modelData.y + (still.look?.drop ?? 0) * K.Tokens.space.s64, root.dpr)
             width: K.Look.snap(still.modelData.width, root.dpr)
             height: K.Look.snap(still.modelData.height, root.dpr)
-            opacity: (still.landed ? 1 : 0) * (still.look?.opacity ?? 1)
+            opacity: (root.bare || still.landed ? 1 : 0) * (still.look?.opacity ?? 1)
             visible: still.opacity > 0
 
             Behavior on opacity {
@@ -54,15 +75,35 @@ Item {
 
             K.Glass {
                 anchors.fill: parent
-                behind: still.visible ? root.behind : null
+                visible: !root.bare
+                behind: still.visible && !root.bare ? root.behind : null
             }
 
-            WindowStill {
-                id: capture
-
+            ClippingRectangle {
                 anchors.fill: parent
                 radius: K.Tokens.radius.surface
-                toplevel: still.modelData.toplevel
+                color: "transparent"
+
+                // Square: the corner is cut here, so another drawing the capture at its own size
+                // cuts its own.
+                Loader {
+                    id: own
+
+                    anchors.fill: parent
+                    active: root.captures === null
+                    sourceComponent: WindowStill {
+                        toplevel: still.modelData.toplevel
+                    }
+                }
+
+                // Another's capture of this window, drawn here; the one it is drawn from shows
+                // nowhere of its own.
+                ShaderEffectSource {
+                    anchors.fill: parent
+                    visible: root.captures !== null
+                    sourceItem: root.captures !== null ? still.capture : null
+                    hideSource: true
+                }
             }
 
             K.FocusRing {

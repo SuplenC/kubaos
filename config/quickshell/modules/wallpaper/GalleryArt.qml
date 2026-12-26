@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Widgets
 import KubaOS.Components as K
+import qs.components
 import "gallery.js" as Gallery
 
 // One picture on the wallpaper picker's wall (`docs/design/components/wallpaper-picker.md`): its
@@ -41,8 +42,10 @@ Item {
     property string still: ""
     // The time and the words the clock draws, the picker's.
     property var clock: ({})
-    // The windows' stills, one set shared by every frame (`WallpaperPicker.windows`).
+    // The desktop's windows, as `Stills` took them as the gallery opened (`WallpaperPicker.windows`).
     property var windows: []
+    // The one capture of each of them every frame draws (`WallpaperPicker`'s bare `WindowStills`).
+    property Item captures: null
     // How far the gallery has stepped out to the picture in front of you, and the room's growth.
     property real out: 0
     property real zoom: 1
@@ -146,6 +149,8 @@ Item {
 
                 active: root.live && !root.empty
                 sourceComponent: K.Lock {
+                    id: pictured
+
                     width: root.screenWidth
                     height: root.screenHeight
                     scheme: root.scheme
@@ -172,21 +177,15 @@ Item {
                     Component.onCompleted: phase = root.phase
                     Component.onDestruction: root.lockGone()
 
-                    // Where the user's windows' stills are handed to a frame: each a still of one
-                    // window, placed where Hyprland says it is on the screen. None are captured yet.
-                    Repeater {
-                        model: root.windows
-
-                        ShaderEffectSource {
-                            required property var modelData
-
-                            x: modelData.x
-                            y: modelData.y
-                            width: modelData.width
-                            height: modelData.height
-                            sourceItem: modelData.still
-                            live: false
-                        }
+                    // The desktop's windows on its own glass over its own picture, each fading
+                    // in over `slow` as its capture lands; the desktop the gallery opened from has
+                    // them from its first frame, as the live desktop stepping back into it did.
+                    WindowStills {
+                        anchors.fill: parent
+                        windows: root.windows
+                        captures: root.captures
+                        behind: pictured.backdrop
+                        arrival: root.applied ? 0 : K.Tokens.duration.slow
                     }
                 }
             }

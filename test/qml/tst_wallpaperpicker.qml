@@ -473,6 +473,22 @@ TestCase {
         picker.screen = null;
     }
 
+    function test_each_window_is_captured_once_and_drawn_by_every_desktop_frame() {
+        opened();
+        keyClick(Qt.Key_2);
+        tryCompare(picker, "busy", false, 5000);
+        compare(picker.windows.length, Stills.taken.length);
+        verify(picker.windows.length > 0);
+
+        const captures = all(picker, item => item.captureSource !== undefined);
+        compare(captures.length, picker.windows.length, "a window captured more than once");
+        // Every live frame lays them on its own glass, drawn from the one capture.
+        const drawn = all(picker, item => item.captures !== undefined && item.bare === false && item.captures !== null);
+        verify(drawn.length > 1, "only one frame draws the windows");
+        for (const stills of drawn)
+            tryVerify(() => all(stills, item => item.landed === true).length === picker.windows.length);
+    }
+
     function test_a_picker_destroyed_while_open_lets_its_windows_go() {
         const made = createTemporaryObject(pickerMaker, suite);
         made.shown = true;

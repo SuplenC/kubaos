@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell
 import KubaOS.Components as K
+import qs.components
 import qs.services
 import qs.settings
 import qs.theme
@@ -34,9 +35,9 @@ Item {
     // The name the gallery holds the desktop's windows and asks for schemes under while open, taken
     // at opening and kept, so a screen renamed while it is open lets go of the one it took.
     property string holding: ""
-    // The windows' stills, one set shared by every frame, each `{ still, x, y, width, height }`:
-    // a frozen capture of a window and where it stands on the screen. None are captured yet.
-    property var windows: []
+    // The desktop's windows as they stood as the gallery opened (`Stills`), each drawn by every
+    // frame from the one capture of it `captured` holds.
+    readonly property var windows: root.holding !== "" ? Stills.on(root.screen) : []
 
     // On the wall, or shut: the live desktop.
     property bool open: false
@@ -735,6 +736,16 @@ Item {
         }
     }
 
+    // The one capture of each of the desktop's windows, made as the gallery opens: every frame
+    // draws it, so a window is copied once however many frames show it. Nothing of it shows here.
+    WindowStills {
+        id: captured
+
+        bare: true
+        opacity: 0
+        windows: root.windows
+    }
+
     Connections {
         target: Wallpapers
 
@@ -1084,6 +1095,7 @@ Item {
                                 still: modelData !== "" && Wallpapers.isVideo(modelData) ? Wallpapers.poster(modelData) : modelData
                                 clock: root.clockWords
                                 windows: root.windows
+                                captures: captured
                                 out: root.out
                                 zoom: root.zoom
                                 screenWidth: root.width
