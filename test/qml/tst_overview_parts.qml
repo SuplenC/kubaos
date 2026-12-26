@@ -32,8 +32,9 @@ TestCase {
             dpr: 1
         })
 
-    function win(address, space) {
-        const area = Model.tilingArea(suite.screen.width, suite.screen.height, Overview.m);
+    // A window on workspace `space`, at `rect` on its desktop, the whole room by default.
+    function win(address, space, rect) {
+        const area = rect ?? Model.tilingArea(suite.screen.width, suite.screen.height, Overview.m);
         return {
             address,
             space,
@@ -45,6 +46,10 @@ TestCase {
             title: address,
             app: address
         };
+    }
+
+    function halves() {
+        return Model.halves(Model.tilingArea(suite.screen.width, suite.screen.height, Overview.m), K.Tokens.size.gap);
     }
 
     HyprlandMonitor {
@@ -101,7 +106,8 @@ TestCase {
                         id,
                         screen: "DP-2"
                     })),
-            windows: [suite.win("code", 21), suite.win("pr", 22), suite.win("game", 23)],
+            // The pull requests and the notes side by side, so neither's middle is the card's.
+            windows: [suite.win("code", 21), suite.win("pr", 22, suite.halves().first), suite.win("notes", 22, suite.halves().second), suite.win("game", 23)],
             shown: {
                 "DP-2": 21
             },
@@ -114,6 +120,7 @@ TestCase {
     }
 
     function cleanup() {
+        K.Motion.reduced = false;
         if (Overview.open)
             Overview.hide("", "", null);
         tryCompare(Overview, "reading", null, 3000);
@@ -159,13 +166,70 @@ TestCase {
         verify(mini.visible, "seen as it goes");
         verify(mini.opacity > 0 && mini.opacity < 1, `fading half-way, at ${mini.opacity}`);
         verify(mini.scale > 0 && mini.scale < 1, `shrinking half-way, at ${mini.scale}`);
-        const pr = suite.windowItem("pr");
-        verify(pr.visible, "its window seen with it");
-        compare(pr.opacity, mini.opacity, "its window fading with it");
-        compare(pr.transform[0].xScale, mini.scale, "and shrinking with it");
-        const middle = pr.mapToItem(surface, pr.transform[0].origin.x, pr.transform[0].origin.y);
         const card = mini.mapToItem(surface, mini.width / 2, mini.height / 2);
-        verify(Math.hypot(middle.x - card.x, middle.y - card.y) < 1, `about the card's middle: ${middle} and ${card}`);
+        for (const address of ["pr", "notes"]) {
+            const window = suite.windowItem(address);
+            verify(window.visible, `${address} seen with it`);
+            compare(window.opacity, mini.opacity, `${address} fading with it`);
+            compare(window.transform[0].xScale, mini.scale, `${address} shrinking with it`);
+            const own = window.mapToItem(surface, window.width / 2, window.height / 2);
+            verify(Math.hypot(own.x - card.x, own.y - card.y) > 1, `${address}'s own middle is off the card's`);
+            const middle = window.mapToItem(surface, window.transform[0].origin.x, window.transform[0].origin.y);
+            verify(Math.hypot(middle.x - card.x, middle.y - card.y) < 1, `${address} shrinks about the card's middle: ${middle} and ${card}`);
+        }
+    }
+
+    function test_a_covered_workspace_deleted_by_the_next_stays_out_of_sight() {
+        const key = Model.keyOfId(Overview.desk, 22);
+        const mini = surface.miniOf(key);
+        const box = Model.worldBox(Overview.views, {
+            kind: "space",
+            space: key
+        });
+        Overview.liftSpace(key, Qt.point(box.x + box.w / 2, box.y + box.h / 2));
+        suite.intoSlot();
+        const game = Model.keyOfId(Overview.desk, 23);
+        const over = Model.worldBox(Overview.views, {
+            kind: "space",
+            space: game
+        });
+        Overview.liftSpace(game, Qt.point(over.x + over.w / 2, over.y + over.h / 2));
+        const view = Model.viewOf(Overview.views, "DP-2");
+        const slot = Model.slotBox(view, null, Overview.m);
+        Overview.moveTo(Qt.point(slot.x + slot.w / 2, slot.y + slot.h / 2));
+        compare(mini.opacity, 0, "covered, it is hidden");
+        Overview.drop(false);
+        compare(Overview.binned.id, key);
+        compare(mini.opacity, 0, "deleted under the next, it stays hidden");
+        wait(K.Tokens.duration.micro);
+        compare(mini.opacity, 0, "as it goes");
+        compare(suite.windowItem("pr").opacity, 0, "its windows with it");
+    }
+
+    function test_with_reduced_motion_a_deleted_thing_is_gone_at_once() {
+        K.Motion.reduced = true;
+        const key = Model.keyOfId(Overview.desk, 22);
+        const mini = surface.miniOf(key);
+        const box = Model.worldBox(Overview.views, {
+            kind: "space",
+            space: key
+        });
+        Overview.liftSpace(key, Qt.point(box.x + box.w / 2, box.y + box.h / 2));
+        suite.intoSlot();
+        Overview.confirmPending();
+        compare(mini.opacity, 0, "the workspace");
+        verify(!mini.visible);
+        const game = suite.windowItem("game");
+        const space = Overview.desk.windows.game.space;
+        const at = Model.worldBox(Overview.views, {
+            kind: "space",
+            space
+        });
+        Overview.liftWindow("game", Qt.point(at.x + at.w / 2, at.y + at.h / 2));
+        suite.intoSlot();
+        Overview.confirmPending();
+        compare(game.opacity, 0, "the window");
+        compare(game.transform[0].xScale, 0);
     }
 
     function test_a_workspace_lifted_then_let_go_casts_the_resting_shadow_once_it_has_landed() {
