@@ -50,7 +50,7 @@ Item {
     readonly property alias front: front
 
     // Whether the picture has loaded.
-    readonly property bool ready: photo.status === Image.Ready
+    readonly property bool ready: photo.shows
     // Whether it has a city: a cut-out that reads, depth on or off.
     readonly property bool layered: root.cutout.toString() !== "" && alpha.status !== Image.Error
     // Whether a plate stands behind the city, to fill what it uncovers as it comes off the sky.
@@ -118,12 +118,26 @@ Item {
     // Each is decoded at the size it is shown at 1:1, in device pixels, as the desktop decodes its
     // wallpaper, so the swap between the two shows nothing.
     component Cover: Image {
+        id: cover
+
+        // The picture it last had in. Decoded again at a new size or a new screen's scale, it
+        // keeps showing it and saying so: a status that fell back for a moment would let go of
+        // what is drawn on it, and on a new scale that happens while Qt is still telling each
+        // item of it, which then reaches one already gone.
+        property string had: ""
+        readonly property bool shows: cover.status === Image.Ready || cover.status === Image.Loading && cover.had === cover.source.toString()
+
         anchors.fill: parent
         asynchronous: true
+        retainWhileLoading: true
         fillMode: Image.PreserveAspectCrop
         sourceSize: Qt.size(Math.ceil(root.width * root.dpr), Math.ceil(root.height * root.dpr))
         transformOrigin: Item.Bottom
         scale: root.pushed
+        onStatusChanged: {
+            if (cover.status === Image.Ready)
+                cover.had = cover.source.toString();
+        }
     }
 
     // The picture and its plate, blurred together so the plate's band stays the picture's.
@@ -174,7 +188,7 @@ Item {
         id: front
 
         anchors.fill: parent
-        visible: root.cityShown && root.ready && alpha.status === Image.Ready
+        visible: root.cityShown && root.ready && alpha.shows
 
         ShaderEffect {
             readonly property var picture: photo

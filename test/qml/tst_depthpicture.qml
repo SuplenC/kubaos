@@ -2,8 +2,9 @@ import QtQuick
 import QtTest
 import KubaOS.Components as K
 
-// A depth picture: how far its picture and its city are pushed in, and that a picture with no
-// cut-out, one with its depth turned off and reduce motion each leave the city on its sky.
+// A depth picture: how far its picture and its city are pushed in, that a picture with no cut-out,
+// one with its depth turned off and reduce motion each leave the city on its sky, and that a
+// picture decoded again at a new size stays in while a new picture is not until it arrives.
 TestCase {
     id: suite
 
@@ -24,6 +25,25 @@ TestCase {
         picture: suite.photo
         cutout: suite.photo
         plate: suite.photo
+    }
+
+    // Sized by hand, so a test can make it decode its pictures again.
+    K.DepthPicture {
+        id: sized
+
+        // design-allow(size): a test's fixture, not a design value.
+        width: 64
+        // design-allow(size): a test's fixture, not a design value.
+        height: 64
+        picture: suite.photo
+        cutout: suite.photo
+    }
+
+    SignalSpy {
+        id: readiness
+
+        target: sized
+        signalName: "readyChanged"
     }
 
     function init() {
@@ -88,5 +108,30 @@ TestCase {
         K.Motion.reduced = true;
         wallpaper.slidePast(-1);
         compare(wallpaper.cityLead, 0);
+    }
+
+    function test_decoded_again_at_a_new_size_it_stays_in() {
+        tryVerify(() => sized.ready);
+        tryVerify(() => sized.front.visible);
+        readiness.clear();
+
+        sized.width = 96;
+
+        compare(readiness.count, 0);
+        verify(sized.front.visible);
+        wait(50);
+        verify(sized.ready);
+        compare(readiness.count, 0);
+    }
+
+    function test_a_new_picture_is_in_once_it_arrives() {
+        tryVerify(() => sized.ready);
+
+        sized.picture = Qt.resolvedUrl("../../branding/png/kubaos-icon-256.png");
+
+        verify(!sized.ready);
+        tryVerify(() => sized.ready);
+        sized.picture = suite.photo;
+        tryVerify(() => sized.ready);
     }
 }
