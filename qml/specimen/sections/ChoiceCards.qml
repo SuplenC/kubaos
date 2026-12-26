@@ -59,6 +59,14 @@ K.Section {
         }), section.merged(section.games, {
             picks: "many"
         })]
+    // What the developer tools bring, at an lg card's foot.
+    readonly property var foot: [{
+            glyph: "code",
+            label: "Rust, Go and Python"
+        }, {
+            glyph: "terminal",
+            label: "Git and its tools"
+        }]
     readonly property var lg: section.merged(section.shell, {
         size: "Lg",
         picks: "many",
@@ -98,7 +106,7 @@ K.Section {
     }
 
     title: "Choice cards"
-    description: "Cards picked from a set: one of it, as radios, and any of it, as checkboxes; a title alone and no symbol; md and lg, lg without its mark; each resting, lit, pressed and disabled, and with the signs off; a title and a line short, long and translated; sets of two, three and six; and a set in a window."
+    description: "Cards picked from a set: one of it, as radios, and any of it, as checkboxes; a title alone and no symbol; md and lg, lg without its mark and lg disabled with its foot; each resting, lit, pressed and disabled, and with the signs off; a title and a line short, long and translated; sets of two, three and six; and a set in a window."
 
     // A card as `spec` says.
     component Shown: K.ChoiceCard {
@@ -115,6 +123,7 @@ K.Section {
         focused: spec.focused ?? false
         preview: spec.preview ?? ""
         signs: spec.signs ?? K.Look.signs
+        foot: spec.foot ?? []
     }
 
     // A card in a room of its own.
@@ -172,6 +181,11 @@ K.Section {
                     subtitle: section.erase.subtitle
                 }, section.shell, section.lg, section.merged(section.lg, {
                     mark: false
+                }), section.merged(section.shell, {
+                    size: "Lg",
+                    picks: "many",
+                    foot: section.foot,
+                    disabled: true
                 })]
 
             One {

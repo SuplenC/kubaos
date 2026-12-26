@@ -5,7 +5,8 @@
 //! card, a checkbox's tick fading in and out with its box. Picked or pressed, its title and
 //! symbol are the accent's words (`primary_lit`), fading over `short`, with the label glow round
 //! them at night while the signs are on; its tube is cold, since the accent already means picked.
-//! Disabled, it keeps its resting surface and its words, symbol and mark go grey.
+//! Disabled, it keeps its resting surface and its words, symbols and mark go grey, an lg card's
+//! foot too.
 //!
 //! An lg card is a page's whole question: its symbol on an lg icon tile with the mark at the line's
 //! end, its title in `heading` over its line in `body`, and what picking it brings at its foot.
@@ -320,9 +321,14 @@ impl<M: Clone> ChoiceCard<M> {
                 .push(lead)
                 .push(named);
             if !self.foot.is_empty() {
-                // Each line's symbol lights as far as the card does, mixed as it is drawn.
+                // Each line's symbol lights as far as the card does, mixed as it is drawn; grey
+                // with the rest of the card when it is disabled.
                 let lit_ink = move |_: &iced::Theme| container::Style {
-                    text_color: Some(color::mix(c.on_surface_variant, c.primary, focus::surface_light())),
+                    text_color: Some(if enabled {
+                        color::mix(c.on_surface_variant, c.primary, focus::surface_light())
+                    } else {
+                        grey
+                    }),
                     ..container::Style::default()
                 };
                 let lines = self.foot.iter().map(|(glyph, words)| {
@@ -330,7 +336,7 @@ impl<M: Clone> ChoiceCard<M> {
                     row(look, Space::S8)
                         .center()
                         .push(symbol)
-                        .push(text::text(words.clone(), Type::Small, c.on_surface_variant))
+                        .push(text::text(words.clone(), Type::Small, subtitle_ink))
                         .into()
                 });
                 parts = parts

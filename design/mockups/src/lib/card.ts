@@ -237,7 +237,11 @@ function large(options: ChoiceCardOptions, picks: Picks): HTMLElement[] {
   const named = stack("s4", "start", ...words);
   named.classList.add("k-choice-words");
   if (!options.foot?.length) return [filling(lead), filling(named)];
-  const lines = options.foot.map((line) => row("s8", "centre", icon(line.glyph, "var(--type-small-icon)", "var(--foot-ink)"), text(line.label, "small", "on_surface_variant")));
+  const lines = options.foot.map((line) => {
+    const words = text(line.label, "small", "on_surface_variant");
+    words.style.color = "var(--foot-words, var(--color-on_surface_variant))";
+    return row("s8", "centre", icon(line.glyph, "var(--type-small-icon)", "var(--foot-ink)"), words);
+  });
   const foot = stack("s8", "start", ...lines);
   foot.classList.add("k-choice-foot");
   // The foot stands at the card's bottom: the room between is the layout's fill, which a check reads.

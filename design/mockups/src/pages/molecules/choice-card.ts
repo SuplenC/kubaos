@@ -23,6 +23,11 @@ const ALONGSIDE: ChoiceCardOptions = { glyph: "storage", title: "Install alongsi
 const SHELL: ChoiceCardOptions = { glyph: "terminal", title: "Developer tools", subtitle: "Compilers, Git and the language servers." };
 const DESKTOP: ChoiceCardOptions = { glyph: "desktop_windows", title: "Office", subtitle: "LibreOffice and a PDF reader." };
 const MEDIA: ChoiceCardOptions = { glyph: "headphones", title: "Media", subtitle: "Players for music and video." };
+/** What the developer tools bring, at an lg card's foot. */
+const FOOT = [
+  { glyph: "code", label: "Rust, Go and Python" },
+  { glyph: "terminal", label: "Git and its tools" },
+];
 const GAMES: ChoiceCardOptions = { glyph: "mood", title: "Games", subtitle: "Steam and its runtime." };
 
 /** `options` as a card in a room of its own, in `state`. */
@@ -95,6 +100,7 @@ export default page({
     { name: "md", for: "a set of options", sample: () => boxed(SHELL) },
     { name: "lg", for: "a page's whole question", sample: () => within(HALF, choiceCard({ ...SHELL, size: "Lg", picks: "many", picked: true })) },
     { name: "lg without its mark", for: "picked said by its light alone", sample: () => within(HALF, choiceCard({ ...SHELL, size: "Lg", picks: "many", picked: true, mark: false })) },
+    { name: "lg disabled, with its foot", for: "its foot grey with the rest", sample: () => within(HALF, choiceCard({ ...SHELL, size: "Lg", picks: "many", foot: FOOT, ...stateOptions("disabled") })) },
   ],
   states: {
     shown: ["rest", "lit", "pressed", "disabled"],

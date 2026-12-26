@@ -8,7 +8,8 @@ import KubaOS.Components as K
 // fading over `short`, with the label glow round them at night while the signs are on; its tube is
 // cold, since the accent already means picked. It lies flat as a card does, one container role
 // above what it sits on with the sunken soft hairline, the state layer over its fill under the
-// pointer. Disabled, it keeps its resting surface and its words, symbol and mark go grey.
+// pointer. Disabled, it keeps its resting surface and its words, symbols and mark go grey, an lg
+// card's foot too.
 //
 // An lg card is a page's whole question: its symbol on an lg icon tile with the mark at the line's
 // end, its title in `heading` over its line in `body`, and what picking it brings at its foot

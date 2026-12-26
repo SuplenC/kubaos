@@ -1086,11 +1086,14 @@
   display: none;
 }
 
-/* Disabled: grey, with no tone, on the resting surface: the words, the symbol and the mark at
-   `opacity.disabled_content` of `on_surface`, the mark's box at `opacity.disabled_container`. */
+/* Disabled: grey, with no tone, on the resting surface: the words, the symbols and the mark at
+   `opacity.disabled_content` of `on_surface`, an lg card's foot too, the mark's box at
+   `opacity.disabled_container`. */
 .k-choice-card[aria-disabled="true"] {
   --title-colour: rgb(from var(--color-on_surface) r g b / var(--opacity-disabled_content));
   --subtitle-colour: var(--title-colour);
+  --foot-ink: var(--title-colour);
+  --foot-words: var(--title-colour);
 }
 
 .k-choice-card[aria-disabled="true"] .k-card-title-line > * {

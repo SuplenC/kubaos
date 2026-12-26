@@ -31,7 +31,7 @@ use crate::specimen::Message;
 pub const SECTION: Section = Section {
     title: "Choice cards",
     lede: Some(
-        "Cards picked from a set: one of it, as radios, and any of it, as checkboxes; a title alone and no symbol; md and lg, lg without its mark; each resting, lit, pressed and disabled, and with the signs off; a title and a line short, long and translated; sets of two, three and six; and a set in a window.",
+        "Cards picked from a set: one of it, as radios, and any of it, as checkboxes; a title alone and no symbol; md and lg, lg without its mark and lg disabled with its foot; each resting, lit, pressed and disabled, and with the signs off; a title and a line short, long and translated; sets of two, three and six; and a set in a window.",
     ),
     view,
 };
@@ -61,6 +61,11 @@ const SHELL: Choice = (
 const DESKTOP: Choice = (Icon::DesktopWindows, "Office", "LibreOffice and a PDF reader.");
 const MEDIA: Choice = (Icon::Headphones, "Media", "Players for music and video.");
 const GAMES: Choice = (Icon::Mood, "Games", "Steam and its runtime.");
+/// What the developer tools bring, at an lg card's foot.
+const FOOT: [(Icon, &str); 2] = [
+    (Icon::Code, "Rust, Go and Python"),
+    (Icon::Terminal, "Git and its tools"),
+];
 
 fn card((glyph, title, line): Choice) -> ChoiceCard<Message> {
     choice_card(title).glyph(glyph).subtitle(line).on_pick(Message::Sample)
@@ -133,6 +138,14 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
         boxed(look, card(SHELL)),
         boxed(look, lg()),
         boxed(look, lg().mark(false)),
+        boxed(
+            look,
+            card(SHELL)
+                .size(ChoiceSize::Lg)
+                .picks(Picks::Many)
+                .foot(FOOT.map(|(icon, words)| (icon, words.to_owned())))
+                .disabled(true),
+        ),
     ];
     for state in ["rest", "lit", "pressed", "disabled", "signs-off"] {
         for each in rows() {
