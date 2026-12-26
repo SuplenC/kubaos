@@ -22,4 +22,4 @@ A card picked from a set, saying what each choice means: one of the set, as radi
 
 **States:** rest, lit (the cold tube, since the accent already means picked), pressed (the tube white-hot, by day the cold tone's tint, its title going to the picked words) and disabled (its resting surface kept; its words, symbol and mark grey at `opacity.disabled_content`, no line, skipped by the keys). The set is one stop for Tab, on its picked card; the arrows move, and in a set of one pick as they go; Space and Enter pick or turn a card.
 
-*Not built yet: the set's keys are the app's in both libraries.*
+*Not built yet: in `kubaos-ui` the set's keys are the app's, which tells each card whether it has the keyboard; QML's `ChoiceGroup` keeps them itself.*

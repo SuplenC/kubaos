@@ -4,7 +4,7 @@ import KubaOS.Components as K
 
 // Kōbō's parts made already picked or done stand settled from their first frame, and they act on
 // a click: a choice card picks, a done stepper step goes back, a step that takes no press takes
-// none.
+// none. A set of choice cards is one Tab stop its arrows move through, picking in a set of one.
 TestCase {
     id: suite
 
@@ -55,6 +55,104 @@ TestCase {
             width: 360
             title: "Network"
         }
+    }
+
+    Component {
+        id: groupComponent
+
+        // Four cards in two rows, the second disabled, each picking itself when it is told to.
+        K.ChoiceGroup {
+            id: group
+
+            property string picks: "one"
+            property int chosen: 2
+
+            // design-allow(size): a test's fixture, not a design value.
+            width: 720
+
+            Repeater {
+                model: 4
+
+                K.ChoiceCard {
+                    required property int index
+
+                    title: "Card " + index
+                    picks: group.picks
+                    enabled: index !== 1
+                    checked: group.chosen === index
+                    onPicked: group.chosen = index
+                }
+            }
+        }
+    }
+
+    Component {
+        id: beforeComponent
+
+        K.Button {
+            text: "Before"
+        }
+    }
+
+    // The group made, with a button before it to Tab from.
+    function made(props) {
+        const before = createTemporaryObject(beforeComponent, suite);
+        const group = createTemporaryObject(groupComponent, suite, Object.assign({
+            y: 100
+        }, props ?? {}));
+        tryVerify(() => group.cards.length === 4);
+        before.forceActiveFocus();
+        return group;
+    }
+
+    function test_tab_lands_on_a_set_of_ones_picked_card() {
+        const group = made();
+
+        keyClick(Qt.Key_Tab);
+
+        verify(group.cards[2].activeFocus);
+    }
+
+    function test_tab_lands_on_the_first_enabled_card_with_nothing_picked() {
+        const group = made({
+            picks: "many",
+            chosen: -1
+        });
+
+        keyClick(Qt.Key_Tab);
+
+        verify(group.cards[0].activeFocus);
+        keyClick(Qt.Key_Tab);
+        verify(!group.cards[2].activeFocus, "the set is one stop");
+    }
+
+    function test_the_arrows_pick_as_they_go_in_a_set_of_one_past_a_disabled_card() {
+        const group = made();
+        keyClick(Qt.Key_Tab);
+
+        keyClick(Qt.Key_Left);
+        compare(group.chosen, 0, "← skips the disabled card a place back");
+        verify(group.cards[0].activeFocus);
+        keyClick(Qt.Key_J);
+        compare(group.chosen, 2, "j goes down a row");
+        keyClick(Qt.Key_End);
+        compare(group.chosen, 3);
+        keyClick(Qt.Key_Home);
+        compare(group.chosen, 0);
+    }
+
+    function test_the_arrows_only_move_in_a_set_of_many_and_space_turns_a_card() {
+        const group = made({
+            picks: "many",
+            chosen: -1
+        });
+        keyClick(Qt.Key_Tab);
+
+        keyClick(Qt.Key_Right);
+        verify(group.cards[2].activeFocus, "→ skips the disabled card");
+        compare(group.chosen, -1);
+        keyClick(Qt.Key_Space);
+        compare(group.chosen, 2);
     }
 
     function test_a_card_made_picked_is_lit_from_its_first_frame() {
