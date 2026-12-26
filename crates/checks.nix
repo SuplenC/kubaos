@@ -100,7 +100,28 @@ in
           name=$(basename "$dir")
           module "modules/$name" "qs.modules.$name"
         done
-        ${pkgs.qt6.qtdeclarative}/bin/qmltestrunner -import ${kubaos-components}/lib/qt-6/qml -import ${src}/test/shots/fakes -import $PWD/imports -input ${src}/test/qml 2>&1 | tee log
+        # The ratio a run draws at, `QmlRun.Run.ratio`, so a test drawn at another can tell it isn't.
+        ratio() {
+          mkdir -p "$PWD/ratio-$1/QmlRun"
+          printf 'module QmlRun\nsingleton Run 1.0 Run.qml\n' > "$PWD/ratio-$1/QmlRun/qmldir"
+          printf 'pragma Singleton\nimport QtQml\n\nQtObject {\n    readonly property real ratio: %s\n}\n' "$1" > "$PWD/ratio-$1/QmlRun/Run.qml"
+        }
+        ratio 1
+        ratio 1.5
+        runner() {
+          ${pkgs.qt6.qtdeclarative}/bin/qmltestrunner -import ${kubaos-components}/lib/qt-6/qml -import ${src}/test/shots/fakes -import $PWD/imports "$@"
+        }
+        runner -import $PWD/ratio-1 -input ${src}/test/qml 2>&1 | tee log
+        # The power menu's sign again on a screen scaled by 1.5, with the environment shell.qml's
+        # own pragmas give the shell: without the one that stops Qt swapping a picture for its
+        # `@2x` file, the sign is drawn twice its size.
+        (
+          while read -r pragma; do
+            export "$pragma"
+          done < <(sed -n 's|^//@ pragma Env ||p' ${src}/config/quickshell/shell.qml)
+          export QT_SCALE_FACTOR=1.5
+          runner -import $PWD/ratio-1.5 -input ${src}/test/qml/tst_powersplash.qml 2>&1 | tee -a log
+        )
         # A message from the QML engine fails the check, as it fails the e2e checks: some, as a
         # row whose making outlives its list, are info lines no TestCase can catch.
         if grep -E '^(QINFO|QWARN|QCRITICAL|QSYSTEM) *:.*\.qml(:[0-9]+)*: ' log; then

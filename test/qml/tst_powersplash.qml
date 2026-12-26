@@ -2,10 +2,13 @@ import QtQuick
 import QtTest
 import qs.services
 import qs.modules.powermenu
+import QmlRun
 
 // The power menu's sign: the splash's own pictures where the boot theme is installed, drawn at
 // their own size; where it isn't, the dark with no sign, and no picture asked for that isn't there
-// (the runner fails on the warning a missing one gives).
+// (the runner fails on the warning a missing one gives). The check runs it at 1, then at 1.5 with
+// shell.qml's own environment (`Run.ratio` says which), where Qt would swap the sign for its `@2x`
+// file but for that environment.
 TestCase {
     id: suite
 
@@ -53,6 +56,8 @@ TestCase {
         });
 
         tryVerify(() => splash.present, 2000, "the theme's sign found");
+        compare(splash.dpr, Run.ratio, "drawn at the ratio of the run");
+        verify(!splash.tall, "the screen is short of the splash's 2x, so it is the 1x sign, which Qt could swap");
         // The splash draws its 1x sign 912 device pixels wide.
         tryCompare(splash, "signWidth", 912 / splash.dpr);
     }
