@@ -95,7 +95,10 @@ services/               singletons, no UI
                         (`quiet`: it leaves the keyboard where it was)
   MenuRequests          `kotodama toggle` / `open` an embedded KotodamaSearch got, handed on to the Command menu
   Session               lock state (kept across a shell restart in $XDG_RUNTIME_DIR/kubaos-session-lock),
-                        suspend/logout/reboot/poweroff, the uptime (/proc/uptime) the power menu shows
+                        suspend/logout/reboot/poweroff, the uptime (/proc/uptime) the power menu shows,
+                        and the lock taken from the power menu's look (`lockFrom`)
+  Inhibitors            the apps holding a logind lock that blocks a shut down (`busctl` ListInhibitors,
+                        read as the power menu opens; inhibitors.js)
   Recorder              screen recording state ($XDG_RUNTIME_DIR/dot-record.json, watched), dot-hypr-record calls
   Idle                  Keep awake and the scheduled action ($XDG_RUNTIME_DIR/kubaos-keep-awake.json,
                         kubaos-scheduled.json, watched), kubaos-idle calls
@@ -151,8 +154,13 @@ modules/
                         part, in its frame), OverviewSpace (a miniature), OverviewWindow (a
                         window's frozen picture), Glider (a part's glide to its new place),
                         overview.js (the layout and the carrying's rules)
-  powermenu/            PowerMenu (the line, its facts and the tiles, its keys and holds),
-                        PowerTile (one action: symbol, name, tooltip, held fill)
+  powermenu/            PowerMenu (the card: the line, its facts and the tiles, its keys and holds,
+                        what runs each action), PowerTile (one action: symbol, name, tooltip, held
+                        fill), PowerRoom (the desktop behind it: the Lock template over the window
+                        stills, the lights, each look and the room going dark), PowerSplash (the
+                        black and the boot splash's sign going out), PowerBlocker (the apps that
+                        won't quit, Show and Quit anyway), room.js (the moves as data), facts.js
+                        (what the card says, from what the system knows)
   clock/                ClockPopup (the bar clock's card, on the services), ClockCard (its clock and
                         weather views, from words.js), words.js (the words both views say)
   sysmon/               SysmonPanel (the monitor pill's side panel, on K.PanelPage), Readings,
@@ -186,7 +194,7 @@ Every panel works without a mouse. Esc closes it.
 - Notifications panel: ↑↓ (j/k) move, through an opened group's cards too, Enter or Space unfolds a cut-off card to its whole text (or opens a group), Shift+Enter runs its main action, → (l) opens a group and ← (h) closes it, Delete dismisses a card (a closed group's whole), D turns Do not disturb on or off, Esc folds an unfolded card, then closes an opened group, then the panel.
 - Clock popup (click the bar's clock): type a date or date maths to search, Enter copies the answer, Ctrl+Enter copies it as ISO. With nothing typed, Left/Right or the wheel change month and T goes to today; clicking the month name opens the year view. Esc leaves the settings page or the year view, then closes.
 - System monitor (click the bar's monitor pill, right-click it to hide it): click a process for its details, then End or Kill and confirm; the info button in the bottom right corner shows uptime, the kernel and the load. Esc closes.
-- Power menu: ← → or Tab along the tiles, Enter or Space; L and S lock and suspend at once, O, R and D log out, restart and shut down held.
+- Power menu: ← → or Tab along the tiles, Enter or Space; L and S lock and suspend at once, O, R and D log out, restart and shut down held. With apps that won't quit, Tab and the arrows go round Show and Quit anyway (held), Esc back to the tiles. Once the room has gone dark, any key or a press brings the desktop back.
 - Wallpaper picker: h/j/k/l or arrows move (the desktop previews the selection), Tab switches folder, S opens Settings, Enter applies, Esc goes back to the current wallpaper.
 - Wallpaper settings (the picker's last tab): Tab/Shift+Tab or Up/Down between rows, Left/Right change a value (Shift: 10 steps), Home/End to the ends, Space toggles, Enter activates or edits a colour, Delete resets to the default, Esc back to the wallpapers.
 - Lock screen: type the password and press Enter. Esc clears the field.
@@ -232,5 +240,6 @@ The polkit agent is in-shell but turned off (`Settings.polkitAgent: false`), and
 | `dot-hypr-record`, `dot-hypr-screenshot` | recording indicator, capture buttons | this repo |
 | `dot-session leave` (then `systemctl`, `loginctl`) | power menu: log out, restart, shut down | this repo |
 | `systemctl` | power menu: suspend | system |
+| `busctl` | power menu: the apps holding a lock that blocks a shut down (logind's `ListInhibitors`) | system |
 | NetworkManager, BlueZ, PipeWire, UPower, power-profiles-daemon | services over D-Bus | apt |
 | Fonts: Geist, Geist Mono, M PLUS 1 Accents, M PLUS 1 (the icons are KubaOS Symbols, SVGs in `KubaOS.Components`) | UI, machine text and keycaps, Japanese accents | Nix (`home/desktop.nix`) |

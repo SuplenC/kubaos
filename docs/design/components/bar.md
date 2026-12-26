@@ -57,4 +57,4 @@ When recording merges into the clock, the clock's capsule stays filled in the re
 
 The shell works the order out in `config/quickshell/modules/bar/fit.js`, from what each item takes at rest. The workspaces' `+`s and a borrowed group's name, which open only under the pointer, count on the left as if they showed: the left gives way for them too, so opening them never brings the workspaces into the clock's clear space.
 
-*Not built yet: the steps of now playing and of the mute pill, which the shell's bar doesn't have. The power menu's dialog dim (`opacity.scrim`) is the library's screen's; the power menu itself is drawn elsewhere.*
+*Not built yet: the steps of now playing and of the mute pill, which the shell's bar doesn't have.*
