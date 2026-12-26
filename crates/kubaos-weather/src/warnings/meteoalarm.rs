@@ -74,25 +74,30 @@ pub enum ReadError {
 const DEPTH: usize = 64;
 
 /// Refuses `text` nested deeper than [`DEPTH`], read through once, before it is parsed. Comments,
-/// CDATA, processing instructions and declarations are passed over, and a start tag ends at the
-/// first `>` outside its attributes' quotes, as the XML reader ends it.
+/// CDATA, processing instructions and declarations are passed over, their end looked for only after
+/// their opener (so `<!-->` opens a comment and doesn't close one), and a start tag ends at the
+/// first `>` outside its attributes' quotes, as the XML reader ends them.
 fn shallow(text: &str) -> Result<(), ReadError> {
     let mut depth = 0usize;
     let mut rest = text;
     while let Some(at) = rest.find('<') {
         rest = &rest[at..];
-        let skip_to = |rest: &str, end: &str| rest.find(end).map_or(rest.len(), |at| at + end.len());
+        let skip_to = |open: &str, end: &str| {
+            rest[open.len()..]
+                .find(end)
+                .map_or(rest.len(), |at| open.len() + at + end.len())
+        };
         let step = if rest.starts_with("<!--") {
-            skip_to(rest, "-->")
+            skip_to("<!--", "-->")
         } else if rest.starts_with("<![CDATA[") {
-            skip_to(rest, "]]>")
+            skip_to("<![CDATA[", "]]>")
         } else if rest.starts_with("<?") {
-            skip_to(rest, "?>")
+            skip_to("<?", "?>")
         } else if rest.starts_with("<!") {
-            skip_to(rest, ">")
+            skip_to("<!", ">")
         } else if rest.starts_with("</") {
             depth = depth.saturating_sub(1);
-            skip_to(rest, ">")
+            skip_to("</", ">")
         } else {
             let end = tag_end(rest);
             if !rest[..end].ends_with("/>") {

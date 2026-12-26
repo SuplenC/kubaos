@@ -214,14 +214,18 @@ fn a_body_nested_too_deep_is_refused_before_it_is_parsed() {
 }
 
 #[test]
-fn a_tag_closed_inside_quotes_or_an_instruction_does_not_hide_its_depth() {
+fn a_tag_closed_inside_quotes_an_instruction_or_a_comment_does_not_hide_its_depth() {
     let quoted = format!("<feed>{}</feed>", r#"<a b="/>">"#.repeat(10_000));
     let instruction = format!("<feed>{}</feed>", "<a><?p ></a>?>".repeat(10_000));
     let siblings = format!("<feed>{}</feed>", r#"<x t="a>b"/>"#.repeat(100));
+    // The reader takes `<!-->` for a comment's opening, whose text runs to the next `-->`.
+    let comment = format!("<feed><!--><![CDATA[-->{}", "<a>".repeat(100_000));
 
     assert!(matches!(feed(quoted.as_bytes()), Err(ReadError::Deep)));
     assert!(matches!(alert(quoted.as_bytes()), Err(ReadError::Deep)));
     assert!(matches!(feed(instruction.as_bytes()), Err(ReadError::Deep)));
+    assert!(matches!(feed(comment.as_bytes()), Err(ReadError::Deep)));
+    assert!(matches!(alert(comment.as_bytes()), Err(ReadError::Deep)));
     assert!(
         matches!(feed(siblings.as_bytes()), Err(ReadError::Shape(_))),
         "a `>` in a value closes nothing"
