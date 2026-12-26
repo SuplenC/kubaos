@@ -2460,6 +2460,42 @@ test("the Overview moves nothing for a window that has closed", function()
   same(world.layout_messages, {}, "no preselect")
 end)
 
+test("the Overview's move beside a window closes a special workspace open there for it", function()
+  local world, module = two_screens()
+  local windows = fill(world, module, "eDP-1", 2)
+  world:monitor_record("eDP-1").special = "special:scratchpad"
+
+  run(module.move_window_to(windows[1].address, 2, windows[2].address, "left"))
+
+  same(world.layout_targets, { "shown" }, "the preselect goes to the workspace the window moves to")
+  same(world:monitor_record("eDP-1").special, "special:scratchpad", "and the scratchpad is open again after")
+  same(windows[1].workspace.id, 2, "moved")
+end)
+
+test("the Overview's move beside a window splits the one under the pointer, not the focused one", function()
+  local world, module = two_screens()
+  local windows = fill(world, module, "eDP-1", 2)
+
+  run(module.move_window_to(windows[1].address, 2, windows[2].address, "left"))
+
+  same(world.splits_by_active, { false }, "the focused window left out of the split")
+  same(world.config.dwindle.use_active_for_splits, true, "and the option back after")
+end)
+
+test("the Overview's drops leave the pointer where it let go", function()
+  local world, module = two_screens()
+  local theirs = fill(world, module, "DP-1", 2)
+  local mine = fill(world, module, "eDP-1", 2)
+
+  world.cursor = { x = 700, y = 400 }
+  run(module.move_window_to(mine[1].address, 2, mine[2].address, "left"))
+  same(world.cursor, { x = 700, y = 400 }, "beside a window")
+
+  world.cursor = { x = 2400, y = 300 }
+  run(module.carry(2, 1, 1, "eDP-1"))
+  same({ world.cursor, mine[1].workspace.id, theirs[1].workspace.id }, { { x = 2400, y = 300 }, 11, 12 }, "a workspace carried to another screen's group")
+end)
+
 test("the Overview puts back what the neighbour's screen showed", function()
   local world, module = two_screens()
   local windows = fill(world, module, "eDP-1", 2)

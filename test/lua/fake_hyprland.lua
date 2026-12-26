@@ -56,8 +56,17 @@ function F.new()
     next_window = 1,
     renumbered = 0,
     moves = 0,
-    -- The layout messages dispatched (`hl.dsp.layout`), in order: dwindle's preselects.
+    -- The layout messages dispatched (`hl.dsp.layout`), in order: dwindle's preselects, and the
+    -- workspace each went to: the special one open on the focused screen, as
+    -- `CLayoutManager::layoutMsg` sends it there first, else "shown".
     layout_messages = {},
+    layout_targets = {},
+    -- The pointer: a focus warps it (`{ warped = what }`), `hl.dsp.cursor.move` puts it.
+    cursor = { x = 0, y = 0 },
+    -- The options `hl.config` set, by section, and `dwindle.use_active_for_splits` at each move
+    -- of a window to a workspace.
+    config = { dwindle = { use_active_for_splits = true } },
+    splits_by_active = {},
     events = {},
     commands = {},
   }, F)
@@ -181,6 +190,7 @@ function F:change_view(monitor, record)
   for _, window in ipairs(self.windows) do
     if window.pinned and window.workspace == old then
       self:fire("window.move_to_workspace", self:window_object(window), self:workspace_object(record))
+    self.splits_by_active[#self.splits_by_active + 1] = self.config.dwindle.use_active_for_splits
       window.workspace = record
     end
   end
@@ -339,6 +349,9 @@ function F:monitor_object(record)
       if key == "is_mirror" then return false end
       if key == "focused" then return world.focused == record end
       if key == "active_workspace" then return world:workspace_object(record.active) end
+      if key == "active_special_workspace" then
+        return record.special and { id = -98, name = record.special, special = true } or nil
+      end
       if key == "set_workspace" then
         return function(_, options)
           local target = world:workspace_record(tonumber(options.workspace))
@@ -445,6 +458,7 @@ function F:apply(action)
   if kind == "focus" then
     if args.monitor then
       self:set_focused(self:select_monitor(args.monitor) or self.focused)
+      self.cursor = { warped = self.focused and self.focused.name }
     elseif args.workspace then
       self:focus_workspace(tonumber(args.workspace))
     elseif args.window then
@@ -452,8 +466,15 @@ function F:apply(action)
       if window then
         self:set_focused(window.workspace.monitor)
         self:change_view(window.workspace.monitor, window.workspace)
+        self.cursor = { warped = window.address }
       end
     end
+  elseif kind == "cursor.move" then
+    self.cursor = { x = args.x, y = args.y }
+  elseif kind == "workspace.toggle_special" then
+    -- On the focused screen, as `Actions::toggleSpecial`: open it, or close it when it is open.
+    local name = "special:" .. args.name
+    self.focused.special = self.focused.special ~= name and name or nil
   elseif kind == "workspace.move" then
     local record = args.workspace and self:workspace_record(tonumber(args.workspace)) or self.focused.active
     local target = self:select_monitor(args.monitor)
@@ -508,6 +529,7 @@ function F:apply(action)
     self:cleanup()
   elseif kind == "layout" then
     self.layout_messages[#self.layout_messages + 1] = args
+    self.layout_targets[#self.layout_targets + 1] = self.focused and self.focused.special or "shown"
   elseif kind == "window.close" then
     local window = self:window_record((args.window:gsub("^address:", "")))
     if window then
@@ -528,13 +550,33 @@ function F:api()
   return {
     dsp = {
       focus = dsp("focus"),
-      workspace = { move = dsp("workspace.move"), change_id = dsp("workspace.change_id") },
+      cursor = { move = dsp("cursor.move") },
+      workspace = {
+        move = dsp("workspace.move"),
+        change_id = dsp("workspace.change_id"),
+        toggle_special = function(name) return { kind = "workspace.toggle_special", args = { name = name } } end,
+      },
       window = { move = dsp("window.move"), close = dsp("window.close") },
       layout = dsp("layout"),
     },
     workspace_rule = function(options) return world:workspace_rule(options) end,
     timer = function(callback, options) return world:timer(callback, options) end,
     exec_cmd = function(command) world.commands[#world.commands + 1] = command end,
+    config = function(settings)
+      for section, values in pairs(settings) do
+        world.config[section] = world.config[section] or {}
+        for name, value in pairs(values) do
+          world.config[section][name] = value
+        end
+      end
+    end,
+    get_config = function(key)
+      local section, name = key:match("^([^.]+)%.(.+)$")
+      return world.config[section] and world.config[section][name]
+    end,
+    get_cursor_pos = function()
+      return world.cursor.x and { x = world.cursor.x, y = world.cursor.y } or nil
+    end,
     dispatch = function(action)
       if type(action) == "function" then
         world:step(action)
