@@ -49,6 +49,8 @@ K.Pressable {
     readonly property bool day: Tokens.mode === "light"
     // How far it is picked, over `short`, and pressed, over `micro`.
     property real pickedness: root.checked ? 1 : 0
+    // Whether it has been made: one made picked is lit from its first frame, never striking.
+    property bool ready: false
     property real pressing: root.down ? 1 : 0
     // How brightly an lg card's light burns as it strikes on: 0 dark, 1 lit.
     property real burn: 1
@@ -99,7 +101,7 @@ K.Pressable {
     onActivated: root.picked()
     onWidthChanged: root.relayout()
     onCheckedChanged: {
-        if (!root.checked || !root.lg)
+        if (!root.ready || !root.checked || !root.lg)
             return;
         striking.stop();
         burning.stop();
@@ -114,7 +116,11 @@ K.Pressable {
         }
     }
 
+    Component.onCompleted: root.ready = true
+
     Behavior on pickedness {
+        enabled: root.ready
+
         NumberAnimation {
             duration: Tokens.duration.short
             easing.type: Easing.BezierSpline
@@ -406,16 +412,8 @@ K.Pressable {
         }
     }
 
-    K.FocusRing {
-        shown: root.lit
-        hot: true
-        pressed: root.keyDown
-        signs: root.signs
-        tone: "cold"
-        controlRadius: Tokens.radius.content
-    }
-
-    // An lg card's tube, inside its edge, as far as it is lit.
+    // An lg card's tube, inside its edge, as far as it is lit, under the
+    // keyboard's cold ring, which is drawn last.
     Rectangle {
         anchors.fill: parent
         visible: root.lightness > 0
@@ -423,6 +421,15 @@ K.Pressable {
         color: "transparent"
         border.width: K.Look.stroke(Tokens.focus.tube, root.dpr)
         border.color: K.Look.alpha(Tokens.color.primary, root.lightness)
+    }
+
+    K.FocusRing {
+        shown: root.lit
+        hot: true
+        pressed: root.keyDown
+        signs: root.signs
+        tone: "cold"
+        controlRadius: Tokens.radius.content
     }
 
     // The title, wrapped, in the picked words, with its glow round it.

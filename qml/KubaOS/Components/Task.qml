@@ -29,6 +29,8 @@ Item {
     property real lit: root.done ? 1 : 0
     // How large the tick stands as it pops in.
     property real popped: 1
+    // Whether it has been made: one made done is lit from its first frame, its tick not popping.
+    property bool ready: false
 
     readonly property bool fillWidth: true
     property real room: Infinity
@@ -55,12 +57,13 @@ Item {
     implicitHeight: Math.max(Tokens.size.row_two_line, K.Look.snapUp(words.implicitHeight, root.dpr) + root.padY * 2)
     onWidthChanged: root.relayout()
     onDoneChanged: {
-        if (root.done && !K.Motion.reduced)
+        if (root.ready && root.done && !K.Motion.reduced)
             pop.restart();
     }
+    Component.onCompleted: root.ready = true
 
     Behavior on lit {
-        enabled: !K.Motion.reduced
+        enabled: root.ready && !K.Motion.reduced
 
         NumberAnimation {
             duration: Tokens.duration.medium

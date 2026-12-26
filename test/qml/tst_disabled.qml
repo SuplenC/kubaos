@@ -61,10 +61,8 @@ TestCase {
             id: card
 
             enabled: false
-
-            K.Text {
-                text: "Install alongside"
-            }
+            title: "Install alongside"
+            subtitle: "Keep Windows, shrink it by 120 GB."
         }
 
         K.Grid {
