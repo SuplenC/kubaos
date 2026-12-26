@@ -173,6 +173,7 @@ Item {
     onFullChanged: Qt.callLater(root.keepKeys)
     onFrontChanged: Qt.callLater(root.keepKeys)
     onFolderChanged: Qt.callLater(root.keepKeys)
+    onViewChanged: Qt.callLater(root.keepKeys)
     // Made again, a screen unplugged: what it held of the shell's colours and the desktop goes.
     Component.onDestruction: {
         root.release();
@@ -244,8 +245,10 @@ Item {
     // The keyboard comes back to the gallery whenever what holds it can no longer use it: a control
     // outside it (a disabled one hands it to the panel's scope), hidden (a hidden item keeps the
     // keyboard), disabled, or on a frame no longer in front, whose placard is still fading out.
+    // Only while the gallery is on show and staying: one stepping out leaves the keys to the panel
+    // that replaced it.
     function keepKeys(): void {
-        if (!root.open)
+        if (!root.open || !root.shown || root.leaving || root.cancelling)
             return;
         let at = root.Window.activeFocusItem;
         let lost = false;

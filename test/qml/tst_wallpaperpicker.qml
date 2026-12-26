@@ -51,6 +51,13 @@ TestCase {
         anchors.fill: parent
     }
 
+    // A panel beside the gallery in the same window, as the frame holds them.
+    Item {
+        id: outsider
+
+        activeFocusOnTab: true
+    }
+
     // How far the picture is stepped out, each time it moves while the gallery steps out.
     property var outs: []
 
@@ -538,6 +545,32 @@ TestCase {
         tryCompare(picker, "busy", false, 5000);
         keyClick(Qt.Key_2);
         tryCompare(picker, "view", "desktop", 5000);
+    }
+
+    function test_a_panel_replacing_the_gallery_keeps_the_keys_through_its_way_out() {
+        opened();
+        picker.shown = false;
+        outsider.forceActiveFocus();
+        verify(outsider.activeFocus);
+        tryCompare(picker, "open", false, 5000);
+        verify(outsider.activeFocus, "the gallery stepping out took the keys back");
+    }
+
+    function test_wake_hidden_by_a_change_of_view_hands_the_keys_back() {
+        opened();
+        keyClick(Qt.Key_Right);
+        tryCompare(picker, "lit", 1, 5000);
+        keyClick(Qt.Key_3);
+        tryCompare(picker, "busy", false, 5000);
+        const wake = find(picker, item => item.text === "Wake" && item.activated !== undefined);
+        verify(wake !== null && wake.visible);
+        wake.forceActiveFocus();
+        keyClick(Qt.Key_2);
+        tryCompare(picker, "busy", false, 5000);
+        verify(!wake.visible);
+        keyClick(Qt.Key_Return);
+        tryCompare(picker, "open", false, 5000);
+        compare(Wallpapers.sets, [suite.five[1]]);
     }
 
     function test_the_bar_s_next_button_at_the_last_picture_hands_the_keys_back() {
