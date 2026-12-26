@@ -96,6 +96,14 @@ in
           } > "$dest/qmldir"
         }
         module components qs.components
+        # The real Session service, beside UnderWay and the stand-in Panels it closes, as the module
+        # RealSession: its lock and its power actions, against the stand-in Quickshell.
+        real=$PWD/imports/RealSession
+        mkdir -p "$real"
+        grep -v '^pragma Singleton' ${src}/config/quickshell/services/Session.qml > "$real/Session.qml"
+        cp ${src}/config/quickshell/services/UnderWay.qml ${src}/config/quickshell/services/session.js "$real"
+        cp ${src}/test/shots/fakes/qs/services/Panels.qml "$real"
+        printf 'module RealSession\nSession 1.0 Session.qml\nUnderWay 1.0 UnderWay.qml\nsingleton Panels 1.0 Panels.qml\n' > "$real/qmldir"
         for dir in ${src}/config/quickshell/modules/*/; do
           name=$(basename "$dir")
           module "modules/$name" "qs.modules.$name"

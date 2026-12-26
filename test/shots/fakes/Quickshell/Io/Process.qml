@@ -1,7 +1,9 @@
 import QtQuick
 
 // Stand-in for Process: it never runs anything. A command the shell reads state from gets a fixed
-// answer; any other finishes at once with nothing on stdout.
+// answer; any other finishes at once with nothing on stdout, exiting 0 unless `exits` gives its
+// code, or never starts (`unstartable`). Like Quickshell's, it says it exited before it says it
+// stopped.
 QtObject {
     id: process
 
@@ -22,9 +24,20 @@ QtObject {
             "kubaos keyboard list": "us\tEnglish (US)\nde\tGerman\nfr\tFrench\njp\tJapanese\npl\tPolish\n",
             "kubaos keyboard accents": "on\n"
         })
+    // The power menu's refusals, as the real Session meets them: `dot-session` refusing a shut
+    // down, and a reboot whose `dot-session` isn't found.
+    readonly property var exits: ({
+            "dot-session leave poweroff": 75
+        })
+    readonly property var unstartable: ["dot-session leave reboot"]
 
     function answer(): void {
-        const out = process.answers[(process.command ?? []).join(" ")] ?? "";
+        const key = (process.command ?? []).join(" ");
+        if (process.unstartable.includes(key)) {
+            process.running = false;
+            return;
+        }
+        const out = process.answers[key] ?? "";
         if (process.stdout) {
             process.stdout.text = out;
             process.stdout.streamFinished();
@@ -33,8 +46,8 @@ QtObject {
             process.stderr.text = "";
             process.stderr.streamFinished();
         }
+        process.exited(process.exits[key] ?? 0, 0);
         process.running = false;
-        process.exited(0, 0);
     }
 
     function exec(args: var): void {

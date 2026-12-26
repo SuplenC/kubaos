@@ -9,8 +9,7 @@ QtObject {
     property bool blockWrites
     property bool atomicWrites
     property bool preload
-    readonly property bool loaded: false
-
+    signal loaded
     signal fileChanged
     signal loadFailed(var error)
     signal saved
