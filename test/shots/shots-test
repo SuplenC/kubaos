@@ -485,6 +485,14 @@ renders_now_are_those_running_and_as_many_more_as_the_free_memory_holds() {
   expect "none running, room for none" "$(renders_now 8000 6 0 "$T/meminfo")" 1
 }
 
+a_shot_is_of_the_pages_its_name_starts_with() {
+  of_pages specimen-components-buttons-dark-1x.png type components || { echo "components"; return 1; }
+  of_pages qml-specimen-shell-only-lock-light-2x.png qml || { echo "qml"; return 1; }
+  ! of_pages specimen-components-buttons-dark-1x.png type qml || { echo "type and qml"; return 1; }
+  ! of_pages qml-specimen-components-tabs-dark-1x.png components || { echo "components, not qml"; return 1; }
+  ! of_pages specimen-colours-dark-1x.png colour || { echo "colour"; return 1; }
+}
+
 a_bases_cargo_target_stays_with_its_trees_and_goes_with_them() {
   mkdir -p "$CACHE/$C6/target/release" "$CACHE/0123456789abcdef0123456789abcdef01234567/target/release"
   base "$C6" '2 hours' aaaaaaaaaaaa
@@ -516,7 +524,8 @@ for t in a_shell_modules_file_renders_its_surface_alone the_frame_renders_every_
   prune_never_touches_anything_but_the_bases_and_scratch prune_refuses_a_folder_that_isnt_the_shots_cache \
   scratch_older_than_a_day_goes_and_newer_stays compiled_qml_older_than_an_hour_goes_and_newer_stays \
   renders_beside_are_as_many_as_the_free_memory_holds \
-  renders_now_are_those_running_and_as_many_more_as_the_free_memory_holds a_bases_cargo_target_stays_with_its_trees_and_goes_with_them; do
+  renders_now_are_those_running_and_as_many_more_as_the_free_memory_holds a_shot_is_of_the_pages_its_name_starts_with \
+  a_bases_cargo_target_stays_with_its_trees_and_goes_with_them; do
   test_case "${t//_/ }" "$t"
 done
 exit "$failed"

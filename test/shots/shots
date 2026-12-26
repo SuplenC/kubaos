@@ -44,7 +44,8 @@
 # - after/ and before/: the shots;
 # - pairs/: before left, after right, cropped round the surface, at device pixels;
 # - changed.txt: the pairs whose size changed, or where more than PX logical pixels (default 32;
-#   a text caret's blink is about 20) differ by more than 0.5% in a channel;
+#   a text caret's blink is about 20) differ by more than 0.5% in a channel, and the shots new
+#   on the AFTER side or, for the specimen's pages drawn, gone from it (`new`, `removed`);
 # - warnings.txt: the QML warnings of the AFTER side, also printed; logs/.
 #
 # BEFORE shots are cached in ~/.cache/kubaos/shots/<rev>/ and reused while the rev, this harness
@@ -422,10 +423,11 @@ crop_of() {
   awk -v n="$name" '$1 == n { print $4; found = 1 } END { if (!found) print "-" }' "$here/scenarios"
 }
 
-# pair FILE: before|after into pairs/FILE, and its line in changed.txt when they differ.
+# pair FILE: before|after into pairs/FILE, and its line in changed.txt when they differ; a shot
+# with no AFTER is its BEFORE alone, as removed.
 pair() {
   local file=$1 b=$out/before/$1 a=$out/after/$1 scale crop gap diff tmp
-  [[ -s $a ]] || return 0
+  [[ -s $a || -s $b ]] || return 0
   scale=${file%x.png}
   scale=${scale##*-}
   crop=$(crop_of "$file")
@@ -433,14 +435,17 @@ pair() {
   if [[ $crop != - ]]; then
     local g
     g=$(awk -v s="$scale" -v c="$crop" 'BEGIN { split(c, v, ","); printf "%dx%d+%d+%d", v[3] * s, v[4] * s, v[1] * s, v[2] * s }')
-    magick "$a" -crop "$g" +repage "$tmp/a.png"
+    [[ -s $a ]] && magick "$a" -crop "$g" +repage "$tmp/a.png"
     [[ -s $b ]] && magick "$b" -crop "$g" +repage "$tmp/b.png"
   else
-    cp "$a" "$tmp/a.png"
+    [[ -s $a ]] && cp "$a" "$tmp/a.png"
     [[ -s $b ]] && cp "$b" "$tmp/b.png"
   fi
   gap=$(awk -v s="$scale" 'BEGIN { printf "%d", 16 * s }')
-  if [[ -s $b ]]; then
+  if [[ ! -s $a ]]; then
+    diff=removed
+    magick "$tmp/b.png" -define png:compression-level=9 "$out/pairs/$file"
+  elif [[ -s $b ]]; then
     if [[ $(magick identify -format %wx%h "$tmp/b.png") != "$(magick identify -format %wx%h "$tmp/a.png")" ]]; then
       diff=size
     else
@@ -456,7 +461,7 @@ pair() {
   fi
   rm -rf "$tmp"
   # The threshold is in logical pixels, so it covers a blinking caret at every scale.
-  if [[ $diff == size || $diff == new ]] || awk -v d="$diff" -v t="$threshold" -v s="$scale" 'BEGIN { exit !(d > t * s * s) }'; then
+  if [[ $diff == size || $diff == new || $diff == removed ]] || awk -v d="$diff" -v t="$threshold" -v s="$scale" 'BEGIN { exit !(d > t * s * s) }'; then
     echo "$file $diff"
   fi
 }
@@ -687,6 +692,13 @@ main() {
 
   local files=()
   mapfile -t files < <(cd "$out/after" && for f in *.png; do [[ -e $f ]] && planned "$f" && echo "$f"; done)
+  # A section removed or renamed leaves its BEFORE alone. The BEFORE folder keeps what earlier runs
+  # drew too, so only the pages drawn in this one count.
+  if ((${#picked_pages[@]})); then
+    mapfile -t -O "${#files[@]}" files < <(cd "$out/before" && for f in *.png; do
+      [[ -e $f && ! -e $out/after/$f ]] && planned "$f" && of_pages "$f" "${picked_pages[@]}" && echo "$f"
+    done)
+  fi
   export -f pair crop_of
   export out here threshold
   # shellcheck disable=SC2016 # $1 is the file, expanded by the inner bash.

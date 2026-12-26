@@ -61,6 +61,21 @@ specimen_pages() {
   awk '$1 ~ /^specimen\// { print $1 }' "$1" | sort -u
 }
 
+# of_pages FILE PAGE...: whether shot FILE is one of the specimen's PAGEs: specimen-PAGE-*.png,
+# or qml-specimen-*.png for qml.
+of_pages() {
+  local file=$1 page
+  shift
+  for page in "$@"; do
+    if [[ $page == qml ]]; then
+      [[ $file == qml-specimen-*.png ]] && return 0
+    else
+      [[ $file == specimen-"$page"-*.png ]] && return 0
+    fi
+  done
+  return 1
+}
+
 # mockup_pages TABLE: the mockup site's pages, as `mockups/PAGE` lines.
 mockup_pages() {
   awk '$1 ~ /^mockups\// { print $1 }' "$1" | sort -u
