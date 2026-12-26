@@ -133,7 +133,7 @@ Item {
             height: root.screenHeight
             transformOrigin: Item.TopLeft
             scale: root.share
-            // design-allow(radius): the frame's corner, at the screen's size it is drawn at
+            // The frame's corner, at the screen's size it is drawn at.
             radius: frame.radius / root.share
             color: root.empty ? "transparent" : K.Tokens.color.surface_container
             visible: !root.empty
