@@ -87,6 +87,9 @@ K.Sheet {
     property bool blocked: false
     // An action is under way: its move is playing, or the room has gone dark.
     property bool acting: false
+    // Nothing more is taken: this menu's action is under way, or a restart or shut down is, from
+    // whichever screen's menu, until it is refused.
+    readonly property bool busy: root.acting || Session.going !== ""
     // The room has gone dark and stays so until the machine goes or a key brings it back.
     property bool dark: false
     // The chosen action runs past the apps' locks: Quit anyway.
@@ -161,14 +164,12 @@ K.Sheet {
         root.dark = false;
         root.anyway = false;
         root.locking = false;
-        // A restart or shut down under way takes no other: opened over its dark, the dark stays.
-        if (Session.going !== "") {
-            root.acting = true;
-            if (root.room.active) {
-                root.dark = true;
-                keys.forceActiveFocus();
-                return;
-            }
+        // A restart or shut down under way takes no other (`busy`): opened over its dark, the
+        // dark stays.
+        if (Session.going !== "" && root.room.active) {
+            root.dark = true;
+            keys.forceActiveFocus();
+            return;
         }
         Session.readUptime();
         Session.readStart();
@@ -229,7 +230,7 @@ K.Sheet {
 
     // Moves the keyboard `by` tiles along, round: the tile it lands on plays its look.
     function step(by: int): void {
-        if (root.holding >= 0 || root.acting || root.blocked)
+        if (root.holding >= 0 || root.busy || root.blocked)
             return;
         const n = root.actions.length;
         root.keyed = true;
@@ -238,7 +239,7 @@ K.Sheet {
 
     // The tile `index` acted on from the keyboard: at once, or held while its key is down.
     function press(index: int, event: KeyEvent): void {
-        if (root.acting || root.blocked)
+        if (root.busy || root.blocked)
             return;
         const played = root.looked === index;
         root.keyed = true;
@@ -256,7 +257,7 @@ K.Sheet {
     // Lock or Suspend, from a press: Lock's look plays first when it wasn't already on the desktop
     // (`played`).
     function act(index: int, played: bool): void {
-        if (root.acting || !root.shown)
+        if (root.busy || !root.shown)
             return;
         root.acting = true;
         if (index === root.lockAt) {
@@ -280,7 +281,7 @@ K.Sheet {
     // A held action held to the end: it is the one that runs. The apps that won't quit first, if
     // any, once they are read.
     function commit(index: int): void {
-        if (!root.shown || root.acting || root.blocked || root.waiting)
+        if (!root.shown || root.busy || root.blocked || root.waiting)
             return;
         root.chosen = index;
         if (Inhibitors.reading) {
@@ -331,7 +332,7 @@ K.Sheet {
     // The chosen action, past the apps' locks when `anyway`: the room goes dark, and the action runs
     // once it has.
     function proceed(anyway: bool): void {
-        if (!root.shown || root.acting || root.chosen < 0)
+        if (!root.shown || root.busy || root.chosen < 0)
             return;
         rereading.stop();
         root.blocked = false;
@@ -371,7 +372,7 @@ K.Sheet {
     // The keyboard onto a tile plays its action; the pointer too.
     onCurrentChanged: {
         root.unchecked = false;
-        if (root.shown && root.keyed && !root.acting && !root.blocked)
+        if (root.shown && root.keyed && !root.busy && !root.blocked)
             root.look(root.current);
     }
 
@@ -422,12 +423,17 @@ K.Sheet {
             }
         }
 
-        // logind wouldn't take it, and nothing was stopped: the desktop comes back, from the dark
-        // that stayed when the menu closed too.
+        // logind wouldn't take it, and nothing was stopped: the desktop comes back. `going` is
+        // empty by now, so the close reveals it.
         function onRefused(action: string): void {
             if (root.shown && root.dark)
                 Panels.close();
-            else if (!root.shown && root.room.active && root.room.n.black > 0)
+        }
+
+        // Refused, or a shut down that hung past its limit: the dark that stayed when the menu
+        // closed goes too.
+        function onGoingChanged(): void {
+            if (Session.going === "" && !root.shown && root.room.active && root.room.n.black > 0)
                 root.room.reveal();
         }
     }
@@ -561,7 +567,7 @@ K.Sheet {
         keyHeld: root.keyHeld
         keyed: root.keyed
         blocked: root.blocked
-        still: root.blocked || root.acting || root.waiting
+        still: root.blocked || root.busy || root.waiting
         said: root.said
         facts: Facts.facts(root.current, root.known)
         blocking: root.blockers
@@ -584,12 +590,12 @@ K.Sheet {
                 Inhibitors.refresh();
             } else if (root.holding === index) {
                 root.holding = -1;
-                if (root.shown && !root.acting && !root.blocked && !root.waiting)
+                if (root.shown && !root.busy && !root.blocked && !root.waiting)
                     root.room.letGo(index);
             }
         }
         onPointed: index => {
-            if (root.shown && root.holding < 0 && !root.acting && !root.blocked && !root.waiting) {
+            if (root.shown && root.holding < 0 && !root.busy && !root.blocked && !root.waiting) {
                 root.keyed = true;
                 root.current = index;
                 root.look(index);

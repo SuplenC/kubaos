@@ -13,7 +13,8 @@ QtObject {
     property bool asksAtStart: false
     property var lockedFrom: null
     property bool secure: false
-    // The reboot or power off sent and not refused, as the real one's `dot-session` runs it.
+    // The reboot or power off sent and not refused, as the real one keeps it (`UnderWay`); a test
+    // empties it for one whose limit passed.
     property string going: ""
     property var calls: []
 
@@ -70,7 +71,8 @@ QtObject {
         root.called(action, anyway);
     }
 
-    // logind refused the one under way: nothing was stopped.
+    // logind refused the one under way: nothing was stopped. Emptied before `refused`, as the real
+    // one empties it.
     function refuse(): void {
         const action = root.going;
         root.going = "";

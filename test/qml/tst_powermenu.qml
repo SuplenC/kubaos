@@ -328,6 +328,41 @@ TestCase {
         Session.refuse();
 
         verify(!menu.shown);
+        tryVerify(() => !room.active, moveEnds, `the room gone, still playing "${room.playing}"`);
+        compare(room.n.black, 0);
+    }
+
+    // Closed in the dark of a shut down that never went, past its limit: the desktop comes back.
+    function test_a_shut_down_that_hangs_gives_the_desktop_back() {
+        holdKey(Qt.Key_D);
+        keyRelease(Qt.Key_D);
+        tryVerify(() => Session.calls.length > 0, moveEnds);
+        menu.shown = false;
+        wait(moveEnds / 4);
+        compare(room.n.black, 1);
+
+        Session.going = "";
+
+        tryVerify(() => !room.active, moveEnds, `the room gone, still playing "${room.playing}"`);
+        compare(room.n.black, 0);
+    }
+
+    // Opened on another screen while a shut down is under way, then refused: the tiles take a
+    // hold again.
+    function test_opened_elsewhere_while_under_way_then_refused_the_tiles_come_back() {
+        menu.shown = false;
+        tryVerify(() => !room.active, moveEnds);
+        Session.going = "poweroff";
+        open();
+        verify(menu.busy);
+        verify(!menu.dark, "this screen's room wasn't dark");
+
+        Session.refuse();
+        verify(!menu.busy);
+        holdKey(Qt.Key_R);
+        keyRelease(Qt.Key_R);
+
+        tryVerify(() => calls("reboot").length === 1, moveEnds);
     }
 
     function test_apps_that_wont_quit_ask_first_and_quit_anyway_runs_the_held_action_once() {
@@ -702,7 +737,7 @@ TestCase {
         compare(room.n.black, 1);
 
         menu.shown = true;
-        tryVerify(() => menu.dark && menu.acting, K.Tokens.duration.scene, "opened again over it, it takes nothing");
+        tryVerify(() => menu.dark && menu.busy, K.Tokens.duration.scene, "opened again over it, it takes nothing");
         keyPress(Qt.Key_R);
         wait(hold * 2);
         keyRelease(Qt.Key_R);

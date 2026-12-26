@@ -27,8 +27,9 @@ Singleton {
     // what stood over the desktop as it locked may go then.
     property bool secure: false
     // The reboot or power off under way ("reboot", "poweroff"), from when it is sent until
-    // `dot-session` refuses it, or empty: nothing cancels it, and no other goes meanwhile.
-    readonly property string going: leaving.running ? leaving.action : ""
+    // `dot-session` refuses it, or a minute after logind took it (`UnderWay`), or empty: nothing
+    // cancels it, and no other goes meanwhile.
+    readonly property string going: underWay.action
 
     onLockedChanged: lockFile.setText(locked ? "locked\n" : "")
 
@@ -58,7 +59,7 @@ Singleton {
     }
 
     // The power menu's Reboot or Power off didn't go ahead: logind wouldn't take it, an app holds
-    // a lock, or neither could be read, and `dot-session` stopped nothing.
+    // a lock, or neither could be read, and `dot-session` stopped nothing; or it never started.
     signal refused(string action)
 
     function suspend(): void {
@@ -82,9 +83,8 @@ Singleton {
     }
 
     function leave(action: string, anyway: bool): void {
-        if (leaving.running)
+        if (!underWay.send(action))
             return;
-        leaving.action = action;
         leaving.command = ["dot-session", "leave", action].concat(anyway ? ["--anyway"] : []);
         leaving.running = true;
     }
@@ -99,14 +99,19 @@ Singleton {
         start.running = true;
     }
 
+    UnderWay {
+        id: underWay
+
+        onRefused: action => root.refused(action)
+    }
+
     Process {
         id: leaving
 
-        property string action: ""
-
-        onExited: code => {
-            if (code !== 0)
-                root.refused(leaving.action);
+        onExited: code => underWay.ended(code)
+        onRunningChanged: {
+            if (!leaving.running)
+                underWay.stopped();
         }
     }
 
