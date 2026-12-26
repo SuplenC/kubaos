@@ -56,13 +56,13 @@ K.Section {
             glyph: "terminal",
             title: "kitty — ~/kubaos",
             line: "cargo build --release",
-            why: "cargo build is running"
+            why: "Still running cargo build."
         },
         {
             glyph: "code",
             title: "Zed — main.rs",
             line: "let menu = PowerMenu::new();",
-            why: "main.rs isn't saved"
+            why: "Changes to main.rs aren't saved."
         },
         {
             glyph: "folder",
@@ -71,6 +71,8 @@ K.Section {
             why: ""
         }
     ]
+    // The apps that won't quit: Zed with its icon (a symbol stands in for it), kitty with none, so
+    // its initial.
     readonly property var unsaved: [
         {
             who: "Zed",
@@ -81,7 +83,7 @@ K.Section {
         {
             who: "kitty",
             why: "Still running cargo build.",
-            icon: "terminal",
+            icon: "",
             address: "kitty"
         }
     ]
@@ -89,13 +91,12 @@ K.Section {
             uptime: 273600,
             battery: {
                 percentage: 0.87,
-                icon: "battery_full"
+                icon: "battery_full",
+                asleep: "about 9 days asleep"
             },
             windows: 3,
-            waiting: {
-                version: "0.1.3",
-                codename: "shinjuku"
-            },
+            waiting: true,
+            start: 40,
             blocking: []
         })
 
@@ -145,7 +146,7 @@ K.Section {
         property bool keyed: false
         property bool blocked: false
         property var known: root.calm
-        property string said: Facts.lead(screen.current, screen.known.waiting !== null)
+        property string said: Facts.lead(screen.current, screen.known)
         property bool card: true
 
         readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
@@ -247,7 +248,6 @@ K.Section {
                     said: screen.said
                     facts: Facts.facts(screen.current, screen.known)
                     blocking: root.unsaved
-                    loses: "Zed's changes to main.rs are lost, and cargo build stops."
                 }
             }
         }
@@ -358,7 +358,7 @@ K.Section {
             current: 3
             numbers: Object.assign(root.looked(3, []), root.at(Room.cycling(), K.Tokens.duration.medium + K.Tokens.duration.long / 2))
             known: Object.assign({}, root.calm, {
-                waiting: null
+                waiting: false
             })
         }
 

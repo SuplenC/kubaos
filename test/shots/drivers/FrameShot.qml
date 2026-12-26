@@ -857,21 +857,30 @@ QtObject {
                 menu.look(4);
                 room.held = true;
                 room.seek(1e9);
-                menu.proceed(4);
+                menu.chosen = 4;
+                menu.proceed(false);
                 // The lit sign holds a `slow` after the room's `long`; a group goes out each `short`,
-                // over `medium`, and the glass after the last.
+                // over `medium`, and the glass after the last. A count of groups out is caught just
+                // past the last one's strike, at none of its light, before the next one starts.
                 const out = state === "black" ? 1e9 : Number(state.slice(5));
-                room.seek(out === 0 ? K.Tokens.duration.long + K.Tokens.duration.slow / 2 : out > 5 ? out : K.Tokens.duration.long + K.Tokens.duration.slow + K.Tokens.duration.short * out + K.Tokens.duration.medium);
+                room.seek(out === 0 ? K.Tokens.duration.long + K.Tokens.duration.slow / 2 : out > 5 ? out : K.Tokens.duration.long + K.Tokens.duration.slow + K.Tokens.duration.short * out + K.Tokens.duration.medium * 0.55);
                 return;
             }
+            // The keyboard moved onto Shut down, its look played out; held, the tile half filled
+            // and the room half way into the hold's dusk.
+            menu.keyed = true;
             menu.current = 4;
-            menu.keyed = state === "tip";
+            menu.look(4);
+            room.held = true;
+            room.seek(1e9);
             if (state !== "held")
                 return;
             const tile = driver.find(menu, it => it.committed !== undefined && it.name === "Shut down");
             tile.preview = "pressed";
             tile.hold = 0.5;
             menu.holding = 4;
+            room.hold(4);
+            room.seek(K.Tokens.duration.hold / 2);
         }
     }
 
