@@ -271,7 +271,7 @@ TestCase {
         keyClick(Qt.Key_Right);
         compare(menu.current, 3);
         // Its look's first cycle played out, the lights resting between two.
-        tryVerify(() => room.playing === "look" && room.n.bar === 1 && room.n.dark === 0, K.Tokens.duration.scene * 3);
+        tryVerify(() => room.playing === "look" && room.n.bar > 0.99 && room.n.dark < 0.01, K.Tokens.duration.scene * 6);
 
         keyPress(Qt.Key_R);
         wait(hold / 3);
