@@ -438,6 +438,10 @@ K.Container {
                             body: warningsCredit.told.tipBody ?? ""
                             held: "end"
                             shown: warningsCredit.lit || root.tipShown
+                            // Its glass blurs the clock card under it. Its own card floats on the
+                            // window's content item, outside the clock card, so it never blurs
+                            // itself; with no window it would lie inside, so it blurs nothing.
+                            behind: root.Window.window ? root : null
                         }
                     }
 
