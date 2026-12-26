@@ -26,13 +26,27 @@ render_mb=1900
 
 # renders_beside MB [MEMINFO]: how many renders holding MB each the memory free now holds
 # (MEMINFO's MemAvailable, /proc/meminfo's by default), at most one a core and at least one. The
-# cores alone once started 24 renders, which took 45 GB and got two agents killed.
+# cores alone are no measure: several agents' runs share the machine, and renders started by the
+# cores can take all of its memory.
 renders_beside() {
   local per=$1 meminfo=${2:-/proc/meminfo} free n cores
   free=$(awk '$1 == "MemAvailable:" { print int($2 / 1024) }' "$meminfo")
   cores=$(nproc)
   n=$((${free:-0} / per))
   ((n <= cores)) || n=$cores
+  ((n >= 1)) || n=1
+  echo "$n"
+}
+
+# renders_now MB FIRST RUNNING [MEMINFO]: how many renders holding MB each may run now, RUNNING of
+# them already started: those and as many more as the memory free now holds, never more than
+# FIRST, what it held when they began (a render just started has yet to take its memory), and at
+# least one.
+renders_now() {
+  local per=$1 first=$2 running=$3 meminfo=${4:-/proc/meminfo} free n
+  free=$(awk '$1 == "MemAvailable:" { print int($2 / 1024) }' "$meminfo")
+  n=$((running + ${free:-0} / per))
+  ((n <= first)) || n=$first
   ((n >= 1)) || n=1
   echo "$n"
 }

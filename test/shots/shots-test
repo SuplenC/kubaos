@@ -476,6 +476,15 @@ renders_beside_are_as_many_as_the_free_memory_holds() {
   expect "renders of 1 MB" "$(renders_beside 1 "$T/meminfo")" "$(nproc)"
 }
 
+renders_now_are_those_running_and_as_many_more_as_the_free_memory_holds() {
+  printf 'MemTotal: 64000000 kB\nMemAvailable: 6144000 kB\n' >"$T/meminfo"
+
+  expect "two running, room for three more, at most six" "$(renders_now 2000 6 2 "$T/meminfo")" 5
+  expect "two running, room for three more, at most four" "$(renders_now 2000 4 2 "$T/meminfo")" 4
+  expect "five running, room for none" "$(renders_now 8000 6 5 "$T/meminfo")" 5
+  expect "none running, room for none" "$(renders_now 8000 6 0 "$T/meminfo")" 1
+}
+
 a_bases_cargo_target_stays_with_its_trees_and_goes_with_them() {
   mkdir -p "$CACHE/$C6/target/release" "$CACHE/0123456789abcdef0123456789abcdef01234567/target/release"
   base "$C6" '2 hours' aaaaaaaaaaaa
@@ -506,7 +515,8 @@ for t in a_shell_modules_file_renders_its_surface_alone the_frame_renders_every_
   prune_keeps_the_last_harness_versions_of_a_base prune_trims_no_base_a_run_holds \
   prune_never_touches_anything_but_the_bases_and_scratch prune_refuses_a_folder_that_isnt_the_shots_cache \
   scratch_older_than_a_day_goes_and_newer_stays compiled_qml_older_than_an_hour_goes_and_newer_stays \
-  renders_beside_are_as_many_as_the_free_memory_holds a_bases_cargo_target_stays_with_its_trees_and_goes_with_them; do
+  renders_beside_are_as_many_as_the_free_memory_holds \
+  renders_now_are_those_running_and_as_many_more_as_the_free_memory_holds a_bases_cargo_target_stays_with_its_trees_and_goes_with_them; do
   test_case "${t//_/ }" "$t"
 done
 exit "$failed"

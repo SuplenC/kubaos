@@ -152,15 +152,18 @@ writeShellApplication {
     band=4000
     margin=256
 
-    # beside: how many renders the memory free now holds (MemAvailable), at most one a core and
-    # at least one.
+    # beside RUNNING: how many renders may run at once now, RUNNING of them already started: those
+    # and as many more as the memory free now holds (MemAvailable), at most one a core and at most
+    # QML_SPECIMEN_JOBS when it is set, at least one. Asked again before each render starts, as the
+    # machine's other work takes and gives back memory while this one runs.
     beside() {
       local free n cores each=${toString frameMegabytes}
       [[ $what != shots ]] || each=${toString shotMegabytes}
       free=$(awk '$1 == "MemAvailable:" { print int($2 / 1024) }' /proc/meminfo)
       cores=$(nproc)
-      n=$((''${free:-0} / each))
+      n=$(($1 + ''${free:-0} / each))
       ((n <= cores)) || n=$cores
+      [[ -z ''${QML_SPECIMEN_JOBS:-} ]] || ((n <= QML_SPECIMEN_JOBS)) || n=$QML_SPECIMEN_JOBS
       ((n >= 1)) || n=1
       echo "$n"
     }
@@ -307,8 +310,10 @@ writeShellApplication {
 
     # A render lays its page's parts out one after another. The renders run side by side, as many
     # as the free memory holds, the shots' rasterisers sharing the cores out among them.
-    jobs=$(beside)
-    threads=$((($(nproc) + jobs - 1) / jobs))
+    # The cores are shared out by the renders the memory holds as they start, and none runs beyond
+    # that count however much memory frees later.
+    first=$(beside 0)
+    threads=$((($(nproc) + first - 1) / first))
     work=$(mktemp -d "$dir/.qml-specimen.XXXXXX")
     trap 'kill $(jobs -p) 2>/dev/null || true; wait; rm -rf "$work"' EXIT
     pages=(components)
@@ -322,7 +327,7 @@ writeShellApplication {
       for scale in 1 1.25 1.5 2; do
         for mode in dark light; do
           renders+=("$page $mode-''${scale}x")
-          while (($(jobs -rp | wc -l) >= jobs)); do
+          while running=$(jobs -rp | wc -l) && ((running >= first || running >= $(beside "$running"))); do
             wait -n || true
           done
           log=$work/$page-$mode-''${scale}x.log
@@ -380,7 +385,7 @@ writeShellApplication {
       order=$(sed -n 's/^.*: parts \([a-z0-9 -]*\)$/\1/p' "$log" | grep -v '^done [0-9]*$' | tr ' ' '\n')
       twice=$(sort <<<"$order" | uniq -d)
       if [[ -n $twice ]]; then
-        echo "qml-specimen: two sections of $page share a name, from their titles: $(tr '\n' ' ' <<<"$twice"); each section needs a title of its own" >&2
+        echo "qml-specimen: two sections of $page share a name, from their titles: $(paste -sd ' ' <<<"$twice"); each section needs a title of its own" >&2
         exit 1
       fi
       # One pass over a part arranges each layout once; twice is the most a layout may take, when
@@ -426,7 +431,7 @@ writeShellApplication {
         for ((i = 0; i < bands; i++)); do
           bands_png+=("$work/$name-$part-$i.png")
         done
-        while (($(jobs -rp | wc -l) >= jobs)); do
+        while (($(jobs -rp | wc -l) >= first)); do
           wait -n || true
         done
         join "$dir/$part-$at.png" "$px" "''${bands_png[@]}" &
