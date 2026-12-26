@@ -2238,7 +2238,7 @@ function engine(root: HTMLElement, options: OverviewOptions, redraw: (next: Over
       showSelect();
       return;
     }
-    if (pin.kind === "picked" || pin.kind === "binning" || pin.kind === "pending") return;
+    if (pin.kind === "picked" || pin.kind === "binning" || pin.kind === "pending" || pin.kind === "window" || pin.kind === "placed") return;
     if (pin.kind === "loose") {
       liftThing(pin.what);
       const on = viewOf(desk.focused) ?? views[0]!;
@@ -2246,6 +2246,18 @@ function engine(root: HTMLElement, options: OverviewOptions, redraw: (next: Over
       settle();
       return;
     }
+    const start = centreOf({ space: pin.space });
+    liftSpace(pin.space, start);
+    // Held by its middle, brought onto the middle of the place it is carried to: it snaps in.
+    moveCarry(pin.to.kind === "between" ? zonePoint(pin.to.group, pin.to.index) : pointOf(pin.to));
+    settle();
+  }
+
+  /**
+   * A window's pin: where it sits in a workspace, and where a floating one lands, is read from the
+   * miniature as drawn, so it is played once the sample is on the page.
+   */
+  function applyWindowPin(pin: Pin): void {
     if (pin.kind === "placed") {
       liftWindow(pin.window, centreOf({ window: pin.window }));
       moveCarry(pointOf(pin.to));
@@ -2254,19 +2266,12 @@ function engine(root: HTMLElement, options: OverviewOptions, redraw: (next: Over
       settle();
       return;
     }
-    if (pin.kind === "window") {
-      const start = centreOf({ window: pin.window });
-      liftWindow(pin.window, start);
-      const goal = pointOf(pin.to);
-      const towards = pin.crossing !== undefined ? crossingPoint(pin.window, goal, pin.crossing) : goal;
-      moveCarry(towards);
-      settle();
-      return;
-    }
-    const start = centreOf({ space: pin.space });
-    liftSpace(pin.space, start);
-    // Held by its middle, brought onto the middle of the place it is carried to: it snaps in.
-    moveCarry(pin.to.kind === "between" ? zonePoint(pin.to.group, pin.to.index) : pointOf(pin.to));
+    if (pin.kind !== "window") return;
+    const start = centreOf({ window: pin.window });
+    liftWindow(pin.window, start);
+    const goal = pointOf(pin.to);
+    const towards = pin.crossing !== undefined ? crossingPoint(pin.window, goal, pin.crossing) : goal;
+    moveCarry(towards);
     settle();
   }
 
@@ -2446,16 +2451,23 @@ function engine(root: HTMLElement, options: OverviewOptions, redraw: (next: Over
     },
   };
 
-  // A pin drawn mid-move plays the move once the sample is on the page, held at its moment.
-  const moving = options.pin?.kind === "picked" || options.pin?.kind === "binning" || options.pin?.kind === "pending" ? options.pin : null;
+  // A pin drawn mid-move, or read from what is drawn, plays once the sample is on the page, held
+  // at its moment.
+  const measured = ["picked", "binning", "pending", "window", "placed"];
+  const moving = options.pin && measured.includes(options.pin.kind) ? options.pin : null;
   if (moving) {
     const seen = new ResizeObserver(() => {
       if (!root.isConnected) return;
       seen.disconnect();
+      if (moving.kind === "window" || moving.kind === "placed") {
+        applyWindowPin(moving);
+        return;
+      }
       if (moving.kind === "binning" || moving.kind === "pending") {
         applyZonePin(moving);
         return;
       }
+      if (moving.kind !== "picked") return;
       // Dropped in the slot, then taken back out and carried off, half way to where it was taken.
       dropInBin(moving.what);
       const from = binCentre();

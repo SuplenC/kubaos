@@ -28,6 +28,10 @@ function corner(options: Partial<OverviewOptions>, side: "left" | "right", width
     cut.className = "ov-detail";
     cut.style.setProperty("--detail-w", `calc(${width} * var(--px))`);
     cut.style.setProperty("--detail-h", `calc(${height} * var(--px))`);
+    // The corner is the screen solo mode and the full screen lay out, at 1:1: the overview inside
+    // it keeps its own screen's size, never fitted into the corner.
+    cut.style.setProperty("--screen-width", `calc(${width} * var(--px))`);
+    cut.style.setProperty("--screen-height", `calc(${height} * var(--px))`);
     cut.style.setProperty("--detail-x", side === "left" ? "0px" : `calc(${width - whole.width} * var(--px))`);
     cut.style.setProperty("--detail-y", `calc(${height - whole.height} * var(--px))`);
     cut.append(still(options));
@@ -352,7 +356,7 @@ export default page<Shown>({
       { name: "A workspace, by the keyboard", tone: "accent", filled: false, content: false },
       { name: "A carry's target", tone: "accent", filled: false, content: false },
       { name: "What is carried", tone: "accent", filled: false, content: false },
-      { name: "The delete slot, held in", tone: "burn_error", filled: true, content: false },
+      { name: "The delete slot, held in", tone: "burn_error", filled: false, content: false },
     ],
     looks: { lit: "the tube round the miniature, its glow outside", signsOff: "the tube as glass, no glow" },
     signsOff: () => still({ pin: { kind: "lit", space: "s7" } }),
