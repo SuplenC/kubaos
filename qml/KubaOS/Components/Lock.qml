@@ -18,8 +18,9 @@ import "tint.js" as Tint
 // gives as `notice` (what rings) stands on the glass under the clock, at rest and awake.
 //
 // Its numbers stand where `phase` puts them, or where a move playing has them (`play`, `lockmoves.js`).
-// It always draws in the scheme its owner gives the tokens; the shell gives it the wallpaper's night
-// scheme.
+// It draws in the tokens' scheme, which the shell makes the wallpaper's night one while it is
+// locked, or in the roles its owner gives it (`scheme`), as the wallpaper picker draws each picture
+// in its own. A picture of it (not `live`) takes no keyboard and no pointer.
 Item {
     id: root
 
@@ -69,6 +70,9 @@ Item {
     property bool live: false
     // Held, a move stands where `seek` puts it rather than playing on its own.
     property bool held: false
+    // How much of the clock shows over what its phase or move gives it, 0 to 1: an owner fading it
+    // out while the picture under it changes, as the wallpaper picker's depth does.
+    property real clockShown: 1
     // The desktop's windows, as its still shows them: under the bar, `deskTop` down.
     default property alias still: stillRoom.data
     // What stands under the clock on the glass, `size.panel` wide, a block of its owner's with its
@@ -659,9 +663,11 @@ Item {
         y: clock.boxTop
         width: Math.max(root.clockLeft + root.digitsWidth, root.kickerLeft + root.placeWidth + root.dateWidth) + clock.pad - clock.boxLeft
         height: root.clockTop + root.digitsHeight + clock.pad - clock.boxTop
-        opacity: root.n.clock
+        opacity: root.n.clock * root.clockShown
         visible: opacity > 0
         layer.enabled: clock.cut
+        // Drawn scaled (a picture of the lock), its texture is sampled, never picked pixel by pixel.
+        layer.smooth: true
         layer.effect: ShaderEffect {
             readonly property var city: cityUnder
 
@@ -781,6 +787,8 @@ Item {
         y: root.height - K.Tokens.size.gap - entry.tall + K.Look.snap((1 - root.n.reveal) * K.Tokens.space.s8, root.dpr)
         width: K.Tokens.size.panel
         height: entry.tall
+        // A picture of the lock has a field to show, not one to type in.
+        enabled: root.live
         opacity: root.n.reveal * root.n.entry
         // Shown from the moment waking starts, so the keyboard lands in the field at once.
         visible: root.phase === "awake" || root.playing !== ""
@@ -798,8 +806,9 @@ Item {
                 icon: root.busy ? "hourglass_top" : "lock"
                 placeholder: root.busy ? "Checking…" : root.missed ? root.error : "Password"
                 secret: true
+                scheme: root.scheme
                 trailing: root.reader ? "fingerprint" : ""
-                trailingColor: K.Look.mix(K.Tokens.color.primary, K.Tokens.color.error, root.n.missed)
+                trailingColor: K.Look.mix(root.primaryTone, K.Tokens.color.error, root.n.missed)
                 status: root.moment === "error" ? "Invalid" : "Normal"
                 focused: root.live ? field.activeFocus : true
                 iconShown: 1 - root.n.shut
@@ -845,7 +854,7 @@ Item {
                     opacity: root.n.shut
                     name: "lock_open"
                     size: field.style.icon
-                    color: K.Tokens.color.primary
+                    color: root.primaryTone
                 }
 
                 K.Icon {
@@ -855,7 +864,7 @@ Item {
                     opacity: root.n.printOpen
                     name: "lock_open"
                     size: field.style.icon
-                    color: K.Tokens.color.primary
+                    color: root.primaryTone
                 }
             }
         }
@@ -864,7 +873,8 @@ Item {
     // The picture's tint under the rest digits, read once the picture is in: its pixels under the
     // digits' box as they stand at rest, pushed in, every other one of the picture's own.
     Loader {
-        active: root.picture.toString() !== "" && wallpaper.ready && root.givenTint === "" && root.tint === "" && root.time !== ""
+        // Only for a clock that shows: the picture alone and the desktop draw no digits.
+        active: root.n.clock > 0 && root.picture.toString() !== "" && wallpaper.ready && root.givenTint === "" && root.tint === "" && root.time !== ""
 
         sourceComponent: Canvas {
             id: reader

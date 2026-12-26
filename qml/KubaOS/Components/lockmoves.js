@@ -176,6 +176,16 @@ function lockToPictureReduced() {
     return [track("clock", 1, 0, "short", "standard"), track("push", 0, 0, "instant", "standard", "short")];
 }
 
+// An awake lock to the picture: the field sinks, the blur and the dim clear, the clock fades out
+// and only then lets go of its lift, so nothing stands blurred or raised on the picture alone.
+function awakeToPicture() {
+    return [track("reveal", 1, 0, "medium", "emphasized_accel"), track("dim", 1, 0, "long", "standard"), track("wake", 1, 0, "long", "standard"), track("clock", 1, 0, "short", "standard"), track("lift", 1, 0, "instant", "standard", "short")];
+}
+
+function awakeToPictureReduced() {
+    return [track("entry", 1, 0, "short", "standard"), track("dim", 1, 0, "short", "standard"), track("wake", 1, 0, "short", "standard"), track("clock", 1, 0, "short", "standard"), track("lift", 1, 0, "instant", "standard", "short"), track("reveal", 1, 0, "instant", "standard", "short")];
+}
+
 // Each move by its name, as it plays and with reduce motion, and the phase it leaves the lock in.
 const MOVES = {
     toDesktop: {
@@ -218,20 +228,30 @@ const MOVES = {
         reduced: lockToPictureReduced,
         ends: "picture"
     },
+    awakeToPicture: {
+        tracks: awakeToPicture,
+        reduced: awakeToPictureReduced,
+        ends: "picture"
+    },
     // The pictures either side between desktop and lock: the bar slides out and the clock fades in,
     // or the clock fades out and the bar slides in.
     sideToLock: {
         tracks: () => toPicture(false).concat(pictureToLock(false).map(each => Object.assign({}, each, {
                 cue: ["medium"].concat(each.cue)
             }))),
-        reduced: () => toPictureReduced().concat(pictureToLockReduced()),
-        ends: "rest"
-    },
-    sideToDesktop: {
-        tracks: () => lockToPicture(false).concat(toDesktop(false).map(each => Object.assign({}, each, {
+        reduced: () => toPictureReduced().concat(pictureToLockReduced().map(each => Object.assign({}, each, {
                 cue: ["short"].concat(each.cue)
             }))),
-        reduced: () => lockToPictureReduced().concat(toDesktopReduced()),
+        ends: "rest"
+    },
+    // The picture keeps easing back under the desktop as it comes: its own push, not the desktop's.
+    sideToDesktop: {
+        tracks: () => lockToPicture(false).concat(toDesktop(false).filter(each => each.p !== "push").map(each => Object.assign({}, each, {
+                cue: ["short"].concat(each.cue)
+            }))),
+        reduced: () => lockToPictureReduced().concat(toDesktopReduced().map(each => Object.assign({}, each, {
+                cue: ["short"].concat(each.cue)
+            }))),
         ends: "desktop"
     },
     locking: {
