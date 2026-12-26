@@ -4,10 +4,11 @@ import KubaOS.Components as K
 // The black and the boot splash's sign over everything once Restart or Shut down is held to the
 // end (`PowerRoom`'s numbers): the sign comes up lit as the room goes dark, then goes out a group
 // of tubes at a time, OS first and ク last, and the screen stays black. The sign is the splash's
-// own pictures (`system/files/plymouth/kubaos/`, installed as the Plymouth theme): the dead glass
-// and a layer of tubes per group, drawn at the size the splash draws them, in device pixels at 1,
-// or at 2 on a screen `boot.plymouth_2x_from` device pixels tall or taller, in the exact centre of
-// the screen, so the sign never moves between the shell and the splash.
+// own pictures (`system/files/plymouth/kubaos/`, installed as the Plymouth theme, made by
+// `branding/neon.py`): the dead glass and a layer of tubes per group, drawn at the size the splash
+// draws them, in device pixels at 1, or at 2 on a screen `boot.plymouth_2x_from` device pixels
+// tall or taller that the 2x sign fits across, in the exact centre of the screen, a tie toward the
+// start, as `kubaos.script` lays it out, so the sign never moves between the shell and the splash.
 Item {
     id: root
 
@@ -17,13 +18,23 @@ Item {
     property string folder: "/usr/share/plymouth/themes/kubaos"
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
-    readonly property string suffix: root.height * root.dpr >= K.Tokens.boot.plymouth_2x_from ? "@2x" : ""
+    readonly property bool tall: root.height * root.dpr >= K.Tokens.boot.plymouth_2x_from
+    // A portrait screen tall enough may still be narrower than the 2x sign: it stays at 1.
+    readonly property string suffix: root.tall && wide.status === Image.Ready && wide.sourceSize.width <= root.width * root.dpr ? "@2x" : ""
     // The sign's size in logical pixels: its pictures' own, in device pixels.
     readonly property real signWidth: glass.sourceSize.width / root.dpr
     readonly property real signHeight: glass.sourceSize.height / root.dpr
 
     visible: root.numbers.splash > 0
     opacity: root.numbers.splash
+
+    // The 2x sign's size, read on a screen tall enough for it.
+    Image {
+        id: wide
+
+        visible: false
+        source: root.tall ? `file://${root.folder}/sign-base@2x.png` : ""
+    }
 
     Rectangle {
         anchors.fill: parent

@@ -3,7 +3,7 @@ import QtTest
 import "../../config/quickshell/modules/powermenu/facts.js" as Facts
 
 // What the power menu says before it acts: the line, the facts beside it for each action, from what
-// the shell knows, and the blocker's words.
+// the shell knows, the blocker's words, and the window Show brings forward.
 TestCase {
     name: "PowerFacts"
 
@@ -11,14 +11,11 @@ TestCase {
             percentage: 0.84,
             icon: "battery_5_bar"
         })
-    readonly property var release: ({
-            version: "0.1.3",
-            codename: "shinjuku"
-        })
     readonly property var zed: ({
             who: "Zed",
             why: "2 files unsaved",
-            pid: 4102
+            pid: 4102,
+            pids: [4102, 4110]
         })
 
     function known(extra) {
@@ -26,7 +23,8 @@ TestCase {
             uptime: 273600,
             battery: null,
             windows: 3,
-            waiting: null,
+            waiting: false,
+            start: -1,
             blocking: []
         }, extra);
     }
@@ -59,17 +57,26 @@ TestCase {
         compare(Facts.upFor(data.seconds), data.said);
     }
 
+    // Restart's line says how long a start takes only from one systemd measured, and Suspend's
+    // names the battery only on a machine with one.
     function test_lead() {
-        compare(Facts.lead(3, null), "Off and back on. The oldest fix there is.");
-        compare(Facts.lead(3, release), "Off, update, back on. Takes about 40 s.");
-        compare(Facts.lead(9, null), "");
-    }
-
-    function test_releaseName() {
-        compare(Facts.releaseName(release), "Shinjuku 0.1.3");
-        compare(Facts.releaseName({
-            version: "0.1.3"
-        }), "0.1.3");
+        compare(Facts.lead(3, known({})), "Off and back on. The oldest fix there is.");
+        compare(Facts.lead(3, known({
+            waiting: true
+        })), "Off, update, back on.");
+        compare(Facts.lead(3, known({
+            waiting: true,
+            start: 38.4
+        })), "Off, update, back on. Takes about 40 s.");
+        compare(Facts.lead(3, known({
+            waiting: true,
+            start: 131
+        })), "Off, update, back on. Takes about 2 min.");
+        compare(Facts.lead(1, known({})), "Sleeps until you're back.");
+        compare(Facts.lead(1, known({
+            battery: battery
+        })), "Sleeps until you're back. The battery barely notices.");
+        compare(Facts.lead(9, known({})), "");
     }
 
     function test_facts() {
@@ -89,12 +96,17 @@ TestCase {
             windows: 0
         }), []);
         compare(texts(3, {}), ["Up 3 d 4 h"]);
+        compare(texts(1, {
+            battery: Object.assign({
+                asleep: "about 9 days asleep"
+            }, battery)
+        }), ["84%, about 9 days asleep"]);
         compare(texts(3, {
-            waiting: release
-        }), ["Installs Shinjuku 0.1.3"]);
+            waiting: true
+        }), ["Finishes an update"]);
         compare(texts(4, {
-            waiting: release
-        }), ["Up 3 d 4 h", "0.1.3 waits for a restart"]);
+            waiting: true
+        }), ["Up 3 d 4 h", "An update waits for a restart"]);
     }
 
     // The apps that won't quit name themselves before Log out, Restart and Shut down, in `warning`;
@@ -113,6 +125,13 @@ TestCase {
                     pid: 4101
                 }]
         }), ["2 apps aren't done: Zed, Files", "Up 3 d 4 h"]);
+        compare(texts(2, {
+            blocking: ["Zed", "Files", "rsync", "kitty"].map((who, i) => ({
+                        who: who,
+                        why: "",
+                        pid: 4100 + i
+                    }))
+        }), ["4 apps aren't done: Zed, Files and 2 more"]);
         compare(Facts.facts(3, known({
             blocking: [zed]
         }))[1].kind, "Warning");
@@ -125,6 +144,8 @@ TestCase {
         compare(Facts.quitTitle(2), "Quit them anyway");
         compare(Facts.waitingOn(1), "Waiting on 1 app. It won't quit on its own.");
         compare(Facts.waitingOn(2), "Waiting on 2 apps. They won't quit on their own.");
+        compare(Facts.quitBody(1), "It closes at once; anything unsaved in it is lost.");
+        compare(Facts.quitBody(2), "They close at once; anything unsaved in them is lost.");
     }
 
     function test_windows_that_stay() {
@@ -133,5 +154,33 @@ TestCase {
         verify(!Facts.blocks([zed], 0));
         compare(Facts.whyOf([zed], 4102), "2 files unsaved");
         compare(Facts.whyOf([zed], 4101), "");
+        verify(Facts.blocks([zed], 4110), "an app's second process counts too");
+        compare(Facts.whyOf([zed], 4110), "2 files unsaved");
+    }
+
+    // Show brings forward the app's window used last, on any workspace.
+    function test_windowOf() {
+        const windows = [
+            {
+                address: "a1",
+                pid: 4102,
+                focus: 5
+            },
+            {
+                address: "b2",
+                pid: 4110,
+                focus: 2
+            },
+            {
+                address: "c3",
+                pid: 4101,
+                focus: 0
+            }
+        ];
+        compare(Facts.windowOf(zed, windows), "b2");
+        compare(Facts.windowOf({
+            who: "Gone",
+            pid: 9
+        }, windows), "");
     }
 }

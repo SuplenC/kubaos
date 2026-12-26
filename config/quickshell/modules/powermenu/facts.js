@@ -3,11 +3,14 @@
 // What the power menu says before it acts: the line over the tiles, its facts as chips, and the
 // words of the apps that won't quit, each from what the shell knows (`PowerMenu.qml` reads them).
 //
-// `known` is `{ uptime, battery, windows, waiting, blocking }`: seconds since boot
-// (/proc/uptime), the battery `{ percentage, icon }` or null without one (UPower), how many windows
-// the desktop holds (Hyprland), the release whose install a restart finishes `{ version, codename }`
-// or null when no restart waits (/run/reboot-required, /var/lib/kubaos/release), and the apps
-// holding a lock that blocks a shut down `[{ who, why, pid }]` (logind).
+// `known` is `{ uptime, battery, windows, waiting, start, blocking }`: seconds since boot
+// (/proc/uptime); the battery `{ percentage, icon, asleep }` or null without one (UPower, and
+// `asleep` how long it lasts asleep, "about 9 days asleep", from the sleeps `SleepDrain` measured,
+// empty before any); how many windows the desktop
+// holds (Hyprland); whether an installed update waits for a restart (/run/reboot-required, which
+// names no release); how long the last start took in seconds, or -1 when not known (systemd's
+// timestamps); and the apps holding a lock that blocks a shut down `[{ who, why, pid, pids }]`
+// (logind).
 
 const LOCK = 0;
 const SUSPEND = 1;
@@ -15,9 +18,20 @@ const LOGOUT = 2;
 const RESTART = 3;
 const SHUTDOWN = 4;
 
-// What the action at `index` does, in a sentence; Restart's with an update waiting for it.
-function lead(index, waiting) {
-    return ["Locks the screen. Everything keeps running behind it.", "Sleeps until you're back. The battery barely notices.", "Closes everything you have open. KubaOS stays up.", waiting ? "Off, update, back on. Takes about 40 s." : "Off and back on. The oldest fix there is.", "Closes everything and turns the lights off."][index] ?? "";
+// What the action at `index` does, in a sentence: Suspend's naming the battery only on a machine
+// with one, Restart's with an update waiting for it, and how long the last start took when that
+// was measured.
+function lead(index, known) {
+    const suspend = known.battery ? "Sleeps until you're back. The battery barely notices." : "Sleeps until you're back.";
+    const update = known.start > 0 ? `Off, update, back on. Takes ${about(known.start)}.` : "Off, update, back on.";
+    return ["Locks the screen. Everything keeps running behind it.", suspend, "Closes everything you have open. KubaOS stays up.", known.waiting ? update : "Off and back on. The oldest fix there is.", "Closes everything and turns the lights off."][index] ?? "";
+}
+
+// "about 40 s" to the nearest 5 under a minute, "about 2 min" past it.
+function about(seconds) {
+    if (seconds < 57.5)
+        return `about ${Math.max(5, Math.round(seconds / 5) * 5)} s`;
+    return `about ${Math.round(seconds / 60)} min`;
 }
 
 // The line while a held action is held: once the sign is up, it can't be stopped.
@@ -42,15 +56,15 @@ function upFor(seconds) {
     return `Up ${minutes} min`;
 }
 
-// The release's name as `kubaos update` says it: "Shinjuku 0.1.3", or "0.1.3" without a codename.
-function releaseName(release) {
-    const codename = release.codename ?? "";
-    return codename === "" ? release.version : `${codename.charAt(0).toUpperCase()}${codename.slice(1)} ${release.version}`;
+// The apps' names, the first two and how many more.
+function named(blocking) {
+    const names = blocking.map(each => String(each.who).replace(/\s+/g, " "));
+    return names.length > 2 ? `${names.slice(0, 2).join(", ")} and ${names.length - 2} more` : names.join(", ");
 }
 
 // The chip naming the apps that won't quit, in `warning`.
 function blockedChip(blocking) {
-    const names = blocking.map(each => each.who).join(", ");
+    const names = named(blocking);
     return {
         icon: "warning",
         text: blocking.length === 1 ? `1 app isn't done: ${names}` : `${blocking.length} apps aren't done: ${names}`,
@@ -66,11 +80,13 @@ function facts(index, known) {
             kind: "Neutral"
         });
     const up = chip("schedule", upFor(known.uptime));
-    const battery = known.battery ? chip(known.battery.icon, `${Math.round(known.battery.percentage * 100)}%`) : null;
+    const level = known.battery ? `${Math.round(known.battery.percentage * 100)}%` : "";
+    const battery = known.battery ? chip(known.battery.icon, level) : null;
+    const asleep = known.battery ? chip(known.battery.icon, [level, known.battery.asleep ?? ""].filter(each => each !== "").join(", ")) : null;
     const blocked = known.blocking.length > 0 && index >= LOGOUT ? blockedChip(known.blocking) : null;
     const windows = known.windows > 0 ? chip("desktop_windows", known.windows === 1 ? "1 window closes" : `${known.windows} windows close`) : null;
     const waiting = known.waiting;
-    const lists = [[up, battery], [battery], [blocked ?? windows], [waiting ? chip("system_update_alt", `Installs ${releaseName(waiting)}`) : up, blocked], [blocked, up, waiting ? chip("system_update_alt", `${waiting.version} waits for a restart`) : null]];
+    const lists = [[up, battery], [asleep], [blocked ?? windows], [waiting ? chip("system_update_alt", "Finishes an update") : up, blocked], [blocked, up, waiting ? chip("system_update_alt", "An update waits for a restart") : null]];
     return (lists[index] ?? []).filter(each => each !== null);
 }
 
@@ -84,15 +100,28 @@ function quitTitle(count) {
 }
 
 function quitBody(count) {
-    return count === 1 ? "What it holds is lost." : "What they hold is lost.";
+    return count === 1 ? "It closes at once; anything unsaved in it is lost." : "They close at once; anything unsaved in them is lost.";
+}
+
+// Whether `app` runs as process `pid`: any of its processes holding a lock.
+function runs(app, pid) {
+    return pid > 0 && (app.pids ?? [app.pid]).includes(pid);
 }
 
 // Whether the window of process `pid` belongs to an app that won't quit.
 function blocks(blocking, pid) {
-    return pid > 0 && blocking.some(each => each.pid === pid);
+    return blocking.some(each => runs(each, pid));
 }
 
 // Why the window of process `pid` won't quit, for the chip on it: its app's own words.
 function whyOf(blocking, pid) {
-    return blocking.find(each => each.pid === pid)?.why ?? "";
+    return blocking.find(each => runs(each, pid))?.why ?? "";
+}
+
+// The window Show brings forward for `app`: of Hyprland's windows `[{ address, pid, focus }]`
+// (`focus` its place in the focus history, 0 the latest), the one of its processes used last, on
+// any workspace or screen; or empty.
+function windowOf(app, windows) {
+    const its = windows.filter(each => runs(app, each.pid)).sort((a, b) => a.focus - b.focus);
+    return its[0]?.address ?? "";
 }

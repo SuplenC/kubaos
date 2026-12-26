@@ -28,6 +28,9 @@ Item {
     property var blocking: []
     // Holds the move where it stands: a shot seeks it instead.
     property bool held: false
+    // Who holds the stills set for this screen's room (`Stills`): each screen's room its own, so
+    // one closing never lets go of another's.
+    readonly property string holder: `power:${root.screen?.name ?? ""}`
 
     readonly property var kanjis: ["日", "月", "火", "水", "木", "金", "土"]
     readonly property var windows: root.active ? Stills.on(root.screen) : []
@@ -65,7 +68,7 @@ Item {
     // stepping back.
     function open(): void {
         cycle.stop();
-        Stills.take("power");
+        Stills.take(root.holder);
         root.active = true;
         player.stand(Room.rest(Stills.on(root.screen).length));
         root.play("opening", Room.opening(K.Motion.reduced));
@@ -90,8 +93,11 @@ Item {
 
     function letGo(index: int): void {
         root.play("look", Room.lettingGo(index));
-        if (index === 3 && !K.Motion.reduced)
+        // Restart's lights cycle again at once, from where the hold left them, as its look does.
+        if (index === 3 && !K.Motion.reduced) {
+            root.play("look", Room.cycling());
             cycle.start();
+        }
     }
 
     // The apps that won't quit coming into the card.
@@ -136,6 +142,8 @@ Item {
         numbers.black = 1;
         numbers.sign = 0;
         numbers.windows = 0;
+        // The card faded with the room and stays so as it closes: only the desktop comes back.
+        numbers.sheet = 0;
         numbers.size = K.Motion.reduced ? 1 : K.Tokens.scale.behind;
         player.stand(numbers);
         root.play("revealing", [
@@ -166,15 +174,22 @@ Item {
         ]);
     }
 
-    // The session locked under it: it stands down at once, unseen.
+    // Closed, or the session locked under it: it stands down at once, unseen, its numbers back at
+    // rest, so nothing of it (the dark, the sign) outlives it over the frame.
     function standDown(): void {
         cycle.stop();
-        player.stop();
+        player.stand(Room.rest(0));
+        if (root.active)
+            Stills.forget(root.holder);
         root.active = false;
-        Stills.forget("power");
     }
 
     visible: root.active
+
+    Component.onDestruction: {
+        if (root.active)
+            Stills.forget(root.holder);
+    }
 
     onFinished: name => {
         if (name === "closing" || name === "revealing")

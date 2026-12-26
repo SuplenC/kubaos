@@ -1,0 +1,414 @@
+import QtQuick
+import QtTest
+import KubaOS.Components as K
+import qs.services
+import qs.modules.powermenu
+
+// The power menu driven as it is used, with keys and presses on its tiles and its blocker, over
+// its desktop, as the frame holds them: the action held is the one that runs, once; nothing of the
+// room is left on the desktop however the menu goes; and the black screen comes back on a fresh
+// key or a press anywhere.
+TestCase {
+    id: suite
+
+    name: "PowerMenu"
+    when: windowShown
+    width: Stills.screen.width
+    height: Stills.screen.height
+    visible: true
+
+    // The apps that won't quit, matched to the stand-in desktop's two windows.
+    readonly property var zedAndKitty: [
+        {
+            who: "Zed",
+            why: "Changes to main.rs aren't saved.",
+            pid: 4101
+        },
+        {
+            who: "kitty",
+            why: "Still running cargo build.",
+            pid: 4102
+        }
+    ]
+    readonly property real hold: K.Tokens.duration.hold
+    // Long enough for any of the room's moves, the sign going out the longest.
+    readonly property real moveEnds: K.Tokens.duration.scene * 8
+
+    readonly property PowerMenu menu: frame.item?.menu ?? null
+    readonly property PowerRoom room: frame.item?.room ?? null
+
+    // As the frame holds them: a press where no card lies closes the menu, Esc too. Made once the
+    // stand-in's wallpaper, a path only the shots resolve, is cleared: the desktop draws no picture.
+    Loader {
+        id: frame
+
+        anchors.fill: parent
+        active: false
+
+        sourceComponent: Item {
+            readonly property alias menu: menu
+            readonly property alias room: room
+
+            MouseArea {
+                anchors.fill: parent
+                onClicked: Panels.close()
+            }
+
+            PowerRoom {
+                id: room
+
+                anchors.fill: parent
+                screen: Stills.screen
+            }
+
+            K.Desk {
+                id: desk
+
+                anchors.fill: parent
+
+                FocusScope {
+                    anchors.fill: parent
+                    focus: true
+                    Keys.onEscapePressed: Panels.close()
+
+                    PowerMenu {
+                        id: menu
+
+                        desk: desk
+                        room: room
+                    }
+                }
+            }
+        }
+    }
+
+    // The menu closes as Panels would close it.
+    Connections {
+        target: Panels
+
+        function onClosesChanged(): void {
+            suite.menu.shown = false;
+        }
+    }
+
+    function find(item, test) {
+        if (!item)
+            return null;
+        if (test(item))
+            return item;
+        for (const child of item.children) {
+            const found = find(child, test);
+            if (found)
+                return found;
+        }
+        return null;
+    }
+
+    function tile(name) {
+        return find(menu, it => it.committed !== undefined && it.name === name);
+    }
+
+    function quitAnyway() {
+        return find(menu, it => it.held === true && it.text === "Quit anyway");
+    }
+
+    function calls(name) {
+        return Session.calls.filter(each => each[0] === name);
+    }
+
+    // Opened as the frame opens it, the keyboard on it and its card in.
+    function open() {
+        menu.shown = true;
+        tryCompare(menu, "progress", 1, K.Tokens.duration.scene * 2);
+        tryVerify(() => room.playing === "" || room.n.push === 1, K.Tokens.duration.scene * 2);
+    }
+
+    // Held with `key` until the hold has run its length.
+    function holdKey(key) {
+        keyPress(key);
+        tryVerify(() => menu.dark || menu.blocked || menu.waiting, hold * 3, "the hold ran to its end");
+    }
+
+    function initTestCase() {
+        Wallpapers.current = "";
+        frame.active = true;
+    }
+
+    function init() {
+        Session.locked = false;
+        Session.calls = [];
+        Session.lockedFrom = null;
+        Inhibitors.blocking = [];
+        Inhibitors.answers = true;
+        Inhibitors.fails = false;
+        Inhibitors.next = null;
+        Inhibitors.reading = false;
+        // The pointer off the card, so no tile is pointed at as it opens.
+        mouseMove(suite, 0, 0);
+        open();
+    }
+
+    function cleanup() {
+        menu.shown = false;
+        tryVerify(() => !menu.active && !room.active, moveEnds);
+        verify(!menu.active, "the menu gone");
+        verify(!room.active, `the room gone, still playing "${room.playing}"`);
+        compare(room.n.black, 0, "no black left over the desktop");
+        compare(room.n.splash, 0, "no sign left over the desktop");
+        compare(room.n.dark, 0, "no dusk left over the desktop");
+    }
+
+    function test_the_tile_held_runs_not_the_one_looked_at() {
+        keyClick(Qt.Key_Left);
+        compare(menu.current, 4, "the keyboard on Shut down");
+        tryCompare(room, "playing", "look");
+
+        holdKey(Qt.Key_R);
+        keyRelease(Qt.Key_R);
+
+        tryVerify(() => Session.calls.length > 0, moveEnds);
+        compare(Session.calls, [["reboot", false]]);
+        wait(K.Tokens.duration.long);
+        compare(Session.calls.length, 1, "once");
+    }
+
+    function test_the_pointer_holding_a_tile_runs_that_tile() {
+        keyClick(Qt.Key_Right);
+        const restart = tile("Restart");
+        mouseMove(restart, restart.width / 2, restart.height / 2);
+        mousePress(restart, restart.width / 2, restart.height / 2);
+        tryVerify(() => menu.dark, hold * 3);
+        mouseRelease(restart, restart.width / 2, restart.height / 2);
+
+        tryVerify(() => Session.calls.length > 0, moveEnds);
+        compare(Session.calls, [["reboot", false]]);
+    }
+
+    function test_the_key_that_finished_the_hold_still_down_leaves_the_action_on() {
+        holdKey(Qt.Key_D);
+        verify(menu.dark);
+
+        // Still held: what a key repeats as, never released between.
+        keyPress(Qt.Key_D);
+        keyPress(Qt.Key_D);
+        verify(menu.shown, "the repeat brings nothing back");
+        keyRelease(Qt.Key_D);
+
+        tryVerify(() => Session.calls.length > 0, moveEnds);
+        compare(Session.calls, [["poweroff", false]]);
+    }
+
+    function test_a_fresh_key_in_the_dark_brings_the_desktop_back() {
+        holdKey(Qt.Key_D);
+        keyRelease(Qt.Key_D);
+        const closes = Panels.closes;
+
+        keyClick(Qt.Key_A);
+
+        compare(Panels.closes, closes + 1);
+        verify(!menu.shown);
+        wait(moveEnds / 2);
+        compare(Session.calls, [], "nothing ran");
+    }
+
+    function test_a_press_where_the_card_lay_in_the_dark_brings_the_desktop_back() {
+        keyClick(Qt.Key_S);
+        tryVerify(() => calls("suspend").length === 1, moveEnds);
+        verify(menu.dark);
+        const closes = Panels.closes;
+
+        mouseClick(menu, menu.width / 2, menu.height / 2);
+
+        compare(Panels.closes, closes + 1, "the press reached the frame");
+        verify(!menu.shown);
+    }
+
+    function test_a_modifier_pressed_mid_hold_still_lets_it_go() {
+        keyPress(Qt.Key_D);
+        wait(hold / 3);
+        // Ctrl changes the key's text, not the key.
+        keyPress(Qt.Key_Control, Qt.ControlModifier);
+        keyRelease(Qt.Key_D, Qt.ControlModifier);
+        keyRelease(Qt.Key_Control);
+
+        compare(menu.keyHeld, -1, "the release was the held key's");
+        wait(hold);
+        verify(!menu.dark, "let go early, it acts not at all");
+        compare(Session.calls, []);
+    }
+
+    function test_esc_mid_hold_leaves_nothing_of_the_room() {
+        keyClick(Qt.Key_Left);
+        holdKeyPart(Qt.Key_D);
+
+        keyClick(Qt.Key_Escape);
+        verify(!menu.shown);
+        keyRelease(Qt.Key_D);
+
+        // cleanup() finds the room gone and nothing of it left.
+        wait(hold);
+        compare(Session.calls, []);
+    }
+
+    function test_a_hold_ending_as_the_menu_fades_does_nothing() {
+        const shut = tile("Shut down");
+        mouseMove(shut, shut.width / 2, shut.height / 2);
+        mousePress(shut, shut.width / 2, shut.height / 2);
+        wait(hold * 3 / 4);
+
+        menu.shown = false;
+        wait(hold);
+        mouseRelease(shut, shut.width / 2, shut.height / 2);
+
+        verify(!menu.dark, "nothing went dark");
+        wait(moveEnds / 2);
+        compare(Session.calls, []);
+    }
+
+    function test_letting_restart_go_early_cycles_its_lights_at_once() {
+        keyClick(Qt.Key_Right);
+        keyClick(Qt.Key_Right);
+        keyClick(Qt.Key_Right);
+        compare(menu.current, 3);
+        // Its look's first cycle played out, the lights resting between two.
+        tryVerify(() => room.playing === "look" && room.n.bar === 1 && room.n.dark === 0, K.Tokens.duration.scene * 3);
+
+        keyPress(Qt.Key_R);
+        wait(hold / 3);
+        keyRelease(Qt.Key_R);
+        const left = room.n.dark;
+
+        // A cycle dims the glass and darkens the room; the hold's dusk alone only lifts.
+        tryVerify(() => room.n.bar < 1 && room.n.dark > left, K.Tokens.duration.medium * 2, "a cycle starts at once");
+    }
+
+    function test_lock_from_another_tile_plays_its_look_a_long_first() {
+        keyClick(Qt.Key_Left);
+        tryCompare(room, "playing", "look");
+
+        keyClick(Qt.Key_L);
+
+        wait(K.Tokens.duration.long / 2);
+        compare(Session.calls, [], "the look plays first");
+        tryVerify(() => calls("lockFrom").length === 1, K.Tokens.duration.long * 2);
+        compare(Session.lockedFrom.look.windows, 0, "the lock takes the look's windows hidden");
+        Session.locked = true;
+        verify(!room.active, "locked, the room stands down under the lock");
+    }
+
+    function test_locked_from_the_dark_leaves_no_black_over_the_desktop() {
+        keyClick(Qt.Key_S);
+        tryVerify(() => calls("suspend").length === 1, moveEnds);
+        compare(room.n.black, 1);
+
+        Session.locked = true;
+
+        verify(!room.active);
+        compare(room.n.black, 0);
+        compare(room.n.splash, 0);
+    }
+
+    function test_refused_the_desktop_comes_back() {
+        holdKey(Qt.Key_R);
+        keyRelease(Qt.Key_R);
+        tryVerify(() => calls("reboot").length === 1, moveEnds);
+
+        Session.refused("reboot");
+
+        verify(!menu.shown);
+    }
+
+    function test_apps_that_wont_quit_ask_first_and_quit_anyway_runs_the_held_action_once() {
+        Inhibitors.blocking = suite.zedAndKitty;
+        keyClick(Qt.Key_Left);
+        holdKey(Qt.Key_R);
+        keyRelease(Qt.Key_R);
+        verify(menu.blocked);
+        compare(Inhibitors.reads > 0, true);
+
+        // As the blocker rises, before it has the keyboard: the arrows move nothing.
+        keyClick(Qt.Key_Right);
+        keyClick(Qt.Key_Tab);
+        compare(menu.current, 3, "still on Restart");
+        verify(menu.blocked);
+
+        const quit = quitAnyway();
+        tryVerify(() => card().blocker.first.activeFocus, K.Tokens.duration.medium * 3);
+        quit.forceActiveFocus();
+        keyPress(Qt.Key_Return);
+        tryVerify(() => menu.dark, hold * 3, "Quit anyway held to its end");
+        keyRelease(Qt.Key_Return);
+        verify(!quit.activeFocus, "the keyboard left the hidden button");
+
+        tryVerify(() => Session.calls.length > 0, moveEnds);
+        compare(Session.calls, [["reboot", true]]);
+        wait(hold * 2);
+        compare(Session.calls.length, 1, "once");
+    }
+
+    function test_esc_as_the_blocker_rises_goes_back_to_the_tiles() {
+        Inhibitors.blocking = suite.zedAndKitty;
+        keyClick(Qt.Key_Left);
+        holdKey(Qt.Key_D);
+        keyRelease(Qt.Key_D);
+        verify(menu.blocked);
+
+        keyClick(Qt.Key_Escape);
+
+        verify(menu.shown, "the menu stays");
+        verify(!menu.blocked);
+        compare(room.playing, "look", "the look plays again");
+        tryVerify(() => Math.abs(room.n.dark - K.Tokens.opacity.power_dusk) < 0.01, K.Tokens.duration.slow * 2, "back at the look's dusk");
+    }
+
+    function test_esc_from_the_blocker_goes_back_to_the_tiles() {
+        Inhibitors.blocking = suite.zedAndKitty;
+        holdKey(Qt.Key_O);
+        keyRelease(Qt.Key_O);
+        tryVerify(() => card().blocker.first.activeFocus, K.Tokens.duration.medium * 3);
+
+        keyClick(Qt.Key_Escape);
+
+        verify(menu.shown);
+        verify(!menu.blocked);
+        compare(menu.chosen, -1);
+    }
+
+    function test_a_hold_ending_while_the_apps_are_read_waits_for_them() {
+        Inhibitors.answers = false;
+        holdKey(Qt.Key_D);
+        keyRelease(Qt.Key_D);
+        verify(menu.waiting, "it waits for the answer");
+        verify(!menu.dark);
+
+        Inhibitors.next = suite.zedAndKitty;
+        Inhibitors.answer();
+
+        verify(menu.blocked, "they were holding it");
+        compare(Session.calls, []);
+    }
+
+    function test_apps_quitting_while_the_blocker_asks_let_the_action_on() {
+        Inhibitors.blocking = suite.zedAndKitty;
+        holdKey(Qt.Key_D);
+        keyRelease(Qt.Key_D);
+        verify(menu.blocked);
+
+        Inhibitors.next = [];
+        Inhibitors.refresh();
+
+        verify(!menu.blocked, "none left, back to the tiles");
+        compare(Session.calls, []);
+    }
+
+    function card() {
+        return find(menu, it => it.blocker !== undefined && it.actions !== undefined && it.keyHeld !== undefined && it !== menu);
+    }
+
+    // Held with `key` part of the way.
+    function holdKeyPart(key) {
+        keyPress(key);
+        wait(hold / 2);
+        verify(!menu.dark && menu.keyHeld >= 0);
+    }
+}

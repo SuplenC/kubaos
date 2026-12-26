@@ -78,7 +78,11 @@ K.Stack {
             color: K.Tokens.color.on_surface
         }
 
+        // The apps' names are theirs and may be long: their chip gives way to the short facts and
+        // cuts its words at the card's edge.
         K.Row {
+            id: chips
+
             gap: K.Tokens.space.s8
             align: "centre"
 
@@ -86,12 +90,18 @@ K.Stack {
                 model: root.facts
 
                 delegate: K.Chip {
+                    id: chip
+
                     required property var modelData
 
-                    text: modelData.text
-                    icon: modelData.icon
-                    kind: modelData.kind
+                    text: chip.modelData.text
+                    icon: chip.modelData.icon
+                    kind: chip.modelData.kind
                     tabStop: false
+                    Component.onCompleted: {
+                        if (chip.modelData.kind === "Warning")
+                            chips.yields = chip;
+                    }
                 }
             }
         }

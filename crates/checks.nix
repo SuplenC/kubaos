@@ -53,11 +53,11 @@ in
   # list's rows coming and going, the scan schedule, how the radio tabs order what is in range.
   # The screenshots' stand-ins (test/shots/fakes) take Quickshell's, Kotodama's and the services'
   # place, so a module of the shell can be tested on its own: the Command menu's Action panel and
-  # forms, a notification's menu, the system monitor's readings. The shell's own components are
-  # `qs.components`, and the Overview's and the frame's modules, `qs.modules.overview` and
-  # `qs.modules.frame` (the keys round its panels), each with a qmldir made as
-  # `test/shots/stage.py` makes it, since Quickshell names them and Qt's runner doesn't.
-  # Offscreen, as the sandbox has no display.
+  # forms, a notification's menu, the system monitor's readings, the power menu's holds, the
+  # Overview and the keys round the frame's panels. The shell's own components and modules are
+  # `qs.components` and `qs.modules.<name>`, each with a qmldir made as `test/shots/stage.py` makes
+  # it, since Quickshell names them and Qt's runner doesn't; a module's `WlrLayershell` bindings are
+  # dropped as the harness drops them. Offscreen, as the sandbox has no display.
   qml-logic =
     pkgs.runCommand "kubaos-qml-logic"
       {
@@ -74,14 +74,18 @@ in
       ''
         export HOME=$(mktemp -d)
         export XDG_RUNTIME_DIR=$HOME
-        # A directory of the shell as the module Quickshell names it: its files, and a qmldir.
+        # The files of the shell's folder $1 as the module $2.
         module() {
-          local dir=$PWD/imports/$(echo "$1" | tr . /)
-          mkdir -p $dir
-          cp ${src}/config/quickshell/$2/* $dir
+          local dest=$PWD/imports/$(echo "$2" | tr . /)
+          mkdir -p "$dest"
+          for file in ${src}/config/quickshell/$1/*.qml ${src}/config/quickshell/$1/*.js; do
+            [ -e "$file" ] || continue
+            grep -v -E '^[[:space:]]*WlrLayershell\.[[:alnum:]_]+[[:space:]]*:' "$file" > "$dest/$(basename "$file")" || true
+          done
           {
-            echo "module $1"
-            for file in $dir/*.qml; do
+            echo "module $2"
+            for file in "$dest"/*.qml; do
+              [ -e "$file" ] || continue
               name=$(basename "$file" .qml)
               if grep -q "pragma Singleton" "$file"; then
                 echo "singleton $name 1.0 $name.qml"
@@ -89,11 +93,13 @@ in
                 echo "$name 1.0 $name.qml"
               fi
             done
-          } > $dir/qmldir
+          } > "$dest/qmldir"
         }
-        module qs.components components
-        module qs.modules.overview modules/overview
-        module qs.modules.frame modules/frame
+        module components qs.components
+        for dir in ${src}/config/quickshell/modules/*/; do
+          name=$(basename "$dir")
+          module "modules/$name" "qs.modules.$name"
+        done
         ${pkgs.qt6.qtdeclarative}/bin/qmltestrunner -import ${kubaos-components}/lib/qt-6/qml -import ${src}/test/shots/fakes -import $PWD/imports -input ${src}/test/qml 2>&1 | tee log
         # A message from the QML engine fails the check, as it fails the e2e checks: some, as a
         # row whose making outlives its list, are info lines no TestCase can catch.

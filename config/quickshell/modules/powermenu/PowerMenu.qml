@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Hyprland
 import KubaOS.Components as K
 import qs.services
@@ -9,15 +10,19 @@ import "facts.js" as Facts
 // five tiles, Lock, Suspend, Log out, Restart and Shut down; the action the keyboard is on plays
 // out on the desktop behind it first (`room`, `PowerRoom.qml`). Lock and Suspend act at once; Log
 // out, Restart and Shut down are held for `duration.hold`, and let go early they act not at all.
-// Held to the end while apps won't quit (logind's blocking locks), the card asks first: those apps,
-// each with Show, and Quit anyway, held. The action runs once its move has played: the room gone
-// dark (the sign going out, for Restart and Shut down), or the lock's look settled for Lock.
+// The action that runs is always the tile held, once. Held to the end while apps won't quit
+// (logind's blocking locks, read again as the hold starts and waited for as it ends), the card asks
+// first: those apps, each with Show, and Quit anyway, held, which runs the held action past their
+// locks. The action runs once its move has played: the room gone dark (the sign going out, for
+// Restart and Shut down), or the lock's look settled for Lock.
 //
 // Keys: ← → or Tab and Shift+Tab move along the tiles, round; L and S act at once, O, R and D are
 // held; Enter or Space is the tile's own; Esc closes it, or in the blocker goes back to the tiles.
 // The letters are the actions' own (L is Lock), so only the arrows and Tab move. The pointer over
 // a tile puts the keyboard there. Once the room has gone dark and nothing has taken the machine
-// down, any key or a press brings the desktop back.
+// down (logind refused it, or it is slow), a fresh key or a press anywhere brings the desktop
+// back; a key still repeating from the hold does not. However the menu goes, the desktop is left
+// as it was.
 K.Sheet {
     id: root
 
@@ -64,33 +69,57 @@ K.Sheet {
     // The tile whose action plays on the desktop, or -1: none as the menu opens, until the keyboard
     // or the pointer moves.
     property int looked: -1
-    // The tile a key holds down, or -1.
+    // The tile a key holds down, or -1, and that key: its scan code and its key, which a modifier
+    // pressed during the hold doesn't change.
     property int keyHeld: -1
+    property int heldCode: 0
+    property int heldKey: 0
     // The tile being held, by the pointer or a key, or -1.
     property int holding: -1
     // Whether the keyboard has moved since the menu opened: its tooltip shows from then.
     property bool keyed: false
-    // The apps that won't quit are up in the card, for the held action at `current`.
+    // The held action held to the end, which is what runs: through the blocker and Quit anyway
+    // too, whatever the keyboard does meanwhile. -1 until one is.
+    property int chosen: -1
+    // Held to the end while the apps that won't quit were still being read: it goes on once they are.
+    property bool waiting: false
+    // The apps that won't quit are up in the card, for the chosen action.
     property bool blocked: false
     // An action is under way: its move is playing, or the room has gone dark.
     property bool acting: false
     // The room has gone dark and stays so until the machine goes or a key brings it back.
     property bool dark: false
+    // The chosen action runs past the apps' locks: Quit anyway.
+    property bool anyway: false
 
     readonly property var blocking: Inhibitors.blocking
-    // The same, each with its window on the desktop's still where it has one (`address`, or empty):
-    // Show brings it forward.
-    readonly property var blockers: root.blocking.map(each => Object.assign({}, each, {
-                address: root.room.windows.find(window => window.pid === each.pid)?.address ?? ""
+    // Hyprland's windows, `{ address, pid, focus, app }`, for Show: on every workspace and screen.
+    readonly property var everyWindow: Hyprland.toplevels.values.map(each => ({
+                address: each.address,
+                pid: each.lastIpcObject?.pid ?? 0,
+                focus: each.lastIpcObject?.focusHistoryID ?? Infinity,
+                app: each.lastIpcObject?.class ?? ""
             }))
+    // The apps that won't quit, each with the window Show brings forward where it has one
+    // (`address`, or empty) and its icon where its desktop entry names one (`source`).
+    readonly property var blockers: root.blocking.map(each => {
+        const address = Facts.windowOf(each, root.everyWindow);
+        const window = root.everyWindow.find(w => w.address === address);
+        return Object.assign({}, each, {
+            address: address,
+            source: root.iconOf(window?.app || each.who)
+        });
+    })
     readonly property var known: ({
             uptime: Session.uptime,
             battery: Battery.available ? {
                 percentage: Battery.percentage,
-                icon: Battery.icon
+                icon: Battery.icon,
+                asleep: SleepDrain.said
             } : null,
             windows: Hyprland.toplevels.values.length,
-            waiting: Updates.restartWaits && Updates.release.version ? Updates.release : null,
+            waiting: Updates.restartWaits,
+            start: Session.startSeconds,
             blocking: root.blocking
         })
 
@@ -101,6 +130,8 @@ K.Sheet {
     contentWidth: root.tilesWidth + K.Tokens.space.s16 * 2
     contentHeight: card.implicitHeight
     showing: root.room.n.sheet
+    // The card's glass blurs the room it lies over, drawn in its own window.
+    behind: root.room.active ? root.room : null
     // HAZARD: keep the size unanimated as it opens. A layout arranges itself only once it is shown,
     // so the first opening learns the card's height as it starts, and animating it grows the card
     // while it fades in. Once open, it settles into the blocker's height over `medium`.
@@ -112,12 +143,16 @@ K.Sheet {
         root.keyHeld = -1;
         root.holding = -1;
         root.keyed = false;
+        root.chosen = -1;
+        root.waiting = false;
         root.blocked = false;
         root.acting = false;
         root.dark = false;
+        root.anyway = false;
         Session.readUptime();
+        Session.readStart();
         Updates.readWaiting();
-        Inhibitors.read();
+        Inhibitors.refresh();
         root.room.blocking = Qt.binding(() => root.blocking);
         root.room.open();
         keys.forceActiveFocus();
@@ -126,6 +161,9 @@ K.Sheet {
         if (root.shown)
             return;
         lockWait.stop();
+        rereading.stop();
+        root.waiting = false;
+        root.keyHeld = -1;
         if (root.dark)
             root.room.reveal();
         else if (!Session.locked)
@@ -134,13 +172,23 @@ K.Sheet {
         root.dark = false;
     }
 
+    // The icon of the app named `app` (its window's class, or the name its lock gives), as its
+    // desktop entry names it, or empty: its initial stands in. Read again once the entries are
+    // scanned, which finishes seconds after the shell starts.
+    function iconOf(app: string): string {
+        if (DesktopEntries.applications.values.length === 0)
+            return "";
+        const icon = DesktopEntries.heuristicLookup(app)?.icon ?? "";
+        return icon === "" ? "" : icon.startsWith("/") ? `file://${icon}` : Quickshell.iconPath(icon, true);
+    }
+
     // What the line says: the action, or while it is held, that it is going, or the apps it waits on.
     readonly property string said: {
         if (root.blocked)
             return Facts.waitingOn(root.blocking.length);
         if (root.holding === root.current && root.actions[root.current].held)
             return Facts.holding(root.current);
-        return Facts.lead(root.current, root.known.waiting !== null);
+        return Facts.lead(root.current, root.known);
     }
 
     // Plays the action at `index` on the desktop, coming from the one played before.
@@ -151,39 +199,44 @@ K.Sheet {
         root.looked = index;
     }
 
-    // Moves the keyboard `by` tiles along, round.
+    // Moves the keyboard `by` tiles along, round: the tile it lands on plays its look.
     function step(by: int): void {
-        if (root.holding >= 0 || root.acting)
+        if (root.holding >= 0 || root.acting || root.blocked)
             return;
         const n = root.actions.length;
-        root.current = (root.current + by + n) % n;
         root.keyed = true;
+        root.current = (root.current + by + n) % n;
     }
 
     // The tile `index` acted on from the keyboard: at once, or held while its key is down.
-    function press(index: int): void {
-        if (root.acting)
+    function press(index: int, event: KeyEvent): void {
+        if (root.acting || root.blocked)
             return;
-        root.current = index;
+        const played = root.looked === index;
         root.keyed = true;
-        if (root.actions[index].held)
+        if (root.actions[index].held) {
+            root.current = index;
+            root.heldCode = event.nativeScanCode;
+            root.heldKey = event.key;
             root.keyHeld = index;
-        else
-            root.act(index);
+        } else {
+            root.act(index, played);
+            root.current = index;
+        }
     }
 
-    // Lock or Suspend, from a press.
-    function act(index: int): void {
-        if (root.acting)
+    // Lock or Suspend, from a press: Lock's look plays first when it wasn't already on the desktop
+    // (`played`).
+    function act(index: int, played: bool): void {
+        if (root.acting || !root.shown)
             return;
         root.acting = true;
         if (index === root.lockAt) {
-            // The lock's look plays first when it isn't already on the desktop.
-            if (root.looked !== root.lockAt) {
+            if (played) {
+                root.lockNow();
+            } else {
                 root.look(root.lockAt);
                 lockWait.start();
-            } else {
-                root.lockNow();
             }
             return;
         }
@@ -195,24 +248,47 @@ K.Sheet {
         Session.lockFrom(root.room.screen.name, root.room.lockLook());
     }
 
-    // A held action held to the end: the apps that won't quit first, if any.
+    // A held action held to the end: it is the one that runs. The apps that won't quit first, if
+    // any, once they are read.
     function commit(index: int): void {
-        if (root.blocking.length > 0) {
-            root.blocked = true;
-            root.room.block();
-            blockerFocus.start();
+        if (!root.shown || root.acting || root.blocked || root.waiting)
+            return;
+        root.chosen = index;
+        if (Inhibitors.reading) {
+            root.waiting = true;
             return;
         }
-        root.proceed(index);
+        root.decide();
     }
 
-    // Log out, Restart or Shut down, past what holds it: the room goes dark, and the action runs
+    // The chosen action, now that what holds it is read: asks first, or goes.
+    function decide(): void {
+        root.waiting = false;
+        if (!root.shown || root.chosen < 0)
+            return;
+        if (root.blocking.length > 0) {
+            root.blocked = true;
+            root.room.letGo(root.chosen);
+            root.room.block();
+            blockerFocus.start();
+            rereading.start();
+            return;
+        }
+        root.proceed(false);
+    }
+
+    // The chosen action, past the apps' locks when `anyway`: the room goes dark, and the action runs
     // once it has.
-    function proceed(index: int): void {
+    function proceed(anyway: bool): void {
+        if (!root.shown || root.acting || root.chosen < 0)
+            return;
+        rereading.stop();
         root.blocked = false;
+        root.anyway = anyway;
         root.acting = true;
         root.dark = true;
-        if (index === root.logoutAt)
+        keys.forceActiveFocus();
+        if (root.chosen === root.logoutAt)
             root.room.logOut();
         else
             root.room.goDown();
@@ -220,7 +296,12 @@ K.Sheet {
 
     // Back from the blocker to the tiles, the look playing again.
     function unblock(): void {
+        if (!root.blocked)
+            return;
+        rereading.stop();
         root.blocked = false;
+        root.room.letGo(root.chosen);
+        root.chosen = -1;
         keys.forceActiveFocus();
     }
 
@@ -232,7 +313,7 @@ K.Sheet {
 
     // The keyboard onto a tile plays its action; the pointer too.
     onCurrentChanged: {
-        if (root.shown && root.keyed && !root.acting)
+        if (root.shown && root.keyed && !root.acting && !root.blocked)
             root.look(root.current);
     }
 
@@ -247,7 +328,7 @@ K.Sheet {
             else if (name === "loggingOut")
                 Session.logout();
             else if (name === "goingDown")
-                (root.current === root.restartAt ? Session.reboot : Session.poweroff)();
+                (root.chosen === root.restartAt ? Session.reboot : Session.poweroff)(root.anyway);
         }
     }
 
@@ -263,6 +344,25 @@ K.Sheet {
             if (root.shown)
                 Panels.close();
             root.room.standDown();
+        }
+
+        // logind wouldn't take it, and nothing was stopped: the desktop comes back.
+        function onRefused(action: string): void {
+            if (root.shown && root.dark)
+                Panels.close();
+        }
+    }
+
+    Connections {
+        target: Inhibitors
+
+        // The apps that won't quit, read: a hold that ended while they were read goes on, and the
+        // blocker goes back to the tiles once none is left.
+        function onRead(): void {
+            if (root.waiting)
+                root.decide();
+            else if (root.blocked && root.blocking.length === 0)
+                root.unblock();
         }
     }
 
@@ -285,29 +385,53 @@ K.Sheet {
         }
     }
 
+    // While the blocker asks, the apps are read again every `scene`: one that has quit leaves it.
+    Timer {
+        id: rereading
+
+        interval: K.Tokens.duration.scene
+        repeat: true
+        onTriggered: Inhibitors.refresh()
+    }
+
     Item {
         id: keys
 
         anchors.fill: parent
         focus: true
 
-        // Whether `event` is the key of the tile a key holds.
+        // Whether `event` lets go of the key that holds a tile: the same key, whatever modifier
+        // went down since. A synthesized event has no scan code; its key says.
         function releases(event: KeyEvent): bool {
             if (root.keyHeld < 0)
                 return false;
-            const letter = root.actions[root.keyHeld].key;
-            return event.text.toUpperCase() === letter || event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space;
+            return root.heldCode !== 0 ? event.nativeScanCode === root.heldCode : event.key === root.heldKey;
         }
 
         Keys.onPressed: event => {
             const k = event.key;
             if (root.dark) {
+                // The key that finished the hold still repeats: only a fresh press brings the
+                // desktop back.
                 event.accepted = true;
-                Panels.close();
+                if (!event.isAutoRepeat && root.keyHeld < 0)
+                    Panels.close();
                 return;
             }
+            // The blocker is rising and hasn't the keyboard yet: only Esc, back to the tiles.
+            if (root.blocked) {
+                event.accepted = true;
+                if (k === Qt.Key_Escape)
+                    root.unblock();
+                return;
+            }
+            // Esc closes the menu; while a held action waits on the apps' answer, nothing else moves.
             if (k === Qt.Key_Escape)
                 return;
+            if (root.waiting) {
+                event.accepted = true;
+                return;
+            }
             event.accepted = true;
             if (k === Qt.Key_Right || k === Qt.Key_Tab) {
                 root.step(1);
@@ -320,10 +444,10 @@ K.Sheet {
             if (event.isAutoRepeat || root.keyHeld >= 0 || root.holding >= 0)
                 return;
             const lettered = root.actions.findIndex(action => action.key === event.text.toUpperCase());
-            if (lettered >= 0)
-                root.press(lettered);
+            if (lettered >= 0 && (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) === 0)
+                root.press(lettered, event);
             else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space)
-                root.press(root.current);
+                root.press(root.current, event);
             else
                 event.accepted = false;
         }
@@ -333,45 +457,56 @@ K.Sheet {
             event.accepted = true;
             root.keyHeld = -1;
         }
-        onActiveFocusChanged: root.keyHeld = -1
+        onActiveFocusChanged: {
+            if (!keys.activeFocus)
+                root.keyHeld = -1;
+        }
     }
 
     PowerCard {
         id: card
 
         width: parent.width
+        // Gone dark, the card takes no press: one where it lay brings the desktop back.
+        enabled: !root.dark
         actions: root.actions
         current: root.current
         keyHeld: root.keyHeld
         keyed: root.keyed
         blocked: root.blocked
-        still: root.blocked || root.acting
+        still: root.blocked || root.acting || root.waiting
         said: root.said
         facts: Facts.facts(root.current, root.known)
         blocking: root.blockers
         rise: root.room.n.rise
         blockerShown: root.room.n.blocker
-        onActivated: index => root.act(index)
+        onActivated: index => root.act(index, root.looked === index)
         onCommitted: index => root.commit(index)
         onHolding: (index, held) => {
             if (held) {
+                // The tile held is the action: the keyboard comes onto it, and the apps that won't
+                // quit are read again for its end.
+                root.keyed = true;
+                root.current = index;
                 root.holding = index;
                 root.look(index);
                 root.room.hold(index);
+                Inhibitors.refresh();
             } else if (root.holding === index) {
                 root.holding = -1;
-                if (!root.acting && !root.blocked)
+                if (root.shown && !root.acting && !root.blocked && !root.waiting)
                     root.room.letGo(index);
             }
         }
         onPointed: index => {
-            if (root.holding < 0 && !root.acting && !root.blocked) {
+            if (root.holding < 0 && !root.acting && !root.blocked && !root.waiting) {
                 root.keyed = true;
                 root.current = index;
+                root.look(index);
             }
         }
         onShown: address => root.show(address)
-        onQuit: root.proceed(root.current)
+        onQuit: root.proceed(true)
         onBack: root.unblock()
     }
 }

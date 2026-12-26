@@ -80,7 +80,9 @@ Item {
                 opacity: still.refuse
                 kind: "Warning"
                 icon: "warning"
-                text: still.look?.why ?? ""
+                // The app's own words, one line, cut at the window's edge.
+                text: (still.look?.why ?? "").replace(/\s+/g, " ")
+                room: still.width - 2 * K.Tokens.space.s12
                 tabStop: false
             }
         }

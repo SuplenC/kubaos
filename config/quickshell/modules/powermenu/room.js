@@ -234,6 +234,9 @@ function lockLook(value) {
     const numbers = rest(0);
     for (const each of opening(false).concat(previewing(LOCK, 0, [], false)))
         numbers[each.p] = value(each.to);
+    // The look has faded every window out, each by its own number, which the lock doesn't read:
+    // it takes them all as gone.
+    numbers.windows = 0;
     return numbers;
 }
 

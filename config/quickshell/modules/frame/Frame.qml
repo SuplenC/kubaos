@@ -384,6 +384,7 @@ Scope {
         PowerSplash {
             anchors.fill: parent
             numbers: powerRoom.n
+            visible: powerRoom.active && powerRoom.n.splash > 0
         }
     }
 

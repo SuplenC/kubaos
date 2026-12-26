@@ -96,9 +96,11 @@ FocusScope {
                         gap: K.Tokens.space.s12
                         align: "centre"
 
-                        // The app's initial: a lock names its app, not its symbol.
+                        // The app's icon where its desktop entry names one, its initial where
+                        // it names none.
                         K.IconTile {
                             icon: line.modelData.icon ?? ""
+                            source: line.modelData.source ?? ""
                             name: line.modelData.who
                             size: "Md"
                         }

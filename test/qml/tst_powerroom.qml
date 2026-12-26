@@ -208,6 +208,7 @@ TestCase {
         compare(look.barred, 0);
         compare(look.size, 0.9);
         compare(look.push, 1);
+        compare(look.windows, 0, "the windows the look faded stay gone on the lock");
     }
 
     // Before a track starts its number holds its start; the last started one holds the number.
