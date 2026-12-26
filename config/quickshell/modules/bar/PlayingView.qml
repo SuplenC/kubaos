@@ -15,6 +15,9 @@ BarItem {
     property string artist: ""
     property bool playing: false
     property bool compact: false
+    // Out of sight, the bar slid away: the song's words hold at their start, as they do when
+    // folded away or paused, so nothing scrolls unseen.
+    property bool unseen: false
     // Whether the players menu is open from the icon.
     property bool menuOpen: false
     // A sample's: one circle held hovered or pressed, `{ part, state }`: "icon", "previous", "play"
@@ -85,7 +88,7 @@ BarItem {
                 id: words
 
                 x: K.Tokens.space.s4
-                held: !root.playing
+                held: !root.playing || !root.shows || root.unseen
                 pinned: root.scrolled
                 parts: [
                     {

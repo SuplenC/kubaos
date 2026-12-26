@@ -11,6 +11,8 @@ PlayingView {
     id: root
 
     required property QsWindow window
+    // The bar's screen: the players menu opens on that screen's bar alone.
+    required property ShellScreen screen
     // `Players`' active MprisPlayer, untyped so the screenshots' stand-in players can take its place.
     readonly property var player: Players.active
     readonly property var players: Players.players
@@ -20,7 +22,7 @@ PlayingView {
     function openMenu(): void {
         if (!root.window)
             return;
-        if (Panels.current === "playersmenu")
+        if (root.menuOpen)
             Panels.close();
         else
             Panels.open("playersmenu");
@@ -46,10 +48,15 @@ PlayingView {
     title: root.player?.trackTitle ?? ""
     artist: root.player?.trackArtist ?? ""
     playing: root.player?.isPlaying ?? false
-    menuOpen: Panels.current === "playersmenu"
+    menuOpen: Panels.current === "playersmenu" && Panels.screen === root.screen
     onMenuOpenChanged: {
         if (root.menuOpen)
             root.place();
+    }
+    // The last player gone takes its menu, and the keyboard the menu held, with it.
+    onWantedChanged: {
+        if (!root.wanted && root.menuOpen)
+            Panels.close();
     }
     onIconPressed: root.openMenu()
     onPlayPressed: Players.togglePlaying(root.player)
@@ -65,7 +72,7 @@ PlayingView {
         menu: true
         fixedWidth: K.Tokens.size.menu
         y: Math.max(K.Tokens.space.s8, Math.min(root.anchorY, parent.height - height - K.Tokens.space.s8))
-        shown: Panels.current === "playersmenu"
+        shown: root.menuOpen
 
         K.Menu {
             id: menu

@@ -237,6 +237,7 @@ Scope {
                 window: root
                 layout: Settings.barLayout
                 opacity: powerRoom.active ? powerRoom.n.bar : 1
+                seen: root.reveal > 0
 
                 HoverHandler {
                     id: onBar

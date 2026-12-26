@@ -28,6 +28,8 @@ Item {
     required property ShellScreen screen
     required property QsWindow window
     property string layout: "bar"
+    // False while the bar is slid away over a full-screen window: what moves on it holds still.
+    property bool seen: true
     // The pointer has rested on the bell: the frame shows the peek.
     readonly property bool bellPeeking: bell.peeking
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
@@ -61,6 +63,9 @@ Item {
     readonly property real out: root.band ? 0 : root.gap
     readonly property real pad: root.band ? root.gap : K.Tokens.space.s4
     readonly property real clear: K.Tokens.space.s40
+    // How far the title may reach: to the clock's clear space, less an island's ends and the gap
+    // between the two.
+    readonly property real titleReach: Math.max(0, middle.x + clock.x - start.x - left.x - title.x - root.clear - (root.islands ? 2 * root.pad + root.gap : 0))
     // Where the glass ends at the bottom, which the cards hang under, in every layout alike.
     readonly property real foot: root.band ? K.Tokens.size.bar : root.out + K.Tokens.size.bar_strip
     // The glass's pieces, for the window's input: one, or an island per group.
@@ -289,8 +294,9 @@ Item {
                 y: K.Look.centre(left.height - height, root.dpr)
                 visible: title.title !== "" && root.shown.title
                 // Up to the clock's clear space, and an island's ends and the gap between the two, or
-                // `space.s8` before now playing.
-                room: playing.shows ? Math.max(0, playing.x - left.x - title.x - K.Tokens.space.s8) : Math.max(0, middle.x + clock.x - start.x - left.x - title.x - root.clear - (root.islands ? 2 * root.pad + root.gap : 0))
+                // `space.s8` before now playing. In islands now playing follows the title, so its
+                // room is measured from the clock, never from now playing, which would only shrink.
+                room: !playing.shows ? root.titleReach : root.islands ? Math.max(0, root.titleReach - playing.width - K.Tokens.space.s8) : Math.max(0, playing.x - left.x - title.x - K.Tokens.space.s8)
                 screen: root.screen
             }
         }
@@ -306,6 +312,8 @@ Item {
         x: root.islands ? left.x + left.width + K.Tokens.space.s8 : K.Look.snap(middle.x + clock.x - start.x - K.Tokens.space.s8 - playing.width, root.dpr)
         y: root.centred(K.Tokens.size.bar_row)
         window: root.window
+        screen: root.screen
+        unseen: !root.seen
         compact: root.shown.playing === "folded"
         // Gone from a bar too narrow for it: laid out still, drawn nowhere.
         folded: root.shown.playing === "none"
