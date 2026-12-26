@@ -16,16 +16,17 @@ import { icon } from "../../lib/icon.ts";
 import { iconButton } from "../../lib/icon-button.ts";
 import { iconTile } from "../../lib/icon-tile.ts";
 import { keyHints } from "../../lib/keycap.ts";
-import { container, fill, filling, gap, grid, header, row, stack } from "../../lib/layout.ts";
-import { dropLine, type ListItem, listDisclosure, listLabel, listNote, type ListRowSpec, listRow, listRows, type RowPinned, scrolled, scrollingList } from "../../lib/list.ts";
+import { container, fill, filling, fillingHeight, gap, grid, header, row, stack } from "../../lib/layout.ts";
+import { dropLine, type ListItem, listDisclosure, listLabel, listNote, type ListRowSpec, listRow, listRows, type RowPinned, scrolled, scrollingList, well } from "../../lib/list.ts";
+import { declare } from "../../lib/probe.ts";
 import { hang, screen, sheet } from "../../lib/sheet.ts";
 import { slider } from "../../lib/slider.ts";
 import { switchControl } from "../../lib/switch.ts";
 import { tabs } from "../../lib/tabs.ts";
-import { clamped, text } from "../../lib/text.ts";
+import { clamped, text, wrapped } from "../../lib/text.ts";
 import { tile, type TileOptions } from "../../lib/tile.ts";
 import { cubic, durationMs } from "../../lib/tokens.ts";
-import { tooltip } from "../../lib/tooltip.ts";
+import { floatingTooltip, tooltip } from "../../lib/tooltip.ts";
 import { settings } from "../../site/settings.ts";
 import { bellPill, statusPill, sysmonPill } from "./bar-parts.ts";
 
@@ -152,7 +153,7 @@ export type Capture = "idle" | "recording" | "replay";
 export function capture(state: Capture = "idle", elapsed = "0:42", pinned?: Pinned): HTMLElement {
   const recording = state === "recording";
   // Red only while recording: the replay buffer keeps a quiet line.
-  const status = recording ? clamped(`Recording · ${elapsed}`, "mono", "error") : clamped(state === "replay" ? "Replay buffer on" : "Screenshot or record", "small", "on_surface_variant");
+  const status = recording ? declare(clamped(`Recording · ${elapsed}`, "mono", "error"), { variable: true }) : clamped(state === "replay" ? "Replay buffer on" : "Screenshot or record", "small", "on_surface_variant");
   const lines = stack(0, "start", clamped("Capture", "body_strong"), status);
   let first = true;
   const sm = (glyph: string, label: string, kind: "Tonal" | "Danger" | "Filled" = "Tonal") => {
@@ -183,9 +184,19 @@ export interface Sliders {
 export const POWER_STOPS = ["Super Saver", "Power Saver", "Balanced", "Performance", "Max Performance"] as const;
 export const POWER_ICONS = ["bedtime", "eco", "balance", "bolt", "rocket_launch"] as const;
 
-function volumeIcon(volume: number): string {
+/** The volume's symbol at a level from 0 to 1, as `Audio.qml` picks it. */
+export function volumeIcon(volume: number): string {
   return volume <= 0 ? "volume_off" : volume < 0.34 ? "volume_mute" : volume < 0.67 ? "volume_down" : "volume_up";
 }
+
+/** The brightness's symbol at a level from 0 to 1, as `Brightness.qml` picks it. */
+export function brightnessIcon(brightness: number): string {
+  return brightness < 0.34 ? "brightness_low" : brightness < 0.67 ? "brightness_medium" : "brightness_high";
+}
+
+// The slider's even thirds step its symbol at 1/3 and 2/3, where `brightnessIcon` steps at 0.34
+// and 0.67: the same symbol at every whole percent, which is all `brightnessctl` sets.
+const BRIGHTNESS_LEVELS = ["brightness_low", "brightness_medium", "brightness_high"] as const;
 
 /** Volume, brightness and the power stops, compact, `space.s8` apart. */
 export function sliders(options: Sliders = {}): HTMLElement {
@@ -194,10 +205,15 @@ export function sliders(options: Sliders = {}): HTMLElement {
   const pinned = options.pinned ? { pinned: options.pinned } : {};
   const parts = [
     slider({ icon: volumeIcon(volume), size: "Compact", value: volume, toggle: { icon: "volume_off", words: "Muted", label: "Mute", toggledLabel: "Unmute", on: options.muted ?? false }, ...pinned }),
-    ...(options.brightness === false ? [] : [slider({ icon: "brightness_medium", size: "Compact", value: options.brightness ?? 0.7 })]),
+    ...(options.brightness === false ? [] : [brightness(options.brightness ?? 0.7)]),
     slider({ icon: POWER_ICONS[power]!, icons: POWER_ICONS, size: "Compact", stops: POWER_STOPS.length, index: power, names: POWER_STOPS }),
   ];
   return stack("s8", "start", ...parts.map(filling));
+}
+
+/** The brightness's compact slider, its symbol stepping with the level as the shell's does. */
+function brightness(value: number): HTMLElement {
+  return slider({ icon: brightnessIcon(value), levels: BRIGHTNESS_LEVELS, size: "Compact", value });
 }
 
 // The radio wells.
@@ -217,19 +233,41 @@ export interface WellOptions {
 /** A row still being found, a scan's: a tiled two-line row's place. */
 const skeletonRow = (share: number): ListRowSpec => ({ title: "", icon: "bluetooth", tile: true, loading: true, share });
 
-/** The rows `space.s4` apart in a scrolling well, `space.s12` in, as the radio tabs' `LiveList` holds them. */
+/** `rows`, each in a room of its own that carries the `space.s4` under it, as a live list's rows are. */
+function roomsOf(rows: readonly WellRow[], options: WellOptions = {}): HTMLElement {
+  const column = document.createElement("span");
+  column.className = "k-live-rows";
+  rows.forEach((item, index) => {
+    const room = document.createElement("span");
+    room.className = "cc-room";
+    room.append(item instanceof HTMLElement ? item : listRow(item, index === options.current, index === options.current ? options.pinned : undefined));
+    column.append(room);
+  });
+  return column;
+}
+
+/**
+ * The rows in a scrolling well, `space.s12` in, as the radio tabs' `LiveList` holds them: each in a
+ * room of its own that carries the `space.s4` under it, so the rooms open and close as a scan
+ * changes them and no layout stands round them.
+ */
 export function radioWell(rows: readonly WellRow[], options: WellOptions = {}): HTMLElement {
-  return scrollingList(rows, {
-    height: options.height ?? "100%",
+  const column = roomsOf(rows, options);
+  const items = [...column.children].map((room) => room.firstElementChild as HTMLElement);
+  const { box, pane } = scrolled("ScrollingList", column, { height: options.height ?? "100%" });
+  listRows(box, pane, () => items, {
     ...(options.current !== undefined ? { current: options.current } : {}),
     ...(options.pinned ? { pinned: options.pinned } : {}),
     ...(options.focused ? { focused: true } : {}),
   });
+  return box;
 }
 
 /** The well holding something else in its place: the connection form, or an empty state. */
 export function wellOf(content: HTMLElement, height = "100%"): HTMLElement {
-  return scrolled("ScrollingList", content, { height }).box;
+  const { box, pane } = scrolled("ScrollingList", content, { height });
+  pane.classList.add("cc-pane");
+  return box;
 }
 
 // Wi-Fi.
@@ -329,7 +367,7 @@ export const BT_FORM: Form = { icon: "speaker", title: "JBL Flip 6", subtitle: "
 /** The form: the item on a large tile, its name and line, what it asks, the status, Cancel and the action. */
 export function connectForm(form: Form): HTMLElement {
   const tileOf = iconTile({ glyph: form.icon, size: "Lg", accent: true });
-  const name = clamped(form.title, "headline");
+  const name = declare(clamped(form.title, "headline"), { variable: true });
   const subtitle = row("s4", "centre", ...(form.subtitleIcon ? [icon(form.subtitleIcon, "var(--type-small-icon)", "var(--color-on_surface_variant)")] : []), clamped(form.subtitle, "small", "on_surface_variant"));
   const asks: HTMLElement[] = [];
   if (form.ask === "field") {
@@ -339,7 +377,7 @@ export function connectForm(form: Form): HTMLElement {
   // The status line keeps its room while empty, so a status arriving moves nothing.
   const status = document.createElement("span");
   status.className = "cc-status";
-  status.append(clamped(form.status ?? "", "small", form.failed ? "error" : "on_surface_variant"));
+  status.append(wrapped(form.status ?? "", "small", form.failed ? "error" : "on_surface_variant"));
   const cancel = button({ label: "Cancel", kind: "Text", ...(form.focus === "cancel" ? { pinned: "lit" as const } : {}) });
   const act = button({ label: form.action, kind: "Filled", disabled: form.ready === false, ...(form.focus === "action" && form.ready !== false ? { pinned: "lit" as const } : {}) });
   const actions = row("s8", "centre", cancel, fill(), act);
@@ -364,14 +402,19 @@ export function btOff(kind: "off" | "blocked" | "none" = "off"): HTMLElement {
 
 // Output.
 
-export const OUTPUTS: readonly ListRowSpec[] = [
+export const OUTPUTS: readonly ListRowSpec[] = named([
   { title: "Built-in Audio Analog Stereo", subtitle: "Built-in · Default output", icon: "speaker", checked: true },
   { title: "WH-1000XM4", subtitle: "Bluetooth", icon: "bluetooth", checked: false },
-];
+]);
 
 /** The outputs in their well, the default checked, `space.s12` above the first and below the last. */
 export function outputs(rows: readonly ListRowSpec[] = OUTPUTS, options: WellOptions = {}): HTMLElement {
-  return radioWell(rows, options);
+  return scrollingList(rows, {
+    height: options.height ?? "100%",
+    ...(options.current !== undefined ? { current: options.current } : {}),
+    ...(options.pinned ? { pinned: options.pinned } : {}),
+    ...(options.focused ? { focused: true } : {}),
+  });
 }
 
 // Keyboard.
@@ -405,7 +448,7 @@ function accentsChip(on: boolean, explaining: boolean): HTMLElement {
   if (!explaining) return made;
   const hints = stack("s8", "start", keyHints([["Left Alt+E", "then"], ["E", "types é"]]), keyHints([["Left Alt+U", "then"], ["O", "types ö"]]));
   const tip = tooltip("Mac accents on Left Alt", `${on ? "On" : "Off"}. Type accents as a Mac does: hold Left Alt with the accent's key, then type the letter.`, hints);
-  return stack("s8", "start", tip, made);
+  return floatingTooltip(made, tip, { side: "above", shown: true });
 }
 
 /**
@@ -421,7 +464,7 @@ export function keyboardTab(options: KeyboardOptions = {}): HTMLElement {
   const parts: HTMLElement[] = [];
   layouts.forEach((layout, index) => {
     const lifted = options.drag?.from === index;
-    const made = listRow({ title: layout.name, subtitle: layout.spelling, icon: "keyboard", tile: true, accent: index === active, checked: index === active, lifted }, index === selected || lifted, index === selected ? (options.pinned ?? "lit") : undefined);
+    const made = listRow({ title: layout.name, subtitle: layout.spelling, icon: "keyboard", tile: true, named: true, accent: index === active, checked: index === active, lifted }, index === selected || lifted, index === selected ? (options.pinned ?? "lit") : undefined);
     if (options.drag && options.drag.to === index && options.drag.to < options.drag.from) parts.push(dropLine());
     rows.push(made);
     parts.push(filling(made));
@@ -436,19 +479,17 @@ export function keyboardTab(options: KeyboardOptions = {}): HTMLElement {
     iconButton({ icon: "add", label: "Add a language", kind: "Tonal", size: "Sm", hintAbove: true, disabled: layouts.length >= 4 }),
     iconButton({ icon: "close", label: "Remove", kind: "Text", size: "Sm", hintAbove: true, disabled: !(selected >= 0 && layouts.length > 1) }),
   );
-  const grow = document.createElement("span");
-  grow.className = "cc-grow";
-  const column = document.createElement("span");
-  column.className = "cc-keys";
-  column.append(...parts, grow, filling(toolbar));
-  const box = wellOf(column);
-  const pane = box.querySelector<HTMLElement>(".k-list-pane");
+  const column = stack("s4", "start", ...parts);
+  column.classList.add("k-list-rows", "cc-layouts");
+  const { box, pane } = scrolled("ScrollingList", column, { height: "100%" });
+  toolbar.classList.add("cc-toolbar");
+  box.append(toolbar);
   listRows(box, pane, () => rows, {
     ...(selected >= 0 ? { current: selected, pinned: options.pinned ?? "lit", focused: true } : {}),
     ...(options.onTake ? { onTake: options.onTake } : {}),
   });
   if (!options.problem) return box;
-  return stack("s12", "start", filling(box), clamped(options.problem, "body", "error"));
+  return stack("s12", "start", fillingHeight(filling(box)), declare(wrapped(options.problem, "body", "error"), { variable: true }));
 }
 
 export const MATCHES: readonly ListRowSpec[] = [
@@ -461,22 +502,27 @@ export const MATCHES: readonly ListRowSpec[] = [
 export function addView(options: { query?: string; matches?: readonly ListRowSpec[]; empty?: "searching" | "none" | "offline" } = {}): HTMLElement {
   const head = row("s8", "centre", iconButton({ icon: "arrow_back", label: "Back", kind: "Text", size: "Sm" }), clamped("Add a language", "body_strong"));
   const search = field({ icon: "search", placeholder: "Search languages and layouts", value: options.query ?? "pol", pinned: "lit" });
-  let below: HTMLElement;
+  let below: HTMLElement[];
   if (options.empty) {
     const said = {
       searching: { icon: "search", title: "Searching…", body: "The layouts show up here." },
       none: { icon: "search_off", title: "No match", body: `No layout matches “${options.query ?? "xyzzy"}”.` },
       offline: { icon: "error", title: "Nothing to search", body: "The Command menu's search (kotodamad) isn't running." },
     }[options.empty];
-    below = emptyState(said);
+    below = [filling(emptyState(said))];
   } else {
     const matches = options.matches ?? MATCHES;
-    below = stack("s4", "start", ...matches.map((spec, index) => filling(listRow({ ...spec, adds: true }, index === 0))));
+    below = matches.map((spec, index) => filling(listRow({ ...spec, adds: true }, index === 0)));
   }
+  // The search and its matches one under another, as the shell's view holds them: the matches
+  // scroll under the search, so no scrolling list's layout stands round the whole.
   const column = document.createElement("span");
-  column.className = "cc-keys";
-  column.append(filling(head), filling(search), filling(below));
-  return wellOf(column);
+  column.className = "k-list-pane cc-keys";
+  column.append(filling(head), filling(search), ...below);
+  const box = well("ScrollingList", column);
+  box.dataset.scrolls = "";
+  box.style.setProperty("--height", "100%");
+  return box;
 }
 
 // The panel.
@@ -566,8 +612,8 @@ export function onScreen(panel: HTMLElement, height = TALL, reveal?: number): HT
 
 /** The well as the form takes the list's place: both in it, the two cross-fading. */
 export function swapping(rows: readonly WellRow[], form: Form, formShown: boolean, height = "100%"): HTMLElement {
-  const column = stack("s4", "start", ...rows.map((each) => filling(each instanceof HTMLElement ? each : listRow(each))));
-  column.classList.add("k-list-rows", "cc-list");
+  const column = roomsOf(rows);
+  column.classList.add("cc-list");
   const over = connectForm(form);
   over.classList.add("cc-overlay");
   column.style.opacity = formShown ? "0" : "1";

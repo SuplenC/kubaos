@@ -6,6 +6,7 @@ import { button } from "../../lib/button.ts";
 import { shown, type Words } from "../../lib/content.ts";
 import { figure, tick } from "../../lib/figure.ts";
 import { icon } from "../../lib/icon.ts";
+import { declare } from "../../lib/probe.ts";
 import { clamped, text } from "../../lib/text.ts";
 import { filling, row, stack, within } from "../../lib/layout.ts";
 import { captionedBar, progressBar, setProgress } from "../../lib/progress.ts";
@@ -27,7 +28,7 @@ function captioned(words: string | null, fraction = 0.41): HTMLElement {
 /** A bar with its label above it: what is going on at the start, how far at the end. */
 function labelled(words: string, fraction: number, danger = false, room = ROOM): HTMLElement {
   const percent = figure(`${Math.round(fraction * 100).toLocaleString()}%`, "label_number", "on_surface_variant");
-  const head = row("s12", "centre", filling(clamped(words, "label", "on_surface_variant")), percent);
+  const head = row("s12", "centre", filling(declare(clamped(words, "label", "on_surface_variant"), { variable: true })), percent);
   return within(room, stack("s8", "start", filling(head), progressBar({ fraction, danger })));
 }
 
@@ -93,7 +94,7 @@ export default page<"empty" | "loading">({
   slug: "progress-bar",
   title: "ProgressBar",
   lede: "Work that knows how far it is: a pill across its room, its fill following the work.",
-  code: { rust: "progress::bar", qml: "ProgressBar", unbuilt: "day without glow: not built yet" },
+  code: { rust: "progress::bar", qml: "ProgressBar" },
   stage: { live, hint: "press Fetch a chunk", daylight: true },
   variants: [
     { name: "Following", for: "a download, an update, a copy", sample: () => labelled("Downloading the system image", 0.42) },

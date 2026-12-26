@@ -15,3 +15,13 @@
 .l-room[data-glass] {
   background: var(--color-surface_container_low);
 }
+
+/* A page's room half an app's least height, or as tall as the page's words where they need more. */
+.l-tall {
+  min-height: calc(var(--size-app_min_height) / 2);
+}
+
+.l-tall > .k-page {
+  flex: 1 0 auto;
+  height: auto;
+}

@@ -8,10 +8,52 @@
 # or `-` for the whole window.
 bar                      bar            FrameShot   900,0,700,40      bar
 bar-traymenu             bar            FrameShot   900,0,700,320     bar traymenu
+bar-workspacemenu        bar            FrameShot   0,0,500,360       bar workspacemenu
+bar-workspacecarry       bar            FrameShot   0,0,400,40        bar workspacecarry
+bar-workspacesubmenu     bar            FrameShot   0,0,500,360       bar workspacesubmenu
+bar-workspacegroupmenu   bar            FrameShot   0,0,500,360       bar workspacegroupmenu
+bar-workspacerefused     bar            FrameShot   0,0,560,40        bar workspacerefused
+bar-workspacerename      bar            FrameShot   0,0,400,40        bar workspacerename
 bar-dnd                  bar            FrameShot   900,0,700,40      bar dnd
 bar-nobell               bar            FrameShot   900,0,700,40      bar nobell
 bar-dnd-empty            bar            FrameShot   900,0,700,40      bar dnd-empty
 bar-preview              bar            FrameShot   0,0,800,40        bar preview
+bar-floating             bar            FrameShot   -                 bar floating
+bar-islands              bar            FrameShot   -                 bar islands
+bar-maximised            bar            FrameShot   -                 bar maximised
+bar-max-floating         bar            FrameShot   -                 bar maximised-floating
+bar-max-islands          bar            FrameShot   -                 bar maximised-islands
+bar-fullscreen           bar            FrameShot   -                 bar fullscreen
+bar-peek                 bar            FrameShot   -                 bar fullscreen-peek
+bar-peek-islands         bar            FrameShot   -                 bar fullscreen-islands
+bar-marks-numbers        bar            FrameShot   0,0,400,40        bar marks-numbers
+bar-marks-kanji          bar            FrameShot   0,0,400,40        bar marks-kanji
+bar-marks-dots           bar            FrameShot   0,0,400,40        bar marks-dots
+bar-marks-dashes         bar            FrameShot   0,0,400,40        bar marks-dashes
+bar-marks-current        bar            FrameShot   0,0,400,40        bar marks-current
+bar-urgent               bar            FrameShot   0,0,400,40        bar urgent
+bar-command              bar            FrameShot   0,0,400,40        bar command
+bar-hover-command        bar            FrameShot   0,0,400,80        bar hover-command
+bar-hover-workspaces     bar            FrameShot   0,0,400,80        bar hover-workspaces
+bar-hover-layout         bar            FrameShot   0,0,700,80        bar hover-layout
+bar-hover-status         bar            FrameShot   900,0,700,80      bar hover-status
+bar-hover-clock          bar            FrameShot   400,0,800,80      bar hover-clock
+bar-press-status         bar            FrameShot   900,0,700,80      bar press-status
+bar-more                 bar            FrameShot   512,0,512,480     bar more
+bar-3840                 bar            FrameShot   -                 bar 3840-floating
+bar-2560                 bar            FrameShot   -                 bar 2560-floating
+bar-1920                 bar            FrameShot   -                 bar 1920-floating
+bar-1440                 bar            FrameShot   -                 bar 1440-floating
+bar-1280                 bar            FrameShot   -                 bar 1280-floating
+bar-1024                 bar            FrameShot   -                 bar 1024-floating
+bar-640                  bar            FrameShot   -                 bar 640-floating
+bar-540                  bar            FrameShot   -                 bar 540-floating
+bar-3840-band            bar            FrameShot   -                 bar 3840
+bar-3840-islands         bar            FrameShot   -                 bar 3840-islands
+bar-1280-band            bar            FrameShot   -                 bar 1280
+bar-1280-islands         bar            FrameShot   -                 bar 1280-islands
+bar-540-band             bar            FrameShot   -                 bar 540
+bar-540-islands          bar            FrameShot   -                 bar 540-islands
 controlcenter            controlcenter  FrameShot   1176,0,424,1000   controlcenter
 controlcenter-wifi       controlcenter  FrameShot   1176,0,424,1000   controlcenter wifi
 controlcenter-wifi-form  controlcenter  FrameShot   1176,0,424,1000   controlcenter wifi-form
@@ -34,25 +76,57 @@ controlcenter-scanning   controlcenter  FrameShot   1176,0,424,1000   controlcen
 controlcenter-proxy      controlcenter  FrameShot   1176,0,424,1000   controlcenter proxy
 controlcenter-proxy-off  controlcenter  FrameShot   1176,0,424,1000   controlcenter proxy-lan-off
 controlcenter-proxy-ovpn controlcenter  FrameShot   1176,0,424,1000   controlcenter proxy-openvpn
-clock                    clock          FrameShot   400,0,800,800     clock answer
-clock-settings           clock          FrameShot   400,0,800,800     clock settings
-clock-select-closed      clock          FrameShot   400,0,800,800     clock select-closed
-counters                 counters       FrameShot   1000,0,600,720    counters
-counters-stop            counters       FrameShot   1000,0,600,720    counters stop
-counters-menu            counters       FrameShot   1000,0,600,720    counters menu
-counters-hold            counters       FrameShot   1000,0,600,720    counters hold
-counters-auto            counters       FrameShot   1000,0,600,720    counters auto
-counters-auto-unread     counters       FrameShot   1000,0,600,720    counters auto-unread
-counters-auto-invalid    counters       FrameShot   1000,0,600,720    counters auto-invalid
-counters-reach           counters       FrameShot   1000,0,600,720    counters reach
-counters-rename          counters       FrameShot   1000,0,600,720    counters rename
-counters-rename-invalid  counters       FrameShot   1000,0,600,720    counters rename-invalid
-counters-value           counters       FrameShot   1000,0,600,720    counters value
-counters-value-invalid   counters       FrameShot   1000,0,600,720    counters value-invalid
-counters-new             counters       FrameShot   1000,0,600,720    counters new
-counters-history         counters       FrameShot   1000,0,600,720    counters history
-counters-history-week    counters       FrameShot   1000,0,600,720    counters history-week
-counters-history-empty   counters       FrameShot   1000,0,600,720    counters history-empty
+clock                    clock          FrameShot   400,0,800,800     clock
+clock-weather            clock          FrameShot   400,0,800,900     clock weather
+clock-city               clock          FrameShot   400,0,800,900     clock city
+clock-unreachable        clock          FrameShot   400,0,800,900     clock unreachable
+clock-long-warning       clock          FrameShot   400,0,800,900     clock long-warning
+clock-day                clock          FrameShot   400,0,800,900     clock day
+clock-credit-hover       clock          FrameShot   400,0,800,900     clock credit-hover
+clock-credit-key         clock          FrameShot   400,0,800,900     clock credit-key
+clock-warnings-hover     clock          FrameShot   400,0,800,900     clock warnings-hover
+clock-warnings-key       clock          FrameShot   400,0,800,900     clock warnings-key
+clock-holiday            clock          FrameShot   400,0,800,800     clock holiday
+clock-long               clock          FrameShot   400,0,800,800     clock long
+clock-cities-0           clock          FrameShot   400,0,800,800     clock cities-0
+clock-cities-1           clock          FrameShot   400,0,800,800     clock cities-1
+clock-cities-2           clock          FrameShot   400,0,800,800     clock cities-2
+clock-cities-3           clock          FrameShot   400,0,800,800     clock cities-3
+clock-cities-6           clock          FrameShot   400,0,800,800     clock cities-6
+clock-cities-8           clock          FrameShot   400,0,800,800     clock cities-8
+clock-aged               clock          FrameShot   400,0,800,800     clock aged
+clock-offline            clock          FrameShot   400,0,800,800     clock offline
+clock-nocity             clock          FrameShot   400,0,800,800     clock nocity
+clock-empty              clock          FrameShot   400,0,800,800     clock empty
+counters                 counters       FrameShot   750,0,600,720     counters
+counters-stop            counters       FrameShot   750,0,600,720     counters stop
+counters-long            counters       FrameShot   750,0,600,720     counters long
+counters-translated      counters       FrameShot   750,0,600,720     counters translated
+counters-hint            counters       FrameShot   750,0,600,720     counters hint
+counters-many            counters       FrameShot   750,0,600,720     counters many
+counters-none            counters       FrameShot   750,0,600,720     counters none
+counters-menu            counters       FrameShot   750,0,600,720     counters menu
+counters-hold            counters       FrameShot   750,0,600,720     counters hold
+counters-auto            counters       FrameShot   750,0,600,720     counters auto
+counters-auto-unread     counters       FrameShot   750,0,600,720     counters auto-unread
+counters-auto-invalid    counters       FrameShot   750,0,600,720     counters auto-invalid
+counters-reach           counters       FrameShot   750,0,600,720     counters reach
+counters-rename          counters       FrameShot   750,0,600,720     counters rename
+counters-rename-invalid  counters       FrameShot   750,0,600,720     counters rename-invalid
+counters-value           counters       FrameShot   750,0,600,720     counters value
+counters-value-invalid   counters       FrameShot   750,0,600,720     counters value-invalid
+counters-new             counters       FrameShot   750,0,600,720     counters new
+counters-history         counters       FrameShot   750,0,600,720     counters history
+counters-history-highest counters       FrameShot   750,0,600,720     counters history-highest
+counters-history-day     counters       FrameShot   750,0,600,720     counters history-day
+counters-history-week    counters       FrameShot   750,0,600,720     counters history-week
+counters-history-month   counters       FrameShot   750,0,600,720     counters history-month
+counters-history-empty   counters       FrameShot   750,0,600,720     counters history-empty
+timekeeping              timekeeping    FrameShot   650,0,600,840     timekeeping
+timekeeping-ringing      timekeeping    FrameShot   650,0,600,840     timekeeping ringing
+timekeeping-empty        timekeeping    FrameShot   650,0,600,840     timekeeping empty
+timekeeping-menu         timekeeping    FrameShot   650,0,600,840     timekeeping menu
+timekeeping-invalid      timekeeping    FrameShot   650,0,600,840     timekeeping invalid
 sysmon                   sysmon         FrameShot   1176,0,424,1000   sysmon
 sysmon-fine              sysmon         FrameShot   1176,0,424,1000   sysmon fine
 sysmon-critical          sysmon         FrameShot   1176,0,424,1000   sysmon critical
@@ -63,17 +137,24 @@ sysmon-bare              sysmon         FrameShot   1176,0,424,1000   sysmon bar
 sysmon-scrolled          sysmon         FrameShot   1176,0,424,1000   sysmon scrolled
 sysmon-process           sysmon         FrameShot   1176,0,424,1000   sysmon process
 sysmon-kill              sysmon         FrameShot   1176,0,424,1000   sysmon kill
+sysmon-swap-leave        sysmon         FrameShot   1000,0,600,1000   twins leaving
+sysmon-swap-arrive       sysmon         FrameShot   1000,0,600,1000   twins arriving
 wallpaper                wallpaper      FrameShot   200,440,1200,560  wallpaper
 wallpaper-settings       wallpaper      FrameShot   200,440,1200,560  wallpaper settings
-powermenu                powermenu      FrameShot   1160,260,440,480  powermenu
+powermenu                powermenu      FrameShot   400,640,800,360   powermenu
+powermenu-tip            powermenu      FrameShot   400,640,800,360   powermenu tip
+powermenu-held           powermenu      FrameShot   400,640,800,360   powermenu held
 osd                      osd            FrameShot   560,760,480,240   osd volume
 osd-brightness           osd            FrameShot   560,760,480,240   osd brightness
-notifications            notifications  FrameShot   1120,0,480,680    notifications
-notifications-unfold     notifications  FrameShot   1120,0,480,680    notifications unfolded
-notifications-held       notifications  FrameShot   1120,0,480,680    notifications held
-notifications-over       notifications  FrameShot   1120,0,480,1000   notifications over
-notifications-fan        notifications  FrameShot   1120,0,480,680    notifications fan
-notifications-peek       notifications  FrameShot   1120,0,480,680    notifications peek
+notifications            notifications  FrameShot   1080,0,520,680    notifications
+notifications-opened     notifications  FrameShot   1080,0,520,680    notifications opened
+notifications-held       notifications  FrameShot   1080,0,520,680    notifications held
+notifications-burst      notifications  FrameShot   1080,0,520,680    notifications burst
+notifications-critical   notifications  FrameShot   1080,0,520,680    notifications critical
+notifications-over       notifications  FrameShot   1080,0,520,1000   notifications over
+notifications-beside     notifications  FrameShot   -                 notifications beside
+notifications-fan        notifications  FrameShot   1080,0,520,680    notifications fan
+notifications-peek       notifications  FrameShot   1080,0,520,680    notifications peek
 notif-panel              notifications  FrameShot   1176,0,424,1000   notifications panel
 notif-panel-unfolded     notifications  FrameShot   1176,0,424,1000   notifications panel-unfolded
 notif-panel-fan          notifications  FrameShot   1176,0,424,1000   notifications panel-fan
@@ -84,12 +165,34 @@ notif-panel-read         notifications  FrameShot   1176,0,424,1000   notificati
 notif-panel-dnd          notifications  FrameShot   1176,0,424,1000   notifications panel-dnd
 notif-panel-menu-closed  notifications  FrameShot   1120,0,480,1000   notifications panel-menu-closed
 lock                     lock           LockShot    -
+lock-awake               lock           LockShot    -                 awake
+lock-loading             lock           LockShot    -                 loading
 lock-error               lock           LockShot    -                 error
-lock-key                 lock           LockShot    -                 waiting
-lock-bright              lock           LockShot    -                 idle cyberpunk/akihabara-after-rain.jpg
-lock-busy                lock           LockShot    -                 idle shinjuku/train-neon-streak.jpg
+lock-unknown             lock           LockShot    -                 unknown
+lock-desktop             lock           LockShot    -                 desktop
+lock-bright              lock           LockShot    -                 rest cyberpunk/akihabara-after-rain.jpg
+lock-busy                lock           LockShot    -                 awake shinjuku/train-neon-streak.jpg
+lock-locking-mid         lock           LockShot    -                 locking@350
+lock-waking-mid          lock           LockShot    -                 waking@250
+lock-unlocking-mid       lock           LockShot    -                 unlocking@450
+lock-touching-mid        lock           LockShot    -                 touching@350
+lock-missing-mid         lock           LockShot    -                 missing@300
+lock-locking-start       lock           LockShot    -                 locking@0
+lock-locking-late        lock           LockShot    -                 locking@100+late
+lock-unlocking-end       lock           LockShot    -                 unlocking@750
+lock-timer               lock           LockShot    -                 rest+timer
+lock-alarm               lock           LockShot    -                 rest+alarm
+lock-alarm-awake         lock           LockShot    -                 awake+alarm
+lock-alarm-locking       lock           LockShot    -                 locking@700+alarm
 polkit                   polkit         PolkitShot  -
 polkit-failed            polkit         PolkitShot  -                 failed
+polkit-code              polkit         PolkitShot  -                 code
+polkit-checking          polkit         PolkitShot  -                 checking
+polkit-touch             polkit         PolkitShot  -                 touch
+polkit-reader            polkit         PolkitShot  -                 reader
+polkit-unknown           polkit         PolkitShot  -                 unknown
+polkit-pin               polkit         PolkitShot  -                 pin
+polkit-again             polkit         PolkitShot  -                 again
 menu                     menu           MenuShot    -                 typed
 menu-actions             menu           MenuShot    -                 actions
 menu-actions-long        menu           MenuShot    -                 actions-long
@@ -98,3 +201,14 @@ menu-form-long           menu           MenuShot    -                 form-long
 menu-actions-end         menu           MenuShot    -                 actions-end
 menu-form-scrolled       menu           MenuShot    -                 form-scrolled
 menu-initial             menu           MenuShot    -                 initial
+menu-unavailable         menu           MenuShot    -                 unavailable
+menu-empty               menu           MenuShot    -                 empty
+menu-narrow              menu           MenuShot    -                 narrow
+menu-jobs                menu           MenuShot    -                 jobs
+menu-intro               menu           MenuShot    -                 intro
+menu-form                menu           MenuShot    -                 form
+menu-detail              menu           MenuShot    -                 detail
+menu-progress            menu           MenuShot    -                 progress
+menu-confirm             menu           MenuShot    -                 confirm
+menu-failed              menu           MenuShot    -                 failed
+menu-toast               menu           MenuShot    -                 toast

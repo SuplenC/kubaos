@@ -86,7 +86,7 @@ Item {
     }
 
     anchors.fill: parent
-    visible: root.notification !== null
+    visible: root.notification !== null || popover.opacity > 0
     z: 1000
     // The panel is going, and the keyboard with it, so nothing is given back.
     onHeldChanged: {
@@ -119,6 +119,7 @@ Item {
 
     MouseArea {
         anchors.fill: parent
+        enabled: root.notification !== null
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onPressed: root.close()
     }
@@ -127,12 +128,22 @@ Item {
         id: popover
 
         floating: true
+        menu: true
+        shown: root.notification !== null
         fixedWidth: K.Tokens.size.menu
+
+        // Kept as they were while the menu fades out.
+        Binding {
+            target: menu
+            property: "entries"
+            value: root.entries
+            when: root.notification !== null
+            restoreMode: Binding.RestoreNone
+        }
 
         K.Menu {
             id: menu
 
-            entries: root.entries
             onActivated: index => root.take(index)
             onDismissed: root.close()
         }

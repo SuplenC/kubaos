@@ -4,15 +4,16 @@ import Quickshell.Io
 import KubaOS.Components as K
 import qs.services
 
-// The keyboard layouts in one well: the rows, the default first and wearing a filled star, and a
-// toolbar at the well's foot with the Mac accents chip, ↑ ↓ to move the focused row, + to add a
+// The keyboard layouts in one well: the rows, the default first, and a toolbar at the well's foot with the Mac accents chip, ↑ ↓ to move the focused row, + to add a
 // layout and × to remove one. + swaps the rows for the add view (KeyboardAddView.qml) in the same
 // well. Every change runs `kubaos keyboard`, the one writer of the layouts, which reloads
 // Hyprland; services/Keyboard.qml sees the reload and this list reads them again.
 //
-// A click on a row types with it and makes it the focused row the toolbar acts on. Dragging any
-// row reorders: past the drag threshold it follows the pointer, a drop line shows where it lands,
-// and the drop runs `kubaos keyboard move` once; dragged to the top, it is the default.
+// A click on a row types with it and puts the keys on it, as in any list: the row the keys are on
+// is lit, and the toolbar's ↑ ↓ and × act on it while the keys are in the list or on the toolbar.
+// Nothing is lit until a row is pressed or the keys come in. Dragging any row reorders:
+// past the drag threshold it follows the pointer, a drop line shows where it lands, and the drop
+// runs `kubaos keyboard move` once; dragged to the top, it is the default.
 // Keys in the list: ↑ ↓ (and Ctrl+j/k) move the focus, Enter types with the focused layout,
 // Alt+↑ ↓ or Shift+J/K move it, d makes it the default, x or Delete removes it. Tab goes on to
 // the toolbar.
@@ -26,6 +27,7 @@ Item {
     // scroll reaches into.
     property alias roomAbove: pane.roomAbove
     property alias roomBelow: pane.roomBelow
+    property alias endsCard: pane.endsCard
 
     // "us", "us(intl)": the layouts as `kubaos keyboard show` spells them.
     property var layouts: []
@@ -43,10 +45,13 @@ Item {
     // The most a keymap holds (kubaos_core::keyboard::MAX_LAYOUTS).
     readonly property int maxLayouts: 4
 
-    // The rows the well is round: the layouts, or one while they are read.
-    readonly property int rows: Math.max(1, root.layouts.length)
-    // What the toolbar acts on: the focused layout.
-    readonly property int selected: list.currentIndex
+    // The keys in the well, on a row or on the toolbar: only then is a row lit, as in any list.
+    readonly property bool keysIn: list.activeFocus || accentsChip.focused || upButton.activeFocus || downButton.activeFocus || addButton.activeFocus || removeButton.activeFocus
+    // What the toolbar acts on: the row the keys are on, or none while they are elsewhere.
+    readonly property int selected: root.keysIn ? list.currentIndex : -1
+    // The keys were put on the row by a press, not by a key: the row shows as the pointer's, quiet,
+    // and the well's edge stays dark, as a press draws no focus tube. A key in the list ends it.
+    property bool pointed: false
     // The row being dragged, how far the pointer has taken it, and the place it lands on if
     // dropped now; -1 while no row is dragged.
     property int dragFrom: -1
@@ -108,6 +113,15 @@ Item {
     function typeWith(index: int): void {
         if (!busy && typing === "")
             Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", String(index)]);
+    }
+
+    // A row pressed or dropped takes the keys, so the toolbar acts on it as on a row the keys
+    // reached; with them already in the list, the well's edge stays as it was.
+    function point(): void {
+        if (list.activeFocus)
+            return;
+        pointed = true;
+        list.forceActiveFocus(Qt.MouseFocusReason);
     }
 
     function startAdding(): void {
@@ -247,6 +261,9 @@ Item {
         Process {
             id: proc
 
+            // Found by name while it runs, by what checks the change asked for.
+            objectName: "change"
+
             property int code: -1
             property bool streamed: false
 
@@ -302,10 +319,9 @@ Item {
             id: well
 
             width: root.width
-            // As tall as the layouts and the toolbar, so nothing hangs empty between them; the add
-            // view takes all the room, for its matches.
-            height: Math.max(0, root.adding ? pane.room : Math.min(pane.room, pane.around(root.rows)))
-            focused: list.activeFocus || (adder.item?.listFocused ?? false)
+            // All the room the tab has, the toolbar at its foot.
+            height: Math.max(0, pane.room)
+            focused: (list.activeFocus && !root.pointed) || (adder.item?.listFocused ?? false)
 
             // The layouts, down to the toolbar.
             K.ListRows {
@@ -321,12 +337,16 @@ Item {
                 model: ScriptModel {
                     values: root.layouts
                 }
+                highlightShown: root.keysIn
                 onActivated: index => root.typeWith(index)
+                onActiveFocusChanged: if (!activeFocus)
+                    root.pointed = false
 
                 // Plain j/k are this handler's, so Shift+J/K can move a layout; the list's own
                 // still takes the arrows, Ctrl+j/k and Enter.
                 vimKeys: false
                 Keys.onPressed: event => {
+                    root.pointed = false;
                     const i = currentIndex;
                     const shift = event.modifiers & Qt.ShiftModifier;
                     const alt = event.modifiers & Qt.AltModifier;
@@ -358,19 +378,23 @@ Item {
 
                     width: ListView.view.width
                     z: row.dragged ? 1 : 0
-                    icon: row.index === 0 ? "star_filled" : "keyboard"
+                    icon: "keyboard"
                     tile: true
-                    accent: row.index === 0
+                    accent: row.checked
                     title: root.nameOf(row.modelData)
                     subtitle: row.modelData
                     checkable: true
                     checked: root.typing !== "" ? root.typing === row.modelData : Keyboard.active === row.index
-                    selected: row.dragged || (ListView.isCurrentItem && ListView.view.highlightShown)
-                    // Lifted: the row it passes over shows through, as the place it leaves.
-                    opacity: row.dragged ? K.Tokens.opacity.subdued : 1
+                    selected: row.dragged || (ListView.isCurrentItem && ListView.view.highlightShown && !root.pointed)
+                    pointed: ListView.isCurrentItem && ListView.view.highlightShown && root.pointed
+                    // The row it passes over shows through, as the place it leaves.
+                    lifted: row.dragged
+                    // Pressed as its own click shows it, while the tap over it holds the press.
+                    preview: tap.pressed && !row.pointerDown ? "pressed" : ""
                     Accessible.name: row.index === 0 ? `${row.title}, the default` : row.title
                     onActivated: {
                         ListView.view.currentIndex = row.index;
+                        root.point();
                         root.typeWith(row.index);
                     }
 
@@ -383,6 +407,7 @@ Item {
                     // Over the row, so its handler sees a press before the row's own click does,
                     // and takes it over once the pointer passes the drag threshold.
                     Item {
+                        parent: row
                         anchors.fill: parent
 
                         DragHandler {
@@ -413,6 +438,7 @@ Item {
                                 root.dropAt = -1;
                                 root.dragOffset = 0;
                                 root.move(from, to);
+                                root.point();
                             }
                             // A drag taken away mid-way (the layouts changed under it) lands nowhere.
                             onCanceled: {
@@ -427,49 +453,60 @@ Item {
                                 root.dropAt = root.landing(row.index, travel);
                             }
                         }
+
+                        // HAZARD: the drag handler over the row keeps a press from the row's own
+                        // click, so this takes the click instead. It sees the release before the
+                        // row does: if the row's click holds the press, the row takes the click
+                        // itself, so a click never takes it twice. A drag past the threshold
+                        // cancels it, as the drag takes the press over.
+                        TapHandler {
+                            id: tap
+
+                            onTapped: if (!row.pointerDown)
+                                row.activated()
+                        }
                     }
                 }
 
-                // Where the dragged row lands: a thin line in the gap above the row it goes
-                // before, or below the one it goes after, inset as the rows' words are.
-                Rectangle {
-                    readonly property real pitch: K.Tokens.size.row_two_line + list.spacing
-                    readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
-
+                // Where the dragged row lands: above the row it goes before, or below the one it
+                // goes after.
+                K.ListDropLine {
                     parent: list.contentItem
                     visible: root.dragFrom >= 0 && root.dropAt !== root.dragFrom
-                    x: K.Tokens.space.s12
-                    width: list.width - K.Tokens.space.s12 * 2
-                    height: K.Look.thin(dpr)
-                    radius: K.Tokens.radius.full
-                    color: K.Tokens.color.primary
-                    y: {
-                        const gap = root.dropAt < root.dragFrom ? root.dropAt * pitch - list.spacing : root.dropAt * pitch + K.Tokens.size.row_two_line;
-                        return K.Look.snap(gap + (list.spacing - height) / 2, dpr);
-                    }
+                    row: list.itemAtIndex(root.dropAt)
+                    below: root.dropAt > root.dragFrom
                 }
             }
 
-            // At the well's foot, its padding in from the edge, as the rows are.
+            // At the well's foot, its padding in from the edge, as the rows are. The well's own,
+            // not its rows': it stays put while they scroll above it.
             K.Row {
                 id: toolbar
 
+                parent: well
                 visible: !root.adding
-                y: well.height - K.Tokens.space.s12 - height
-                width: parent.width
-                room: parent.width
+                x: well.inset
+                y: well.height - well.inset - height
+                width: well.width - 2 * well.inset
+                room: width
                 fill: true
                 gap: K.Tokens.space.s4
                 align: "centre"
 
-                K.Chip {
-                    id: accentsChip
+                // The chip, and its tooltip beside it over the same room.
+                Item {
+                    implicitWidth: accentsChip.implicitWidth
+                    implicitHeight: accentsChip.implicitHeight
 
-                    text: "Mac accents"
-                    icon: "keyboard_option_key"
-                    kind: root.accents ? "Selected" : "Neutral"
-                    pressable: true
-                    onActivated: root.changeOnClick(["accents", root.accents ? "off" : "on"])
+                    K.Chip {
+                        id: accentsChip
+
+                        text: "Mac accents"
+                        icon: "keyboard_option_key"
+                        kind: root.accents ? "Selected" : "Neutral"
+                        pressable: true
+                        onActivated: root.changeOnClick(["accents", root.accents ? "off" : "on"])
+                    }
 
                     K.Tooltip {
                         title: "Mac accents on Left Alt"
@@ -494,21 +531,27 @@ Item {
                 }
 
                 K.IconButton {
+                    id: upButton
+
                     enabled: root.selected > 0
                     icon: "arrow_upward"
                     label: "Move up"
                     kind: "Text"
                     size: "Sm"
+                    hintAbove: true
                     onActivated: if (!root.settling)
                         root.move(root.selected, root.selected - 1)
                 }
 
                 K.IconButton {
+                    id: downButton
+
                     enabled: root.selected >= 0 && root.selected < root.layouts.length - 1
                     icon: "arrow_downward"
                     label: "Move down"
                     kind: "Text"
                     size: "Sm"
+                    hintAbove: true
                     onActivated: if (!root.settling)
                         root.move(root.selected, root.selected + 1)
                 }
@@ -522,15 +565,19 @@ Item {
                     label: root.layouts.length < root.maxLayouts ? "Add a language" : `${root.maxLayouts} is the most a keyboard holds`
                     kind: "Tonal"
                     size: "Sm"
+                    hintAbove: true
                     onActivated: root.startAdding()
                 }
 
                 K.IconButton {
+                    id: removeButton
+
                     enabled: root.selected >= 0 && root.layouts.length > 1
                     icon: "close"
                     label: "Remove"
                     kind: "Text"
                     size: "Sm"
+                    hintAbove: true
                     onActivated: root.changeOnClick(["remove", root.layouts[root.selected]])
                 }
             }

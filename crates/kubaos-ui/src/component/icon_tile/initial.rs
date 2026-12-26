@@ -32,12 +32,13 @@ use iced::alignment;
 use kubaos_geometry::Role;
 use unicode_segmentation::UnicodeSegmentation as _;
 
+use super::half_up;
 use crate::scale::Scale;
-use crate::text::family_font;
 use crate::text::font;
 use crate::text::ink;
 use crate::text::line_height;
-use crate::tokens::Family;
+use crate::text::names_font;
+use crate::text::reshape;
 use crate::tokens::Type;
 
 type Paragraph = <Renderer as text::Renderer>::Paragraph;
@@ -58,6 +59,18 @@ pub(super) fn letter<'a, M: 'a>(letter: String, style: Type, color: Color, scale
         style,
         color,
         scale,
+        reported: true,
+    })
+}
+
+/// [`letter`] as paint inside a box that is reported in its place: a symbol's.
+pub(super) fn painted<'a, M: 'a>(letter: String, style: Type, color: Color, scale: Scale) -> Element<'a, M> {
+    Element::new(Initial {
+        letter,
+        style,
+        color,
+        scale,
+        reported: false,
     })
 }
 
@@ -66,6 +79,8 @@ struct Initial {
     style: Type,
     color: Color,
     scale: Scale,
+    /// Whether the geometry check reads the letter's own box.
+    reported: bool,
 }
 
 /// The letter shaped, and the middle of its ink, kept while the letter stays.
@@ -82,31 +97,19 @@ fn device(scale: Scale, logical: f32) -> f32 {
     scale.to_device(logical).round()
 }
 
-/// Whether `letter` is a kana or a kanji, which M PLUS 1 draws and Geist doesn't: CJK's
-/// ideographs through Extension G (U+3134F), its compatibility ones, and full- and half-width kana.
+/// Whether `letter` starts with a kana or a kanji.
 pub(super) fn japanese(letter: &str) -> bool {
-    letter.chars().next().is_some_and(|c| {
-        matches!(c,
-            '\u{3040}'..='\u{30ff}'
-            | '\u{3400}'..='\u{4dbf}'
-            | '\u{4e00}'..='\u{9fff}'
-            | '\u{f900}'..='\u{faff}'
-            | '\u{ff66}'..='\u{ff9f}'
-            | '\u{20000}'..='\u{3134f}')
-    })
-}
-
-/// Half of `spare` device pixels, a tie going up, as CSS's `round(nearest)` does in the mockup.
-fn half_up(spare: f32) -> f32 {
-    (spare / 2.0 + 0.5).floor()
+    letter.chars().next().is_some_and(crate::text::japanese)
 }
 
 impl Initial {
-    /// The font the letter is drawn in: its style's, or M PLUS 1 for a kana or a kanji, named
-    /// rather than left to the fallback, which on a machine with another CJK font draws it there.
+    /// The font the letter is drawn in: its style's, or for a kana or a kanji the whole M PLUS 1
+    /// the system installs at the style's weight, named rather than left to the fallback, which on
+    /// a machine with another CJK font draws it there. The bundled accents are cut to the words
+    /// KubaOS writes itself, and an app's name can start with any character.
     fn font(&self) -> iced::Font {
         if japanese(&self.letter) {
-            family_font(Family::Jp, self.style.weight())
+            names_font(self.style.weight())
         } else {
             font(self.style)
         }
@@ -147,7 +150,7 @@ impl<M> Widget<M, Theme, Renderer> for Initial {
     fn layout(&mut self, tree: &mut Tree, _renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
         let state = tree.state.downcast_mut::<InitialState>();
         if state.letter != self.letter {
-            state.shown.update(self.shaped());
+            reshape(&mut state.shown, self.shaped());
             state.middle = ink::middle(self.font(), &self.letter);
             state.letter.clone_from(&self.letter);
         }
@@ -167,7 +170,7 @@ impl<M> Widget<M, Theme, Renderer> for Initial {
         let Some(letter) = layout.children().next() else {
             return;
         };
-        if self.letter.is_empty() {
+        if self.letter.is_empty() || !self.reported {
             return;
         }
         let bounds = letter.bounds();

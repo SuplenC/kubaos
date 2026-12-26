@@ -28,7 +28,7 @@ use crate::specimen::Message;
 pub const SECTION: Section = Section {
     title: "Skeletons",
     lede: Some(
-        "The shape of what is loading, in the placeholder colour, so what arrives moves nothing: a row being scanned, a thumbnail being decoded.",
+        "The shape of what is loading, in faint glass of the accent that breathes, so what arrives moves nothing: a row being scanned, a thumbnail being decoded.",
     ),
     view,
 };

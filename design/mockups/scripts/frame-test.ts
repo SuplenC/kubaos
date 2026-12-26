@@ -115,6 +115,24 @@ const CASES: Case[] = [
     check: (root) => boxIs(one(root, "Box"), 22, 0, 40, 40),
   },
   {
+    name: "a pressed bar item's content is reported as it is laid out, with no box of its own, and past a cut too",
+    html: `<div style="overflow: hidden; width: 100px; height: 40px">
+      <div class="k-bar-dip" style="scale: 0.92; margin-left: 120px; width: 80px; height: 40px">
+        <span ${BOX} style="display: block; width: 40px; height: 40px"></span>
+      </div>
+    </div>`,
+    check: (root) => (root.children[0]?.picture !== undefined ? "the content is a picture" : boxIs(one(root, "Box"), 120, 0, 40, 40)),
+  },
+  {
+    name: "a bubble moved aside into the box that cuts its control is reported where it is held",
+    html: `<div style="position: relative; width: 40px; height: 40px">
+      <span ${probe({ role: "component", name: "Box", variant: "", fixed: { width: false, height: false }, floats: true })} style="position: absolute; --shift: 12px; left: calc(-20px + var(--shift)); width: 80px; height: 24px">
+        <span ${TEXT} style="display: block; margin-left: 8px; width: 50px; height: 20px">Hi</span>
+      </span>
+    </div>`,
+    check: (root) => boxIs(one(root, "Box"), -20, 0, 80, 24) ?? boxIs(one(root, "text"), -12, 0, 50, 20),
+  },
+  {
     name: "a box moved without scaling is reported where it is drawn, with no mark",
     html: `<span ${BOX} style="display: block; translate: 12px 4px; width: 40px; height: 40px"></span>`,
     check: (root) => {
@@ -133,6 +151,29 @@ const CASES: Case[] = [
       const row = one(root, "layout");
       const kinds = row.children.map((c) => `${c.role}${c.unseen ? `(${String(c.unseen)})` : ""}`).join(" ");
       return kinds === "box(opacity) box(hidden) component" ? null : `the row holds ${kinds}`;
+    },
+  },
+  {
+    name: "a component is left out once all it holds has faded, however deep, and kept while a part hasn't",
+    html: `<span ${BOX} style="display: block"><span style="opacity: 0"></span><span><span style="opacity: 0"></span></span></span>
+    <span ${BOX} style="display: block"><span style="opacity: 0"></span><span><span></span></span></span>`,
+    check: (root) => {
+      const boxes = all(root, "Box");
+      return boxes.length === 1 ? null : `${boxes.length} boxes are reported`;
+    },
+  },
+  {
+    name: "a component a cut leaves only the empty edge of is left out, and one it leaves more of is kept",
+    html: `<div style="position: relative; overflow: hidden; width: 200px; height: 80px">
+      <div style="position: absolute; width: 400px">
+        <span ${BOX} style="display: block; margin-left: 190px; width: 60px; height: 20px"><span style="display: block; padding-left: 12px"><span ${TEXT} style="display: block; width: 40px">Past</span></span></span>
+        <span ${BOX} style="display: block; margin-left: 190px; width: 60px; height: 20px"><span style="display: block; padding-left: 4px"><span ${TEXT} style="display: block; width: 40px">Cut</span></span></span>
+      </div>
+    </div>`,
+    check: (root) => {
+      const boxes = all(root, "Box");
+      const texts = all(root, "text").length;
+      return boxes.length === 1 && boxes[0]!.children.length === 1 ? null : `${boxes.length} boxes are reported, ${texts} texts`;
     },
   },
   {
@@ -161,6 +202,16 @@ const CASES: Case[] = [
     check: (root) => (all(root, "text").length === 1 ? null : "the pushed text is left out"),
   },
   {
+    name: "what is placed in a box a layout pushed past the cut is reported with it",
+    html: `<div style="overflow: hidden; width: 200px; height: 40px">
+      <span ${BOX} style="display: block; width: 40px; height: 60px"></span>
+      <span ${BOX} style="display: block; position: relative; width: 40px; height: 20px">
+        <span ${TEXT} style="position: absolute; top: 2px; width: 20px; height: 16px">Along</span>
+      </span>
+    </div>`,
+    check: (root) => (all(root, "text").length === 1 ? null : "the text placed in the pushed box is left out"),
+  },
+  {
     name: "content in a part shut to nothing is left out",
     html: `<span ${BOX} style="display: block; overflow: hidden; width: 200px; height: 0">
       <span ${TEXT} style="display: block; width: 40px; height: 20px">Shut</span>
@@ -181,6 +232,26 @@ const CASES: Case[] = [
       <span ${TEXT} style="display: block; position: relative; top: 10px; width: 40px; height: 20px">Below</span>
     </div>`,
     check: (root) => (all(root, "text").length === 1 ? null : "the scrolled text is left out"),
+  },
+  {
+    name: "content placed out of the flow and scrolled out of view is still reported",
+    html: `<div style="overflow-y: auto; width: 200px; height: 40px">
+      <div style="position: relative; height: 100px">
+        <span ${BOX} style="position: absolute; top: 60px; width: 40px; height: 40px"></span>
+      </div>
+    </div>`,
+    check: (root) => (all(root, "Box").length === 1 ? null : "the scrolled box is left out"),
+  },
+  {
+    name: "a part slid part way past the box of a part that cuts it off floats, and one pushed past doesn't",
+    html: `<span ${probe({ role: "component", name: "Card", variant: "", fixed: { width: false, height: false } })} style="display: block; overflow: hidden; width: 200px; height: 80px">
+      <span ${BOX} style="display: block; translate: -24px 0; width: 200px; height: 40px"></span>
+      <span ${BOX} style="display: block; width: 240px; height: 40px"></span>
+    </span>`,
+    check: (root) => {
+      const marks = all(root, "Box").map((node) => String(node.floats ?? false)).join(" ");
+      return marks === "true false" ? null : `the boxes float ${marks}`;
+    },
   },
   {
     name: "a box placed outside a cut whose box it is placed in is outside the cut is still reported",
@@ -293,6 +364,15 @@ const CASES: Case[] = [
       const need = words.natural as { width: number; height: number };
       if (need.width > 120 || need.width < 60) return `the words need ${need.width} across`;
       return need.height === words.bounds.height && need.height >= 60 ? null : `the words need ${need.height} down in a box ${words.bounds.height} tall`;
+    },
+  },
+  {
+    name: "wrapped words that are centred need their widest line alone, not the room before it",
+    html: `<span ${TEXT} data-wrapped style="display: block; width: 120px; font: 16px/20px monospace; text-align: center">one two</span>
+    <span ${TEXT} data-wrapped style="display: block; width: 60px; font: 16px/20px monospace; text-align: center">one two</span>`,
+    check: (root) => {
+      const [line, lines] = all(root, "text").map((node) => (node.natural as { width: number }).width);
+      return line! < 80 && lines! < 40 ? null : `the words need ${line} and ${lines} across`;
     },
   },
   {

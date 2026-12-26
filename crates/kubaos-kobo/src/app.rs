@@ -42,9 +42,12 @@ use kubaos_core::Probe;
 use kubaos_ui::Look;
 use kubaos_ui::Mode;
 use kubaos_ui::Scale;
+use kubaos_ui::component::dialog;
 use kubaos_ui::component::field::Caret;
 use kubaos_ui::component::field::Pointer;
-use kubaos_ui::component::toast;
+use kubaos_ui::component::toast::Toasts;
+use kubaos_ui::component::toast::toast;
+use kubaos_ui::elevation::Snapshot;
 use kubaos_ui::motion::Motion;
 use kubaos_ui::tokens;
 use kubaos_ui::tokens::Easing;
@@ -298,6 +301,10 @@ pub enum Message {
     WifiNone,
     DiskModePick(DiskMode),
 
+    /// The window as it was when the power menu opened.
+    PowerBehind(Snapshot),
+    /// The pointer came onto the toast showing, or left it.
+    ToastHeld(bool),
     HoldStart,
     HoldEnd,
     /// `systemctl poweroff` or `reboot` answered.
@@ -330,9 +337,13 @@ pub struct Options {
 /// How long the reason a screen can't continue takes to fade back from the error colour.
 pub const NUDGE: Duration = Duration::from_millis(tokens::Duration::Slow.ms() as u64);
 
-/// How long the Summary's button (or Enter) must be held.
-// design-allow(duration): how long a press must last before it erases a disk, a safety, not motion.
-pub const HOLD: Duration = Duration::from_millis(1100);
+/// How long the Summary's button (or Enter) must be held: `duration.hold`, at the speed Kōbō runs
+/// at, since it runs before a user layer holds a speed setting.
+pub const HOLD: Duration = Duration::from_millis(tokens::Duration::Hold.ms() as u64);
+
+/// How long the power menu waits for the picture of the window its glass blurs before it arrives
+/// without one.
+pub const BEHIND_WAIT: Duration = Duration::from_millis(tokens::Duration::Micro.ms() as u64);
 
 /// How long a stopping install gets to unwind before the machine goes down anyway. A command that
 /// doesn't stream (a `mkfs`, `grub-install`) runs to its end before the engine sees the stop, and
@@ -353,6 +364,9 @@ pub struct PowerMenu {
     return_focus: Option<F>,
     /// The install is being stopped, since then; the action follows once it has.
     pub stopping: Option<(PowerAction, Instant)>,
+    /// When it starts to arrive: as the window behind it has been taken, or [`BEHIND_WAIT`] after
+    /// it was asked for when that hasn't come.
+    pub opened: Instant,
 }
 
 pub struct App {
@@ -383,8 +397,6 @@ pub struct App {
     pub tz_q: String,
     pub list: List,
     pub focus: Option<F>,
-    /// When focus or the caret last moved; the caret blinks from here.
-    pub focus_at: Instant,
     /// Caret and selection in the focused text field.
     pub caret: Caret,
     /// Typing hides the pointer and its hover until the mouse moves.
@@ -413,6 +425,11 @@ pub struct App {
 
     pub hold: Option<Instant>,
     pub power: Option<PowerMenu>,
+    /// When the power menu was last closed: it is drawn leaving until its motion is over.
+    pub power_left: Option<Instant>,
+    /// The window as it was when the power menu opened, which the menu's glass blurs; `None` until
+    /// it has been taken.
+    pub power_behind: Option<Snapshot>,
     /// Power off or restart asked of systemd: the system is going down.
     pub shutting_down: Option<PowerAction>,
     /// The last battery reading; `None` until the first one, and on a machine without a battery.
@@ -420,7 +437,7 @@ pub struct App {
     pub install: Option<Install>,
     run_rx: Option<mpsc::Receiver<RunMsg>>,
     pub log_open: (bool, Instant),
-    pub toast: Option<(String, Instant)>,
+    pub toasts: Toasts,
     pub tour: Option<Tour>,
     last_tick: Instant,
     /// `--fullscreen`, applied after the first frame (see `tick`).
@@ -474,7 +491,6 @@ impl App {
             tz_q: String::new(),
             list: List::Locale,
             focus: Some(F::Start),
-            focus_at: now,
             caret: Caret::default(),
             switched: None,
             ui_scale: 1.0,
@@ -489,12 +505,14 @@ impl App {
             show_secrets: false,
             hold: None,
             power: None,
+            power_left: None,
+            power_behind: None,
             shutting_down: None,
             battery: None,
             install: None,
             run_rx: None,
             log_open: (false, now),
-            toast: None,
+            toasts: Toasts::default(),
             tour: None,
             last_tick: now,
             want_fullscreen: false,
@@ -649,7 +667,6 @@ impl App {
     /// so typing replaces it (the way Tab works everywhere else).
     fn set_focus(&mut self, f: Option<F>) {
         self.focus = f;
-        self.focus_at = Instant::now();
         if let Some(f) = f.filter(|f| f.is_field()) {
             self.caret = Caret::all(self.field_value(f));
         }
@@ -700,6 +717,7 @@ impl App {
 
     pub fn animating(&self) -> bool {
         let t = self.now;
+        let look = self.look();
         let motion = Motion::default();
         t - self.transition.0 < motion.duration(tokens::Duration::Long)
             || self.hold.is_some()
@@ -712,7 +730,7 @@ impl App {
                 .wallpaper
                 .as_ref()
                 .is_some_and(|(_, at)| t - *at < motion.duration(tokens::Duration::Slow))
-            || self.toast.is_some()
+            || self.toasts.showing()
             || self.probe_rx.is_some()
             || self.run_rx.is_some()
             || self
@@ -720,7 +738,12 @@ impl App {
                 .as_ref()
                 .is_some_and(|i| (i.shown - i.overall()).abs() > 0.0)
             || self.tour.is_some()
-            || self.power.is_some_and(|m| m.stopping.is_some())
+            || self.power.is_some_and(|m| {
+                m.stopping.is_some() || dialog::Shown::Opening(t.saturating_duration_since(m.opened)).moving(&look)
+            })
+            || self
+                .power_left
+                .is_some_and(|at| dialog::Shown::Closing(t - at).moving(&look))
             || self.shutting_down.is_some()
             || self.glide.is_some()
             || (self.screen == Screen::Done && crate::done::moving(self.transition.0, t, self.motion))
@@ -960,7 +983,6 @@ impl App {
                     Pointer::Triple => Caret::all(value),
                 }
                 .clamp(value);
-                self.focus_at = Instant::now();
                 Task::none()
             }
             Message::Scrolled(id, y, h) => {
@@ -1015,11 +1037,26 @@ impl App {
                 self.pick_mode(m);
                 Task::none()
             }
+            Message::ToastHeld(held) => {
+                self.toasts.hold(held, Instant::now());
+                Task::none()
+            }
             Message::HoldStart => {
                 if self.screen == Screen::Summary && self.hold.is_none() {
                     self.set_focus(Some(F::Hold));
                     self.now = Instant::now();
                     self.hold = Some(self.now);
+                }
+                Task::none()
+            }
+            Message::PowerBehind(snapshot) => {
+                // One taken once the menu shows has the menu in it.
+                if let Some(menu) = &mut self.power
+                    && self.now < menu.opened
+                {
+                    self.now = Instant::now();
+                    menu.opened = self.now;
+                    self.power_behind = Some(snapshot);
                 }
                 Task::none()
             }
@@ -1035,7 +1072,7 @@ impl App {
                     }
                     PowerAction::Restart => format!("Restart refused: {e}. Pull the plug, then."),
                 };
-                self.toast = Some((msg, self.now));
+                self.toasts.say(toast(msg), self.motion, self.now);
                 Task::none()
             }
             Message::HoldEnd => {
@@ -1110,13 +1147,7 @@ impl App {
             self.hold = None;
             return self.start_install();
         }
-        if self
-            .toast
-            .as_ref()
-            .is_some_and(|(_, at)| now - *at > toast::life(toast::DEFAULT_STAY))
-        {
-            self.toast = None;
-        }
+        self.toasts.tick(self.motion, now);
         if let Some(g) = self.glide {
             let (y, done) = g.at(now);
             if done {
@@ -1226,22 +1257,17 @@ impl App {
             F::SaveLog => {
                 let text = self.install.as_ref().map(Install::log_text).unwrap_or_default();
                 self.now = Instant::now();
-                self.toast = Some((
-                    match save_log(&text) {
-                        Ok(p) => format!("Log saved to {}.", p.display()),
-                        Err(e) => format!("Couldn't save the log: {e}. It's also in /var/log/kubaos-install.log."),
-                    },
-                    self.now,
-                ));
+                let said = match save_log(&text) {
+                    Ok(p) => format!("Log saved to {}.", p.display()),
+                    Err(e) => format!("Couldn't save the log: {e}. It's also in /var/log/kubaos-install.log."),
+                };
+                self.toasts.say(toast(said), self.motion, self.now);
                 Task::none()
             }
             F::Retry => self.start_install(),
             F::Reboot => self.shut_down(PowerAction::Restart),
             F::Stay => iced::exit(),
-            F::Power => {
-                self.open_power();
-                Task::none()
-            }
+            F::Power => self.open_power(),
             F::PowerCancel => {
                 self.close_power();
                 Task::none()
@@ -1297,7 +1323,6 @@ impl App {
         };
         let changed = edit::apply(s, &mut c, e);
         self.caret = c;
-        self.focus_at = Instant::now();
         if changed {
             self.after_edit();
         }
@@ -1535,7 +1560,6 @@ impl App {
 
     /// Side effects of editing the focused field.
     fn after_edit(&mut self) {
-        self.focus_at = Instant::now();
         match self.focus {
             Some(F::LocaleQ) => self.pick_first_match(List::Locale),
             Some(F::KeymapQ) => self.pick_first_match(List::Keymap),
@@ -1638,7 +1662,7 @@ impl App {
     fn refused(&mut self, r: Result<(), &'static str>) {
         if let Err(why) = r {
             self.now = Instant::now();
-            self.toast = Some((why.to_string(), self.now));
+            self.toasts.say(toast(why), self.motion, self.now);
         }
     }
 

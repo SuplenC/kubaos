@@ -10,3 +10,8 @@
   flex: 1 1 0;
   min-height: 0;
 }
+
+/* The setup is the window: its hairline lies round the window's size, not inside it. */
+.page-window:has(> .k-setup) {
+  box-sizing: content-box;
+}

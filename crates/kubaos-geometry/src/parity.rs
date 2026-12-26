@@ -25,13 +25,13 @@ use crate::Frame;
 use crate::Node;
 use crate::Rect;
 use crate::Role;
-
-/// The largest difference in a box, in device pixels, that still counts as none.
-const EPSILON: f32 = 1e-2;
+use crate::check::float_error;
 
 /// The largest difference in a text's natural size, in logical pixels, that still counts as none:
-/// two toolkits sum a line's advances in their own precision.
-const NATURAL_EPSILON: f32 = 1e-2;
+/// two toolkits sum a line's advances in their own precision, and the mockups read a wrapped line's
+/// width from Chromium's layout, which keeps lengths in 64ths of a CSS pixel, a device pixel there,
+/// for each run of one look on the line: at 1× three 64ths, a line of markup's, are under 5e-2.
+const NATURAL_EPSILON: f32 = 5e-2;
 
 /// How many differences of one frame are listed; the count says how many there are.
 pub const SHOWN: usize = 10;
@@ -117,10 +117,16 @@ impl Stretch {
 /// one difference, not one for each box it holds. `names` labels the two toolkits in messages:
 /// `("iced", "QML")`.
 pub fn compare(reference: &Frame, other: &Frame, names: (&str, &str)) -> Vec<Difference> {
-    compare_stretched(reference, other, names, Stretch::default())
+    compare_stretched(reference, other, names, Stretch::default(), Depth::default())
 }
 
-fn compare_stretched(reference: &Frame, other: &Frame, names: (&str, &str), stretch: Stretch) -> Vec<Difference> {
+fn compare_stretched(
+    reference: &Frame,
+    other: &Frame,
+    names: (&str, &str),
+    stretch: Stretch,
+    depth: Depth,
+) -> Vec<Difference> {
     let frame = reference.name();
     let scale = reference.scale;
     let (mut ours, mut theirs) = (Vec::new(), Vec::new());
@@ -181,14 +187,17 @@ fn compare_stretched(reference: &Frame, other: &Frame, names: (&str, &str), stre
                 describe(&a.node.role),
                 names.0
             ))
-        } else if !same_box(a.node.bounds, b.node.bounds, scale, within) {
+        } else if !same_box(a.node.bounds, b.node.bounds, scale, within, depth) {
             Some(format!(
                 "{label} is {} in {} and {} in {}",
                 b.node.bounds, names.1, a.node.bounds, names.0
             ))
         } else if let (Role::Text { natural: x, .. }, Role::Text { natural: y, .. }) = (&a.node.role, &b.node.role)
-            && ((x.width - y.width).abs() > NATURAL_EPSILON || (x.height - y.height).abs() > NATURAL_EPSILON)
+            && (!(a.node.marks.variable || b.node.marks.variable) && (x.width - y.width).abs() > NATURAL_EPSILON
+                || (x.height - y.height).abs() > NATURAL_EPSILON)
         {
+            // Words that vary are cut where they don't fit, and a toolkit may know only the line it
+            // shows, so how wide they would be whole is not held.
             Some(format!(
                 "{label} needs {}×{} in {} and {}×{} in {}",
                 y.width, y.height, names.1, x.width, x.height, names.0
@@ -342,7 +351,7 @@ fn same_role(a: &Role, b: &Role) -> bool {
 pub struct Components {
     /// How many components had a twin to be held to.
     pub compared: usize,
-    /// The components with no twin, as `Button(Filled Md) reading "Continue to the disks"`.
+    /// The components with no twin, one entry each, by name and variant: `Button Filled Md`.
     pub unmatched: Vec<String>,
     /// Where a component and its twin part ways.
     pub differences: Vec<Difference>,
@@ -386,21 +395,9 @@ pub fn components(references: &[Frame], other: &Frame, names: (&str, &str)) -> C
             .filter(|twin| twin.role == component.role && parts(twin) == key)
             .peekable();
         let Some(&first) = twins.peek() else {
-            report.unmatched.push(reading(component));
+            report.unmatched.push(kind(component));
             continue;
         };
-        // Where the specimen draws it at the same size, that twin; else the first, held only to
-        // what the component fixes along the measures its parent sets.
-        let twin = twins
-            .find(|twin| {
-                same_box(
-                    moved_rect(twin.bounds),
-                    moved_rect(component.bounds),
-                    other.scale,
-                    Stretch::default(),
-                )
-            })
-            .unwrap_or(first);
         report.compared += 1;
         let alone = |node: &Node| Frame {
             page: format!("{} {}", other.page, reading(component)),
@@ -408,8 +405,40 @@ pub fn components(references: &[Frame], other: &Frame, names: (&str, &str)) -> C
             scale: other.scale,
             root: moved(node, node.bounds.x, node.bounds.y),
         };
-        let stretch = stretch_of(component, twin);
-        let found = compare_stretched(&alone(twin), &alone(component), names, stretch);
+        let held = |twin: &Node| {
+            compare_stretched(
+                &alone(twin),
+                &alone(component),
+                names,
+                stretch_of(component, twin),
+                Depth::of(twin.bounds, component.bounds),
+            )
+        };
+        // A twin it matches, where the specimen draws one: twins with the same parts may still
+        // place a part apart (a hint held to its control's start or end, not centred). Else, where
+        // the specimen draws it at the same size, that twin; else the first, held only to what the
+        // component fixes along the measures its parent sets.
+        let twins: Vec<&Node> = twins.copied().collect();
+        let found = twins
+            .iter()
+            .map(|twin| held(twin))
+            .find(Vec::is_empty)
+            .unwrap_or_else(|| {
+                let twin = twins
+                    .iter()
+                    .find(|twin| {
+                        same_box(
+                            moved_rect(twin.bounds),
+                            moved_rect(component.bounds),
+                            other.scale,
+                            Stretch::default(),
+                            Depth::default(),
+                        )
+                    })
+                    .copied()
+                    .unwrap_or(first);
+                held(twin)
+            });
         match &component.marks.ahead {
             // A declaration a library caught up with is stale: it would hide the next difference.
             Some(reason) if found.is_empty() => report.differences.push(Difference {
@@ -494,6 +523,14 @@ fn parts(node: &Node) -> Vec<String> {
         .collect()
 }
 
+/// A component's name and its variant's words, as `Button Filled Md`.
+fn kind(node: &Node) -> String {
+    match &node.role {
+        Role::Component { name, variant, .. } if !variant.is_empty() => format!("{name} {variant}"),
+        role => role.label(),
+    }
+}
+
 /// A component as a finding names it: its label and its words.
 fn reading(node: &Node) -> String {
     let mut words = Vec::new();
@@ -510,10 +547,14 @@ fn texts<'a>(node: &'a Node, into: &mut Vec<&'a str>) {
     }
 }
 
-/// `node` and everything in it moved by `-x`, `-y`.
+/// `node` and everything in it moved by `-x`, `-y`, a scroll as one held to its box: how far one
+/// reaches is the toolkits' to agree on, and a mockup doesn't say.
 fn moved(node: &Node, x: f32, y: f32) -> Node {
     Node {
-        role: node.role.clone(),
+        role: match &node.role {
+            Role::Scroll { .. } => Role::Scroll { reach: None },
+            role => role.clone(),
+        },
         bounds: Rect {
             x: node.bounds.x - x,
             y: node.bounds.y - y,
@@ -524,12 +565,15 @@ fn moved(node: &Node, x: f32, y: f32) -> Node {
     }
 }
 
-/// Whether two boxes are the same to a hundredth of a device pixel. Along an axis `stretch` names,
-/// the two sit in components of different sizes, so a box is the same when it keeps the same
-/// place from either edge, both edges, or the middle: what the component itself fixes.
-fn same_box(a: Rect, b: Rect, scale: f32, stretch: Stretch) -> bool {
-    let same = |x: f32, y: f32| ((x - y) * scale).abs() < EPSILON;
-    let along = |ours: Span, theirs: Span, within: Option<(Span, Span)>| {
+/// Whether two boxes are the same to a hundredth of a device pixel, or to their places' own float
+/// steps where those come to more, far down a page: `depth` is how far down it they were drawn
+/// before they were moved to the origin. Along an axis `stretch` names, the two sit in components
+/// of different sizes, so a box is the same when it keeps the same place from either edge, both
+/// edges, or the middle: what the component itself fixes.
+fn same_box(a: Rect, b: Rect, scale: f32, stretch: Stretch, depth: Depth) -> bool {
+    let along = |ours: Span, theirs: Span, within: Option<(Span, Span)>, depth: f32| {
+        let allowed = float_error((ours.end().abs().max(theirs.end().abs()) + depth) * scale);
+        let same = |x: f32, y: f32| ((x - y) * scale).abs() < allowed;
         let Some((ours_in, theirs_in)) = within else {
             return same(ours.start, theirs.start) && same(ours.length, theirs.length);
         };
@@ -539,7 +583,25 @@ fn same_box(a: Rect, b: Rect, scale: f32, stretch: Stretch) -> bool {
         let middle = same(ours.middle() - ours_in.middle(), theirs.middle() - theirs_in.middle());
         (from_start && (length || from_end)) || (from_end && length) || (middle && length)
     };
-    along(Span::across(a), Span::across(b), stretch.across) && along(Span::down(a), Span::down(b), stretch.down)
+    along(Span::across(a), Span::across(b), stretch.across, depth.across)
+        && along(Span::down(a), Span::down(b), stretch.down, depth.down)
+}
+
+/// How far from its page's origin a component and its twin were drawn, the farther of the two.
+/// Moved to the origin to be compared, their boxes keep the float steps of where they were.
+#[derive(Debug, Clone, Copy, Default)]
+struct Depth {
+    across: f32,
+    down: f32,
+}
+
+impl Depth {
+    fn of(a: Rect, b: Rect) -> Depth {
+        Depth {
+            across: a.x.abs().max(b.x.abs()),
+            down: a.y.abs().max(b.y.abs()),
+        }
+    }
 }
 
 /// A box along one axis.

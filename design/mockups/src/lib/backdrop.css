@@ -31,6 +31,13 @@
   background: var(--color-surface_container_lowest);
 }
 
+/* The backdrop over what it lifts off, as large as it. */
+.k-backdrop-over {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
 .k-backdrop-layers {
   position: absolute;
   inset: 0;

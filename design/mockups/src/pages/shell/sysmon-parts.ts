@@ -103,7 +103,7 @@ export function worst(options: SysmonOptions): Level {
  * A line that ticks, in `style`: its words over a placeholder `share` of the room wide, one or the
  * other shown. The two hold one box, so the words arriving move nothing.
  */
-function waiting(words: string, style: "mono" | "mono_large", color: string, waits: boolean, share: number, end = false): HTMLElement {
+function waiting(words: string, style: "body" | "mono" | "mono_large", color: string, waits: boolean, share: number, end = false): HTMLElement {
   const box = document.createElement("span");
   box.className = "sm-wait";
   box.toggleAttribute("data-waiting", waits);
@@ -167,14 +167,14 @@ export function readings(options: SysmonOptions = {}): HTMLElement {
     clamped("17 GB used · 4.6 GB cache of 31 GB", "mono", "on_surface_variant"),
     clamped("Swap 1.2 GB of 8.0 GB", "mono", "on_surface_variant"),
   );
-  const gpu = section("developer_board", "GPU", text("23%", "mono_large"), named("AMD Radeon 780M", "", "on_surface"), meter([{ share: 0.23, color: "primary" }]), clamped("VRAM 870 MB of 2.0 GB · 54 °C · 1800 MHz", "mono", "on_surface_variant"));
+  const gpu = section("developer_board", "GPU", text("23%", "mono_large"), stack("s4", "start", filling(named("AMD Radeon 780M", "", "on_surface")), filling(meter([{ share: 0.23, color: "primary" }])), filling(clamped("VRAM 870 MB of 2.0 GB · 54 °C · 1800 MHz", "mono", "on_surface_variant"))));
   const network = section("swap_vert", "Network", text("↓ 1.2 MB/s  ↑ 82 KB/s", "mono_large"), waiting("wlp1s0 · 192.168.1.42", "mono", "on_surface_variant", light, 0.45));
   const snapshots = row("s4", "centre", waiting(options.quotasOff ? "14 snapshots · size unknown" : "14 snapshots · 6.0 GB", "mono", "on_surface_variant", light, 0.6));
   snapshots.classList.add("sm-snapshots");
   snapshots.toggleAttribute("data-explained", options.quotasOff ?? false);
   if (options.quotasOff && !light) {
     const why = iconButton({ icon: "info", label: "Why the size is unknown", kind: "Text", size: "Sm", hint: false, ...(options.tip === "quotas" ? { pinned: "lit" as const } : {}) });
-    snapshots.append(floatingTooltip(why, tooltip("Snapshot size unknown", "Btrfs counts the space snapshots hold only with its quotas on, and they are off. Turning them on (sudo btrfs quota enable /) makes deleting snapshots slower."), { side: "above", held: "end", shown: options.tip === "quotas" }));
+    snapshots.append(floatingTooltip(why, tooltip("Snapshot size unknown", "Btrfs counts the space snapshots hold only with its quotas on, and they are off. Turning them on (sudo btrfs quota enable /) makes deleting snapshots slower."), { side: "above", held: "end", shown: options.tip === "quotas", within: ".k-panel-page" }));
   }
   const disks = section(
     "hard_drive",
@@ -205,7 +205,7 @@ function placeholderRow(index: number): HTMLElement {
   const shares = [0.7, 0.45, 0.6, 0.35, 0.55];
   const bones = COLUMNS.map((column, at) => {
     const share = column.numeric ? shares[(index + at + 2) % shares.length]! + 0.3 : shares[(index + at) % shares.length]!;
-    return waiting("", column.numeric ? "mono_large" : "mono", "on_surface", true, share, column.numeric);
+    return waiting("", column.numeric ? "mono_large" : "body", "on_surface", true, share, column.numeric);
   });
   const shape = splitColumns(
     COLUMNS.map((column) => column.weight),
@@ -234,13 +234,7 @@ function details(process: Process, confirming: "term" | "kill" | undefined, live
     end.addEventListener("click", () => redraw(confirming === "term" ? undefined : "term"));
     kill.addEventListener("click", () => redraw(confirming === "kill" ? undefined : "kill"));
   }
-  const body = stack("s4", "start", filling(clamped(process.command, "mono", "on_surface_variant", 2)), filling(clamped(process.facts, "small", "on_surface_variant")), filling(actions));
-  body.classList.add("sm-details-body");
-  const box = document.createElement("span");
-  box.className = "sm-details";
-  box.append(body);
-  new ResizeObserver(() => box.style.setProperty("--natural", `${body.offsetHeight}px`)).observe(body);
-  return box;
+  return stack("s4", "start", filling(clamped(process.command, "mono", "on_surface_variant", 2)), filling(clamped(process.facts, "small", "on_surface_variant")), filling(actions));
 }
 
 /** The busiest processes: their heading with the order, the column heads, the rows, a row's details. */
@@ -264,6 +258,14 @@ export function processes(options: SysmonOptions = {}): HTMLElement {
       holder.replaceChildren(filling(table(COLUMNS, [])), clamped("No processes to show", "small", "on_surface_variant"));
       return;
     }
+    const found = shown[picked];
+    const process = found && options.command ? { ...found, command: options.command } : found;
+    const opened = process
+      ? details(process, confirming, live, (next) => {
+          confirming = next;
+          draw();
+        })
+      : undefined;
     const rows = table(
       COLUMNS,
       shown.map((each, index) => ({ cells: [each.name, each.cpu, each.memory], picked: index === picked })),
@@ -274,19 +276,9 @@ export function processes(options: SysmonOptions = {}): HTMLElement {
           confirming = undefined;
           draw();
         },
+        ...(opened ? { details: { at: picked, body: opened } } : {}),
       },
     );
-    const found = shown[picked];
-    const process = found && options.command ? { ...found, command: options.command } : found;
-    if (process) {
-      const under = rows.querySelectorAll(".k-table-row")[picked];
-      under?.after(
-        details(process, confirming, live, (next) => {
-          confirming = next;
-          draw();
-        }),
-      );
-    }
     holder.replaceChildren(filling(rows));
   }
 
@@ -313,10 +305,8 @@ export function sysmon(options: SysmonOptions = {}): HTMLElement {
   const body = stack("s16", "start", ...[...problems, readings(options), processes(options)].map(filling));
   body.classList.add("sm-body");
   const level = worst(options);
-  const page = panelPage({ title: "System", subtitle: mood(level), actions: [btopTip], body, ...(options.down !== undefined ? { down: options.down } : {}) });
+  const page = panelPage({ title: "System", subtitle: mood(level), subtitleColor: tint(level, "on_surface_variant"), actions: [btopTip], body, ...(options.down !== undefined ? { down: options.down } : {}) });
   page.element.classList.add("sm-panel");
-  const line = page.element.querySelectorAll<HTMLElement>(".k-panel-header .k-text")[1];
-  if (line) line.style.color = `var(--color-${tint(level, "on_surface_variant")})`;
   const about = iconButton({ icon: "info", label: "Uptime and kernel", kind: "Tonal", size: "Sm", hint: false, ...(options.tip === "about" ? { pinned: "lit" as const } : {}) });
   about.tabIndex = -1;
   const load = clamped("Load 1.02  0.88  0.75", "mono", "on_surface_variant");

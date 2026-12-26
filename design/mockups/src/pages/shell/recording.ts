@@ -28,7 +28,7 @@ function live(): HTMLElement {
   let elapsed = 9 * 60 + 55;
   let left = 10 * 60 + 4;
   const recording = makePill({ content: recordingContent({ elapsed: face(elapsed) }), lone: false, tone: "recording", interactive: true, tooltip: "Recording. Click to stop" });
-  const idle = makePill({ content: idleContent({ keepAwake: false, scheduled: { icon: "bedtime", left: face(left) } }), lone: false, ...idleOptions({ scheduled: SUSPEND }), interactive: true, tooltip: "Suspend at 23:00. Click to cancel it" });
+  const idle = makePill({ content: idleContent({ keepAwake: false, scheduled: { icon: "bedtime", left: face(left) } }), ...idleOptions({ keepAwake: false, scheduled: SUSPEND }), interactive: true, tooltip: "Suspend at 23:00. Click to cancel it" });
   if (!ALL) {
     const tick = window.setInterval(() => {
       if (!recording.element.isConnected) {
@@ -67,8 +67,8 @@ export default page<State>({
   variants: [
     { name: "Recording", for: "the dot filled, the time elapsed", sample: () => recordingPill() },
     { name: "Replay buffer", for: "the dot hollow, how much is kept", sample: () => recordingPill({ replay: true }) },
-    { name: "Keep awake", for: "a cup, `tertiary`, `space.s8` ends", sample: () => idlePill() },
-    { name: "A scheduled action", for: "its symbol and the time left, `space.s12` ends", sample: () => idlePill({ keepAwake: false, scheduled: SUSPEND }) },
+    { name: "Keep awake", for: "a cup, `tertiary`, `space.s4` round it", sample: () => idlePill() },
+    { name: "A scheduled action", for: "its symbol and the time left, no ends", sample: () => idlePill({ keepAwake: false, scheduled: SUSPEND }) },
     { name: "Both", for: "the cup, then the action", sample: () => idlePill({ scheduled: SUSPEND }) },
   ],
   sizes: [
@@ -125,9 +125,10 @@ export default page<State>({
       { name: "Both", for: "symbols, gaps, ends", sample: () => idlePill({ scheduled: SUSPEND }) },
     ]),
     measures: [
-      { part: "Height", token: "size-control_sm" },
-      { part: "Recording's ends, scheduled's ends", token: "space-s12" },
-      { part: "Keep awake's ends", token: "space-s8" },
+      { part: "Height", token: "size-bar_row" },
+      { part: "Recording's capsule", token: "size-bar_capsule" },
+      { part: "Recording's capsule's ends", token: "space-s8" },
+      { part: "Round Keep awake's cup", token: "space-s4" },
       { part: "Symbol to value; Keep awake's gaps", token: "space-s4" },
       { part: "Dot", token: "size-radio_dot" },
       { part: "Hollow dot's ring", token: "stroke-thin" },

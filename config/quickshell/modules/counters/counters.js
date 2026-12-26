@@ -94,7 +94,8 @@ function menuEntries(counter) {
         },
         {
             text: "Auto reset",
-            icon: "repeat"
+            icon: "repeat",
+            submenu: true
         },
         {
             text: "History",
@@ -136,7 +137,7 @@ function autoEntries(counter) {
 
 // The history's groupings and sorts, as the command names them, and how their tabs read.
 const GROUPS = ["change", "day", "week", "month"];
-const GROUP_LABELS = ["Each change", "Day", "Week", "Month"];
+const GROUP_LABELS = ["All", "Day", "Week", "Month"];
 const SORTS = ["newest", "oldest", "highest"];
 
 function sortLabels(group) {
@@ -181,12 +182,13 @@ function historyLine(row, group, now, formats) {
     };
 }
 
-// The value box of a history's rows: as wide as its widest value, every figure a 0.
+// The value box of a history's rows: as wide as its widest value, every figure a 0, after the
+// groups' sign.
 function historyWidest(lines) {
     let most = 1;
     for (const line of lines)
         most = Math.max(most, String(line.value).length);
-    return "0".repeat(most);
+    return (lines[0]?.sign ?? "") + "0".repeat(most);
 }
 
 // How many changes a counter's history holds, as its head says it.

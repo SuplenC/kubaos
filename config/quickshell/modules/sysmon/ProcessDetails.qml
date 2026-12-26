@@ -1,8 +1,8 @@
 import QtQuick
 import KubaOS.Components as K
 
-// The process the system monitor shows, under its row: what it runs, whose it is, and End (it may
-// save and quit) or Kill (it stops at once), each asking first. Its text sits 12 in, as the row's.
+// The process the system monitor shows, the details under its row in the table: what it runs,
+// whose it is, and End (it may save and quit) or Kill (it stops at once), each asking first.
 K.Stack {
     id: root
 
@@ -12,12 +12,11 @@ K.Stack {
 
     fill: true
     gap: K.Tokens.space.s4
-    leftPadding: K.Tokens.space.s12
-    rightPadding: K.Tokens.space.s12
-    topPadding: K.Tokens.space.s8
-    bottomPadding: K.Tokens.space.s12
 
     K.Text {
+        // It wraps across the whole width, up to two lines.
+        readonly property bool fillWidth: true
+
         text: root.process?.command ?? ""
         style: K.Tokens.type.mono
         color: K.Tokens.color.on_surface_variant
@@ -28,10 +27,6 @@ K.Stack {
         text: root.process ? [`pid ${root.process.pid}`, root.process.user, root.process.state, `${root.process.threads} threads`, root.process.started ? `since ${Qt.formatDateTime(new Date(root.process.started * 1000), "ddd HH:mm")}` : ""].filter(Boolean).join(" · ") : ""
         style: K.Tokens.type.small
         color: K.Tokens.color.on_surface_variant
-    }
-
-    K.Gap {
-        space: K.Tokens.space.s4
     }
 
     // One row in both states: the button pressed turns into its confirmation where it is, so it

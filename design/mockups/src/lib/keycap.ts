@@ -15,21 +15,43 @@
 
 import { milliseconds } from "../site/recipe.ts";
 import { settings } from "../site/settings.ts";
+import { icon } from "./icon.ts";
 import { row } from "./layout.ts";
 import { FIXED_HEIGHT, probe } from "./probe.ts";
 import { advance, centreFor, text, type TypeStyle, wrapped } from "./text.ts";
 import { cubic } from "./tokens.ts";
 
-/** `key`, as it is written on the keyboard (`Esc`, `K`, `↵`), on a keycap. */
+/**
+ * The keys whose signs the keycap's font has no glyph for, drawn as a symbol instead, so no key falls
+ * back to a font KubaOS doesn't ship.
+ */
+const DRAWN: Readonly<Record<string, string>> = {
+  "⌃": "keyboard_control_key",
+  "⌥": "keyboard_option_key",
+  "⌘": "keyboard_command_key",
+};
+
+/**
+ * `key`, as it is written on the keyboard (`Esc`, `K`, `↵`), on a keycap. A key whose sign the font
+ * lacks (`⌃`, `⌥`, `⌘`) is its symbol at the `keycap` type's icon size, centred on a square key.
+ */
 export function keycap(key: string): HTMLElement {
   const cap = document.createElement("span");
   cap.className = "k-keycap";
-  cap.style.setProperty("--natural", String(advance("keycap", key)));
-  const words = text(key, "keycap");
-  words.style.color = "var(--key-ink)";
-  const label = row(0, "start", words);
-  label.classList.add("k-keycap-label");
-  cap.append(label);
+  const symbol = DRAWN[key];
+  if (symbol) {
+    cap.dataset.symbol = "";
+    const drawn = icon(symbol, "var(--type-keycap-icon)", "var(--key-ink)");
+    drawn.classList.add("k-keycap-symbol");
+    cap.append(drawn);
+  } else {
+    cap.style.setProperty("--natural", String(advance("keycap", key)));
+    const words = text(key, "keycap");
+    words.style.color = "var(--key-ink)";
+    const label = row(0, "start", words);
+    label.classList.add("k-keycap-label");
+    cap.append(label);
+  }
   return probe(cap, { role: "component", name: "Keycap", variant: "", fixed: FIXED_HEIGHT });
 }
 
@@ -86,12 +108,37 @@ export function keyHints(hints: readonly KeyHint[], options: KeyHintsOptions = {
     return row("s8", "centre", caps, ...(does === "" ? [] : [text(does, "caption", options.color ?? "on_surface_variant")]));
   });
   const line = row("s16", "centre", ...parts);
-  line.classList.add("k-key-hints");
+  const box = document.createElement("span");
+  box.className = "k-key-hints";
+  box.append(line);
   if (options.room) {
-    line.dataset.room = "";
-    line.style.setProperty("--room", options.room);
+    box.dataset.room = "";
+    box.style.setProperty("--room", options.room);
+    keepToRoom(box, line);
   }
-  return probe(line, { role: "component", name: "KeyHints", variant: "", fixed: { width: false, height: false } });
+  return probe(box, { role: "component", name: "KeyHints", variant: "", fixed: { width: false, height: false } });
+}
+
+/**
+ * Leaves out each hint of `line` that would pass its room, and every one after it, as the libraries
+ * do: all are laid out wrapping in the room, and those on a line after the first go. Laid out again
+ * whenever the hints' box or the room round it changes size; which hint is last that fits is a
+ * text's advance, which the CSS can't compare with the room.
+ */
+function keepToRoom(box: HTMLElement, line: HTMLElement): void {
+  const hints = [...line.children] as HTMLElement[];
+  const fit = () => {
+    for (const hint of hints) hint.style.display = "";
+    const top = hints[0]?.offsetTop ?? 0;
+    const past = hints.findIndex((hint) => hint.offsetTop > top);
+    if (past >= 0) for (const hint of hints.slice(past)) hint.style.display = "none";
+  };
+  let room: Element | null = null;
+  const watch = new ResizeObserver(() => {
+    if (!room && box.parentElement) watch.observe((room = box.parentElement));
+    fit();
+  });
+  watch.observe(box);
 }
 
 export interface KeyPromptOptions {
@@ -108,9 +155,11 @@ export function keyPrompt(combination: string, options: KeyPromptOptions = {}): 
     return at === 0 ? [cap] : [text("+", "subheading", "on_surface_variant"), cap];
   });
   const line = row("s12", "centre", ...parts);
-  line.classList.add("k-key-prompt");
-  if (options.pinned) line.dataset.pinned = options.pinned;
-  return probe(line, { role: "component", name: "KeyPrompt", variant: "", fixed: { width: false, height: true } });
+  const box = document.createElement("span");
+  box.className = "k-key-prompt";
+  box.append(line);
+  if (options.pinned) box.dataset.pinned = options.pinned;
+  return probe(box, { role: "component", name: "KeyPrompt", variant: "", fixed: { width: false, height: true } });
 }
 
 /**
@@ -137,10 +186,11 @@ export function inline(...parts: Element[]): HTMLElement {
  * keycap and `space.s4` apart, so every line is as tall whether it holds a key or not, and two keys
  * on lines one over the other never touch; one without is plain wrapped text. Its words are a text
  * each, as wide as the text rounds them, so every word and key starts on a whole device pixel, as
- * the libraries lay a line of runs; the line breaks between them.
+ * the libraries lay a line of runs; the line breaks between them. A `plain` one takes its words as
+ * they are, a `[…]` in them words and never a key: words from outside, such as a feed's.
  */
-export function sentence(words: string, style: TypeStyle, color = "on_surface"): HTMLElement {
-  const parts = words.split(/\[([^\]]+)\]/);
+export function sentence(words: string, style: TypeStyle, color = "on_surface", plain = false): HTMLElement {
+  const parts = plain ? [words] : words.split(/\[([^\]]+)\]/);
   if (parts.length === 1) return wrapped(words, style, color);
   // A part holding its runs, each a text or a key measured alone, as the libraries hold a line of
   // runs: what it holds is its words, so two sentences are never the same parts.

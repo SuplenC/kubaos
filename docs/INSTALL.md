@@ -113,7 +113,7 @@ new Nix minor is a bump of `system/60-nix.sh`'s pin.
 `/var/log/kubaos-install.log`). Try again runs the install again with the same
 answers. The text mode on tty2 (`Ctrl+Alt+F2`) runs the same engine.
 
-**Black screen / Hyprland won't start.** `Ctrl+Alt+F2`, log in. Hyprland's
+**Black screen, the sign stays lit / Hyprland won't start.** `Ctrl+Alt+F2`, log in. Hyprland's
 log: `ls $XDG_RUNTIME_DIR/hypr/*/hyprland.log` (from another tty:
 `/run/user/1000/hypr/`). To stop the autostart loop:
 `touch ~/.config/hypr/no-autostart`, then `sudo systemctl restart getty@tty1`.

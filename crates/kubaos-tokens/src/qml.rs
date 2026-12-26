@@ -20,9 +20,13 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
+use crate::contrast::Mode;
+use crate::model::Derived;
 use crate::model::Family;
+use crate::model::Mark;
 use crate::model::Rgb;
 use crate::model::Tokens;
+use crate::model::Tone;
 use crate::model::Toward;
 use crate::model::Weight;
 use crate::rust::wrap;
@@ -68,6 +72,7 @@ impl Target for QmlTokens {
         out.line("    // alone.");
         out.line("    property var matugen: null");
         rules(&mut out, tokens);
+        lights(&mut out, tokens);
         icon_tile(&mut out, tokens);
         lengths(&mut out, tokens);
         container(&mut out, tokens);
@@ -264,11 +269,48 @@ fn rules(out: &mut Writer, tokens: &Tokens) {
             ));
             out.comment(
                 "        ",
+                "Content drawn in its tone, lit (a Text button's label and symbol): a faint near glow round its letters and strokes, its reach in logical pixels and its opacity at the content.",
+            );
+            out.line(format!("        readonly property int content_near: {}", focus.content_near));
+            out.line(format!(
+                "        readonly property real content_glow: {}",
+                number(focus.content_glow)
+            ));
+            out.comment(
+                "        ",
+                "A lit label on a fill (a Filled button's, at night): a tiny glow round its letters, its reach in logical pixels and its opacity at the letters.",
+            );
+            out.line(format!("        readonly property int label_near: {}", focus.label_near));
+            out.line(format!("        readonly property real label_glow: {}", number(focus.label_glow)));
+            out.line("        // A focused control pressed by a key, at night: the lit glow this many times brighter.");
+            out.line(format!(
+                "        readonly property real pressed_glow: {}",
+                number(focus.pressed_glow)
+            ));
+            out.comment(
+                "        ",
                 "The band a picture keeps round itself inside its own box where its neighbours leave no more room (a wallpaper thumbnail in its grid cell), in logical pixels. A scroll is not held to it: it reaches past its box as far as the far glow.",
             );
             out.line(format!("        readonly property int offset: {}", focus.offset));
         },
     );
+}
+
+/// What turns and strikes: the spinner and a neon tube.
+fn lights(out: &mut Writer, tokens: &Tokens) {
+    let spinner = &tokens.spinner;
+    out.group(
+        "    ",
+        Some("The spinner: a lit arc running round its unlit ring, at a steady pace. It never breathes."),
+        "spinner",
+        |out| {
+            out.line("        // One turn of the arc, in milliseconds.");
+            out.line(format!("        readonly property int turn: {}", spinner.turn));
+            out.line("        // The arc's length, as a share of the ring.");
+            out.line(format!("        readonly property real arc: {}", number(spinner.arc)));
+        },
+    );
+    lines_of_light(out, tokens);
     out.group("    ", None, "neon", |out| {
         out.line("        // A neon tube striking: its brightness, 0 to 1, through even steps over `medium`.");
         let steps: Vec<String> = tokens.neon.strike.iter().map(|&v| number(v)).collect();
@@ -276,7 +318,81 @@ fn rules(out: &mut Writer, tokens: &Tokens) {
             "        readonly property list<real> strike: [{}]",
             steps.join(", ")
         ));
+        mark(out, &tokens.neon.mark);
     });
+}
+
+/// The クバ mark as the bar's Command menu button draws it: its small size.
+fn mark(out: &mut Writer, mark: &Mark) {
+    let comment =
+        "The クバ mark at its small size, in its drawing's units: `units` square, the strokes `margin` inside it.";
+    out.group("        ", Some(comment), "mark", |out| {
+        let mut real = |comment: &str, name: &str, value: f32| {
+            if !comment.is_empty() {
+                out.comment("            ", comment);
+            }
+            out.line(format!("            readonly property real {name}: {}", number(value)));
+        };
+        real("", "units", mark.units);
+        real("", "margin", mark.margin);
+        real("A warm tube's width, and a cold one's of it.", "width", mark.small.width);
+        real("", "cold_width", mark.cold_width);
+        real("A lit tube's core, of the tube's width.", "core", mark.core);
+        real(
+            "Its glow before the blur, of the tube's width, and the blur's deviation.",
+            "glow",
+            mark.small.glow,
+        );
+        real("", "glow_blur", mark.small.glow_blur);
+        real(
+            "The glint along unlit glass, of the tube's width, and how far it lies left of the tube's middle and above it.",
+            "glint",
+            mark.small.glint,
+        );
+        real("", "glint_left", mark.small.glint_left);
+        real("", "glint_up", mark.small.glint_up);
+        out.line("            // `{ path, cold }`, in the order a hand writes them.");
+        out.line("            readonly property var strokes: [");
+        for stroke in &mark.strokes {
+            let cold = stroke.tone == Tone::Cold;
+            out.line(format!("                {{ path: {:?}, cold: {cold} }},", stroke.path));
+        }
+        out.line("            ]");
+    });
+}
+
+/// The field's caret and the rails, each a line of neon.
+fn lines_of_light(out: &mut Writer, tokens: &Tokens) {
+    let caret = &tokens.caret;
+    out.group("    ", Some("A field's caret."), "caret", |out| {
+        out.line("        // Its height in logical pixels, centred down the field.");
+        out.line(format!("        readonly property int height: {}", caret.height));
+        out.comment(
+            "        ",
+            "The glow round it while you type: its reach in logical pixels and its opacity at the caret's edge.",
+        );
+        out.line(format!("        readonly property int near: {}", caret.near));
+        out.line(format!("        readonly property real glow: {}", number(caret.glow)));
+    });
+    let tabs = &tokens.tabs;
+    out.group("    ", Some("The rail of neon along the tabs' well."), "tabs", |out| {
+        out.comment(
+            "        ",
+            "Its thickness at night and by day, in logical pixels, drawn rounded half up to whole device pixels.",
+        );
+        out.line(format!("        readonly property int rail: {}", tabs.rail));
+        out.line(format!("        readonly property int rail_day: {}", tabs.rail_day));
+    });
+    let banner = &tokens.banner;
+    out.group(
+        "    ",
+        Some("A banner's rail of neon, as the tabs' is given."),
+        "banner",
+        |out| {
+            out.line(format!("        readonly property int rail: {}", banner.rail));
+            out.line(format!("        readonly property int rail_day: {}", banner.rail_day));
+        },
+    );
 }
 
 /// The icon tile's measures for an app icon.
@@ -458,6 +574,12 @@ fn types(out: &mut Writer, tokens: &Tokens) {
                 families.name(family)
             ));
         }
+        out.line("        // A kana or kanji KubaOS can't know, an app's name's initial: the whole family the");
+        out.line("        // system installs, where `jp` is cut to the words KubaOS writes itself.");
+        out.line(format!(
+            "        readonly property string jpNames: {:?}",
+            families.jp_names
+        ));
     });
     out.group(
         "    ",
@@ -583,6 +705,45 @@ fn surfaces(out: &mut Writer, tokens: &Tokens) {
             }
         },
     );
+    elevation(out, tokens);
+}
+
+/// The ladder: its steps, how many container roles a raised part lifts at night, the rim's
+/// opacity and each layer's, following `mode`, and each layer's offset and blur at step 0 with
+/// what every step adds.
+fn elevation(out: &mut Writer, tokens: &Tokens) {
+    let elevation = &tokens.elevation;
+    let by_mode = |night: f32, day: f32| format!("tokens.mode === \"light\" ? {} : {}", number(day), number(night));
+    out.group(
+        "    ",
+        Some(
+            "The ladder a part rises on inside its plane: steps 1 to `steps`, each casting a contact and an ambient layer of the `shadow` role, `y` and `blur` plus the step times `y_step` and `blur_step`, and the rim inside its edge; the opacities follow `mode`.",
+        ),
+        "elevation",
+        |out| {
+            out.line(format!("        readonly property int steps: {}", elevation.steps));
+            out.line(format!(
+                "        readonly property int lighter_at_night: {}",
+                elevation.lighter_at_night
+            ));
+            out.line(format!(
+                "        readonly property real rim: {}",
+                by_mode(elevation.rim, elevation.light_rim)
+            ));
+            for (name, layer) in [("contact", &elevation.contact), ("ambient", &elevation.ambient)] {
+                out.line(format!("        readonly property QtObject {name}: QtObject {{"));
+                out.line(format!("            readonly property int y: {}", layer.y));
+                out.line(format!("            readonly property int blur: {}", layer.blur));
+                out.line(format!("            readonly property int y_step: {}", layer.y_step));
+                out.line(format!("            readonly property int blur_step: {}", layer.blur_step));
+                out.line(format!(
+                    "            readonly property real opacity: {}",
+                    by_mode(layer.opacity, layer.light_opacity)
+                ));
+                out.line("        }");
+            }
+        },
+    );
 }
 
 fn colors(out: &mut Writer, tokens: &Tokens) {
@@ -602,9 +763,6 @@ fn colors(out: &mut Writer, tokens: &Tokens) {
                 }
                 out.line(format!("        readonly property color {role}: tokens.role({role:?})"));
             }
-            out.line("        // The state model's derived roles (OKLCH lightness and chroma, gamut and contrast");
-            out.line("        // fitting, a recipe for each mode) aren't built here yet: only the mockups' CSS");
-            out.line("        // computes them.");
             for (role, derived) in &colors.derived {
                 let Some((toward, t)) = derived.toward() else { continue };
                 let function = match toward {
@@ -622,6 +780,21 @@ fn colors(out: &mut Writer, tokens: &Tokens) {
                     derived.tone(),
                     number(t)
                 ));
+            }
+            for (role, derived) in &colors.derived {
+                if !colors.is_live_recipe(role) {
+                    continue;
+                }
+                let [dark, light] = [Mode::Dark, Mode::Light]
+                    .map(|mode| step(role, derived.in_mode(mode), &colors.opacities, colors.fit_minimum(role, mode)));
+                out.line(format!("        // `{role}` by its recipe in each mode, from the live roles."));
+                if dark == light {
+                    out.line(format!("        readonly property color {role}: {dark}"));
+                } else {
+                    out.line(format!(
+                        "        readonly property color {role}: tokens.mode === \"light\" ? {light} : {dark}"
+                    ));
+                }
             }
         },
     );
@@ -657,11 +830,150 @@ fn colors(out: &mut Writer, tokens: &Tokens) {
     out.line("        return Qt.rgba(mixed(c.r), mixed(c.g), mixed(c.b), 1);");
     out.line("    }");
     out.blank();
+    lift(out);
     out.line("    // `c` taken `t` of the way to black, each 8-bit channel rounded half up, as the tokens compute it.");
     out.line("    function towardBlack(c: color, t: real): color {");
     out.line("        const mixed = v => Math.floor(Math.round(v * 255) * (1 - t) + 0.5) / 255;");
     out.line("        return Qt.rgba(mixed(c.r), mixed(c.g), mixed(c.b), 1);");
     out.line("    }");
+}
+
+/// `Tokens.lift`: a colour moved in OKLCH, as the tokens compute a recipe.
+fn lift(out: &mut Writer) {
+    out.line("    // `c` moved in OKLCH, as the tokens compute a recipe: its lightness set to `at` (unless it is");
+    out.line("    // negative), multiplied by `lightness` and raised by `lighter`, and its chroma multiplied by");
+    out.line("    // `chroma`, then fitted into sRGB by lowering the chroma alone, so its hue and lightness hold,");
+    out.line("    // each 8-bit channel rounded half up. `kubaos-tokens`' `oklch` module, in JavaScript.");
+    out.line("    function lift(c: color, at: real, lightness: real, lighter: real, chroma: real): color {");
+    out.line("        const encoded = v => v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;");
+    out.line("        let [l, chromaNow, hue] = tokens.oklch(c);");
+    out.line("        if (at >= 0)");
+    out.line("            l = at;");
+    out.line("        l = Math.min(1, Math.max(0, l * lightness + lighter));");
+    out.line("        chromaNow = Math.max(0, chromaNow * chroma);");
+    out.line("        const channels = c2 => {");
+    out.line("            const [x, y] = [c2 * Math.cos(hue), c2 * Math.sin(hue)];");
+    out.line("            const lo = Math.pow(l + 0.3963377774 * x + 0.2158037573 * y, 3);");
+    out.line("            const me = Math.pow(l - 0.1055613458 * x - 0.0638541728 * y, 3);");
+    out.line("            const sh = Math.pow(l - 0.0894841775 * x - 1.291485548 * y, 3);");
+    out.line("            return [4.0767416621 * lo - 3.3077115913 * me + 0.2309699292 * sh,");
+    out.line("                -1.2684380046 * lo + 2.6097574011 * me - 0.3413193965 * sh,");
+    out.line("                -0.0041960863 * lo - 0.7034186147 * me + 1.707614701 * sh];");
+    out.line("        };");
+    out.line("        const inside = c2 => channels(c2).every(v => v >= -1e-9 && v <= 1 + 1e-9);");
+    out.line("        if (!inside(chromaNow)) {");
+    out.line("            let [fits, fails] = [0, chromaNow];");
+    out.line("            for (let i = 0; i < 40; i++) {");
+    out.line("                const middle = (fits + fails) / 2;");
+    out.line("                if (inside(middle))");
+    out.line("                    fits = middle;");
+    out.line("                else");
+    out.line("                    fails = middle;");
+    out.line("            }");
+    out.line("            chromaNow = fits;");
+    out.line("        }");
+    out.line("        const byte = v => Math.min(255, Math.max(0, Math.floor(encoded(Math.min(1, Math.max(0, v))) * 255 + 0.5))) / 255;");
+    out.line("        const [red, green, blue] = channels(chromaNow).map(byte);");
+    out.line("        return Qt.rgba(red, green, blue, 1);");
+    out.line("    }");
+    out.blank();
+    out.line("    // `c`'s OKLCH lightness, chroma and hue in radians, from its 8-bit channels. A grey's hue is 0.");
+    out.line("    function oklch(c: color): var {");
+    out.line("        const linear = v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);");
+    out.line("        const [r, g, b] = [c.r, c.g, c.b].map(v => linear(Math.round(v * 255) / 255));");
+    out.line("        const long = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);");
+    out.line("        const medium = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);");
+    out.line("        const short = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);");
+    out.line("        const l = 0.2104542553 * long + 0.793617785 * medium - 0.0040720468 * short;");
+    out.line("        const a = 1.9779984951 * long - 2.428592205 * medium + 0.4505937099 * short;");
+    out.line("        const bb = 0.0259040371 * long + 0.7827717662 * medium - 0.808675766 * short;");
+    out.line("        const chroma = Math.hypot(a, bb);");
+    out.line("        return [l, chroma, chroma < 1e-6 ? 0 : Math.atan2(bb, a)];");
+    out.line("    }");
+    out.blank();
+    out.line("    // `c` at `alpha` over the opaque `under`, as it is seen, each 8-bit channel rounded half up.");
+    out.line("    function over(c: color, under: color, alpha: real): color {");
+    out.line("        const mixed = (top, bottom) => {");
+    out.line("            const [t, b] = [Math.round(top * 255), Math.round(bottom * 255)];");
+    out.line("            return Math.min(255, Math.max(0, Math.floor(b + (t - b) * alpha + 0.5))) / 255;");
+    out.line("        };");
+    out.line("        return Qt.rgba(mixed(c.r, under.r), mixed(c.g, under.g), mixed(c.b, under.b), 1);");
+    out.line("    }");
+    out.blank();
+    out.line("    // `c` with its OKLCH lightness moved only as far as it takes to hold `minimum` as text on every");
+    out.line("    // one of `backgrounds`: up when it starts lighter than them all, down otherwise, and the other");
+    out.line("    // way when that way can't hold. `kubaos-tokens`' `fit_text`, in JavaScript.");
+    out.line("    function fit(c: color, backgrounds: var, minimum: real): color {");
+    out.line("        const luminance = x => {");
+    out.line("            const channel = v => {");
+    out.line("                const s = Math.round(v * 255) / 255;");
+    out.line("                return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);");
+    out.line("            };");
+    out.line("            return 0.2126 * channel(x.r) + 0.7152 * channel(x.g) + 0.0722 * channel(x.b);");
+    out.line("        };");
+    out.line("        const ratio = (x, y) => {");
+    out.line("            const [lx, ly] = [luminance(x), luminance(y)];");
+    out.line("            return (Math.max(lx, ly) + 0.05) / (Math.min(lx, ly) + 0.05);");
+    out.line("        };");
+    out.line("        const holds = x => backgrounds.every(bg => ratio(x, bg) >= minimum);");
+    out.line("        if (holds(c))");
+    out.line("            return c;");
+    out.line("        const start = tokens.oklch(c)[0];");
+    out.line("        const lighter = backgrounds.every(bg => tokens.oklch(bg)[0] <= start);");
+    out.line("        const at = l => tokens.lift(c, l, 1, 0, 1);");
+    out.line("        const first = lighter ? 1 : 0;");
+    out.line("        const end = [first, 1 - first].find(e => holds(at(e)));");
+    out.line("        if (end === undefined)");
+    out.line("            return at(first);");
+    out.line("        let [failing, holding] = [start, end];");
+    out.line("        for (let i = 0; i < 40; i++) {");
+    out.line("            const middle = (failing + holding) / 2;");
+    out.line("            if (holds(at(middle)))");
+    out.line("                holding = middle;");
+    out.line("            else");
+    out.line("                failing = middle;");
+    out.line("        }");
+    out.line("        return at(holding);");
+    out.line("    }");
+    out.blank();
+}
+
+/// A live recipe's colour in one mode, as a QML expression over the live roles.
+fn step(role: &str, recipe: &Derived, opacities: &BTreeMap<String, f32>, minimum: f32) -> String {
+    let (name, way) = match (&recipe.mix, recipe.way()) {
+        (Some(mix), Some(way)) => (mix.as_str(), Some(way)),
+        _ => (recipe.from.as_deref().unwrap_or(role), None),
+    };
+    let mut colour = format!("tokens.color.{name}");
+    if let Some((toward, t)) = way {
+        let function = match toward {
+            Toward::White => "towardWhite",
+            Toward::Black => "towardBlack",
+        };
+        colour = format!("tokens.{function}({colour}, {})", number(t));
+    }
+    if recipe.moves_oklch() {
+        let at = recipe.at_lightness.map_or_else(|| "-1".to_owned(), number);
+        colour = format!(
+            "tokens.lift({colour}, {at}, {}, {}, {})",
+            number(recipe.lightness.unwrap_or(1.0)),
+            number(recipe.lighter.unwrap_or(0.0) - recipe.darker.unwrap_or(0.0)),
+            number(recipe.chroma.unwrap_or(1.0)),
+        );
+    }
+    if let (Some(under), Some(opacity)) = (&recipe.over, &recipe.opacity) {
+        let alpha = opacities.get(opacity).copied().unwrap_or(1.0);
+        colour = format!("tokens.over({colour}, tokens.color.{under}, {})", number(alpha));
+    }
+    if let Some(on) = &recipe.text_on {
+        let backgrounds: Vec<String> = on.iter().map(|bg| format!("tokens.color.{bg}")).collect();
+        colour = format!(
+            "tokens.fit({colour}, [{}], {})",
+            backgrounds.join(", "),
+            number(minimum)
+        );
+    }
+    colour
 }
 
 fn palette(out: &mut Writer, name: &str, roles: &BTreeMap<String, Rgb>, comma: &str) {

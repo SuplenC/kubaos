@@ -87,6 +87,8 @@ use self::power::power_button;
 #[cfg(test)]
 pub use self::power::power_copy;
 use self::power::power_menu;
+#[cfg(test)]
+pub use self::power::power_shown;
 use self::review::summary;
 use self::timezone::timezone;
 use self::wallpapers::wallpapers;
@@ -126,13 +128,23 @@ pub fn view(app: &App) -> El<'_> {
             .align_right(Length::Fill)
             .padding(Inset::all(Space::S16).padding()),
     );
-    if app.power.is_some() {
-        layers = layers.push(power_menu(app, &look));
+    if let Some(menu) = power_menu(app, &look) {
+        layers = layers.push(menu);
     }
-    if let Some(toast) = ui::toast(&look, app.toast.as_ref(), app.now) {
-        layers = layers.push(toast);
+    if let Some(toast) = ui::toast(&look, &app.toasts, app.now) {
+        layers = layers.push(over_panel(app, &look, toast));
     }
     crate::pointer::idle(layers, app.pointer_idle).into()
+}
+
+/// `content` laid over the panel rather than over the window's margin round it. A screen with no
+/// panel has the whole window.
+fn over_panel<'a>(app: &App, look: &Look, content: El<'a>) -> El<'a> {
+    if !app.screen.in_panel() {
+        return content;
+    }
+    let margin = panel_rect(app.size, look.scale).y;
+    widget::container(content).padding(margin).into()
 }
 
 fn background<'a>(app: &'a App, look: &Look) -> El<'a> {
@@ -179,6 +191,11 @@ fn background<'a>(app: &'a App, look: &Look) -> El<'a> {
                 .style(scrim),
         )
         .into()
+}
+
+/// KubaOS's mark in `look`'s mode: Kōbō's own tile, heading the dialogs it asks.
+pub(super) fn mark(look: &Look) -> svg::Handle {
+    LOGO[usize::from(look.mode == Mode::Light)].0.clone()
 }
 
 /// クバ beside "KubaOS", the mark a symbol tall and the wordmark a line of title text.
@@ -271,7 +288,6 @@ fn input<'a>(app: &'a App, f: F, placeholder: &'a str, glyph: Option<Icon>, look
 fn input_state<'a>(app: &'a App, f: F, placeholder: &'a str, glyph: Option<Icon>, state: State, look: &Look) -> El<'a> {
     let mut input = field(app.field_value(f), placeholder)
         .state(state)
-        .blink_from(app.focus_at)
         .on_pointer(move |pointer| Message::FieldPointer(f, pointer));
     if let Some(glyph) = glyph {
         input = input.icon(glyph);

@@ -1,24 +1,23 @@
 import QtQuick
-import KubaOS.Components as K
 
-// Logs where the toast stacks and the open panels are, as `toast probe: ...`
+// Logs where the popups and the open panels are, as `toast probe: ...`
 // lines in Quickshell's log, each time that changes (polled every frame or
 // so, to catch a glide). Frame.qml loads it only when Quickshell runs with
 // KUBAOS_TOAST_PROBE=1; `c_notifications` (test/lib/e2e.sh) reads the lines.
 //
-//   toast probe: panel=X,Y,W,H ... stack=EDGE,CARDS,X,Y,W,H ...
+//   toast probe: panel=X,Y,W,H ... stack=NAME,CARDS,X,Y,W,H ...
 //
 // A panel is listed while any of it is on screen; CARDS counts the
-// notifications a stack shows now, each of a group's (0 while it or its cards
-// are faded out).
+// notifications a stack shows now, each of a popup's (0 while it waits).
 Timer {
     id: probe
 
     required property var panels
+    // The stacks by name: `popups`.
     required property var stacks
     property string last: ""
 
-    function rect(d: K.Sheet): string {
+    function rect(d: Item): string {
         return [d.x, d.y, d.width, d.height].map(Math.round).join(",");
     }
 
@@ -27,8 +26,8 @@ Timer {
     running: true
     onTriggered: {
         const parts = probe.panels.filter(d => d.active).map(d => `panel=${rect(d)}`);
-        for (const s of probe.stacks)
-            parts.push(`stack=${s.edge},${s.drawn},${rect(s)}`);
+        for (const name in probe.stacks)
+            parts.push(`stack=${name},${probe.stacks[name].drawn},${rect(probe.stacks[name])}`);
         const line = parts.join(" ");
         if (line === probe.last)
             return;

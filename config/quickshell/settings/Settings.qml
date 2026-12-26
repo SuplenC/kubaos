@@ -23,25 +23,19 @@ Singleton {
     // `qs ipc call wallpaper animate <mode>`) changes it and remembers it in
     // ~/.local/state/quickshell/kubaos.json.
     readonly property string wallpaperAnimate: "ac"
-    // Lock screen loop when the wallpaper itself is a still: a path, or
-    // relative to wallpaperSets. "" = the still, blurred, no motion. An animated
-    // wallpaper always plays itself on the lock screen.
-    readonly property string lockLoop: ""
     // Seconds of no input before the screens go dark (hypridle's DPMS
     // listener, config/hypr/hypridle.conf). Videos stop decoding then.
     readonly property int screenOffAfter: 600
-
-    // Label workspaces with kanji numerals (一 二 三) instead of digits.
-    readonly property bool workspaceKanji: false
 
     // The Command menu's motion: "full", or "fades" for fades alone, with
     // nothing sliding or moving. The user layer's `menuMotion` wins.
     readonly property string menuMotion: ["full", "fades"].includes(user.menuMotion) ? user.menuMotion : "full"
 
-    // The focus tube strikes on as focus arrives on a control, as the neon sign does: true, or
-    // false for a plain fade. The user layer's `focusStutter` wins; the Command
-    // menu's "Focus stutter" Item writes it.
-    readonly property bool focusStutter: typeof user.focusStutter === "boolean" ? user.focusStutter : true
+    // The neon's flicker through a power change, as a sign's: true, or false for a
+    // plain fade. Focus never strikes: a control's tube and the active window's
+    // border fade in. The user layer's `neonFlicker` wins; the Command menu's
+    // "Neon flicker" Item writes it.
+    readonly property bool neonFlicker: typeof user.neonFlicker === "boolean" ? user.neonFlicker : true
 
     // The Command menu's hidden and renamed apps, and the terminal for apps
     // with Terminal=true, are Kotodama's settings: config/kotodama/kubaos.toml,
@@ -63,6 +57,21 @@ Singleton {
     // The bar's bell shows while there is a notification: false, or true to show it always. The
     // user layer's `alwaysShowBell` wins; the Command menu's "Always show the bell" Item writes it.
     readonly property bool alwaysShowBell: typeof user.alwaysShowBell === "boolean" ? user.alwaysShowBell : false
+
+    // How the bar lies along the screen's top: "bar", a band flush with its edges; "floating",
+    // one strip `size.gap` from them; or "islands", a strip per group. The user layer's
+    // `barLayout` wins; the Command menu's "Bar layout" Item writes it.
+    readonly property string barLayout: ["bar", "floating", "islands"].includes(user.barLayout) ? user.barLayout : "bar"
+
+    // How the bar marks each workspace: "dotdash", a dot the shown one stretches into a dash;
+    // "numbers", digits; "kanji", kanji numerals; "dots"; or "dashes". The user layer's
+    // `workspaceMarks` wins; the Command menu's "Workspace marks" Item writes it.
+    readonly property string workspaceMarks: ["dotdash", "numbers", "kanji", "dots", "dashes"].includes(user.workspaceMarks) ? user.workspaceMarks : "dotdash"
+
+    // With digits or kanji, whether only the shown workspace's shows until the pointer is on them.
+    // The user layer's `workspaceOnlyCurrent` wins; the Command menu's "Only the current
+    // workspace's number" Item writes it.
+    readonly property bool workspaceOnlyCurrent: typeof user.workspaceOnlyCurrent === "boolean" ? user.workspaceOnlyCurrent : false
 
     // Popup lifetime when the sender does not set one, in milliseconds.
     readonly property int notificationTimeout: 6000

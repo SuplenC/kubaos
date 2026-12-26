@@ -5,8 +5,8 @@ import qs.services
 // The system monitor in the bar: the metrics the settings pick (CPU and RAM by default) as
 // numbers, tiny bars or sparklines, the warning colour close to a limit and the error colour past
 // it, with a red drive when a disk is nearly full. Click opens the monitor's panel; right-click
-// offers Hide.
-K.Pill {
+// offers Hide. On a narrow bar `SysmonRings` takes its place.
+BarItem {
     id: root
 
     // Hide is offered in place of the metrics, until the pointer leaves.
@@ -16,9 +16,11 @@ K.Pill {
         return level === 2 ? K.Tokens.color.error : level === 1 ? K.Tokens.color.warning : K.Tokens.color.on_surface_variant;
     }
 
-    visible: Sysmon.available && !!Sysmon.settings.pill
-    interactive: true
-    spacing: K.Tokens.space.s12
+    // Its width with its readings, kept while it offers Hide: what the bar fits it by.
+    property real restWidth: 0
+
+    wanted: Sysmon.available && !!Sysmon.settings.pill
+    opens: true
     tooltip: offering ? "" : [Sysmon.sample?.cpu?.usage != null ? `CPU ${Math.round(Sysmon.sample.cpu.usage)}%` : "", Sysmon.sample?.cpu?.temp != null ? `${Math.round(Sysmon.sample.cpu.temp)} °C` : "", Sysmon.sample?.memory ? `RAM ${Sysmon.bytes(Sysmon.sample.memory.used)} of ${Sysmon.bytes(Sysmon.sample.memory.total)}` : "", ...Sysmon.fullDisks.map(d => `${d.label} ${Math.round(d.percent)}% full`)].filter(Boolean).join("  ·  ")
     onClicked: {
         if (offering) {
@@ -32,10 +34,14 @@ K.Pill {
     onHoveredChanged: if (!hovered)
         offering = false
 
-    K.Row {
-        visible: root.offering
-        gap: K.Tokens.space.s4
-        align: "centre"
+    Binding on restWidth {
+        when: !root.offering
+        value: root.implicitWidth
+        restoreMode: Binding.RestoreNone
+    }
+
+    K.PillRoom {
+        shown: root.offering
 
         K.Icon {
             name: "visibility_off"
@@ -73,8 +79,7 @@ K.Pill {
 
             K.Meter {
                 visible: Sysmon.settings.style === "bars" && entry.metric?.max > 0
-                fillWidth: false
-                implicitWidth: K.Tokens.size.control_sm
+                compact: true
                 parts: [
                     {
                         value: entry.metric?.fill ?? 0,
@@ -85,9 +90,7 @@ K.Pill {
 
             K.Sparkline {
                 visible: Sysmon.settings.style === "sparklines"
-                fillWidth: false
-                implicitWidth: K.Tokens.size.control_sm
-                implicitHeight: K.Tokens.icon.s16
+                inline: true
                 points: Sysmon.history[entry.metric?.series] ?? []
                 revision: Sysmon.revision
                 max: entry.metric?.max ?? 0
@@ -103,7 +106,6 @@ K.Pill {
                 K.Text {
                     id: reading
 
-                    x: parent.width - reading.width
                     text: entry.metric?.text ?? ""
                     style: K.Tokens.type.mono
                     color: entry.metric?.level > 0 ? entry.tint : K.Tokens.color.on_surface
@@ -112,11 +114,14 @@ K.Pill {
         }
     }
 
-    K.Icon {
-        visible: !root.offering && Sysmon.fullDisks.length > 0
-        name: "hard_drive"
-        size: K.Tokens.icon.s16
-        color: K.Tokens.color.error
+    K.PillRoom {
+        shown: !root.offering && Sysmon.fullDisks.length > 0
+
+        K.Icon {
+            name: "hard_drive"
+            size: K.Tokens.icon.s16
+            color: K.Tokens.color.error
+        }
     }
 
     // The widest reading, measured and never drawn.

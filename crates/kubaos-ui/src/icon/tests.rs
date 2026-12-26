@@ -55,7 +55,7 @@ fn a_drawing_takes_the_stroke_it_is_given() {
 }
 
 #[test]
-fn our_drawings_are_the_five_tabler_lacks() {
+fn our_drawings_are_the_ones_listed() {
     let ours: Vec<&str> = Icon::ALL
         .into_iter()
         .filter(|glyph| glyph.tabler().is_none())
@@ -65,9 +65,24 @@ fn our_drawings_are_the_five_tabler_lacks() {
     assert_eq!(
         ours,
         [
+            "air",
             "bluetooth_searching",
+            "cloud",
+            "fair_day",
+            "fair_night",
+            "foggy",
             "hard_drive",
+            "humidity",
+            "partly_cloudy_day",
+            "partly_cloudy_night",
+            "rainy",
             "star_filled",
+            "stopwatch",
+            "sunrise",
+            "sunset",
+            "thunderstorm",
+            "weather_hail",
+            "weather_snowy",
             "wifi_find",
             "wifi_lock"
         ]

@@ -265,6 +265,35 @@ icon = "video-display"
 keywords = ["settings", "config", "workspace group", "pin screen", "monitor", "display", "desk", "groups.toml"]
 run = ["sh", "-c", 'dir="$(dot-config path workspaces)" && mkdir -p "$dir" && exec ghostty -e nvim "$dir/groups.toml"']
 
+# The bar's workspace menu (config/hypr/workspaces.lua), on the shown
+# workspace and its group. The Extension itself sends "Move this workspace to
+# group N" a desk position and "Move this workspace group to <screen>" a screen
+# plugged in; renaming a group is its "Name group N…".
+
+[extensions.kubaos.actions.workspace-close-windows]
+title = "Close all windows on this workspace"
+subtitle = "The workspace stays, empty"
+icon = "video-display"
+keywords = ["clear the desktop", "quit apps"]
+run = ["hyprctl", "dispatch", "dot.workspaces.close_windows()"]
+confirm = true
+
+[extensions.kubaos.actions.workspace-delete]
+title = "Delete this workspace"
+subtitle = "Its windows close, and the workspaces after it in its group shift down a number"
+icon = "video-display"
+keywords = ["remove", "close workspace", "desktop"]
+run = ["hyprctl", "dispatch", "dot.workspaces.delete_workspace()"]
+confirm = true
+
+[extensions.kubaos.actions.workspace-group-delete]
+title = "Delete this workspace group"
+subtitle = "Every window in it closes; a screen's own group keeps one empty workspace"
+icon = "video-display"
+keywords = ["remove group", "close group", "desk"]
+run = ["hyprctl", "dispatch", "dot.workspaces.delete_group()"]
+confirm = true
+
 # Where a launched app's window opens (kubaos-launches, config/hypr/launches.lua):
 # on the workspace it was launched from, by default, or on the one focused when
 # it shows.
@@ -668,9 +697,9 @@ run = ["qs", "ipc", "call", "controlcenter", "keyboard"]
 
 [extensions.kubaos.actions.power-menu]
 title = "Power menu"
-subtitle = "Lock, suspend, log out, reboot or shut down"
+subtitle = "Lock, suspend, log out, restart or shut down"
 icon = "system-shutdown"
-keywords = ["shutdown", "session"]
+keywords = ["shutdown", "session", "reboot"]
 run = ["qs", "ipc", "call", "powermenu", "toggle"]
 
 # The notifications panel (SUPER + N): New and Earlier, Do not disturb and
@@ -715,13 +744,20 @@ icon = "view-refresh"
 keywords = ["shell", "bar", "reload"]
 run = ["dot-session", "restart-shell"]
 
-# "Focus stutter: on/off" is the Extension's own Item (crates/kotodama-kubaos,
-# shell.rs): Enter turns the focus tube's neon strike off or back on, on
-# controls, and Ctrl+K picks on or off. It
-# writes `focusStutter` in ~/.config/kubaos/desktop/quickshell/settings.json,
-# keeping your comments; the shell reads it again at once. "Always show the bell:
-# on/off" is one too, the same way: it writes `alwaysShowBell`, and the bar's
-# bell shows all the time, or only while there's a notification.
+# "Neon flicker: on/off" is the Extension's own Item (crates/kotodama-kubaos,
+# shell.rs): Enter turns the neon's flicker through a power change off or back
+# on (a control's focus and the active window's border always fade), and Ctrl+K
+# picks on or off. It writes `neonFlicker` in
+# ~/.config/kubaos/desktop/quickshell/settings.json, keeping your comments; the
+# shell reads it again at once. "Always show the bell: on/off" is one too, the
+# same way: it writes `alwaysShowBell`, and the bar's bell shows all the time,
+# or only while there's a notification.
+# "Bar layout" is the third, with three values: Enter goes to the next layout,
+# and Ctrl+K picks Bar, Floating or Islands. It writes `barLayout`.
+# "Workspace marks" is made the same way, for the marks the bar draws the
+# workspaces with: Dot and dash, Numbers, Kanji, Dots or Dashes. It writes
+# `workspaceMarks`. "Only the current workspace's number: on/off" goes with
+# Numbers and Kanji, and writes `workspaceOnlyCurrent`.
 
 # Idle (crates/kubaos-idle). "Lock after…", "Screens off after…", "Suspend
 # after…" and "When the lid closes…" are the Extension's own Items: Enter
@@ -1465,66 +1501,82 @@ terminal = true
 confirm = true
 shown_when = { state = "packages.cast", is = true }
 
-# The clock popup (crates/kubaos-clock, config/quickshell/modules/clock/).
+# The clock card (crates/kubaos-clock, config/quickshell/modules/clock/) and
+# the timers and alarms (config/quickshell/modules/timekeeping/).
 # Date queries such as `days until christmas` get an answer in the top row
-# from the Extension itself. The settings Items change
-# ~/.config/kubaos/desktop/clock/clock.toml through `kubaos-clock`, which the popup
-# reads at its next request; a notification says why when one is refused.
+# from the Extension itself, and so do `timer 10 min`, `alarm 7:30 weekdays`,
+# `countdown vacation 30 jan` and `stopwatch`, which Enter makes; each timer,
+# alarm, countdown and the stopwatch is an Item of the Extension's too. The settings Items change
+# ~/.config/kubaos/desktop/clock/clock.toml through `kubaos-clock`, which the card
+# reads at its next request; a notification says why when one is refused. The
+# card has no settings page: "Calendar settings" opens the menu again on the
+# settings Items, which share the keyword "date & time". The weather's settings
+# live in the same file and reach the card and the bar through
+# `kubaos-weather serve`, which watches it; "Home city…", which searches as you
+# type, comes from the Extension itself.
 
 [extensions.kubaos.actions.clock-open]
 title = "Open calendar"
-subtitle = "The clock popup: the month, world clocks, countdowns and date search"
+subtitle = "The clock card: the time, home's weather, the other cities, the month and the picked day"
 icon = "x-office-calendar"
 keywords = ["clock", "calendar", "date", "month", "week number", "holidays"]
 run = ["qs", "ipc", "call", "clock", "toggle"]
 
+[extensions.kubaos.actions.clock-weather]
+title = "Weather"
+subtitle = "Home's weather in the clock card: the next hours, the readings and the week"
+icon = "weather-few-clouds"
+keywords = ["weather", "forecast", "temperature", "rain", "wind", "clock"]
+run = ["qs", "ipc", "call", "clock", "weather"]
+
 [extensions.kubaos.actions.clock-settings]
 title = "Calendar settings"
-subtitle = "Holidays, first weekday, analog face, extra clocks and the bar's countdown"
+subtitle = "Holidays, first weekday, time and date format, extra clocks, the pinned countdown, the snooze and the weather"
 icon = "preferences-system-time"
 keywords = ["clock settings", "calendar", "time zones", "holidays", "first day of week"]
-run = ["qs", "ipc", "call", "clock", "settings"]
+run = ["kotodama", "open", "--query", "date & time"]
+delay_ms = 400
 
 [extensions.kubaos.actions.clock-add-countdown]
 title = "Add countdown"
-subtitle = "Count down to a date or time in the clock popup: 19 dec, friday 17:00"
+subtitle = "Count down to a date or time: 19 dec, friday 17:00"
 icon = "alarm-symbolic"
-keywords = ["countdown", "clock", "calendar", "vacation", "deadline"]
+keywords = ["countdown", "clock", "calendar", "vacation", "deadline", "date & time"]
 names = ["add-countdown"]
 run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1); notify-send -a Clock Clock "$out"', "sh", "countdown", "add", "{name}", "{when}"]
 arguments = [{ name = "name", placeholder = "Vacation" }, { name = "when", placeholder = "19 dec" }]
 
 [extensions.kubaos.actions.clock-remove-countdown]
 title = "Remove countdown"
-subtitle = "Take a countdown out of the clock popup, and out of the bar"
+subtitle = "Take a countdown out, and out of the bar"
 icon = "alarm-symbolic"
-keywords = ["countdown", "clock", "delete"]
+keywords = ["countdown", "clock", "delete", "date & time"]
 run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "countdown", "remove", "{name}"]
 arguments = [{ name = "name", placeholder = "Vacation" }]
 
 [extensions.kubaos.actions.clock-bar-countdown]
 title = "Countdown in the bar"
-subtitle = "Show a countdown next to the bar's clock, by name, or none"
+subtitle = "Pin a countdown to the timers' pill in the bar, by name, or none"
 icon = "alarm-symbolic"
-keywords = ["countdown", "bar", "clock"]
+keywords = ["countdown", "bar", "clock", "date & time"]
 names = ["bar-countdown"]
 run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "bar-countdown", "{name}"]
 arguments = [{ name = "name", placeholder = "Vacation, or none" }]
 
 [extensions.kubaos.actions.clock-add-zone]
 title = "Add time zone"
-subtitle = "An extra clock in the popup, up to four: Tokyo, New York, America/Chicago"
+subtitle = "An extra city in the clock card, up to eight: Tokyo, New York, America/Chicago"
 icon = "preferences-system-time"
-keywords = ["time zone", "world clock", "clock", "city"]
+keywords = ["time zone", "world clock", "clock", "city", "date & time"]
 names = ["add-zone"]
 run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1); notify-send -a Clock Clock "$out"', "sh", "zone", "add", "{zone}"]
 arguments = [{ name = "zone", placeholder = "Tokyo" }]
 
 [extensions.kubaos.actions.clock-remove-zone]
 title = "Remove time zone"
-subtitle = "Take an extra clock out of the popup"
+subtitle = "Take an extra city out of the clock card"
 icon = "preferences-system-time"
-keywords = ["time zone", "world clock", "clock", "delete"]
+keywords = ["time zone", "world clock", "clock", "delete", "date & time"]
 names = ["remove-zone"]
 run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "zone", "remove", "{zone}"]
 arguments = [{ name = "zone", placeholder = "Tokyo" }]
@@ -1533,7 +1585,7 @@ arguments = [{ name = "zone", placeholder = "Tokyo" }]
 title = "Holidays country"
 subtitle = "Whose public holidays the calendar marks and working days leave out: pl, de, gb, us, none"
 icon = "x-office-calendar"
-keywords = ["holidays", "calendar", "country", "public holidays", "bank holidays"]
+keywords = ["holidays", "calendar", "country", "public holidays", "bank holidays", "date & time"]
 names = ["holidays"]
 run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "holidays", "{country}"]
 arguments = [{ name = "country", placeholder = "pl" }]
@@ -1542,23 +1594,16 @@ arguments = [{ name = "country", placeholder = "pl" }]
 title = "First day of the week"
 subtitle = "The calendar's first column: monday, sunday or any other day"
 icon = "x-office-calendar"
-keywords = ["calendar", "week start", "monday", "sunday"]
+keywords = ["calendar", "week start", "monday", "sunday", "date & time"]
 names = ["week-start"]
 run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "first-weekday", "{day}"]
 arguments = [{ name = "day", placeholder = "monday" }]
 
-[extensions.kubaos.actions.clock-analog]
-title = "Analog clock face"
-subtitle = "Show or hide the analog face in the clock popup"
-icon = "preferences-system-time"
-keywords = ["clock", "analog", "watch face", "hands"]
-run = ["kubaos-clock", "set", "analog", "toggle"]
-
 [extensions.kubaos.actions.clock-time-format]
 title = "Time format"
-subtitle = "How the bar, lock screen and popup write the time: 24h, 12h, or locale"
+subtitle = "How the bar, lock screen and clock card write the time: 24h, 12h, or locale"
 icon = "preferences-system-time"
-keywords = ["clock", "24-hour", "12-hour", "am pm", "time format"]
+keywords = ["clock", "24-hour", "12-hour", "am pm", "time format", "date & time"]
 run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "time-format", "{format}"]
 arguments = [{ name = "format", placeholder = "24h, 12h or locale" }]
 
@@ -1566,13 +1611,93 @@ arguments = [{ name = "format", placeholder = "24h, 12h or locale" }]
 title = "Date order"
 subtitle = "Whether dates put the day or the month first: day-month, month-day, or locale"
 icon = "x-office-calendar"
-keywords = ["clock", "date format", "day first", "month first"]
+keywords = ["clock", "date format", "day first", "month first", "date & time"]
 run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "date-order", "{order}"]
 arguments = [{ name = "order", placeholder = "day-month, month-day or locale" }]
 
+[extensions.kubaos.actions.clock-weather-on]
+title = "Turn the weather on"
+subtitle = "Home's and the extra cities' weather in the clock card and the bar, from Open-Meteo"
+icon = "weather-few-clouds"
+keywords = ["weather", "forecast", "clock", "date & time"]
+run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "weather", "on"]
+shown_when = { state = "clock.weather", is = false }
+
+[extensions.kubaos.actions.clock-weather-off]
+title = "Turn the weather off"
+subtitle = "No weather in the clock card or the bar, and nothing asked of Open-Meteo"
+icon = "weather-few-clouds"
+keywords = ["weather", "forecast", "clock", "privacy", "date & time"]
+run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "weather", "off"]
+shown_when = { state = "clock.weather", is = true }
+
+[extensions.kubaos.actions.clock-bar-weather-on]
+title = "Show the weather in the bar"
+subtitle = "Home's weather and temperature beside the bar's clock"
+icon = "weather-few-clouds"
+keywords = ["weather", "bar", "temperature", "clock", "date & time"]
+run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "bar-weather", "on"]
+shown_when = [{ state = "clock.weather", is = true }, { state = "clock.bar-weather", is = false }]
+
+[extensions.kubaos.actions.clock-bar-weather-off]
+title = "Hide the weather in the bar"
+subtitle = "The bar's clock alone; the clock card keeps the weather"
+icon = "weather-few-clouds"
+keywords = ["weather", "bar", "temperature", "clock", "date & time"]
+run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "bar-weather", "off"]
+shown_when = [{ state = "clock.weather", is = true }, { state = "clock.bar-weather", is = true }]
+
+[extensions.kubaos.actions.clock-warnings-on]
+title = "Show official weather warnings"
+subtitle = "A city's weather shows its warnings: MeteoAlarm's in Europe, the National Weather Service's in the US"
+icon = "weather-severe-alert"
+keywords = ["weather", "warnings", "alerts", "storm", "meteoalarm", "clock", "date & time"]
+run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "warnings", "on"]
+shown_when = [{ state = "clock.weather", is = true }, { state = "clock.warnings", is = false }]
+
+[extensions.kubaos.actions.clock-warnings-off]
+title = "Hide official weather warnings"
+subtitle = "No warnings in a city's weather, and nothing asked of MeteoAlarm or the National Weather Service"
+icon = "weather-severe-alert"
+keywords = ["weather", "warnings", "alerts", "storm", "meteoalarm", "clock", "privacy", "date & time"]
+run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "warnings", "off"]
+shown_when = [{ state = "clock.weather", is = true }, { state = "clock.warnings", is = true }]
+
+[extensions.kubaos.actions.clock-temperature]
+title = "Temperature unit"
+subtitle = "How the clock card and the bar write temperatures: c, f, or auto for the locale's"
+icon = "weather-few-clouds"
+keywords = ["weather", "temperature", "celsius", "fahrenheit", "units", "date & time"]
+run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "temperature", "{unit}"]
+arguments = [{ name = "unit", placeholder = "auto, c or f" }]
+
+[extensions.kubaos.actions.clock-wind-speed]
+title = "Wind speed unit"
+subtitle = "How the clock card writes wind speeds: km/h, m/s, mph, or auto for the locale's"
+icon = "weather-few-clouds"
+keywords = ["weather", "wind", "km/h", "mph", "units", "date & time"]
+run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "wind-speed", "{unit}"]
+arguments = [{ name = "unit", placeholder = "auto, km/h, m/s or mph" }]
+
+[extensions.kubaos.actions.timekeeping-open]
+title = "Timers and alarms"
+subtitle = "Countdowns, timers, alarms, stopwatch"
+icon = "alarm-symbolic"
+keywords = ["timer", "alarm", "countdown", "stopwatch", "clock", "date & time"]
+run = ["qs", "ipc", "call", "timekeeping", "toggle"]
+
+[extensions.kubaos.actions.timekeeping-snooze]
+title = "Snooze length"
+subtitle = "How long Snooze puts a ringing alarm off, in minutes: 1 to 60"
+icon = "alarm-symbolic"
+keywords = ["snooze", "alarm", "clock", "date & time"]
+names = ["snooze"]
+run = ["sh", "-c", 'out=$(kubaos-clock "$@" 2>&1) || notify-send -a Clock -u critical Clock "$out"', "sh", "set", "snooze", "{minutes}"]
+arguments = [{ name = "minutes", placeholder = "10" }]
+
 [extensions.kubaos.actions.clock-timer]
 title = "Start timer"
-subtitle = "Rings with a notification and a sound: 25m, 1h30m, 90 seconds"
+subtitle = "Rings with a sound until it's answered; several at once, named: 25m, pasta 10 min"
 icon = "alarm-symbolic"
 keywords = ["timer", "countdown", "pomodoro", "kitchen timer"]
 names = ["timer"]
@@ -1581,7 +1706,7 @@ arguments = [{ name = "duration", placeholder = "25m" }]
 
 [extensions.kubaos.actions.clock-alarm]
 title = "Set alarm"
-subtitle = "Rings at a time with a notification and a sound: 7:30, 6pm, friday 17:00"
+subtitle = "Rings at a time until it's answered: 7:30, 6pm, friday 17:00, 7:30 weekdays"
 icon = "alarm-symbolic"
 keywords = ["alarm", "wake up", "reminder", "clock"]
 names = ["alarm"]
@@ -1590,7 +1715,7 @@ arguments = [{ name = "time", placeholder = "7:30" }]
 
 [extensions.kubaos.actions.clock-stopwatch]
 title = "Stopwatch"
-subtitle = "Start or stop the stopwatch in the clock popup"
+subtitle = "Start or stop the stopwatch; the timers' pill in the bar shows its time"
 icon = "alarm-symbolic"
 keywords = ["stopwatch", "lap", "timer", "clock"]
 run = ["qs", "ipc", "call", "clock", "stopwatch"]

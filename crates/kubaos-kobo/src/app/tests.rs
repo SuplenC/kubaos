@@ -219,7 +219,7 @@ fn every_screen_opens_the_power_menu_from_the_keyboard() {
         open_menu_with_keys(&mut app);
 
         assert!(app.power.is_some(), "no power menu on {screen:?}");
-        assert_eq!(app.focus, Some(F::PowerCancel), "{screen:?}");
+        assert_eq!(app.focus, Some(F::PowerOff), "{screen:?}");
         assert_eq!(app.screen, screen, "opening the menu left {screen:?}");
         assert_eq!(
             app.hold, None,
@@ -260,12 +260,18 @@ fn every_screen_draws_a_clickable_power_button() {
     }
 }
 
+/// The window as the menu's glass is handed it, with nothing in it.
+fn window_picture() -> kubaos_ui::elevation::Snapshot {
+    iced::window::Screenshot::new(vec![0; 1280 * 800 * 4], Size::new(1280, 800), 1.0).into()
+}
+
 #[test]
 fn the_open_menu_draws_its_choices_and_keeps_clicks_from_the_screen_behind() {
     use iced_test::simulator::Simulator;
     let (mut app, _) = recorded(Recorder::default());
     let _ = app.go(Screen::Language);
     let _ = app.update_inner(Message::Click(F::Power));
+    let _ = app.update_inner(Message::PowerBehind(window_picture()));
     let mut ui = Simulator::with_size(
         iced::Settings::default(),
         Size::new(1280.0, 800.0),
@@ -284,8 +290,34 @@ fn the_open_menu_draws_its_choices_and_keeps_clicks_from_the_screen_behind() {
             _ => None,
         })
         .collect();
-    // The last click lands on the scrim over Continue, which closes the menu.
-    assert_eq!(clicks, [F::PowerOff, F::PowerRestart, F::PowerCancel, F::PowerCancel]);
+    // The last click lands on the scrim over Continue, and does nothing.
+    assert_eq!(clicks, [F::PowerOff, F::PowerRestart, F::PowerCancel]);
+}
+
+#[test]
+fn a_menu_whose_window_is_never_taken_opens_anyway() {
+    use iced_test::simulator::Simulator;
+    let (mut app, _) = recorded(Recorder::default());
+    let _ = app.update_inner(Message::Click(F::Power));
+    let look = app.look();
+    let opacity = |app: &App| crate::view::power_shown(app).map(|shown| shown.opacity(&look));
+    assert_eq!(opacity(&app), Some(0.0), "the window is taken before the menu shows");
+
+    let arrived = app.now + BEHIND_WAIT + look.motion.duration(tokens::Duration::Long);
+    let _ = app.update_inner(Message::Tick(arrived));
+    assert_eq!(opacity(&app), Some(1.0));
+
+    // It comes late: the menu is in it.
+    let _ = app.update_inner(Message::PowerBehind(window_picture()));
+    assert!(app.power_behind.is_none());
+
+    let mut ui = Simulator::with_size(
+        iced::Settings::default(),
+        Size::new(1280.0, 800.0),
+        crate::view::view(&app),
+    );
+    ui.click("Cancel").expect("a Cancel button");
+    assert!(ui.into_messages().any(|m| matches!(m, Message::Click(F::PowerCancel))));
 }
 
 #[test]
@@ -313,7 +345,7 @@ fn cancel_and_esc_close_the_menu_and_touch_nothing() {
     let _ = app.go(Screen::Timezone);
     app.focus = Some(F::Power);
 
-    press(&mut app, &[Key::Enter, Key::Enter]);
+    press(&mut app, &[Key::Enter, Key::Tab { shift: false }, Key::Enter]);
 
     assert!(app.power.is_none(), "Enter on Cancel closes the menu");
     assert_eq!(app.focus, Some(F::Power), "focus goes back where it was");
@@ -338,7 +370,7 @@ fn tab_and_arrows_stay_inside_the_menu() {
     let _ = app.update_inner(Message::Click(F::Power));
 
     press(&mut app, &[Key::Tab { shift: false }]);
-    assert_eq!(app.focus, Some(F::PowerRestart));
+    assert_eq!(app.focus, Some(F::PowerCancel), "Tab wraps inside the menu");
     press(
         &mut app,
         &[Key::Right {
@@ -346,9 +378,9 @@ fn tab_and_arrows_stay_inside_the_menu() {
             shift: false,
         }],
     );
-    assert_eq!(app.focus, Some(F::PowerOff));
+    assert_eq!(app.focus, Some(F::PowerRestart));
     press(&mut app, &[Key::Tab { shift: false }]);
-    assert_eq!(app.focus, Some(F::PowerCancel), "Tab wraps inside the menu");
+    assert_eq!(app.focus, Some(F::PowerOff));
     press(
         &mut app,
         &[Key::Left {
@@ -356,7 +388,7 @@ fn tab_and_arrows_stay_inside_the_menu() {
             shift: false,
         }],
     );
-    assert_eq!(app.focus, Some(F::PowerOff));
+    assert_eq!(app.focus, Some(F::PowerRestart));
 }
 
 #[test]
@@ -379,7 +411,7 @@ fn restart_before_the_install_restarts_at_once() {
     let _ = app.go(Screen::Welcome);
     let _ = app.update_inner(Message::Click(F::Power));
 
-    press(&mut app, &[Key::Tab { shift: false }, Key::Enter]);
+    press(&mut app, &[Key::Tab { shift: true }, Key::Enter]);
 
     wait_for(&recorder, "reboot");
     assert_eq!(recorder.calls(), ["reboot"]);
@@ -417,6 +449,8 @@ fn the_menu_while_installing_warns_the_disk_is_left_unbootable() {
     let disk = app.form.disk.clone().expect("a disk is picked");
 
     let copy = crate::view::power_copy(&app);
+
+    assert_eq!(app.focus, Some(F::PowerCancel), "a Danger dialog starts on Cancel");
 
     assert_eq!(copy.title, "Stop the install?");
     assert!(copy.danger);
@@ -491,7 +525,7 @@ fn a_refused_power_off_closes_the_menu_and_says_so() {
     assert!(app.power.is_none());
     assert!(app.shutting_down.is_none());
     assert_eq!(app.focus, Some(F::Power));
-    let (toast, _) = app.toast.as_ref().expect("a toast");
+    let toast = app.toasts.said().expect("a toast");
     assert!(toast.starts_with("Power off refused: no."), "{toast}");
 }
 
@@ -978,7 +1012,7 @@ fn the_last_layout_stays_and_a_toast_says_why() {
     press(&mut app, &[Key::Space]);
 
     assert_eq!(app.form.keymaps, ["us"]);
-    let toast = app.toast.as_ref().map(|(msg, _)| msg.as_str());
+    let toast = app.toasts.said();
     assert_eq!(toast, Some("Keep one layout at least."));
 }
 

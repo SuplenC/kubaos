@@ -7,11 +7,18 @@ QtObject {
 
     property string current: ""
     property var screen: null
+    // Opened by itself, leaving the keyboard where it was.
+    property bool quiet: false
 
     signal closed
 
     function open(name: string): void {
         root.current = name;
+    }
+
+    function openQuietly(name: string): void {
+        root.current = name;
+        root.quiet = true;
     }
 
     function close(): void {

@@ -34,6 +34,9 @@
 //! | `audio.noise-suppression` | on: noise suppression on the microphone | `U/desktop/audio/noise-suppression` exists |
 //! | `audio.echo-cancellation` | on: echo cancellation | `U/desktop/audio/echo-cancellation` exists |
 //! | `audio.takeover` | on: a headset you connect becomes the default | `U/desktop/audio/takeover` exists |
+//! | `clock.weather` | on: the clock card and the bar show the weather | `U/desktop/clock/clock.toml` |
+//! | `clock.bar-weather` | on: the bar's clock shows it | the same |
+//! | `clock.warnings` | on: a city's weather shows its official warnings | the same |
 //! | `menu.selected-text` | on: the menu offers the text highlighted in any window | the Daemon's config files merged, `U/menu/kotodama/user.toml` last; on without them |
 //!
 //! `U` is the user layer, `~/.config/kubaos`; `S` is `XDG_STATE_HOME`, `~/.local/state`. A state
@@ -142,6 +145,13 @@ pub const NOISE_SUPPRESSION: &str = "audio.noise-suppression";
 pub const ECHO_CANCELLATION: &str = "audio.echo-cancellation";
 /// Whether a headset you connect becomes the default output and input.
 pub const TAKEOVER: &str = "audio.takeover";
+
+/// Whether the clock card and the bar show the weather.
+pub const WEATHER: &str = "clock.weather";
+/// Whether the bar's clock shows home's weather beside the time.
+pub const BAR_WEATHER: &str = "clock.bar-weather";
+/// Whether a city's weather shows its official weather warnings.
+pub const WARNINGS: &str = "clock.warnings";
 
 /// Whether the Command menu offers the text highlighted in any window as it opens.
 pub const SELECTED_TEXT: &str = "menu.selected-text";
@@ -339,6 +349,11 @@ impl States {
         if let Ok(keyboard) = keyboard_settings::Settings::load(&files.keyboard) {
             self.set(MAC_ACCENTS, Reading::Bool(keyboard.mac_accents));
         }
+        if let Ok(clock) = kubaos_clock::settings::Settings::load(&files.clock) {
+            self.set(WEATHER, Reading::Bool(clock.weather));
+            self.set(BAR_WEATHER, Reading::Bool(clock.bar_weather));
+            self.set(WARNINGS, Reading::Bool(clock.warnings));
+        }
         if let Ok(power) = kubaos_power::settings::Settings::load(&files.power) {
             self.set(PANEL_POWER_SAVING, Reading::Bool(power.panel_power_saving));
             self.set(BATTERY_NOTES, Reading::Bool(power.battery_notes));
@@ -369,9 +384,8 @@ pub fn values(name: &str) -> Option<Values> {
         TIDY_DAILY | AUTOMOUNT | FOLDER_SIZES | OPEN_WHERE_LAUNCHED | GREETING | MAC_ACCENTS | KEEP_AWAKE
         | PHONE_LINK | PROXY | PROXY_LOCAL_NETWORK | DND | PANEL_POWER_SAVING | CRITICAL_WARNING | BATTERY_NOTES
         | BACKGROUND_YIELDS | UNFREE | PREVIEW | HELD | BLUETOOTH_UNNAMED | DEPTH | DEPTH_SKIPPED | FIRMWARE
-        | UPDATE_BITWARDEN | UPDATE_NIX | NOISE_SUPPRESSION | ECHO_CANCELLATION | TAKEOVER | SELECTED_TEXT => {
-            Some(Values::Bool)
-        }
+        | UPDATE_BITWARDEN | UPDATE_NIX | NOISE_SUPPRESSION | ECHO_CANCELLATION | TAKEOVER | SELECTED_TEXT
+        | WEATHER | BAR_WEATHER | WARNINGS => Some(Values::Bool),
         _ if name.strip_prefix(PACKAGES).is_some_and(|group| !group.is_empty()) => Some(Values::Bool),
         _ if name.strip_prefix(SUITES).and_then(catalog::find).is_some() => Some(Values::Bool),
         _ => None,
@@ -447,6 +461,7 @@ impl Places {
                 user_layer.updates.path(Part::Bitwarden),
                 user_layer.updates.path(Part::Nix),
                 user_layer.keyboard,
+                user_layer.clock,
                 user_layer.power,
                 user_layer.state_dir.join(NIXPKGS_FILE),
                 user_layer.state_dir.join(HELD_FILE),
@@ -483,6 +498,8 @@ struct Files {
     /// The switches of the update's parts: Bitwarden, Nix and firmware, `U/desktop/update`.
     updates: Switches,
     keyboard: PathBuf,
+    /// The clock's settings, with the weather's.
+    clock: PathBuf,
     power: PathBuf,
     /// The user flake's state directory, `U/home/kubaos.d`.
     state_dir: PathBuf,
@@ -505,6 +522,7 @@ impl Files {
             phone: kubaos_phone::setting::Setting::new(config),
             updates: Switches::new(config),
             keyboard: keyboard_settings::path(config),
+            clock: kubaos_user_layer::dir(config, App::Clock).join(kubaos_clock::settings::FILE),
             power: kubaos_user_layer::dir(config, App::Power).join(kubaos_power::settings::FILE),
             state_dir: user_flake(config).join(STATE_DIR),
             network: kubaos_user_layer::dir(config, App::Network),

@@ -16,7 +16,9 @@
 //!
 //! # Owns
 //!
-//! - [`icon`], a symbol in a square box of its size, and its stroke at a scale.
+//! - [`icon`], a symbol in a square box of its size, and its stroke at a scale; [`inked`], one in
+//!   the colour its control gives it, [`turning`], one that turns a half as it discloses, and
+//!   [`morphing`], a symbol whose shapes move from one state's to another's.
 //!
 //! # Not here
 //!
@@ -41,6 +43,16 @@ use crate::tokens;
 pub use crate::tokens::Icon;
 use crate::tokens::IconSize;
 
+mod inked;
+mod morph;
+
+pub use self::inked::inked;
+pub(crate) use self::inked::pointing;
+pub use self::inked::turning;
+pub use self::morph::Morph;
+pub(crate) use self::morph::morphed;
+pub use self::morph::morphing;
+
 /// The grid every symbol is drawn on, in units.
 const GRID: f32 = 24.0;
 
@@ -59,6 +71,17 @@ pub fn icon<'a, M: 'a>(look: &Look, glyph: Icon, size: IconSize, color: Color) -
         .opacity(color.a)
         .style(move |_theme, _status| svg::Style { color: Some(opaque) });
     probe(Tag::Icon(glyph.name()), drawn)
+}
+
+/// A symbol's size as a component's variant says it, where a part's size is one: `"24"`.
+pub(crate) fn size_word(size: IconSize) -> &'static str {
+    match size {
+        IconSize::S16 => "16",
+        IconSize::S20 => "20",
+        IconSize::S24 => "24",
+        IconSize::S32 => "32",
+        IconSize::S48 => "48",
+    }
 }
 
 /// `glyph`'s drawing at `size` and `scale`, its stroke whole device pixels, for a widget that draws

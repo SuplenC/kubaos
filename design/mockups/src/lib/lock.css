@@ -301,6 +301,8 @@
    `surface`, a tight shadow holding the strokes' edges and a soft one round the word: it follows the
    glyphs, so no shape shows, and it is the same on every wallpaper. */
 .k-lock-kicker {
+  /* Its words' baseline: the rule's (`lib/lock.ts`), not their ink's. */
+  --mass: var(--kicker-mass);
   --tint: var(--digits-tint, var(--color-on_surface));
   text-shadow:
     0 0 var(--size-halo_edge) rgb(from var(--color-surface) r g b / var(--opacity-halo_edge)),
@@ -309,6 +311,8 @@
 
 .k-lock .k-lock-place {
   width: var(--place-width);
+  /* Its line on whole device pixels, its baseline where its unrounded line puts it. */
+  height: round(nearest, var(--kicker-height), 1px);
   /* Its text's size and line, which its ink's centring and its box are worked out from too. */
   --t-size: calc(var(--kicker-rest) * var(--kicker-k));
   --t-line: var(--kicker-height);
@@ -317,6 +321,8 @@
 
 .k-lock .k-lock-date {
   width: var(--date-width);
+  /* Its line on whole device pixels, its baseline where its unrounded line puts it. */
+  height: round(nearest, var(--kicker-height), 1px);
   /* Its text's size and line, which its ink's centring and its box are worked out from too. */
   --t-size: calc(var(--kicker-rest) * var(--kicker-k));
   --t-line: var(--kicker-height);

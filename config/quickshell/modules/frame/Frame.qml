@@ -1,11 +1,9 @@
 import QtQuick
-import QtQuick.Shapes
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import KubaOS.Components as K
 import qs.services
+import qs.settings
 import qs.modules.bar
 import qs.modules.clock
 import qs.modules.controlcenter
@@ -14,19 +12,16 @@ import qs.modules.notifications
 import qs.modules.osd
 import qs.modules.powermenu
 import qs.modules.sysmon
+import qs.modules.timekeeping
 import qs.modules.wallpaper
 
-// The screen frame for one monitor: the bar along the top, a thin border on
-// the other edges with rounded inner corners, and every panel, each growing
-// out of an edge. It is one transparent full-screen layer; the input mask
-// lets clicks through to windows except on the frame and open panels.
+// One monitor's desktop: the bar along its top and every panel, a card of glass floating under the
+// bar item that opened it. Nothing is drawn round the screen. It is one transparent full-screen
+// layer, whose glass Hyprland blurs the desktop under; the input mask lets clicks through to the
+// windows except on the bar, the popups and an open panel.
 //
-// Frame and panel backgrounds are paths in one Shape inside one layer, so
-// they share a single shadow and opacity and read as one surface. Panel
-// contents sit above that layer at full opacity.
-//
-// Exclusive zones come from four empty windows (Exclusions.qml), so this
-// window never moves when they change.
+// The bar's exclusive zone comes from an empty window (Exclusions.qml), so this window never moves
+// and no window does when the bar slides away.
 Scope {
     id: scope
 
@@ -34,31 +29,46 @@ Scope {
 
     Exclusions {
         screen: scope.screen
+        foot: bar.foot
+    }
+
+    // The pointer's way to the bar over a full-screen window. It goes while the bar shows, which
+    // then has the edge itself.
+    LazyLoader {
+        active: root.fullscreen && !root.modal && !root.peeking
+
+        TopEdge {
+            screen: scope.screen
+            onTouched: root.peek()
+        }
     }
 
     PanelWindow {
         id: root
 
-        readonly property HyprlandMonitor monitor: Hypr.monitorOf(screen)
-        readonly property bool fullscreen: monitor?.activeWorkspace?.hasFullscreen ?? false
+        readonly property bool fullscreen: Hypr.fullscreenOn(screen)
         readonly property bool focused: Panels.screen === screen
         // The open panel on this screen ("" if none). All of them are modal.
         readonly property string panel: focused ? Panels.current : ""
         readonly property bool modal: panel !== ""
-        // 1 = frame shown, 0 = retracted (a fullscreen window, no panel open).
-        property real reveal: fullscreen && !modal ? 0 : 1
-        readonly property var panels: [controlCenter, notificationPanel, clockPopup, sysmonPanel, powerMenu, wallpaperPicker, countersSheet]
-        // The panel on screen (opening, open or closing) that reaches into
-        // the popups' corner column, or null. Popups never draw over it.
-        readonly property K.Sheet toastCover: panels.find(d => root.reachesToasts(d)) ?? null
-        // Whether a panel but the notifications one reaches the corner. Opening that one is
-        // seeing the popups, which leave with their own motion under it as it comes.
-        readonly property bool toastsCovered: panels.some(d => d !== notificationPanel && root.reachesToasts(d))
+        // What the bar slides away for: the desktop is what these show. The Overview adds its name
+        // here.
+        readonly property list<string> barless: ["wallpaper"]
+        // Over a full-screen window the bar shows while the pointer is on it, having touched the
+        // screen's top edge.
+        property bool peeking: false
+        readonly property bool barShown: !root.barless.includes(root.panel) && (!root.fullscreen || root.modal || root.peeking)
+        // 1 = the bar shown, 0 = slid up off the screen's top.
+        property real reveal: root.barShown ? 1 : 0
+        // Whether this window lies over a full-screen one: from when a panel or the bar is asked
+        // for over it until both have gone.
+        property bool raised: false
+        readonly property var panels: [controlCenter, notificationPanel, clockPopup, sysmonPanel, powerMenu, wallpaperPicker, countersSheet, timeKeepingSheet]
 
-        // Whether `drawer` is on screen (opening, open or closing) and reaches into the popups'
-        // corner column.
-        function reachesToasts(drawer: K.Sheet): bool {
-            return (drawer.shown || drawer.active) && drawer.area.x + drawer.area.width + K.Tokens.radius.surface > geo.r - popups.contentWidth;
+        // The bar over a full-screen window, for as long as the pointer stays on it.
+        function peek(): void {
+            root.peeking = true;
+            barLeave.restart();
         }
 
         screen: scope.screen
@@ -71,152 +81,86 @@ Scope {
             right: true
         }
         WlrLayershell.namespace: "qs-frame"
-        WlrLayershell.layer: fullscreen && modal ? WlrLayer.Overlay : WlrLayer.Top
+        WlrLayershell.layer: root.fullscreen && (root.raised || root.modal) ? WlrLayer.Overlay : WlrLayer.Top
         // The panel holds the keyboard only while the pointer is on its
         // screen: an exclusive layer keeps Hyprland from focusing anything
-        // else, so holding it everywhere left the other screens dead.
-        WlrLayershell.keyboardFocus: modal && Hypr.focusedScreen === screen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        // else, so holding it everywhere left the other screens dead. One
+        // that opened by itself (a timer that rang) leaves it with the
+        // window in use until it is pressed.
+        WlrLayershell.keyboardFocus: modal && !Panels.quiet && Hypr.focusedScreen === screen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-        // Clicks reach the frame, the bar and the notification popups; with a
-        // panel open, the whole screen (a click outside closes it).
+        onModalChanged: {
+            if (root.modal)
+                root.raised = true;
+        }
+        onPeekingChanged: {
+            if (root.peeking)
+                root.raised = true;
+        }
+        onRevealChanged: {
+            if (root.reveal === 0 && !root.modal)
+                root.raised = false;
+        }
+        onFullscreenChanged: {
+            root.peeking = false;
+            if (!root.fullscreen)
+                root.raised = false;
+        }
+
+        // Clicks reach the bar's pieces of glass and the notification popups; with a panel open,
+        // the whole screen (a click outside closes it).
         mask: Region {
-            x: 0
-            y: 0
-            width: root.width
-            height: root.height
+            width: root.modal ? root.width : 0
+            height: root.modal ? root.height : 0
 
             Region {
-                intersection: Intersection.Subtract
-                x: geo.l
-                y: geo.t
-                width: root.modal ? 0 : geo.r - geo.l
-                height: root.modal ? 0 : geo.b - geo.t
+                intersection: Intersection.Combine
+                x: 0
+                y: 0
+                // Over a full-screen window the pointer comes to the bar from the screen's very
+                // edge, over the gap above a strip.
+                width: root.peeking ? root.width : 0
+                height: root.peeking ? bar.foot : 0
+            }
+
+            PieceRegion {
+                piece: bar.pieces[0] ?? null
+            }
+
+            PieceRegion {
+                piece: bar.pieces[1] ?? null
+            }
+
+            PieceRegion {
+                piece: bar.pieces[2] ?? null
+            }
+
+            PieceRegion {
+                piece: bar.pieces[3] ?? null
             }
 
             Region {
                 intersection: Intersection.Combine
-                item: popups
+                item: toasts.visible ? toasts : null
+            }
+
+            Region {
+                intersection: Intersection.Combine
+                item: peek.active ? peek : null
             }
         }
 
-        // The frame comes back as a panel arrives and retracts as one leaves. HAZARD: pick the
-        // timing from where it is going, not from `fullscreen`: the animation starts before
-        // bindings on it update.
+        // The bar comes back as a panel arrives and goes as one leaves; over a full-screen window,
+        // where the pointer waits for it, over `medium` both ways. HAZARD: pick the timing from
+        // where it is going, not from `barShown`: the animation starts before bindings on it
+        // update.
         Behavior on reveal {
             id: revealing
 
             NumberAnimation {
-                duration: revealing.targetValue > 0 ? K.Tokens.duration.long : K.Tokens.duration.medium
+                duration: K.Motion.reduced ? K.Tokens.duration.short : revealing.targetValue > 0 && !root.peeking ? K.Tokens.duration.long : K.Tokens.duration.medium
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: revealing.targetValue > 0 ? K.Tokens.easing.emphasized_decel : K.Tokens.easing.emphasized_accel
-            }
-        }
-
-        // Inner edges of the frame in window coordinates; panels attach to these.
-        QtObject {
-            id: geo
-
-            readonly property real l: K.Tokens.space.s8 * root.reveal
-            readonly property real t: K.Tokens.size.bar * root.reveal
-            readonly property real r: root.width - K.Tokens.space.s8 * root.reveal
-            readonly property real b: root.height - K.Tokens.space.s8 * root.reveal
-            readonly property ShellScreen screen: root.screen
-        }
-
-        // Dims the desktop behind modal panels. Panels float over the tiled
-        // windows (no exclusive zone, so nothing reflows when one opens); the
-        // scrim keeps a window's text from reading as part of the panel.
-        // The wallpaper picker stays undimmed: the desktop is its preview. The power menu asks
-        // what to do with the session, so it dims as a dialog does.
-        Rectangle {
-            anchors.fill: parent
-            color: K.Tokens.color.scrim
-            opacity: ({
-                    powermenu: K.Tokens.opacity.scrim,
-                    controlcenter: K.Tokens.opacity.panel_scrim,
-                    notifications: K.Tokens.opacity.panel_scrim,
-                    clock: K.Tokens.opacity.panel_scrim,
-                    sysmon: K.Tokens.opacity.panel_scrim
-                })[root.panel] ?? 0
-            visible: opacity > 0
-
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: K.Tokens.duration.medium
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: K.Tokens.easing.standard
-                }
-            }
-        }
-
-        Item {
-            id: background
-
-            anchors.fill: parent
-            opacity: K.Tokens.opacity.frame
-            layer.enabled: true
-            layer.effect: MultiEffect {
-                shadowEnabled: true
-                shadowColor: K.Look.alpha(K.Tokens.color.shadow, K.Tokens.shadow.panel.opacity)
-                shadowBlur: 1
-                blurMax: K.Tokens.shadow.panel.blur
-                shadowVerticalOffset: K.Tokens.shadow.panel.y
-            }
-
-            Shape {
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-
-                ShapePath {
-                    fillColor: K.Tokens.color.surface
-                    // design-allow(size): -1 is ShapePath's "no stroke", not a width.
-                    strokeWidth: -1
-                    fillRule: ShapePath.OddEvenFill
-
-                    PathSvg {
-                        path: K.SheetPath.frame(root.width, root.height, geo, K.Tokens.radius.surface * root.reveal)
-                    }
-                }
-
-                PanelPath {
-                    drawer: controlCenter
-                }
-
-                PanelPath {
-                    drawer: notificationPanel
-                }
-
-                PanelPath {
-                    drawer: powerMenu
-                }
-
-                PanelPath {
-                    drawer: clockPopup
-                }
-
-                PanelPath {
-                    drawer: sysmonPanel
-                }
-
-                PanelPath {
-                    drawer: wallpaperPicker
-                }
-
-                PanelPath {
-                    drawer: countersSheet
-                }
-
-                PanelPath {
-                    drawer: popups
-                }
-
-                PanelPath {
-                    drawer: popupsBelow
-                }
-
-                PanelPath {
-                    drawer: osd
-                }
             }
         }
 
@@ -228,7 +172,7 @@ Scope {
 
         // The peek shows while the pointer rests on the bell or on the peek, and a moment after it
         // leaves either, so it can cross the bar's edge from one to the other.
-        readonly property bool peekWanted: bar.bellPeeking || popups.peekHovered
+        readonly property bool peekWanted: bar.bellPeeking || peek.hovered
 
         onPeekWantedChanged: {
             if (!root.peekWanted)
@@ -241,126 +185,170 @@ Scope {
             interval: K.Tokens.duration.short
         }
 
-        Bar {
-            id: bar
+        // The bar goes once the pointer has been off it this long: it comes under the pointer only
+        // as it slides in.
+        Timer {
+            id: barLeave
 
-            y: geo.t - K.Tokens.size.bar
-            width: root.width
-            height: K.Tokens.size.bar
-            screen: root.screen
-            window: root
-            opacity: root.reveal
+            interval: K.Tokens.duration.medium
+            onTriggered: root.peeking = onBar.hovered
         }
 
-        FocusScope {
+        K.Desk {
+            id: desk
+
             anchors.fill: parent
-            focus: true
-            Keys.onEscapePressed: Panels.close()
+            barFoot: bar.foot
+            // Far enough that its shadow is off the screen too.
+            barLift: (1 - root.reveal) * (bar.foot + K.Tokens.shadow.glass.y + K.Tokens.shadow.glass.blur)
 
-            Popups {
-                id: popups
+            bar: Bar {
+                id: bar
 
-                frame: geo
-                here: Hypr.focusedScreen === root.screen
-                shown: (popups.hasPopups || popups.hasPeek) && !root.toastCover
-                covered: root.toastsCovered
-                peeking: root.peekWanted || peekLeave.running
-            }
-
-            PopupsBelow {
-                id: popupsBelow
-
-                frame: geo
-                cover: root.toastCover
-            }
-
-            Osd {
-                id: osd
-
-                frame: geo
+                width: root.width
+                height: bar.foot
                 screen: root.screen
+                window: root
+                layout: Settings.barLayout
+
+                HoverHandler {
+                    id: onBar
+
+                    onHoveredChanged: {
+                        if (root.peeking)
+                            barLeave.restart();
+                    }
+                }
             }
 
-            // The three panels out of the right edge are twins: switching between them keeps the
-            // surface and swaps the content, each coming from the side of its button in the bar,
-            // where the system monitor's pill, the bell and the status pill sit in that order.
-            SysmonPanel {
-                id: sysmonPanel
+            FocusScope {
+                anchors.fill: parent
+                focus: true
+                Keys.onEscapePressed: Panels.close()
 
-                frame: geo
-                shown: root.panel === "sysmon"
-                twins: [notificationPanel, controlCenter]
-                side: 0
-            }
+                // With no popup to show, the bell's peek stands where they would, while the bar
+                // asks for it and no panel is open.
+                Peek {
+                    id: peek
 
-            NotificationPanel {
-                id: notificationPanel
+                    desk: desk
+                    under: bar.bell
+                    shown: Hypr.focusedScreen === root.screen && !toasts.hasPopups && !root.modal && peek.has && (root.peekWanted || peekLeave.running)
+                }
 
-                frame: geo
-                shown: root.panel === "notifications"
-                twins: [sysmonPanel, controlCenter]
-                side: 1
-            }
+                Osd {
+                    id: osd
 
-            ControlCenter {
-                id: controlCenter
+                    desk: desk
+                    screen: root.screen
+                }
 
-                frame: geo
-                shown: root.panel === "controlcenter"
-                twins: [sysmonPanel, notificationPanel]
-                side: 2
-            }
+                // The three panels under the bar's end are twins: switching between them keeps the
+                // card, which moves under the new one's item, and swaps the content, each coming
+                // from the side of its item in the bar, where the system monitor's pill, the bell
+                // and the status pill sit in that order.
+                SysmonPanel {
+                    id: sysmonPanel
 
-            ClockPopup {
-                id: clockPopup
+                    desk: desk
+                    under: bar.sysmon
+                    shown: root.panel === "sysmon"
+                    twins: [notificationPanel, controlCenter]
+                    side: 0
+                }
 
-                frame: geo
-                shown: root.panel === "clock"
-            }
+                NotificationPanel {
+                    id: notificationPanel
 
-            PowerMenu {
-                id: powerMenu
+                    desk: desk
+                    under: bar.bell
+                    shown: root.panel === "notifications"
+                    twins: [sysmonPanel, controlCenter]
+                    side: 1
+                }
 
-                frame: geo
-                shown: root.panel === "powermenu"
-            }
+                ControlCenter {
+                    id: controlCenter
 
-            WallpaperPicker {
-                id: wallpaperPicker
+                    desk: desk
+                    under: bar.status
+                    shown: root.panel === "controlcenter"
+                    twins: [sysmonPanel, notificationPanel]
+                    side: 2
+                }
 
-                frame: geo
-                shown: root.panel === "wallpaper"
-            }
+                ClockPopup {
+                    id: clockPopup
 
-            CountersSheet {
-                id: countersSheet
+                    desk: desk
+                    under: bar.clock
+                    lit: bar.clock.openHalf
+                    shown: root.panel === "clock"
+                }
 
-                frame: geo
-                shown: root.panel === "counters"
-            }
+                PowerMenu {
+                    id: powerMenu
 
-            // `c_notifications`'s probe (test/lib/e2e.sh), with KUBAOS_TOAST_PROBE=1 only.
-            LazyLoader {
-                active: Quickshell.env("KUBAOS_TOAST_PROBE") === "1"
+                    desk: desk
+                    shown: root.panel === "powermenu"
+                }
 
-                ToastProbe {
-                    panels: root.panels
-                    stacks: [popups, popupsBelow]
+                WallpaperPicker {
+                    id: wallpaperPicker
+
+                    desk: desk
+                    shown: root.panel === "wallpaper"
+                }
+
+                CountersSheet {
+                    id: countersSheet
+
+                    desk: desk
+                    under: bar.counters
+                    shown: root.panel === "counters"
+                }
+
+                TimeKeepingSheet {
+                    id: timeKeepingSheet
+
+                    desk: desk
+                    under: bar.timeKeeping
+                    shown: root.panel === "timekeeping"
+                }
+
+                // Over the panels, so a popup dropping into the Notifications card is drawn on it.
+                Toasts {
+                    id: toasts
+
+                    desk: desk
+                    bell: bar.bell
+                    here: Hypr.focusedScreen === root.screen
+                    cards: root.panels.filter(d => d !== notificationPanel)
+                }
+
+                // `c_notifications`'s probe (test/lib/e2e.sh), with KUBAOS_TOAST_PROBE=1 only.
+                LazyLoader {
+                    active: Quickshell.env("KUBAOS_TOAST_PROBE") === "1"
+
+                    ToastProbe {
+                        panels: root.panels
+                        stacks: ({
+                                popups: toasts
+                            })
+                    }
                 }
             }
         }
     }
 
-    component PanelPath: ShapePath {
-        required property K.Sheet drawer
+    // One of the bar's pieces of glass, while the bar is there.
+    component PieceRegion: Region {
+        property Item piece: null
 
-        // At the sheet's fade: with reduce motion a sheet fades in and out, surface and all.
-        fillColor: K.Look.alpha(K.Tokens.color.surface, drawer.fade)
-        // design-allow(size): -1 is ShapePath's "no stroke", not a width.
-        strokeWidth: -1
-
-        PathSvg {
-            path: drawer.path
-        }
+        intersection: Intersection.Combine
+        x: piece?.x ?? 0
+        y: piece?.y ?? 0
+        width: piece && root.barShown ? piece.width : 0
+        height: piece && root.barShown ? piece.height : 0
     }
 }

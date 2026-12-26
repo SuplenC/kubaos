@@ -43,7 +43,7 @@ export function sections(): Section[] {
         sub("Motion", undefined, [
           setting(words("Reduce motion", "Reduce motion everywhere"), words("Fades, not moves.", "Fades instead of moves, everywhere."), false),
           setting(words("Speed", "Animation speed"), words("How fast things move.", "How fast every animation plays."), "1×"),
-          setting(words("Focus stutter", "Focus stutter on power changes"), words("The neon's flicker.", "The neon sign's flicker when the power changes."), true),
+          setting(words("Neon flicker", "Neon flicker on power changes"), words("The sign's stutter.", "The sign's stutter when something switches on."), true),
         ]),
       ],
     },

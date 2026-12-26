@@ -7,12 +7,14 @@ import qs.services
 // tooltip says when Keep awake ends: a time, a battery level, or never, and
 // whether it holds the lid. Click stops Keep awake, or cancels the action when
 // only that is on.
-K.Pill {
+QuietItem {
     id: root
 
-    visible: Idle.keepAwake || Idle.scheduledPending
-    interactive: true
-    padding: Idle.scheduledPending ? K.Tokens.space.s12 : K.Tokens.space.s8
+    symbol: Idle.keepAwake ? "coffee" : Idle.scheduledIcon
+    label: Idle.keepAwake ? "Stop keeping awake" : `Cancel ${Idle.scheduledNoun.toLowerCase()}`
+    called: Idle.keepAwake ? "Keep awake" : "the scheduled action"
+    wanted: Idle.keepAwake || Idle.scheduledPending
+    lone: !Idle.scheduledPending
     spacing: K.Tokens.space.s4
     tooltip: {
         const parts = [];
@@ -29,24 +31,29 @@ K.Pill {
     }
     onClicked: Idle.keepAwake ? Idle.stopKeepAwake() : Idle.cancelScheduled()
 
-    K.Icon {
-        visible: Idle.keepAwake
-        name: "coffee"
-        size: K.Tokens.icon.s16
-        color: K.Tokens.color.tertiary
+    K.PillRoom {
+        shown: Idle.keepAwake
+
+        K.Icon {
+            name: "coffee"
+            size: K.Tokens.icon.s16
+            color: K.Tokens.color.tertiary
+        }
     }
 
-    K.Icon {
-        visible: Idle.scheduledPending
-        name: Idle.scheduledIcon
-        size: K.Tokens.icon.s16
-        color: K.Tokens.color.tertiary
-    }
+    K.PillRoom {
+        shown: Idle.scheduledPending
 
-    K.Text {
-        visible: Idle.scheduledPending
-        text: Idle.countdown(Idle.scheduledLeft)
-        style: K.Tokens.type.mono
-        color: K.Tokens.color.on_surface
+        K.Icon {
+            name: Idle.scheduledIcon
+            size: K.Tokens.icon.s16
+            color: K.Tokens.color.tertiary
+        }
+
+        K.Text {
+            text: Idle.countdown(Idle.scheduledLeft)
+            style: K.Tokens.type.mono
+            color: K.Tokens.color.on_surface
+        }
     }
 }

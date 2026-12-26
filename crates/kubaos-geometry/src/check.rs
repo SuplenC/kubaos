@@ -20,6 +20,11 @@ use crate::Rules;
 /// The largest difference, in device pixels, that still counts as none.
 const EPSILON: f32 = 1e-2;
 
+/// How many of a place's own float steps off a whole device pixel it may be, or off the gap from
+/// the place before it, where they come to more than [`EPSILON`]: tens of thousands of pixels down
+/// a page, where each sum that led there rounds by that much.
+const STEPS: f32 = 4.0;
+
 /// How far off centre an icon may sit, in device pixels: centring an odd number of spare device
 /// pixels leaves half of one on a side.
 const HALF_PIXEL: f32 = 0.5;
@@ -44,6 +49,11 @@ pub fn check(frames: &[Frame], rules: &Rules) -> Vec<Finding> {
     identical(&instances, &mut findings);
     mode_invariant(frames, &mut findings);
     findings
+}
+
+/// How far off a length at `device`, a place in device pixels, may be and still count as the same.
+pub fn float_error(device: f32) -> f32 {
+    EPSILON.max(device.abs() * f32::EPSILON * STEPS)
 }
 
 /// One component, for [`Rule::Identical`].
@@ -216,7 +226,12 @@ impl Walk<'_> {
 
     fn whole(&self, logical: f32) -> bool {
         let device = self.device(logical);
-        (device - device.round()).abs() < EPSILON
+        (device - device.round()).abs() < float_error(device)
+    }
+
+    /// Whether `next` starts `gap` after `end`.
+    fn apart(&self, end: f32, next: f32, gap: f32) -> bool {
+        self.device(next - end - gap).abs() < float_error(self.device(next))
     }
 
     fn same(&self, a: f32, b: f32) -> bool {
@@ -313,8 +328,9 @@ impl Walk<'_> {
         let (mut scrolled, mut scrolled_across) = (false, false);
         let outside = held.iter().rev().find_map(|ancestor| {
             let a = ancestor.bounds;
-            let across = self.device(a.x - b.x) >= EPSILON || self.device(b.right() - a.right()) >= EPSILON;
-            let down = self.device(a.y - b.y) >= EPSILON || self.device(b.bottom() - a.bottom()) >= EPSILON;
+            let out = |over: f32, edge: f32| self.device(over) >= float_error(self.device(edge));
+            let across = out(a.x - b.x, a.x) || out(b.right() - a.right(), a.right());
+            let down = out(a.y - b.y, a.y) || out(b.bottom() - a.bottom(), a.bottom());
             scrolled |= ancestor.scrolls;
             scrolled_across |= ancestor.across;
             let clipped = (across && !scrolled_across) || (down && !scrolled);
@@ -331,7 +347,7 @@ impl Walk<'_> {
         for pair in flow.windows(2) {
             let (prev, next) = (pair[0].bounds, pair[1].bounds);
             let between = next.start(axis) - prev.end(axis);
-            if !self.same(between, gap) {
+            if !self.apart(prev.end(axis), next.start(axis), gap) {
                 let message = format!(
                     "{} and the sibling after it are {between} apart; the layout's gap is {gap}",
                     pair[0].role.label()
@@ -372,7 +388,7 @@ impl Walk<'_> {
         for (index, pair) in rows.windows(2).enumerate() {
             let bottom = pair[0].iter().map(|c| c.bounds.bottom()).fold(f32::MIN, f32::max);
             let top = pair[1].iter().map(|c| c.bounds.y).fold(f32::MAX, f32::min);
-            if !self.same(top - bottom, gap) {
+            if !self.apart(bottom, top, gap) {
                 let message = format!(
                     "rows {index} and {} are {} apart; the grid's gap is {gap}",
                     index + 1,
@@ -456,6 +472,10 @@ impl Walk<'_> {
         }
     }
 }
+
+/// The shortest line of any type style, in logical pixels, so in device pixels at any scale it is
+/// no shorter.
+const SMALLEST_LINE: i64 = 16;
 
 /// Whether two frames are at one scale. Scales are the few the tokens list, never computed.
 fn same_scale(a: f32, b: f32) -> bool {
@@ -591,17 +611,29 @@ fn describe(parts: &[Part]) -> String {
     }
 }
 
-/// Whether a variant's label is centred across whatever its width: an icon tile's initial, the
-/// one such label, named by the variant word `initials`.
+/// Whether a variant's label is centred across whatever its width: an icon tile's initial or its
+/// count, the only such labels, named by the variant words `initials` and `count`.
 fn centred_label(variant: &str) -> bool {
-    variant.split(' ').any(|word| word == "initials")
+    variant.split(' ').any(|word| matches!(word, "initials" | "count"))
 }
 
 /// Whether two texts sit alike: at one x, or, in a component whose label is `centred` across, with
-/// their middles within half a device pixel, as an icon tile's initial is, whatever the letter.
+/// their middles within half a device pixel, as an icon tile's initial is, whatever the
+/// letter.
 fn same_text(a: &Part, b: &Part, centred: bool) -> bool {
     let middles = || centred && a.middle.zip(b.middle).is_some_and(|(m, n)| (m - n).abs() <= 1);
-    (a.x == b.x || middles()) && a.y == b.y && a.height == b.height
+    (a.x == b.x || middles()) && a.y == b.y && lines_alike(a.height, b.height)
+}
+
+/// Whether two texts `a` and `b` device pixels tall are set on one line height: how many lines a
+/// note's words wrap onto is its content's to decide, how tall each is isn't. A line both heights
+/// are whole numbers of is at least the smallest type's.
+fn lines_alike(a: i64, b: i64) -> bool {
+    let (mut line, mut rest) = (a, b);
+    while rest != 0 {
+        (line, rest) = (rest, line % rest);
+    }
+    a == b || line >= SMALLEST_LINE
 }
 
 /// Whether two instances place their parts alike. What an instance shows is its content's to

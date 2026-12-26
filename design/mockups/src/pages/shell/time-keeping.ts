@@ -1,7 +1,7 @@
 // Time-keeping: countdowns, timers, alarms and the stopwatch in one pill in the bar. The pill opens a
 // sheet that grows down out of the bar's corner as Counters' does: a type box that makes the right
 // thing from plain words, quick chips, then one list in the order things ring. When one ends the
-// sheet opens by itself with it on top, and the lock screen shows the same block. Not built yet.
+// sheet opens by itself with it on top, and the lock screen shows the same block.
 
 import type { Words } from "../../lib/content.ts";
 import { framedOn } from "../../site/framed.ts";
@@ -133,7 +133,7 @@ export default page<Shown>({
   slug: "time-keeping",
   title: "Time-keeping",
   lede: "Countdowns, timers, alarms and the stopwatch in one bar pill, its sheet making each from plain words.",
-  code: { unbuilt: "QML: not built yet" },
+  code: { qml: "TimeKeepingPill, TimeKeepingSheet, Lock" },
   from: nonEmpty(["pill", "ring", "list", "field", "chip", "switch", "icon-button", "button", "menu", "prompt", "empty-state"]),
   stage: { live, hint: "type `pasta 10 min` and Enter; the buttons ring", daylight: true },
   variants: [
@@ -241,7 +241,7 @@ export default page<Shown>({
       { keys: ["↑", "↓", "j", "k"], does: "the rows, round" },
       { keys: ["Home", "End"], does: "the first row, the last" },
       { keys: ["Page Up", "Page Down"], does: "the rows a list's height at a time" },
-      { keys: ["Space", "Enter"], does: "on an alarm: its Switch" },
+      { keys: ["Space", "Enter"], does: "a row's Switch, or its pause, resume or restart" },
       { keys: ["Menu", "Shift+F10"], does: "the row's menu, under it" },
       { keys: ["Esc"], does: "closes the menu, then the sheet; stops a ring" },
     ],

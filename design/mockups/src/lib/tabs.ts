@@ -35,7 +35,7 @@ import { focusRing } from "./focus.ts";
 import { row } from "./layout.ts";
 import { FIXED_HEIGHT, probe } from "./probe.ts";
 import { text } from "./text.ts";
-import { tooltip } from "./tooltip.ts";
+import { tipUnder, tooltip } from "./tooltip.ts";
 import { durationMs, raw } from "./tokens.ts";
 import { CHROME, settings } from "../site/settings.ts";
 
@@ -126,7 +126,7 @@ export function tabs(options: TabsOptions): HTMLElement {
     const glyph = choice.icon ? iconInLine(choice.icon, "button_small", "var(--words)") : null;
     const content = row("s4", "start", ...(glyph ? [glyph, words] : [words]));
     // What the stylesheet centres the words by: the text's advance, and the symbol with its gap.
-    each.style.setProperty("--words", words.style.getPropertyValue("--natural"));
+    each.style.setProperty("--advance", words.style.getPropertyValue("--natural"));
     if (glyph) each.style.setProperty("--glyph", "calc(var(--type-button_small-icon) + var(--space-s4))");
     content.classList.add("k-tab-words");
     each.append(content);
@@ -139,11 +139,16 @@ export function tabs(options: TabsOptions): HTMLElement {
       tip.dataset.held = index >= count / 2 ? "end" : "start";
       tip.toggleAttribute("data-shown", options.tipShown === index);
       each.setAttribute("aria-describedby", tip.id);
-      each.append(tip);
+      each.append(tip, tipUnder(tip));
     }
     each.addEventListener("click", () => pick(index, false));
     return each;
   });
+  // The widest choice, its words and its sides: every share is at least that, so the well grows past
+  // a room too narrow for it rather than cut a choice's words. Worked out from the words' advances,
+  // never read from the laid-out row: that would be a frame late, the words out of the row until then.
+  const sides = buttons.map((each) => `calc(round(up, calc(${each.style.getPropertyValue("--advance")} * var(--px) - 0.001px), 1px) + ${each.style.getPropertyValue("--glyph") || "0px"} + 2 * var(--space-s12))`);
+  well.style.setProperty("--widest", `max(${sides.join(", ")})`);
   const off = options.choices.map((choice) => choice.disabled ?? false);
   const open = (index: number) => !options.disabled && !off[index];
   well.addEventListener("keydown", (event) => {
@@ -272,23 +277,6 @@ export function tabs(options: TabsOptions): HTMLElement {
     options.onPick?.(index);
   }
 
-  /**
-   * The widest choice, its words and its sides, as `--widest`: every share is at least that, so the
-   * well grows past a room too narrow for it rather than cut a choice's words. It is set a frame
-   * after the words are laid out, so the well's own resize is seen in the next frame's turn.
-   */
-  function measure(): void {
-    const most = Math.max(
-      ...buttons.map((each) => {
-        const style = getComputedStyle(each);
-        const words = each.querySelector<HTMLElement>(".k-tab-words")?.offsetWidth ?? 0;
-        return words + Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
-      }),
-    );
-    const widest = `${Math.ceil(most)}px`;
-    if (well.style.getPropertyValue("--widest") !== widest) well.style.setProperty("--widest", widest);
-  }
-
   /** Lays the stretch on the pick, or for a move's sample its travel from `from`, whenever the well's size changes. */
   function lay(): void {
     if (!well.isConnected || picked < 0 || flying.some((each) => each.playState === "running")) return;
@@ -310,7 +298,5 @@ export function tabs(options: TabsOptions): HTMLElement {
 
   mark();
   new ResizeObserver(lay).observe(well);
-  const words = new ResizeObserver(() => requestAnimationFrame(measure));
-  for (const each of buttons) words.observe(each.querySelector(".k-tab-words")!);
   return probe(well, { role: "component", name: "Tabs", variant: "", fixed: FIXED_HEIGHT });
 }

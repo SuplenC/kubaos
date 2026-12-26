@@ -37,11 +37,17 @@ controlcenter       config/quickshell/modules/controlcenter config/quickshell/mo
 clock               config/quickshell/modules/clock config/quickshell/modules/frame config/quickshell/modules/bar
 sysmon              config/quickshell/modules/sysmon config/quickshell/modules/frame config/quickshell/modules/bar
 wallpaper           config/quickshell/modules/wallpaper config/quickshell/modules/clock config/quickshell/modules/frame
+clock+wallpaper+specimen/qml config/quickshell/modules/clock/ClockCard.qml config/quickshell/modules/clock/words.js
+shell+specimen/qml  test/shots/fakes/qs/services/stand-in.js
 powermenu           config/quickshell/modules/powermenu config/quickshell/modules/frame config/quickshell/modules/bar
 osd                 config/quickshell/modules/osd config/quickshell/modules/frame
 notifications       config/quickshell/modules/notifications config/quickshell/modules/frame config/quickshell/modules/bar
 counters            config/quickshell/modules/counters config/quickshell/modules/frame config/quickshell/modules/bar
-lock                config/quickshell/modules/lock
+timekeeping         config/quickshell/modules/timekeeping config/quickshell/modules/frame config/quickshell/modules/bar
+bar+timekeeping+lock+specimen/qml config/quickshell/modules/timekeeping/keeping.js config/quickshell/modules/timekeeping/PillPart.qml
+timekeeping+specimen/qml config/quickshell/modules/timekeeping/TimeKeepingBody.qml config/quickshell/modules/timekeeping/ThingRow.qml config/quickshell/modules/timekeeping/LapsBlock.qml
+timekeeping+lock+specimen/qml config/quickshell/modules/timekeeping/RingBlock.qml
+lock                config/quickshell/modules/lock config/quickshell/modules/clock/words.js config/quickshell/theme config/quickshell/services/stills.js
 polkit              config/quickshell/modules/polkit
 menu                config/quickshell/modules/menu
 kobo                crates/kubaos-kobo crates/kubaos-core
@@ -52,6 +58,7 @@ specimen/space      crates/kubaos-specimen/src/pages/space.rs
 specimen/components crates/kubaos-specimen/src/pages/components.rs crates/kubaos-specimen/src/pages/components
 specimen/icons      crates/kubaos-specimen/src/pages/icons
 specimen/motion     crates/kubaos-specimen/src/pages/motion.rs
+specimen/templates  crates/kubaos-specimen/src/pages/templates.rs crates/kubaos-specimen/src/pages/templates
 specimen/qml        qml/specimen qml/package.nix design/package.nix crates/checks.nix
 terminals           config/ghostty config/foot config/tmux config/nvim config/btop config/lazygit config/bat config/fuzzel config/ohmyposh config/fastfetch config/matugen scripts/dot-config branding/fastfetch.txt home/links.nix user-layer/terminal/fastfetch test/shots/terminals test/shots/terminal
 plymouth            system/files/plymouth system/files/fonts system/files/initramfs-tools test/shots/boot/plymouth

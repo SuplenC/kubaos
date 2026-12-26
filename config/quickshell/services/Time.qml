@@ -4,8 +4,10 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.settings
+import "../modules/timekeeping/keeping.js" as Keeping
 
-// The clock popup's state, and its timer, stopwatch and alarms.
+// The clock card's state, and the time-keeping things: timers, alarms,
+// countdowns and the stopwatch.
 //
 // Dates come from `kubaos-clock serve`, one process for the shell's life: a
 // request is a line of JSON on its stdin, the reply a line on its stdout with
@@ -13,9 +15,10 @@ import qs.settings
 // a process. The settings file (~/.config/kubaos/desktop/clock/clock.toml) is watched,
 // so a change from the Command menu shows at once.
 //
-// Timers and alarms live here, in memory: they ring with a notification and
-// a sound, whether the popup is open or not, and are gone after a shell
-// restart.
+// The time-keeping things are the engine's, in its file, so they outlive the
+// shell: this asks it what is due at the next moment one is, rings what it
+// says rings with a notification and a sound until answered (to the engine's
+// cap), and opens the time-keeping sheet by itself without the keyboard.
 Singleton {
     id: root
 
@@ -44,47 +47,70 @@ Singleton {
     readonly property string shortDateFormat: dayFirst ? "ddd d MMM" : "ddd MMM d"
     readonly property string dateFormat: dayFirst ? "dddd, d MMMM" : "dddd, MMMM d"
     readonly property string fullDateFormat: dayFirst ? "dddd, d MMMM yyyy" : "dddd, MMMM d, yyyy"
+    // A day's title in the clock card: no comma between its weekday and the day after it.
+    readonly property string dayTitleFormat: dayFirst ? "dddd d MMMM" : "dddd, MMMM d"
 
-    // The bar's countdown, if the settings name one that exists.
-    readonly property var barCountdown: (state.countdowns ?? []).find(c => c.name === settings.barCountdown) ?? null
+    // The time-keeping things `kubaos-clock` keeps (`crates/kubaos-clock/src/keeping.rs`): timers,
+    // alarms, the countdowns and the stopwatch, what rings, when the next one is due and the
+    // snooze's minutes. `modules/timekeeping/keeping.js` reads them.
+    readonly property var keeping: state.keeping ?? ({
+            things: [],
+            ringing: null,
+            next: null,
+            snooze: 10
+        })
+    readonly property var things: root.keeping.things ?? []
+    readonly property var ringing: root.keeping.ringing ?? null
+    // How the time-keeping rows write a time and a date.
+    readonly property var formats: ({
+            time: root.twelveHour ? "h:mm AP" : "H:mm",
+            date: root.shortDateFormat
+        })
+    // What shows a count by the second (a pill, the sheet), by name: the clock ticks each second
+    // only while one does and something counts.
+    property var watchers: ({})
+    readonly property bool watched: Object.keys(root.watchers).length > 0
+    readonly property bool counting: root.watched && Keeping.counts(root.things, Date.now(), root.ringing)
+    // The ring the shell has answered with its sound and the sheet, as `key@since`.
+    property string heard: ""
+    // The ring's sound plays until it is answered, up to the engine's cap.
+    property bool sounding: false
 
-    // Timer: when it rings (ms since the epoch) and how long it was set for.
-    property real timerEnd: 0
-    property real timerTotal: 0
-    // Paused: what was left; 0 when running or unset.
-    property real timerLeft: 0
-    readonly property bool timerSet: timerEnd > 0 || timerLeft > 0
-
-    // Stopwatch: ms counted before the current run, and when the run started.
-    property real stopwatchBase: 0
-    property real stopwatchStart: 0
-    readonly property bool stopwatchRunning: stopwatchStart > 0
-    property var laps: []
-
-    // Alarms: { at (ms), label }, soonest first.
-    property var alarms: []
-    // Countdowns that have rung, as "name@end".
-    property var rung: []
-
-    // Now, to the second, while anything shown counts seconds; to the minute
-    // otherwise.
-    property bool seconds: false
+    // Now, to the second while something on screen counts; to the minute otherwise.
     readonly property date now: clock.date
 
-    // What `qs ipc call clock ...` asked the popup for, until it shows.
-    property string pendingPage: ""
+    // The clock card's view, "clock" or "weather", and whose weather that is: "home", or another
+    // city's by its zone's IANA name.
+    property string view: "clock"
+    property string whose: "home"
+
+    // What `qs ipc call clock search` asked the card for, until it shows: the date a question
+    // lands on is picked in its month.
     property string pendingSearch: ""
 
-    signal ringing(string title, string body)
     signal showRequested
 
-    // Opens the popup on `page` ("settings", "timer", "stopwatch", "alarm"
-    // or "") with `search` typed.
-    function show(page: string, search: string): void {
-        pendingPage = page;
-        pendingSearch = search;
+    // Opens the card on `view`, the weather `whose`, or turns it there if it is open.
+    function openOn(view: string, whose: string): void {
+        root.view = view;
+        root.whose = whose;
         Panels.open("clock");
-        showRequested();
+    }
+
+    // A half of the bar's clock pressed: its view, home's for the weather; pressed again, the card
+    // closes.
+    function press(view: string): void {
+        if (Panels.current === "clock" && root.view === view && (view === "clock" || root.whose === "home"))
+            Panels.close();
+        else
+            root.openOn(view, "home");
+    }
+
+    // Opens the card on the clock view with the day `text` lands on picked.
+    function search(text: string): void {
+        root.pendingSearch = text;
+        root.openOn("clock", "home");
+        root.showRequested();
     }
 
     function notify(title: string, body: string): void {
@@ -128,7 +154,6 @@ Singleton {
             Quickshell.execDetached(["wl-copy", "--", text]);
     }
 
-    // "12 d 4 h", "3 h 20 min", "4 min 10 s": what's left of `ms`, two units.
     // A Qt date or time format without its quoted literals, whose letters
     // would read as fields: es writes "d 'de' MMMM".
     function fields(format: string): string {
@@ -148,124 +173,136 @@ Singleton {
         return day >= 0 && (month < 0 || day < month);
     }
 
-    function left(ms: real): string {
-        const s = Math.max(0, Math.round(ms / 1000));
-        const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-        if (d > 0)
-            return `${d} d ${h} h`;
-        if (h > 0)
-            return `${h} h ${m} min`;
-        return m > 0 ? `${m} min ${s % 60} s` : `${s % 60} s`;
+    // `who` shows a count by the second, or no longer does.
+    function watch(who: string, on: bool): void {
+        const next = Object.assign({}, root.watchers);
+        if (on)
+            next[who] = true;
+        else
+            delete next[who];
+        root.watchers = next;
     }
 
-    // "1:05:09" or "05:09": a timer's or stopwatch's face, with tenths if asked.
-    function face(ms: real, tenths: bool): string {
-        const t = Math.max(0, ms);
-        const s = Math.floor(t / 1000);
-        const pad = n => String(n).padStart(2, "0");
-        const h = Math.floor(s / 3600);
-        let text = h > 0 ? `${h}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}` : `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
-        if (tenths)
-            text += `.${Math.floor(t % 1000 / 100)}`;
-        return text;
+    // Makes what `text` reads as (`pasta 10 min`, `7:30 weekdays`, `vacation 30 jan`,
+    // `stopwatch`), held to `kind` unless it is ""; `done(error)`, "" once made.
+    function make(text: string, kind: string, done: var): void {
+        root.change("make", {
+            text: text,
+            kind: kind
+        }, done);
     }
 
-    // Starts a timer for `text` (`25m`, `1h30m`, `90 seconds`); `done(error)`.
-    function startTimer(text: string, done: var): void {
-        request("duration", { text: text }, reply => {
-            if (!reply.ms) {
-                done?.(reply.error ?? `"${text}" isn't a duration: try 25m, 1h30m or 90 seconds`);
-                return;
-            }
-            root.timerTotal = reply.ms;
-            root.timerLeft = 0;
-            root.timerEnd = Date.now() + reply.ms;
-            done?.("");
+    // What `text` would make: `done({ kind, words })`, or `done(null)` with the examples' words.
+    function read(text: string, done: var): void {
+        root.request("read", {
+            text: text
+        }, reply => done?.(reply.reading ?? null, reply.try ?? ""));
+    }
+
+    // Does `what` to the thing `key` (`kubaos-clock`'s `keep`): pause, resume, restart, end,
+    // remove, on, off, rename, pin, unpin, add, lap, reset, toggle, stop, snooze.
+    function keep(what: string, key: string, value: string): void {
+        root.change("keep", {
+            do: what,
+            key: key,
+            value: value ?? ""
+        }, error => {
+            if (error !== "")
+                console.warn(`Time: ${what} ${key}: ${error}`);
         });
     }
 
-    function pauseTimer(): void {
-        if (timerEnd > 0) {
-            timerLeft = Math.max(0, timerEnd - Date.now());
-            timerEnd = 0;
-        } else if (timerLeft > 0) {
-            timerEnd = Date.now() + timerLeft;
-            timerLeft = 0;
-        }
+    // Answers what rings: Stop.
+    function stop(): void {
+        if (root.ringing)
+            root.keep("stop", root.ringing.key, "");
     }
 
-    function cancelTimer(): void {
-        timerEnd = 0;
-        timerLeft = 0;
-        timerTotal = 0;
-    }
-
-    function stopwatchElapsed(at: real): real {
-        return stopwatchBase + (stopwatchStart > 0 ? at - stopwatchStart : 0);
-    }
-
-    function toggleStopwatch(): void {
-        if (stopwatchStart > 0) {
-            stopwatchBase += Date.now() - stopwatchStart;
-            stopwatchStart = 0;
-        } else {
-            stopwatchStart = Date.now();
-        }
-    }
-
-    function lap(): void {
-        if (stopwatchRunning)
-            laps = [stopwatchElapsed(Date.now()), ...laps].slice(0, 20);
-    }
-
-    function resetStopwatch(): void {
-        stopwatchBase = 0;
-        stopwatchStart = 0;
-        laps = [];
-    }
-
-    // Sets an alarm at `text` (`7:30`, `6pm`, `friday 17:00`); `done(error)`.
-    function addAlarm(text: string, done: var): void {
-        request("alarm", { text: text }, reply => {
-            if (!reply.at) {
-                done?.(reply.error ?? `"${text}" isn't a time to come: try 7:30, 6pm or friday 17:00`);
+    // Asks the engine what came due: it rings, or says it was missed.
+    function tick(): void {
+        root.request("tick", {}, reply => {
+            if (reply.error)
                 return;
+            root.state = reply;
+            for (const due of reply.due ?? []) {
+                const at = Qt.formatDateTime(new Date(due.at), root.formats.time);
+                if (due.missed)
+                    root.notify("Missed while asleep or off", `${due.title}, due at ${at}`);
+                else
+                    Quickshell.execDetached(["notify-send", "-a", "Clock", "-i", "alarm-symbolic", "-u", "critical", "Time's up", due.title]);
             }
-            root.alarms = [...root.alarms, { at: reply.at, label: reply.label }].sort((a, b) => a.at - b.at);
-            done?.("");
         });
     }
 
-    function removeAlarm(index: int): void {
-        alarms = alarms.filter((_, i) => i !== index);
+    // The next moment something is due, ticked then, or in a minute at the latest: a suspend
+    // stops the timer's clock, and the machine may wake past it.
+    function arm(): void {
+        const next = root.keeping.next;
+        if (next === null || next === undefined) {
+            due.stop();
+            return;
+        }
+        due.interval = Math.max(0, Math.min(root.minute, next - Date.now()));
+        due.restart();
     }
 
-    function ring(title: string, body: string): void {
-        Quickshell.execDetached(["notify-send", "-a", "Clock", "-i", "alarm-symbolic", "-u", "critical", title, body]);
-        Quickshell.execDetached(["pw-play", root.sound]);
-        root.ringing(title, body);
+    // A ring the shell hasn't answered yet: its sound, and the sheet opened by itself, which leaves
+    // the keyboard where it is.
+    function answer(): void {
+        const ringing = root.ringing;
+        const heard = ringing ? `${ringing.key}@${ringing.since}` : "";
+        if (heard === root.heard)
+            return;
+        root.heard = heard;
+        root.sounding = ringing !== null && Date.now() < ringing.soundUntil;
+        if (ringing && !Session.locked)
+            Panels.openQuietly("timekeeping");
     }
 
-    function check(): void {
-        const t = Date.now();
-        if (timerEnd > 0 && t >= timerEnd) {
-            const total = timerTotal;
-            cancelTimer();
-            ring("Time's up", `The ${left(total)} timer is done`);
+    // A minute, in milliseconds: the longest the shell waits before asking what is due.
+    readonly property int minute: 60000
+
+    onKeepingChanged: {
+        root.arm();
+        root.answer();
+    }
+
+    Connections {
+        target: Session
+
+        function onLockedChanged(): void {
+            if (!Session.locked && root.ringing)
+                Panels.openQuietly("timekeeping");
         }
-        while (alarms.length > 0 && t >= alarms[0].at) {
-            const alarm = alarms[0];
-            alarms = alarms.slice(1);
-            ring("Alarm", alarm.label);
+    }
+
+    Timer {
+        id: due
+
+        onTriggered: {
+            const next = root.keeping.next;
+            if (next !== null && next !== undefined && Date.now() >= next)
+                root.tick();
+            else
+                root.arm();
         }
-        // Both clocks check inside the window, so a countdown rings once by
-        // its name and end.
-        for (const countdown of state.countdowns ?? []) {
-            const key = `${countdown.name}@${countdown.end}`;
-            if (countdown.end && countdown.end <= t && countdown.end > t - 1500 && !rung.includes(key)) {
-                rung = [key, ...rung].slice(0, 20);
-                ring(countdown.name, "The countdown has reached zero");
-            }
+    }
+
+    // The sound stops at the engine's cap; the ring stays until it is answered.
+    Timer {
+        running: root.sounding && root.ringing !== null
+        interval: root.ringing ? Math.max(0, root.ringing.soundUntil - Date.now()) : 0
+        onTriggered: root.sounding = false
+    }
+
+    Process {
+        id: bell
+
+        command: ["pw-play", root.sound]
+        running: root.sounding && root.ringing !== null
+        onExited: {
+            if (root.sounding && root.ringing !== null)
+                bell.running = true;
         }
     }
 
@@ -278,32 +315,26 @@ Singleton {
             today: state.today ?? null,
             zones: (state.clocks ?? []).map(c => c.name),
             countdowns: (state.countdowns ?? []).map(c => c.name),
-            timer: timerSet ? { left: timerEnd > 0 ? timerEnd - Date.now() : timerLeft, running: timerEnd > 0 } : null,
-            stopwatch: { elapsed: stopwatchElapsed(Date.now()), running: stopwatchRunning },
-            alarms: alarms.map(a => a.label)
+            things: root.things,
+            ringing: root.ringing,
+            next: root.keeping.next ?? null
         };
     }
 
     SystemClock {
         id: clock
 
-        precision: root.seconds || root.timerEnd > 0 || root.stopwatchRunning ? SystemClock.Seconds : SystemClock.Minutes
+        precision: root.counting ? SystemClock.Seconds : SystemClock.Minutes
         // The day, the week and the countdowns move on: the state is read
-        // again each minute, which costs a line.
+        // again each minute, which costs a line. A clock set forward, or a
+        // wake from a suspend, may have passed what was due.
         onDateChanged: {
-            root.check();
-            if (date.getSeconds() === 0 || clock.precision === SystemClock.Minutes)
+            const next = root.keeping.next;
+            if (next !== null && next !== undefined && Date.now() >= next)
+                root.tick();
+            else if (date.getSeconds() === 0 || clock.precision === SystemClock.Minutes)
                 root.refresh();
         }
-    }
-
-    // A timer or an alarm rings to the second even while the clock counts
-    // minutes.
-    Timer {
-        interval: 1000
-        repeat: true
-        running: root.timerEnd > 0 || root.alarms.length > 0 || (root.state.countdowns ?? []).length > 0
-        onTriggered: root.check()
     }
 
     Process {
@@ -347,6 +378,14 @@ Singleton {
 
     FileView {
         path: `${root.configDir}/clock.toml`
+        watchChanges: true
+        printErrors: false
+        onFileChanged: root.refresh()
+    }
+
+    // What the Command menu and `kubaos-clock make` or `keep` change shows at once.
+    FileView {
+        path: `${Quickshell.env("XDG_STATE_HOME") || `${Quickshell.env("HOME")}/.local/state`}/kubaos/time-keeping.json`
         watchChanges: true
         printErrors: false
         onFileChanged: root.refresh()

@@ -3,21 +3,30 @@
 //! A step is to do, current, done, or waiting on an action (a reboot). Each state looks its own:
 //! to do is a plain chip, done a quiet tonal one with a check, an action the accent with its
 //! symbol, since that is what to do next; the current step is the selected row. A step's subtitle
-//! wraps to as many lines as it needs, so a description is read whole.
+//! wraps to as many lines as it needs, so a description is read whole. Where the row is too narrow
+//! for the chip beside the title's first word, the chip goes under the words.
 //!
 //! # Owns
 //!
 //! - [`step`], built up with [`Step`], and its [`StepState`].
+//! - [`in_column`], which keeps the chips of steps one under the other in one column.
 //!
 //! # Not here
 //!
 //! - The well the rows sit in: [`crate::component::list`].
 
+mod chip_place;
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+pub use chip_place::in_column;
 use iced::Background;
 use iced::Border;
 use iced::Element;
 use iced::Length;
 use iced::Shadow;
+use iced::Size as Room;
 use iced::Theme;
 use iced::widget;
 
@@ -29,14 +38,17 @@ use crate::icon::Icon;
 use crate::icon::icon;
 use crate::layout::Extent;
 use crate::layout::Inset;
+use crate::layout::Row;
 use crate::layout::row;
 use crate::layout::stack;
+use crate::layout::told;
 use crate::look::Corner;
 use crate::look::Look;
 use crate::look::nested;
 use crate::look::radius;
 use crate::probe;
 use crate::probe::Fixed;
+use crate::text::advance;
 use crate::text::line;
 use crate::text::text;
 use crate::tokens;
@@ -175,38 +187,58 @@ impl<M: Clone> Step<M> {
             (None, c.on_surface, c.on_surface_variant)
         };
         let two_line = self.subtitle.is_some();
-        let mut words = stack(look, Space::S4)
-            .width(Extent::Fill)
-            .push(line(self.title, Type::BodyStrong, main));
-        if let Some(subtitle) = self.subtitle {
-            words = words.push(text(subtitle, Type::Small, muted));
-        }
-        let mut content = row(look, Space::S12).center().width(Extent::Fill);
-        if let Some(glyph) = self.glyph {
+        let first_word = self.title.split_whitespace().next().unwrap_or_default();
+        let least = look.scale.snap_up(advance(first_word, Type::BodyStrong));
+        let words = || {
+            let words =
+                stack(look, Space::S4)
+                    .width(Extent::Fill)
+                    .push(line(self.title.clone(), Type::BodyStrong, main));
+            match &self.subtitle {
+                Some(subtitle) => words.push(text(subtitle.clone(), Type::Small, muted)),
+                None => words,
+            }
+        };
+        let content = || {
+            let content = row(look, Space::S12).center().width(Extent::Fill);
+            let Some(glyph) = self.glyph else {
+                return content;
+            };
             // Beside a title over a subtitle, the icon spans both lines.
             let size = if two_line {
                 tokens::TWO_LINE_ICON
             } else {
                 Type::BodyStrong.icon()
             };
-            content = content.push(icon(look, glyph, size, main));
-        }
-        content = content.push(words);
-        if self.mark {
-            content = content.push(mark(look, self.state, main));
-        } else if let Some(chip) = state_chip(look, self.state, self.words, selected) {
-            content = content.push(chip);
-        }
+            content.push(icon(look, glyph, size, main))
+        };
         // A row with one line is a list row's 44, its parts centred down it, so a chip moves
         // nothing; with a subtitle, 56 for its first line and taller by a line for each line more.
-        let (content, height, inset) = if two_line {
-            (content, Length::Shrink, Inset::xy(Space::S12, Space::S8))
+        let tall = |content: Row<'a, M>| {
+            if two_line {
+                content
+            } else {
+                content.height(Extent::Fill)
+            }
+        };
+        let (height, inset) = if two_line {
+            (Length::Shrink, Inset::xy(Space::S12, Space::S8))
         } else {
-            (
-                content.height(Extent::Fill),
-                Length::Fixed(f32::from(Size::Row.px())),
-                Inset::x(Space::S12),
+            (Length::Fixed(f32::from(Size::Row.px())), Inset::x(Space::S12))
+        };
+        let chip = || state_chip(look, self.state, self.words, selected);
+        let content: Element<'a, M> = if self.mark {
+            tall(content().push(words()).push(mark(look, self.state, main))).into()
+        } else if let (Some(beside), Some(under)) = (chip(), chip()) {
+            let room = Rc::new(Cell::new(Room::ZERO));
+            chip_place::chip_place(
+                tall(content().push(told(&room, words())).push(beside)),
+                tall(content().push(words().push(under))),
+                least,
+                room,
             )
+        } else {
+            tall(content().push(words())).into()
         };
         let enabled = self.on_press.is_some();
         let pressable = widget::button(content)

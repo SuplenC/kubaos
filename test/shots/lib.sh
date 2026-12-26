@@ -4,7 +4,8 @@
 #
 # - Which surfaces a change renders: `surfaces_touched`, from the table in `test/shots/surfaces`.
 # - The cache, `~/.cache/kubaos/shots/<base>/`: a run holds its base's trees (`hold_base`) and
-#   `prune` drops the trees no run holds, past the last few bases. The shared `target/` stays.
+#   `prune` drops the trees no run holds, past the last few bases, each base's cargo target with
+#   its trees.
 
 # The surfaces drawn by renderers of their own, not by a line in `scenarios`. The specimen's
 # pages are the table's `specimen/PAGE` lines, and the mockups' its `mockups/PAGE` lines.
@@ -18,6 +19,23 @@ keep_bases=4
 # In each base kept, the BEFORE shots of this many versions of the harness are kept: main's,
 # and that of a branch changing the harness.
 keep_harnesses=2
+
+# One render of a shell surface, its Qt and its sway, holds up to about 1.9 GB.
+# shellcheck disable=SC2034 # read by `shots`, which sources this file
+render_mb=1900
+
+# renders_beside MB [MEMINFO]: how many renders holding MB each the memory free now holds
+# (MEMINFO's MemAvailable, /proc/meminfo's by default), at most one a core and at least one. The
+# cores alone once started 24 renders, which took 45 GB and got two agents killed.
+renders_beside() {
+  local per=$1 meminfo=${2:-/proc/meminfo} free n cores
+  free=$(awk '$1 == "MemAvailable:" { print int($2 / 1024) }' "$meminfo")
+  cores=$(nproc)
+  n=$((${free:-0} / per))
+  ((n <= cores)) || n=$cores
+  ((n >= 1)) || n=1
+  echo "$n"
+}
 
 # scenario_surfaces SCENARIOS: the shell's surfaces, one per line.
 scenario_surfaces() {
@@ -226,8 +244,8 @@ trim() {
 # prune CACHE REPO [OWN]: drops from CACHE the trees of base commits no longer on main,
 # origin/main or a local branch of REPO, then those of all but the `keep_bases` bases last used,
 # then trims the rest. The base OWN, the run's own, counts as on a branch. Trees a run holds or
-# wrote to lately stay, outside the `keep_bases`. Then `sweep`. Nothing else in CACHE is touched,
-# `target/` included. Prints how many bases it dropped and kept.
+# wrote to lately stay, outside the `keep_bases`. Then `sweep`. Nothing else in CACHE is touched.
+# Prints how many bases it dropped and kept.
 prune() {
   local cache=$1 repo=$2 own=${3:-} dir sha kept=0 busy=0 dropped=0
   local -a bases=()

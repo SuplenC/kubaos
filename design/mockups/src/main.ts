@@ -35,6 +35,8 @@ declare global {
   interface Window {
     kubaos: {
       ready: Promise<void>;
+      /** Once the page drawn holds still, as `heldStill` says. */
+      settled(): Promise<void>;
       frame(): Frame;
       motion(): Record<string, unknown> | null;
       pages: { level: string; slug: string }[];
@@ -227,8 +229,28 @@ async function start(): Promise<void> {
   settle(pageBox);
 }
 
+/** How many frames in a row a page keeps its height to count as still, and the most it is given. */
+const STILL_FRAMES = 3;
+const LONGEST_FRAMES = 120;
+
+/**
+ * Waits for the page to hold still: what a part measures once it is laid out (a notification's
+ * chevron, there while its words are cut) comes a frame after the draw, and the page's lists of
+ * its parts a frame after that, each moving everything under it.
+ */
+async function heldStill(): Promise<void> {
+  let height = -1;
+  let still = 0;
+  for (let frames = 0; still < STILL_FRAMES && frames < LONGEST_FRAMES; frames++) {
+    await new Promise((done) => requestAnimationFrame(done));
+    still = pageBox.offsetHeight === height ? still + 1 : 0;
+    height = pageBox.offsetHeight;
+  }
+}
+
 window.kubaos = {
   ready: start(),
+  settled: heldStill,
   frame: () => frame(pageBox, picked()?.slug ?? "", settings().mode, settings().scale),
   motion: () => {
     const page = picked();

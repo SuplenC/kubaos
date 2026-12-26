@@ -7,10 +7,10 @@ import qs.services
 // and the system monitor's.
 K.Slider {
     icon: Power.icon
+    icons: Power.stops.map(stop => stop.icon)
     stops: Power.stops.length
     index: Power.index
     names: Power.titles
-    iconLabel: qsTr("Next power stop")
     Accessible.name: qsTr("Power")
     onStepped: index => Power.set(index)
 }

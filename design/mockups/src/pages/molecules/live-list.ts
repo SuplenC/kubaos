@@ -1,6 +1,6 @@
 // The LiveList page, with LiveRow: `docs/design/components/list.md`. A list a scan updates while it
 // shows, which never jumps: rows kept by their key arrive, leave and glide to their places, and the
-// row under the pointer or the keyboard stays where it is on screen.
+// row under the pointer stays where it is on screen.
 
 import { button } from "../../lib/button.ts";
 import type { Words } from "../../lib/content.ts";
@@ -35,27 +35,44 @@ const FOUND: readonly LiveRowSpec[] = [
 /** Networks a later scan may find. */
 const NEARBY = ["DIRECT-7Q-Printer", "Kawa i Herbata", "Mieszkanie 3", "eduroam", "Orange_Swiatlowod_4F2A"];
 
+/** A network's signal, from 0 to 4 bars. */
+function bars(each: LiveRowSpec): number {
+  return each.icon === "wifi" ? 4 : Number(each.icon?.match(/\d/)?.[0] ?? 0);
+}
+
 /** The connected network first, then by signal, strongest first. */
 function sorted(rows: readonly LiveRowSpec[]): LiveRowSpec[] {
-  const bars = (each: LiveRowSpec) => (each.icon === "wifi" ? 4 : Number(each.icon?.match(/\d/)?.[0] ?? 0));
   return [...rows].sort((a, b) => Number(b.checked) - Number(a.checked) || bars(b) - bars(a));
 }
 
-/** The Wi-Fi tab's list, with buttons that play what a scan finds. */
+/** The networks saved, which a quiet × forgets. */
+const SAVED = ["Kissa", "Pierogarnia", "Neko Guest"];
+
+/**
+ * The Wi-Fi tab's list, with buttons that play what a scan finds. A press on a network connects to
+ * it, which takes it to the top, and a saved one's × forgets it, which takes it away.
+ */
 function scanning(): HTMLElement {
   let rows = [...FOUND];
   let spare = [...NEARBY];
   let turn = 0;
-  const live = liveList(rows, { height: FIVE });
+  const shown = () => rows.map((each) => (SAVED.includes(each.title) && !each.checked ? { ...each, forget: () => forget(each.key) } : each));
+  const live = liveList(shown(), { height: FIVE, onPress: connect });
   const status = text("", "small", "on_surface_variant");
   const say = (words: string) => {
     status.textContent = words;
   };
-  live.onWaiting = (waiting) => say(waiting ? "An update waits until you let go." : "");
+  live.onWaiting = (waiting) => say(waiting ? "An update waits until the pointer leaves." : "");
   const set = (next: LiveRowSpec[]) => {
     rows = next;
-    live.update(rows);
+    live.update(shown());
   };
+  function connect(key: string): void {
+    set(sorted(rows.map((each) => network(each.title, bars(each), each.subtitleIcon !== undefined, each.key === key))));
+  }
+  function forget(key: string): void {
+    set(rows.filter((each) => each.key !== key));
+  }
   const arrive = () => {
     const name = spare.shift();
     if (!name) return;
@@ -100,6 +117,13 @@ const NAME: Words = { short: "Kissa", long: "Orange_Swiatlowod_4F2A_5GHz_Extende
 
 const ROOM = ".k-live-row:nth-child(2)";
 
+/** Rows drawn still, the second one's room cut as `LiveList` cuts one that is opening or closing. */
+function moving(): HTMLElement {
+  const box = still();
+  box.querySelector<HTMLElement>(ROOM)?.setAttribute("data-opening", "");
+  return box;
+}
+
 const ARRIVES: Move = {
   name: "A row arrives",
   what: "Its room opens over `medium` on `standard_decel`, the rows below moving down, as it fades in over `slow`.",
@@ -112,7 +136,7 @@ const ARRIVES: Move = {
     { part: "its row", on: "the second row", target: ROOM, property: "opacity", from: 0, to: 1, duration: "short", curve: "standard" },
   ],
   back: "cuts",
-  sample: () => still(),
+  sample: moving,
 };
 
 const LEAVES: Move = {
@@ -127,7 +151,7 @@ const LEAVES: Move = {
     { part: "its room", on: "the second row", target: ROOM, property: "--grow", from: 1, to: 0, duration: "instant", cue: "short", curve: "linear" },
   ],
   back: "cuts",
-  sample: () => still(),
+  sample: moving,
 };
 
 /** Two rows that have changed places, each drawn from where it was. */
@@ -141,7 +165,7 @@ function swapped(): HTMLElement {
 
 const MOVES: Move = {
   name: "Rows change places",
-  what: "Each row that moved glides there over `medium` on `standard_decel`; the rest stay.",
+  what: "Each row that moved glides there over `medium` on `standard_decel`. Your own press's change shows at once, even under the pointer.",
   tracks: [
     { part: "the row going down", on: "two rows", target: ".k-live-row:nth-child(3)", property: "--glide", from: 1, to: 0, duration: "medium", curve: "standard_decel" },
     { part: "the row going up", on: "two rows", target: ".k-live-row:nth-child(2)", property: "--glide", from: 1, to: 0, duration: "medium", curve: "standard_decel" },
@@ -160,7 +184,9 @@ function heldSample(): HTMLElement {
   const pane = box.querySelector<HTMLElement>(".k-list-pane")!;
   const column = box.querySelector<HTMLElement>(".k-live-rows")!;
   column.dataset.held = "";
-  box.querySelector(".k-live-row:nth-child(4) > .k-list-row")?.setAttribute("data-current", "");
+  const held = box.querySelector(".k-live-row:nth-child(4) > .k-list-row");
+  held?.setAttribute("data-current", "");
+  held?.setAttribute("data-pointer", "");
   requestAnimationFrame(() => {
     pane.scrollTop = Math.round(column.querySelector<HTMLElement>(".k-live-row:nth-child(3)")!.offsetTop);
   });
@@ -169,7 +195,7 @@ function heldSample(): HTMLElement {
 
 const HOLDS: Move = {
   name: "The held row stays",
-  what: "A row arrives above the held one: the list scrolls by as much, or the update waits for you to let go.",
+  what: "A row arrives above the held one: the list scrolls by as much, or the update waits until the pointer leaves.",
   tracks: [
     { part: "the arriving room", on: "a scrolled list", target: ROOM, property: "--grow", from: 0, to: 1, duration: "medium", curve: "standard_decel" },
     { part: "the arriving row", on: "a scrolled list", target: ROOM, property: "opacity", from: 0, to: 1, duration: "slow", curve: "standard_decel" },
@@ -204,16 +230,16 @@ export default page({
   level: "molecules",
   slug: "live-list",
   title: "LiveList and LiveRow",
-  lede: "A list a scan updates while it shows, which never jumps: rows arrive, leave and glide, and the row looked at stays still.",
-  code: { qml: "LiveList, LiveRow", unbuilt: "Rust: not built yet" },
+  lede: "A list a scan updates while it shows, which never jumps: rows arrive, leave and glide, and the row under the pointer stays still.",
+  code: { rust: "list::live::live_list", qml: "LiveList, LiveRow" },
   stage: {
     live: scanning,
-    hint: "press a button; rest on a row and it stays",
+    hint: "rest on a row: a scan holds it; press one: it connects",
     daylight: true,
   },
   variants: [
     { name: "A scan's networks", for: "the network you're on first, then by signal", sample: () => still(FOUND, FIVE) },
-    { name: "The keyboard in it", for: "that row held still as the scan goes on", sample: () => cell(FOUND, "lit") },
+    { name: "The keyboard in it", for: "on its row still, wherever the scan takes it", sample: () => cell(FOUND, "lit") },
     { name: "In sections", for: "labels kept by key, as rows are", sample: () => within(WELL_ROOM, liveList(SECTIONS, { height: FIVE }).element) },
   ],
   sizes: [
@@ -233,7 +259,7 @@ export default page({
     rows: nonEmpty(MATRIX.map(({ name, rows }) => ({ name, cell: (state: MatrixState) => cell(rows, state) }))),
     looks: {
       rest: "rows settled, the well unlit",
-      lit: "the well's tube lit, the keyboard's row lit and held",
+      lit: "the well's tube lit, the keyboard's row lit",
     },
   },
   focus: {
@@ -245,7 +271,7 @@ export default page({
     signsOff: (index: number) => cell(MATRIX[index]!.rows, "signs-off"),
   },
   content: {
-    text: [{ name: "A network's name", words: NAME, sample: (words: string) => still([FOUND[0]!, { ...FOUND[1]!, title: words }, FOUND[2]!]) }],
+    text: [{ name: "A network's name", words: NAME, sample: (words: string) => still([FOUND[0]!, { ...FOUND[1]!, title: words, named: true }, FOUND[2]!]) }],
     missingPicture: doesntApply("its rows' symbols are the `List` page's."),
     counts: [
       { name: "One", for: "only the network you're on", sample: () => still(FOUND.slice(0, 1)) },
@@ -265,7 +291,7 @@ export default page({
   },
   keyboard: {
     keys: [
-      { keys: ["↓", "↑", "j", "k"], does: "next or before; it stays on that network" },
+      { keys: ["↓", "↑", "j", "k"], does: "next or before; it stays on that network as it moves" },
       { keys: ["Page Down", "Page Up", "Home", "End"], does: "as a `List`" },
       { keys: ["Enter"], does: "takes the row; a leaving row takes none" },
     ],

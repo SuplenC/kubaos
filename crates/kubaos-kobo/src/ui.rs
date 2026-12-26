@@ -14,9 +14,7 @@
 use std::time::Instant;
 
 use iced::Element;
-use iced::Length;
 use iced::Theme;
-use iced::widget;
 use kubaos_ui::Look;
 use kubaos_ui::Mode;
 use kubaos_ui::Scale;
@@ -25,15 +23,12 @@ use kubaos_ui::component::keycap::key_hints;
 use kubaos_ui::component::keycap::keycap;
 use kubaos_ui::component::keycap::keys;
 use kubaos_ui::component::progress::bar;
-use kubaos_ui::component::toast::DEFAULT_STAY;
-use kubaos_ui::component::toast::toast_at;
+use kubaos_ui::component::toast::Toasts;
 use kubaos_ui::icon::Icon;
 use kubaos_ui::icon::icon;
-use kubaos_ui::layout::Inset;
 use kubaos_ui::layout::row;
 use kubaos_ui::layout::split;
 use kubaos_ui::layout::stack;
-use kubaos_ui::snap::centre_x;
 use kubaos_ui::text::text;
 use kubaos_ui::tokens::IconSize;
 use kubaos_ui::tokens::Space;
@@ -145,15 +140,7 @@ pub fn mismatched(original: &str, confirm: &str) -> bool {
     !confirm.is_empty() && confirm != original && !original.starts_with(confirm)
 }
 
-/// The toast, if one shows: at the bottom, in the middle.
-pub fn toast<'a>(look: &Look, toast: Option<&'a (String, Instant)>, now: Instant) -> Option<El<'a>> {
-    let (message, at) = toast?;
-    let shown = toast_at(look, message, None, now.saturating_duration_since(*at), DEFAULT_STAY);
-    Some(
-        widget::container(centre_x(look.scale, shown))
-            .width(Length::Fill)
-            .align_bottom(Length::Fill)
-            .padding(Inset::all(Space::S24).padding())
-            .into(),
-    )
+/// The toast, if one shows, where the window's show.
+pub fn toast<'a>(look: &Look, toasts: &Toasts, now: Instant) -> Option<El<'a>> {
+    toasts.showing().then(|| toasts.view(look, now, Message::ToastHeld))
 }

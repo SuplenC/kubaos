@@ -1,11 +1,8 @@
-use std::borrow::Cow;
-
 use iced::Element;
 use iced::Pixels;
 use iced::Rectangle;
 use iced::Renderer;
 use iced::Size;
-use iced::advanced::graphics::text::font_system;
 use iced::advanced::renderer::Headless;
 use iced::widget;
 use iced::widget::image;
@@ -72,12 +69,7 @@ fn a_tile_is_its_size_square_whatever_it_shows() {
 
 /// `view`'s geometry tree, laid out headless.
 fn tree(view: Element<'_, ()>) -> Node {
-    {
-        let mut system = font_system().write().expect("font system lock poisoned");
-        for font in crate::text::FONTS {
-            system.load_font(Cow::Borrowed(*font));
-        }
-    }
+    crate::text::load_fonts();
     let mut renderer = iced::futures::executor::block_on(<Renderer as Headless>::new(
         crate::text::default_font(),
         Pixels(f32::from(tokens::Type::Body.size())),

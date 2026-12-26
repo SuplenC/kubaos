@@ -3,7 +3,7 @@ import Quickshell
 import KubaOS.Components as K
 import qs.services
 
-// Side sheet on the right edge, from the bar down to the bottom border:
+// The control center, a card under the status pill from the bar to the screen's foot:
 // header, quick toggles, capture (screenshot, annotate, record, replay),
 // sliders, and tabs for Wi-Fi, Bluetooth, audio and keyboard
 // layouts, whose list takes the room left at the bottom. The notifications
@@ -19,10 +19,8 @@ K.Sheet {
     readonly property int keyboardTab: 3
     readonly property var kanji: ["日", "月", "火", "水", "木", "金", "土"]
 
-    edge: "right"
-    flushStart: true
-    flushEnd: true
     contentWidth: K.Tokens.size.panel
+    contentHeight: root.room
     // Onto the tab's connection form when one is open (a pairing the device started), else the
     // first quick toggle. The radio lists open at their top, Known first, wherever they were left.
     onOpened: {
@@ -120,10 +118,7 @@ K.Sheet {
                 K.Header {
                     accent: `${root.kanji[clock.date.getDay()]}曜日`
                     title: Qt.formatDateTime(clock.date, Time.timeFormat)
-                    lede: Qt.formatDateTime(clock.date, Time.dateFormat) + (Battery.available ? ` · ${Math.round(Battery.percentage * 100)}% ${Battery.timeLeft}` : "")
-                }
-
-                K.Fill {
+                    subtitle: Qt.formatDateTime(clock.date, Time.dateFormat) + (Battery.available ? ` · ${Math.round(Battery.percentage * 100)}% ${Battery.timeLeft}` : "")
                 }
 
                 K.IconButton {
@@ -155,62 +150,71 @@ K.Sheet {
         }
     }
 
-    // The tabs and their list, in the room the sections above leave, the container padding in
-    // from the panel's edges.
-    Item {
-        id: tabs
+    // The tabs and their list, in the room the sections above leave, in a container of their own
+    // as the sections are, 16 clear of the panel's foot.
+    K.Container {
+        id: tabsBox
 
-        // The gap between the tabs and the tab, and the room between the tab and the panel's edge.
-        readonly property int gap: K.Tokens.space.s12
-        readonly property int foot: K.Tokens.space.s16
-
-        x: body.padding
         y: body.height
-        width: root.contentWidth - body.padding * 2
-        height: Math.max(0, root.height - y - tabs.foot)
+        width: root.contentWidth
+        height: Math.max(0, root.contentHeight - y)
 
-        K.Tabs {
-            id: tabBar
-
-            room: parent.width
-            labels: ["Wi-Fi", "Bluetooth", "Audio", "Keyboard"]
-            currentIndex: root.tab
-            onPicked: index => root.tab = index
-        }
-
-        // The tab's room has no edge of its own, so it doesn't clip: a focused control's glow
-        // reaches past it to the panel's own edge. A tab that scrolls on a short screen reaches
-        // its scroll to the tabs and the panel's edge.
         Item {
-            y: tabBar.height + tabs.gap
-            width: parent.width
-            height: Math.max(0, parent.height - y)
+            id: tabs
 
-            WifiList {
-                id: wifi
+            // The gap between the tabs and the tab, and the room between the tab and the panel's
+            // edge.
+            readonly property int gap: K.Tokens.space.s12
+            readonly property int foot: K.Tokens.space.s16
+            // The container's room across.
+            readonly property bool fillWidth: true
 
-                anchors.fill: parent
-                visible: root.tab === 0
+            implicitHeight: Math.max(0, tabsBox.height - tabs.foot)
+
+            K.Tabs {
+                id: tabBar
+
+                width: parent.width
+                labels: ["Wi-Fi", "Bluetooth", "Audio", "Keyboard"]
+                currentIndex: root.tab
+                onPicked: index => root.tab = index
             }
 
-            BluetoothList {
-                id: bluetooth
+            // The tab's room has no edge of its own, so it doesn't clip: a focused control's glow
+            // reaches past it to the panel's own edge. A tab that scrolls on a short screen reaches
+            // its scroll to the tabs and the panel's edge.
+            Item {
+                y: tabBar.height + tabs.gap
+                width: parent.width
+                height: Math.max(0, parent.height - y)
 
-                anchors.fill: parent
-                visible: root.tab === 1
-            }
+                WifiList {
+                    id: wifi
 
-            AudioList {
-                anchors.fill: parent
-                visible: root.tab === 2
-            }
+                    anchors.fill: parent
+                    visible: root.tab === 0
+                }
 
-            KeyboardList {
-                anchors.fill: parent
-                roomAbove: tabs.gap
-                roomBelow: tabs.foot
-                visible: root.tab === 3
-                settled: root.progress === 1
+                BluetoothList {
+                    id: bluetooth
+
+                    anchors.fill: parent
+                    visible: root.tab === 1
+                }
+
+                AudioList {
+                    anchors.fill: parent
+                    visible: root.tab === 2
+                }
+
+                KeyboardList {
+                    anchors.fill: parent
+                    roomAbove: tabs.gap
+                    roomBelow: tabs.foot
+                    endsCard: true
+                    visible: root.tab === 3
+                    settled: root.progress === 1
+                }
             }
         }
     }

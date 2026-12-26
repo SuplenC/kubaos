@@ -119,6 +119,64 @@ fn a_whole_device_pixel_at_one_and_a_quarter_is_on_the_device_grid() {
 }
 
 #[test]
+fn a_float_step_or_two_far_down_a_page_is_on_the_device_grid() {
+    let edge = 33_585.6_f32.next_up().next_up();
+    let root = Node::new(Role::Box, rect(0.0, edge, 16.0, 16.0));
+
+    assert_eq!(rules_broken(&[frame("dark", 1.25, root)]), [] as [Rule; 0]);
+}
+
+#[test]
+fn a_tenth_of_a_device_pixel_far_down_a_page_is_off_the_device_grid() {
+    let root = Node::new(Role::Box, rect(0.0, 33_585.68, 16.0, 16.0));
+
+    assert_eq!(rules_broken(&[frame("dark", 1.25, root)]), [Rule::DeviceGrid]);
+}
+
+/// Two boxes a gap of 8 apart far down a page at 1.5×, the second starting at `next`.
+fn far_down(next: f32) -> Vec<Rule> {
+    let boxes = [70_000.0, next].map(|y| Node::new(Role::Box, rect(0.0, y, 16.0, 40.0)));
+    let root = stack(8.0, Align::Start, rect(0.0, 70_000.0, 16.0, 88.0), boxes.to_vec());
+    rules_broken(&[frame("dark", 1.5, root)])
+}
+
+#[test]
+fn a_gap_a_float_step_off_far_down_a_page_is_the_gap() {
+    assert_eq!(far_down(70_048.0_f32.next_up()), [] as [Rule; 0]);
+}
+
+#[test]
+fn a_gap_a_tenth_of_a_device_pixel_off_far_down_a_page_is_reported() {
+    assert!(far_down(70_048.07).contains(&Rule::SiblingGap));
+}
+
+/// The last words of a box that ends at 65 584 down a page at 1.5×, themselves ending at `end`.
+fn words_far_down(end: f32) -> Vec<Rule> {
+    let words = Node::new(
+        Role::Text {
+            content: "To do".to_owned(),
+            natural: Size {
+                width: 40.0,
+                height: 20.0,
+            },
+        },
+        rect(0.0, end - 20.0, 40.0, 20.0),
+    );
+    let root = with(Node::new(Role::Box, rect(0.0, 65_532.0, 200.0, 52.0)), vec![words]);
+    rules_broken(&[frame("dark", 1.5, root)])
+}
+
+#[test]
+fn words_that_end_a_float_step_past_their_box_far_down_a_page_fit_it() {
+    assert_eq!(words_far_down(65_584.0_f32.next_up()), [] as [Rule; 0]);
+}
+
+#[test]
+fn words_that_end_past_their_box_far_down_a_page_are_reported() {
+    assert!(words_far_down(65_584.1).contains(&Rule::ClippedText));
+}
+
+#[test]
 fn a_gap_off_the_spacing_scale_is_reported() {
     let root = stack(6.0, Align::Start, rect(0.0, 0.0, 100.0, 40.0), Vec::new());
 
@@ -201,12 +259,22 @@ fn cards_holding_different_content_are_still_identical() {
 }
 
 #[test]
+fn two_notes_whose_words_wrap_onto_more_lines_are_still_identical() {
+    assert_eq!(holding_lines("Note", Fixed::NONE, 32.0, 16.0), [] as [Rule; 0]);
+}
+
+#[test]
 fn two_toasts_with_their_text_set_differently_are_not_identical() {
     assert_eq!(two_holding("Toast", Fixed::NONE), [Rule::Identical]);
 }
 
 /// The rules broken by two `name`s fixing `fixed`, one with a 24 tall line in it and one with 16.
 fn two_holding(name: &str, fixed: Fixed) -> Vec<Rule> {
+    holding_lines(name, fixed, 24.0, 16.0)
+}
+
+/// Two components called `name` fixing `fixed`, each with a text: one `first` tall, one `second`.
+fn holding_lines(name: &str, fixed: Fixed, first: f32, second: f32) -> Vec<Rule> {
     let holder = |y: f32, content: Node| {
         with(
             Node::new(
@@ -221,7 +289,7 @@ fn two_holding(name: &str, fixed: Fixed) -> Vec<Rule> {
         )
     };
     let line = |height: f32, y: f32| text("Disk", Size { width: 40.0, height }, rect(16.0, y, 40.0, height));
-    let (big, small) = (line(24.0, 16.0), line(16.0, 84.0));
+    let (big, small) = (line(first, 16.0), line(second, 84.0));
     let root = stack(
         8.0,
         Align::Start,
@@ -285,6 +353,13 @@ fn two_labelled(name: &str, variant: &str, labels: [(&str, f32, f32); 2]) -> Vec
 #[test]
 fn letters_of_two_widths_centred_on_one_tile_are_identical() {
     let broken = two_labelled("IconTile", "Sm initials", [("B", 11.0, 10.0), ("L", 12.0, 9.0)]);
+
+    assert_eq!(broken, [] as [Rule; 0]);
+}
+
+#[test]
+fn counts_of_two_widths_centred_on_one_tile_are_identical() {
+    let broken = two_labelled("IconTile", "Sm count", [("3", 11.0, 10.0), ("99+", 2.0, 28.0)]);
 
     assert_eq!(broken, [] as [Rule; 0]);
 }

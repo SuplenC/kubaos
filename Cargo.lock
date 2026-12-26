@@ -1756,8 +1756,6 @@ dependencies = [
 [[package]]
 name = "iced_wgpu"
 version = "0.14.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff144a999b0ca0f8a10257934500060240825c42e950ec0ebee9c8ae30561c13"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
@@ -2092,6 +2090,7 @@ dependencies = [
  "kubaos-proxy",
  "kubaos-sysmon",
  "kubaos-user-layer",
+ "kubaos-weather",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
@@ -2427,10 +2426,12 @@ version = "0.1.0"
 dependencies = [
  "iced",
  "iced_runtime",
+ "image",
  "kubaos-geometry",
  "kubaos-ui",
  "png 0.18.1",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
 ]
 
@@ -2467,12 +2468,28 @@ dependencies = [
  "iced_test",
  "kubaos-geometry",
  "kubaos-tokens",
+ "resvg",
  "unicode-segmentation",
 ]
 
 [[package]]
 name = "kubaos-user-layer"
 version = "0.1.0"
+
+[[package]]
+name = "kubaos-weather"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "jiff",
+ "kubaos-clock",
+ "kubaos-core",
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "kurbo"

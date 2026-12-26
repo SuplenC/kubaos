@@ -29,11 +29,12 @@ K.Card {
                 maximumLines: 1
             }
 
-            // The elapsed time ticks, so it is mono and keeps its width.
+            // The elapsed time ticks, so it is mono and keeps its width. Red only while recording:
+            // the replay buffer keeps a quiet line.
             K.Text {
                 text: Recorder.recording ? `Recording · ${Recorder.elapsedText}` : Recorder.replay ? "Replay buffer on" : "Screenshot or record"
                 style: Recorder.recording ? K.Tokens.type.mono : K.Tokens.type.small
-                color: Recorder.active ? K.Tokens.color.error : K.Tokens.color.on_surface_variant
+                color: Recorder.recording ? K.Tokens.color.error : K.Tokens.color.on_surface_variant
                 maximumLines: 1
             }
         }

@@ -1235,11 +1235,11 @@
   background: linear-gradient(rgb(from var(--color-scrim) r g b / 0) 40%, rgb(from var(--color-scrim) r g b / var(--opacity-backdrop)));
 }
 
-.k-picture-name-over {
+.k-picture-tile > .k-picture-name-over[data-clamped] {
   position: absolute;
   left: var(--space-s12);
-  right: var(--space-s12);
   bottom: var(--space-s12);
+  max-width: calc(100% - 2 * var(--space-s12));
 }
 
 .k-picture-tile[aria-disabled="true"] .k-picture-scrim,
@@ -1377,7 +1377,7 @@
 }
 
 /* The icon's slot, as `kubaos-ui` draws it: the field's height and `space.s12` either side of the
-   icon, which is centred down it on a whole device pixel. */
+   icon, which is centred down it on a whole device pixel, an odd one left over below it. */
 .k-field-mark {
   position: absolute;
   top: 0;
@@ -1385,7 +1385,7 @@
   display: block;
   box-sizing: border-box;
   height: var(--field-height);
-  padding: round(nearest, calc((var(--field-height) - var(--field-icon)) / 2), 1px) var(--space-s12) 0;
+  padding: round(nearest, calc((var(--field-height) - var(--field-icon)) / 2 - 0.001px), 1px) var(--space-s12) 0;
 }
 
 /* The trailing icon's slot, at the far side, its icon in its own role (`--trailing`) unless the
@@ -1410,6 +1410,7 @@
 .k-field-room {
   position: absolute;
   inset: 0;
+  line-height: var(--field-line);
   --shift: min(0px, calc(100% - var(--caret-at) * var(--px) - var(--caret-reach)));
 }
 
@@ -1506,6 +1507,10 @@
   width: 100%;
 }
 
+.k-note {
+  display: block;
+}
+
 .k-labelled-head {
   width: 100%;
   height: var(--size-control_sm);
@@ -1592,10 +1597,24 @@
   height: calc(var(--size-keycap) + var(--space-s4) - 2 * var(--stroke-hairline_device_px));
 }
 
+/* As wide as the key and its padding, not the rest of the keycap: the box iced's padded row is. */
 .k-keycap-label {
   position: relative;
+  width: max-content;
   padding: 0 var(--space-s4);
   margin-left: round(nearest, calc((max(var(--size-keycap), var(--inner)) - var(--inner)) / 2), 1px);
+}
+
+/* A key drawn as its symbol: the `keycap` type's icon centred on a square key, on whole device
+   pixels. */
+.k-keycap[data-symbol] {
+  width: var(--size-keycap);
+}
+
+.k-keycap-symbol {
+  position: absolute;
+  left: round(nearest, calc((var(--size-keycap) - var(--type-keycap-icon)) / 2), 1px);
+  top: round(nearest, calc((var(--size-keycap) - var(--type-keycap-icon)) / 2), 1px);
 }
 
 /* A KeyPrompt's key (`keyPrompt` in `lib/keycap.ts`): the keys to press now, each a large key in
@@ -1619,17 +1638,31 @@
     0 0 var(--focus-far) rgb(from var(--color-primary) r g b / calc(var(--focus-far_opacity) * (1 - var(--day)) * (1 + (var(--focus-pressed_glow) - 1) * var(--press))));
 }
 
-.k-key-prompt[data-pinned="pressed"] > .k-key-prompt-cap {
+/* A KeyPrompt round its line of keys. */
+.k-key-prompt {
+  display: block;
+  flex: none;
+}
+
+.k-key-prompt[data-pinned="pressed"] .k-key-prompt-cap {
   --press: 1;
 }
 
-/* Key hints given a room: a hint past it wraps onto a line of its own, which is cut away, and so
-   does every hint after it, so none is cut through a keycap. */
+/* Key hints round their line, as wide as the hints shown. */
+.k-key-hints {
+  display: block;
+  flex: none;
+}
+
+/* Key hints given a room: laid out wrapping in it, so a hint past it starts a line of its own,
+   which `keepToRoom` in `lib/keycap.ts` leaves out with every hint after it, so none is cut
+   through a keycap. */
 .k-key-hints[data-room] {
-  flex-wrap: wrap;
   max-width: var(--room);
-  height: var(--size-keycap);
-  overflow: hidden;
+}
+
+.k-key-hints[data-room] > .k-row {
+  flex-wrap: wrap;
 }
 
 /* A part raised inside its plane (`lib/elevation.ts`, `[elevation]`): its step's contact and
@@ -1699,7 +1732,12 @@
 
 /* The shortcuts popover (`lib/shortcuts.ts`): `size.panel` wide, each row as tall as a compact row,
    its keys in a column at its end. */
-.k-popover.k-shortcuts {
+.k-shortcuts {
+  display: block;
+  flex: none;
+}
+
+.k-shortcuts > .k-popover {
   --popover-width: var(--size-panel);
 }
 
@@ -1739,7 +1777,7 @@
   visibility: hidden;
 }
 
-.k-popover:has(> .k-menu) {
+.k-popover:has(> .k-menu, > [data-layout] > .k-menu) {
   padding: var(--space-s4);
 }
 
@@ -1851,6 +1889,52 @@
   transition: none;
 }
 
+/* What a card's glass sees under it (`tipUnder`): the surface its control lies on, under the words
+   round the control, over the card's box exactly, shown as the card is. Beside the card, in a box
+   that makes no stacking context (the anchor, the tab, the term's room), so it goes under
+   everything its box holds. */
+.k-tip-under {
+  position: absolute;
+  z-index: -1;
+  top: anchor(top);
+  right: anchor(right);
+  bottom: anchor(bottom);
+  left: anchor(left);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-short) var(--easing-standard);
+}
+
+.k-tip-anchor:not([data-shows="pressed"]):has(> .k-control:is(:hover, :focus-visible, [data-pinned])) > .k-tip-under,
+.k-tip-anchor:has(> .k-select-room:not([data-open]) > .k-control:is(:hover, :focus-visible, [data-pinned])) > .k-tip-under,
+.k-tip-anchor > .k-tooltip[data-shown] ~ .k-tip-under {
+  opacity: 1;
+}
+
+.k-tip-anchor:has(> .k-control[data-pinned]) > .k-tip-under,
+.k-tip-anchor > .k-tooltip[data-shown] ~ .k-tip-under {
+  transition: none;
+}
+
+.k-shortcuts-anchor[data-open] > .k-tip-under {
+  visibility: hidden;
+}
+
+.k-tab:is(:hover, :focus-visible, [data-pinned]) > .k-tip-under,
+.k-tab > .k-tooltip[data-shown] ~ .k-tip-under,
+.k-term-room:has(.k-term:is(:hover, :focus-visible)) > .k-tip-under,
+.k-term-room > .k-tooltip[data-shown] ~ .k-tip-under {
+  opacity: 1;
+}
+
+.k-tab[data-pinned] > .k-tip-under,
+.k-tab > .k-tooltip[data-shown] ~ .k-tip-under,
+.k-term-room > .k-tooltip[data-shown] ~ .k-tip-under {
+  transition: none;
+}
+
 /* A select with a tooltip fills the anchor, and lights it as any control does; open, its list
    is what it shows, so the card goes. */
 .k-tip-anchor > .k-select-room {
@@ -1893,6 +1977,12 @@
 
 .k-stack > [data-fill] {
   align-self: stretch;
+}
+
+/* Words that take what they need of the room left along their row, and wrap past it. */
+.k-row > [data-yields] {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 /* A hairline across all the room it is given, in the soft outline: one device pixel at every
@@ -2435,7 +2525,7 @@
    `opacity.disabled_content`, with no glow. A choice can be disabled alone; when that choice is
    the pick, the well itself takes the keyboard, so it draws no outline of its own.
    The well is as wide as the room it is given: the whole width across a stack, a page or a
-   block, and along a row its widest choice (`--widest`, measured) times the count, or the rest of
+   block, and along a row its widest choice (`--widest`) times the count, or the rest of
    the row where the page fills it (`layout.ts`' `filling`). It is never narrower than that, so it
    grows past a room too narrow for it rather than cut a choice's words. */
 .k-tabs {
@@ -2579,7 +2669,7 @@
 }
 
 .k-tabs > .k-tab > .k-tab-words {
-  --content: calc(round(up, calc(var(--words) * var(--px) - 0.001px), 1px) + var(--glyph, 0px));
+  --content: calc(round(up, calc(var(--advance) * var(--px) - 0.001px), 1px) + var(--glyph, 0px));
   margin-left: max(0px, round(down, calc((100% - var(--content)) / 2), 1px));
 }
 
@@ -2620,7 +2710,10 @@
   left: 0;
   pointer-events: none;
   --tooltip-shown: 0;
-  transition: --tooltip-shown var(--motion-short) var(--easing-standard);
+  visibility: hidden;
+  transition:
+    --tooltip-shown var(--motion-short) var(--easing-standard),
+    visibility var(--motion-short) var(--easing-standard);
 }
 
 .k-tab > .k-tooltip[data-held="end"] {
@@ -2631,6 +2724,7 @@
 .k-tab:is(:hover, :focus-visible, [data-pinned]) > .k-tooltip,
 .k-tab > .k-tooltip[data-shown] {
   --tooltip-shown: 1;
+  visibility: visible;
 }
 
 .k-tab[data-pinned] > .k-tooltip,
@@ -2779,6 +2873,8 @@
 /* A menu (`lib/menu.ts`): its items one under the other across its popover. Past `--most` small
    controls it scrolls, with no bar of its own, as the libraries' do. */
 .k-menu {
+  /* Its items' places are measured from it, to scroll the keyboard's into view. */
+  position: relative;
   display: flex;
   flex-direction: column;
   align-self: stretch;
@@ -3903,8 +3999,27 @@
 
 /* Under its button bar, the dialog's padding is the distance the bar's box keeps from its sides,
    `space.s32` less a regular button's padding. */
-.k-dialog:has(> .k-dialog-column > .k-button-bar) {
+.k-dialog:has(> .k-dialog-column > :is(.k-button-bar, .k-dialog-busy)) {
   padding-bottom: calc(var(--space-s32) - var(--action-padding));
+}
+
+/* A busy dialog's foot: its buttons' room, unseen, and what it is doing over it, at the start and
+   centred down it. */
+.k-dialog-busy {
+  display: grid;
+  align-items: center;
+}
+
+.k-dialog-busy > * {
+  grid-area: 1 / 1;
+}
+
+.k-dialog-busy > .k-button-bar {
+  visibility: hidden;
+}
+
+.k-dialog-busy > .k-row {
+  justify-self: start;
 }
 
 /* The room the dialog's least height leaves over, above the buttons and under the middle's own
@@ -4149,6 +4264,7 @@
 
 .k-cal-head > .k-row {
   width: 100%;
+  height: 100%;
 }
 
 /* Words centred in their box on whole device pixels, the odd one after them. */
@@ -4181,7 +4297,12 @@
   background: linear-gradient(var(--tint), var(--tint)), transparent;
 }
 
-.k-cal-head .k-cal-title {
+.k-cal-middle {
+  position: relative;
+  height: 100%;
+}
+
+.k-cal-middle > .k-cal-title {
   position: absolute;
   top: 0;
 }
@@ -4220,7 +4341,8 @@
   height: var(--space-s24);
 }
 
-.k-cal-name:first-child,
+/* The week numbers' column, under "Wk": a small control wide. */
+.k-calendar:not([data-unnumbered]) .k-cal-name:first-child,
 .k-cal-week-number {
   position: relative;
   flex: none;
@@ -4347,14 +4469,12 @@
    its columns differing by a device pixel at most. */
 .k-cal-year {
   position: absolute;
-  inset: 0;
+  inset-inline: 0;
+  top: round(nearest, calc((100% - 4 * var(--size-control_md) - 3 * var(--space-s8)) / 2), 1px);
   display: grid;
-  --across: calc(100% - 2 * var(--space-s8));
-  --first: round(down, calc(var(--across) / 3), 1px);
-  grid-template-columns: var(--first) round(down, calc((var(--across) - var(--first)) / 2), 1px) 1fr;
+  grid-template-columns: var(--shares, repeat(3, minmax(0, 1fr)));
   grid-auto-rows: var(--size-control_md);
   gap: var(--space-s8);
-  align-content: center;
   outline: none;
   opacity: var(--year);
 }
@@ -4375,6 +4495,13 @@
 .k-cal-month[data-shown] {
   --num: var(--color-on_primary);
   background: linear-gradient(var(--layer), var(--layer)), var(--color-primary);
+}
+
+/* Today and the month shown are filled with the accent, so their lit line is its core. */
+.k-cal-day[data-today] .k-ring,
+.k-cal-month[data-shown] > .k-ring {
+  --edge: var(--core-lit);
+  --edge-off: var(--core-unlit);
 }
 
 .k-cal-year:focus-visible .k-cal-month[data-current] {

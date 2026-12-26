@@ -36,6 +36,28 @@ TestCase {
         tile: true
     }
 
+    K.ListRow {
+        id: tipped
+
+        y: 2 * K.Tokens.size.row_two_line
+        width: suite.width
+        title: "Wrap around"
+        toggles: true
+        tip: "[Super] [Tab] goes to the next."
+        onActivated: suite.presses++
+    }
+
+    function test_a_press_on_a_tip_leaves_the_row_as_it_is() {
+        suite.presses = 0;
+        tryVerify(() => tipped.height > tipped.lineHeight, 1000, "the row holds its tip");
+
+        mouseClick(tipped, tipped.width / 2, tipped.lineHeight + 1);
+        compare(suite.presses, 0);
+
+        mouseClick(tipped, tipped.width / 4, tipped.lineHeight / 2);
+        compare(suite.presses, 1);
+    }
+
     // The first item under `item`, itself included, that `test` holds for.
     function find(item, test) {
         if (test(item))
@@ -80,7 +102,7 @@ TestCase {
         const boneAt = bone.mapToItem(row, 0, 0);
         const tileAt = tile.mapToItem(found, 0, 0);
         compare(boneAt.x, tileAt.x);
-        compare(boneAt.y, tileAt.y);
+        tryVerify(() => bone.mapToItem(row, 0, 0).y === tileAt.y, 1000, "laid out, the bone is where the tile is");
         compare(bone.width, tile.width);
         compare(line.mapToItem(row, 0, 0).x, title.mapToItem(found, 0, 0).x);
     }

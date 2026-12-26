@@ -1,10 +1,7 @@
-use std::borrow::Cow;
-
 use iced::Element;
 use iced::Pixels;
 use iced::Renderer;
 use iced::Size;
-use iced::advanced::graphics::text::font_system;
 use iced::advanced::renderer::Headless;
 use iced_runtime::UserInterface;
 use iced_runtime::user_interface;
@@ -29,12 +26,7 @@ use crate::tokens::Space;
 
 /// `view`'s geometry tree, laid out headless `width` wide.
 fn tree(view: Element<'_, ()>) -> Node {
-    {
-        let mut system = font_system().write().expect("font system lock poisoned");
-        for font in crate::text::FONTS {
-            system.load_font(Cow::Borrowed(*font));
-        }
-    }
+    crate::text::load_fonts();
     let mut renderer = iced::futures::executor::block_on(<Renderer as Headless>::new(
         crate::text::default_font(),
         Pixels(f32::from(tokens::Type::Body.size())),
@@ -128,7 +120,7 @@ fn a_pages_scroll_is_reported_as_its_box_with_how_far_it_reaches() {
             .push(
                 scroll(&look, field::<()>("Kuba", "Your name").view(&look))
                     .height(Extent::Fixed(SizeToken::Log))
-                    .room_above(Space::S12),
+                    .room_above(Space::S32),
             )
             .into(),
     );
@@ -136,13 +128,14 @@ fn a_pages_scroll_is_reported_as_its_box_with_how_far_it_reaches() {
     let page = root
         .children
         .iter()
-        .find(|node| matches!(node.role, Role::Scroll { .. }))
+        .find(|node| matches!(&node.role, Role::Component { name, .. } if name == "Scroll"))
+        .and_then(|component| component.children.first())
         .unwrap_or_else(|| panic!("no scroll in {root:#?}"));
     assert_eq!(
         page.role,
         Role::Scroll {
             reach: Some(Reach {
-                above: f32::from(Space::S12.px()),
+                above: f32::from(Space::S32.px()),
                 below: glow,
                 left: glow,
             })

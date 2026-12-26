@@ -7,6 +7,8 @@
 //!
 //! - [`keycap`], one key, and [`key_hints`], keys and what they do side by side; [`keys`], a
 //!   combination split into its keys.
+//! - [`sentence`], words that name keys as they go.
+//! - [`key_prompt`], the keys a surface asks to be pressed now, large and lit.
 //!
 //! # Not here
 //!
@@ -34,7 +36,11 @@ use iced::advanced::overlay;
 use iced::advanced::renderer;
 use iced::advanced::widget::Operation;
 use iced::advanced::widget::Tree;
+use iced::widget::text::IntoFragment;
 
+use crate::fade;
+use crate::icon::Icon;
+use crate::icon::icon;
 use crate::layout::Gap;
 use crate::layout::Inset;
 use crate::layout::row;
@@ -44,6 +50,7 @@ use crate::probe;
 use crate::probe::Fixed;
 use crate::scale::Scale;
 use crate::text::text;
+use crate::tokens::Opacity;
 use crate::tokens::Radius;
 use crate::tokens::Size;
 use crate::tokens::Space;
@@ -53,18 +60,60 @@ use crate::tokens::Type;
 /// heavier bottom, the small radius, 4 either side of the key and never narrower than tall, so a
 /// one-letter key is square. It sits inline with body and caption text without making the line
 /// taller.
-pub fn keycap<'a, M: 'a>(look: &Look, key: &'a str) -> Element<'a, M> {
+///
+/// A key whose sign the font has no glyph for (`⌃`, `⌥`, `⌘`) is its symbol at the `keycap` type's
+/// icon size, centred on a square key, so no key falls back to a font KubaOS doesn't ship.
+pub fn keycap<'a, M: 'a>(look: &Look, key: impl IntoFragment<'a>) -> Element<'a, M> {
+    toned_keycap(look, key, KeycapTone::Rest)
+}
+
+/// How a keycap reads on the part it is in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum KeycapTone {
+    Rest,
+    /// On a menu's lit item: its key and its edge in the accent.
+    Lit,
+    /// On a menu's disabled item.
+    Dimmed,
+}
+
+/// A [`keycap`] in `tone`.
+pub(crate) fn toned_keycap<'a, M: 'a>(look: &Look, key: impl IntoFragment<'a>, tone: KeycapTone) -> Element<'a, M> {
     let c = look.colors;
-    let label = row(look, Gap::NONE)
-        .padding(Inset::x(Space::S4))
-        .push(text(key, Type::Keycap, c.on_surface_variant));
+    let (ink, edge) = match tone {
+        KeycapTone::Lit => (c.primary, c.primary),
+        KeycapTone::Rest | KeycapTone::Dimmed => (c.on_surface_variant, c.outline_variant),
+    };
+    let opacity = match tone {
+        KeycapTone::Dimmed => Opacity::DisabledContent.value(),
+        KeycapTone::Rest | KeycapTone::Lit => 1.0,
+    };
+    let key = key.into_fragment();
+    let label: Element<'a, M> = match drawn(&key) {
+        Some(symbol) => icon(look, symbol, Type::Keycap.icon(), ink),
+        None => row(look, Gap::NONE)
+            .padding(Inset::x(Space::S4))
+            .push(text(key, Type::Keycap, ink))
+            .into(),
+    };
     let face = Element::new(Face {
-        content: label.into(),
+        content: label,
         scale: look.scale,
         fill: c.surface_container_highest,
-        edge: c.outline_variant,
+        edge,
+        opacity,
     });
     probe::component("Keycap", ["", "", ""], Fixed::HEIGHT, face)
+}
+
+/// The symbol drawn for `key`, a sign the keycap's font has no glyph for.
+fn drawn(key: &str) -> Option<Icon> {
+    match key {
+        "⌃" => Some(Icon::KeyboardControlKey),
+        "⌥" => Some(Icon::KeyboardOptionKey),
+        "⌘" => Some(Icon::KeyboardCommandKey),
+        _ => None,
+    }
 }
 
 /// The symbols that are a key each even when written together: the modifiers' and the arrows'
@@ -100,12 +149,18 @@ pub fn keys<'a>(combination: &'a str) -> Vec<&'a str> {
 
 /// Key hints side by side, 16 apart: each combination's keys as keycaps 4 apart, then what it does
 /// in a `caption` line 8 after them, when it says. A combination is written `Ctrl+K`, and
-/// each of its keys is a keycap of its own ([`keys`]).
+/// each of its keys is a keycap of its own ([`keys`]). The hints take the width they are given as
+/// their room: a hint that would pass it is left out whole, and so is every hint after it, so none
+/// is cut through a keycap.
 pub fn key_hints<'a, M: 'a>(look: &Look, hints: &[(&'a str, &'a str)]) -> Element<'a, M> {
-    let c = look.colors;
-    let line = row(look, Space::S16)
-        .center()
-        .extend(hints.iter().map(|&(combination, what)| {
+    key_hints_in(look, hints, look.colors.on_surface_variant)
+}
+
+/// [`key_hints`], what each key does in `color`: on a surface that isn't the page's, as a toast.
+pub fn key_hints_in<'a, M: 'a>(look: &Look, hints: &[(&'a str, &'a str)], color: Color) -> Element<'a, M> {
+    let hints = hints
+        .iter()
+        .map(|&(combination, what)| {
             let caps = row(look, Space::S4)
                 .center()
                 .extend(keys(combination).into_iter().map(|key| keycap(look, key)));
@@ -113,19 +168,22 @@ pub fn key_hints<'a, M: 'a>(look: &Look, hints: &[(&'a str, &'a str)]) -> Elemen
             if what.is_empty() {
                 hint.into()
             } else {
-                hint.push(text(what, Type::Caption, c.on_surface_variant)).into()
+                hint.push(text(what, Type::Caption, color)).into()
             }
-        }));
-    probe::component("KeyHints", ["", "", ""], Fixed::NONE, line)
+        })
+        .collect();
+    probe::component("KeyHints", ["", "", ""], Fixed::NONE, room::fitting(look, hints))
 }
 
-/// A keycap's face around its label: at least as wide as tall, the label centred across it on a
-/// whole device pixel, drawn over the edge and the fill.
+/// A keycap's face around its label: at least as wide as tall, the label centred across it and down
+/// it on whole device pixels, drawn over the edge and the fill.
 struct Face<'a, M> {
     content: Element<'a, M>,
     scale: Scale,
     fill: Color,
     edge: Color,
+    /// How much of the key shows, as one picture: its edge never through its face.
+    opacity: f32,
 }
 
 impl<M> Widget<M, Theme, Renderer> for Face<'_, M> {
@@ -152,7 +210,8 @@ impl<M> Widget<M, Theme, Renderer> for Face<'_, M> {
         let inner = node.size();
         let width = self.scale.snap_up(inner.width).max(side);
         let x = self.scale.snap((width - inner.width) / 2.0);
-        layout::Node::with_children(IcedSize::new(width, side), vec![node.move_to(Point::new(x, 0.0))])
+        let y = self.scale.snap((side - inner.height) / 2.0);
+        layout::Node::with_children(IcedSize::new(width, side), vec![node.move_to(Point::new(x, y))])
     }
 
     fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
@@ -207,38 +266,43 @@ impl<M> Widget<M, Theme, Renderer> for Face<'_, M> {
         let bounds = layout.bounds();
         let hairline = self.scale.hairline();
         let corner = radius(Radius::Small);
-        // The edge fills the whole key; the face stands on it one hairline short of the bottom,
-        // so the edge shows a hairline at the top and sides and two at the bottom.
-        renderer.fill_quad(
-            renderer::Quad {
-                bounds,
-                border: Border::default().rounded(corner),
-                snap: true,
-                ..renderer::Quad::default()
-            },
-            Background::Color(self.edge),
-        );
-        renderer.fill_quad(
-            renderer::Quad {
-                bounds: Rectangle {
-                    height: bounds.height - hairline,
-                    ..bounds
+        let Some(seen) = bounds.intersection(viewport) else {
+            return;
+        };
+        fade::group(renderer, seen, self.opacity, |renderer| {
+            // The edge fills the whole key; the face stands on it one hairline short of the bottom,
+            // so the edge shows a hairline at the top and sides and two at the bottom.
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds,
+                    border: Border::default().rounded(corner),
+                    snap: true,
+                    ..renderer::Quad::default()
                 },
-                border: Border {
-                    color: self.edge,
-                    width: hairline,
-                    radius: corner.into(),
+                Background::Color(self.edge),
+            );
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds: Rectangle {
+                        height: bounds.height - hairline,
+                        ..bounds
+                    },
+                    border: Border {
+                        color: self.edge,
+                        width: hairline,
+                        radius: corner.into(),
+                    },
+                    snap: true,
+                    ..renderer::Quad::default()
                 },
-                snap: true,
-                ..renderer::Quad::default()
-            },
-            Background::Color(self.fill),
-        );
-        if let Some(content) = layout.children().next() {
-            self.content
-                .as_widget()
-                .draw(&tree.children[0], renderer, theme, style, content, cursor, viewport);
-        }
+                Background::Color(self.fill),
+            );
+            if let Some(content) = layout.children().next() {
+                self.content
+                    .as_widget()
+                    .draw(&tree.children[0], renderer, theme, style, content, cursor, viewport);
+            }
+        });
     }
 
     fn overlay<'b>(
@@ -255,6 +319,16 @@ impl<M> Widget<M, Theme, Renderer> for Face<'_, M> {
             .overlay(&mut tree.children[0], content, renderer, viewport, translation)
     }
 }
+
+mod prompt;
+mod room;
+mod sentence;
+
+pub use prompt::KeyPrompt;
+pub use prompt::key_prompt;
+pub(crate) use sentence::even;
+pub(crate) use sentence::keyed;
+pub use sentence::sentence;
 
 #[cfg(test)]
 mod tests;

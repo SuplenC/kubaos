@@ -19,7 +19,7 @@ ShellRoot {
     Binding {
         target: K.Motion
         property: "stutter"
-        value: Settings.focusStutter
+        value: Settings.neonFlicker
     }
 
     Variants {

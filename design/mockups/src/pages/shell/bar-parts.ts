@@ -168,8 +168,9 @@ export function idleContent(options: IdleOptions): Element[] {
   return parts;
 }
 
-export function idleOptions(options: IdleOptions): Interactive {
-  return { end: options.scheduled ? "s12" : "s8", gap: "s4" };
+/** The cup alone is a lone symbol; with a scheduled action's time it is flat, as every pill. */
+export function idleOptions(options: IdleOptions): Interactive & { lone: boolean } {
+  return { lone: options.scheduled === undefined && (options.keepAwake ?? true), gap: "s4" };
 }
 
 export function idlePill(options: IdleOptions = {}): HTMLElement {

@@ -15,7 +15,7 @@ import { pin, type Pinned } from "./control.ts";
 import { focusRing } from "./focus.ts";
 import { icon } from "./icon.ts";
 import { iconTile } from "./icon-tile.ts";
-import { fill, filling, row, split, stack } from "./layout.ts";
+import { fill, filling, fillingPart, row, split, stack, yielding } from "./layout.ts";
 import { probe } from "./probe.ts";
 import { length } from "./tokens.ts";
 import { milliseconds, strikeSteps } from "../site/recipe.ts";
@@ -41,13 +41,13 @@ export function cardHeader(options: HeaderOptions): HTMLElement {
   title.classList.add("k-card-title");
   title.style.color = "var(--title-colour, var(--color-on_surface))";
   const glyph = options.glyph ? [icon(options.glyph, "var(--type-subheading-icon)", "var(--title-colour, var(--color-on_surface))")] : [];
-  const line = row("s8", "start", ...glyph, filling(title), ...(options.end ? [options.end] : []));
+  const line = row("s8", "start", ...glyph, options.end ? filling(title) : yielding(title), ...(options.end ? [options.end] : []));
   line.classList.add("k-card-title-line");
   if (options.subtitle === undefined) return line;
   const subtitle = wrapped(options.subtitle, "small", "on_surface_variant");
   subtitle.classList.add("k-card-subtitle");
   subtitle.style.color = "var(--subtitle-colour, var(--color-on_surface_variant))";
-  return stack("s4", "start", filling(line), filling(subtitle));
+  return stack("s4", "start", filling(line), options.end ? filling(subtitle) : subtitle);
 }
 
 export interface CardOptions {
@@ -71,7 +71,7 @@ function surface(className: string): HTMLElement {
 
 /** What a card holds, one under another `space.s16` apart, dimmed together while it is disabled. */
 function held(parts: readonly Element[]): HTMLElement {
-  const content = stack("s16", "start", ...parts.map((part) => (part instanceof HTMLElement ? filling(part) : part)));
+  const content = stack("s16", "start", ...parts.map(fillingPart));
   content.classList.add("k-card-content");
   return content;
 }

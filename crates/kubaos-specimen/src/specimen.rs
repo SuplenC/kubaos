@@ -25,6 +25,7 @@ use kubaos_ui::component::button::icon_button;
 use kubaos_ui::component::chip::ChipKind;
 use kubaos_ui::component::chip::chip;
 use kubaos_ui::component::keycap::key_hints;
+use kubaos_ui::elevation::Snapshot;
 use kubaos_ui::icon::Icon;
 use kubaos_ui::layout::Extent;
 use kubaos_ui::layout::Gap;
@@ -43,6 +44,7 @@ use kubaos_ui::tokens::Space;
 use kubaos_ui::tokens::Type;
 
 use crate::pages;
+use crate::pages::components::Part;
 
 /// A page of the specimen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,16 +53,18 @@ pub enum Page {
     Colour,
     Space,
     Components,
+    Templates,
     Icons,
     Motion,
 }
 
 impl Page {
-    pub const ALL: [Page; 6] = [
+    pub const ALL: [Page; 7] = [
         Page::Type,
         Page::Colour,
         Page::Space,
         Page::Components,
+        Page::Templates,
         Page::Icons,
         Page::Motion,
     ];
@@ -71,6 +75,7 @@ impl Page {
             Page::Colour => "Colour",
             Page::Space => "Space and shape",
             Page::Components => "Components",
+            Page::Templates => "Templates",
             Page::Icons => "Icons",
             Page::Motion => "Motion",
         }
@@ -83,6 +88,7 @@ impl Page {
             Page::Colour => "colour",
             Page::Space => "space",
             Page::Components => "components",
+            Page::Templates => "templates",
             Page::Icons => "icons",
             Page::Motion => "motion",
         }
@@ -112,6 +118,28 @@ pub struct Specimen {
     pub seconds: f32,
     /// In a window: the page scrolls. In a screenshot it is laid out whole.
     pub live: bool,
+    /// What of the components page is shown: [`Part::Whole`] on every other page.
+    pub part: Part,
+}
+
+impl Specimen {
+    /// What is shown, in frame and file names: the page's slug, and on the components page laid
+    /// out a part at a time, the part's after it (`components-buttons`).
+    pub fn name(&self) -> String {
+        match self.part {
+            Part::Whole => self.page.slug().to_owned(),
+            part => format!("{}-{}", self.page.slug(), part.slug()),
+        }
+    }
+
+    /// The parts `page` is laid out in for the checks and the screenshots: the components page's,
+    /// a part at a time, and every other page whole.
+    pub fn parts(page: Page) -> Vec<Part> {
+        match page {
+            Page::Components => Part::each().collect(),
+            _ => vec![Part::Whole],
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -122,6 +150,13 @@ pub enum Message {
     Scaled(f32),
     Frame(std::time::Instant),
     Key(iced::keyboard::Event),
+    /// The page scrolled to this offset.
+    Scrolled(iced::Vector),
+    /// The window's snapshot for the glass over its own content, with the number it was asked
+    /// for under.
+    Behind(u64, Snapshot),
+    /// The window was resized.
+    Resized,
     /// A press on a sample: the components look enabled, and nothing happens.
     Sample,
 }
@@ -129,21 +164,32 @@ pub enum Message {
 /// The id of the specimen's whole content, which a screenshot measures.
 pub const ROOT: &str = "specimen-root";
 
-pub fn view(specimen: &Specimen) -> Element<'_, Message> {
+/// The id of the live specimen's scroll, which a new page starts at the top of.
+pub const SCROLL: &str = "specimen-scroll";
+
+/// The specimen, `behind` the snapshot of its window that the glass over the window's own content
+/// blurs, none until it is taken.
+pub fn view<'a>(specimen: &'a Specimen, behind: Option<&Snapshot>) -> Element<'a, Message> {
     let look = Look::new(specimen.mode, specimen.scale);
-    let content = pages::view(specimen, &look);
+    let content = pages::view(specimen, &look, behind);
     let body: Element<'_, Message> = if specimen.live {
         widget::scrollable(page(&look, content))
+            .id(SCROLL)
+            .on_scroll(|viewport| {
+                let offset = viewport.absolute_offset();
+                Message::Scrolled(iced::Vector::new(offset.x, offset.y))
+            })
             .height(Length::Fill)
             .style(move |_theme, status| scroller(&look, status))
             .into()
     } else {
         page(&look, content)
     };
-    let whole = stack(&look, Gap::NONE)
-        .push(bar(specimen, &look))
-        .push(divider(&look))
-        .push(body);
+    let mut whole = stack(&look, Gap::NONE);
+    if specimen.part.has_head() {
+        whole = whole.push(bar(specimen, &look)).push(divider(&look));
+    }
+    let whole = whole.push(body);
     widget::container(whole)
         .id(ROOT)
         .width(Length::Fill)

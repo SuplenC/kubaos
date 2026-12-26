@@ -1,20 +1,16 @@
 //! The power button, and the menu it opens over any screen.
 
-use iced::widget;
 use kubaos_ui::Look;
 use kubaos_ui::component::button::ButtonSize;
 use kubaos_ui::component::button::Kind;
 use kubaos_ui::component::button::button;
+use kubaos_ui::component::button_bar::button_bar;
+use kubaos_ui::component::dialog::Shown;
 use kubaos_ui::component::dialog::Tone;
+use kubaos_ui::component::dialog::caller;
 use kubaos_ui::component::dialog::dialog;
 use kubaos_ui::component::dialog::scrim;
-use kubaos_ui::component::progress::spinner;
 use kubaos_ui::icon::Icon;
-use kubaos_ui::layout::row;
-use kubaos_ui::text::text;
-use kubaos_ui::tokens::IconSize;
-use kubaos_ui::tokens::Space;
-use kubaos_ui::tokens::Type;
 
 use crate::app::App;
 use crate::app::F;
@@ -90,65 +86,51 @@ pub(super) fn going_down(action: PowerAction) -> &'static str {
     }
 }
 
-/// The power menu, a dialog over the dimmed screen. It takes every click: one outside it cancels,
-/// and nothing behind it reacts.
-pub(super) fn power_menu<'a>(app: &'a App, look: &Look) -> El<'a> {
-    let c = look.colors;
+/// How far the power menu has come in or gone out, if it is there at all. Until the picture of the
+/// window behind it is taken, or given up on, it is at its arrival's start, where neither it nor
+/// its scrim shows, so neither is taken with the window.
+pub fn power_shown(app: &App) -> Option<Shown> {
+    match (app.power, app.power_left) {
+        (Some(menu), _) => Some(Shown::Opening(app.now.saturating_duration_since(menu.opened))),
+        (None, Some(at)) => Some(Shown::Closing(app.now - at)),
+        (None, None) => None,
+    }
+}
+
+/// The power menu, a dialog over the dimmed screen, while it is open or still leaving. Its scrim
+/// takes every press, so nothing behind it reacts. Once an answer is taken it is busy until the
+/// machine goes down.
+pub(super) fn power_menu<'a>(app: &'a App, look: &Look) -> Option<El<'a>> {
+    let shown = power_shown(app).filter(|shown| !shown.gone(look))?;
     let copy = power_copy(app);
-    let busy = copy.status.is_some();
     let tone = if copy.danger { Tone::Danger } else { Tone::Normal };
-    let (antagonist, protagonists): (Option<El>, Vec<El>) = match copy.status {
-        Some(status) => (
-            None,
-            vec![
-                row(look, Space::S12)
-                    .center()
-                    .push(spinner(
-                        look,
-                        IconSize::S20,
-                        (app.now - app.epoch).as_secs_f32(),
-                        if copy.danger { c.error } else { c.primary },
-                    ))
-                    .push(text(status, Type::Body, c.on_surface_variant))
-                    .into(),
-            ],
-        ),
-        None => (
-            Some(
-                button("Cancel")
-                    .kind(Kind::Text)
-                    .on_press(Message::Click(F::PowerCancel))
-                    .focused(app.is_focused(F::PowerCancel))
-                    .view(look),
-            ),
-            vec![
+    let kobo = caller("Kōbō").drawing(Some(super::mark(look)));
+    let menu = dialog(kobo, copy.title, copy.body)
+        .tone(tone)
+        .shown(shown)
+        .over_window(app.power_behind.as_ref())
+        .buttons(
+            button_bar(
                 button(copy.off)
-                    .kind(if copy.danger { Kind::Danger } else { Kind::Filled })
                     .icon(Icon::PowerSettingsNew)
                     .on_press(Message::Click(F::PowerOff))
-                    .focused(app.is_focused(F::PowerOff))
-                    .view(look),
+                    .focused(app.is_focused(F::PowerOff)),
+            )
+            .protagonist(
                 button(copy.restart)
-                    .kind(Kind::Tonal)
                     .icon(Icon::RestartAlt)
                     .on_press(Message::Click(F::PowerRestart))
-                    .focused(app.is_focused(F::PowerRestart))
-                    .view(look),
-            ],
-        ),
+                    .focused(app.is_focused(F::PowerRestart)),
+            )
+            .antagonist(
+                button("Cancel")
+                    .on_press(Message::Click(F::PowerCancel))
+                    .focused(app.is_focused(F::PowerCancel)),
+            ),
+        );
+    let menu = match copy.status {
+        Some(status) => menu.busy(status, (app.now - app.epoch).as_secs_f32()),
+        None => menu,
     };
-    let menu = dialog(
-        look,
-        tone,
-        Icon::PowerSettingsNew,
-        copy.title,
-        copy.body,
-        antagonist,
-        protagonists,
-    );
-    let mut area = widget::mouse_area(scrim(look, widget::opaque(menu)));
-    if !busy {
-        area = area.on_press(Message::Click(F::PowerCancel));
-    }
-    widget::opaque(area)
+    Some(scrim(look, menu.view(look)).shown(shown).into())
 }

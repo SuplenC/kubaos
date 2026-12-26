@@ -48,7 +48,8 @@ use kubaos_ui::Look;
 use kubaos_ui::Mode;
 use kubaos_ui::component::field::Caret;
 use kubaos_ui::component::field::Pointer;
-use kubaos_ui::component::toast;
+use kubaos_ui::component::toast::Toasts;
+use kubaos_ui::component::toast::toast;
 use kubaos_ui::motion::Motion;
 use kubaos_ui::tokens;
 
@@ -249,7 +250,6 @@ pub struct Setup {
     status_rx: Option<mpsc::Receiver<Status>>,
     pub sel: CardId,
     pub focus: Option<SF>,
-    pub focus_at: Instant,
     /// Caret and selection in the focused field.
     pub caret: Caret,
     /// Typing hides the pointer and its hover until the mouse moves.
@@ -259,7 +259,7 @@ pub struct Setup {
     pub run: Option<Run>,
     run_rx: Option<mpsc::Receiver<SetupEvent>>,
     pub log_open: bool,
-    pub toast: Option<(String, Instant)>,
+    pub toasts: Toasts,
     /// A blocker flashed after Enter on a button that can't go yet.
     pub flash: Option<Instant>,
 
@@ -313,7 +313,6 @@ impl Setup {
             status_rx: None,
             sel: CardId::Tuxedo,
             focus: Some(SF::Cards),
-            focus_at: now,
             caret: Caret::default(),
             pointer_idle: false,
             form: Form::default(),
@@ -321,7 +320,7 @@ impl Setup {
             run: None,
             run_rx: None,
             log_open: false,
-            toast: None,
+            toasts: Toasts::default(),
             flash: None,
             now,
             epoch: now,
@@ -741,7 +740,7 @@ impl Setup {
             || self.run_rx.is_some()
             || self.running()
             || t - self.changed < Motion::default().duration(tokens::Duration::Long)
-            || self.toast.is_some()
+            || self.toasts.showing()
             || self.flash.is_some_and(|f| t - f < FLASH)
             || self.tour.is_some()
             || self.phone_rx.is_some()
@@ -810,11 +809,14 @@ impl Setup {
                     Pointer::Triple => Caret::all(value),
                 }
                 .clamp(value);
-                self.focus_at = Instant::now();
                 Task::none()
             }
             Message::Pasted(Some(s)) => {
                 self.type_text(&s.replace(['\n', '\r'], ""));
+                Task::none()
+            }
+            Message::ToastHeld(held) => {
+                self.toasts.hold(held, Instant::now());
                 Task::none()
             }
             Message::Setup(Msg::Click(f)) => {
@@ -904,13 +906,7 @@ impl Setup {
             }
         }
         self.poll_phone(now);
-        if self
-            .toast
-            .as_ref()
-            .is_some_and(|(_, at)| now - *at > toast::life(toast::DEFAULT_STAY))
-        {
-            self.toast = None;
-        }
+        self.toasts.tick(Motion::default(), now);
         Task::none()
     }
 
@@ -1135,7 +1131,7 @@ impl Setup {
 
     fn toast(&mut self, s: String) {
         self.now = Instant::now();
-        self.toast = Some((s, self.now));
+        self.toasts.say(toast(s), Motion::default(), self.now);
     }
 
     /// Finish (or the window closing): the marker keeps setup closed at the
@@ -1261,7 +1257,6 @@ impl Setup {
     /// Moves focus; a field reached this way selects its whole value.
     fn set_focus(&mut self, f: Option<SF>) {
         self.focus = f;
-        self.focus_at = Instant::now();
         if let Some(f) = f.filter(|f| f.is_field()) {
             self.caret = Caret::all(self.field_value(f));
         }
@@ -1278,7 +1273,6 @@ impl Setup {
         };
         edit::apply(s, &mut c, e);
         self.caret = c;
-        self.focus_at = Instant::now();
         true
     }
 

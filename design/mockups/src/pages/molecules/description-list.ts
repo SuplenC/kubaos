@@ -30,19 +30,19 @@ function facts(list: readonly Fact[], room = ROOM): HTMLElement {
   return within(room, descriptionList(list));
 }
 
-/** A line's copy action, pinned lit for a still sample. */
-function copy(label: string, lit = false): HTMLElement {
-  return iconButton({ icon: "content_paste", label: `Copy ${label.toLowerCase()}`, kind: "Text", size: "Sm", ...(lit ? { pinned: "lit" as const } : {}) });
+/** A line's copy action, pinned under the pointer or lit for a still sample. */
+function copy(label: string, pinned?: "hover" | "lit"): HTMLElement {
+  return iconButton({ icon: "content_paste", label: `Copy ${label.toLowerCase()}`, kind: "Text", size: "Sm", ...(pinned ? { pinned } : {}) });
 }
 
-/** About's System facts, each line with its copy action; `lit` names the line drawn pointed at. */
-const SYSTEM = (lit?: string): Fact[] =>
+/** About's System facts, each line with its copy action; `shown` names the one whose action shows. */
+const SYSTEM = (shown?: string, pinned: "hover" | "lit" = "lit"): Fact[] =>
   [
     { label: "Kernel", value: "6.17.0-5-generic" },
     { label: "Desktop", value: "Hyprland 0.52.1" },
     { label: "KubaOS", value: "Shinjuku 0.4.0", detail: "on Ubuntu 26.04 · 42c4611" },
     { label: "Session", value: "Wayland" },
-  ].map((each) => ({ ...each, action: copy(each.label, each.label === lit) }));
+  ].map((each) => ({ ...each, action: copy(each.label, each.label === shown ? pinned : undefined) }));
 
 /** An action's line at its longest: the value wraps before the action's column. */
 const LONG_MODEL = "Lenovo ThinkPad X1 Carbon Gen 12 Aura Edition (21KC00BWPB) with Intel vPro";
@@ -62,7 +62,7 @@ export default page({
   slug: "description-list",
   title: "DescriptionList",
   lede: "Facts beside their labels, as a summary reads them: a label a quarter of the width, its value the rest.",
-  code: { rust: "description::description_list", qml: "DescriptionList", unbuilt: "a line's action: not built yet" },
+  code: { rust: "description::description_list", qml: "DescriptionList" },
   stage: {
     live: () => facts(INSTALL, "100%"),
     hint: "words, not a control: Tab passes it",
@@ -78,7 +78,7 @@ export default page({
   ],
   sizes: doesntApply("as wide as its place, as tall as its facts."),
   states: {
-    shown: ["rest", "lit"],
+    shown: ["rest", "hovered", "lit"],
     absent: {
       pressed: "takes no press",
       disabled: "nothing in it turns off",
@@ -89,9 +89,9 @@ export default page({
     },
     rows: [
       { name: "Last chance", cell: () => facts(INSTALL) },
-      { name: "With actions", cell: (state: "rest" | "lit") => facts(SYSTEM(state === "lit" ? "Kernel" : undefined)) },
+      { name: "With actions", cell: (state) => facts(state === "rest" ? SYSTEM() : SYSTEM("Kernel", state === "hovered" ? "hover" : "lit")) },
     ],
-    looks: { rest: "labels and machine lines `on_surface_variant`, values `on_surface`", lit: "a line with an action: the action shows, lit" },
+    looks: { rest: "labels and machine lines `on_surface_variant`, values `on_surface`", hovered: "the line pointed at shows its action, the others none", lit: "a line with an action: the action shows, lit" },
   },
   focus: doesntApply("the list takes no keyboard; a line's action lights as an IconButton does."),
   content: {
@@ -99,7 +99,7 @@ export default page({
       { name: "A value", words: VALUE, sample: (words: string) => facts([{ label: "Encryption", value: words }, INSTALL[2]!]) },
       { name: "A label", words: LABEL, sample: (words: string) => facts([{ label: words, value: "Samsung SSD 990 PRO, 2 TB" }, INSTALL[2]!]) },
       { name: "A machine's line", words: DETAIL, sample: (words: string) => facts([{ label: "Disk", value: "Samsung SSD 990 PRO, 2 TB", detail: words }]) },
-      { name: "A value beside an action", words: { short: "Lenovo ThinkPad", long: LONG_MODEL }, sample: (words: string) => facts([{ label: "Maker and model", value: words, action: copy("Maker and model", true) }, ...SYSTEM().slice(0, 1)]) },
+      { name: "A value beside an action", words: { short: "Lenovo ThinkPad", long: LONG_MODEL }, sample: (words: string) => facts([{ label: "Maker and model", value: words, action: copy("Maker and model", "lit") }, ...SYSTEM().slice(0, 1)]) },
     ],
     missingPicture: doesntApply("it draws no pictures."),
     counts: [

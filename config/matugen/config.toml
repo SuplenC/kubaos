@@ -25,6 +25,11 @@ cyan = "#7dcfff"
 input_path = "./templates/colors.json"
 output_path = "~/.local/state/theme/colors.json"
 
+# The same roles in the night scheme, whatever the mode: the lock screen's.
+[templates.colors_night_json]
+input_path = "./templates/colors-night.json"
+output_path = "~/.local/state/theme/colors-night.json"
+
 [templates.tmux]
 input_path = "./templates/tmux.conf"
 output_path = "~/.local/state/theme/tmux.conf"

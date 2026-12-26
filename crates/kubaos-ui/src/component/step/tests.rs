@@ -6,6 +6,7 @@ use iced_test::selector;
 use iced_test::simulator::Simulator;
 
 use super::StepState;
+use super::in_column;
 use super::step;
 use crate::icon::Icon;
 use crate::look::Look;
@@ -79,4 +80,49 @@ fn a_long_subtitle_wraps_and_the_step_grows_a_line_at_a_time() {
         grown >= line - 1e-4 && (grown / line).fract().abs() < 1e-4,
         "{short:?} {long:?}"
     );
+}
+
+/// The bounds of the words `a` and of the words `b` in `element`, laid out in a column `width`
+/// wide.
+fn words(element: Element<'_, ()>, width: f32, a: &'static str, b: &'static str) -> (Rectangle, Rectangle) {
+    let mut ui = Simulator::with_size(
+        settings(),
+        Size::new(800.0, 800.0),
+        widget::container(element).width(width),
+    );
+    (ui.find(a).expect(a).bounds(), ui.find(b).expect(b).bounds())
+}
+
+#[test]
+fn a_chip_goes_under_the_words_where_the_row_cannot_hold_both() {
+    let look = Look::new(Mode::Dark, Scale::X1);
+    let view = || {
+        step::<()>("Fingerprint")
+            .subtitle("Unlock with a finger.")
+            .icon(Icon::Code)
+            .view(&look)
+    };
+
+    let (title, chip) = words(view(), 320.0, "Fingerprint", "To do");
+    assert!(chip.x > title.x + title.width, "beside: {title:?} {chip:?}");
+
+    let (title, chip) = words(view(), 140.0, "Fingerprint", "To do");
+    assert!(chip.y > title.y + title.height, "under: {title:?} {chip:?}");
+}
+
+#[test]
+fn steps_in_a_column_keep_their_chips_in_one_place() {
+    let look = Look::new(Mode::Dark, Scale::X1);
+    let steps = |long| {
+        in_column(widget::column![
+            step::<()>("Git").subtitle("Sign your commits.").view(&look),
+            step::<()>(long).subtitle("Unlock.").state(StepState::Done).view(&look),
+        ])
+    };
+
+    let (git, chip) = words(steps("Key"), 180.0, "Git", "To do");
+    assert!(chip.x > git.x + git.width, "every step has the room: {git:?} {chip:?}");
+
+    let (git, chip) = words(steps("Fingerprints"), 180.0, "Git", "To do");
+    assert!(chip.y > git.y + git.height, "the other step has not: {git:?} {chip:?}");
 }

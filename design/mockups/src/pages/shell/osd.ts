@@ -7,6 +7,7 @@ import { fill, filling, inset, row } from "../../lib/layout.ts";
 import { progressBar, setProgress } from "../../lib/progress.ts";
 import { advance, text } from "../../lib/text.ts";
 import { doesntApply, type Move, nonEmpty, page } from "../../site/page.ts";
+import { brightnessIcon, volumeIcon } from "./control-center-parts.ts";
 import { hung, live as liven } from "./screen-parts.ts";
 
 export type Kind = "volume" | "brightness";
@@ -21,15 +22,17 @@ export interface Level {
 /** The symbol for a level, as the services pick it. */
 function symbolOf(level: Level): string {
   const value = level.muted ? 0 : level.value;
-  if (level.kind === "brightness") return value < 0.34 ? "brightness_low" : value < 0.67 ? "brightness_medium" : "brightness_high";
-  return level.muted || value <= 0 ? "volume_off" : value < 0.34 ? "volume_mute" : value < 0.67 ? "volume_down" : "volume_up";
+  return level.kind === "brightness" ? brightnessIcon(value) : volumeIcon(value);
 }
 
-/** The level in `body_strong`, at the end of a room as wide as "100", so the bar keeps one length. */
+/**
+ * The level in `body_strong`, at the end of a room as wide as "100" rounded up to a device pixel,
+ * as a text's own box is, so the bar keeps one length and ends on a whole pixel.
+ */
 function figure(level: Level): HTMLElement {
   const shown = Math.round((level.muted ? 0 : level.value) * 100);
-  const room = row(0, "centre", fill(), text(String(shown), "body_strong"));
-  room.style.width = `calc(${advance("body_strong", "100")} * var(--px))`;
+  const room = row(0, "start", fill(), text(String(shown), "body_strong"));
+  room.style.width = `round(up, calc(${advance("body_strong", "100")} * var(--px) - 0.001px), 1px)`;
   return room;
 }
 

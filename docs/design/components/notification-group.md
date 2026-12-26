@@ -4,7 +4,7 @@ Part of the closed set of components: [DESIGN.md, "Components"](../../DESIGN.md#
 
 ## `NotificationGroup`
 
-QML `NotificationGroup`. Its mockup page is the source of truth: Molecules, NotificationGroup, in `design/mockups/`. *Not built yet: the shell draws it as `CardGroup` in `config/quickshell/modules/notifications`, not a library part, and casts `shadow.tucked` and `shadow.lifted` rather than the ladder's steps; those two tokens go once it moves. Its edges are flat `surface_container` with the card above's cast over each, and the newest card's `FocusRing` glows over them, so a lit stack at night barely reads as one. QML needs: each edge a raised step-1 part (`surface_container_high` at night, the rim), only the lowest casting its step's shadow, the card above's contact layer cast onto each edge by day alone, cut to the edge's rounded shape rather than a rectangle, the stack's one shadow under every card, and the edges drawn over the newest card's glow at rest, each cut to what the card above leaves showing.*
+QML `NotificationGroup`. Its mockup page is the source of truth: Molecules, NotificationGroup, in `design/mockups/`.
 
 One app's notifications as one thing, in the `PopupStack`, the bell's peek and the notifications panel, each a `NotificationCard`. A single notification is the card alone.
 

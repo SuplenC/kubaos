@@ -7,7 +7,8 @@
 # automount for removable drives (`kubaos-automount`), the launch watcher
 # that opens apps where they were launched (`kubaos-launches`), the phone link
 # through KDE Connect (`kubaos-phone`), the date engine
-# behind the clock popup and the menu's date answers (`kubaos-clock`), and the
+# behind the clock popup and the menu's date answers (`kubaos-clock`), the weather
+# behind the clock card and the bar (`kubaos-weather`), and the
 # system monitor behind the bar's pill, its popup and the menu's `cpu`, `ram`
 # and `battery` answers (`kubaos-sysmon`), a wallpaper's cut-out and the lock
 # clock's place and tint on it (`kubaos-depth`), the idle settings, Keep awake and the
@@ -35,6 +36,7 @@ members = [
     "crates/kubaos-launches",
     "crates/kubaos-phone",
     "crates/kubaos-clock",
+    "crates/kubaos-weather",
     "crates/kubaos-sysmon",
     "crates/kubaos-depth",
     "crates/kubaos-user-layer",
@@ -66,6 +68,7 @@ kubaos-launches = { path = "crates/kubaos-launches" }
 kubaos-cursor = { path = "crates/kubaos-cursor" }
 kubaos-files = { path = "crates/kubaos-files" }
 kubaos-clock = { path = "crates/kubaos-clock" }
+kubaos-weather = { path = "crates/kubaos-weather" }
 kubaos-idle = { path = "crates/kubaos-idle" }
 kubaos-counters = { path = "crates/kubaos-counters" }
 kubaos-power = { path = "crates/kubaos-power" }
@@ -81,6 +84,9 @@ kubaos-tokens = { path = "crates/kubaos-tokens" }
 jiff = { version = "0.2.38", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# MeteoAlarm's warnings are XML (Atom feeds, CAP documents); roxmltree reads it into a
+# read-only tree with no dependency of its own.
+roxmltree = "0.20"
 toml = "0.9"
 thiserror = "2"
 tempfile = "3"
@@ -138,7 +144,18 @@ unwrap_used = "warn"
 # iced's software renderer, with images placed in floats and clipped to their own rounded bounds,
 # as the wgpu renderer draws them. 0.14.1 truncates an image's offset to whole image pixels (a
 # 16 px picture drawn 256 wide lands up to 16 px off) and ignores its clip and border radius, so
-# a `Media` picture overflowed its box with square corners. The change is marked `KubaOS:` in
-# `vendor/iced_tiny_skia/src/engine.rs` and `raster.rs`. Drop it when iced fixes both.
+# a `Media` picture overflowed its box with square corners. It also draws a quad's shadow under the
+# quad itself, where the wgpu renderer leaves it out, so a translucent glass would show its own shadow
+# through it. It loses a dimmed picture's opacity on its rounded corners. And it draws a turned
+# symbol, which 0.14.1 rasterises at a negative size and leaves out (a disclosing button's open
+# chevron). The changes are marked `KubaOS:` in
+# `vendor/iced_tiny_skia/src/engine.rs`, `raster.rs` and `vector.rs`.
+#
+# Both renderers draw a run of layers apart and lay it down faded: a group of widgets at one opacity,
+# or a view whose edges fade to nothing, which iced has no way to ask for (`start_fade`, `start_side_fade` and
+# `end_fade`, which `crates/kubaos-ui/src/fade.rs` calls). The changes are marked `KubaOS:` in
+# `vendor/iced_tiny_skia/src/lib.rs`, `layer.rs` and `fade.rs`, and in `vendor/iced_wgpu/src/lib.rs`,
+# `layer.rs`, `engine.rs`, `fade.rs` and `shader/fade.wgsl`. Drop each when iced can do its part.
 [patch.crates-io]
 iced_tiny_skia = { path = "vendor/iced_tiny_skia" }
+iced_wgpu = { path = "vendor/iced_wgpu" }

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2">
+  <link rel="hub" href="https://pubsubhubbub.appspot.com/"/>
+  <link type="application/atom+xml" rel="self" href="https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-netherlands"/>
+  <link type="text/html" rel="alternate" href="https://meteoalarm.org"/>
+  <rights>Copyright © 2026 MeteoAlarm.Org. Licensed under terms equivalent to CC BY 4.0, with additional requirements for redistributing outlined in our Terms and Conditions.</rights>
+  <generator>MeteoAlarm Producer Server</generator>
+  <logo>https://feeds.meteoalarm.org/images/logo.svg</logo>
+  <author>
+    <name>meteoalarm.org</name>
+    <uri>https://meteoalarm.org</uri>
+    <email>meteoalarm@geosphere.at</email>
+  </author>
+  <id>tag:meteoalarm.org,2021-02-19:NL</id>
+  <title>MeteoAlarm - Alerting Europe for Extreme Weather</title>
+  <updated>2026-12-26T00:49:57.437519Z</updated>
+  <entry>
+    <cap:geocode>
+      <valueName>EMMA_ID</valueName>
+      <value>NL805</value>
+    </cap:geocode>
+    <link title="Rottum" href="https://meteoalarm.org?geocode=EMMA_ID:NL805" hreflang="en"/>
+    <cap:areaDesc>Rottum</cap:areaDesc>
+    <cap:event>Moderate Wind</cap:event>
+    <cap:sent>2026-12-26T00:48:45+00:00</cap:sent>
+    <cap:expires>2026-12-27T00:48:44+00:00</cap:expires>
+    <cap:onset>2026-12-26T00:48:44+00:00</cap:onset>
+    <cap:certainty>Observed</cap:certainty>
+    <cap:severity>Moderate</cap:severity>
+    <cap:urgency>Expected</cap:urgency>
+    <cap:scope>Public</cap:scope>
+    <cap:message_type>Alert</cap:message_type>
+    <cap:status>Actual</cap:status>
+    <cap:identifier>2.49.0.0.528.0.NL.20261226004845.47c78518-2cc4-4a18-a092-3500e34f61ad_1</cap:identifier>
+    <link type="application/cap+xml" href="https://feeds.meteoalarm.org/api/v1/warnings/feeds-netherlands/6e720c9a-ae2e-45de-994d-ed2d54e416c3"/>
+    <link title="The Netherlands" rel="related" href="https://meteoalarm.org?region=NL" hreflang="en"/>
+    <author>
+      <name>meteoalarm.org</name>
+      <uri>https://meteoalarm.org</uri>
+    </author>
+    <published>2026-12-26T00:48:45Z</published>
+    <id>https://feeds.meteoalarm.org/api/v1/warnings/feeds-netherlands/6e720c9a-ae2e-45de-994d-ed2d54e416c3?index_info=0&amp;index_area=0&amp;index_geocode=0</id>
+    <title>Yellow Wind Warning issued for The Netherlands - Rottum</title>
+    <updated>2026-12-26T00:48:45Z</updated>
+  </entry>
+  <entry>
+    <cap:polygon>53.44900,5.60910 53.44340,5.57130 53.43720,5.54620 53.43930,5.54290 53.44140,5.53660 53.44350,5.52620 53.44420,5.51130 53.44420,5.49470 53.44120,5.47270 53.42400,5.38080 54.04220,5.38080 54.16440,6.65200 53.57800,6.65700 53.53810,6.58840 53.53660,6.52020 53.53700,6.51840 53.53940,6.51200 53.54050,6.51300 53.54620,6.50980 53.55130,6.50500 53.55360,6.50020 53.55400,6.49520 53.55360,6.48740 53.55220,6.48100 53.54790,6.46900 53.54300,6.46200 53.54060,6.46060 53.53910,6.46110 53.53090,6.47010 53.53010,6.47050 53.51610,6.40130 53.51400,6.39220 53.51480,6.39260 53.51710,6.38810 53.51740,6.36690 53.51550,6.34520 53.51180,6.32010 53.50850,6.28930 53.50530,6.22910 53.50280,6.21010 53.49710,6.15030 53.49280,6.13900 53.48680,6.12470 53.48290,6.11890 53.46450,6.11570 53.46540,6.11400 53.44340,6.03870 53.45940,5.95960 53.45910,5.94720 53.46280,5.95950 53.46500,5.95850 53.46830,5.93060 53.46680,5.88360 53.46120,5.78460 53.46050,5.77150 53.46050,5.75030 53.46160,5.73110 53.46170,5.69490 53.47080,5.66760 53.47150,5.66020 53.46960,5.65160 53.45340,5.61570 53.45060,5.61420 53.44640,5.61350 53.44430,5.61440 53.44900,5.60910</cap:polygon>
+    <link title="Rottum" href="https://meteoalarm.org?polygon=6e720c9a-ae2e-45de-994d-ed2d54e416c3,0,0,0" hreflang="en"/>
+    <cap:areaDesc>Rottum</cap:areaDesc>
+    <cap:event>Moderate Wind</cap:event>
+    <cap:sent>2026-12-26T00:48:45+00:00</cap:sent>
+    <cap:expires>2026-12-27T00:48:44+00:00</cap:expires>
+    <cap:onset>2026-12-26T00:48:44+00:00</cap:onset>
+    <cap:certainty>Observed</cap:certainty>
+    <cap:severity>Moderate</cap:severity>
+    <cap:urgency>Expected</cap:urgency>
+    <cap:scope>Public</cap:scope>
+    <cap:message_type>Alert</cap:message_type>
+    <cap:status>Actual</cap:status>
+    <cap:identifier>2.49.0.0.528.0.NL.20261226004845.47c78518-2cc4-4a18-a092-3500e34f61ad_1</cap:identifier>
+    <link type="application/cap+xml" href="https://feeds.meteoalarm.org/api/v1/warnings/feeds-netherlands/6e720c9a-ae2e-45de-994d-ed2d54e416c3"/>
+    <link title="The Netherlands" rel="related" href="https://meteoalarm.org?region=NL" hreflang="en"/>
+    <author>
+      <name>meteoalarm.org</name>
+      <uri>https://meteoalarm.org</uri>
+    </author>
+    <published>2026-12-26T00:48:45Z</published>
+    <id>https://feeds.meteoalarm.org/api/v1/warnings/feeds-netherlands/6e720c9a-ae2e-45de-994d-ed2d54e416c3?index_info=0&amp;index_area=0&amp;index_polygon=0</id>
+    <title>Yellow Wind Warning issued for The Netherlands - Rottum</title>
+    <updated>2026-12-26T00:48:45Z</updated>
+  </entry>
+</feed>

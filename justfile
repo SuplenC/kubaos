@@ -155,7 +155,7 @@ design-check-ui: && design-parity
     cargo run -q -p kubaos-design -- contrast >/dev/null
     cargo run -q -p kubaos-specimen -- check
 
-# The components page drawn with KubaOS.Components, laid out headless by Qt (qml-specimen, from the flake) and held to the iced page's boxes, node for node, at every scale, light and dark. The flake sees the files git knows about: `git add` a new QML file first, or it is left out of the page.
+# The components page drawn with KubaOS.Components, laid out headless by Qt (qml-specimen, from the flake) a part at a time (its head, each section alone, then the head with the last two sections for the gaps between them), its list of parts and each part held to the iced page's, node for node, at every scale, light and dark. The flake sees the files git knows about: `git add` a new QML file first, or the run stops at it, saying there is no such file.
 design-parity:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -177,18 +177,20 @@ mockups-build: _mockups-deps
 _mockups-site: _mockups-deps
     cd design/mockups && npm run -s typecheck && node scripts/property-check.ts && npx vite build --logLevel warn
 
-# The mockups' check (docs/DESIGN.md, "The mockups"): the walk that reads a page's boxes and the pass that centres them on device pixels held to small pages first (`scripts/frame-test.ts`, `scripts/centre-test.ts`), then each page laid out in headless Chromium at every scale, light and dark, held to the geometry rules, and each mocked component to its twin on the specimen's pages (`kubaos-specimen mockup`), wherever each page puts it; then every motion player seeked and held to its recipe (`scripts/player-test.ts`). With PAGEs (slugs, as `#/atoms/button`), those pages alone, together: the `identical` rule compares their instances with each other's only. With none, the whole site, which not every page passes yet: the site is drawn ahead of the libraries. The drawing and the player test take `MOCKUPS_JOBS` pages at once, one per CPU unless set (`MOCKUPS_JOBS=1` for one at a time); what they say reads in the pages' order either way.
+# The mockups' check (docs/DESIGN.md, "The mockups"): the walk that reads a page's boxes and the pass that centres them on device pixels held to small pages first (`scripts/frame-test.ts`, `scripts/centre-test.ts`), then each page laid out in headless Chromium at every scale, light and dark, held to the geometry rules, and each mocked component to its twin on the specimen's pages (`kubaos-specimen mockup`), a part only the shell has to its twin on the QML specimen's "Shell only" page, wherever each page puts it; then every motion player seeked and held to its recipe (`scripts/player-test.ts`). With PAGEs (slugs, as `#/atoms/button`), those pages alone, together: the `identical` rule compares their instances with each other's only. With none, the whole site, which not every page passes yet: the site is drawn ahead of the libraries. The drawing and the player test take `MOCKUPS_JOBS` pages at once, one per CPU unless set (`MOCKUPS_JOBS=1` for one at a time); what they say reads in the pages' order either way.
 [positional-arguments]
 mockups-check *pages: _mockups-site
     #!/usr/bin/env bash
     set -euo pipefail
     frames="$(mktemp -d)"
-    trap 'rm -rf "$frames"' EXIT
+    shell="$(mktemp -d)"
+    trap 'rm -rf "$frames" "$shell"' EXIT
+    nix run .#checks.{{host}}-linux.qml-specimen -- shell-frames "$shell" >/dev/null
     cd design/mockups
     node --disable-warning=ExperimentalWarning scripts/frame-test.ts
     node --disable-warning=ExperimentalWarning scripts/centre-test.ts
     node scripts/render.ts "$frames" --frames "$@"
-    cargo run -q -p kubaos-specimen -- mockup "$frames"
+    cargo run -q -p kubaos-specimen -- mockup "$frames" "$shell"
     node scripts/player-test.ts "$@"
 
 # The mockup pages the mockups' check holds every change to their inputs to, by `design-check` (CI's `mockups` job, when a pull request changes them): those listed in design/mockups/checked-pages, checked together, `MOCKUPS_JOBS` pages at once (`mockups-check`). A page joins the list once `just mockups-check PAGE` passes it with no finding and no difference.
@@ -267,7 +269,12 @@ tokens:
 # Render the logo and every picture made from it (branding/README.md, "Regenerating"): the vector marks, the neon sign's assets and boot layers, the boot screens' pictures, then the token outputs that measure them. In the flake's `branding` shell.
 branding:
     nix develop .#branding -c branding/render.sh
+    just boot-pictures
     cargo run -q -p kubaos-tokens -- write
+
+# Cut the boot screens' pictures from the Boot mockup (`#/shell/boot`) into system/files/plymouth/kubaos and system/files/grub/kubaos, at 1 and 2 (design/mockups/scripts/boot-pictures.ts): the passphrase field in its states, what is typed in it and its notes, GRUB's rows, terminal box, background and key hints, and the fonts both themes use. Then `cargo run -p kubaos-tokens -- write` measures them. In `nix develop`.
+boot-pictures: _mockups-deps
+    cd design/mockups && node scripts/boot-pictures.ts
 
 # Draw the Apps catalog icon of an app whose vendor publishes none into apps/<id>/<id>.svg: Colloid's plate with the app's KubaOS Symbol, by its Tabler name, or else its initial, outlined (docs/APPS.md, "Icons"). In the flake's `branding` shell.
 app-icon id symbol="":

@@ -1,53 +1,27 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import KubaOS.Components as K
 
-// Exclusive zones for the frame: one empty, click-through window per edge,
-// so tiled windows sit inside the frame. Kept apart from Frame.qml so that
-// window never has to be re-placed by the compositor.
-Scope {
+// The bar's exclusive zone: an empty, click-through window along the top edge, so tiled windows
+// start under the bar. Hyprland's own gaps keep them `size.gap` from it and from the screen's
+// other edges. Kept apart from Frame.qml so that window never has to be re-placed by the
+// compositor, and the bar sliding away moves no window.
+PanelWindow {
     id: root
 
-    required property ShellScreen screen
+    // The bar's lower edge.
+    property real foot: 0
 
-    component Edge: PanelWindow {
-        screen: root.screen
-        color: "transparent"
-        // design-allow(size): a layer surface can't be empty; this one only reserves its zone.
-        implicitWidth: 1
-        // design-allow(size): a layer surface can't be empty; this one only reserves its zone.
-        implicitHeight: 1
-        mask: Region {}
-        WlrLayershell.namespace: "qs-exclusion"
-        WlrLayershell.layer: WlrLayer.Bottom
+    color: "transparent"
+    anchors {
+        top: true
+        left: true
+        right: true
     }
-
-    Edge {
-        anchors.top: true
-        anchors.left: true
-        anchors.right: true
-        exclusiveZone: K.Tokens.size.bar
-    }
-
-    Edge {
-        anchors.bottom: true
-        anchors.left: true
-        anchors.right: true
-        exclusiveZone: K.Tokens.space.s8
-    }
-
-    Edge {
-        anchors.left: true
-        anchors.top: true
-        anchors.bottom: true
-        exclusiveZone: K.Tokens.space.s8
-    }
-
-    Edge {
-        anchors.right: true
-        anchors.top: true
-        anchors.bottom: true
-        exclusiveZone: K.Tokens.space.s8
-    }
+    // design-allow(size): a layer surface can't be empty; this one only reserves its zone.
+    implicitHeight: 1
+    exclusiveZone: root.foot
+    mask: Region {}
+    WlrLayershell.namespace: "qs-exclusion"
+    WlrLayershell.layer: WlrLayer.Bottom
 }

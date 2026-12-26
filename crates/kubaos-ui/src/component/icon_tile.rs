@@ -15,33 +15,40 @@
 
 use iced::Background;
 use iced::Border;
+use iced::Color;
 use iced::ContentFit;
 use iced::Element;
 use iced::Length;
 use iced::widget;
 use iced::widget::container;
 use iced::widget::image;
+use iced::widget::svg;
 
+use self::drawing::Source;
+use crate::color;
 use crate::icon::Icon;
 use crate::icon::icon;
 use crate::look::Look;
 use crate::look::radius;
 use crate::probe;
 use crate::probe::Fixed;
+use crate::probe::Tag;
 use crate::snap::centre;
 use crate::tokens;
 use crate::tokens::IconSize;
+use crate::tokens::Mode;
 use crate::tokens::Radius;
 use crate::tokens::Size;
 use crate::tokens::Type;
 
+mod drawing;
 mod initial;
 
 /// An icon tile's corner: the control's, the shape of what it sits in.
 const CORNER: Radius = Radius::Control;
 
 /// How big an icon tile is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TileSize {
     /// 32, a small control: beside one line.
     Sm,
@@ -73,7 +80,7 @@ impl TileSize {
         }
     }
 
-    /// The symbol or app icon inside it: the icon of the text it sits beside.
+    /// The symbol inside it: the icon of the text it sits beside.
     pub fn icon(self) -> IconSize {
         match self {
             TileSize::Sm => Type::Body.icon(),
@@ -106,8 +113,8 @@ enum Mark {
 /// What a tile shows.
 #[derive(Debug, Clone)]
 enum Face {
-    /// An app's icon, inset to the icon size, so its drawing keeps its own margins.
-    Icon(image::Handle),
+    /// An app's icon, filling the tile or sitting inside it as what it draws asks.
+    Icon(Source),
     /// A photo (a notification's image, a person), covering the whole tile.
     Photo(image::Handle),
 }
@@ -119,8 +126,20 @@ pub struct IconTile {
     mark: Mark,
     size: TileSize,
     face: Option<Face>,
-    danger: bool,
-    accent: bool,
+    tint: Tint,
+}
+
+/// What a tile's fill and mark are drawn in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Tint {
+    /// The highest container, its mark in `on_surface_variant`.
+    Plain,
+    /// The error colour.
+    Danger,
+    /// Its mark in the accent.
+    Accent,
+    /// Stepped off a dialog's glass.
+    OnDialog,
 }
 
 /// A `size` tile showing `glyph` on the highest container, which reads on a list, a card and a
@@ -132,8 +151,7 @@ pub fn icon_tile(glyph: Icon, size: TileSize) -> IconTile {
         mark: Mark::Symbol(glyph),
         size,
         face: None,
-        danger: false,
-        accent: false,
+        tint: Tint::Plain,
     }
 }
 
@@ -145,18 +163,41 @@ pub fn initial_tile(name: impl AsRef<str>, size: TileSize) -> IconTile {
         mark: Mark::Initial(initial::initial(name.as_ref())),
         size,
         face: None,
-        danger: false,
-        accent: false,
+        tint: Tint::Plain,
     }
 }
 
+/// Half of `spare` device pixels, a tie going up, as CSS's `round(nearest)` does in the mockup: an
+/// odd one goes before what is centred.
+fn half_up(spare: f32) -> f32 {
+    (spare / 2.0 + 0.5).floor()
+}
+
+/// The initial of `name` in `ink` where a 16 symbol would stand, for an app with no icon of its
+/// own: a menu item's.
+pub(crate) fn small_initial<'a, M: 'a>(look: &Look, name: &str, ink: Color) -> Element<'a, M> {
+    let side = f32::from(IconSize::S16.px());
+    let letter = initial::painted(initial::initial(name), Type::Label, ink, look.scale);
+    probe::probe(Tag::Icon("initial"), widget::container(letter).width(side).height(side))
+}
+
 impl IconTile {
-    /// An app's icon in place of the symbol or the initial, inset to the icon size; either stays
-    /// while there is none.
+    /// An app's icon in place of the symbol or the initial: a plate fills the tile, cut by its
+    /// corners, and a shape sits inside it. The symbol or the initial stays while there is none, or
+    /// where it can't be read.
     #[must_use]
     pub fn picture(self, picture: Option<image::Handle>) -> Self {
         IconTile {
-            face: picture.map(Face::Icon).or(self.face),
+            face: picture.map(Source::Raster).map(Face::Icon).or(self.face),
+            ..self
+        }
+    }
+
+    /// [`IconTile::picture`], for an icon drawn as an SVG.
+    #[must_use]
+    pub fn drawing(self, drawing: Option<svg::Handle>) -> Self {
+        IconTile {
+            face: drawing.map(Source::Vector).map(Face::Icon).or(self.face),
             ..self
         }
     }
@@ -174,45 +215,62 @@ impl IconTile {
     /// On the error colour: a critical notification's.
     #[must_use]
     pub fn danger(self) -> Self {
-        IconTile { danger: true, ..self }
+        IconTile {
+            tint: Tint::Danger,
+            ..self
+        }
     }
 
     /// Its symbol in the accent: the one of a list that comes first, as the default keyboard
     /// layout's star.
     #[must_use]
     pub fn accent(self) -> Self {
-        IconTile { accent: true, ..self }
+        IconTile {
+            tint: Tint::Accent,
+            ..self
+        }
+    }
+
+    /// On a dialog, who asks: the dialog's glass is the highest container at night, so the tile
+    /// steps down to `surface_container` there; by day the glass is a step from the tile's own
+    /// fill, too close to read, so the tile is `outline_variant` with its symbol or initial in
+    /// `on_surface`.
+    #[must_use]
+    pub fn on_dialog(self) -> Self {
+        IconTile {
+            tint: Tint::OnDialog,
+            ..self
+        }
     }
 
     pub fn view<'a, M: 'a>(self, look: &Look) -> Element<'a, M> {
         let c = look.colors;
-        let (tint, ink) = if self.danger {
-            (c.error, c.on_error)
-        } else if self.accent {
-            (c.surface_container_highest, c.primary)
-        } else {
-            (c.surface_container_highest, c.on_surface_variant)
+        let (tint, ink) = match (self.tint, look.mode) {
+            (Tint::Danger, _) => (c.error, c.on_error),
+            (Tint::OnDialog, Mode::Dark) => (c.surface_container, c.on_surface_variant),
+            (Tint::OnDialog, Mode::Light) => (c.outline_variant, c.on_surface),
+            (Tint::Accent, _) => (c.surface_container_highest, c.primary),
+            (Tint::Plain, _) => (c.surface_container_highest, c.on_surface_variant),
         };
         let side = f32::from(self.size.side().px());
-        let glyph = f32::from(self.size.icon().px());
         let corner = radius(CORNER);
+        let shown = color::fade(&c);
         let initials = matches!(self.mark, Mark::Initial(_));
-        let inside: Element<'a, M> = match (self.face, self.mark) {
-            (None, Mark::Symbol(glyph)) => centre(look.scale, icon(look, glyph, self.size.icon(), ink)),
-            (None, Mark::Initial(letter)) => initial::letter(letter, self.size.initial(), ink, look.scale),
-            (Some(Face::Icon(handle)), _) => centre(
-                look.scale,
-                widget::image(handle)
-                    .width(glyph)
-                    .height(glyph)
-                    .content_fit(ContentFit::Contain),
-            ),
-            (Some(Face::Photo(handle)), _) => widget::image(handle)
+        let covering = match self.face {
+            Some(Face::Icon(source)) => drawing::laid(&source, self.size, look.scale),
+            Some(Face::Photo(photo)) => Some(photo),
+            None => None,
+        };
+        let inside: Element<'a, M> = match (covering, self.mark) {
+            (Some(picture), _) => widget::image(picture)
                 .content_fit(ContentFit::Cover)
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .border_radius(corner)
+                .opacity(shown)
                 .into(),
+            (None, Mark::Symbol(glyph)) => centre(look.scale, icon(look, glyph, self.size.icon(), ink)),
+            (None, Mark::Initial(letter)) => initial::letter(letter, self.size.initial(), ink, look.scale),
         };
         let tile = widget::container(inside)
             .width(side)

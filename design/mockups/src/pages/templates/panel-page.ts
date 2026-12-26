@@ -115,7 +115,7 @@ export default page({
   slug: "panel-page",
   title: "Sheet and PanelPage",
   lede: "A shell panel's card under its bar item, and the template inside it: header, tabs, body.",
-  code: { rust: "sheet::sheet", qml: "Sheet", unbuilt: "QML PanelPage: not built yet" },
+  code: { rust: "sheet::sheet", qml: "Sheet, PanelPage" },
   stage: {
     live,
     hint: "press another pill to swap; Esc closes",
@@ -148,7 +148,7 @@ export default page({
       error: "an `ErrorBlock` in the body; the pun stays",
     },
   },
-  focus: doesntApply("no line of its own; the card's edge cuts its controls' glow."),
+  focus: doesntApply("no line of its own; its controls' glow shows whole past its top and sides."),
   content: {
     text: [
       { name: "The title", words: TITLES.notifications, sample: (words: string) => onScreen(notifications({ title: words })) },

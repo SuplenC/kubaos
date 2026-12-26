@@ -10,7 +10,6 @@
 //! `GALLERY_PAYLOAD` names a payload directory with the wallpaper thumbnails
 //! (`wallpapers/<set>/<file>.jpg`); without it, the cards show their placeholder.
 
-use std::borrow::Cow;
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -24,7 +23,6 @@ use iced::Renderer;
 use iced::Size;
 use iced::Theme;
 use iced::advanced::clipboard;
-use iced::advanced::graphics::text::font_system;
 use iced::advanced::renderer;
 use iced::advanced::renderer::Headless;
 use iced::mouse;
@@ -44,6 +42,8 @@ use kubaos_geometry::Rules;
 use kubaos_ui::Look;
 use kubaos_ui::Mode;
 use kubaos_ui::Scale;
+use kubaos_ui::component::toast;
+use kubaos_ui::elevation::Snapshot;
 use kubaos_ui::motion::Motion;
 use kubaos_ui::probe::Collect;
 use kubaos_ui::tokens;
@@ -54,6 +54,7 @@ use crate::app::App;
 use crate::app::F;
 use crate::app::List;
 use crate::app::Message;
+use crate::app::PowerAction;
 use crate::app::Screen;
 use crate::backend::DEMO_BATTERY;
 use crate::backend::Demo;
@@ -89,13 +90,6 @@ impl Out {
             frames: Vec::new(),
             renderer: headless(),
         }
-    }
-}
-
-fn load_fonts() {
-    let mut system = font_system().write().expect("font system lock poisoned");
-    for font in kubaos_ui::text::FONTS {
-        system.load_font(Cow::Borrowed(font));
     }
 }
 
@@ -224,6 +218,10 @@ impl iced::advanced::widget::Operation for Unit {
         iced::advanced::widget::Operation::<crate::reveal::Found>::container(&mut self.0, id, bounds);
     }
 
+    fn custom(&mut self, id: Option<&iced::widget::Id>, bounds: iced::Rectangle, state: &mut dyn std::any::Any) {
+        iced::advanced::widget::Operation::<crate::reveal::Found>::custom(&mut self.0, id, bounds, state);
+    }
+
     fn scrollable(
         &mut self,
         id: Option<&iced::widget::Id>,
@@ -253,6 +251,10 @@ fn settle_app(app: &mut App) {
     app.switched = None;
     app.nudged = None;
     app.hold = held.map(|held| ago(now, held));
+    if let Some(menu) = &mut app.power {
+        menu.opened = ago(now, Duration::from_secs(5));
+    }
+    app.power_left = None;
     if let Some((_, at)) = &mut app.wallpaper {
         *at = ago(now, Duration::from_secs(5));
     }
@@ -306,6 +308,17 @@ fn take_every_look_scrolled(out: &mut Out, name: &str, app: &mut App, scrolled: 
             app.mode = mode;
             app.system_scale = scale.factor();
             let look = app.look();
+            app.power_behind = match app.power.take() {
+                Some(menu) if out.shots.is_some() => {
+                    let behind = behind(&mut out.renderer, app);
+                    app.power = Some(menu);
+                    Some(behind)
+                }
+                menu => {
+                    app.power = menu;
+                    None
+                }
+            };
             let shot = out
                 .shots
                 .as_ref()
@@ -325,6 +338,37 @@ fn take_every_look_scrolled(out: &mut Out, name: &str, app: &mut App, scrolled: 
     }
     app.mode = Mode::Dark;
     app.system_scale = 1.0;
+}
+
+/// The window under the power menu, as the menu's glass is handed it.
+fn behind(renderer: &mut Renderer, app: &App) -> Snapshot {
+    let look = app.look();
+    let mut ui = UserInterface::build(
+        crate::view::view(app),
+        WINDOW,
+        user_interface::Cache::default(),
+        renderer,
+    );
+    let mut messages = Vec::new();
+    let _ = ui.update(
+        &[Event::Window(window::Event::RedrawRequested(app.now))],
+        mouse::Cursor::Unavailable,
+        renderer,
+        &mut clipboard::Null,
+        &mut messages,
+    );
+    ui.draw(
+        renderer,
+        &Theme::Dark,
+        &renderer::Style {
+            text_color: look.colors.on_surface,
+        },
+        mouse::Cursor::Unavailable,
+    );
+    let factor = look.scale.factor();
+    let size = Size::new((WINDOW.width * factor) as u32, (WINDOW.height * factor) as u32);
+    let rgba = renderer.screenshot(size, factor, look.colors.surface);
+    Snapshot::from(window::Screenshot::new(rgba, size, factor))
 }
 
 fn take_setup(out: &mut Out, name: &str, s: &mut Setup) {
@@ -585,6 +629,9 @@ fn install_states(out: &mut Out) {
     app.battery = Some(DEMO_BATTERY);
     let _ = app.update_inner(Message::Click(F::Power));
     take_app(out, "power-menu", &mut app);
+    app.shutting_down = Some(PowerAction::PowerOff);
+    take_app(out, "power-menu-busy", &mut app);
+    app.shutting_down = None;
     let _ = app.update_inner(Message::Click(F::PowerCancel));
 
     app.install = Some(install_at(StepId::Unpack, Duration::from_secs(90)));
@@ -614,8 +661,9 @@ fn install_states(out: &mut Out) {
     let _ = app.go(Screen::Failed);
     take_app(out, "failed-long", &mut app);
     // Halfway through its stay: arrived, not yet leaving.
-    let shown = ago(Instant::now(), kubaos_ui::component::toast::DEFAULT_STAY / 2);
-    app.toast = Some(("Log saved to /root/kubaos-install.log.".into(), shown));
+    let shown = ago(Instant::now(), toast::DEFAULT_STAY / 2);
+    let saved = toast::toast("Log saved to /root/kubaos-install.log.");
+    app.toasts.say(saved, app.motion, shown);
     take_app(out, "failed-log-saved", &mut app);
 }
 
@@ -644,7 +692,7 @@ fn done_states(out: &mut Out) {
 
 /// Every stop and state, taken into `out`.
 fn every_screen(out: &mut Out) {
-    load_fonts();
+    kubaos_ui::text::load_fonts();
     install_tour(out);
     install_states(out);
     done_states(out);
@@ -710,7 +758,7 @@ fn done_frames() {
         .ok()
         .and_then(|f| f.parse().ok())
         .unwrap_or(30);
-    load_fonts();
+    kubaos_ui::text::load_fonts();
     let mut app = done_app(Duration::from_secs(108));
     settle_app(&mut app);
     let arrived = ago(app.now, Duration::from_secs(5));
@@ -746,7 +794,7 @@ fn boxes(node: &kubaos_geometry::Node) -> Vec<&kubaos_geometry::Node> {
 #[test]
 fn wallpapers_note_sits_in_the_footer_beside_continue() {
     use kubaos_geometry::Role;
-    load_fonts();
+    kubaos_ui::text::load_fonts();
     let mut app = app_with(Ok(demo_probe()));
     let _ = app.go(Screen::Wallpapers);
     settle_app(&mut app);

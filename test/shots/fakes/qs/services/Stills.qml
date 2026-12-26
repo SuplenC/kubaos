@@ -1,0 +1,60 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import KubaOS.Components as K
+
+// Stand-in for Stills: the set taken of a desktop holding the Lock page's two windows, Files and
+// Terminal, tiled side by side `size.gap` from the bar's band, from the screen's edges and from
+// each other, each its share of the row in whole pixels and the last taking what is left. A shot
+// holds a window's capture back by its address (`late`).
+QtObject {
+    id: root
+
+    readonly property ShellScreen screen: ShellScreen {}
+    // The addresses of the windows whose capture never lands.
+    property var late: []
+    readonly property real gap: K.Tokens.size.gap
+    readonly property real top: K.Tokens.size.bar + root.gap
+    readonly property real row: root.screen.width - 2 * root.gap
+    readonly property real share: Math.floor((root.row - root.gap) / 2)
+    readonly property var windows: [
+        {
+            address: "0xf11e5",
+            title: "Files",
+            line: "~/Projects/kubaos",
+            x: root.gap,
+            width: root.share
+        },
+        {
+            address: "0x7e2a1",
+            title: "Terminal",
+            line: "cargo build --release",
+            x: root.gap * 2 + root.share,
+            width: root.row - root.share - root.gap
+        }
+    ]
+    readonly property var taken: root.windows.map(window => ({
+                toplevel: {
+                    title: window.title,
+                    line: window.line,
+                    late: root.late.includes(window.address)
+                },
+                address: window.address,
+                x: window.x,
+                y: root.top,
+                width: window.width,
+                height: root.screen.height - root.top - root.gap
+            }))
+
+    function take(): void {
+        console.log("stills: take");
+    }
+
+    function forget(): void {
+        console.log("stills: forget");
+    }
+
+    function on(screen: var): var {
+        return root.taken;
+    }
+}

@@ -156,15 +156,34 @@ fn a_core_is_written_as_its_tone_and_how_far_to_white() {
 }
 
 #[test]
-fn a_state_model_recipe_is_not_built_into_the_module_yet() {
+fn a_state_model_recipe_is_a_recipe_over_the_live_roles() {
     let module = module();
 
+    assert!(module.contains("pub const PRIMARY_UNLIT: Recipe = Recipe {"));
     assert!(
-        !module.contains("PRIMARY_UNLIT"),
-        "an OKLCH recipe isn't a `Derived` or `Darkened`"
+        module.contains("        base: Base::Recipe(&PRIMARY_UNLIT),"),
+        "`primary_glass` starts from it"
     );
     assert!(
         !module.contains("    primary_unlit: "),
-        "nor a fixed value in a palette"
+        "no palette holds a fixed value"
     );
+}
+
+#[test]
+fn a_recipe_that_fits_text_names_what_it_is_text_on() {
+    let module = module();
+
+    assert!(module.contains("pub const PRIMARY_REST: Recipe = Recipe {"));
+    assert!(module.contains("            Base::Role(Role::SurfaceContainerHigh),"));
+    assert!(module.contains("        minimum: 4.5,"));
+}
+
+#[test]
+fn every_step_s_layers_grow_from_their_base_by_the_step() {
+    let module = module();
+
+    assert!(module.contains("ElevationLayer::Contact => 4,"));
+    assert!(module.contains("ElevationLayer::Ambient => step * 16,"));
+    assert!(module.contains("pub const ELEVATION_LIGHT_RIM: f32 = 0.06;"));
 }

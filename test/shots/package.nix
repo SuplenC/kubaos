@@ -103,8 +103,8 @@ let
     }
   ];
   # HAZARD: only these directories. nixpkgs' `makeFontsConf` adds the system's and the user's
-  # fonts and /etc/fonts/conf.d, and a shot would then depend on the machine. kubaos-ui's M PLUS 1
-  # is a subset for iced; the full family is listed first, so fontconfig prefers it.
+  # fonts and /etc/fonts/conf.d, and a shot would then depend on the machine. kubaos-ui's fonts
+  # hold M PLUS 1 Accents, the accents' family; the whole M PLUS 1 is the initials'.
   fonts = writeText "kubaos-shots-fonts.conf" ''
     <?xml version="1.0"?>
     <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
@@ -156,6 +156,8 @@ let
   python = python3.withPackages (p: [ p.pillow ]);
   tools = [
     qt6.qtdeclarative
+    # qsb, which bakes KubaOS.Components' shaders in the staged trees (qml/bake-shaders).
+    qt6.qtshadertools
     sway-unwrapped
     imagemagick
     python

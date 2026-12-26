@@ -251,13 +251,13 @@ fn setting<'a>(app: &'a App, glyph: Icon, title: &'a str, sub: &'a str, on: bool
                 .push(text(title, Type::BodyStrong, c.on_surface))
                 .push(text(sub, Type::Small, c.on_surface_variant)),
         )
-        .push(switch(
-            look,
-            on,
-            app.switch_progress(f),
-            Some(Message::Click(f)),
-            app.is_focused(f),
-        ))
+        .push(
+            switch(on)
+                .progress(app.switch_progress(f))
+                .on_toggle(Message::Click(f))
+                .focused(app.is_focused(f))
+                .view(look),
+        )
         .into()
 }
 
@@ -291,18 +291,18 @@ pub(super) fn disk<'a>(app: &'a App, look: &Look) -> El<'a> {
     let apart = Space::S20;
     stack(look, apart)
         .height(Extent::Fill)
-        .push(header(
-            look,
-            jp::DISK,
-            "Where it goes",
-            "Pick a disk, then decide whether whatever's on it gets to live.",
-        ))
+        .push(
+            header(look, jp::DISK, "Where it goes")
+                .subtitle("Pick a disk, then decide whether whatever's on it gets to live."),
+        )
         .push(
             scroll(look, sections)
                 .id(ids::DISK_SCROLL)
                 .height(Extent::Fill)
                 .room_above(apart)
-                .room_below(FOOTER_GAP),
+                .room_below(FOOTER_GAP)
+                .head_fade()
+                .foot_fade(),
         )
         .into()
 }
@@ -398,7 +398,7 @@ fn disk_encryption<'a>(app: &'a App, look: &Look) -> El<'a> {
                         .push(labelled(
                             look,
                             "Confirm the passphrase",
-                            Some(show_toggle(app, look)),
+                            Some(show_toggle(app).into()),
                             input_state(app, F::LuksConfirm, "", None, invalid(mismatch), look),
                             ui::confirm_note(look, &f.luks, &f.luks_confirm),
                         )),
@@ -407,5 +407,5 @@ fn disk_encryption<'a>(app: &'a App, look: &Look) -> El<'a> {
             );
         }
     }
-    card(look, encryption)
+    card(look, encryption).into()
 }

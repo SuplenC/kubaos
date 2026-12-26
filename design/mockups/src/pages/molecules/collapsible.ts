@@ -27,12 +27,12 @@ function details(): HTMLElement {
 
 /** A process's details and what can be done to it: controls inside, which take Tab while it is open. */
 function actions(): HTMLElement {
-  return stack("s12", "start", details(), row("s8", "centre", button({ label: "Stop", kind: "Tonal", size: "Sm" }), button({ label: "End", kind: "Text", size: "Sm" })));
+  return stack("s12", "start", filling(details()), row("s8", "centre", button({ label: "Stop", kind: "Tonal", size: "Sm" }), button({ label: "End", kind: "Text", size: "Sm" })));
 }
 
 /** A process's threads, one a line: a section long enough to scroll past its header. */
 function threads(): HTMLElement {
-  const names = ["firefox", "Gecko_IOThread", "Timer", "Socket Thread", "JS Watchdog", "Backgro~Pool #1", "Backgro~Pool #2", "DOM Worker", "ImageIO", "Renderer", "Compositor", "Cache2 I/O", "dconf worker", "gmain"];
+  const names = ["firefox", "Gecko_IOThread", "Timer", "Socket Thread", "JS Watchdog", "Backgro~Pool #1", "Backgro~Pool #2", "DOM Worker", "ImageIO", "Renderer", "Compositor", "Cache2 IO", "dconf worker", "gmain"];
   return stack("s4", "start", ...names.map((name, index) => wrapped(`${4127 + index} · ${name} · sleeping`, "small", "on_surface_variant")));
 }
 
@@ -115,7 +115,7 @@ const OPENS: Move = {
     { part: "what it holds", on: "a process", target: ".k-collapsible-content", property: "opacity", from: 0, to: 1, duration: "short", curve: "standard" },
   ],
   back: "cuts",
-  sample: moving(true),
+  sample: moving(false),
 };
 
 const CLOSES: Move = {
@@ -141,7 +141,7 @@ const RAIL_LIGHTS: Move = {
 
 const RAIL_CLOSES: Move = {
   name: "Closing from the rail",
-  what: "A press flares the line over `micro`, then it closes; a header scrolled away scrolls back into view.",
+  what: "A press flares the line over `micro`, then it closes; a header scrolled away scrolls back over `medium` on `standard`.",
   tracks: [
     { part: "the rail, pressed", on: "an open process", target: RAIL, property: "--press", from: 0, to: 1, duration: "micro", curve: "standard" },
     { part: ROOM_PART, on: "an open process", target: ".k-collapsible", property: "--collapsible-open", from: 1, to: 0, duration: "short", cue: "micro", curve: "standard_accel" },

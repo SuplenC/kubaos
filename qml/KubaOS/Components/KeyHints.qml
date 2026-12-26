@@ -8,8 +8,7 @@ import KubaOS.Components as K
 // The hints are `hints`, a list of `[combination, what]` pairs, or `text` in the form Kotodama
 // and the menu write them, `↵ Open · Tab Enter app · ⌃K Actions`: each part's first word the
 // combination, the rest what it does. A combination is written `Ctrl+K`; each of its keys is a
-// keycap of its own, and so is each modifier or arrow glyph written together (`⌃K`, `↑↓`);
-// only `+` parts the rest, so `Left Alt` is one key. A hint that would pass `room` is left out
+// keycap of its own (`Keys.split`). A hint that would pass `room` is left out
 // whole, and so is every hint after it, so none is cut through a keycap.
 //
 // HAZARD: no layout primitives in here; each box is placed with token arithmetic, and the
@@ -47,35 +46,9 @@ Item {
         });
     }
 
-    // The keys of `combination`, one keycap each, as `keycap::keys` splits them.
-    function keys(combination: string): var {
-        if (combination === "+")
-            return ["+"];
-        const glyphs = "⌃⇧⌥⌘↑↓←→↵⌫⌦";
-        const found = [];
-        for (const part of combination.split("+")) {
-            let word = "";
-            const push = text => {
-                const trimmed = text.trim();
-                if (trimmed !== "")
-                    found.push(trimmed);
-            };
-            for (const c of part) {
-                if (glyphs.includes(c)) {
-                    push(word);
-                    push(c);
-                    word = "";
-                } else {
-                    word += c;
-                }
-            }
-            push(word);
-        }
-        return found;
-    }
-
     implicitWidth: line.width
-    implicitHeight: Tokens.size.keycap
+    // With no hint shown it draws nothing and takes no room.
+    implicitHeight: line.height
 
     // The hints that fit, side by side: the box iced's row of them is, which the geometry check
     // holds this to, as it holds each hint and its keys below.
@@ -98,7 +71,7 @@ Item {
             }
             return end;
         }
-        height: Tokens.size.keycap
+        height: line.width > 0 ? Tokens.size.keycap : 0
 
         // By count, not by the pairs themselves: a new text with as many hints keeps the same
         // delegates and only rebinds their words, rather than making them all again.
@@ -112,7 +85,7 @@ Item {
 
                 required property int index
                 readonly property var pair: root.shown[hint.index] ?? ["", ""]
-                readonly property var caps: root.keys(hint.pair[0])
+                readonly property var caps: K.Keys.split(hint.pair[0])
                 readonly property string does: hint.pair[1]
                 readonly property Item before: hint.index > 0 ? hints.itemAt(hint.index - 1) : null
                 readonly property var probe: ({
@@ -154,7 +127,7 @@ Item {
                     id: what
 
                     x: keys.width + Tokens.space.s8
-                    y: K.Look.snap((Tokens.size.keycap - Tokens.type.caption.line) / 2, root.dpr)
+                    y: K.Look.centre(Tokens.size.keycap - Tokens.type.caption.line, root.dpr)
                     visible: hint.does !== ""
                     text: hint.does
                     style: Tokens.type.caption

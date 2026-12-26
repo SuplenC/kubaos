@@ -49,7 +49,7 @@ What KubaOS ships, draws on or is designed around.
 | playerctl | Media keys and the shell's player controls | Tony Crisci | LGPL-3.0 | [github.com/acrisci/playerctl](https://github.com/acrisci/playerctl) |
 | polkit | Lets the shell and Kōbō ask for an administrator's password | David Zeuthen | LGPL-2.0-or-later | [github.com/polkit-org/polkit](https://github.com/polkit-org/polkit) |
 | Qalculate! (`qalc`) | The fallback calculator | Hanna Knutsson | GPL-2.0-or-later | [qalculate.github.io](http://qalculate.github.io) |
-| Qt 6 | The toolkit the shell and `KubaOS.Components` run on, with Qt Multimedia, Qt 5 Compat and Qt Image Formats | The Qt Company Ltd. | LGPL-3.0-or-later, GPL-2.0-or-later | [qt.io](https://www.qt.io/) |
+| Qt 6 | The toolkit the shell and `KubaOS.Components` run on, with Qt Multimedia, Qt 5 Compat and Qt Image Formats; Qt Shader Tools' `qsb` bakes the library's shaders (`qml/bake-shaders`) | The Qt Company Ltd. | LGPL-3.0-or-later, GPL-2.0-or-later | [qt.io](https://www.qt.io/) |
 | qt5ct | Qt 5 apps' theme and font settings | trialuser02 | BSD | [sourceforge.net/projects/qt5ct](https://sourceforge.net/projects/qt5ct/) |
 | qt6ct | Qt 6 apps' theme and font settings | trialuser | BSD-2-Clause | [opencode.net/trialuser/qt6ct](https://www.opencode.net/trialuser/qt6ct) |
 | Quickshell | The desktop shell's runtime: the bar, panels, lock screen and Command menu are QML on it (`config/quickshell/`) | outfoxxed | LGPL-3.0 | [quickshell.outfoxxed.me](https://quickshell.outfoxxed.me) |
@@ -305,13 +305,14 @@ What the workspace's crates depend on directly.
 | `async-io` | The event loop zbus runs on in the automount and the Bluetooth agent | Stjepan Glavina | Apache-2.0 OR MIT | [github.com/smol-rs/async-io](https://github.com/smol-rs/async-io) |
 | `base64` | Encodes the Apps catalog actions' file contents | Marshall Pierce | MIT OR Apache-2.0 | [github.com/marshallpierce/rust-base64](https://github.com/marshallpierce/rust-base64) |
 | `clap` | The `kubaos` command's arguments | clap's individual contributors | MIT OR Apache-2.0 | [github.com/clap-rs/clap](https://github.com/clap-rs/clap) |
-| `crc32fast` | Checksums in the cursor theme's archive | Sam Rijs and Alex Crichton | MIT OR Apache-2.0 | [github.com/srijs/rust-crc32fast](https://github.com/srijs/rust-crc32fast) |
+| `crc32fast` | Checksums in the cursor theme's archive, and of the weather's kept MeteoAlarm areas | Sam Rijs and Alex Crichton | MIT OR Apache-2.0 | [github.com/srijs/rust-crc32fast](https://github.com/srijs/rust-crc32fast) |
 | `flate2` | Unpacks apt's package lists in `kubaos-apps-verify` | Alex Crichton and Josh Triplett | MIT OR Apache-2.0 | [github.com/rust-lang/flate2-rs](https://github.com/rust-lang/flate2-rs) |
 | `futures-lite` | Waits on D-Bus signals in the automount and the Bluetooth agent | Stjepan Glavina and contributors to futures-rs | Apache-2.0 OR MIT | [github.com/smol-rs/futures-lite](https://github.com/smol-rs/futures-lite) |
 | `iced` | The toolkit of `kubaos-ui`, Kōbō and the specimen | Héctor Ramón Jiménez | MIT | [github.com/iced-rs/iced](https://github.com/iced-rs/iced) |
 | `iced_runtime` | Draws screens without a window, for the screenshots and the geometry check | Héctor Ramón Jiménez | MIT | [github.com/iced-rs/iced](https://github.com/iced-rs/iced) |
 | `iced_test` | Lays views out headlessly in the tests | Héctor Ramón Jiménez | MIT | [github.com/iced-rs/iced](https://github.com/iced-rs/iced) |
-| `iced_tiny_skia` (patched copy in `vendor/`) | iced's software renderer, patched to place and clip images exactly | Héctor Ramón Jiménez | MIT | [github.com/iced-rs/iced](https://github.com/iced-rs/iced) |
+| `iced_tiny_skia` (patched copy in `vendor/`) | iced's software renderer, patched to place and clip images exactly and to fade a group or cut it to rounded corners | Héctor Ramón Jiménez | MIT | [github.com/iced-rs/iced](https://github.com/iced-rs/iced) |
+| `iced_wgpu` (patched copy in `vendor/`) | iced's graphics card renderer, patched to fade a group or cut it to rounded corners | Héctor Ramón Jiménez | MIT | [github.com/iced-rs/iced](https://github.com/iced-rs/iced) |
 | `image` | Reads and writes the wallpapers' depth layers and Kōbō's pictures | The image-rs Developers | MIT OR Apache-2.0 | [github.com/image-rs/image](https://github.com/image-rs/image) |
 | `jiff` | Dates, times and zones for the clock, the counters, idle and power | Andrew Gallant | Unlicense OR MIT | [github.com/BurntSushi/jiff](https://github.com/BurntSushi/jiff) |
 | `kamadak-exif` | The photo import's capture dates | KAMADA Ken'ichi | BSD-2-Clause | [github.com/kamadak/exif-rs](https://github.com/kamadak/exif-rs) |
@@ -321,7 +322,8 @@ What the workspace's crates depend on directly.
 | `log` | The services' logs | The Rust Project Developers | MIT OR Apache-2.0 | [github.com/rust-lang/log](https://github.com/rust-lang/log) |
 | `ort` | ONNX Runtime from Rust, for the depth models | pyke.io and Nicolas Bigaouette | MIT OR Apache-2.0 | [github.com/pykeio/ort](https://github.com/pykeio/ort) |
 | `png` | Writes the specimen's screenshots | The image-rs Developers | MIT OR Apache-2.0 | [github.com/image-rs/image-png](https://github.com/image-rs/image-png) |
-| `resvg` | Renders Bibata's SVG cursors in the wallpaper's colour | The Resvg Authors | Apache-2.0 OR MIT | [github.com/linebender/resvg](https://github.com/linebender/resvg) |
+| `resvg` | Renders Bibata's SVG cursors in the wallpaper's colour, and reads and draws an app's icon for its tile | The Resvg Authors | Apache-2.0 OR MIT | [github.com/linebender/resvg](https://github.com/linebender/resvg) |
+| `roxmltree` | Reads MeteoAlarm's warning feeds and CAP documents in `kubaos-weather` | Yevhenii Reizner | MIT OR Apache-2.0 | [github.com/RazrFalcon/roxmltree](https://github.com/RazrFalcon/roxmltree) |
 | `rustix` | System calls without `unsafe`: priorities, terminals, files, the swap's counters | Dan Gohman and Jakub Konka | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [github.com/bytecodealliance/rustix](https://github.com/bytecodealliance/rustix) |
 | `serde` | Reads and writes every settings and state file | Erick Tryzelaar and David Tolnay | MIT OR Apache-2.0 | [github.com/serde-rs/serde](https://github.com/serde-rs/serde) |
 | `serde_json` | JSON for the engine's events, the CLI and the geometry dumps | Erick Tryzelaar and David Tolnay | MIT OR Apache-2.0 | [github.com/serde-rs/json](https://github.com/serde-rs/json) |
@@ -341,7 +343,7 @@ What the mockups (`design/mockups/`) ship to the page.
 
 | Name | What KubaOS uses it for | Creators | Licence | Link |
 |---|---|---|---|---|
-| `atmos-fx` | Rain, snow and hail over the weather's skies (`design/mockups/src/lib/weather-sky.ts`) | Carson Ye and contributors | MIT | [github.com/Whynotmetoo/atmos-fx](https://github.com/Whynotmetoo/atmos-fx) |
+| `atmos-fx` | Rain, snow and hail over the weather's skies: the mockups' (`design/mockups/src/lib/weather-sky.ts`), and ported to QML for the shell's (`qml/KubaOS/Components/falling.js` and `shaders/falling.frag`) | Carson Ye and contributors | MIT | [github.com/Whynotmetoo/atmos-fx](https://github.com/Whynotmetoo/atmos-fx) |
 
 ### Fonts, icons, cursors and sounds
 
@@ -354,7 +356,7 @@ What the mockups (`design/mockups/`) ship to the page.
 | Geist and Geist Mono | The interface and monospace fonts, and a generated app icon's initial, outlined ([`Geist-OFL.txt`](crates/kubaos-ui/assets/fonts/Geist-OFL.txt)) | The Geist Project Authors: Basement.studio, Vercel, Andrés Briganti, Guido Ferreyra and Mateo Zaragoza | OFL-1.1 | [github.com/vercel/geist-font](https://github.com/vercel/geist-font) |
 | JetBrains Mono (Nerd Fonts build) | A terminal font to pick | Philipp Nurullin and Konstantin Bulenkov (JetBrains) | OFL-1.1 | [nerdfonts.com](https://nerdfonts.com/) |
 | Lucide | One of the icon sets the specimen compares ([licence](crates/kubaos-specimen/assets/icons/lucide-LICENSE.txt)) | Lucide Icons and Contributors | ISC | [npmjs.com/package/lucide-static](https://www.npmjs.com/package/lucide-static) |
-| M PLUS 1 | The Japanese accents: the weekday kanji, 曜日 and 東京, and a generated app icon's kana or kanji, outlined ([`MPLUS1-OFL.txt`](crates/kubaos-ui/assets/fonts/MPLUS1-OFL.txt)) | The M+ FONTS Project Authors: Coji Morishita | OFL-1.1 | [github.com/coz-m/MPLUS_FONTS](https://github.com/coz-m/MPLUS_FONTS) |
+| M PLUS 1 | The Japanese accents, bundled as M PLUS 1 Accents, a subset of the Medium weight under a name of its own: the weekday kanji, 曜日 and 東京; an app's kana or kanji initial, in the installed family; and a generated app icon's kana or kanji, outlined ([`MPLUS1-OFL.txt`](crates/kubaos-ui/assets/fonts/MPLUS1-OFL.txt)) | The M+ FONTS Project Authors: Coji Morishita | OFL-1.1 | [github.com/coz-m/MPLUS_FONTS](https://github.com/coz-m/MPLUS_FONTS) |
 | Material Symbols | One of the icon sets the specimen compares ([licence](crates/kubaos-specimen/assets/icons/material-LICENSE.txt)) | Google | Apache-2.0 | [github.com/google/material-design-icons](https://github.com/google/material-design-icons) |
 | Nerd Fonts | Patches the terminal fonts with icons | Ryan L McIntyre | MIT for the patcher; each font keeps its own licence | [github.com/ryanoasis/nerd-fonts](https://github.com/ryanoasis/nerd-fonts) |
 | Noto | The system's fallback fonts, CJK and colour emoji included | Google | OFL-1.1 | [google.com/get/noto](https://www.google.com/get/noto/) |
@@ -369,14 +371,18 @@ What the mockups (`design/mockups/`) ship to the page.
 | Android Studio's release list | Where an install finds Android Studio's newest stable release and its sha256 | JetBrains s.r.o. | Its terms of service | [jb.gg/android-studio-releases-list.json](https://jb.gg/android-studio-releases-list.json) |
 | Blender's download server | Where an install finds Blender's newest release, from its folder listing, and its `.sha256` file | Blender Foundation | Its terms of service | [download.blender.org/release](https://download.blender.org/release/) |
 | Cachix | The `kuba-os` binary cache that CI fills and `kubaos update` reads | Cachix | Its terms of service | [kuba-os.cachix.org](https://kuba-os.cachix.org) |
+| Copernicus Atmosphere Monitoring Service (CAMS) | The air quality forecast behind Open-Meteo's air quality, which the clock card's air tile shows | ECMWF, for the European Union's Copernicus programme | The Copernicus licence, free use with attribution | [atmosphere.copernicus.eu](https://atmosphere.copernicus.eu) |
+| GeoNames | The places behind Open-Meteo's city search, which "Home city…" and the extra clocks' cities are found in | GeoNames | CC-BY-4.0 | [geonames.org](https://www.geonames.org) |
 | GitHub | Hosts KubaOS and Kotodama, runs CI (Actions) and the mockup site (Pages); its releases API finds `kubaos update`'s changelog, the Bitwarden CLI's releases and the Apps catalog's newest releases and their digests | GitHub, Inc. | Its terms of service | [github.com](https://github.com) |
 | GNOME's connectivity check | The endpoint NetworkManager's internet check asks (`nmcheck.gnome.org`), which decides whether the cable or the Wi-Fi carries the traffic | The GNOME Foundation | Its terms of service | [nmcheck.gnome.org](http://nmcheck.gnome.org/check_network_status.txt) |
 | Helm's download server | Serves Helm's release tarballs and the `.sha256sum` beside each, which an install of Helm checks against the release's signature | The Helm Authors | Its terms of service | [get.helm.sh](https://get.helm.sh) |
 | Hugging Face | Serves the Depth Anything V2 Small model the depth Suite downloads | Hugging Face | Its terms of service | [huggingface.co](https://huggingface.co) |
 | JetBrains' release API | Where an install finds JetBrains Toolbox's newest release and its sha256 | JetBrains s.r.o. | Its terms of service | [data.services.jetbrains.com](https://data.services.jetbrains.com/products/releases?code=TBA&latest=true&type=release) |
+| MeteoAlarm | The official weather warnings of a European city on the clock card: the countries' feeds, each warning's CAP document, and the file of its warning areas' shapes, which the machine fetches and keeps in its cache and is never shipped; each warning names the national service that issued it, its level and its time of issue, "Warnings from MeteoAlarm" links meteoalarm.org, and its tooltip is the disclaimer, as its terms ask | EUMETNET, with its members, the national meteorological and hydrological services that issue the warnings (named in `crates/kubaos-weather/src/warnings/sources.rs`) | Terms equivalent to CC-BY-4.0, with requirements of their own: the service's name, the time of issue, a link to meteoalarm.org, a delay of under five minutes on average and never over ten, and its disclaimer | [meteoalarm.org](https://meteoalarm.org/en/live/page/terms-and-conditions) |
 | Mojang's launcher download | The Minecraft Launcher's tarball, whose `Last-Modified` time is the version an install takes, as Mojang publishes no digest | Mojang Studios | Its terms of service | [launcher.mojang.com/download](https://launcher.mojang.com/download/Minecraft.tar.gz) |
+| National Weather Service | The official weather warnings of a city in the United States on the clock card, from its API's active alerts for the city's point; each names its office | The US National Weather Service (NOAA) | Public domain, as a work of the US government | [weather.gov](https://www.weather.gov/disclaimer) |
 | Navicat's download server | Navicat Premium Lite's AppImage, whose `Last-Modified` time is the version an install takes, as Navicat publishes no digest | PremiumSoft CyberTech Ltd. | Its terms of service | [dn.navicat.com/download](https://dn.navicat.com/download/navicat18-premium-lite-en-x86_64.AppImage) |
-| Open-Meteo | The forecast source the clock's weather is designed around; the clock popup's "Weather from Open-Meteo" is the attribution its data licence asks for | Open-Meteo | The API's code AGPL-3.0-or-later; the weather data CC-BY-4.0 | [open-meteo.com](https://open-meteo.com) |
+| Open-Meteo | The clock card's and the bar's weather: the forecast, the air quality and the city search `kubaos-weather` reads; the clock card's "Weather from Open-Meteo" is the attribution its data licence asks for | Open-Meteo | The API's code AGPL-3.0-or-later; the weather data CC-BY-4.0 | [open-meteo.com](https://open-meteo.com) |
 | Proton Pass's release feed | Where an install finds Proton Pass's newest release out to everyone and its sha512 | Proton AG | Its terms of service | [proton.me/download/PassDesktop/linux/x64/version.json](https://proton.me/download/PassDesktop/linux/x64/version.json) |
 
 ### Credits kept beside the files they cover

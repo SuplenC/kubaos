@@ -14,7 +14,7 @@ import { rowOfControls } from "../row-sample.ts";
 
 const VALUE: Words = { short: "tuxedo", long: "tuxedo-workstation-in-the-living-room" };
 const PLACEHOLDER: Words = { short: "Name", long: "Your full name, as it appears on your ID" };
-const LABEL: Words = { short: "Hostname", long: "The name this computer shows on your network" };
+const LABEL: Words = { short: "Hostname", long: "Name on the network" };
 const NOTE: Words = { short: "Optional.", long: "Letters, digits and dashes, up to 63 characters: it names this computer to every device on your network." };
 const ERROR: Words = { short: "Required.", long: "That's not an email address: it needs an @ and a domain after it, like kuba@example.com. Typo?" };
 
@@ -200,7 +200,7 @@ export default page({
     },
     rows: nonEmpty(ROWS.map((each) => ({ name: each.name, cell: (state: Shown) => cell(each, state) }))),
     looks: {
-      rest: "`surface_container_high`, an `outline_variant` hairline",
+      rest: "`surface_container_high`, an `outline` hairline",
       lit: "fill to `…_highest`, the tube and glow, the caret if typing",
       disabled: "grey: no line, no glow, no caret, no Tab stop",
       error: "`error` hairline; lit, tube, glow and caret in `error`",

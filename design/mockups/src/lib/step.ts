@@ -101,6 +101,14 @@ function bead(symbol: Element): HTMLElement {
   return box;
 }
 
+/** Puts a step's chip under its words, the last line of their stack, or back at the row's end. */
+function placeChip(element: Element, under: boolean): void {
+  const line = element.firstElementChild;
+  const chip = line?.querySelector(":scope > .k-chip, :scope > .k-stack > .k-chip");
+  const place = under ? line?.querySelector(":scope > .k-stack") : line;
+  if (chip && place && chip.parentElement !== place) place.append(chip);
+}
+
 /**
  * Puts `end` under the words while the room beside it would leave the title less than its first
  * word. The room is the row's less the symbol, the chip and the gaps, read from layout, which the
@@ -117,8 +125,9 @@ function chipGivesWay(element: HTMLElement, line: HTMLElement, end: HTMLElement,
     const room = line.clientWidth - symbol - between - end.offsetWidth;
     element.toggleAttribute("data-chip-under", room < Math.ceil(advance("body_strong", first) * scale));
     // Steps side by side in a list keep their chips in one column: one under puts them all under.
-    const list = element.parentElement;
-    list?.toggleAttribute("data-chips-under", [...list.children].some((each) => each.hasAttribute("data-chip-under")));
+    const steps = [...(element.parentElement?.children ?? [element])].filter((each) => each.matches(".k-step"));
+    const under = steps.some((each) => each.hasAttribute("data-chip-under"));
+    for (const each of steps) placeChip(each, under);
   }).observe(line);
 }
 

@@ -10,11 +10,12 @@
 // It names every player that disagrees and fails. The browser is nixpkgs' Playwright Chromium
 // (`PLAYWRIGHT_BROWSERS_PATH`, set by `nix develop`).
 //
-// Each call into the page waits 30 to 70 ms for the renderer, which every other player on the
-// page keeps busy playing. A seek is one call to find where to click, the click, and one call to
-// read what it held. Each page in each setting runs in a page of its own, `MOCKUPS_JOBS` of them
-// at once, one per CPU unless set: the players' playing keeps a CPU busy each, so more than that
-// only takes turns. What it says reads by page, then setting, whatever finishes first.
+// Each call into the page waits for the renderer, which the players in view keep busy playing; a
+// player out of view holds, as the page's live samples do. A seek is one call to find where to
+// click, the click, and one call to read what it held. Each page in each setting runs in a page of
+// its own, `MOCKUPS_JOBS` of them at once, one per CPU unless set: the players' playing keeps a CPU
+// busy each, so more than that only takes turns. What it says reads by page, then setting, whatever
+// finishes first.
 
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -60,7 +61,12 @@ async function held(page: Page, index: number): Promise<Held> {
     // The player's clock is its own script animations: a CSS animation or transition on the
     // sample (a spinner's spin) runs on the component's clock, not the player's.
     const time = Number(stage.getAnimations({ subtree: true }).find((animation) => !(animation instanceof CSSAnimation || animation instanceof CSSTransition))?.currentTime ?? 0);
-    const value = (element: Element, property: string) => Number(getComputedStyle(element).getPropertyValue(property));
+    // A length is read in logical pixels, as its recipe holds it.
+    const value = (element: Element, property: string) => {
+      const style = getComputedStyle(element);
+      const [, pixels] = /^(.*)px$/.exec(style.getPropertyValue(property)) ?? [];
+      return pixels === undefined ? Number(style.getPropertyValue(property)) : Number(pixels) / (Number(style.getPropertyValue("--scale")) || 1);
+    };
     const curves = [...plot.querySelectorAll<SVGPathElement>(".page-plot-curve")];
     const undashed = (curve: SVGPathElement, test: (curve: SVGPathElement) => boolean) => {
       const dash = curve.style.strokeDasharray;
@@ -144,8 +150,9 @@ async function ranges(page: Page): Promise<Map<string, { from: number; to: numbe
   for (const list of Object.values(recipes ?? {})) {
     if (!Array.isArray(list)) continue;
     for (const move of list as { name: string; tracks: unknown; reduced: unknown; daylight?: unknown; unflickered?: unknown }[]) {
+      const at = (end: { value: number } | { logicalPx: number }) => ("value" in end ? end.value : end.logicalPx);
       const of = (tracks: unknown) =>
-        (tracks as { from: { value: number }; to: { value: number } }[]).map((track) => ({ from: track.from.value, to: track.to.value }));
+        (tracks as { from: Parameters<typeof at>[0]; to: Parameters<typeof at>[0] }[]).map((track) => ({ from: at(track.from), to: at(track.to) }));
       found.set(`${move.name}|tracks`, of(move.tracks));
       if (move.reduced !== "same") found.set(`${move.name}|reduced`, of(move.reduced));
       if (move.daylight) found.set(`${move.name}|daylight`, of(move.daylight));
@@ -251,6 +258,8 @@ async function testPage(page: Page, origin: string, level: string, slug: string,
     for (let i = 0; i < (await alone.count()); i++) {
       for (const pointer of pointers(i)) {
         if ((await pointer.count()) === 0) continue;
+        // In the middle of the window: scrolled only just into view, it can sit under the site's toolbar, which takes the pointer.
+        await pointer.evaluate((element) => element.scrollIntoView({ block: "center" }));
         await pointer.hover();
         const picked = await player.evaluate((element, i) => {
           const of = (selector: string) => [...element.querySelectorAll(`${selector}[data-picked]`)].map((item) => item.getAttribute("data-pick"));

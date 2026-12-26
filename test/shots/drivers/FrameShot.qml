@@ -1,18 +1,20 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import KubaOS.Components as K
 import qs.services
+import qs.settings
 import qs.modules.frame
 
-// The shell's frame for one screen over the wallpaper, as Frame.qml draws it (bar, border,
-// shadow, scrim), with one panel open.
+// One screen's desktop over the wallpaper, as Frame.qml draws it (the bar and the cards), with one
+// panel open.
 //
 //   qml FrameShot.qml -- MODE OUT PANEL [STATE]
 //
-// PANEL is a name Panels opens (controlcenter, clock, sysmon, powermenu, wallpaper), or osd,
-// notifications (the popups, the peek or the panel), or bar (nothing open). STATE puts the panel
-// in a state, through the services and public properties only, so the driver works with any
-// version of the panel:
+// PANEL is a name Panels opens (controlcenter, clock, sysmon, powermenu, wallpaper,
+// timekeeping), or osd, notifications (the popups, the peek or the panel), or bar (nothing open).
+// STATE puts the panel in a state, through the services and public properties only, so the driver
+// works with any version of the panel:
 //   controlcenter: "" and wifi (the Wi-Fi tab),
 //                  wifi-form (a secured network's form, a password typed), wifi-error (the
 //                  same, the password turned down), wifi-leaving (a network gone out of range
@@ -30,8 +32,16 @@ import qs.modules.frame
 //                  Wi-Fi scan that has found nothing yet, the history cleared), proxy (the Proxy
 //                  tile's detail open, the local network let through), proxy-lan-off (the same,
 //                  the local network blocked), proxy-openvpn (the detail of an OpenVPN VPN)
-//   clock: answer (a question typed into the search), settings, select-closed (the settings'
-//          holidays select open, then the popup closed as a keybind closes it)
+//   clock: "" (the clock view, four cities), weather (home's weather), city (Cairo's weather, a
+//          country with no warnings to read), unreachable (Reykjavik's, its warnings out of reach),
+//          long-warning (Seattle's, a long warning cut to three lines), day (home's weather on
+//          its third day), holiday
+//          (1 November picked), long (the cities with the longest names), cities-0, cities-1,
+//          cities-2, cities-3, cities-6, cities-8 (that many cities), aged (a reading 2 h old),
+//          offline (no connection), nocity (no home city, four cities), empty (no home city, no
+//          city), credit-hover, credit-key (home's weather, the forecast's credit under the
+//          pointer, with the keyboard on it), warnings-hover, warnings-key (the same for the
+//          warnings' credit, its disclaimer showing)
 //   sysmon: "" (a disk close to full: Breaking a sweat), fine (every reading fine), critical (the
 //           CPU over its limit), loading (opened on a light sample: the readings and
 //           processes a detailed one brings are placeholders), cached (opened again on the engine's
@@ -39,6 +49,8 @@ import qs.modules.frame
 //           tooltip showing), bare (no GPU, battery or fan), scrolled (scrolled down to the processes, as a short screen shows them),
 //           process (a process's details, scrolled down to them), kill (its Kill asking first)
 //   wallpaper: settings
+//   powermenu: tip (the keyboard moved onto Shut down, its tooltip showing), held (Shut down held
+//              half way)
 //   osd: volume, brightness
 //   notifications: "" (two popups, folded, one with actions and one without), unfolded (the
 //                  one without actions unfolded), held (the stack held as the pointer on it holds
@@ -59,11 +71,34 @@ import qs.modules.frame
 //             auto-invalid (Enter on that), reach (When it reaches taken: a prompt for N), rename
 //             (Coffee's name asked for), rename-invalid (emptied, Enter on it), value (Coffee's
 //             value asked for), value-invalid ("3.5", Enter on it), new (New counter's name asked
-//             for), history (Coffee's changes), history-week (Push-ups' by week, most added
-//             first), history-empty (a counter never changed)
+//             for), history (Coffee's changes), history-highest (Coffee's, highest first),
+//             history-day (Coffee's by day), history-week (Push-ups' by week, most added first),
+//             history-month (Push-ups' by month), history-empty (a counter never changed), long
+//             (Coffee named a long name, cut), translated (that name translated), hint (Coffee's +
+//             pressed with the pointer), many (twelve counters, scrolled half way), none (no
+//             counter: no pill, nothing opens)
+//   timekeeping: "" (a timer running, one paused, the stopwatch stopped with its laps, two alarms
+//                and two countdowns), ringing (Pasta ringing 12 s, the sheet opened by itself),
+//                empty (nothing kept), menu (Release's menu open under it), invalid ("lunch",
+//                Enter on it)
 //   bar: traymenu (the network item's menu open), dnd (the bell crossed out), nobell (no
 //        notification, so no bell), dnd-empty (no notification, the bell crossed out all the same),
-//        preview (the home a live preview of a branch)
+//        preview (the home a live preview of a branch), floating and islands (the other layouts),
+//        maximised, maximised-floating and maximised-islands (a window the size Hyprland gives a
+//        maximised one, under each layout), fullscreen (a window over the whole screen, the bar
+//        away), fullscreen-peek and fullscreen-islands (the bar back over it, as the pointer on the
+//        top edge brings it), marks-NAME (the workspaces' marks: numbers, kanji, dots, dashes, and
+//        current, the numbers with only the shown one's), urgent (a workspace calling, and a
+//        borrowed one), hover-ITEM and press-ITEM (the edge light under an item, or the Command
+//        menu's button: command, workspaces, clock, recording, layout, sysmon, bell,
+//        status), command (the Command menu open), WIDTH, WIDTH-floating and WIDTH-islands (every
+//        item there is, on a screen that wide), more (the ⋯'s menu open on one 1024 wide),
+//        workspacemenu (workspace 1's menu open), workspacesubmenu (its Move to group open),
+//        workspacegroupmenu (Desk's menu open), workspacecarry (workspace 1 carried onto 2),
+//        workspacerefused (Desk full, workspace 1 held over it), workspacerename (Desk's name
+//        typed over)
+//   twins: the control center taking the card over from the system monitor, held part-way: leaving
+//          (the old content on its way out), arriving (the new one on its way in)
 QtObject {
     id: driver
 
@@ -90,6 +125,33 @@ QtObject {
             fillMode: Image.PreserveAspectCrop
             sourceSize.width: driver.screen.width * 2
         }
+    }
+
+    // A window, which the stand-in compositor doesn't have: where Hyprland puts a maximised one, or
+    // over the whole screen.
+    property Component filler: Component {
+        Rectangle {
+            readonly property bool whole: Hypr.fullscreen
+            readonly property int gap: whole ? 0 : K.Tokens.size.gap
+            readonly property int foot: whole ? 0 : Settings.barLayout === "bar" ? K.Tokens.size.bar : K.Tokens.size.gap + K.Tokens.size.bar_strip
+
+            z: -1
+            x: gap
+            y: foot + gap
+            width: driver.screen.width - gap * 2
+            height: driver.screen.height - y - gap
+            radius: whole ? 0 : K.Tokens.radius.surface
+            color: K.Tokens.color.surface
+        }
+    }
+
+    // The bar whose workspaces are held, once its row has grown in: each entry grows from nothing
+    // over `long` as the row is first built, and the `+`s open as long, so a menu opens at the one
+    // it is for, as a right click on a settled row does. The capture waits on until it has opened.
+    property Item bar: null
+    property Timer grown: Timer {
+        interval: 2 * K.Tokens.duration.long
+        onTriggered: driver.workspaces(driver.bar)
     }
 
     property Capture capture: Capture {
@@ -134,6 +196,8 @@ QtObject {
 
     function openPanel(): void {
         const root = driver.window.contentItem;
+        if (driver.panel === "timekeeping")
+            driver.keepTime();
         if (driver.panel === "osd") {
             const osd = driver.find(root, it => it.armed !== undefined && typeof it.show === "function");
             if (!osd) {
@@ -148,20 +212,33 @@ QtObject {
             Panels.current = "notifications";
             if (["panel-expanded", "panel-fan", "panel-keys", "panel-dnd", "panel-unfolded", "panel-menu-closed"].includes(driver.state))
                 notificationsPose.start();
-        } else if (driver.panel === "notifications" && driver.state === "peek") {
-            const popups = driver.find(root, it => it.peeking !== undefined && it.hasPeek !== undefined);
-            if (popups)
-                popups.peeking = true;
-            else
+        } else if (driver.panel === "notifications" && (driver.state === "peek" || driver.state === "fan")) {
+            const peek = driver.find(root, it => it.cards !== undefined && it.overhang !== undefined && it.has !== undefined);
+            if (!peek) {
                 console.warn("shot: no peek found");
-        } else if (driver.panel === "notifications" && driver.state === "fan") {
-            Notifs.showBurst();
-            fanPose.start();
+            } else {
+                peek.shown = true;
+                if (driver.state === "fan")
+                    fanPose.start();
+            }
         } else if (driver.panel === "notifications") {
-            Notifs.showPopups();
+            if (driver.state === "burst")
+                Notifs.showBurst();
+            else if (driver.state === "critical")
+                Notifs.showCritical();
+            else
+                Notifs.showPopups();
             if (driver.state !== "")
                 popupsPose.start();
-        } else if (driver.panel !== "bar") {
+        } else if (driver.panel === "twins") {
+            Panels.current = "sysmon";
+            twinsPose.start();
+        } else if (driver.panel === "bar" && ["fullscreen-peek", "fullscreen-islands"].includes(driver.state)) {
+            if (typeof driver.window.peek === "function") {
+                driver.window.peek();
+                keepPeek.start();
+            }
+        } else if (driver.panel !== "bar" && !(driver.panel === "counters" && driver.state === "none")) {
             Panels.current = driver.panel;
         }
         if (driver.panel === "controlcenter" && driver.state === "wifi-scan")
@@ -170,21 +247,46 @@ QtObject {
             driver.controlCenter(root);
         if (driver.panel === "sysmon" && ["scrolled", "process", "kill", "quotas"].includes(driver.state))
             sysmonPose.start();
-        if (driver.panel === "counters" && driver.state !== "") {
+        if (driver.panel === "powermenu" && driver.state !== "")
+            powerPose.start();
+        if (driver.panel === "counters" && !["", "stop", "long", "translated", "none"].includes(driver.state)) {
             countersPose.start();
             countersCaret.start();
             // When it reaches is taken a beat after Auto reset opens: the shot waits for it.
             if (driver.state === "reach")
                 driver.capture.interval = 2000;
         }
-        if (driver.panel === "clock" && (driver.state === "settings" || driver.state === "select-closed")) {
-            const clock = driver.find(root, it => it.page !== undefined && typeof it.land === "function");
-            if (clock)
-                clock.page = "settings";
+        if (driver.panel === "clock") {
+            // Its live skies held a moment in, as the specimen's are, or they never stop drawing.
+            const card = driver.find(root, it => it.moment !== undefined && it.clock !== undefined);
+            if (card)
+                card.moment = 2;
             else
-                console.warn("shot: no clock popup found");
-            if (driver.state === "select-closed")
+                console.warn("shot: no clock card found");
+            if (driver.state === "day" || driver.state === "holiday")
                 clockPose.start();
+            if (driver.state.startsWith("credit-") || driver.state.startsWith("warnings-"))
+                creditPose.start();
+        }
+        if (driver.panel === "bar" && /^(hover|press)-/.test(driver.state))
+            driver.pointAt(root, driver.state.slice(6), driver.state.startsWith("hover") ? "hovered" : "pressed");
+        if (driver.panel === "bar" && driver.state === "command")
+            MenuRequests.shown = true;
+        if (driver.panel === "bar" && driver.state === "more") {
+            const more = driver.find(root, it => it.tray !== undefined && it.items !== undefined);
+            if (more)
+                more.clicked();
+            else
+                console.warn("shot: no more item found");
+        }
+        if (driver.panel === "bar" && driver.state.startsWith("workspace")) {
+            // The pointer on the workspaces, as it is for a right click: the `+`s and a group's
+            // name take their room before a menu is placed at one of them.
+            const spaces = driver.find(root, it => it.marks !== undefined && it.blocks !== undefined);
+            if (spaces && driver.state.endsWith("menu"))
+                spaces.preview = "hovered";
+            driver.bar = root;
+            driver.grown.start();
         }
         if (driver.panel === "bar" && driver.state === "traymenu") {
             const tray = driver.find(root, it => typeof it.openMenu === "function");
@@ -194,8 +296,125 @@ QtObject {
                 console.warn("shot: no tray found");
         }
         // A panel shot as it closes starts its wait once it has been told to close.
-        if (!driver.state.endsWith("-closed"))
+        if (!driver.state.endsWith("-closed") && driver.panel !== "twins")
             driver.capture.start();
+    }
+
+    // What the clock keeps for a time-keeping shot, before its sheet opens.
+    function keepTime(): void {
+        if (driver.state === "empty")
+            Time.things = [];
+        if (driver.state === "ringing") {
+            Time.things = Time.things.map(thing => thing.key === "timer:1" ? Object.assign({}, thing, {
+                        state: "ended",
+                        rang: Time.at - 12000,
+                        missed: false
+                    }) : thing);
+            Time.ringing = {
+                key: "timer:1",
+                since: Time.at - 12000,
+                soundUntil: Time.at + 168000
+            };
+            // It opened by itself: the keyboard stays with the window in use.
+            Panels.quiet = true;
+        }
+        if (driver.state !== "")
+            timeKeepingPose.start();
+    }
+
+    // The time-keeping sheet posed once it has opened, through what TimeKeepingSheet.qml exposes.
+    property Timer timeKeepingPose: Timer {
+        interval: 700
+        onTriggered: {
+            const root = driver.window.contentItem;
+            const sheet = driver.find(root, it => typeof it.makeTyped === "function");
+            if (!sheet) {
+                console.warn("shot: no time-keeping sheet found");
+                return;
+            }
+            if (driver.state === "menu") {
+                const body = driver.find(sheet, it => typeof it.rowFor === "function");
+                const row = body.rowFor({
+                    key: "countdown:Release"
+                });
+                // As a right click under the row's middle asks for it.
+                row.menuAsked(row.mapToItem(null, row.width / 2, row.height));
+            }
+            if (driver.state === "invalid") {
+                const box = driver.find(sheet, it => it.placeholder !== undefined && it.accepted !== undefined);
+                box.text = "lunch";
+                sheet.makeTyped();
+            }
+        }
+    }
+
+    // The bar's workspaces held in `state`: a menu, a carry or a name typed over.
+    function workspaces(root: Item): void {
+        // Desk holding ten, a window on its last so it is kept rather than drawn as its `+`: a
+        // group with no room for another.
+        if (driver.state === "workspacerefused") {
+            Hyprland.spaces = [1, 2, 3, ...Array.from({
+                    length: 10
+                }, (_, i) => 11 + i)].map(n => ({
+                        id: n,
+                        name: `${n}`,
+                        monitor: Hyprland.monitor,
+                        active: n === 2,
+                        focused: n === 2,
+                        urgent: false,
+                        hasFullscreen: false
+                    }));
+            Hyprland.windows[2].workspace = Hyprland.spaces[12];
+        }
+        const spaces = driver.find(root, it => it.marks !== undefined && it.blocks !== undefined);
+        const cell = key => spaces ? driver.find(spaces, it => it.key === key) : null;
+        if (!cell("1") || !cell("label1")) {
+            console.warn("shot: no workspace found");
+            return;
+        }
+        if (driver.state === "workspacemenu")
+            spaces.showMenu(1, 0, cell("1"));
+        else if (driver.state === "workspacesubmenu") {
+            spaces.showMenu(1, 0, cell("1"));
+            spaces.showSub("group");
+        } else if (driver.state === "workspacegroupmenu")
+            spaces.showMenu(0, 1, cell("label1"));
+        else if (driver.state === "workspacecarry")
+            spaces.carryStill = {
+                id: 1,
+                to: {
+                    block: 0,
+                    index: 1
+                }
+            };
+        else if (driver.state === "workspacerefused")
+            // Once Desk's ten are laid out, so the carry finds the group it is held over.
+            Qt.callLater(() => spaces.carryStill = {
+                    id: 1,
+                    over: 1
+                });
+        else if (driver.state === "workspacerename")
+            spaces.renaming = 1;
+    }
+
+    // The pointer's `look` on a bar item, through the properties the specimen sets.
+    function pointAt(root: Item, item: string, look: string): void {
+        const bar = driver.find(root, it => it.bellPeeking !== undefined);
+        const called = {
+            command: it => it.mark !== undefined && it.open !== undefined,
+            workspaces: it => it.marks !== undefined && it.blocks !== undefined,
+            clock: it => it.capsuleMiddle !== undefined,
+            recording: it => it.tone === "recording" && it.shows !== undefined,
+            layout: it => it.symbol === "keyboard",
+            sysmon: it => it.offering !== undefined,
+            bell: it => it.rested !== undefined,
+            status: it => it.shownAt !== undefined
+        }[item];
+        const found = bar && called ? driver.find(bar, called) : null;
+        if (found)
+            found.preview = look;
+        else
+            console.warn(`shot: no bar item ${item} found`);
     }
 
     function controlCenter(root: Item): void {
@@ -278,7 +497,7 @@ QtObject {
                 return;
             }
             const state = driver.state;
-            const list = driver.find(sheet, it => typeof it.itemAtIndex === "function" && it.model !== undefined);
+            const list = sheet.list;
             if (state === "rename" || state === "rename-invalid" || state === "value" || state === "value-invalid") {
                 const row = list.itemAtIndex(0);
                 const what = state.startsWith("rename") ? "name" : "value";
@@ -292,16 +511,32 @@ QtObject {
                 return;
             }
             if (state.startsWith("history")) {
-                const at = state === "history-week" ? 2 : state === "history-empty" ? 3 : 0;
+                const at = state === "history-week" || state === "history-month" ? 2 : state === "history-empty" ? 3 : 0;
                 sheet.showHistory(Counters.list[at]);
-                if (state === "history-week")
+                if (["history-highest", "history-day", "history-week", "history-month"].includes(state))
                     countersWeek.start();
                 return;
             }
+            if (state === "hint") {
+                // As + pressed with the pointer: the row lit, its button pressed. Its hint shows only
+                // under a real pointer, which a shot has none of.
+                sheet.clicked = true;
+                list.currentIndex = 0;
+                const plus = driver.find(list.itemAtIndex(0), it => it.label === "+1");
+                plus.preview = "pressed";
+                return;
+            }
+            if (state === "many") {
+                list.contentY = (list.contentHeight - list.height) / 2 + list.originY;
+                return;
+            }
+            // As the Menu key opens it, on the row it lights.
+            list.currentIndex = 1;
             sheet.menuUnder(1);
             const menu = driver.find(root, it => typeof it.showAuto === "function");
             if (state === "hold") {
-                const items = driver.find(menu, it => it.entries !== undefined && it.visible);
+                // Its first menu, the counter's own, which hasn't begun to fade in yet.
+                const items = driver.find(menu, it => it.entries !== undefined);
                 items.currentIndex = 5;
                 const held = driver.find(menu, it => it.held === true && it.hold !== undefined);
                 held.hold = 0.45;
@@ -336,14 +571,19 @@ QtObject {
         }
     }
 
-    // By week, most added first, picked once the history's first rows have been made, as tabs
-    // clicked are.
+    // The history's grouping and order, picked once its first rows have been made, as tabs clicked
+    // are: highest first, by day, by week with the most added first, by month.
     property Timer countersWeek: Timer {
         interval: 300
         onTriggered: {
             const page = driver.find(driver.window.contentItem, it => typeof it.showFor === "function");
-            page.group = 2;
-            page.sort = 2;
+            const picks = {
+                "history-highest": [0, 2],
+                "history-day": [1, 0],
+                "history-week": [2, 2],
+                "history-month": [3, 0]
+            };
+            [page.group, page.sort] = picks[driver.state];
             page.read();
         }
     }
@@ -354,6 +594,7 @@ QtObject {
         onTriggered: {
             const menu = driver.find(driver.window.contentItem, it => typeof it.showAuto === "function");
             const choices = driver.find(menu, it => it.entries !== undefined && it.entries.length === 2);
+            choices.currentIndex = 1;
             choices.activated(1);
         }
     }
@@ -397,6 +638,37 @@ QtObject {
         }
     }
 
+    // The bar goes when no pointer is on it, and a stand-in has none.
+    property Timer keepPeek: Timer {
+        interval: K.Tokens.duration.micro
+        repeat: true
+        onTriggered: driver.window.peek()
+    }
+
+    // The control center asked for once the system monitor is open, and the swap held where it is
+    // some way in: the sheets stopped, then put at that moment.
+    property Timer twinsPose: Timer {
+        interval: 900
+        onTriggered: {
+            const root = driver.window.contentItem;
+            const old = driver.find(root, it => it.s !== undefined && it.edge !== undefined);
+            const next = driver.find(root, it => it.tab !== undefined && it.keyboardTab !== undefined);
+            Panels.current = "controlcenter";
+            if (typeof next.still === "function") {
+                const arriving = driver.state === "arriving";
+                next.still();
+                old.still();
+                next.moved = arriving ? 0.85 : 0.5;
+                next.led = arriving ? 0.97 : 0.7;
+                next.presence = arriving ? 0.6 : 0;
+                next.shift = (arriving ? 0.2 : 1) * next.travel;
+                old.presence = arriving ? 0 : 0.4;
+                old.shift = (arriving ? -1 : -0.6) * old.travel;
+            }
+            driver.capture.start();
+        }
+    }
+
     // The panel's stack opened once the panel has, the keyboard on its second card, through what
     // NotificationPanel.qml exposes.
     property Timer notificationsPose: Timer {
@@ -437,31 +709,32 @@ QtObject {
             driver.settleGroups();
             const stack = panel.rows.find(row => row.stacked);
             panel.setExpanded(stack.key, true);
-            const list = driver.find(panel, it => typeof it.jump === "function");
-            list.currentIndex = panel.rows.findIndex(row => row.key === stack.key);
-            panel.inner = 1;
+            panel.land(panel.rows.findIndex(row => row.key === stack.key), 1);
+            panel.lit = true;
         }
     }
 
-    // The popups posed once they have come in, through what ToastList.qml exposes: a card
-    // unfolded, the stack held as the pointer holds it (a stand-in has no pointer) while one more
-    // arrives, or the panel opened over them.
+    // The popups posed once they have come in, through what Toasts.qml exposes, their time held as
+    // the pointer holds it (a stand-in has no pointer), so their lines don't keep the window
+    // drawing: the battery's opened into its card, one more arriving from its app, the panel
+    // opened over them, or the control center open beside them.
     property Timer popupsPose: Timer {
         interval: 700
         onTriggered: {
-            const list = driver.find(driver.window.contentItem, it => it.hold !== undefined && it.unfolded !== undefined);
-            if (!list) {
+            const toasts = driver.find(driver.window.contentItem, it => it.opened !== undefined && it.cards !== undefined && it.held !== undefined);
+            if (!toasts) {
                 console.warn("shot: no popups found");
                 return;
             }
-            if (driver.state === "unfolded")
-                list.unfolded = Notifs.battery;
-            if (driver.state === "held") {
-                list.hold.pointed = true;
+            toasts.held = true;
+            if (driver.state === "opened")
+                toasts.opened = Notifs.battery.appName;
+            if (driver.state === "held")
                 Notifs.arrive();
-            }
             if (driver.state === "over")
                 Panels.current = "notifications";
+            if (driver.state === "beside")
+                Panels.current = "controlcenter";
         }
     }
 
@@ -482,29 +755,85 @@ QtObject {
             console.warn("shot: no notification group found");
     }
 
-    // The popups' group fanned once the popups have slid in, and held as the pointer resting on it
-    // holds them: their clocks stopped, so their lines don't keep the window drawing.
+    // The peek's first group fanned once the peek has come in.
     property Timer fanPose: Timer {
         interval: 700
+        onTriggered: driver.fanFirstGroup(driver.find(driver.window.contentItem, it => it.cards !== undefined && it.overhang !== undefined && it.has !== undefined))
+    }
+
+    // The power menu's keyboard moved onto Shut down, its tooltip showing, or the tile held half
+    // way: pinned pressed and half filled, as no hold runs on to act.
+    property Timer powerPose: Timer {
+        interval: 700
         onTriggered: {
-            const list = driver.find(driver.window.contentItem, it => it.hold !== undefined && it.unfolded !== undefined);
-            if (list)
-                list.hold.pointed = true;
-            driver.fanFirstGroup(driver.find(driver.window.contentItem, it => it.peeking !== undefined && it.hasPeek !== undefined));
+            const menu = driver.find(driver.window.contentItem, it => it.keyHeld !== undefined && it.actions !== undefined);
+            if (!menu) {
+                console.warn("shot: no power menu found");
+                return;
+            }
+            menu.current = 4;
+            menu.keyed = driver.state === "tip";
+            if (driver.state !== "held")
+                return;
+            const tile = driver.find(menu, it => it.committed !== undefined && it.name === "Shut down");
+            tile.preview = "pressed";
+            tile.hold = 0.5;
+            menu.holding = 4;
         }
     }
 
-    // The clock settings' select opened once the page shows, then the popup closed.
+    // A day picked once the card has settled on today: the third of home's week, or 1 November in
+    // the month. The card's opening puts it back on today, its weather on today too, and a slow
+    // frame opens it late, so the pose waits for that rather than for a time.
     property Timer clockPose: Timer {
-        interval: 700
+        property int tries: 0
+
+        interval: 50
+        repeat: true
         onTriggered: {
-            const select = driver.find(driver.window.contentItem, it => it.options !== undefined && typeof it.show === "function" && it.visible);
-            if (!select) {
-                console.warn("shot: no select found");
+            const popup = driver.find(driver.window.contentItem, it => typeof it.land === "function" && it.weatherDay !== undefined);
+            const today = Time.state.today?.date ?? "";
+            if (!popup || today === "" || popup.selected !== today) {
+                if (++tries === 100) {
+                    stop();
+                    console.warn(popup ? "shot: the clock card never settled on today" : "shot: no clock popup found");
+                }
                 return;
             }
-            select.show();
-            closeLater.start();
+            stop();
+            if (driver.state === "day")
+                popup.weatherDay = 2;
+            else
+                popup.land("2026-11-01");
+            // The wait starts again from the pose, so its move is never caught mid-way.
+            driver.capture.start();
+        }
+    }
+
+    // The weather view's source line under the pointer or with the keyboard on it, once the view
+    // has shown it: the forecast's, the control that gives way in the view's foot (`credit-`), or
+    // the warnings' beside it, which holds MeteoAlarm's disclaimer (`warnings-`).
+    property Timer creditPose: Timer {
+        property int tries: 0
+
+        interval: 50
+        repeat: true
+        onTriggered: {
+            const warnings = driver.state.startsWith("warnings-");
+            const credit = driver.find(driver.window.contentItem, it => it.activated !== undefined && it.preview !== undefined && Boolean(it.parent?.parent?.yields) && (it.parent.parent.yields === it.parent) !== warnings);
+            if (!credit || !credit.visible) {
+                if (++tries === 100) {
+                    stop();
+                    console.warn("shot: no weather source line found");
+                }
+                return;
+            }
+            stop();
+            if (driver.state.endsWith("-hover"))
+                credit.preview = "hovered";
+            else
+                credit.forceActiveFocus(Qt.TabFocusReason);
+            driver.capture.start();
         }
     }
 
@@ -701,6 +1030,27 @@ QtObject {
         }
     }
 
+    // The cities, the reading and the view a clock state shows, set before the frame exists.
+    function clockSample(): void {
+        const state = driver.state;
+        const count = state.startsWith("cities-") ? Number(state.slice(7)) : state === "empty" ? 0 : 4;
+        Time.clocks = state === "long" ? [5, 4, 0, 1].map(i => Time.zones[i]) : Time.zones.slice(0, count);
+        Weather.shown = {
+            aged: "aged",
+            offline: "no connection",
+            nocity: "no city",
+            empty: "no city"
+        }[state] ?? "reading";
+        if (["weather", "day", "city", "unreachable", "long-warning"].includes(state) || state.startsWith("credit-") || state.startsWith("warnings-")) {
+            Time.view = "weather";
+            Time.whose = ({
+                    city: "Africa/Cairo",
+                    unreachable: "Atlantic/Reykjavik",
+                    "long-warning": "America/Los_Angeles"
+                })[state] ?? "home";
+        }
+    }
+
     Component.onCompleted: {
         K.Tokens.mode = driver.args[0] === "light" ? "light" : "dark";
         Hypr.focusedScreen = driver.screen;
@@ -708,8 +1058,8 @@ QtObject {
         // A screen short enough that the Keyboard tab scrolls, its toolbar past the scroll's foot.
         if (driver.panel === "controlcenter" && driver.state === "keyboard-hint")
             driver.screen.height = driver.shortScreen;
-        if (driver.panel === "clock" && driver.state === "answer")
-            Time.pendingSearch = "days until vacation";
+        if (driver.panel === "clock")
+            driver.clockSample();
         if (driver.panel === "sysmon")
             driver.sysmonSample();
         // Glasses of water at its stop, before the frame exists, so no row is drawn twice.
@@ -717,6 +1067,24 @@ QtObject {
             Counters.list = Counters.list.map(c => c.stop > 0 ? Object.assign({}, c, {
                     value: c.stop
                 }) : c);
+        // Coffee's long name, or that name translated, as the mockups' stand-in translation writes it.
+        if (driver.panel === "counters" && (driver.state === "long" || driver.state === "translated"))
+            Counters.list = Counters.list.map(c => c.id === 1 ? Object.assign({}, c, {
+                    name: driver.state === "long" ? "Times I reached for the phone before getting out of bed this week" : "Tíméš Í réáçhéd för thé phöñé béföré géttíñg öüt öf béd thíš wéék Tíméš Í réáçhéd för thé phöñé"
+                }) : c);
+        // Twelve counters, the mockup's eight more after the four.
+        if (driver.panel === "counters" && driver.state === "many")
+            Counters.list = Counters.list.concat(["Steps upstairs", "Pomodoros", "Books this year", "Bugs fixed", "Walks", "Calls home", "Stretches", "Plants watered"].map((name, index) => ({
+                        id: 5 + index,
+                        name: name,
+                        value: (index * 7) % 23,
+                        stop: 0,
+                        rule: "",
+                        next: 0,
+                        detail: ""
+                    })));
+        if (driver.panel === "counters" && driver.state === "none")
+            Counters.list = [];
         if (driver.panel === "wallpaper" && driver.state === "settings")
             Wallpapers.openSettings = true;
         // A scan that has found nothing yet, its skeleton rows with the room to show: emptied
@@ -743,6 +1111,26 @@ QtObject {
             Preview.since = new Date(2026, 9, 27, 20, 15).getTime();
             Preview.active = true;
         }
+        if (driver.panel === "bar" && driver.state.startsWith("marks-")) {
+            const marks = driver.state.slice(6);
+            Settings.workspaceMarks = marks === "current" ? "numbers" : marks;
+            Settings.workspaceOnlyCurrent = marks === "current";
+        }
+        if (driver.panel === "bar" && driver.state === "urgent")
+            Hyprland.spaces = Hyprland.spaces.map(space => Object.assign({}, space, {
+                    urgent: space.id === 3 || space.id === 11
+                }));
+        const wide = driver.panel === "bar" ? driver.state === "more" ? 1024 : parseInt(driver.state, 10) : NaN;
+        if (wide > 0) {
+            driver.screen.width = wide;
+            driver.screen.height = driver.state === "more" ? driver.shortScreen : K.Tokens.size.bar * 2;
+            Preview.branch = "feature/issue-228-live-preview";
+            Preview.active = true;
+        }
+        const layout = driver.panel === "bar" ? driver.state.split("-").pop() : "";
+        if (["floating", "islands"].includes(layout))
+            Settings.barLayout = layout;
+        Hypr.fullscreen = driver.panel === "bar" && driver.state.startsWith("fullscreen");
         driver.frame = driver.frameComponent.createObject(null);
         driver.window = driver.windowOf(driver.frame);
         if (!driver.window) {
@@ -751,6 +1139,8 @@ QtObject {
             return;
         }
         driver.wallpaper.createObject(driver.window.contentItem);
+        if (driver.panel === "bar" && /^(maximised|fullscreen)/.test(driver.state))
+            driver.filler.createObject(driver.window.contentItem);
         driver.capture.window = driver.window;
         driver.open.start();
     }

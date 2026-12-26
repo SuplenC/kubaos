@@ -16,8 +16,9 @@
 # durations, curves, focus glow, opacities and strike (config/hypr/tokens.lua),
 # written by the Nix build; and the boot screens' values (the Plymouth script's
 # token block, kubaos.plymouth and GRUB's theme.txt), checked in.
-# branding/boot.py and branding/make.py read this file for the boot screens'
-# pictures and the logo.
+# branding/neon.py and branding/make.py read this file for the sign's boot
+# layers and the logo; the boot screens' other pictures are cut from the Boot
+# mockup, which draws with these tokens.
 #
 # Lengths are logical pixels. The supported scales are 1, 1.25, 1.5 and 2, so
 # a length lands on whole device pixels at every one of them only when it is a
@@ -440,7 +441,12 @@ canvas = [50, 21]
 [font.family]
 sans = "Geist"
 mono = "Geist Mono"
-jp = "M PLUS 1"
+# The Japanese accents: M PLUS 1 Medium cut to the kana and kanji KubaOS writes itself, bundled by
+# kubaos-ui and installed for the shell under a name of its own.
+jp = "M PLUS 1 Accents"
+# A kana or kanji KubaOS can't know, an app's name's initial: the whole M PLUS 1 the system
+# installs, at the weight its style asks for.
+jp_names = "M PLUS 1"
 
 # Type styles: size and line height in logical pixels, a weight and a family
 # from above. A single-line control's label takes the control's content box as
@@ -663,7 +669,7 @@ line = 20
 icon = 16
 weight = "medium"
 family = "sans"
-use = "A workspace's digit in the bar: the kanji's size and stroke, one weight lit or not, so a switch moves nothing."
+use = "The bar's workspace digit, the kanji's size, one weight lit or not."
 
 [type.mono]
 size = 12
@@ -973,11 +979,16 @@ power_restart_held = 0.65
 neon_hum_floor = 0.97
 neon_blink_low = 0.35
 neon_blink_half = 0.50
-# Where Hyprland starts blurring behind the frame's layer (its `ignore_alpha`): only the glass.
-# The layer also draws a scrim and, over it, the panels' shadow, which cover up to 0.81 together
-# (`scrim` under `shadow.panel` at `frame`); a cut-off under that blurs a ragged band of the
-# desktop under the bar, which cuts a window's top border off in steps beside an open panel.
-frame_blur = 0.85
+# Where Hyprland starts blurring behind the layers the bar, the cards and the Command menu are drawn
+# in (its `ignore_alpha`): only their glass, which is never under `glass_floor`. Each layer also
+# draws the glass's two shadows, which cover up to 0.67 together; a cut-off under that blurs a ragged band of
+# the desktop round the glass.
+frame_blur = 0.70
+# The same where a layer dims the whole screen under its glass (polkit's prompt): only the dialog's
+# glass. `scrim` with the glass's two shadows over it covers up to 0.87, and under the glass at its
+# floor 0.89 by night and 0.92 by day; a cut-off under the first blurs the dimmed desktop round the
+# dialog, and one over the second nothing.
+dim_blur = 0.88
 # A surface over the blurred wallpaper it lies on, so the photo shows through as glass: Kōbō's
 # questions and first boot's cards, the whole screen, and a first-boot card opened alone in a
 # window.
@@ -1263,17 +1274,33 @@ strokes = [
   { path = "M90 11 L94 22", tone = "cold" },
 ]
 
+# The mark at 16 to 32 px, its tubes fatter so it stays crisp: the app icon's
+# small size, and the bar's Command menu button, whose sign is dark until the
+# menu opens.
+[neon.mark.small]
+# A warm tube's width in the drawing's units.
+width = 14.5
+# The glow round a lit tube: a line this many times the tube's width, blurred
+# by this deviation in the drawing's units.
+glow = 1.6
+glow_blur = 5
+# The glint along unlit glass: its width of the tube's, and how far up and to
+# the left of the tube's middle it lies, in the drawing's units.
+glint = 0.18
+glint_left = 1.2
+glint_up = 1.4
+
 # The boot screens, Plymouth and GRUB, draw in device pixels before anything
 # scales them, and always in the dark palette. Their lengths are the tokens'
 # times the scale they draw at.
 [boot]
-# GRUB has one theme for every screen and can't tell how big a screen is, so
-# it draws at one scale: the desktop's on the laptop's 2880x1800 panel, 1.5.
-# A 1080p screen shows it half as large again as its desktop, and it still
-# fits there. One of `rules.scales`, so every length is whole device pixels.
+# No output reads this one: GRUB's theme is written at 1 and at 2, as the
+# splash's pictures are, and the install picks one by `plymouth_2x_from`. It
+# stays one of `rules.scales`, which the generator checks.
 grub_scale = 1.5
 # Plymouth draws at 2 on a screen this many device pixels tall or taller, and
-# at 1 below. The 2880x1800 panel takes 2, a 1080p or 1440p screen 1.
+# at 1 below; GRUB's install picks its 2x theme by the same height. The
+# 2880x1800 panel takes 2, a 1080p or 1440p screen 1.
 plymouth_2x_from = 1600
 
 # Colour roles. At runtime matugen derives them from the wallpaper
@@ -1502,9 +1529,10 @@ burn_recording = "oklch(0.55 0.22 29)"
 # A role that is only a `mix`, the same in both modes, is a formula every
 # output computes (`color-mix` in CSS, `Tokens.towardWhite` in QML,
 # `color::derived` in iced). A role of ours given by a recipe reaches iced and
-# QML as a value, computed from the fallback palettes. The rest are the state
-# model's: the mockups' CSS computes them; the iced and QML outputs don't build
-# them yet.
+# QML as a value, computed from the fallback palettes. The state model's roles
+# are recipes iced and QML compute from the live palette, as the tokens do
+# (`color::recipe` in iced, a binding over `Tokens.lift`, `Tokens.over` and
+# `Tokens.fit` in QML).
 #
 # The states (`docs/DESIGN.md`, "States"): rest, hovered, pressed, lit (focused
 # from the keyboard) and disabled. Hovered and pressed are quiet: the fill a
@@ -1929,11 +1957,14 @@ account_circle = { tabler = "user-circle" }
 add = { tabler = "plus" }
 add_location_alt = { tabler = "map-pin-plus" }
 admin_panel_settings = { tabler = "shield-cog" }
+air = { drawn = "Three lines of wind, the upper two curling back" }
 alarm = { tabler = "alarm" }
 alarm_add = { tabler = "alarm-plus" }
+app_window = { tabler = "app-window" }
 arrow_back = { tabler = "arrow-left" }
 arrow_downward = { tabler = "arrow-down" }
 arrow_forward = { tabler = "arrow-right" }
+arrow_range = { tabler = "arrows-horizontal" }
 arrow_upward = { tabler = "arrow-up" }
 aspect_ratio = { tabler = "aspect-ratio" }
 badge = { tabler = "id-badge-2" }
@@ -1954,6 +1985,7 @@ brightness_high = { tabler = "brightness-up" }
 brightness_low = { tabler = "brightness-down" }
 brightness_medium = { tabler = "brightness" }
 calculate = { tabler = "calculator" }
+call = { tabler = "phone" }
 check = { tabler = "check" }
 check_circle = { tabler = "circle-check" }
 chevron_left = { tabler = "chevron-left" }
@@ -1961,6 +1993,7 @@ chevron_right = { tabler = "chevron-right" }
 circle = { tabler = "circle" }
 clear_all = { tabler = "clear-all" }
 close = { tabler = "x" }
+cloud = { drawn = "A cloud with a flat foot" }
 code = { tabler = "code" }
 coffee = { tabler = "coffee" }
 computer = { tabler = "device-laptop" }
@@ -1969,6 +2002,8 @@ dark_mode = { tabler = "moon" }
 delete = { tabler = "trash" }
 deployed_code = { tabler = "package" }
 desktop_windows = { tabler = "device-desktop" }
+device_laptop = { tabler = "device-laptop" }
+device_tv = { tabler = "device-tv" }
 developer_board = { tabler = "cpu-2" }
 download = { tabler = "download" }
 draft = { tabler = "file" }
@@ -1978,18 +2013,23 @@ error = { tabler = "alert-circle" }
 event = { tabler = "calendar-event" }
 expand_less = { tabler = "chevron-up" }
 expand_more = { tabler = "chevron-down" }
+fair_day = { drawn = "Tabler's sun, small, behind a small cloud's corner" }
+fair_night = { drawn = "A crescent moon behind a small cloud's corner" }
 fingerprint = { tabler = "fingerprint" }
 flag = { tabler = "flag" }
+foggy = { drawn = "The cloud, over lines of fog" }
 folder = { tabler = "folder" }
 folder_open = { tabler = "folder-open" }
 hard_drive = { drawn = "A drive's case in server-2's proportions, its board below a line, server-2's light and slot" }
 headphones = { tabler = "headphones" }
 history = { tabler = "history" }
 hourglass_top = { tabler = "hourglass-high" }
+humidity = { drawn = "A drop of water" }
 info = { tabler = "info-circle" }
 key = { tabler = "key" }
 keyboard = { tabler = "keyboard" }
 keyboard_command_key = { tabler = "command" }
+keyboard_control_key = { tabler = "chevron-up" }
 keyboard_option_key = { tabler = "option" }
 lan = { tabler = "network" }
 language = { tabler = "world" }
@@ -2007,18 +2047,22 @@ mic = { tabler = "microphone" }
 mic_external_on = { tabler = "microphone-2" }
 mic_off = { tabler = "microphone-off" }
 mode_fan = { tabler = "propeller" }
-mouse = { tabler = "mouse" }
 mood = { tabler = "mood-smile" }
+more = { tabler = "dots" }
 more_time = { tabler = "clock-plus" }
 motion_photos_auto = { tabler = "circle-dashed-letter-a" }
 motion_photos_off = { tabler = "circle-dashed-x" }
 motion_photos_on = { tabler = "circle-dashed" }
 motion_photos_paused = { tabler = "player-pause" }
+mouse = { tabler = "mouse" }
+music_note = { tabler = "music" }
 network_wifi_1_bar = { tabler = "wifi-0" }
 network_wifi_2_bar = { tabler = "wifi-1" }
 network_wifi_3_bar = { tabler = "wifi-2" }
 notifications = { tabler = "bell" }
 notifications_off = { tabler = "bell-off" }
+partly_cloudy_day = { drawn = "Tabler's sun, smaller, behind a cloud's corner" }
+partly_cloudy_night = { drawn = "A small crescent moon behind a cloud's corner" }
 passkey = { tabler = "key" }
 pause = { tabler = "player-pause" }
 person = { tabler = "user" }
@@ -2030,6 +2074,7 @@ push_pin = { tabler = "pin" }
 radar = { tabler = "radar" }
 radio_button_checked = { tabler = "circle-dot" }
 radio_button_unchecked = { tabler = "circle" }
+rainy = { drawn = "The cloud, over rain" }
 remove = { tabler = "minus" }
 repeat = { tabler = "repeat" }
 replay_30 = { tabler = "rewind-backward-30" }
@@ -2053,12 +2098,16 @@ sports_esports = { tabler = "device-gamepad-2" }
 star = { tabler = "star" }
 star_filled = { drawn = "Tabler's star, filled, its outline kept so it is the outline star's size" }
 stop = { tabler = "player-stop" }
+stopwatch = { drawn = "Tabler's alarm, its face 1 unit lower, a crown on top and a button each side in place of its bells" }
 storage = { tabler = "database" }
+sunrise = { drawn = "Half a sun on the horizon, an arrow rising over it" }
+sunset = { drawn = "Half a sun on the horizon, an arrow setting into it" }
 swap_vert = { tabler = "arrows-sort" }
 system_update_alt = { tabler = "download" }
 tallymarks = { tabler = "tallymarks" }
 terminal = { tabler = "terminal-2" }
 thermostat = { tabler = "temperature" }
+thunderstorm = { drawn = "The cloud, over a bolt" }
 timer = { tabler = "stopwatch" }
 travel_explore = { tabler = "world-search" }
 tv = { tabler = "device-tv" }
@@ -2074,6 +2123,8 @@ vpn_lock = { tabler = "shield-lock" }
 wallpaper = { tabler = "photo" }
 warning = { tabler = "alert-triangle" }
 wb_twilight = { tabler = "sunset-2" }
+weather_hail = { drawn = "The cloud, over hailstones" }
+weather_snowy = { drawn = "The cloud, over snow" }
 wifi = { tabler = "wifi" }
 wifi_find = { drawn = "Tabler's Wi-Fi fan at full size, stopped 2 units clear of its search badge" }
 wifi_lock = { drawn = "Tabler's Wi-Fi fan at full size, stopped 2 units clear of its lock badge" }

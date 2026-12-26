@@ -4,6 +4,9 @@
 //! The layer is drawn over the pressable, content included. The layer is the content's own colour,
 //! so over the label and icons it changes nothing, and over the fill it is the fill mixed toward
 //! the content: what a layer under the content would show, without a hook into iced's button.
+//!
+//! A pressable whose content has fills and pictures of its own (a list row's chip, its switch)
+//! takes the layer under them instead, over its fill alone: it draws a [`Shade`] itself.
 
 use std::slice;
 use std::time::Instant;
@@ -60,10 +63,12 @@ pub(crate) fn layered<'a, M: 'a>(
     Element::new(Layer {
         content: content.into(),
         corner: corner.into(),
-        colour,
-        enabled,
-        pin,
-        presses: true,
+        shade: Shade {
+            colour,
+            enabled,
+            pin,
+            presses: true,
+        },
     })
 }
 
@@ -79,21 +84,67 @@ pub(crate) fn hover_layered<'a, M: 'a>(
     Element::new(Layer {
         content: content.into(),
         corner: corner.into(),
-        colour,
-        enabled,
-        pin,
-        presses: false,
+        shade: Shade {
+            colour,
+            enabled,
+            pin,
+            presses: false,
+        },
     })
 }
 
 struct Layer<'a, M> {
     content: Element<'a, M>,
     corner: Corner,
-    colour: Color,
-    enabled: bool,
-    pin: Option<Pin>,
+    shade: Shade,
+}
+
+/// What a state layer shows: its colour, and how much of it for what the pointer does.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Shade {
+    pub colour: Color,
+    /// A disabled pressable has no layer.
+    pub enabled: bool,
+    pub pin: Option<Pin>,
     /// Whether a press shows: off where the press is the pressable's own fill.
-    presses: bool,
+    pub presses: bool,
+}
+
+impl Shade {
+    /// The layer's opacity for what the pointer does.
+    pub(crate) fn opacity(&self, hovered: bool, pressed: bool) -> f32 {
+        if !self.enabled {
+            return 0.0;
+        }
+        let (hovered, pressed) = match self.pin {
+            Some(Pin::Hovered) => (true, false),
+            Some(Pin::Pressed) => (true, true),
+            None => (hovered, pressed),
+        };
+        if pressed && self.presses {
+            Opacity::Press.value()
+        } else if hovered {
+            Opacity::Hover.value()
+        } else {
+            0.0
+        }
+    }
+
+    /// The layer drawn on `bounds`, `shown` its opacity.
+    pub(crate) fn draw(&self, renderer: &mut Renderer, bounds: Rectangle, corner: Corner, shown: f32) {
+        if shown <= 0.0 {
+            return;
+        }
+        renderer.fill_quad(
+            renderer::Quad {
+                bounds,
+                border: Border::default().rounded(radius(corner)),
+                snap: true,
+                ..renderer::Quad::default()
+            },
+            Background::Color(color::alpha(self.colour, shown)),
+        );
+    }
 }
 
 /// Where the pointer is, and how much of the layer shows.
@@ -104,23 +155,8 @@ struct State {
 }
 
 impl<M> Layer<'_, M> {
-    /// The layer's opacity for what the pointer does.
     fn target(&self, state: &State) -> f32 {
-        if !self.enabled {
-            return 0.0;
-        }
-        let (hovered, pressed) = match self.pin {
-            Some(Pin::Hovered) => (true, false),
-            Some(Pin::Pressed) => (true, true),
-            None => (state.hovered, state.pressed),
-        };
-        if pressed && self.presses {
-            Opacity::Press.value()
-        } else if hovered {
-            Opacity::Hover.value()
-        } else {
-            0.0
-        }
+        self.shade.opacity(state.hovered, state.pressed)
     }
 }
 
@@ -266,15 +302,7 @@ impl<M> Widget<M, Theme, Renderer> for Layer<'_, M> {
             return;
         };
         renderer.with_layer(clip, |renderer| {
-            renderer.fill_quad(
-                renderer::Quad {
-                    bounds,
-                    border: Border::default().rounded(radius(self.corner)),
-                    snap: true,
-                    ..renderer::Quad::default()
-                },
-                Background::Color(color::alpha(self.colour, shown)),
-            );
+            self.shade.draw(renderer, bounds, self.corner, shown);
         });
     }
 

@@ -352,6 +352,10 @@ mod tests {
         ));
         assert!(has("tar --zstd"));
         assert!(has("grub-install --target=x86_64-efi"));
+        // The theme for the target's own screen, in place before update-grub names its fonts.
+        let at = |s: &str| cmds.iter().position(|c| c.contains(s));
+        let theme = at("lib.sh && install_grub_theme").expect("the GRUB theme is installed");
+        assert!(theme < at("chroot /mnt/t update-grub").expect("update-grub runs"));
         assert!(has(
             "snapper --no-dbus -c root create --cleanup-algorithm number --description factory"
         ));

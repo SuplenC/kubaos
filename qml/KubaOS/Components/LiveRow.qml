@@ -3,9 +3,10 @@ import KubaOS.Components as K
 
 // A `LiveList`'s delegate: its row (the child), `rowHeight` tall, and the 4 after it. Added to the
 // list while it shows, it opens its room over `medium` and fades in over `slow`; removed, it stays
-// in the view, unpressable, while it fades and gives its room back over `medium`, then goes. A row
-// that `folds` is in the list's drawer: it has the room the drawer's edge leaves it, and its row
-// is cut at that edge, not squeezed, and it shows as much as the drawer's `drawerShown`.
+// in the view, unpressable, while it fades and gives its room back over `medium`, then goes. With
+// reduced motion it only fades, its room there or gone at once. A row that `folds` is in the
+// list's drawer: it has the room the drawer's edge leaves it, and its row is cut at that edge, not
+// squeezed, and it shows as much as the drawer's `drawerShown`.
 Item {
     id: root
 
@@ -28,6 +29,8 @@ Item {
     // Whether this is the list's current row, for a row's `selected`.
     readonly property bool current: ListView.isCurrentItem
     readonly property bool leaving: leave.running
+    // Whether the pointer is on the row or the gap after it, which holds it still in the list.
+    readonly property bool pointed: pointer.hovered && !root.leaving
     // The leave, which a screenshot holds half-way.
     readonly property alias leaveAnimation: leave
 
@@ -38,10 +41,29 @@ Item {
     enabled: root.uncovered === 1 && root.drawerShown === 1
     clip: root.grow < 1 || root.uncovered < 1
 
+    onPointedChanged: if (!root.pointed && root.view)
+        Qt.callLater(root.view.release)
+
     ListView.onAdd: if (ListView.view.animated)
         enter.start()
     ListView.onRemove: if (ListView.view.animated)
         leave.start()
+
+    HoverHandler {
+        id: pointer
+    }
+
+    // Over the row, so it hears of a press the row or its × takes, as it goes down: ahead of what
+    // the press does, which may change the rows at once.
+    Item {
+        anchors.fill: parent
+        z: 1
+
+        PointHandler {
+            onActiveChanged: if (active && root.view)
+                root.view.press(root.index)
+        }
+    }
 
     ParallelAnimation {
         id: enter
@@ -51,7 +73,7 @@ Item {
             property: "grow"
             from: 0
             to: 1
-            duration: K.Tokens.duration.medium
+            duration: K.Motion.reduced ? 0 : K.Tokens.duration.medium
             easing.type: Easing.BezierSpline
             easing.bezierCurve: K.Tokens.easing.standard_decel
         }
@@ -83,13 +105,19 @@ Item {
         }
 
         ParallelAnimation {
-            NumberAnimation {
-                target: root
-                property: "grow"
-                to: 0
-                duration: K.Tokens.duration.medium
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: K.Tokens.easing.standard_accel
+            SequentialAnimation {
+                PauseAnimation {
+                    duration: K.Motion.reduced ? K.Tokens.duration.medium : 0
+                }
+
+                NumberAnimation {
+                    target: root
+                    property: "grow"
+                    to: 0
+                    duration: K.Motion.reduced ? 0 : K.Tokens.duration.medium
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: K.Tokens.easing.standard_accel
+                }
             }
 
             NumberAnimation {

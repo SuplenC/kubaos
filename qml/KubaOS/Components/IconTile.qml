@@ -5,9 +5,11 @@ import KubaOS.Components as K
 // A symbol, an app's initial or a picture on a tinted rounded square of one size: `kubaos-ui`'s
 // `icon_tile::icon_tile` and `initial_tile`. A list of apps reads as one set whatever each vendor
 // drew, and a row with no picture keeps the room a picture takes: the symbol, or the initial of
-// an app that names none, shows until the picture has loaded, and stays when there is none. An
-// app's icon (`source`) sits inset at the icon size, keeping its own margins; a photo (`photo`, a
-// notification's image) covers the tile.
+// an app that names none, shows until the picture has loaded, and stays when there is none or it
+// can't be read. An app's icon (`source`) is sized by what it draws (`Drawings`): a plate fills the
+// tile, whose corners cut it, and a shape sits `space.s4` inside it. A photo (`photo`, a
+// notification's image) covers the tile. A `count` takes the symbol's place: several notifications
+// from one app in one popup.
 Item {
     id: root
 
@@ -16,10 +18,13 @@ Item {
     property string icon: "notifications"
     // An app's name, whose first character, upper-cased, stands in for a symbol it doesn't name.
     property string name: ""
-    // An app's icon, inset.
+    // An app's icon, filling the tile or sitting inside it as what it draws asks.
     property url source: ""
     // A photo, covering the tile.
     property url photo: ""
+    // How many the tile stands for, in place of its symbol and its pictures, 99+ past 99; none under
+    // two.
+    property int count: 0
     // `Sm` (32, beside one line), `Md` (40, beside a title over a subtitle) or `Lg` (48, over a
     // `headline` name: the one thing a view is about).
     property string size: "Md"
@@ -28,20 +33,36 @@ Item {
     // Its symbol in the accent: the one of a list that comes first, as the default keyboard
     // layout's star.
     property bool accent: false
+    // On a dialog, who asks: the dialog's glass is the highest container at night, so the tile
+    // steps down to `surface_container` there; by day the glass is a step from the tile's own fill,
+    // too close to read, so the tile is `outline_variant` with its symbol or initial in
+    // `on_surface`.
+    property bool onDialog: false
+    // How far what holds it has risen a container role at night (0 -> 1), its own fill with it: a
+    // notification a group's preview lifts.
+    property real lift: 0
 
     // The window's device pixel ratio; a test sets another to place the tile at that scale.
     property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     readonly property int side: root.size === "Sm" ? Tokens.size.control_sm : root.size === "Lg" ? Tokens.size.control_lg : Tokens.size.control_md
     readonly property int glyph: root.size === "Sm" ? Tokens.type.body.icon : root.size === "Lg" ? Tokens.type.headline.icon : Tokens.icon.two_line
-    readonly property color ink: root.danger ? Tokens.color.on_error : root.accent ? Tokens.color.primary : Tokens.color.on_surface_variant
+    readonly property bool day: Tokens.mode === "light"
+    readonly property color ink: root.danger ? Tokens.color.on_error : root.onDialog && root.day ? Tokens.color.on_surface : root.accent ? Tokens.color.primary : Tokens.color.on_surface_variant
     // The letter in the style whose icon is the tile's symbol box, so its line is that box.
     readonly property QtObject letterStyle: root.size === "Sm" ? Tokens.type.body_strong : root.size === "Lg" ? Tokens.type.headline : Tokens.type.subheading
-    readonly property string letter: root.icon === "" ? root.initial(root.name) : ""
+    readonly property bool counts: root.count > 1
+    readonly property string letter: root.icon === "" && !root.counts ? root.initial(root.name) : ""
+    // The app's icon, while nothing covers it.
+    readonly property url drawn: root.photo.toString() === "" && !root.counts ? root.source : ""
+    // What the app's icon draws, undefined until it is measured and null when it draws nothing.
+    readonly property var drawing: K.Drawings.of(root.drawn, root.measured)
+    // How many icons it has had measured, so `drawing` is looked up again after each.
+    property int measured: 0
     readonly property bool pictured: app.status === Image.Ready || (photoPath.item?.ready ?? false)
     readonly property var probe: ({
             role: "component",
             name: "IconTile",
-            variant: root.icon === "" ? `${root.size} initials` : root.size,
+            variant: root.counts ? `${root.size} count` : root.icon === "" ? `${root.size} initials` : root.size,
             fixed: {
                 width: true,
                 height: true
@@ -147,15 +168,25 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Tokens.radius.control
-        color: root.danger ? Tokens.color.error : Tokens.color.surface_container_highest
+        color: root.danger ? Tokens.color.error : root.onDialog ? (root.day ? Tokens.color.outline_variant : Tokens.color.surface_container) : K.Look.mix(Tokens.color.surface_container_highest, Tokens.color.surface_bright, root.day ? 0 : root.lift * Tokens.elevation.lighter_at_night)
     }
 
     K.Icon {
         x: K.Look.snap((root.side - width) / 2, root.dpr)
         y: K.Look.snap((root.side - height) / 2, root.dpr)
-        visible: !root.pictured && root.icon !== ""
+        visible: !root.pictured && !root.counts && root.icon !== ""
         name: root.icon
         size: root.glyph
+        color: root.ink
+    }
+
+    K.Text {
+        objectName: "count"
+        x: K.Look.snap((root.side - width) / 2, root.dpr)
+        y: K.Look.snap((root.side - height) / 2, root.dpr)
+        visible: root.counts && !root.pictured
+        text: root.count > 99 ? "99+" : String(root.count)
+        style: Tokens.type.body_strong
         color: root.ink
     }
 
@@ -170,12 +201,12 @@ Item {
         sourceComponent: Item {
             objectName: "initial"
 
-            // The letter's style in the family that draws it: M PLUS 1 for a kana or a kanji,
-            // which Geist doesn't draw, as iced picks it. Qt's own fallback skips a font that
-            // covers part of a language, as the kanji kubaos-ui bundles are, and on a machine with
-            // another CJK font installed would draw it in that one.
+            // The letter's style in the family that draws it: for a kana or a kanji, which Geist
+            // doesn't draw, the whole M PLUS 1 the system installs, as iced picks it, since an
+            // app's name can start with a character the bundled accents don't hold. Qt's own
+            // fallback would draw it in any CJK font the machine has.
             readonly property QtObject font: QtObject {
-                readonly property string family: root.japanese(root.letter) ? Tokens.font.jp : root.letterStyle.family
+                readonly property string family: root.japanese(root.letter) ? Tokens.font.jpNames : root.letterStyle.family
                 readonly property int weight: root.letterStyle.weight
                 readonly property int size: root.letterStyle.size
                 readonly property int line: root.letterStyle.line
@@ -216,20 +247,43 @@ Item {
         }
     }
 
+    // Made only for an icon not met before: a Command menu row, made on every keystroke, carries
+    // none.
+    Loader {
+        active: root.drawing === undefined && root.drawn.toString() !== ""
+
+        sourceComponent: K.DrawingMeasure {
+            source: root.drawn
+            onMeasured: root.measured += 1
+        }
+    }
+
     Image {
         id: app
 
-        x: K.Look.snap((root.side - width) / 2, root.dpr)
-        y: K.Look.snap((root.side - height) / 2, root.dpr)
-        width: root.glyph
-        height: root.glyph
-        visible: status === Image.Ready && root.photo.toString() === ""
-        source: root.photo.toString() === "" ? root.source : ""
+        // Each device pixel is drawn from four of the picture's, so an edge that falls between two
+        // pixels is as sharp as the icon drawn there would be.
+        readonly property real oversampled: 2
+
+        visible: false
+        source: root.drawing ? root.drawn : ""
         asynchronous: true
         fillMode: Image.PreserveAspectFit
-        sourceSize: Qt.size(Math.ceil(width * root.dpr), Math.ceil(height * root.dpr))
-        smooth: true
-        mipmap: true
+        sourceSize: Qt.size(Math.ceil(placed.place.width * app.oversampled), Math.ceil(placed.place.height * app.oversampled))
+    }
+
+    ShaderEffect {
+        id: placed
+
+        readonly property real side: Math.round(root.side * root.dpr)
+        readonly property real corner: Tokens.radius.control * root.dpr
+        readonly property rect place: root.drawing ? K.Drawings.place(root.drawing, placed.side, Tokens.space.s4 * root.dpr) : Qt.rect(0, 0, 1, 1)
+        readonly property var source: app
+
+        objectName: "placed"
+        anchors.fill: parent
+        visible: app.status === Image.Ready
+        fragmentShader: "shaders/placed.frag.qsb"
     }
 
     // The photo's path only exists while there is a photo: a row of the Command menu, made on
@@ -238,7 +292,7 @@ Item {
         id: photoPath
 
         anchors.fill: parent
-        active: root.photo.toString() !== ""
+        active: root.photo.toString() !== "" && !root.counts
 
         sourceComponent: Item {
             readonly property bool ready: cover.status === Image.Ready

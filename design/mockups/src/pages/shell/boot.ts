@@ -155,7 +155,7 @@ export default page<Shown>({
   slug: "boot",
   title: "Boot",
   lede: "From the boot menu to the desktop and back to black, the splash's sign in the exact centre of every screen.",
-  code: { unbuilt: "GRUB theme, Plymouth splash: old design" },
+  code: {},
   from: ["list", "field", "keycap", "lock"],
   stage: {
     live: () => liveBoot({ encrypted: true, same: true, displays: [MONITOR] }),
@@ -187,8 +187,8 @@ export default page<Shown>({
     { name: "Power off: the sign lit", for: "the Power menu's room gone dark", sample: whole(() => room({ dark: { sign: 0 } })) },
     { name: "Power off: going out", for: "OS and Kuba out, the rest still burning", sample: whole(() => room({ dark: { sign: 2 } })) },
     { name: "Power off: black", for: "every screen, until it is off or restarts", sample: at({ scene: "black" }) },
-    { name: "GRUB shell", for: "C: a text screen, no sign", sample: at({ scene: "shell" }) },
-    { name: "Edit the entry", for: "E: a text screen, no sign", sample: at({ scene: "edit" }) },
+    { name: "GRUB shell", for: "C: GRUB's own text screen over the unlit sign", sample: at({ scene: "shell" }) },
+    { name: "Edit the entry", for: "E: the same screen, the entry's lines to edit", sample: at({ scene: "edit" }) },
   ],
   sizes: doesntApply("one size: the splash's, on any screen."),
   groups: [

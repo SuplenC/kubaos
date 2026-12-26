@@ -65,7 +65,7 @@ pub fn view(s: &Setup) -> El<'_> {
                 .padding(Inset::all(Space::S16).padding()),
         );
     }
-    if let Some(toast) = ui::toast(&look, s.toast.as_ref(), s.now) {
+    if let Some(toast) = ui::toast(&look, &s.toasts, s.now) {
         layers = layers.push(toast);
     }
     crate::pointer::idle(layers, s.pointer_idle).into()
@@ -135,6 +135,7 @@ fn notice<'a>(look: &Look, glyph: Icon, head: &'a str, lines: Vec<String>) -> El
             )
             .extend(lines.into_iter().map(|line| para(look, line))),
     )
+    .into()
 }
 
 /// A field of the card's form.
@@ -153,17 +154,17 @@ fn input_state<'a>(
     look: &Look,
 ) -> El<'a> {
     let state = if s.running() { FieldState::Locked } else { state };
-    let mut input = field(s.field_value(f), placeholder)
-        .state(state)
-        .blink_from(s.focus_at)
-        .on_pointer(move |pointer| Message::Setup(super::Msg::Pointer(f, pointer)));
+    let mut input = field(s.field_value(f), placeholder).state(state);
+    if !s.running() {
+        input = input.on_pointer(move |pointer| Message::Setup(super::Msg::Pointer(f, pointer)));
+    }
     if let Some(glyph) = glyph {
         input = input.icon(glyph);
     }
     if f.is_secret() && !s.show_secrets {
         input = input.secret();
     }
-    if s.is_focused(f) {
+    if s.is_focused(f) && !s.running() {
         input = input.caret(s.caret);
     }
     input.view(look)
@@ -173,8 +174,11 @@ fn input_state<'a>(
 /// picks one. The picked one has the focus tube while the choice has the keyboard.
 fn choice<'a>(s: &'a Setup, f: SF, options: Vec<(&'a str, bool, Message)>, look: &Look) -> El<'a> {
     let focused = s.is_focused(f);
-    let radios = options
-        .into_iter()
-        .map(|(label, on, pick)| radio(look, label, on, (!s.running()).then_some(pick), focused && on));
+    let radios = options.into_iter().map(|(label, on, pick)| {
+        radio(label, on)
+            .on_press_maybe((!s.running()).then_some(pick))
+            .focused(focused && on)
+            .view(look)
+    });
     flow(look, Space::S20, radios)
 }

@@ -35,7 +35,7 @@ import { field, fieldRoom } from "./field.ts";
 import { icon } from "./icon.ts";
 import { container, row } from "./layout.ts";
 import { capsuleExtents, clockPill, type ClockPillWords } from "./clock-pill.ts";
-import { probe, variant } from "./probe.ts";
+import { declare, probe, variant } from "./probe.ts";
 import { type Screen, screen } from "./sheet.ts";
 import { advance, text, type TypeStyle } from "./text.ts";
 import { length, number } from "./tokens.ts";
@@ -275,6 +275,13 @@ function kickerLine(kicker: Kicker): HTMLElement {
   const date = text(` · ${kicker.date}`, "clock_date");
   // Their colours, sizes and lines are the CSS's: they scale with the clock.
   for (const words of [place, date]) for (const property of ["color", "--t-size", "--t-line"]) words.style.removeProperty(property);
+  // Their baseline is the rule's, `--kicker-base-share` of their size down their line, not their
+  // ink's: no row shares their mass.
+  for (const words of [place, date]) {
+    words.style.removeProperty("--mass");
+    delete words.dataset.mass;
+    delete words.dataset.ink;
+  }
   place.classList.add("k-lock-place");
   date.classList.add("k-lock-date");
   const line = row(0, "centre", place, date);
@@ -318,7 +325,9 @@ export function lock(options: LockOptions): Lock {
   windows.style.setProperty("--windows", String(Math.max(1, options.windows?.length ?? 1)));
   const dim = element.querySelector(".k-screen-dim")!;
 
-  const digits = text(time, "clock_rest");
+  // Boxed at `type.clock_rest` and drawn at the screen's share, the digits' box runs past a screen
+  // smaller than the 1080 tall one: it is held to itself.
+  const digits = declare(text(time, "clock_rest"), { overhangs: true });
   digits.classList.add("k-lock-digits");
   // The digits' colour is the CSS's: the picture's tint at rest, `on_surface` in the bar.
   digits.style.removeProperty("color");
@@ -473,28 +482,21 @@ export function lock(options: LockOptions): Lock {
     const mark = document.createElement("span");
     mark.className = "k-lock-baseline";
     bar.time.append(mark);
-    // The kicker stands on its baseline, which only the font knows: the date's, its Latin words.
-    const kickerMark = document.createElement("span");
-    kickerMark.className = "k-lock-baseline";
-    const date = kicker.querySelector(".k-lock-date")!;
-    date.append(kickerMark);
     yield;
     const measured = measureBarTime(element, bar, mark);
-    const kickerBox = kicker.getBoundingClientRect();
-    // Its baseline's depth below its top as a share of its size, so it holds at whatever size the
-    // kicker is drawn (the size in the screen's pixels, the box as the viewport draws it).
-    const kickerFont = Number.parseFloat(getComputedStyle(date).fontSize) * (kickerBox.width / ((kicker as HTMLElement).offsetWidth || kickerBox.width || 1));
-    // From inside its padding: a clock with layers pads its kicker to give its mask room.
-    const kickerPad = Number.parseFloat(getComputedStyle(kicker).paddingTop) * (kickerBox.height / ((kicker as HTMLElement).offsetHeight || kickerBox.height || 1));
-    const kickerBase = kickerFont > 0 ? (kickerMark.getBoundingClientRect().bottom - kickerBox.top - kickerPad) / kickerFont : 0;
     yield;
     mark.remove();
-    kickerMark.remove();
     if (measured) {
       clock.style.setProperty("--bar-cx", measured.cx);
       clock.style.setProperty("--bar-base", measured.base);
     }
-    if (kickerBase > 0) clock.style.setProperty("--kicker-base-share", kickerBase.toFixed(5));
+    const kickerBase = kickerBaseShare();
+    if (kickerBase > 0) {
+      clock.style.setProperty("--kicker-base-share", kickerBase.toFixed(5));
+      // The words' mass that sets their baseline there (`.k-text` in `lib.css`): the line's middle
+      // and this much of their size further down.
+      clock.style.setProperty("--kicker-mass", (kickerBase - length("type-clock_date-line") / length("type-clock_date-size") / 2).toFixed(5));
+    }
     if (held) return;
     const tint = own?.colour ?? tintAt(where, width, height);
     if (tint) clock.style.setProperty("--digits-tint", tint);
@@ -750,6 +752,32 @@ function widestRest(twelve: boolean): number {
 }
 
 let cap: number | null = null;
+let kickerShare: number | null = null;
+
+/** How many times its size the kicker's font is read at, for its box to a thousandth. */
+const METER_GROWN = 100;
+
+/**
+ * How far down its line the kicker's baseline stands, a share of its size, as the builds put it:
+ * the date's font's box, its ascent and descent as the font gives them, in the middle of
+ * `type.clock_date`'s line, the baseline its ascent down. The line and the size scale together,
+ * so the share holds at every size the kicker is drawn.
+ */
+function kickerBaseShare(): number {
+  if (kickerShare !== null) return kickerShare;
+  const context = document.createElement("canvas").getContext("2d");
+  if (!context) return 0;
+  const size = length("type-clock_date-size");
+  const read = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--type-clock_date-${name}`).trim();
+  // The canvas gives a font's box in whole pixels.
+  context.font = `${read("weight")} ${size * METER_GROWN}px ${read("family")}`;
+  const metrics = context.measureText("0");
+  const ascent = metrics.fontBoundingBoxAscent / METER_GROWN;
+  const descent = metrics.fontBoundingBoxDescent / METER_GROWN;
+  const share = ((length("type-clock_date-line") - ascent - descent) / 2 + ascent) / size;
+  if (document.fonts.status === "loaded") kickerShare = share;
+  return share;
+}
 
 /**
  * Geist Light's cap height as a share of its size: the digits' box is trimmed to it and the

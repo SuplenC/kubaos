@@ -1079,12 +1079,13 @@ retire_packaged_hypridle() {
   done
 }
 
-# install_shutdown_splash: the splash on poweroff and reboot shows every time
-# and gets to play out. Plymouth's shutdown units start once the sessions
-# have ended, so Hyprland no longer holds the screen, and
-# kubaos-shutdown-splash.service holds the final poweroff for the length of
-# the animation (both explained in their files). 25-boot.sh runs it, and a
-# migration on machines installed before it.
+# install_shutdown_splash: Plymouth's hand-offs. On the way up the splash quits with its last
+# frame kept, for the lock to take over (plymouth-quit.service.d), and a bash or sh login on
+# tty1 gives the console back from it (profile.d/kubaos-console.sh). On poweroff and reboot
+# Plymouth's units start once the sessions have ended, so Hyprland no longer holds the screen and
+# the splash's dark backdrop reaches it (plymouth-shutdown.d); the splash draws nothing else, so
+# nothing holds the poweroff for it, and the unit an older release enabled to hold it goes. Both
+# explained in their files. 25-boot.sh runs it, and a migration on machines installed before it.
 install_shutdown_splash() {
   local unit changed=0 dest
   for unit in poweroff reboot halt kexec; do
@@ -1092,16 +1093,53 @@ install_shutdown_splash() {
     same_content "$FILES_DIR/systemd/plymouth-shutdown.d/kubaos-after-session.conf" "$dest" || changed=1
     install_root_file "$FILES_DIR/systemd/plymouth-shutdown.d/kubaos-after-session.conf" "$dest" 0644
   done
-  same_content "$FILES_DIR/systemd/kubaos-shutdown-splash.service" \
-    /etc/systemd/system/kubaos-shutdown-splash.service || changed=1
-  install_root_file "$FILES_DIR/systemd/kubaos-shutdown-splash.service" \
-    /etc/systemd/system/kubaos-shutdown-splash.service 0644
+  dest=/etc/systemd/system/plymouth-quit.service.d/kubaos-retain-splash.conf
+  same_content "$FILES_DIR/systemd/plymouth-quit.service.d/kubaos-retain-splash.conf" "$dest" || changed=1
+  install_root_file "$FILES_DIR/systemd/plymouth-quit.service.d/kubaos-retain-splash.conf" "$dest" 0644
+  install_root_file "$FILES_DIR/profile.d/kubaos-console.sh" /etc/profile.d/kubaos-console.sh 0644
+  if [[ -e /etc/systemd/system/kubaos-shutdown-splash.service ]]; then
+    boot_unit kubaos-shutdown-splash.service disable
+    sudo_run rm -f /etc/systemd/system/kubaos-shutdown-splash.service
+    changed=1
+  fi
   # The running manager reads unit files and their wants at a reload; without
-  # one the next shutdown still runs on the old ones.
+  # one the next boot or shutdown still runs on the old ones.
   if ((changed)) && has_systemd; then
     sudo_run systemctl daemon-reload
   fi
-  boot_unit kubaos-shutdown-splash.service enable
+}
+
+# install_snapshot_titles: the snapshots in GRUB's menu titled by date and what each is
+# ("19 Nov, 14:00 · Hourly"), their kernels by version, newest first. grub-btrfs is told to write
+# each snapshot's date, type and description, which /usr/lib/kubaos/grub/kubaos-snapshot-titles
+# turns into those titles each time kubaos-snapshot-titles.path sees grub-btrfs write its menu.
+# Without grub-btrfs's config (not a btrfs root) there is no snapshots' menu, and nothing to do.
+# 25-boot.sh runs it, and a migration on machines installed before it; the update-grub after it
+# writes the menu again, titled.
+install_snapshot_titles() {
+  local cfg=/etc/default/grub-btrfs/config changed=0 unit
+  local format='GRUB_BTRFS_TITLE_FORMAT=("date" "type" "description")'
+  if [[ ! -f $cfg ]]; then
+    info "no $cfg (grub-btrfs comes with 20-base.sh); snapshot titles left alone"
+    return 0
+  fi
+  if grep -qxF "$format" "$cfg"; then
+    ok "grub-btrfs writes each snapshot's date, type and description"
+  else
+    sudo_run sed -i -e '/^GRUB_BTRFS_TITLE_FORMAT=/d' -e "\$a $format" "$cfg"
+  fi
+  install_root_file "$FILES_DIR/grub/kubaos-snapshot-titles" /usr/lib/kubaos/grub/kubaos-snapshot-titles 0755
+  for unit in kubaos-snapshot-titles.path kubaos-snapshot-titles.service; do
+    same_content "$FILES_DIR/systemd/$unit" "/etc/systemd/system/$unit" || changed=1
+    install_root_file "$FILES_DIR/systemd/$unit" "/etc/systemd/system/$unit" 0644
+  done
+  if ((changed)) && has_systemd; then
+    sudo_run systemctl daemon-reload
+  fi
+  boot_unit kubaos-snapshot-titles.path enable
+  if ((!IMAGE_BUILD)) && has_systemd; then
+    sudo_run systemctl start kubaos-snapshot-titles.path
+  fi
 }
 
 PLY_THEME_DIR=/usr/share/plymouth/themes/kubaos
@@ -1171,17 +1209,94 @@ install_plymouth_theme() {
   fi
 }
 
-# install_grub_theme: the GRUB theme with the .pf2 fonts its theme.txt names. GRUB reads this
-# directory live, on /boot, with the grub.cfg update-grub last wrote, so the fonts are rendered
-# before anything there is touched: a font that won't build leaves the installed theme whole.
-# Fonts theme.txt no longer names go, because Ubuntu's 00_header writes a `loadfont` for every
-# .pf2 in the directory into grub.cfg and GRUB loads them all on every boot. Until update-grub
-# runs, the grub.cfg in place may name a font that went; GRUB reports the missing file, draws the
-# menu in its own `unicode` font and boots.
+# grub_screen: "WIDTH HEIGHT", the screen GRUB draws on in device pixels: the built-in panel
+# when there is one, else the first connected screen, at its preferred mode, the one GRUB is
+# asked for (grub_gfxmode). Nothing with no screen to read: an image build, or a machine with
+# no DRM driver yet. KUBAOS_DRM_DIR stands in for /sys/class/drm in the tests.
+grub_screen() {
+  local drm="${KUBAOS_DRM_DIR:-/sys/class/drm}" status modes mode
+  ((IMAGE_BUILD)) && return 0
+  for status in "$drm"/card*-eDP-*/status "$drm"/card*-*/status; do
+    [[ -r $status && "$(<"$status")" == connected ]] || continue
+    modes="${status%/status}/modes"
+    [[ -r $modes ]] || continue
+    mode="$(head -n 1 "$modes" | sed -n 's/^\([0-9]*\)x\([0-9]*\).*/\1 \2/p')"
+    if [[ -n $mode ]]; then
+      echo "$mode"
+      return 0
+    fi
+  done
+}
+
+# png_width PNG: a PNG's width, from its header.
+png_width() {
+  local -a b
+  read -r -a b < <(od -An -tu1 -j16 -N4 "$1")
+  echo $(((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]))
+}
+
+# grub_theme_scale: 2 when the screen (grub_screen) is at least `boot.plymouth_2x_from` device
+# pixels tall (the laptop's 2880x1800) and the @2x sign fits across it, where the splash takes
+# its @2x pictures too; else 1, and 1 with no screen to read: GRUB draws the 1x theme at the
+# middle of any screen. A portrait 1080x1920 is tall enough, but the @2x sign is wider than it.
+grub_theme_scale() {
+  local from screen width height
+  from="$(sed -n 's/^tokens\.boot\.plymouth_2x_from = \([0-9]*\);$/\1/p' "$FILES_DIR/plymouth/kubaos/kubaos.script")"
+  [[ -n $from ]] || die "kubaos.script holds no tokens.boot.plymouth_2x_from"
+  screen="$(grub_screen)"
+  if [[ -z $screen ]]; then
+    echo 1
+    return 0
+  fi
+  read -r width height <<<"$screen"
+  if ((height >= from && width >= $(png_width "$FILES_DIR/grub/kubaos/sign-base@2x.png"))); then
+    echo 2
+  else
+    echo 1
+  fi
+}
+
+# grub_gfxmode: GRUB asked for the screen's own mode (grub_screen), else whatever the firmware
+# offers, in /etc/default/grub.d/11-kubaos-gfxmode.cfg, read after kubaos.cfg's `auto`. The
+# backdrop is drawn for that mode and GRUB stretches it to the mode it draws in, so a firmware
+# that starts in another mode would stretch the sign. With no screen to read the file goes and
+# `auto` stands, the backdrop flat. update-grub writes it into grub.cfg.
+grub_gfxmode() {
+  local conf=/etc/default/grub.d/11-kubaos-gfxmode.cfg screen width height
+  screen="$(grub_screen)"
+  if [[ -z $screen ]]; then
+    if [[ -e $conf ]]; then sudo_run rm -f "$conf"; fi
+    return 0
+  fi
+  read -r width height <<<"$screen"
+  write_root_file "$conf" 0644 <<CFG
+# KubaOS: the screen's own mode, which GRUB's backdrop is drawn for (grub_gfxmode, system/lib.sh).
+GRUB_GFXMODE="${width}x${height},auto"
+CFG
+}
+
+# install_grub_theme: the GRUB theme at the screen's scale (grub_theme_scale), with the .pf2 fonts
+# its theme names and the backdrop drawn for the screen. The theme for a scale is theme.txt or
+# theme@2x.txt in the repo, and goes in as theme.txt, the file GRUB_THEME names; a new screen of
+# another size takes the other at the next install. GRUB reads this directory live, on /boot,
+# with the grub.cfg update-grub last wrote, so the fonts are rendered before anything there is
+# touched: a font that won't build leaves the installed theme whole. Fonts the theme no longer
+# names go, because Ubuntu's 00_header writes a `loadfont` for every .pf2 in the directory into
+# grub.cfg and GRUB loads them all on every boot. Until update-grub runs, the grub.cfg in place
+# may name a font that went; GRUB reports the missing file, draws the menu in its own `unicode`
+# font and boots.
+#
+# The backdrop, background.png, is the screen's size with the unlit sign at its centre
+# (kubaos-grub-pictures): it is all GRUB keeps once an entry is chosen, and the whole frame of a
+# boot with the menu hidden (theme.txt.in says why). With no screen to read, or no python3 to
+# draw it, it is the repo's flat one, and the menu goes without the sign. The mono font gets
+# blank box-drawing glyphs, so the editor draws no border.
 install_grub_theme() {
-  local specs ttf family size name tmp f
+  local specs ttf family size name tmp f screen colour theme=theme.txt suffix=''
+  local pictures="$FILES_DIR/grub/kubaos-grub-pictures"
   local -a wanted=()
-  specs="$(grub_theme_fonts "$FILES_DIR/grub/kubaos/theme.txt")"
+  if [[ "$(grub_theme_scale)" == 2 ]]; then theme=theme@2x.txt suffix=@2x; fi
+  specs="$(grub_theme_fonts "$FILES_DIR/grub/kubaos/$theme")"
   tmp="$(mktemp -d)"
   # A RETURN trap outlives the function that set it, so it clears itself.
   # shellcheck disable=SC2064 # The trap removes this call's directory, expanded now.
@@ -1202,9 +1317,26 @@ install_grub_theme() {
     # doesn't use.
     grub-mkfont -n "$family" -s "$size" -r 0x20-0x7e,0xa0-0xff -o "$tmp/$name.pf2" "$FILES_DIR/fonts/$ttf" \
       2> >(grep -v 'unsupported font feature' >&2 || true)
+    if [[ $family == "Geist Mono" ]] && ! "$pictures" blank-box "$tmp/$name.pf2"; then
+      warn "$name.pf2 has no blank box-drawing glyphs: GRUB's editor draws its border as missing glyphs"
+    fi
   done <<<"$specs"
 
-  install_dir "$FILES_DIR/grub/kubaos" "$GRUB_THEME_DIR"
+  screen="$(grub_screen)"
+  colour="$(sed -n 's/^desktop-color: "\(#[0-9a-fA-F]\{6\}\)"$/\1/p' "$FILES_DIR/grub/kubaos/$theme")"
+  if [[ -n $screen ]]; then
+    # shellcheck disable=SC2086 # The screen is "WIDTH HEIGHT", two arguments.
+    "$pictures" background $screen "$FILES_DIR/grub/kubaos/sign-base$suffix.png" "$colour" "$tmp/background.png" ||
+      warn "GRUB's backdrop stays flat: kubaos-grub-pictures couldn't draw the sign into it"
+  fi
+  [[ -f $tmp/background.png ]] || cp "$FILES_DIR/grub/kubaos/background.png" "$tmp/background.png"
+
+  for f in "$FILES_DIR/grub/kubaos"/*.png; do
+    [[ $(basename "$f") == background.png ]] && continue
+    install_root_file "$f" "$GRUB_THEME_DIR/$(basename "$f")" 0644
+  done
+  install_root_file "$tmp/background.png" "$GRUB_THEME_DIR/background.png" 0644
+  install_root_file "$FILES_DIR/grub/kubaos/$theme" "$GRUB_THEME_DIR/theme.txt" 0644
   for f in "$tmp"/*.pf2; do
     [[ -f $f ]] || continue
     install_root_file "$f" "$GRUB_THEME_DIR/$(basename "$f")" 0644
@@ -1214,6 +1346,7 @@ install_grub_theme() {
       sudo_run rm -f "$f"
     fi
   done
+  grub_gfxmode
 }
 
 # nix_parallel_builds: the Nix daemon runs as many builds at once as the

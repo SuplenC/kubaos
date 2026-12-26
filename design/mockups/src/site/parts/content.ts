@@ -1,7 +1,7 @@
 // Content extremes: the shortest and longest words and a translation 40% longer side by side,
 // whatever the toolbar's length, then a missing picture, and none, one and many.
 
-import { translated } from "../../lib/content.ts";
+import { translation } from "../../lib/content.ts";
 import { applies, type Content, type DoesntApply, drawsScreen } from "../page.ts";
 import { mockCell } from "../dom.ts";
 import { bandedGrid } from "./bands.ts";
@@ -21,7 +21,7 @@ export interface TextSample {
 /** Every row of `text` at each length, in the order the content's grid shows them. */
 export function textSamples(text: Exclude<Content["text"], DoesntApply>): TextSample[] {
   return text.flatMap((row) =>
-    [row.words.short, row.words.long, translated(row.words.long)].map((words, i): TextSample => ({
+    [row.words.short, row.words.long, translation(row.words)].map((words, i): TextSample => ({
       name: `${row.name} · ${LENGTHS[i]!}`,
       at: [row.name, LENGTHS[i]!],
       make: () => row.sample(words),

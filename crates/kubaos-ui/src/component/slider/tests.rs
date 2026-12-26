@@ -13,6 +13,7 @@ fn track() -> Track {
         anchor: 10.0,
         gap: 4.0,
         label: 280.0,
+        knob: false,
     }
 }
 
@@ -236,4 +237,32 @@ fn a_drag_pulled_past_a_sticky_points_reach_leaves_it() {
 fn the_icons_first_press_steps_from_high_to_low() {
     assert_eq!(stop(4, 5).turn(Direction::default()), (stop(3, 5), Direction::Down));
     assert_eq!(stop(2, 5).turn(Direction::default()), (stop(1, 5), Direction::Down));
+}
+
+#[test]
+fn a_knob_hides_the_step_it_stands_over_and_shows_its_own_mark_on_it_anywhere() {
+    let t = Track { knob: true, ..track() };
+
+    let passing = t.marks(&[0.5], 0.52, None);
+    let clear = t.marks(&[0.5], 0.9, None);
+    let resting = t.marks(&[0.0], 0.0, Some(0.0));
+
+    assert!(passing.is_empty());
+    assert_eq!(xs(&clear), [168.0]);
+    assert!(!clear[0].on_fill);
+    assert_eq!(xs(&resting), [18.0]);
+}
+
+#[test]
+fn a_knob_is_the_fills_circle_less_the_gap_round_it() {
+    assert!((track().knob_side() - 28.0).abs() < 1e-4);
+}
+
+#[test]
+fn an_arrow_moves_a_value_by_the_nudge_it_is_given_and_a_stop_by_one() {
+    let value = Value::Continuous(0.5).step_by(true, 0.025);
+    let stop = Value::Stop { index: 1, count: 3 }.step_by(false, 0.025);
+
+    assert_eq!(value, Value::Continuous(0.525));
+    assert_eq!(stop, Value::Stop { index: 0, count: 3 });
 }

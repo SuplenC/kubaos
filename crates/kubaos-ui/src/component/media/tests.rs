@@ -17,9 +17,11 @@ use crate::look::Look;
 use crate::scale::Scale;
 use crate::tokens::Mode;
 use crate::tokens::Radius;
+use crate::tokens::Space;
+use crate::tokens::Type;
 
 /// The bounds of `element`, laid out alone in a column `width` wide.
-fn bounds(element: Element<'_, ()>, width: f32) -> Rectangle {
+fn bounds<'a>(element: impl Into<Element<'a, ()>>, width: f32) -> Rectangle {
     let probe = widget::container(element).width(width).id("probe");
     let mut ui = Simulator::with_size(iced::Settings::default(), Size::new(800.0, 800.0), probe);
     ui.find(selector::id("probe")).expect("probe").bounds()
@@ -69,9 +71,9 @@ fn the_box_ends_on_a_device_pixel_at_every_scale() {
 }
 
 /// Where the box after `media` in a column 256 wide is laid out.
-fn next_in_column(media: Element<'_, ()>) -> Rectangle {
+fn next_in_column<'a>(media: impl Into<Element<'a, ()>>) -> Rectangle {
     let next = widget::container(widget::Space::new().width(10).height(10)).id("next");
-    let column = widget::column![media, next].width(256.0);
+    let column = widget::column![media.into(), next].width(256.0);
     let mut ui = Simulator::with_size(iced::Settings::default(), Size::new(800.0, 800.0), column);
     ui.find(selector::id("next")).expect("next").bounds()
 }
@@ -86,6 +88,26 @@ fn what_follows_the_picture_stays_put_when_it_loads() {
 
         assert_eq!(before, after, "{scale:?}");
     }
+}
+
+#[test]
+fn a_caption_sits_under_the_box_and_moves_nothing_in_it() {
+    let look = Look::new(Mode::Dark, Scale::X1);
+    let box_alone = bounds(media(&look, None, Aspect::Wallpaper, Radius::Control), 256.0);
+    let line = f32::from(Type::Small.line());
+    let captioned = |words: &str| {
+        bounds(
+            media(&look, None, Aspect::Wallpaper, Radius::Control).caption(words),
+            256.0,
+        )
+    };
+
+    let one = captioned("Shinjuku, night");
+    let wrapped = captioned("Shinjuku, night: the neon sign over the alley behind the station, after the rain");
+
+    let under = box_alone.height + f32::from(Space::S8.px());
+    assert!((one.height - under - line).abs() < 1e-3, "{one:?}");
+    assert!((wrapped.height - under - 2.0 * line).abs() < 1e-3, "{wrapped:?}");
 }
 
 #[test]
@@ -111,10 +133,11 @@ fn a_box_with_no_end_across_takes_a_thumbnails_width() {
 
 /// `media`'s picture, a 4 by 4 red one, drawn by the software renderer in a box 64 wide at
 /// (12, 8) on a black window 100 by 60, as RGBA rows and their width in device pixels.
-fn drawn(scale: Scale) -> (Vec<u8>, u32) {
+fn drawn(scale: Scale, dimmed: bool) -> (Vec<u8>, u32) {
     let look = Look::new(Mode::Dark, scale);
     let red = image::Handle::from_rgba(4, 4, [255, 0, 0, 255].repeat(16));
-    let picture = widget::container(media(&look, Some(red), Aspect::Wallpaper, Radius::Control)).width(64.0);
+    let picture =
+        widget::container(media(&look, Some(red), Aspect::Wallpaper, Radius::Control).dimmed(dimmed)).width(64.0);
     let view: Element<'_, ()> = widget::container(picture)
         .padding(iced::Padding::ZERO.left(12.0).top(8.0))
         .into();
@@ -146,7 +169,7 @@ fn drawn(scale: Scale) -> (Vec<u8>, u32) {
 #[test]
 fn the_picture_is_drawn_inside_its_box_with_rounded_corners() {
     for scale in Scale::SUPPORTED {
-        let (rgba, width) = drawn(scale);
+        let (rgba, width) = drawn(scale, false);
         // Whether the device pixel at a logical point is mostly red.
         let red = |x: f32, y: f32| {
             let (px, py) = ((x * scale.factor()) as usize, (y * scale.factor()) as usize);
@@ -174,6 +197,23 @@ fn the_picture_is_drawn_inside_its_box_with_rounded_corners() {
         assert!(
             !red(12.5, 8.5) && !red(75.5, 47.5),
             "{scale:?}: the corners are rounded"
+        );
+    }
+}
+
+#[test]
+fn a_dimmed_pictures_rounded_corners_are_no_brighter_than_its_middle() {
+    for scale in Scale::SUPPORTED {
+        let (rgba, width) = drawn(scale, true);
+        let middle = ((28.0 * scale.factor()) as usize * width as usize + (44.0 * scale.factor()) as usize) * 4;
+
+        let brightest = rgba.chunks_exact(4).map(|pixel| pixel[0]).max().expect("pixels");
+
+        assert!(rgba[middle] > 60, "{scale:?}: the picture is drawn");
+        assert!(
+            brightest <= rgba[middle] + 1,
+            "{scale:?}: {brightest} beside {}",
+            rgba[middle]
         );
     }
 }

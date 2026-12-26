@@ -194,6 +194,10 @@ TestCase {
         compare(month.title, Qt.formatDate(new Date(2026, 9, 1), "MMMM yyyy"));
     }
 
+    function test_every_change_is_the_all_tab() {
+        compare(Logic.GROUP_LABELS, ["All", "Day", "Week", "Month"]);
+    }
+
     function test_most_added_is_the_grouped_sort_s_name() {
         compare(Logic.sortLabels("change")[2], "Highest");
         compare(Logic.sortLabels("week")[2], "Most added");
@@ -206,5 +210,15 @@ TestCase {
             }, {
                 value: 120
             }]), "000");
+    }
+
+    function test_a_group_s_sign_is_in_its_value_box() {
+        compare(Logic.historyWidest([{
+                value: 4,
+                sign: "+"
+            }, {
+                value: 40,
+                sign: "+"
+            }]), "+00");
     }
 }

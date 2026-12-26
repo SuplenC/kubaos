@@ -274,6 +274,9 @@ pub struct Families {
     pub sans: String,
     pub mono: String,
     pub jp: String,
+    /// The family a kana or kanji the system can't know draws in: no type style's, so a field of
+    /// its own.
+    pub jp_names: String,
 }
 
 impl Families {
@@ -445,6 +448,25 @@ pub struct Mark {
     pub cold_core: f32,
     /// In the order they are written.
     pub strokes: Vec<MarkStroke>,
+    pub small: SmallMark,
+}
+
+/// The mark at 16 to 32 px: its fatter tubes, and the glow and the glint of the bar's sign.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SmallMark {
+    /// A warm tube's width.
+    pub width: f32,
+    /// A lit tube's glow before its blur, of the tube's width.
+    pub glow: f32,
+    /// The glow's blur, its deviation.
+    pub glow_blur: f32,
+    /// The glint's width along unlit glass, of the tube's.
+    pub glint: f32,
+    /// How far left of the tube's middle the glint lies.
+    pub glint_left: f32,
+    /// How far above the tube's middle the glint lies.
+    pub glint_up: f32,
 }
 
 /// One stroke of the mark.
@@ -470,9 +492,11 @@ pub enum Tone {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Boot {
-    /// The one scale GRUB's theme draws at: one of `rules.scales`.
+    /// A scale for GRUB, one of `rules.scales`, which no output reads: GRUB's themes are written
+    /// at 1 and 2 and the install picks one by `plymouth_2x_from`.
     pub grub_scale: f32,
-    /// The screen height in device pixels from which Plymouth draws at 2.
+    /// The screen height in device pixels from which Plymouth draws at 2, and GRUB's install
+    /// picks its 2x theme.
     pub plymouth_2x_from: u16,
 }
 
@@ -720,6 +744,51 @@ impl Colors {
         } else {
             Need::Text.minimum()
         }
+    }
+
+    /// Whether `role` is a derived role the toolkits build from the live palette as a recipe: in
+    /// each mode it starts from a palette role, a mix or another such recipe, may be mixed toward
+    /// white or black, moved in OKLCH, laid at an opacity over another such role and fitted to
+    /// hold text on others. A mix alone is a formula of its own ([`Derived::toward`]), and a role
+    /// of ours given by a recipe is a palette value ([`Colors::by_recipe`]).
+    #[must_use]
+    pub fn is_live_recipe(&self, role: &str) -> bool {
+        self.live_recipe(role, &mut Vec::new())
+    }
+
+    fn live_recipe(&self, role: &str, seen: &mut Vec<String>) -> bool {
+        let Some(derived) = self.derived.get(role) else {
+            return false;
+        };
+        if derived.is_mix() || self.by_recipe(role) || self.source.contains_key(role) {
+            return false;
+        }
+        if seen.iter().any(|each| each == role) {
+            return false;
+        }
+        seen.push(role.to_owned());
+        let live = [Mode::Dark, Mode::Light].into_iter().all(|mode| {
+            let recipe = derived.in_mode(mode);
+            let base = match (&recipe.mix, &recipe.from) {
+                (Some(mix), None) if recipe.way().is_some() => mix,
+                (None, Some(from)) if recipe.way().is_none() => from,
+                _ => return false,
+            };
+            recipe.over.is_some() == recipe.opacity.is_some()
+                && std::iter::once(base)
+                    .chain(recipe.over.iter())
+                    .chain(recipe.text_on.iter().flatten())
+                    .all(|read| self.live_base(read, seen))
+        });
+        seen.pop();
+        live
+    }
+
+    /// Whether a live recipe can read `role`: a palette role, a mix, or another live recipe.
+    fn live_base(&self, role: &str, seen: &mut Vec<String>) -> bool {
+        self.source.contains_key(role)
+            || self.derived.get(role).is_some_and(Derived::is_mix)
+            || self.live_recipe(role, seen)
     }
 
     /// Whether `role` changes with the wallpaper in `mode`: one matugen gives, or one derived from

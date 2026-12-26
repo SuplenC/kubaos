@@ -4,7 +4,7 @@ Part of the closed set of components: [DESIGN.md, "Components"](../../DESIGN.md#
 
 ## `Marquee`
 
-New: in neither library yet; its mockup page, Marquee, is the source of truth.
+Rust `marquee::marquee(room, parts)`, then `.held(held)`; QML `Marquee` (`size`, `parts`, `held`). Its mockup page is the source of truth: Atoms, Marquee, in `design/mockups/`.
 
 Words in a room of fixed width that scroll when they run past it, so nothing beside them moves when they change: now playing's song and artist in the bar. The room is a `size` token its owner names (`now_playing`, 192), whatever the words; the words are one run in parts, each in its own type style and colour (a song in `body` and `on_surface`, a middle dot and the artist in `on_surface_variant`), one line tall.
 

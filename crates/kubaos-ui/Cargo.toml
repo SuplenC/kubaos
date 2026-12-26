@@ -26,12 +26,17 @@ iced = { version = "0.14", default-features = false, features = [
 ] }
 # An app's initial on its icon tile is the first grapheme of its name, whatever its script.
 unicode-segmentation = "1"
+# Reads an app's icon to measure what it draws: the version iced's renderers draw an SVG with, and
+# its canvas, so nothing is built twice.
+resvg = { version = "0.45", default-features = false }
 
 [dev-dependencies]
 # Lays views out headlessly, so the layout primitives' boxes can be measured.
 iced_test = "0.14"
 # Runs an operation over a laid-out view, so the probes' tree can be read.
 iced_runtime = "0.14"
+# Computes the derived roles from a palette as the tokens do, to hold the live recipes to them.
+kubaos-tokens.workspace = true
 
 # The tokens module, written from design/tokens.toml by build.rs.
 [build-dependencies]

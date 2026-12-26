@@ -55,6 +55,8 @@ rec {
   kubaos-clock = callCrate ../crates/kubaos-clock/package.nix;
   # The system monitor behind the bar's pill and its popup (home/sysmon.nix).
   kubaos-sysmon = callCrate ../crates/kubaos-sysmon/package.nix;
+  # The weather behind the clock card and the bar (home/weather.nix).
+  kubaos-weather = callCrate ../crates/kubaos-weather/package.nix;
   # The idle settings, Keep awake and the scheduled power actions (home/idle.nix).
   kubaos-idle = callCrate ../crates/kubaos-idle/package.nix;
   # The counters' command, their timed resets and the state the bar reads (home/counters.nix).
@@ -92,6 +94,14 @@ rec {
       platforms = lib.platforms.all;
     };
   });
+
+  # M PLUS 1 Accents, the Japanese accents' font: M PLUS 1 Medium cut to the
+  # kana and kanji KubaOS writes itself, the very file kubaos-ui bundles
+  # (crates/kubaos-ui/assets/make-fonts.sh), so the shell draws its accents
+  # from the same letters as the iced apps and the mockups.
+  kubaos-accents-font = pkgs.runCommand "kubaos-accents-font" { } ''
+    install -Dm444 ${../crates/kubaos-ui/assets/fonts/MPLUS1-subset.ttf} $out/share/fonts/truetype/MPLUS1-Accents.ttf
+  '';
 
   # The Suites' toolchain manager, pinned with the release and unable to
   # update itself (home/curated/mise.nix). home/shell.nix installs it and

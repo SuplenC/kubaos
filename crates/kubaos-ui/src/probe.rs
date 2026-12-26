@@ -44,12 +44,16 @@ use iced::advanced::widget::tree;
 pub use kubaos_geometry::Align;
 pub use kubaos_geometry::Axis;
 pub use kubaos_geometry::Fixed;
+use kubaos_geometry::Marks;
 use kubaos_geometry::Node;
 pub use kubaos_geometry::Reach;
 use kubaos_geometry::Rect;
 pub use kubaos_geometry::Role;
 
 use crate::text::LineState;
+use crate::text::LinesState;
+use crate::text::MarkupState;
+use crate::text::WidestState;
 
 /// What a probe says its content is. Built with every view, so it holds no allocation; the
 /// [`Role`] is made from it only when an operation asks.
@@ -75,11 +79,34 @@ pub enum Tag {
     Scroll(Reach),
 }
 
+/// A part floating over the page beside its control, which it reports with its control's parts
+/// through [`Operation::custom`]: a hint's bubble, a layer of its own anchored to the control, as
+/// the mockups mark it (`floats`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Floating(pub Role);
+
+/// A part that hangs past the part it is placed over, by design, as a count badge over its
+/// symbol's corner: it and what it holds are held to the boxes from it inward, as the mockups mark
+/// it (`overhangs`).
+#[derive(Debug, Clone, PartialEq)]
+struct Overhanging {
+    role: Role,
+    /// It stands between its siblings taking no room of theirs, as a list's drop line in the gap
+    /// between two rows (`over`).
+    over: bool,
+}
+
+/// A scroll that moves sideways, words past its room and all, which a part reports through
+/// [`Operation::custom`], as the mockups mark it (`across`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Sideways;
+
 /// `content`, reported to the geometry check as `tag` says.
 pub fn probe<'a, M: 'a>(tag: Tag, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
     Element::new(Probe {
         content: content.into(),
         tag,
+        overhangs: None,
     })
 }
 
@@ -94,9 +121,46 @@ pub fn component<'a, M: 'a>(
     probe(Tag::Component { name, variant, fixed }, content)
 }
 
+/// [`component`], for one that hangs past the part it is placed over, by design.
+pub fn overhanging<'a, M: 'a>(
+    name: &'static str,
+    variant: [&'static str; 3],
+    fixed: Fixed,
+    content: impl Into<Element<'a, M>>,
+) -> Element<'a, M> {
+    Element::new(Probe {
+        content: content.into(),
+        tag: Tag::Component { name, variant, fixed },
+        overhangs: Some(Hang::PastItsPart),
+    })
+}
+
+/// [`component`], for one that stands between its siblings taking no room of theirs.
+pub fn between<'a, M: 'a>(
+    name: &'static str,
+    variant: [&'static str; 3],
+    fixed: Fixed,
+    content: impl Into<Element<'a, M>>,
+) -> Element<'a, M> {
+    Element::new(Probe {
+        content: content.into(),
+        tag: Tag::Component { name, variant, fixed },
+        overhangs: Some(Hang::BetweenSiblings),
+    })
+}
+
+/// Where a component out of its layout's flow stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Hang {
+    PastItsPart,
+    BetweenSiblings,
+}
+
 struct Probe<'a, M> {
     content: Element<'a, M>,
     tag: Tag,
+    /// Where it stands, for one out of its layout's flow by design.
+    overhangs: Option<Hang>,
 }
 
 impl Tag {
@@ -155,8 +219,14 @@ impl<M> Widget<M, Theme, Renderer> for Probe<'_, M> {
     }
 
     fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
-        let mut role = self.tag.role(tree, layout.bounds());
-        operation.custom(None, layout.bounds(), &mut role);
+        let role = self.tag.role(tree, layout.bounds());
+        if let Some(hang) = self.overhangs {
+            let over = hang == Hang::BetweenSiblings;
+            operation.custom(None, layout.bounds(), &mut Overhanging { role, over });
+        } else {
+            let mut role = role;
+            operation.custom(None, layout.bounds(), &mut role);
+        }
         let content = &mut self.content;
         operation.traverse(&mut |operation| {
             content.as_widget_mut().operate(tree, layout, renderer, operation);
@@ -227,6 +297,12 @@ type Paragraph = <Renderer as iced::advanced::text::Renderer>::Paragraph;
 fn natural(tree: &Tree, bounds: Rectangle) -> kubaos_geometry::Size {
     let needed = if tree.tag == tree::Tag::of::<LineState>() {
         tree.state.downcast_ref::<LineState>().min_bounds()
+    } else if tree.tag == tree::Tag::of::<LinesState>() {
+        tree.state.downcast_ref::<LinesState>().min_bounds()
+    } else if tree.tag == tree::Tag::of::<WidestState>() {
+        tree.state.downcast_ref::<WidestState>().min_bounds()
+    } else if tree.tag == tree::Tag::of::<MarkupState>() {
+        tree.state.downcast_ref::<MarkupState>().min_bounds()
     } else {
         tree.state
             .downcast_ref::<iced::widget::text::State<Paragraph>>()
@@ -246,6 +322,8 @@ fn natural(tree: &Tree, bounds: Rectangle) -> kubaos_geometry::Size {
 pub struct Collect {
     nodes: Vec<Collected>,
     scopes: Vec<Scope>,
+    /// Whether what a scrollable holds is reported where it is scrolled to.
+    follows_scroll: bool,
 }
 
 #[derive(Debug)]
@@ -256,6 +334,9 @@ struct Collected {
     /// A probe whose content's own report has been folded into it.
     folded: bool,
     probe: bool,
+    /// What its report marks it as: a layer over the page ([`Floating`]), a part that hangs past
+    /// the one it is placed over ([`Overhanging`]).
+    marks: Marks,
 }
 
 /// Where reports land: under `parent`, after `last`.
@@ -263,6 +344,11 @@ struct Collected {
 struct Scope {
     parent: usize,
     last: Last,
+    /// How far what it holds is scrolled: iced reports a scrollable's content where it is laid
+    /// out, not where it is drawn.
+    scrolled: Vector,
+    /// How far the scrollable just reported has scrolled its content.
+    scrolls: Vector,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -282,11 +368,15 @@ impl Default for Collect {
                 children: Vec::new(),
                 folded: true,
                 probe: false,
+                marks: Marks::default(),
             }],
             scopes: vec![Scope {
                 parent: 0,
                 last: Last::None,
+                scrolled: Vector::ZERO,
+                scrolls: Vector::ZERO,
             }],
+            follows_scroll: false,
         }
     }
 }
@@ -295,6 +385,17 @@ impl Collect {
     #[must_use]
     pub fn new() -> Collect {
         Collect::default()
+    }
+
+    /// One that reports what a scrollable holds where it is drawn, scrolled, instead of where it is
+    /// laid out. iced scrolls by whole logical pixels, so it is only on whole device pixels at
+    /// every scale when scrolled by a multiple of 4.
+    #[must_use]
+    pub fn scrolled() -> Collect {
+        Collect {
+            follows_scroll: true,
+            ..Collect::default()
+        }
     }
 
     /// The view's tree: its one root, or a box around its roots.
@@ -333,11 +434,13 @@ impl Collect {
         if node.role == Role::Box
             && let [only] = children.as_slice()
             && only.bounds == rect(node.bounds)
-            && let Some(only) = children.pop()
+            && let Some(mut only) = children.pop()
         {
+            only.marks.floats |= node.marks.floats;
             return only;
         }
         let mut built = Node::new(node.role.clone(), rect(node.bounds));
+        built.marks = node.marks.clone();
         built.children = children;
         built
     }
@@ -350,6 +453,8 @@ impl Collect {
     /// probe with the probe's own bounds is the wrapped widget itself.
     fn report(&mut self, role: Role, bounds: Rectangle, probe: bool) {
         let scope = *self.scope();
+        let bounds = bounds - scope.scrolled;
+        self.scope().scrolls = Vector::ZERO;
         let parent = &mut self.nodes[scope.parent];
         let is_content = parent.probe && !parent.folded && parent.children.is_empty() && parent.bounds == bounds;
         if is_content && !probe {
@@ -371,6 +476,7 @@ impl Collect {
             children: Vec::new(),
             folded: false,
             probe,
+            marks: Marks::default(),
         });
         self.nodes[scope.parent].children.push(index);
         self.scope().last = Last::Node(index);
@@ -387,6 +493,8 @@ impl Operation for Collect {
         self.scopes.push(Scope {
             parent,
             last: Last::None,
+            scrolled: scope.scrolled + scope.scrolls,
+            scrolls: Vector::ZERO,
         });
         operate(self);
         self.scopes.pop();
@@ -401,10 +509,13 @@ impl Operation for Collect {
         _id: Option<&Id>,
         bounds: Rectangle,
         _content_bounds: Rectangle,
-        _translation: Vector,
+        translation: Vector,
         _state: &mut dyn Scrollable,
     ) {
         self.report(Role::Scroll { reach: None }, bounds, false);
+        if self.follows_scroll {
+            self.scope().scrolls = translation;
+        }
     }
 
     fn text(&mut self, _id: Option<&Id>, bounds: Rectangle, text: &str) {
@@ -421,6 +532,19 @@ impl Operation for Collect {
     fn custom(&mut self, _id: Option<&Id>, bounds: Rectangle, state: &mut dyn Any) {
         if let Some(role) = state.downcast_ref::<Role>() {
             self.report(role.clone(), bounds, true);
+        } else if let Some(Floating(role)) = state.downcast_ref::<Floating>() {
+            self.report(role.clone(), bounds, true);
+            let index = self.nodes.len() - 1;
+            self.nodes[index].marks.floats = true;
+        } else if let Some(Overhanging { role, over }) = state.downcast_ref::<Overhanging>() {
+            self.report(role.clone(), bounds, true);
+            let index = self.nodes.len() - 1;
+            self.nodes[index].marks.overhangs = true;
+            self.nodes[index].marks.over = *over;
+        } else if state.is::<Sideways>() {
+            self.report(Role::Scroll { reach: None }, bounds, true);
+            let index = self.nodes.len() - 1;
+            self.nodes[index].marks.across = true;
         }
     }
 }

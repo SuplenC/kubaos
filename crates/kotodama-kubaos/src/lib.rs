@@ -13,12 +13,15 @@
 //! - The states the registry's actions are shown in, read from their files: `states`.
 //! - The idle settings' Items and their choice lists, and the typed Keep awakes.
 //! - The counters' Items, their Auto reset lists and their History.
-//! - The shell's settings the menu changes: the focus stutter, always showing the bell.
+//! - The timers', alarms', countdowns' and the stopwatch's Items, and the readings of what is typed
+//!   after `timer`, `alarm`, `countdown` or `stopwatch`.
+//! - The shell's settings the menu changes: the neon flicker, always showing the bell.
 //! - The Selected text's settings the menu changes: on or off, and how long a highlight is offered.
 //! - "Show in Files", the Reading of highlighted text that names a file.
 //! - "Power: what this stop does", the power stop's layers read live.
 //! - "Proxy status", the work network's parts and its tunnel read live.
 //! - The date answers, from the clock popup's engine.
+//! - "Home city…", the weather's home picked from a city search as it is typed: `weather`.
 //! - The monitor answers (`cpu`, `ram`, `battery`) and the process search, from the system monitor.
 //! - Which events of the files it watches are changes: `watched`.
 //!
@@ -50,10 +53,12 @@ pub mod startup;
 pub mod states;
 pub mod suites;
 pub mod sysmon;
+pub mod time_keeping;
 pub mod toggles;
 pub mod updates;
 pub mod wallpapers;
 pub mod watched;
+pub mod weather;
 
 #[cfg(test)]
 mod fake;

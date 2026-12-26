@@ -20,88 +20,95 @@ K.Card {
 
     readonly property int fade: K.Motion.reduced ? K.Tokens.duration.short : K.Tokens.duration.slow
 
+    // The card's content, as the library's card holds it: one part, the head over the body.
     K.Stack {
         fill: true
-        gap: K.Tokens.space.s8
+        gap: K.Tokens.space.s16
 
-        K.Row {
-            id: head
-
+        K.Stack {
             fill: true
             gap: K.Tokens.space.s8
-            align: "centre"
 
-            K.Icon {
-                name: root.icon
-                size: K.Tokens.type.body_strong.icon
-                color: K.Tokens.color.primary
-            }
+            K.Row {
+                id: head
 
-            K.Text {
-                text: root.title
-                style: K.Tokens.type.body_strong
-            }
+                fill: true
+                gap: K.Tokens.space.s8
+                align: "centre"
 
-            K.Fill {
-            }
-
-            // The reading ticks, so it is in mono: its width holds still. Its line is there with no
-            // reading too, so one arriving doesn't make the card taller.
-            Item {
-                id: reading
-
-                readonly property real placeholderWidth: K.Look.snap(head.width * Panel.headline(), head.dpr)
-
-                implicitWidth: root.waiting ? reading.placeholderWidth : value.implicitWidth
-                implicitHeight: K.Tokens.type.mono_large.line
-
-                K.Skeleton {
-                    x: reading.width - width
-                    width: reading.placeholderWidth
-                    style: K.Tokens.type.mono_large
-                    loading: root.waiting
-                    visible: opacity > 0
-                    opacity: root.waiting ? 1 : 0
-
-                    Behavior on opacity {
-                        enabled: root.fades
-
-                        NumberAnimation {
-                            duration: root.fade
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: K.Tokens.easing.standard
-                        }
-                    }
+                K.Icon {
+                    name: root.icon
+                    size: K.Tokens.type.body_strong.icon
+                    color: K.Tokens.color.primary
                 }
 
                 K.Text {
-                    id: value
+                    text: root.title
+                    style: K.Tokens.type.body_strong
+                }
 
-                    x: reading.width - width
-                    text: root.value
-                    style: K.Tokens.type.mono_large
-                    color: root.valueColor
-                    visible: opacity > 0
-                    opacity: root.waiting ? 0 : 1
+                K.Fill {
+                }
 
-                    Behavior on opacity {
-                        enabled: root.fades
+                // The reading ticks, so it is in mono: its width holds still. A card with no reading has
+                // none; its title's line is as tall, so one arriving doesn't make the card taller.
+                Item {
+                    id: reading
 
-                        NumberAnimation {
-                            duration: root.fade
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: K.Tokens.easing.standard
+                    readonly property real placeholderWidth: K.Look.snap(head.width * Panel.headline(), head.dpr)
+
+                    visible: root.waiting || root.value !== ""
+                    implicitWidth: root.waiting ? reading.placeholderWidth : value.implicitWidth
+                    implicitHeight: K.Tokens.type.mono_large.line
+
+                    K.Skeleton {
+                        x: reading.width - width
+                        width: reading.placeholderWidth
+                        style: K.Tokens.type.mono_large
+                        loading: root.waiting
+                        visible: opacity > 0
+                        opacity: root.waiting ? 1 : 0
+
+                        Behavior on opacity {
+                            enabled: root.fades
+
+                            NumberAnimation {
+                                duration: root.fade
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: K.Tokens.easing.standard
+                            }
+                        }
+                    }
+
+                    K.Text {
+                        id: value
+
+                        x: reading.width - width
+                        text: root.value
+                        style: K.Tokens.type.mono_large
+                        color: root.valueColor
+                        visible: opacity > 0
+                        opacity: root.waiting ? 0 : 1
+
+                        Behavior on opacity {
+                            enabled: root.fades
+
+                            NumberAnimation {
+                                duration: root.fade
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: K.Tokens.easing.standard
+                            }
                         }
                     }
                 }
             }
-        }
 
-        K.Stack {
-            id: content
+            K.Stack {
+                id: content
 
-            fill: true
-            gap: K.Tokens.space.s4
+                fill: true
+                gap: K.Tokens.space.s4
+            }
         }
     }
 }

@@ -65,13 +65,22 @@ export function shaped(words: string): boolean {
   return /[^\x00-\x7f]/.test(words);
 }
 
+/**
+ * `words` in the runs iced shapes one at a time, kerning inside each alone: shaped, a run ends
+ * after a slash before a letter, where iced lets a line end.
+ */
+function runs(words: string, shape: boolean): string[] {
+  return shape ? words.split(/(?<=\/)(?=[A-Za-z\u00c0-\u024f])/) : [words];
+}
+
 /** The width `words` need in `style`, in logical pixels. */
 export function advance(style: TypeStyle, words: string): number {
   const key = `${style}|${words}`;
   const known = widths.get(key);
   if (known !== undefined) return known;
   const shape = shaped(words);
-  const width = (tabular(style) ? laidOut(style, words, shape) : measured(style, words, shape)) / font(style).times;
+  const measure = tabular(style) ? laidOut : measured;
+  const width = runs(words, shape).reduce((sum, run) => sum + measure(style, run, shape), 0) / font(style).times;
   widths.set(key, width);
   return width;
 }
@@ -118,14 +127,14 @@ function laidOut(style: TypeStyle, words: string, shape: boolean): number {
 const figures = new Map<TypeStyle, number>();
 
 /**
- * A tabular figure's advance in `style`, in logical pixels: every figure's, with the style's own
- * figures proportional or not, as a number that changes in place sets them (`RollingNumber`).
+ * The advance of `style`'s own proportional 0, in logical pixels: the room a number that changes
+ * in place gives each of its figures (`RollingNumber`).
  */
-export function tabularFigure(style: TypeStyle): number {
+export function figureAdvance(style: TypeStyle): number {
   const known = figures.get(style);
   if (known !== undefined) return known;
   const meter = document.createElement("span");
-  meter.style.cssText = "position:absolute;visibility:hidden;white-space:pre;font-variant-numeric:tabular-nums";
+  meter.style.cssText = "position:absolute;visibility:hidden;white-space:pre";
   meter.style.font = font(style).font;
   meter.textContent = "0";
   document.documentElement.append(meter);
@@ -137,11 +146,14 @@ export function tabularFigure(style: TypeStyle): number {
 
 const widest = new Map<string, number>();
 
+/** The step the browser rounds a laid out width up to, in CSS pixels: it holds no ink. */
+export const LAYOUT_UNIT = 1 / 64;
+
 /**
  * The widest of `glyphs` in `style`, in logical pixels: a slot that holds any of them (a kanji
  * numeral's, `RollingNumber`). Each is taken at the widest of its advance and its width as the
- * page lays it out, measured large and at its own size: a glyph from a fallback font comes out a
- * hair apart between them, the page rounding its width up to its layout unit at its own size.
+ * page lays it out, measured large and at its own size, less the layout unit the page rounds its
+ * width up to: a glyph from a fallback font comes out a hair apart between them.
  */
 export function widestGlyph(style: TypeStyle, glyphs: string): number {
   const key = `${style} ${glyphs}`;
@@ -159,7 +171,7 @@ export function widestGlyph(style: TypeStyle, glyphs: string): number {
   let most = 0;
   for (const glyph of glyphs) {
     for (const meter of meters) meter.textContent = glyph;
-    most = Math.max(most, meters[0]!.getBoundingClientRect().width / times, meters[1]!.getBoundingClientRect().width, advance(style, glyph));
+    most = Math.max(most, meters[0]!.getBoundingClientRect().width / times, meters[1]!.getBoundingClientRect().width - LAYOUT_UNIT, advance(style, glyph));
   }
   for (const meter of meters) meter.remove();
   widest.set(key, most);
@@ -374,7 +386,85 @@ export function clamped(words: string, style: TypeStyle, color = "on_surface", l
   element.dataset.clamped = lines === 1 ? "line" : "lines";
   element.style.setProperty("--lines", String(lines));
   if (lines > 1) wholeWords(element, words);
+  else cutsShort(element, style);
   return element;
+}
+
+const ELLIPSIS = "…";
+
+/** The longest start of `words` that fits in `room` with an ellipsis after it, less any space it ends in. */
+function longest(words: string, style: TypeStyle, room: number): string {
+  const characters = [...words];
+  const cut = (kept: number) => characters.slice(0, kept).join("").trimEnd();
+  let fits = 0;
+  let over = characters.length;
+  while (over - fits > 1) {
+    const middle = Math.floor((fits + over) / 2);
+    if (advance(style, cut(middle) + ELLIPSIS) <= room + 1e-3) fits = middle;
+    else over = middle;
+  }
+  return cut(fits);
+}
+
+/** `element`'s own content without what comes after its first `kept` characters, its runs of colour kept. */
+function startOf(element: HTMLElement, kept: number): Node[] {
+  const copy = element.cloneNode(true) as HTMLElement;
+  let left = kept;
+  const walker = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const run = walker.currentNode as Text;
+    run.data = run.data.slice(0, left);
+    left -= run.length;
+  }
+  return [...copy.childNodes];
+}
+
+/**
+ * Cuts `element`, one line in `style`, after the last character that fits its room with an ellipsis,
+ * as the libraries cut theirs, again whenever its width or its words change. The browser's own
+ * ellipsis keeps the space a word ended in, and measures the cut on its rounded advances.
+ */
+export function cutsShort(element: HTMLElement, style: TypeStyle): void {
+  let whole = element.cloneNode(true) as HTMLElement;
+  let shown = element.textContent;
+  const show = (nodes: readonly (Node | string)[], words: string, cut: string | null) => {
+    shown = cut ?? words;
+    element.replaceChildren(...nodes);
+    element.toggleAttribute("data-shaped", shaped(shown));
+    if (cut === null) delete element.dataset.words;
+    else element.dataset.words = words;
+  };
+  const restore = () => {
+    // Its owner gave it other words since.
+    if (element.textContent !== shown) whole = element.cloneNode(true) as HTMLElement;
+    const words = whole.textContent ?? "";
+    if (element.dataset.words !== undefined) show(startOf(whole, words.length), words, null);
+    return words;
+  };
+  const fit = () => {
+    const words = restore();
+    // One its owner lets wrap keeps every word.
+    if (element.dataset.clamped !== "line" || element.clientWidth === 0) return;
+    const room = element.clientWidth / (Number.parseFloat(getComputedStyle(element).getPropertyValue("--scale")) || 1);
+    if (advance(style, words) <= room + 1e-3) return;
+    const kept = longest(words, style, room);
+    show([...startOf(whole, kept.length), ELLIPSIS], words, kept + ELLIPSIS);
+  };
+  cuts.set(element, { restore, fit });
+  new ResizeObserver(fit).observe(element);
+}
+
+/** Each line cut short, by its element: its words whole again, and cut to its room again. */
+const cuts = new WeakMap<HTMLElement, { readonly restore: () => void; readonly fit: () => void }>();
+
+/** Lays `line` out with all its words, before its owner measures it. */
+export function uncut(line: HTMLElement): void {
+  cuts.get(line)?.restore();
+}
+
+/** Cuts `line` to its room again, once its owner has measured it. */
+export function recut(line: HTMLElement): void {
+  cuts.get(line)?.fit();
 }
 
 /** Each multi-line clamp's fitting, by its element, so an owner that laid it out anew can fit it again. */

@@ -32,7 +32,7 @@ function month(extra: Partial<CalendarOptions> = {}): HTMLElement {
 
 /** A year view's month alone, as wide as one of its three columns. */
 function aMonth(name: string, shown: boolean, pinned?: Pinned): HTMLElement {
-  return within("calc((var(--size-control_sm) + 7 * var(--size-control_md) - 2 * var(--space-s8)) / 3)", monthCell(name, shown, pinned));
+  return within("round(down, calc((var(--size-control_sm) + 7 * var(--size-control_md) - 2 * var(--space-s8)) / 3), 1px)", monthCell(name, shown, pinned));
 }
 
 const day = (d: number, m = 10): Day => ({ year: 2026, month: m, day: d });

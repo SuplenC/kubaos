@@ -34,6 +34,10 @@ use iced::advanced::renderer;
 use iced::advanced::renderer::Headless;
 use iced::advanced::widget::Id;
 use iced::advanced::widget::Operation;
+use iced::advanced::widget::operation::scrollable;
+use iced::advanced::widget::operation::scrollable::AbsoluteOffset;
+use iced::advanced::widget::operation::scrollable::RelativeOffset;
+use iced::advanced::widget::operation::scrollable::scroll_to;
 use iced::mouse;
 use iced::window;
 use iced_runtime::UserInterface;
@@ -42,12 +46,17 @@ use kubaos_geometry::Frame;
 use kubaos_ui::Look;
 use kubaos_ui::Mode;
 use kubaos_ui::Scale;
+use kubaos_ui::elevation::Snapshot;
 use kubaos_ui::probe::Collect;
 use kubaos_ui::tokens::Type;
 
+use crate::pages::components::menus::MONTHS_MENU;
+use crate::pages::components::menus::MONTHS_SCROLLED;
+use crate::pages::components::page_scroll::SCROLLED;
 use crate::pages::icons;
 use crate::specimen;
 use crate::specimen::Message;
+use crate::specimen::Page;
 use crate::specimen::Specimen;
 
 /// Every font the specimen draws with: kubaos-ui's, then the four icon sets of the comparison
@@ -93,8 +102,13 @@ pub enum Error {
 
 /// Loads [`fonts`] into the font system the renderers share. Once per process.
 pub fn load_fonts() {
+    kubaos_ui::text::load_fonts();
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the icon sets are the specimen's own, which the library does not load"
+    )]
     let mut system = font_system().write().expect("font system lock poisoned");
-    for font in fonts() {
+    for font in icons::FONTS {
         system.load_font(Cow::Borrowed(font));
     }
 }
@@ -106,25 +120,41 @@ pub fn load_fonts() {
 /// [`Error::Renderer`] when the tiny-skia renderer can't start.
 pub fn render(specimen: &Specimen, width: f32) -> Result<Shot, Error> {
     let mut renderer = headless()?;
+    if specimen.page != Page::Space {
+        return Ok(draw(specimen, None, width, &mut renderer));
+    }
+    // The page's glass over the window waits for a snapshot of what is under it: the page drawn
+    // once without it, as the live window draws it before the snapshot comes.
+    let under = draw(specimen, None, width, &mut renderer);
+    let snapshot = Snapshot::from(window::Screenshot::new(
+        under.rgba,
+        Size::new(under.width, under.height),
+        specimen.scale.factor(),
+    ));
+    Ok(draw(specimen, Some(&snapshot), width, &mut renderer))
+}
+
+/// `specimen` drawn by `renderer`, `behind` the snapshot its glass over the window blurs.
+fn draw(specimen: &Specimen, behind: Option<&Snapshot>, width: f32, renderer: &mut Renderer) -> Shot {
     let look = Look::new(specimen.mode, specimen.scale);
     let factor = specimen.scale.factor();
-    let (mut ui, physical) = lay_out(specimen, width, &mut renderer);
+    let (mut ui, physical) = lay_out(specimen, behind, width, renderer);
     let mut audit = Audit {
         scale: specimen.scale,
         off_grid: Vec::new(),
     };
-    ui.operate(&renderer, &mut audit);
+    ui.operate(renderer, &mut audit);
 
     let mut messages = Vec::new();
     let _ = ui.update(
         &[Event::Window(window::Event::RedrawRequested(Instant::now()))],
         mouse::Cursor::Unavailable,
-        &mut renderer,
+        renderer,
         &mut clipboard::Null,
         &mut messages,
     );
     ui.draw(
-        &mut renderer,
+        renderer,
         &Theme::Dark,
         &renderer::Style {
             text_color: look.colors.on_surface,
@@ -132,12 +162,12 @@ pub fn render(specimen: &Specimen, width: f32) -> Result<Shot, Error> {
         mouse::Cursor::Unavailable,
     );
     let rgba = renderer.screenshot(physical, factor, look.colors.surface);
-    Ok(Shot {
+    Shot {
         rgba,
         width: physical.width,
         height: physical.height,
         off_grid: audit.off_grid,
-    })
+    }
 }
 
 /// `specimen` laid out `width` logical pixels wide, as the geometry check reads it: every box and
@@ -149,12 +179,12 @@ pub fn render(specimen: &Specimen, width: f32) -> Result<Shot, Error> {
 /// reports no boxes.
 pub fn frame(specimen: &Specimen, width: f32) -> Result<Frame, Error> {
     let mut renderer = headless()?;
-    let (mut ui, _) = lay_out(specimen, width, &mut renderer);
-    let mut collect = Collect::new();
+    let (mut ui, _) = lay_out(specimen, None, width, &mut renderer);
+    let mut collect = Collect::scrolled();
     ui.operate(&renderer, &mut collect);
     let root = collect.into_tree().ok_or(Error::Empty)?;
     Ok(Frame {
-        page: specimen.page.slug().to_owned(),
+        page: specimen.name(),
         mode: mode_name(specimen.mode).to_owned(),
         scale: specimen.scale.factor(),
         root,
@@ -183,12 +213,13 @@ fn headless() -> Result<Renderer, Error> {
 /// size in device pixels.
 fn lay_out<'a>(
     specimen: &'a Specimen,
+    behind: Option<&Snapshot>,
     width: f32,
     renderer: &mut Renderer,
 ) -> (UserInterface<'a, Message, Theme, Renderer>, Size<u32>) {
     let factor = specimen.scale.factor();
     let mut ui = UserInterface::build(
-        specimen::view(specimen),
+        specimen::view(specimen, behind),
         Size::new(width, MEASURE_HEIGHT),
         user_interface::Cache::default(),
         renderer,
@@ -200,7 +231,24 @@ fn lay_out<'a>(
     // Whole device pixels both ways; the page is laid out at what they come to in logical pixels.
     let physical = Size::new((width * factor).round() as u32, (height * factor).ceil() as u32);
     let logical = Size::new(physical.width as f32 / factor, physical.height as f32 / factor);
-    (ui.relayout(logical, renderer), physical)
+    let mut ui = ui.relayout(logical, renderer);
+    // A menu's keyboard item is in view, as the app that shows it scrolls it, and the page scrolls
+    // are as far down as their samples.
+    let lists = crate::pages::components::scrolling_lists::SCROLLED;
+    for (id, down) in SCROLLED
+        .into_iter()
+        .chain(lists)
+        .chain([(MONTHS_MENU, MONTHS_SCROLLED)])
+    {
+        let down = AbsoluteOffset { x: None, y: Some(down) };
+        ui.operate(renderer, &mut scroll_to::<()>(Id::new(id), down));
+    }
+    // The samples shown scrolled part of the way, as their mockup scrolls them.
+    for (id, y) in crate::pages::components::dialogs::SCROLLED {
+        let mut snap = scrollable::snap_to(Id::new(id), RelativeOffset { x: None, y: Some(y) });
+        ui.operate(renderer, &mut snap);
+    }
+    (ui, physical)
 }
 
 /// Writes `shot` to `path` as an RGBA PNG.
@@ -272,3 +320,6 @@ impl Operation for Audit {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

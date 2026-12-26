@@ -4,30 +4,32 @@ KubaOS's desktop shell: my own, for Hyprland, written in QML on [Quickshell](htt
 
 ## Design
 
-Tokyo at night, in the structure of [Caelestia](https://github.com/caelestia-dots/shell). Every screen gets a frame: the bar along the top and a thin border on the other three edges, with rounded inner corners. Panels are not floating cards. They grow out of the frame's edges and meet it through concave fillets, so the frame and every open panel read as one surface with one soft shadow. The colors come from the wallpaper (matugen, `scheme-fidelity`), which keeps the photo's own neon hue in the accents: amber and cyan on the Shinjuku street, violet and gold at purple hour.
+Tokyo at night. Nothing is drawn round the screen: the bar lies along its top on the shell's glass, and every panel is a card of that glass floating under the bar item that opened it, which lights up along its lower edge while the card is open. The power menu and the OSD stand above the middle of the bottom edge. The colors come from the wallpaper (matugen, `scheme-fidelity`), which keeps the photo's own neon hue in the accents: amber and cyan on the Shinjuku street, violet and gold at purple hour.
 
-- **Look:** `docs/DESIGN.md`. The bar, the frame, the panels, the control center, the notifications, the popups, the Command menu, the lock screen, the OSD, the power menu and the polkit prompt are built from `KubaOS.Components` and its tokens alone (`import KubaOS.Components as K`); `just design-check` holds them to it.
-- **Type:** the type styles of `docs/DESIGN.md`: Geist for the interface, Geist Mono for numbers that tick (Geist's figures are proportional, so a ticking Geist number would jitter), M PLUS 1 for the few Japanese accents: the weekday kanji next to the bar clock, 曜日 in the control center, and 東京 on the lock screen. Icons are KubaOS Symbols, drawn outlines.
-- **Motion:** the duration and curve tokens. A panel arrives over `long` (500 ms) on emphasized decelerate and leaves over `medium` (300 ms) on emphasized accelerate. Opening a panel animates its depth, and the content rides on its leading edge, so it slides out from under the frame instead of fading in place. The workspace indicator stretches: its leading edge moves first and the trailing edge follows. While the bar doesn't know which workspace its screen shows (a screen just plugged in), the indicator fades out, and it fades in on its cell once that is known, over `short` like the cell's number. The workspace pill changes shape in a glide, never a jump: the group the screen shows ends in a faint `+`, the ghost slot where next creates a new workspace (a click does the same; none once the group has all ten). A new workspace fills it in place and a new ghost grows after it, a workspace that goes away shrinks out, and the cells, the gaps between groups, the pill's width and the window title beside it follow. The Command menu moves on the design tokens, one step quicker than a panel (docs/DESIGN.md, "Motion"): the window arrives over `short` and leaves over `micro`, a View slides in over `medium`, and the highlight glides between rows over `short`. What a keystroke changes shows at once, never animated, so typing never waits on a frame.
+- **Look:** `docs/DESIGN.md`. The bar, the panels, the control center, the notifications, the popups, the Command menu, the lock screen, the OSD, the power menu and the polkit prompt are built from `KubaOS.Components` and its tokens alone (`import KubaOS.Components as K`); `just design-check` holds them to it.
+- **Type:** the type styles of `docs/DESIGN.md`: Geist for the interface, Geist Mono for numbers that tick (Geist's figures are proportional, so a ticking Geist number would jitter), M PLUS 1 Accents for the few Japanese accents: the weekday kanji next to the bar clock, 曜日 in the control center, and 東京 on the lock screen; the whole M PLUS 1 for an app's kana or kanji initial. Icons are KubaOS Symbols, drawn outlines.
+- **Motion:** the duration and curve tokens. A panel arrives over `long` (500 ms) on emphasized decelerate and leaves over `medium` (300 ms) on emphasized accelerate. A panel fades in as it settles 8 px down into place, its content riding with it. On a switch the workspace left turns off over `short` and the one arrived at lights `duration.swap_lag` later, a dash widening over `medium`; while the bar doesn't know which workspace its screen shows (a screen just plugged in), none is lit. The workspaces change shape in a glide, never a jump: with the pointer on them a group with room ends in a faint `+`, where next creates a new workspace (a click does the same), and a borrowed group says its name; a new workspace grows in, one that goes away shrinks out, and what follows glides with them. A workspace pressed and moved lifts onto a disc and is carried along the bar, the cells between sliding over, and lands with its windows where it is let go; Esc, or letting go off the bar, takes it home. A right click opens its menu, and a borrowed group's name is typed over in place; while any of these is going on the workspaces are a modal panel, `workspaces`, so the keyboard comes to them. The Command menu moves on the design tokens, one step quicker than a panel (docs/DESIGN.md, "Motion"): the window arrives over `short` and leaves over `micro`, a View slides in over `medium`, and the highlight glides between rows over `short`. What a keystroke changes shows at once, never animated, so typing never waits on a frame.
 - **Placement:**
 
   | Panel | Position |
   |---|---|
   | Command menu (Kotodama) | Its own window on the focused screen, centred, with two fifths of the free height above it. Its width and rows follow the screen; on screens at least 1472 logical pixels wide it has a detail pane |
-  | Control center | Side sheet on the right |
-  | Notifications panel | Side sheet on the right, in the control center's place; one or the other |
-  | System monitor | Side sheet on the right, in the same place as the two above; one of the three |
-  | Power menu | Column on the right edge |
-  | Wallpaper picker | Rises from the bottom |
-  | OSD | Small bar rising from the bottom |
-  | Notification popups and the bell's peek | Top-right corner. While a panel reaching into that corner is open (control center, notifications panel, system monitor, power menu, or the clock popup or wallpaper picker on a narrow screen), they wait and come back when it closes; a critical one shows out of the right edge under the panel, or waits too if the panel reaches the bottom |
+  | Control center | Under the status pill, from the bar to the screen's foot |
+  | Notifications panel | Under the bell, the control center's twin: one takes the card over from the other |
+  | System monitor | Under its pill, a twin of the two above; one of the three |
+  | Counters | Under their pill |
+  | Power menu | Above the middle of the bottom edge |
+  | Wallpaper picker | Above the middle of the bottom edge, the bar away |
+  | OSD | Small card above the middle of the bottom edge |
+  | Notification popups and the bell's peek | Under the bell, clamped from the screen's edges; the peek is a card of its own under the bell. While a card is open where the popups stand, they stand beside it toward the middle, and wait, their time held, while there is no room beside it. Opening the notifications panel takes them |
   | Clock popup | Under the bar's clock |
 
-- **Density:** sized for Full HD at scale 1 (the laptop runs at 1.5, see `config/hypr/monitors.lua`): a 40 px bar (`size.bar`) of 32 px pills, 14 px body text.
-- **Panels over windows:** only the frame reserves space (the bar's 40 px and 8 px on the other edges, `Exclusions.qml`). Panels, notifications and the OSD reserve nothing: they float over the tiled windows, so nothing resizes or reflows when one opens. Modal panels dim the desktop behind them (`opacity.panel_scrim`, 20%; the power menu as a dialog does, `opacity.scrim`, 60%) so a window's text doesn't read as part of the panel; the wallpaper picker stays undimmed because the desktop is its preview. Screenshots: `docs/screenshots/v3/`.
-- **Glass:** the frame is drawn at 94% opacity (`opacity.frame`). Hyprland blurs what shows through the glass and nothing else: the `qs-frame` layer rule's `ignore_alpha` is `opacity.frame_blur` (0.85), above the scrim under the shadow, so neither is blurred.
+- **Density:** sized for Full HD at scale 1 (the laptop runs at 1.5, see `config/hypr/monitors.lua`): a 40 px bar (`size.bar`) with its items in a row 28 tall (`size.bar_row`), 14 px body text.
+- **Panels over windows:** only the bar reserves space, its lower edge (`Exclusions.qml`). Panels, notifications and the OSD reserve nothing: they float over the tiled windows, so nothing resizes or reflows when one opens. No panel dims the desktop. Screenshots: `docs/screenshots/v3/`.
+- **The bar's layouts:** `barLayout` in the user layer's `settings.json`: `bar`, a band flush with the screen's edges; `floating`, one strip 4 px from them; `islands`, a strip for each group (`docs/design/components/bar.md`, "Layouts"). `workspaceMarks` there picks how the workspaces are marked, and `workspaceOnlyCurrent` shows only the current one's number. On a narrow screen the bar gives its parts up in one order (`bar.md`, "How it narrows"). It slides up off the screen while the wallpaper picker is open and over a full-screen window, where the pointer on the top edge brings it back.
+- **Glass:** the bar and the cards are `K.Glass`. Hyprland blurs what shows through the glass and nothing else: the `qs-frame` layer rule's `ignore_alpha` is `opacity.frame_blur` (0.70), above the glass's shadows and under its floor, and `qs-polkit`'s, which dims the screen under its dialog, is `opacity.dim_blur` (0.88), between the same two on the dim.
 
-The design was studied from Caelestia's source and README: its frame and drawer structure, Material 3 roles and motion tokens. No code comes from it (Caelestia is GPL-3.0); everything here was written from scratch, and the panel shapes are built differently (an SVG path per panel, see `KubaOS.Components`' `sheetpath.js`).
+The design was studied from [Caelestia](https://github.com/caelestia-dots/shell)'s source and README: its structure, Material 3 roles and motion tokens. No code comes from it (Caelestia is GPL-3.0); everything here was written from scratch.
 
 Screenshots: `just shots` (see `docs/TESTING.md`).
 
@@ -47,7 +49,7 @@ Quickshell hot-reloads on save. `~/.config/quickshell` is a read-only copy (`hom
 |---|---|
 | `qs ipc call session lock` | Lock screen |
 | `qs ipc call session locked` | `true` while locked |
-| `qs ipc call powermenu toggle` | Lock / suspend / log out / reboot / shut down |
+| `qs ipc call powermenu toggle` | Lock / suspend / log out / restart / shut down |
 | `qs ipc call wallpaper toggle` | Wallpaper picker |
 | `qs ipc call wallpaper settings` | Wallpaper picker on its Settings tab (Motion) |
 | `qs ipc call wallpaper animate <always\|ac\|never>` | Wallpaper motion, remembered across restarts |
@@ -59,10 +61,10 @@ Quickshell hot-reloads on save. `~/.config/quickshell` is a read-only copy (`hom
 | `qs ipc call controlcenter bluetooth` | The control center on its Bluetooth tab, searching for devices |
 | `qs ipc call controlcenter keyboard` | The control center on its Keyboard tab |
 | `qs ipc call recorder toggle` / `stop` | Record the focused monitor / stop any recording or replay (`dot-hypr-record`) |
-| `qs ipc call clock toggle` / `settings` | The clock popup under the bar's clock / on its settings page |
-| `qs ipc call clock search <text>` | The clock popup with a date search typed in |
+| `qs ipc call clock toggle` / `weather` | The clock card under the bar's clock / on home's weather |
+| `qs ipc call clock search <text>` | The clock card with the day a date search lands on picked |
 | `qs ipc call clock timer <duration>` / `alarm <time>` / `stopwatch` | Start a timer, set an alarm, start or stop the stopwatch |
-| `qs ipc call clock status` | The engine, timer, stopwatch, alarms and whether the popup is open (JSON) |
+| `qs ipc call clock status` | The engine, timer, stopwatch, alarms and whether the card is open (JSON) |
 | `qs ipc call sysmon toggle` / `open` | The system monitor's panel, out of the right edge |
 | `qs ipc call sysmon process <pid>` | The panel on a process's details, with End and Kill |
 | `qs ipc call sysmon pill <on\|off\|toggle>` | The bar's monitor pill, remembered in `sysmon.toml` |
@@ -77,7 +79,7 @@ All handlers live in `IpcHandlers.qml`. `docs/CONTRACTS.md` is the source of tru
 shell.qml               entry point: per screen a Wallpaper and a Frame; Lock, polkit, IPC once
 IpcHandlers.qml         qs ipc targets
 theme/Theme.qml         colors.json fed to the design tokens, and where the theme's state lives
-settings/Settings.qml   user knobs: wallpaper folders, wallpaper motion, lock loop, kanji workspaces, security key, fingerprint, polkit
+settings/Settings.qml   user knobs: wallpaper folders, wallpaper motion, lock loop, the bar's layout, the workspaces' marks, security key, fingerprint, polkit
 services/               singletons, no UI
   Audio                 PipeWire default sink, volume, output list
   Brightness            /sys/class/backlight (watched) + brightnessctl
@@ -87,49 +89,67 @@ services/               singletons, no UI
   Notifs                notification server, popups (popups.js), history, unread, DND (dnd.js)
   Wallpapers            current wallpaper, picker preview, folder listing (stills, videos, posters), `dot-theme set`
   Motion                when moving wallpapers may decode: always / on AC / never (persisted), lock, idle, fullscreen
-  Hypr                  focused screen, each screen's block of workspaces, workspace switching
-  Panels                which panel is open, and on which screen
+  Hypr                  focused screen, each screen's block of workspaces, workspace switching, the bar's workspace actions
+  Panels                which panel is open, on which screen, and whether it opened by itself
+                        (`quiet`: it leaves the keyboard where it was)
   MenuRequests          `kotodama toggle` / `open` an embedded KotodamaSearch got, handed on to the Command menu
   Session               lock state (kept across a shell restart in $XDG_RUNTIME_DIR/kubaos-session-lock),
-                        suspend/logout/reboot/poweroff
+                        suspend/logout/reboot/poweroff, the uptime (/proc/uptime) the power menu shows
   Recorder              screen recording state ($XDG_RUNTIME_DIR/dot-record.json, watched), dot-hypr-record calls
   Idle                  Keep awake and the scheduled action ($XDG_RUNTIME_DIR/kubaos-keep-awake.json,
                         kubaos-scheduled.json, watched), kubaos-idle calls
   Counters              the counters ($XDG_RUNTIME_DIR/kubaos-counters.json, watched), kubaos-counters
                         calls: every change, what a rule reads as, a counter's history
-  Time                  the clock engine (`kubaos-clock serve`, line JSON), clock.toml (watched),
-                        the timer, stopwatch and alarms
+  Time                  the clock engine (`kubaos-clock serve`, line JSON), clock.toml and
+                        time-keeping.json (watched), the timers, alarms, stopwatch and countdowns
+                        it keeps, what rings and its sound, the clock's tick (each second only
+                        while something that counts shows: `watch`)
+  Stills                the desktop's windows as a set of stills, taken as the session locks: each
+                        screen's windows, their Wayland handles and places (stills.js)
   Sysmon                the system monitor's stream (`kubaos-sysmon serve`, line JSON, paced by
                         the panel and the lock), the graphs' last minute, sysmon.toml (watched),
                         alerts as notifications, the readings' colour steps (sysmon.js)
 components/             blocks composed from KubaOS.Components
   PowerSlider           the power stops on a K.Slider
   WallpaperView         a still, or a video looping over its poster (desktop, lock screen, picker)
+  WindowStills          a screen's set of window stills, one frozen capture of each on the glass
 modules/
-  frame/                Frame (one layer per screen: bar, border, every panel, input mask),
-                        Exclusions (exclusive zones as four empty windows)
-  bar/                  Bar, Workspaces, ActiveWindow, Clock, Tray, SysmonPill, Bell, CountersPill, Status,
-                        RecordingIndicator, IdleIndicator
-  menu/                 Menu: the Command menu on KotodamaSearch, built from KubaOS.Components (its
-                        sizes for the screen, its motion). ResultRow, DetailPane + PaneContent,
-                        ActionPanel, FormView, DetailView, IntroCard, Label (the rows' text
-                        that changes with every key), words.js (glyphs, kinds, shortcuts),
-                        Probe (test-only timing and state lines)
+  frame/                Frame (one layer per screen: the bar, every panel, input mask),
+                        Exclusions (the bar's exclusive zone, an empty window),
+                        TopEdge (the pointer's way to the bar over a full-screen window)
+  bar/                  Bar, fit.js (what it gives up as it narrows), Workspaces, ActiveWindow, Clock, Status,
+                        Bell; Group and Rule (its groups and the hairline between two); BarItem, QuietItem
+                        (one that folds into the ⋯, MoreItem): Tray, TimeKeepingPill, CountersPill,
+                        IdleIndicator, KeyboardLayout, PreviewIndicator, ProxyIndicator, UpdateIndicator;
+                        SysmonPill and its compact SysmonRings, RecordingIndicator
+  menu/                 Menu: the Command menu on KotodamaSearch, the library's ListDetail filled:
+                        its keys, its Results and Views, its motion. ResultRow, ActionPanel (a
+                        K.Popover holding a K.Menu), FormView, DetailView, IntroCard, Label (the
+                        rows' text that changes with every key), words.js (glyphs, kinds,
+                        shortcuts), Probe (test-only timing and state lines)
   controlcenter/        ControlCenter, QuickToggles (K.Tile), CaptureRow, Sliders, Wi-Fi/Bluetooth lists in a K.ScrollingList, Audio lists in a Well,
                         KeyboardList + KeyboardAddView (its search, a KotodamaSearch in the layouts app),
                         ScanPulse (when a radio's tab scans for what is in range)
-  notifications/        NotificationPanel, Popups (corner, and the bell's Peek), PopupsBelow (critical, under a panel), ToastList, PopupHold (what a stack of popups keeps while the pointer is on it), CardGroup (one app's notifications: a stack at rest, a preview fanned over the list on hover, opened in place on a click), NotificationCard (a notification on its CardFace, which draws it and folds its text), feed.js (groups, New and Earlier, the peek, a card's buttons), Countdown (a popup's time left, stopped while the pointer is on it), ToastProbe (tests)
+  notifications/        NotificationPanel (on the library's `PanelPage`), Toasts (the popups, on the library's `PopupStack`, under the bell or beside an open card), NotificationPopup (one app's popups on the library's `NotificationPopup`, its actions run), Peek (the bell's peek), NotificationCard (a notification on the library's `NotificationCard`, its actions run and its time out hiding it; one app's several are the library's `NotificationGroup`), feed.js (the popups' groups, New and Earlier, the peek, a card's buttons, its words and its time), ToastProbe (tests)
   counters/             CountersSheet (the counters' pill's sheet, from the bar's corner): CounterRow,
                         CounterMenu (a row's menu, Auto reset in its place), HistoryPage,
                         counters.js (checks, the menu's entries, the history's rows)
+  timekeeping/          TimeKeepingSheet (the time-keeping pill's sheet, from the bar's corner, on
+                        the services): TimeKeepingBody (what it holds, from what it is given, which
+                        the specimen draws), RingBlock (what rings, its actions; the lock may hold it
+                        too), ThingRow, LapsBlock, ThingMenu (a row's menu), keeping.js (the pill's
+                        parts, the groups, every line's words)
   osd/                  volume / brightness OSD
-  lock/                 Lock (WlSessionLock), LockSurface, Auth (PAM)
-  powermenu/            PowerMenu
-  clock/                ClockPopup (the bar clock's popup), the month on K.Calendar (month and year views),
-                        AnalogFace, Tools (timer, stopwatch, alarms), ClockSettings
-  sysmon/               SysmonPanel (the monitor pill's side panel), Section (a reading's card),
-                        Processes, ProcessRow and ProcessDetails (the busiest, details, End and
-                        Kill), panel.js (its subtitle and rows)
+  lock/                 Lock (WlSessionLock, the stills taken as it locks), LockSurface (the
+                        template with the windows' stills and what rings), Auth (PAM)
+  powermenu/            PowerMenu (the line, its facts and the tiles, its keys and holds),
+                        PowerTile (one action: symbol, name, tooltip, held fill)
+  clock/                ClockPopup (the bar clock's card, on the services), ClockCard (its clock and
+                        weather views, from words.js), words.js (the words both views say)
+  sysmon/               SysmonPanel (the monitor pill's side panel, on K.PanelPage), Readings,
+                        Section (a reading's card), Line, Processes and ProcessDetails (the
+                        busiest in a K.Table, a row's details, End and Kill), panel.js (its
+                        subtitle and rows)
   wallpaper/            Wallpaper (background, crossfade, preview), WallpaperPicker,
                         WallpaperSettings (the picker's Settings tab)
   polkit/               Polkit agent + dialog (off by default)
@@ -137,12 +157,10 @@ modules/
 
 ### How the frame works
 
-`modules/frame/Frame.qml` is one transparent full-screen layer (`qs-frame`, layer Top) per screen. Its input mask only covers the frame, the bar and the notification popups, so clicks elsewhere reach the windows. While a panel is open, the mask covers the whole screen, keyboard focus is exclusive, and a click outside closes the panel. The frame path (screen rectangle minus a rounded inner rectangle) and each panel's path (`K.Sheet`'s `path`) are drawn in one `Shape` inside one layer. That layer carries the opacity and a single `MultiEffect` shadow, so overlaps never double up and panel and frame merge. Panel contents sit above it at full opacity. The exclusive zones come from four empty 1x1 windows (`Exclusions.qml`, `qs-exclusion`), so the frame window never has to move. On a fullscreen workspace the frame retracts (`reveal` 1 -> 0) and comes back for an open panel, switching to the Overlay layer.
+`modules/frame/Frame.qml` is one transparent full-screen layer (`qs-frame`, layer Top) per screen. Its input mask only covers the bar's pieces of glass and the notification popups, so clicks elsewhere reach the windows. While a panel is open, the mask covers the whole screen, keyboard focus is exclusive, and a click outside closes the panel. Everything in it lies on one `K.Desk`: the cards' glass at the back, the bar over it, the edge lights on the bar, then what the cards hold. The bar's exclusive zone comes from an empty window (`Exclusions.qml`, `qs-exclusion`), so the frame window never has to move, and no window does when the bar slides away (`reveal` 1 -> 0). On a full-screen workspace the bar is away; it comes back for an open panel, or when the pointer touches the top edge (`TopEdge.qml`, `qs-edge`), the layer switching to Overlay until it has gone again.
 
 ### Performance
 
-- Paths are rebuilt only while a panel moves, and are short strings.
-- The shadow layer re-renders only while something in it changes.
 - Images decode at their displayed size in device pixels: `sourceSize` × `devicePixelRatio`, and half resolution for the blurred lock background.
 - Nothing runs per-frame JavaScript.
 
@@ -159,7 +177,7 @@ Every panel works without a mouse. Esc closes it.
 - Notifications panel: ↑↓ (j/k) move, through an opened group's cards too, Enter or Space unfolds a cut-off card to its whole text (or opens a group), Shift+Enter runs its main action, → (l) opens a group and ← (h) closes it, Delete dismisses a card (a closed group's whole), D turns Do not disturb on or off, Esc folds an unfolded card, then closes an opened group, then the panel.
 - Clock popup (click the bar's clock): type a date or date maths to search, Enter copies the answer, Ctrl+Enter copies it as ISO. With nothing typed, Left/Right or the wheel change month and T goes to today; clicking the month name opens the year view. Esc leaves the settings page or the year view, then closes.
 - System monitor (click the bar's monitor pill, right-click it to hide it): click a process for its details, then End or Kill and confirm; the info button in the bottom right corner shows uptime, the kernel and the load. Esc closes.
-- Power menu: h/j/k/l, arrows or Tab, then Enter.
+- Power menu: ← → or Tab along the tiles, Enter or Space; L and S lock and suspend at once, O, R and D log out, restart and shut down held.
 - Wallpaper picker: h/j/k/l or arrows move (the desktop previews the selection), Tab switches folder, S opens Settings, Enter applies, Esc goes back to the current wallpaper.
 - Wallpaper settings (the picker's last tab): Tab/Shift+Tab or Up/Down between rows, Left/Right change a value (Shift: 10 steps), Home/End to the ends, Space toggles, Enter activates or edits a colour, Delete resets to the default, Esc back to the wallpapers.
 - Lock screen: type the password and press Enter. Esc clears the field.
@@ -175,9 +193,9 @@ The values come from the design tokens (`design/tokens.toml`, `docs/DESIGN.md`) 
 
 ## Adding a module
 
-1. Create `modules/<name>/<Name>.qml`. For a bar item, start from `K.Pill`. For a panel, start from `K.Sheet { edge: "top" | "bottom" | "left" | "right" }`. Set `contentWidth`/`contentHeight` from your content's implicit size; `align`, `flushStart`/`flushEnd` place it along the edge. Use only `KubaOS.Components` and its `Tokens` for sizes, colours and motion (`docs/DESIGN.md`).
+1. Create `modules/<name>/<Name>.qml`. For a bar item, start from `BarItem`, or from `QuietItem` for one that folds into the ⋯. For a panel, start from `K.Sheet`, given the screen's `desk` and the bar item it opens under (`under`), or `edge: "bottom"` for the middle of the bottom edge. Set `contentWidth`/`contentHeight` from your content's implicit size. Use only `KubaOS.Components` and its `Tokens` for sizes, colours and motion (`docs/DESIGN.md`).
 2. Put data and side effects in a singleton under `services/` (`pragma Singleton` + `Singleton {}`), so UI files only bind to it.
-3. Add it to `modules/frame/Frame.qml`, with `frame: geo` and `shown: root.panel === "<name>"`, and add a `PanelPath { drawer: <id> }` to the background `Shape`. Or add it to `Bar.qml`.
+3. Add it to `modules/frame/Frame.qml`, with `desk: desk` and `shown: root.panel === "<name>"`, and to its `panels`. Or add it to one of `Bar.qml`'s groups, and to what `Fit.fit` is given there.
 4. If Hyprland should open it, add an `IpcHandler` to `IpcHandlers.qml` that calls `Panels.toggle("<name>")`, and add the row to `docs/CONTRACTS.md`.
 
 ## PAM and polkit
@@ -199,11 +217,11 @@ The polkit agent is in-shell but turned off (`Settings.polkitAgent: false`), and
 | `kotodama`, `kotodamad` | the Command menu's Daemon and CLI | Nix (`home/menu.nix`) |
 | `brightnessctl` | setting brightness | apt |
 | `dot-theme` | applying a wallpaper | this repo |
-| `kubaos-clock`, `kubaos-sysmon` | the clock popup's dates, the system monitor's stream | this repo, Nix (`home/clock.nix`, `home/sysmon.nix`) |
+| `kubaos-clock`, `kubaos-sysmon`, `kubaos-weather` | the clock popup's dates, the system monitor's stream, the weather | this repo, Nix (`home/clock.nix`, `home/sysmon.nix`, `home/weather.nix`) |
 | `kubaos-idle` | stopping Keep awake, cancelling a scheduled action (the bar's marker) | this repo, Nix (`home/idle.nix`) |
 | `btop` | the system monitor's full picture | Nix (`home/cli.nix`) |
 | `dot-hypr-record`, `dot-hypr-screenshot` | recording indicator, capture buttons | this repo |
-| `dot-session leave` (then `systemctl`, `loginctl`) | power menu: log out, reboot, shut down | this repo |
+| `dot-session leave` (then `systemctl`, `loginctl`) | power menu: log out, restart, shut down | this repo |
 | `systemctl` | power menu: suspend | system |
 | NetworkManager, BlueZ, PipeWire, UPower, power-profiles-daemon | services over D-Bus | apt |
-| Fonts: Geist, Geist Mono, M PLUS 1 (the icons are KubaOS Symbols, SVGs in `KubaOS.Components`) | UI, machine text and keycaps, Japanese accents | Nix (`home/desktop.nix`) |
+| Fonts: Geist, Geist Mono, M PLUS 1 Accents, M PLUS 1 (the icons are KubaOS Symbols, SVGs in `KubaOS.Components`) | UI, machine text and keycaps, Japanese accents | Nix (`home/desktop.nix`) |

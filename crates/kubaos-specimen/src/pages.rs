@@ -3,30 +3,35 @@
 //! # Owns
 //!
 //! - Picking the page, and each page's content: [`type_scale`], [`colour`], [`space`],
-//!   [`components`], [`icons`] and [`motion`].
+//!   [`components`], [`templates`], [`icons`] and [`motion`].
 //!
 //! # Not here
 //!
 //! - The bar above them: [`crate::specimen`].
 
 mod colour;
-mod components;
+pub mod components;
 pub mod icons;
 mod motion;
 mod space;
+mod templates;
 mod type_scale;
 
 use iced::Element;
 use kubaos_ui::Look;
+use kubaos_ui::elevation::Snapshot;
 use kubaos_ui::layout::header;
 use kubaos_ui::layout::stack;
 use kubaos_ui::tokens::Space;
 
+use crate::pages::components::Part;
 use crate::specimen::Message;
 use crate::specimen::Page;
 use crate::specimen::Specimen;
 
-pub fn view<'a>(specimen: &Specimen, look: &Look) -> Element<'a, Message> {
+/// The page `specimen` shows; `behind`, a snapshot of the window, is what its glass over the
+/// window's own content blurs, none until it is taken.
+pub fn view<'a>(specimen: &Specimen, look: &Look, behind: Option<&Snapshot>) -> Element<'a, Message> {
     let (accent, lede) = match specimen.page {
         Page::Type => (
             "書体",
@@ -48,6 +53,11 @@ pub fn view<'a>(specimen: &Specimen, look: &Look) -> Element<'a, Message> {
             "部品",
             "The closed set: every kind and size, resting, hovered, pressed, focused and disabled.",
         ),
+        Page::Templates => (
+            "構成",
+            "Whole windows, their parts left for the app to fill: the ones only the apps build. The \
+             shell's are on the QML specimen's \"Shell only\" page.",
+        ),
         Page::Icons => (
             "記号",
             "KubaOS Symbols: Tabler's outline icons, and four of ours where Tabler has none, drawn \
@@ -62,13 +72,18 @@ pub fn view<'a>(specimen: &Specimen, look: &Look) -> Element<'a, Message> {
     let body = match specimen.page {
         Page::Type => type_scale::view(look),
         Page::Colour => colour::view(look),
-        Page::Space => space::view(look),
-        Page::Components => components::view(look),
+        Page::Space => space::view(look, behind),
+        Page::Components => components::view(look, specimen.part),
+        Page::Templates => templates::view(look),
         Page::Icons => icons::view(look),
         Page::Motion => motion::view(look, specimen.seconds, specimen.live),
     };
-    stack(look, Space::S40)
-        .push(header(look, accent, specimen.page.title(), lede))
-        .push(body)
-        .into()
+    let mut page = stack(look, Space::S40);
+    if specimen.part.has_head() {
+        page = page.push(header(look, accent, specimen.page.title()).subtitle(lede));
+    }
+    if specimen.part != Part::Head {
+        page = page.push(body);
+    }
+    page.into()
 }

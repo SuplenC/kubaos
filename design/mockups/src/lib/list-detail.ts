@@ -8,6 +8,7 @@ import "./list-detail.css";
 import { button } from "./button.ts";
 import { hangs } from "./button-bar.ts";
 import { card } from "./card.ts";
+import { centreOnPixels } from "./centre.ts";
 import { chip, type ChipKind } from "./chip.ts";
 import { type KeyHint, keycap, keyHints, keys } from "./keycap.ts";
 import { emptyState } from "./empty-state.ts";
@@ -123,21 +124,43 @@ function paneContent(result: Result): HTMLElement {
     "start",
     paneMark(result.row),
     gap("s16"),
-    clamped(result.row.title, "heading", "on_surface", 3),
+    filling(clamped(result.row.title, "heading", "on_surface", 3)),
     gap("s4"),
-    ...(result.row.subtitle ? [clamped(result.row.subtitle, "body", "on_surface_variant", 4)] : []),
+    ...(result.row.subtitle ? [filling(clamped(result.row.subtitle, "body", "on_surface_variant", 4))] : []),
     gap("s8"),
     text(result.kind, "label", "on_surface_variant"),
   );
-  const actions = result.actions.flatMap((action, index) => {
-    const line = row("s8", "centre", filling(clamped(action.title, "body", index === 0 ? "on_surface" : "on_surface_variant")), row("s4", "centre", ...keys(action.keys).map(keycap)));
+  // Each Action's line, with the name of its group over the first of a group.
+  const actions = result.actions.map((action, index) => {
+    const line = row("s8", "centre", filling(clamped(action.title, "body", index === 0 ? "on_surface" : "on_surface_variant")), ...(action.keys ? [row("s4", "centre", ...keys(action.keys).map(keycap))] : []));
     const heads = action.group !== undefined && action.group !== result.actions[index - 1]?.group;
     return heads ? [stack(0, "start", gap("s8"), text(action.group ?? "", "label", "on_surface_variant")), line] : [line];
   });
-  const list = stack("s8", "start", text("Actions", "label", "on_surface_variant"), ...actions.map(filling));
-  const content = stack(0, "start", filling(top), gap("s24"), filling(list), fillingHeight(document.createElement("span")), gap("s16"), keyHints(result.hints));
+  const list = stack("s8", "start", text("Actions", "label", "on_surface_variant"), ...actions.flat().map(filling));
+  // More Actions than the pane has room for 16 above the keys are left out whole, as a hint that
+  // doesn't fit the pane's width is.
+  const cut = document.createElement("span");
+  cut.className = "k-menu-pane-actions";
+  cut.append(filling(list));
+  keepActionsToRoom(cut, actions);
+  const content = stack(0, "start", filling(top), gap("s24"), filling(cut), fillingHeight(document.createElement("span")), gap("s16"), keyHints(result.hints, { room: "100%" }));
   content.classList.add("k-menu-pane-content");
   return content;
+}
+
+/**
+ * Leaves out each Action of `room` that would pass its foot, and every one after it, its group's
+ * name with it: all are laid out in the room, which shrinks to what is left over the keys, and
+ * those whose line ends past it go. Laid out again whenever the room changes size.
+ */
+function keepActionsToRoom(room: HTMLElement, actions: readonly (readonly HTMLElement[])[]): void {
+  const fit = () => {
+    for (const parts of actions) for (const part of parts) part.style.display = "";
+    const foot = room.getBoundingClientRect().bottom;
+    const past = actions.findIndex((parts) => (parts.at(-1)?.getBoundingClientRect().bottom ?? 0) > foot + 0.5);
+    if (past >= 0) for (const parts of actions.slice(past)) for (const part of parts) part.style.display = "none";
+  };
+  new ResizeObserver(fit).observe(room);
 }
 
 /**
@@ -176,12 +199,12 @@ function emptyPane(): HTMLElement {
   return content;
 }
 
-/** The list's room with no Results: its empty state, centred down it. */
-function noResults(body: number, query: string): HTMLElement {
+/** The list's room with no Results, `height` tall: its empty state, centred down it. */
+function noResults(height: string, query: string): HTMLElement {
   const typed = query !== "";
   const room = document.createElement("span");
   room.className = "k-menu-empty";
-  room.style.height = px(body);
+  room.style.height = height;
   room.append(
     emptyState({
       icon: "search_off",
@@ -233,21 +256,26 @@ export function commandMenu(options: MenuOptions, measures: MenuMeasures): HTMLE
   const few = measures.pane > 0 && !options.body ? undefined : options.rows;
   const pitch = length("size-row_two_line") + length("space-s4");
   const body = few ? few * pitch - length("space-s4") : measures.body;
+  // The panel keeps its height while jobs run, as the shell's does: their lines take the body's room.
+  const held = options.under !== undefined;
+  const room = held ? "100%" : px(body);
   const search = field({ placeholder: "Search apps, projects and windows. Sums work too", icon: "search", ...(options.query ? { value: options.query } : {}), pinned: "lit" });
   const above = options.above ? [filling(options.above), gap("s12")] : [];
   const list = scrollingList(
-    options.results.map((each) => each.row),
-    { height: options.above ? "100%" : px(body), slides: true, current: options.current ?? 0, fieldKeys: true, vimKeys: false, ...(options.onTake ? { onTake: options.onTake } : {}) },
+    options.results.map((each) => ({ ...each.row, named: true })),
+    { height: options.above ? "100%" : room, slides: true, current: options.current ?? 0, fieldKeys: true, vimKeys: false, ...(options.onTake ? { onTake: options.onTake } : {}) },
   );
-  const shown = options.results.length > 0 ? list : noResults(body, options.query ?? "");
+  const shown = options.results.length > 0 ? list : noResults(room, options.query ?? "");
   const results = stack(0, "start", ...above, options.above ? fillingHeight(filling(shown)) : filling(shown));
-  if (options.above) results.style.height = px(body);
+  if (options.above || held) results.style.height = room;
   const parts: Element[] = [filling(results)];
   const shownPane = measures.pane > 0 && !options.body ? pane(measures.pane) : null;
   if (shownPane) parts.push(shownPane.box);
   const middle = options.body ? stack(0, "start", filling(fillingHeight(options.body))) : row("s12", "start", ...parts);
   middle.classList.add("k-menu-body");
-  middle.style.height = px(body);
+  middle.dataset.slides = "";
+  if (held) fillingHeight(middle);
+  else middle.style.height = px(body);
   const escape: KeyHint = ["Esc", options.query ? "Clear" : "Close"];
   const hints: readonly KeyHint[] = shownPane ? (options.hints ?? [["↑↓", "Select"], ["⌃K", "Actions"], escape]) : (options.hints ?? options.results[options.current ?? 0]?.hints ?? [escape]);
   const rule = document.createElement("span");
@@ -258,8 +286,11 @@ export function commandMenu(options: MenuOptions, measures: MenuMeasures): HTMLE
   foot.classList.add("k-menu-footer");
   const panel = glass(document.createElement("span"));
   panel.classList.add("k-command");
+  // A whole surface, drawn as it is laid out wherever it is shown.
+  panel.dataset.whole = "";
   panel.tabIndex = 0;
   workedOut(panel, "size-column").style.width = px(measures.width);
+  if (held) panel.style.height = px(measures.height - measures.body + body);
   const head = options.head ?? search;
   panel.append(stack("s12", "start", filling(head), ...(options.under ? [filling(options.under)] : []), filling(middle), rule, filling(foot)));
   if (options.over?.length) {
@@ -284,7 +315,7 @@ export function commandMenu(options: MenuOptions, measures: MenuMeasures): HTMLE
     event.preventDefault();
     list.dispatchEvent(new KeyboardEvent("keydown", { key: event.key, ctrlKey: event.ctrlKey, repeat: event.repeat }));
   });
-  return probe(panel, { role: "component", name: "ListDetail", variant: "menu", fixed: { width: true, height: false, holds: true } });
+  return probe(panel, { role: "component", name: "ListDetail", variant: "menu", fixed: { width: false, height: false, holds: true } });
 }
 
 /**
@@ -345,8 +376,8 @@ export interface SetupOptions {
 function setupDetail(spec: SetupCard): HTMLElement {
   const title = row("s12", "centre", text(spec.step.title, "title"), chip({ label: spec.chip.label, kind: spec.chip.kind, ...(spec.chip.icon ? { icon: spec.chip.icon } : {}) }));
   const head = row("s16", "centre", icon(spec.step.icon ?? "info", "var(--icon-s48)", "var(--color-primary)"), filling(stack("s4", "start", title, wrapped(spec.step.subtitle ?? "", "body", "on_surface_variant"))));
-  const parts = spec.explain.map((each) => (typeof each === "string" ? wrapped(each, "body", "on_surface_variant") : each()));
-  const words = stack("s16", "start", ...parts.map(filling));
+  const parts = spec.explain.map((each) => (typeof each === "string" ? wrapped(each, "body", "on_surface_variant") : filling(each())));
+  const words = stack("s16", "start", ...parts);
   words.classList.add("k-setup-words");
   const { box } = scroll(words, { height: "100%", above: "s24", below: "s24" });
   const actions: Element[] = [button({ label: spec.skip, kind: "Text", icon: "arrow_forward", trailing: true }), fill()];
@@ -443,9 +474,11 @@ export function setupWindow(options: SetupOptions): HTMLElement {
   const { box: list } = scrolled("ScrollingList", rows, { height: "100%" });
   list.tabIndex = 0;
   const online = options.online ?? true;
+  // Offline, what needs the internet is a line under the chip, so the chip stays as short as the
+  // online one and never passes the side.
   const status = online
     ? chip({ label: "Online", kind: "Neutral", icon: "wifi" })
-    : chip({ label: "Offline: drivers, fprintd and Bitwarden need the internet", kind: "Neutral", icon: "wifi_off" });
+    : filling(stack("s4", "start", chip({ label: "Offline", kind: "Neutral", icon: "wifi_off" }), wrapped("Drivers, fprintd and Bitwarden need the internet.", "small", "on_surface_variant")));
   const hints: readonly KeyHint[] = [
     ["↑ ↓", "pick a card"],
     ["Tab", "next control"],
@@ -478,7 +511,10 @@ export function setupWindow(options: SetupOptions): HTMLElement {
     if (!spec) return;
     const room = document.createElement("span");
     room.className = "k-setup-room";
+    room.dataset.slides = "";
     room.append(setupDetail(spec));
+    // Its head's height follows its words, so the symbol beside them is centred once they are laid out.
+    new ResizeObserver(() => centreOnPixels(room)).observe(room);
     detail.replaceChildren(room);
     if (animate) rise(room);
     if (options.rising !== undefined) {

@@ -557,9 +557,21 @@ fn a_core_wider_than_its_tube_is_refused() {
     );
 }
 
+#[test]
+fn a_small_mark_with_no_tube_is_refused() {
+    let found = violations(|t| set(t, &["neon", "mark", "small"], "width", 0.0));
+
+    assert_eq!(
+        found,
+        vec![Violation::BadMarkSize {
+            token: "neon.mark.small.width".into()
+        }]
+    );
+}
+
 // Regression: #203.
 #[test]
-fn a_frame_blur_cut_off_under_the_scrim_and_shadow_is_refused() {
+fn a_frame_blur_cut_off_under_the_glasss_shadows_is_refused() {
     let found = violations(|t| set(t, &["opacity"], "frame_blur", 0.5));
 
     assert!(
@@ -569,8 +581,8 @@ fn a_frame_blur_cut_off_under_the_scrim_and_shadow_is_refused() {
 }
 
 #[test]
-fn a_frame_blur_cut_off_over_the_glass_is_refused() {
-    let found = violations(|t| set(t, &["opacity"], "frame_blur", 0.96));
+fn a_frame_blur_cut_off_over_the_glasss_floor_is_refused() {
+    let found = violations(|t| set(t, &["opacity"], "frame_blur", 0.75));
 
     assert!(
         matches!(found.as_slice(), [Violation::FrameBlurOffGlass { .. }]),
@@ -579,11 +591,44 @@ fn a_frame_blur_cut_off_over_the_glass_is_refused() {
 }
 
 #[test]
-fn a_darker_scrim_moves_the_frame_blur_cut_off_up_with_it() {
-    let found = violations(|t| set(t, &["opacity"], "scrim", 0.75));
+fn a_lower_glass_floor_moves_both_blur_cut_offs_down_with_it() {
+    let found = violations(|t| set(t, &["opacity"], "glass_floor", 0.69));
 
     assert!(
-        matches!(found.as_slice(), [Violation::FrameBlurOffGlass { .. }]),
+        matches!(
+            found.as_slice(),
+            [Violation::FrameBlurOffGlass { .. }, Violation::DimBlurOffGlass { .. }]
+        ),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_dim_blur_cut_off_under_the_dim_and_the_glasss_shadows_is_refused() {
+    let found = violations(|t| set(t, &["opacity"], "dim_blur", 0.85));
+
+    assert!(
+        matches!(found.as_slice(), [Violation::DimBlurOffGlass { cutoff, .. }] if (*cutoff - 0.85).abs() < f32::EPSILON),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_dim_blur_cut_off_over_the_glass_on_the_dim_is_refused() {
+    let found = violations(|t| set(t, &["opacity"], "dim_blur", 0.90));
+
+    assert!(
+        matches!(found.as_slice(), [Violation::DimBlurOffGlass { .. }]),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_darker_scrim_moves_the_dim_blur_cut_off_up_with_it() {
+    let found = violations(|t| set(t, &["opacity"], "scrim", 0.70));
+
+    assert!(
+        matches!(found.as_slice(), [Violation::DimBlurOffGlass { .. }]),
         "{found:?}"
     );
 }

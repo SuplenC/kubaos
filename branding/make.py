@@ -117,7 +117,7 @@ write("kubaos-icon", svg(120, 120, tile))
 # 16 and 32 px: no glow, no core, fatter strokes, so it stays crisp.
 small = (
     f'<rect x="0" y="0" width="120" height="120" rx="28" fill="{NIGHT}"/>'
-    f'<g transform="translate(9 8) scale(1.02)">{mark(width=14.5, glow=False)}</g>'
+    f'<g transform="translate(9 8) scale(1.02)">{mark(width=MARK["small"]["width"], glow=False)}</g>'
 )
 write("kubaos-icon-small", svg(120, 120, small))
 # Flat two-colour drawing, used to make the terminal logo.

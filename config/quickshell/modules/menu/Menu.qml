@@ -5,22 +5,23 @@ import Kotodama
 import KubaOS.Components as K
 import qs.services
 import qs.settings
+import "words.js" as Words
 
 // The Command menu: KubaOS's own front end on Kotodama's `KotodamaSearch`, built from
-// `KubaOS.Components`. A search field over the Daemon's Results, a detail pane beside them when
-// the screen has room, the Views Extensions push, the jobs they run, and each Result's Action
-// panel. Kotodama's `KotodamaMenu.qml` handles the same calls; this file follows it call for call.
+// `KubaOS.Components` on its `ListDetail`. A search field over the Daemon's Results, a detail pane
+// beside them when the screen has room, the Views Extensions push, the jobs they run, and each
+// Result's Action panel. Kotodama's `KotodamaMenu.qml` handles the same calls; this file follows it
+// call for call.
 //
 // `kotodama toggle` (SUPER + Space, config/hypr/fallback.lua) opens it through the Daemon, so it
-// has no IPC target of its own. Hyprland blurs what shows through its translucent panel (the
-// `kotodama` layer, config/hypr/rules.lua), and leaves its motion to it.
+// has no IPC target of its own. Hyprland blurs what shows through its glass (the `kotodama` layer,
+// config/hypr/rules.lua), and leaves its motion to it.
 //
 // Speed comes first: a keystroke's Results reach the screen in the frame they arrive. Nothing waits
 // on an animation, the rows are cheap (ResultRow.qml), and the detail pane updates only once a
-// frame with the Results is on screen and typing has paused. The panel's frame (the field, the
-// footer, the cards) is the library's components on its layout primitives, laid out while the menu
-// is built; what changes with every key is placed with token arithmetic, which costs a keystroke
-// nothing to lay out.
+// frame with the Results is on screen and typing has paused. The panel (the field, the list's well,
+// the pane, the footer) is laid out while the menu is built; what changes with every key is placed
+// with token arithmetic, which costs a keystroke nothing to lay out.
 PanelWindow {
     id: menu
 
@@ -36,37 +37,13 @@ PanelWindow {
     readonly property KotodamaSearch engine: search
     readonly property string placeholder: "Search apps, projects and windows. Sums work too"
 
-    // The panel's measures on the screen it opens on. Every one is a token or a whole count of
-    // one, so the panel's edges land on the 4 px grid, and so on whole device pixels at every
-    // supported scale.
-    readonly property int screenWidth: menu.screen?.width ?? 0
-    readonly property int screenHeight: menu.screen?.height ?? 0
     readonly property real dpr: menu.screen?.devicePixelRatio ?? 1
-    // The panel's padding, and the room between its parts: the field, the body and the footer, the
-    // list and the pane. Rows 12 in nest their corners in the panel's.
-    readonly property int gap: K.Tokens.space.s12
-    // Half the screen's width, from one column to two.
-    readonly property int panelWidth: Math.max(K.Tokens.size.column, Math.min(K.Tokens.size.column * 2, menu.onGrid(menu.screenWidth / 2)))
-    // The detail pane shows on a panel as wide as a dialog beside a rail: a 1536 wide screen (1080p
-    // at 1.25) has it, a 1280 wide one doesn't. It takes two fifths of the room, a rail at the
-    // least.
-    readonly property bool paneFits: menu.panelWidth >= K.Tokens.size.dialog + K.Tokens.size.rail
-    readonly property real paneShare: 0.4
-    readonly property int paneWidth: menu.paneFits ? Math.max(K.Tokens.size.rail, menu.onGrid((menu.panelWidth - menu.gap * 3) * menu.paneShare)) : 0
-    // A row and the gap under it.
-    readonly property int pitch: K.Tokens.size.row_two_line + K.Tokens.space.s4
-    // Everything but the body: the gaps round the field, the body and the footer (the footer's
-    // divider sits in one), and the field and the footer themselves.
-    readonly property int chrome: menu.gap * 5 + K.Tokens.size.control_md + K.Tokens.size.control_sm
-    // Rows fill about two thirds of the screen's height: a taller screen shows more of them. Eight
-    // at the least, the e2e harness's 1280×800 included.
-    readonly property int rows: Math.max(menu.minRows, Math.min(menu.maxRows, Math.floor((menu.screenHeight * 0.64 - menu.chrome) / menu.pitch)))
-    readonly property int minRows: 8
-    readonly property int maxRows: 14
-    readonly property int bodyHeight: menu.rows * menu.pitch - K.Tokens.space.s4
-    readonly property int panelHeight: menu.chrome + menu.bodyHeight
-    // Two fifths of the height it leaves free above it, as the screen's optical centre.
-    readonly property int top: menu.onGrid((menu.screenHeight - menu.panelHeight) * 0.4)
+    // The panel's measures on the screen it opens on, `ListDetail`'s.
+    readonly property int gap: sheet.gap
+    readonly property int panelWidth: sheet.panelWidth
+    readonly property int rows: sheet.rows
+    // The room round the panel its glass's shadow falls in.
+    readonly property int shadowRoom: K.Tokens.shadow.glass.y + K.Tokens.shadow.glass.blur
 
     // Whether things may move, not only fade.
     readonly property bool moves: Settings.menuMotion !== "fades"
@@ -80,7 +57,7 @@ PanelWindow {
     readonly property string kind: search.view.kind ?? ""
     // Whether the body is a list: the Results, or a list View's Items.
     readonly property bool listing: kind === "" || kind === "list"
-    readonly property bool paneShown: menu.paneFits && listing
+    readonly property bool paneShown: sheet.paneShown
     // The Action panel of the selected row while Ctrl+K shows it: each entry
     // `{title, group, shortcut}`, as `KotodamaSearch.actions` gives them.
     property var actions: []
@@ -138,11 +115,6 @@ PanelWindow {
     // from, so it is told only after the window unmaps.
     property bool closeAsked: false
 
-    // `v` down to the 4 px grid.
-    function onGrid(v: real): int {
-        return Math.floor(v / K.Tokens.rules.grid) * K.Tokens.rules.grid;
-    }
-
     function show(query: string): void {
         menu.failure = "";
         input.text = query;
@@ -158,8 +130,7 @@ PanelWindow {
             // The search opens on its top row; a pushed View keeps its place, as it was left.
             if (menu.kind === "") {
                 list.currentIndex = 0;
-                follow.stop();
-                list.positionViewAtBeginning();
+                list.toTop();
             }
             visible = true;
             opening.restart();
@@ -234,7 +205,7 @@ PanelWindow {
     function catchUp(): void {
         if (paneStale && paneShown && !typing) {
             paneStale = false;
-            pane.show(paneEntry(), !paneTyped);
+            sheet.show(paneEntry(), !paneTyped);
             paneTyped = false;
         }
     }
@@ -248,11 +219,16 @@ PanelWindow {
             key: menu.selectedKey,
             title: row.title,
             subtitle: row.subtitle,
-            icon: row.icon,
-            extension: row.extension,
-            alias: row.alias,
             unavailable: row.unavailable,
-            actions: search.actions(list.currentIndex),
+            // The kind, and the Alias the query named it by.
+            kind: [Words.kindLabel(row.extension), row.alias].filter(word => word !== "").join(" · "),
+            picture: row.iconSource,
+            icon: Words.tileGlyph(row.extension),
+            actions: search.actions(list.currentIndex).map((action, index) => ({
+                        title: action.title,
+                        keys: index === 0 ? ["↵"] : Words.shortcutKeys(action.shortcut),
+                        group: Words.kindLabel(action.group)
+                    })),
             hints: search.hints(list.currentIndex)
         };
     }
@@ -274,6 +250,7 @@ PanelWindow {
         if (search.toast === "" || !search.isUndoKey(event.key, event.modifiers))
             return false;
         search.undo();
+        toasts.dismiss();
         return true;
     }
 
@@ -353,11 +330,14 @@ PanelWindow {
     visible: false
     // Anchored at the top only, so the compositor centres it horizontally.
     anchors.top: true
-    margins.top: menu.top
+    margins.top: sheet.screenTop - menu.shadowRoom
     // The surface keeps one size for the screen, so typing never waits on a resize, and nothing
-    // jumps as Results, the pane or a status come and go.
-    implicitWidth: menu.panelWidth
-    implicitHeight: menu.panelHeight
+    // jumps as Results, the pane or a status come and go. The room round the panel takes no press.
+    implicitWidth: sheet.panelWidth + menu.shadowRoom * 2
+    implicitHeight: sheet.panelHeight + menu.shadowRoom * 2
+    mask: Region {
+        item: panel
+    }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
@@ -383,6 +363,14 @@ PanelWindow {
     onPaneShownChanged: paneStale = true
     onSelectedKeyChanged: paneStale = true
     onTypingChanged: catchUp()
+
+    // The bar's button lights as the menu opens, by a click or by its key, and goes out as it starts
+    // to close.
+    Binding {
+        target: MenuRequests
+        property: "shown"
+        value: menu.visible && !closing.running
+    }
 
     // `kotodama toggle` and `open` that reached another of the shell's searches.
     Connections {
@@ -423,18 +411,18 @@ PanelWindow {
         // as in the search, if it went away.
         onSelectRow: row => {
             list.currentIndex = row;
-            follow.stop();
-            if (row === 0)
-                list.positionViewAtBeginning();
-            else
+            if (row === 0) {
+                list.toTop();
+            } else {
                 list.positionViewAtIndex(row, ListView.Contain);
+                list.reveal(row, true);
+            }
         }
         // A View pushed slides in from the right, one popped from the left.
         onDepthChanged: {
             menu.actions = [];
             list.currentIndex = 0;
-            follow.stop();
-            list.positionViewAtBeginning();
+            list.toTop();
             viewMove.from = search.depth > menu.lastDepth ? menu.viewTravel : -menu.viewTravel;
             menu.lastDepth = search.depth;
             if (menu.visible)
@@ -513,167 +501,13 @@ PanelWindow {
     Item {
         id: panel
 
-        anchors.fill: parent
+        x: menu.shadowRoom
+        y: menu.shadowRoom
+        width: sheet.panelWidth
+        height: sheet.panelHeight
         opacity: menu.openness
         transform: Translate {
             y: menu.openTravel * menu.openness - menu.openTravel
-        }
-
-        // The panel: a surface of the frame's glass, which Hyprland blurs behind, in a hairline.
-        Rectangle {
-            anchors.fill: parent
-            radius: K.Tokens.radius.surface
-            color: K.Look.alpha(K.Tokens.color.surface, K.Tokens.opacity.frame)
-            border.width: K.Look.hairline(menu.dpr)
-            border.color: K.Look.alpha(K.Tokens.color.outline_variant, K.Tokens.opacity.outline_soft)
-        }
-
-        // The field, and the jobs still running under it.
-        K.Stack {
-            id: head
-
-            x: menu.gap
-            y: menu.gap
-            width: panel.width - menu.gap * 2
-            fill: true
-            gap: menu.gap
-
-            // Back out of a View; the app the search is in, such as Emoji, with the field holding
-            // what follows the app's word; the field, a list View's filter, or another View's
-            // title.
-            K.Row {
-                id: header
-
-                fill: true
-                fixedHeight: K.Tokens.size.control_md
-                gap: K.Tokens.space.s8
-                align: "centre"
-
-                K.IconButton {
-                    visible: search.depth > 0
-                    icon: "arrow_back"
-                    label: "Back"
-                    kind: "Text"
-                    activeFocusOnTab: false
-                    onActivated: search.popView()
-                }
-
-                K.Chip {
-                    objectName: "scope"
-                    visible: menu.kind === "" && search.scope !== ""
-                    text: search.scope
-                    kind: "Selected"
-                }
-
-                K.Field {
-                    id: input
-
-                    visible: menu.kind === ""
-                    icon: "search"
-                    placeholder: search.scope !== "" ? `Search ${search.scope}` : menu.placeholder
-                    focus: true
-                    onTextChanged: {
-                        keystroke.restart();
-                        menu.paneTyped = true;
-                        search.query = text;
-                        list.currentIndex = 0;
-                        list.positionViewAtBeginning();
-                    }
-                    // Backspace with nothing typed in an app leaves it: the whole search again,
-                    // with the app's word typed.
-                    onKeyPressed: event => {
-                        if (event.key === Qt.Key_Backspace && input.text === "" && search.leaveScope())
-                            event.accepted = true;
-                        else
-                            event.accepted = menu.key(event);
-                    }
-                }
-
-                // A list View's filter, with the View's title until something is typed. The
-                // Daemon matches what is typed as it does the search, so the rows narrow as they
-                // would there. The selection stays where it is until the matches come; see
-                // onSelectRow.
-                K.Field {
-                    id: filter
-
-                    visible: menu.kind === "list"
-                    icon: "search"
-                    placeholder: search.view.title ?? ""
-                    onTextChanged: {
-                        keystroke.restart();
-                        menu.paneTyped = true;
-                        search.filter(text);
-                    }
-                    onKeyPressed: event => event.accepted = menu.key(event)
-                }
-
-                // It takes the rest of the row, and a long one ends in an ellipsis.
-                K.Text {
-                    readonly property bool fillWidth: true
-
-                    visible: !menu.listing
-                    maximumLines: 1
-                    text: search.view.title ?? ""
-                    style: K.Tokens.type.subheading
-                }
-            }
-
-            // The jobs still running: each one's state, its title and what it last said, and its
-            // bar while it knows how far it has got.
-            K.Stack {
-                visible: menu.kind !== "progress" && search.jobs.length > 0
-                fill: true
-                gap: K.Tokens.space.s8
-
-                Repeater {
-                    model: search.jobs
-
-                    K.Split {
-                        id: running
-
-                        required property var modelData
-                        readonly property bool failed: modelData.state === "failed"
-                        readonly property bool succeeded: modelData.state === "succeeded"
-                        readonly property bool known: modelData.progress >= 0
-
-                        weights: [3, 1]
-                        gap: K.Tokens.space.s12
-                        centred: true
-
-                        K.Row {
-                            gap: K.Tokens.space.s8
-                            align: "centre"
-
-                            // Only a job that can't tell how far it has got spins: a running
-                            // animation makes every frame wait on the screen's refresh, typing's
-                            // included.
-                            K.Spinner {
-                                visible: !running.failed && !running.succeeded && !running.known
-                                running: menu.moves && menu.visible
-                                size: K.Tokens.icon.s16
-                            }
-
-                            K.Icon {
-                                visible: running.failed || running.succeeded || running.known
-                                name: running.failed ? "error" : running.succeeded ? "check_circle" : "hourglass_top"
-                                size: K.Tokens.icon.s16
-                                color: running.failed ? K.Tokens.color.error : K.Tokens.color.primary
-                            }
-
-                            K.Text {
-                                text: running.modelData.title + (running.modelData.message !== "" ? ` · ${running.modelData.message}` : "")
-                                style: K.Tokens.type.small
-                                color: running.failed ? K.Tokens.color.error : K.Tokens.color.on_surface_variant
-                            }
-                        }
-
-                        K.ProgressBar {
-                            visible: !running.failed && running.modelData.progress >= 0
-                            value: running.modelData.progress
-                        }
-                    }
-                }
-            }
         }
 
         // Takes the keys of a View with nothing to type into.
@@ -683,484 +517,527 @@ PanelWindow {
             Keys.onPressed: event => event.accepted = menu.key(event)
         }
 
-        // The panel inside its hairline, which clips the body as it slides: a View pushed or popped
-        // travels further than the panel's padding, and it is cut at the panel's edge, never drawn
-        // over the hairline or past it.
-        Item {
-            id: inside
+        K.ListDetail {
+            id: sheet
 
-            readonly property real edge: K.Look.hairline(menu.dpr)
+            readonly property string typed: menu.kind === "list" ? filter.text : input.text
 
-            x: inside.edge
-            y: inside.edge
-            width: panel.width - inside.edge * 2
-            height: panel.height - inside.edge * 2
-            clip: true
-        }
+            anchors.fill: parent
+            screenWidth: menu.screen?.width ?? 0
+            screenHeight: menu.screen?.height ?? 0
+            listing: menu.listing
+            empty: list.count === 0
+            emptyTitle: sheet.typed !== "" ? "No results" : "Nothing here yet"
+            emptyBody: sheet.typed !== "" ? "Nothing matches that. Fewer letters, or check the spelling." : "This list is empty. Come back when it isn't."
+            // It slides as a View is pushed or popped.
+            slide: menu.slide
+            settle: menu.settle
 
-        // Results and list Views, the pane, or the other Views, in the panel's clip. It slides as a
-        // View is pushed or popped.
-        Item {
-            id: body
+            head: [
+                // Back out of a View; the app the search is in, such as Emoji, with the field holding
+                // what follows the app's word; the field, a list View's filter, or another View's
+                // title.
+                K.Row {
+                    id: header
 
-            parent: inside
-            x: menu.gap - inside.edge
-            y: head.y + head.height + menu.gap - inside.edge
-            width: panel.width - menu.gap * 2
-            height: footer.y - menu.gap * 2 - head.y - head.height - menu.gap
-            opacity: menu.settle
-            transform: Translate {
-                x: menu.slide
-            }
+                    fill: true
+                    fixedHeight: K.Tokens.size.control_md
+                    gap: K.Tokens.space.s8
+                    align: "centre"
 
-            Item {
-                id: listArea
-
-                width: parent.width - (menu.paneShown ? menu.paneWidth + menu.gap : 0)
-                height: parent.height
-                visible: menu.listing
-
-                // An app's intro card, before anything is typed in it. It comes with the app's
-                // first Results, so the first frame in the app shows it.
-                IntroCard {
-                    id: intro
-
-                    objectName: "intro"
-                    width: parent.width
-                    visible: menu.kind === "" && search.introAbout !== ""
-                    note: search.introNote
-                    about: search.introAbout
-                    examples: search.introExamples
-                }
-
-                ListView {
-                    id: list
-
-                    y: intro.visible ? intro.height + menu.gap : 0
-                    width: parent.width
-                    height: parent.height - y
-                    clip: true
-                    model: search
-                    spacing: K.Tokens.space.s4
-                    // Pooled rows and the remove transition together leave removed rows on screen,
-                    // so rows aren't reused; at fourteen rows at most, making them is cheap.
-                    reuseItems: false
-                    boundsBehavior: Flickable.StopAtBounds
-                    highlightFollowsCurrentItem: false
-                    onCountChanged: {
-                        if (currentIndex < 0 && count > 0)
-                            currentIndex = 0;
+                    K.IconButton {
+                        visible: search.depth > 0
+                        icon: "arrow_back"
+                        label: "Back"
+                        kind: "Text"
+                        activeFocusOnTab: false
+                        onActivated: search.popView()
                     }
-                    // A list View's filter keeps the selected Item selected. In the search, moving
-                    // off the top row stops Late Results reranking the rows.
-                    onCurrentIndexChanged: {
-                        search.select(currentIndex);
-                        reveal(currentIndex, false);
-                    }
-                    // A row revealed while the list was shorter, as when the intro card showed
-                    // above it or the screen's size wasn't known yet, left the list scrolled; it
-                    // settles again on the room it has now.
-                    onHeightChanged: reveal(currentIndex, true)
 
-                    // The view scrolls to keep the selection on screen. With the highlight not
-                    // following the current row, ListView doesn't do that itself, so it is
-                    // done here, on the selection's glide. Rows are all one height.
-                    function reveal(index: int, snap: bool): void {
-                        if (index < 0)
-                            return;
-                        const top = originY + index * menu.pitch;
-                        const bottom = top + K.Tokens.size.row_two_line;
-                        let to = contentY;
-                        if (top < contentY)
-                            to = top;
-                        else if (bottom > contentY + height)
-                            to = bottom - height;
-                        to = Math.max(originY, Math.min(to, originY + contentHeight - height));
-                        follow.stop();
-                        if (to === contentY)
-                            return;
-                        if (menu.moves && !menu.typing && menu.visible && !snap) {
-                            follow.to = to;
-                            follow.start();
-                        } else {
-                            contentY = to;
+                    K.Chip {
+                        objectName: "scope"
+                        visible: menu.kind === "" && search.scope !== ""
+                        text: search.scope
+                        kind: "Selected"
+                    }
+
+                    K.Field {
+                        id: input
+
+                        visible: menu.kind === ""
+                        icon: "search"
+                        placeholder: search.scope !== "" ? `Search ${search.scope}` : menu.placeholder
+                        focus: true
+                        onTextChanged: {
+                            keystroke.restart();
+                            menu.paneTyped = true;
+                            search.query = text;
+                            list.currentIndex = 0;
+                            list.toTop();
+                        }
+                        // Backspace with nothing typed in an app leaves it: the whole search again,
+                        // with the app's word typed.
+                        onKeyPressed: event => {
+                            if (event.key === Qt.Key_Backspace && input.text === "" && search.leaveScope())
+                                event.accepted = true;
+                            else
+                                event.accepted = menu.key(event);
                         }
                     }
 
-                    // The selected row is wholly in view, for the probe.
-                    readonly property bool currentShown: currentIndex >= 0 && originY + currentIndex * menu.pitch >= contentY - 0.5 && originY + currentIndex * menu.pitch + K.Tokens.size.row_two_line <= contentY + height + 0.5
+                    // A list View's filter, with the View's title until something is typed. The
+                    // Daemon matches what is typed as it does the search, so the rows narrow as they
+                    // would there. The selection stays where it is until the matches come; see
+                    // onSelectRow.
+                    K.Field {
+                        id: filter
+
+                        visible: menu.kind === "list"
+                        icon: "search"
+                        placeholder: search.view.title ?? ""
+                        onTextChanged: {
+                            keystroke.restart();
+                            menu.paneTyped = true;
+                            search.filter(text);
+                        }
+                        onKeyPressed: event => event.accepted = menu.key(event)
+                    }
+
+                    // It takes the rest of the row, and a long one ends in an ellipsis.
+                    K.Text {
+                        readonly property bool fillWidth: true
+
+                        visible: !menu.listing
+                        maximumLines: 1
+                        text: search.view.title ?? ""
+                        style: K.Tokens.type.subheading
+                    }
+                },
+                // The jobs still running: each one's state, its title and what it last said, and its
+                // bar while it knows how far it has got.
+                K.Stack {
+                    visible: menu.kind !== "progress" && search.jobs.length > 0
+                    fill: true
+                    gap: K.Tokens.space.s8
+
+                    Repeater {
+                        model: search.jobs
+
+                        K.Split {
+                            id: running
+
+                            required property var modelData
+                            readonly property bool failed: modelData.state === "failed"
+                            readonly property bool succeeded: modelData.state === "succeeded"
+                            readonly property bool known: modelData.progress >= 0
+
+                            weights: [3, 1]
+                            gap: K.Tokens.space.s12
+                            centred: true
+
+                            K.Row {
+                                fill: true
+                                gap: K.Tokens.space.s8
+                                align: "centre"
+
+                                // Only a job that can't tell how far it has got spins: a running
+                                // animation makes every frame wait on the screen's refresh, typing's
+                                // included.
+                                K.Spinner {
+                                    visible: !running.failed && !running.succeeded && !running.known
+                                    running: menu.moves && menu.visible
+                                    size: K.Tokens.icon.s16
+                                }
+
+                                K.Icon {
+                                    visible: running.failed || running.succeeded || running.known
+                                    name: running.failed ? "error" : running.succeeded ? "check_circle" : "hourglass_top"
+                                    size: K.Tokens.icon.s16
+                                    color: running.failed ? K.Tokens.color.error : K.Tokens.color.primary
+                                }
+
+                                K.Text {
+                                    readonly property bool fillWidth: true
+
+                                    maximumLines: 1
+                                    text: running.modelData.title + (running.modelData.message !== "" ? ` · ${running.modelData.message}` : "")
+                                    style: K.Tokens.type.small
+                                    color: running.failed ? K.Tokens.color.error : K.Tokens.color.on_surface_variant
+                                }
+                            }
+
+                            K.ProgressBar {
+                                visible: !running.failed && running.modelData.progress >= 0
+                                value: running.modelData.progress
+                            }
+                        }
+                    }
+                }
+            ]
+
+            // An app's intro card, before anything is typed in it. It comes with the app's
+            // first Results, so the first frame in the app shows it.
+            above: IntroCard {
+                id: intro
+
+                objectName: "intro"
+                visible: menu.kind === "" && search.introAbout !== ""
+                note: search.introNote
+                about: search.introAbout
+                examples: search.introExamples
+            }
+
+            list: ListView {
+                id: list
+
+                anchors.fill: parent
+                clip: true
+                // The well's padding, which the rows scroll through.
+                topMargin: K.Tokens.space.s12
+                bottomMargin: K.Tokens.space.s12
+                model: search
+                spacing: K.Tokens.space.s4
+                // Pooled rows and the remove transition together leave removed rows on screen,
+                // so rows aren't reused; at fourteen rows at most, making them is cheap.
+                reuseItems: false
+                boundsBehavior: Flickable.StopAtBounds
+                highlightFollowsCurrentItem: false
+                onCountChanged: {
+                    if (currentIndex < 0 && count > 0)
+                        currentIndex = 0;
+                }
+                // A list View's filter keeps the selected Item selected. In the search, moving
+                // off the top row stops Late Results reranking the rows.
+                onCurrentIndexChanged: {
+                    search.select(currentIndex);
+                    reveal(currentIndex, false);
+                }
+                // A row revealed while the list was shorter, as when the intro card showed
+                // above it or the screen's size wasn't known yet, left the list scrolled; it
+                // settles again on the room it has now.
+                onHeightChanged: reveal(currentIndex, true)
+
+                // The top row in its place, with the well's padding over it.
+                function toTop(): void {
+                    follow.stop();
+                    list.positionViewAtBeginning();
+                    list.contentY = list.originY - list.topMargin;
+                }
+
+                // The view scrolls to keep the selection on screen, the well's padding clear of
+                // its edge. With the highlight not following the current row, ListView doesn't
+                // do that itself, so it is done here, on the selection's glide. Rows are all
+                // one height.
+                function reveal(index: int, snap: bool): void {
+                    if (index < 0)
+                        return;
+                    const top = originY + index * sheet.pitch - topMargin;
+                    const bottom = top + topMargin + K.Tokens.size.row_two_line + bottomMargin;
+                    let to = contentY;
+                    if (top < contentY)
+                        to = top;
+                    else if (bottom > contentY + height)
+                        to = bottom - height;
+                    to = Math.max(originY - topMargin, Math.min(to, originY + contentHeight + bottomMargin - height));
+                    follow.stop();
+                    if (to === contentY)
+                        return;
+                    if (menu.moves && !menu.typing && menu.visible && !snap) {
+                        follow.to = to;
+                        follow.start();
+                    } else {
+                        contentY = to;
+                    }
+                }
+
+                // The selected row is wholly in view, for the probe.
+                readonly property bool currentShown: currentIndex >= 0 && originY + currentIndex * sheet.pitch >= contentY - 0.5 && originY + currentIndex * sheet.pitch + K.Tokens.size.row_two_line <= contentY + height + 0.5
+
+                NumberAnimation {
+                    id: follow
+
+                    target: list
+                    property: "contentY"
+                    duration: K.Tokens.duration.short
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: K.Tokens.easing.standard
+                }
+
+                // Once the rerank after a keystroke is over, Late Results go below the rows on
+                // screen, so the Daemon is told which those are.
+                readonly property int firstRow: Math.max(0, Math.floor((contentY - originY + topMargin) / sheet.pitch))
+                onFirstRowChanged: search.viewport(firstRow, menu.rows)
+
+                // Where the pointer last was in the window, or null before it has been over a
+                // row since the menu opened.
+                property var pointer: null
+
+                // Only a pointer that moved picks a row. A window that maps under a resting
+                // pointer gets a pointer-enter, and Qt resends hover when rows move under a
+                // still pointer: either would otherwise take the selection off the top row
+                // the user is typing for.
+                function hover(index: int, area: Item, x: real, y: real): void {
+                    const at = area.mapToItem(null, x, y);
+                    const moved = list.pointer !== null && (at.x !== list.pointer.x || at.y !== list.pointer.y);
+                    list.pointer = at;
+                    if (moved)
+                        list.currentIndex = index;
+                }
+
+                // The selection slides between rows as focus moves. It never holds rows back:
+                // they are in place at once.
+                highlight: K.ListHighlight {
+                    view: list
+                    slides: menu.moves && !menu.typing
+                }
+
+                // Rows fade in and out as the Results change, but for a keystroke (`typing`).
+                // A row's opacity on its own is cheap; no row gets a layer.
+                add: Transition {
+                    enabled: !menu.typing
 
                     NumberAnimation {
-                        id: follow
-
-                        target: list
-                        property: "contentY"
+                        property: "opacity"
+                        from: 0
+                        to: 1
                         duration: K.Tokens.duration.short
                         easing.type: Easing.BezierSpline
                         easing.bezierCurve: K.Tokens.easing.standard
                     }
-
-                    // Once the rerank after a keystroke is over, Late Results go below the rows on
-                    // screen, so the Daemon is told which those are.
-                    readonly property int firstRow: Math.floor(contentY / menu.pitch)
-                    onFirstRowChanged: search.viewport(firstRow, menu.rows)
-
-                    // Where the pointer last was in the window, or null before it has been over a
-                    // row since the menu opened.
-                    property var pointer: null
-
-                    // Only a pointer that moved picks a row. A window that maps under a resting
-                    // pointer gets a pointer-enter, and Qt resends hover when rows move under a
-                    // still pointer: either would otherwise take the selection off the top row
-                    // the user is typing for.
-                    function hover(index: int, area: Item, x: real, y: real): void {
-                        const at = area.mapToItem(null, x, y);
-                        const moved = list.pointer !== null && (at.x !== list.pointer.x || at.y !== list.pointer.y);
-                        list.pointer = at;
-                        if (moved)
-                            list.currentIndex = index;
-                    }
-
-                    // The selection slides between rows as focus moves. It never holds rows back:
-                    // they are in place at once. Its corners nest in the panel's, 12 in.
-                    highlight: Rectangle {
-                        width: list.width
-                        height: K.Tokens.size.row_two_line
-                        y: list.currentItem?.y ?? 0
-                        radius: K.Look.nested(K.Tokens.radius.surface, menu.gap)
-                        color: K.Tokens.color.secondary_container
-                        visible: list.count > 0
-
-                        Behavior on y {
-                            enabled: menu.moves && !menu.typing
-
-                            NumberAnimation {
-                                duration: K.Tokens.duration.short
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: K.Tokens.easing.standard
-                            }
-                        }
-                    }
-
-                    // Rows fade in and out as the Results change, but for a keystroke (`typing`).
-                    // A row's opacity on its own is cheap; no row gets a layer.
-                    add: Transition {
-                        enabled: !menu.typing
-
-                        NumberAnimation {
-                            property: "opacity"
-                            from: 0
-                            to: 1
-                            duration: K.Tokens.duration.short
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: K.Tokens.easing.standard
-                        }
-                    }
-                    remove: Transition {
-                        enabled: !menu.typing
-
-                        NumberAnimation {
-                            property: "opacity"
-                            to: 0
-                            duration: K.Tokens.duration.short
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: K.Tokens.easing.standard_accel
-                        }
-                    }
-                    displaced: Transition {
-                        enabled: menu.moves && !menu.typing
-
-                        NumberAnimation {
-                            property: "y"
-                            duration: K.Tokens.duration.medium
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: K.Tokens.easing.standard_decel
-                        }
-                        // A row displaced mid-fade comes back whole.
-                        NumberAnimation {
-                            property: "opacity"
-                            to: 1
-                            duration: K.Tokens.duration.short
-                        }
-                    }
-                    // A Result that moves mid-fade comes back whole too: with no `move` transition
-                    // the view cancels the fade where it is. Moved rows still jump to their place.
-                    move: Transition {
-                        NumberAnimation {
-                            property: "opacity"
-                            to: 1
-                            duration: K.Tokens.duration.short
-                        }
-                    }
-
-                    // A run names the Results of the last frame on screen, so the Daemon refuses a
-                    // Late Result the user hasn't seen yet. afterAnimating comes on this thread
-                    // just before the frame takes the model; frameSwapped comes queued from the
-                    // render thread, after Results that arrived since may have changed it. The
-                    // pane catches up on the selection once a frame with the Results is out and
-                    // typing has paused, so it never holds a keystroke's Results back.
-                    Connections {
-                        target: list.Window.window
-
-                        function onAfterAnimating(): void {
-                            search.frameStarted();
-                        }
-
-                        function onFrameSwapped(): void {
-                            search.painted();
-                            menu.catchUp();
-                        }
-                    }
-
-                    delegate: ResultRow {
-                        id: row
-
-                        onPointed: (x, y) => list.hover(row.index, row, x, y)
-                        onPicked: {
-                            menu.failure = "";
-                            search.run(row.index);
-                        }
-                    }
                 }
-
-                // Laid out once, while the menu is built, and shown by its opacity, so showing it
-                // never waits on a layout pass.
-                K.EmptyState {
-                    readonly property bool typed: (menu.kind === "list" ? filter.text : input.text) !== ""
-
-                    y: list.y + K.Look.snap((list.height - implicitHeight) / 2, menu.dpr)
-                    width: list.width
-                    opacity: list.count === 0 ? 1 : 0
-                    icon: "search_off"
-                    title: typed ? "No results" : "Nothing here yet"
-                    body: typed ? "Nothing matches that. Fewer letters, or check the spelling." : "This list is empty. Come back when it isn't."
-                }
-            }
-
-            DetailPane {
-                id: pane
-
-                x: parent.width - width
-                width: menu.paneWidth
-                height: parent.height
-                visible: menu.paneShown
-            }
-
-            Loader {
-                id: form
-
-                anchors.fill: parent
-                active: menu.kind === "form"
-                sourceComponent: FormView {
-                    // Up to the field above and the footer's divider below: fields scrolled past
-                    // the body are cut at those edges.
-                    roomAbove: menu.gap
-                    roomBelow: menu.gap
-                    search: menu.engine
-                    keys: event => menu.key(event)
-                    fields: search.view.fields ?? []
-                    submitLabel: search.view.submit ?? "Submit"
-                    onSubmitted: {
-                        menu.failure = "";
-                        search.submit();
-                    }
-                }
-                onLoaded: {
-                    if (menu.visible)
-                        Qt.callLater(menu.focusView);
-                }
-            }
-
-            Loader {
-                anchors.fill: parent
-                active: menu.kind === "detail"
-                sourceComponent: DetailView {
-                    markdown: search.view.markdown ?? ""
-                    metadata: search.view.metadata ?? []
-                }
-            }
-
-            Loader {
-                anchors.fill: parent
-                active: menu.kind === "progress"
-                sourceComponent: K.ProgressPanel {
-                    job: search.view.job ?? ({})
-                    moves: menu.moves
-                }
-            }
-        }
-
-        // A form scrolled up keeps the gap under the field clear, and fades in under it, as a
-        // panel's list does under its header.
-        K.HeaderFade {
-            parent: inside
-            // Over the body, whichever of the two `inside` took first.
-            z: 1
-            x: body.x
-            y: head.y + head.height - inside.edge
-            width: body.width
-            gap: menu.gap
-            scrolled: (form.item?.contentY ?? 0) > 0
-        }
-
-        // What Forget or "Clear history" just did, and the key that undoes it, over the bottom of
-        // the list. It never takes the keys or the selection, and goes when the Daemon withdraws
-        // it, once the change is undone or too old to be.
-        K.Toast {
-            id: toast
-
-            // The last Toast's words, kept while it fades out.
-            property string said: ""
-
-            x: K.Look.snap((panel.width - width) / 2, menu.dpr)
-            y: footerRule.y - menu.gap - height
-            room: panel.width - menu.gap * 2
-            shown: footer.status === "" && search.toast !== ""
-            text: `${toast.said}. ⌃Z undoes it.`
-
-            Connections {
-                target: search
-
-                function onToastChanged(): void {
-                    if (search.toast !== "")
-                        toast.said = search.toast;
-                }
-            }
-        }
-
-        K.Divider {
-            id: footerRule
-
-            // A gap under the body, inside the gap over the footer, so the panel stays a whole
-            // number of pixels tall.
-            y: footer.y - menu.gap
-            width: panel.width
-        }
-
-        // The footer: what the user should know now (an Action asking first, why one failed,
-        // Extensions that are down), else the keys the menu takes; and on the right, while the
-        // Daemon knows of any, how many problems there are, which a click lists.
-        Item {
-            id: footer
-
-            readonly property string status: search.confirming !== "" ? search.confirming : menu.failure !== "" ? menu.failure : ""
-            // A confirmation reads `Power Off? ↵ Confirm · Esc Cancel`: the question, then its
-            // keys.
-            readonly property int asks: search.confirming.lastIndexOf("? ") + 1
-            // Where the left side's words end: before the problems, 12 clear.
-            readonly property real room: problems.visible ? problems.x - K.Tokens.space.s12 : footer.width
-
-            x: menu.gap
-            y: panel.height - menu.gap - height
-            width: panel.width - menu.gap * 2
-            height: K.Tokens.size.control_sm
-
-            K.Text {
-                width: footer.room
-                height: parent.height
-                maximumLines: 1
-                visible: search.confirming === "" && (menu.failure !== "" || search.down.length > 0)
-                style: K.Tokens.type.small
-                text: menu.failure !== "" ? menu.failure : `Unavailable: ${search.down.join(", ")}`
-                color: menu.failure !== "" ? K.Tokens.color.error : K.Tokens.color.on_surface_variant
-            }
-
-            K.Text {
-                id: question
-
-                width: Math.min(implicitWidth, footer.room)
-                height: parent.height
-                maximumLines: 1
-                visible: search.confirming !== ""
-                style: K.Tokens.type.label
-                text: search.confirming.slice(0, footer.asks)
-                color: K.Tokens.color.error
-            }
-
-            // The keys, as keycaps: the confirmation's after its question, else the menu's own. A
-            // hint the room the problems leave can't hold is left out whole.
-            K.KeyHints {
-                x: search.confirming !== "" ? question.width + K.Tokens.space.s12 : 0
-                y: K.Look.snap((parent.height - height) / 2, menu.dpr)
-                room: footer.room - x
-                visible: search.confirming !== "" || footer.status === "" && search.down.length === 0
-                text: search.confirming !== "" ? search.confirming.slice(footer.asks + 1) : menu.footerHints
-                color: search.confirming !== "" ? K.Tokens.color.error : K.Tokens.color.on_surface_variant
-            }
-
-            K.Button {
-                id: problems
-
-                x: footer.width - width
-                visible: search.problems > 0
-                text: search.problems === 1 ? "1 problem" : `${search.problems} problems`
-                kind: "Text"
-                size: "Sm"
-                activeFocusOnTab: false
-                onActivated: search.showProblems()
-            }
-        }
-
-        // The Action panel: Ctrl+K lists the selected Result's Actions over the bottom right of
-        // the list. Up and Down choose, Enter runs, Esc or Ctrl+K closes it. It arrives and goes as
-        // the window does.
-        ActionPanel {
-            id: actionPanel
-
-            property int row: 0
-
-            x: panel.width - width - menu.gap
-            y: footerRule.y - height - menu.gap
-            width: menu.onGrid(panel.width / 2)
-            // No taller than the body it sits over, so it never covers the field.
-            maxHeight: body.height
-            actions: menu.actions
-            visible: opacity > 0
-            opacity: menu.actionsOpen ? 1 : 0
-            transform: Translate {
-                y: menu.actionsOpen ? 0 : menu.openTravel
-
-                Behavior on y {
-                    id: drop
+                remove: Transition {
+                    enabled: !menu.typing
 
                     NumberAnimation {
-                        duration: drop.targetValue === 0 ? K.Tokens.duration.short : K.Tokens.duration.micro
+                        property: "opacity"
+                        to: 0
+                        duration: K.Tokens.duration.short
                         easing.type: Easing.BezierSpline
-                        easing.bezierCurve: drop.targetValue === 0 ? K.Tokens.easing.emphasized_decel : K.Tokens.easing.emphasized_accel
+                        easing.bezierCurve: K.Tokens.easing.standard_accel
+                    }
+                }
+                displaced: Transition {
+                    enabled: menu.moves && !menu.typing
+
+                    NumberAnimation {
+                        property: "y"
+                        duration: K.Tokens.duration.medium
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: K.Tokens.easing.standard_decel
+                    }
+                    // A row displaced mid-fade comes back whole.
+                    NumberAnimation {
+                        property: "opacity"
+                        to: 1
+                        duration: K.Tokens.duration.short
+                    }
+                }
+                // A Result that moves mid-fade comes back whole too: with no `move` transition
+                // the view cancels the fade where it is. Moved rows still jump to their place.
+                move: Transition {
+                    NumberAnimation {
+                        property: "opacity"
+                        to: 1
+                        duration: K.Tokens.duration.short
+                    }
+                }
+
+                // A run names the Results of the last frame on screen, so the Daemon refuses a
+                // Late Result the user hasn't seen yet. afterAnimating comes on this thread
+                // just before the frame takes the model; frameSwapped comes queued from the
+                // render thread, after Results that arrived since may have changed it. The
+                // pane catches up on the selection once a frame with the Results is out and
+                // typing has paused, so it never holds a keystroke's Results back.
+                Connections {
+                    target: list.Window.window
+
+                    function onAfterAnimating(): void {
+                        search.frameStarted();
+                    }
+
+                    function onFrameSwapped(): void {
+                        search.painted();
+                        menu.catchUp();
+                    }
+                }
+
+                delegate: ResultRow {
+                    id: row
+
+                    onPointed: (x, y) => list.hover(row.index, row, x, y)
+                    onPicked: {
+                        menu.failure = "";
+                        search.run(row.index);
                     }
                 }
             }
-            onPicked: n => menu.runAction(n)
 
-            Behavior on opacity {
-                id: fade
+            other: [
+                Loader {
+                    id: form
 
-                NumberAnimation {
-                    duration: fade.targetValue > 0 ? K.Tokens.duration.short : K.Tokens.duration.micro
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: fade.targetValue > 0 ? K.Tokens.easing.emphasized_decel : K.Tokens.easing.emphasized_accel
+                    anchors.fill: parent
+                    active: menu.kind === "form"
+                    sourceComponent: FormView {
+                        // Up to the field above and the footer's divider below: fields scrolled past
+                        // the body fade out under the field and are cut at the divider.
+                        roomAbove: menu.gap
+                        roomBelow: menu.gap
+                        search: menu.engine
+                        keys: event => menu.key(event)
+                        fields: search.view.fields ?? []
+                        submitLabel: search.view.submit ?? "Submit"
+                        onSubmitted: {
+                            menu.failure = "";
+                            search.submit();
+                        }
+                    }
+                    onLoaded: {
+                        if (menu.visible)
+                            Qt.callLater(menu.focusView);
+                    }
+                },
+                Loader {
+                    anchors.fill: parent
+                    active: menu.kind === "detail"
+                    sourceComponent: DetailView {
+                        room: menu.gap
+                        markdown: search.view.markdown ?? ""
+                        metadata: search.view.metadata ?? []
+                    }
+                },
+                Loader {
+                    anchors.fill: parent
+                    active: menu.kind === "progress"
+                    sourceComponent: K.ProgressPanel {
+                        job: search.view.job ?? ({})
+                        moves: menu.moves
+                    }
+                }
+            ]
+
+            // The footer: what the user should know now (an Action asking first, why one failed,
+            // Extensions that are down), else the keys the menu takes; and on the right, while the
+            // Daemon knows of any, how many problems there are, which a click lists.
+            foot: Item {
+                id: footer
+
+                readonly property string status: search.confirming !== "" ? search.confirming : menu.failure !== "" ? menu.failure : ""
+                // A confirmation reads `Power Off? ↵ Confirm · Esc Cancel`: the question, then its
+                // keys.
+                readonly property int asks: search.confirming.lastIndexOf("? ") + 1
+                // Where the left side's words end: before the problems, 12 clear.
+                readonly property real room: problems.visible ? problems.x - K.Tokens.space.s12 : footer.width
+
+                anchors.fill: parent
+
+                K.Text {
+                    width: footer.room
+                    height: parent.height
+                    maximumLines: 1
+                    visible: search.confirming === "" && (menu.failure !== "" || search.down.length > 0)
+                    style: K.Tokens.type.small
+                    text: menu.failure !== "" ? menu.failure : `Unavailable: ${search.down.join(", ")}`
+                    color: menu.failure !== "" ? K.Tokens.color.error : K.Tokens.color.on_surface_variant
+                }
+
+                K.Text {
+                    id: question
+
+                    width: Math.min(implicitWidth, footer.room)
+                    height: parent.height
+                    maximumLines: 1
+                    visible: search.confirming !== ""
+                    style: K.Tokens.type.label
+                    text: search.confirming.slice(0, footer.asks)
+                    color: K.Tokens.color.error
+                }
+
+                // The keys, as keycaps: the confirmation's after its question, else the menu's own. A
+                // hint the room the problems leave can't hold is left out whole.
+                K.KeyHints {
+                    x: search.confirming !== "" ? question.width + K.Tokens.space.s12 : 0
+                    y: K.Look.snap((parent.height - height) / 2, menu.dpr)
+                    room: footer.room - x
+                    visible: search.confirming !== "" || footer.status === "" && search.down.length === 0
+                    text: search.confirming !== "" ? search.confirming.slice(footer.asks + 1) : menu.footerHints
+                    color: search.confirming !== "" ? K.Tokens.color.error : K.Tokens.color.on_surface_variant
+                }
+
+                K.Button {
+                    id: problems
+
+                    x: footer.width - width
+                    visible: search.problems > 0
+                    text: search.problems === 1 ? "1 problem" : `${search.problems} problems`
+                    kind: "Text"
+                    size: "Sm"
+                    activeFocusOnTab: false
+                    onActivated: search.showProblems()
                 }
             }
 
-            Keys.onPressed: event => {
-                const ctrl = menu.ctrlOnly(event);
-                // Undo may move the Result the panel is for.
-                if (menu.undoKey(event)) {
-                    menu.closeActions();
-                } else if (event.key === Qt.Key_Escape || (ctrl && event.key === Qt.Key_K)) {
-                    menu.closeActions();
-                } else if (event.key === Qt.Key_Down || (ctrl && event.key === Qt.Key_N)) {
-                    actionPanel.current = Math.min(menu.actions.length - 1, actionPanel.current + 1);
-                } else if (event.key === Qt.Key_Up || (ctrl && event.key === Qt.Key_P)) {
-                    actionPanel.current = Math.max(0, actionPanel.current - 1);
-                } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                    menu.runAction(actionPanel.current);
-                } else if (search.runShortcut(actionPanel.row, event.key, event.modifiers)) {
-                    menu.failure = "";
-                    menu.closeActions();
+            over: [
+                // What Forget or "Clear history" just did, and the key that undoes it, over the
+                // bottom of the list. It never takes the keys or the selection, and goes when the
+                // Daemon withdraws it, once the change is undone or too old to be.
+                K.Toasts {
+                    id: toasts
+
+                    // What the Daemon offers to undo, kept back while the footer says something.
+                    readonly property string offered: footer.status === "" ? search.toast : ""
+
+                    width: sheet.width
+                    height: sheet.ruleY - menu.gap + K.Tokens.space.s24
+                    timed: false
+                    onOfferedChanged: {
+                        if (toasts.offered !== "")
+                            toasts.say(toasts.offered, "", ["⌃Z", "Undo"]);
+                        else if (footer.status !== "")
+                            toasts.dismiss();
+                        else
+                            toasts.withdraw();
+                    }
+                },
+                // The Action panel: Ctrl+K lists the selected Result's Actions over the bottom
+                // right of the body. Up and Down choose, Enter runs, Esc or Ctrl+K closes it. It
+                // arrives and goes as the window does.
+                ActionPanel {
+                    id: actionPanel
+
+                    property int row: 0
+
+                    x: sheet.width - width - sheet.padding
+                    y: sheet.ruleY - height - menu.gap
+                    width: sheet.onGrid(sheet.width / 2)
+                    // No taller than the body it sits over, so it never covers the field.
+                    maxHeight: sheet.bodyRoom
+                    actions: menu.actions
+                    behind: sheet.under
+                    travel: menu.openTravel
+                    onPicked: n => menu.runAction(n)
+
+                    Keys.onPressed: event => {
+                        const ctrl = menu.ctrlOnly(event);
+                        // Undo may move the Result the panel is for.
+                        if (menu.undoKey(event)) {
+                            menu.closeActions();
+                        } else if (event.key === Qt.Key_Escape || (ctrl && event.key === Qt.Key_K)) {
+                            menu.closeActions();
+                        } else if (event.key === Qt.Key_Down || (ctrl && event.key === Qt.Key_N)) {
+                            actionPanel.current = Math.min(menu.actions.length - 1, actionPanel.current + 1);
+                        } else if (event.key === Qt.Key_Up || (ctrl && event.key === Qt.Key_P)) {
+                            actionPanel.current = Math.max(0, actionPanel.current - 1);
+                        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                            menu.runAction(actionPanel.current);
+                        } else if (search.runShortcut(actionPanel.row, event.key, event.modifiers)) {
+                            menu.failure = "";
+                            menu.closeActions();
+                        }
+                        event.accepted = true;
+                    }
                 }
-                event.accepted = true;
-            }
+            ]
         }
     }
 

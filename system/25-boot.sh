@@ -4,7 +4,7 @@
 # hidden menu that shows up when you need it. Runs after 20-base.sh (GRUB and
 # grub-btrfs are there). Safe to re-run.
 #
-# What and why: docs/INSTALL-INTERNALS.md, "Boot". Assets: branding/boot.py.
+# What and why: docs/INSTALL-INTERNALS.md, "Boot". Pictures: branding/neon.py and design/mockups/scripts/boot-pictures.ts.
 set -euo pipefail
 # shellcheck source=system/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -41,7 +41,7 @@ group_install boot
 step "Boot themes: Plymouth -> $PLY_THEME_DIR, GRUB -> $GRUB_THEME_DIR (on /boot: GRUB can't read the encrypted root)"
 install_boot_theme
 
-step "Plymouth on poweroff and reboot: once Hyprland has let go of the screen, and played out"
+step "Plymouth's hand-offs: its last frame kept for the lock; on poweroff, once Hyprland has let go of the screen"
 install_shutdown_splash
 
 step "Snapshot boots: a throwaway overlay over the read-only snapshot"
@@ -91,17 +91,8 @@ fi
 install_root_file "$FILES_DIR/grub/10_linux" /etc/grub.d/10_linux 0755
 install_root_file "$FILES_DIR/grub/kubaos.cfg" /etc/default/grub.d/10-kubaos.cfg 0644
 
-# grub-btrfs titles each snapshot "| date | @snapshots/N/snapshot | type |
-# description |", too wide for the menu. Date and what it was is enough.
-btrfs_cfg=/etc/default/grub-btrfs/config
-title='GRUB_BTRFS_TITLE_FORMAT=("date" "description")'
-if [[ ! -f "$btrfs_cfg" ]]; then
-  info "no $btrfs_cfg (grub-btrfs comes with 20-base.sh); snapshot titles left alone"
-elif grep -qxF "$title" "$btrfs_cfg"; then
-  ok "snapshot entries titled by date and description"
-else
-  sudo_run sed -i -e '/^GRUB_BTRFS_TITLE_FORMAT=/d' -e "\$a $title" "$btrfs_cfg"
-fi
+step "GRUB: the snapshots titled by date and what each is"
+install_snapshot_titles
 
 # --------------------------------------------------------------------------
 if ((IMAGE_BUILD)); then

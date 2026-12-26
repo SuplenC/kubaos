@@ -117,6 +117,15 @@ function picking(reduced: boolean): NonEmpty<Track<Easing>> {
   ];
 }
 
+/**
+ * `well` as wide as its choices, in a box of its own, for a player: it moves parts inside its
+ * sample, and the well alone would fill the player's own room, as wide as no surface a row of tabs
+ * is on.
+ */
+function alone(well: HTMLElement): HTMLElement {
+  return flow("s16", well);
+}
+
 /** A pick from choice `from` to `to` of the sections, as a move. */
 function pickMove(name: string, what: string, from: number, to: number): Move {
   return {
@@ -125,8 +134,7 @@ function pickMove(name: string, what: string, from: number, to: number): Move {
     tracks: picking(false),
     reduced: picking(true),
     back: "cuts",
-    // The player moves parts inside its sample, so the well sits in a box of its own.
-    sample: () => stack(0, "start", tabs({ choices: SECTIONS, picked: to, from })),
+    sample: () => alone(tabs({ choices: SECTIONS, picked: to, from })),
   };
 }
 
@@ -135,7 +143,7 @@ export default page({
   slug: "tabs",
   title: "Tabs",
   lede: "One of a few views or values, picked along a rail of neon in one well.",
-  code: { rust: "tabs::tabs", qml: "Tabs", unbuilt: "the neon rail: not built yet" },
+  code: { rust: "tabs::tabs", qml: "Tabs" },
   stage: { live: () => stack("s24", "start", sections(), audio(), row(MOTION, 1)), hint: "pick Music, then ← → on Input", daylight: true },
   variants: [
     { name: "Views", for: "a few views of one thing: the control center", sample: () => row(SECTIONS, 2) },
@@ -177,7 +185,7 @@ export default page({
     signsOff: (index: number) => row(ROWS[index]!.choices, ROWS[index]!.picked, "signs-off"),
   },
   content: {
-    text: [{ name: "A choice's words", words: LONG, sample: (words: string) => row([{ label: "Always" }, { label: words }, { label: "Never" }], 1) }],
+    text: [{ name: "A choice's words", words: LONG, sample: (words: string) => row([{ label: words }, { label: "Never" }], 0) }],
     missingPicture: doesntApply("a symbol is optional: a row's choices all have one or none."),
     counts: [
       { name: "Two", for: "the fewest: the clock's tools", sample: () => row(TOOLS, 0) },
@@ -202,7 +210,7 @@ export default page({
         tracks: lights(".k-tabs > .k-ring", "the well", 0, 1),
         reduced: "same",
         back: "cuts",
-        sample: () => row(TOOLS, 1),
+        sample: () => alone(row(TOOLS, 1)),
       },
       {
         name: "A choice under the pointer",
@@ -210,7 +218,7 @@ export default page({
         tracks: lights('.k-tab[aria-selected="false"]', "the choice not picked", 0, 1),
         reduced: "same",
         back: "plays",
-        sample: () => row(TOOLS, 1),
+        sample: () => alone(row(TOOLS, 1)),
       },
       {
         name: "Pressed",
@@ -218,9 +226,9 @@ export default page({
         tracks: press('.k-tab[aria-selected="false"]', "the choice not picked"),
         reduced: "same",
         back: "plays",
-        sample: () => row(TOOLS, 1),
+        sample: () => alone(row(TOOLS, 1)),
       },
-      ...powerMoves(() => row(TOOLS, 1, "lit")),
+      ...powerMoves(() => alone(row(TOOLS, 1, "lit"))),
     ],
   },
   keyboard: {
@@ -250,7 +258,7 @@ export default page({
     ],
     reflow: {
       note: "It fills its room, the choices sharing it; it never wraps, scrolls or cuts a choice.",
-      sample: () => within("100%", stack("s8", "start", row(MOTION, 1), text("Tabs as wide as the window.", "small", "on_surface_variant"))),
+      sample: () => within("var(--size-column)", stack("s8", "start", row(MOTION, 1), text("Tabs as wide as a text column.", "small", "on_surface_variant"))),
     },
   },
 });

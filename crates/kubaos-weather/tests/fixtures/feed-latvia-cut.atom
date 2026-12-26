@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2">
+  <link rel="hub" href="https://pubsubhubbub.appspot.com/"/>
+  <link type="application/atom+xml" rel="self" href="https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-latvia"/>
+  <link type="text/html" rel="alternate" href="https://meteoalarm.org"/>
+  <rights>Copyright © 2026 MeteoAlarm.Org. Licensed under terms equivalent to CC BY 4.0, with additional requirements for redistributing outlined in our Terms and Conditions.</rights>
+  <generator>MeteoAlarm Producer Server</generator>
+  <logo>https://feeds.meteoalarm.org/images/logo.svg</logo>
+  <author>
+    <name>meteoalarm.org</name>
+    <uri>https://meteoalarm.org</uri>
+    <email>meteoalarm@geosphere.at</email>
+  </author>
+  <id>tag:meteoalarm.org,2021-02-19:LV</id>
+  <title>MeteoAlarm - Alerting Europe for Extreme Weather</title>
+  <updated>2026-12-26T00:35:02.872546Z</updated>
+  <entry>
+    <cap:polygon>57.055618,24.153055 57.077728,24.121946 57.081842,24.105369 57.07837,24.093575 57.073601,24.074886 57.066827,24.037228 57.060203,24.020592 57.051905,24.014338 57.043128,24.004034 57.030215,23.984493 57.029713,23.983726 57.021398,23.966029 57.016608,23.952953 57.009883,23.933643 56.986472,23.970957 56.985563,24.012077 56.984593,24.011 56.963868,23.996487 56.928447,24.018196 56.92841,24.01841 56.920361,24.040886 56.911538,24.05543 56.906379,24.076472 56.894014,24.074292 56.879024,24.070542 56.880462,24.104777 56.896405,24.147149 56.900509,24.185121 56.881776,24.207272 56.86888,24.243486 56.870242,24.274852 56.899124,24.232359 56.930479,24.236171 56.935983,24.235003 56.949806,24.248616 56.956082,24.256458 56.961208,24.303836 56.961567,24.30529 56.97065,24.323349 56.985096,24.305458 57.004618,24.280581 57.015021,24.226171 57.015551,24.222553 57.031627,24.195203 57.055618,24.153055</cap:polygon>
+    <link title="Riga" href="https://meteoalarm.org?polygon=b98e0824-d652-499c-bad9-2e1cf2071301,0,38,0" hreflang="en"/>
+    <cap:areaDesc>Riga</cap:areaDesc>
+    <cap:event>Yellow Fog Warning</cap:event>
+    <cap:sent>2026-12-25T20:05:19+00:00</cap:sent>
+    <cap:expires>2026-12-26T07:00:00+00:00</cap:expires>
+    <cap:effective>2026-12-25T20:00:00+00:00</cap:effective>
+    <cap:onset>2026-12-25T20:00:00+00:00</cap:onset>
+    <cap:certainty>Likely</cap:certainty>
+    <cap:severity>Moderate</cap:severity>
+    <cap:urgency>Expected</cap:urgency>
+    <cap:scope>Public</cap:scope>
+    <cap:message_type>Alert</cap:message_type>
+    <cap:status>Actual</cap:status>
+    <cap:identifier>2.49.0.0.428.0.LV.261225230519.105501</cap:identifier>
+    <link type="application/cap+xml" href="https://feeds.meteoalarm.org/api/v1/warnings/feeds-latvia/b98e0824-d652-499c-bad9-2e1cf2071301"/>
+    <link title="Latvia" rel="related" href="https://meteoalarm.org?region=LV" hreflang="en"/>
+    <author>
+      <name>meteoalarm.org</name>
+      <uri>https://meteoalarm.org</uri>
+    </author>
+    <published>2026-12-25T20:05:19Z</published>
+    <id>https://feeds.meteoalarm.org/api/v1/warnings/feeds-latvia/b98e0824-d652-499c-bad9-2e1cf2071301?index_info=0&amp;index_area=38&amp;index_polygon=0</id>
+    <title>Yellow Fog Warning issued for Latvia - Riga</title>
+    <updated>2026-12-25T20:05:19Z</updated>
+  </entry>
+</feed>
