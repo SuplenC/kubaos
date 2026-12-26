@@ -6,8 +6,9 @@ import "shell" as S
 // shell's own and the ones `kubaos-ui` hasn't got yet. Kuba reviews them here as he does the
 // rest. They have no iced twin to be held to, so `main.qml` reports this page in frames of its
 // own, which the mockups' check holds the mockups to, laid out a part at a time as the components
-// page is: the header alone, then each section alone. A part `kubaos-ui` gains moves from here to
-// a section of the components page, on both sides.
+// page is: the header alone, then each section alone, then, in the frames only, the header with
+// the last two sections under it. A part `kubaos-ui` gains moves from here to a section of the
+// components page, on both sides.
 K.Page {
     id: root
 

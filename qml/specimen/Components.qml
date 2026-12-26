@@ -8,7 +8,9 @@ import "sections" as S
 // their screenshots can be laid side by side. Each section is a file of its own in sections/.
 //
 // `main.qml` lays the page out a part at a time: the bar and the header with no section, then
-// each section alone, with no bar and no header, as `kubaos-specimen`'s `Part` does.
+// each section alone, with no bar and no header, then, in the frames only, the bar and the header
+// with the last two sections under them, so the gaps between them are held too, as
+// `kubaos-specimen`'s `Part` does.
 K.Stack {
     id: root
 
