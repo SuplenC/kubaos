@@ -142,10 +142,11 @@ writeShellApplication {
     # every part (`parts done`): nothing Qt says while it takes the page down is read. A render
     # past its deadline is ended too, and the parts it didn't report fail it below. A part fails
     # on its own when it doesn't compile, settle or hold still; the deadline is for whatever else
-    # waits for ever, a grab that never comes back. A frame's render takes about a minute and a
-    # shot's up to a quarter of an hour on a busy machine.
+    # waits for ever, a grab that never comes back. A render of the components page's frames takes
+    # about a minute; one of the shell's surfaces' frames, at 2x beside three others, past ten, and
+    # a shot's up to a quarter of an hour on a busy machine.
     deadline=600
-    [[ $what != shots ]] || deadline=2400
+    [[ $what == frames ]] || deadline=2400
     ended() {
       local log=$1 pid=$2 started=$SECONDS
       while kill -0 "$pid" 2>/dev/null; do

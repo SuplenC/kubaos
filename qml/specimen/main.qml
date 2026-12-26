@@ -388,20 +388,26 @@ Window {
 
         property string last: ""
         property bool measured: false
-        // A part whose reports still differ after this many ms never settles, and fails.
+        // A part whose reports still differ after this many ms of reports never settles, and fails.
         readonly property int longest: 30000
+        // When the part's first report was made, or 0 before it.
         property real started: 0
 
         function begin(): void {
             settle.last = "";
             settle.measured = false;
-            settle.started = Date.now();
+            settle.started = 0;
             settle.restart();
         }
 
         interval: 100
         repeat: true
         onTriggered: {
+            // The clock starts at the first report, not when the part was made: a part as big as
+            // the Control Center's holds the event loop for most of a minute before its first
+            // tick, laying itself out, and its rows are still arriving after it.
+            if (settle.started === 0)
+                settle.started = Date.now();
             if (Date.now() - settle.started > settle.longest) {
                 settle.stop();
                 console.error(`${window.pageName}-${window.partName} didn't settle: its reports still differed after ${settle.longest} ms`);
