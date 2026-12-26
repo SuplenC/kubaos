@@ -164,6 +164,9 @@ Item {
     }
     onCanBeforeChanged: Qt.callLater(root.keepKeys)
     onCanAfterChanged: Qt.callLater(root.keepKeys)
+    onFullChanged: Qt.callLater(root.keepKeys)
+    onFrontChanged: Qt.callLater(root.keepKeys)
+    onFolderChanged: Qt.callLater(root.keepKeys)
     // Made again, a screen unplugged: what it held of the shell's colours and the desktop goes.
     Component.onDestruction: root.release()
 
@@ -229,15 +232,20 @@ Item {
         return made;
     }
 
-    // The keyboard back on the gallery when the control that had it has gone, or been disabled
-    // under it: Qt hands it to the window's focus scope, whose keys aren't the gallery's.
+    // The keyboard comes back to the gallery whenever what holds it can no longer use it: a control
+    // outside it (a disabled one hands it to the panel's scope), hidden (a hidden item keeps the
+    // keyboard), disabled, or on a frame no longer in front, whose placard is still fading out.
     function keepKeys(): void {
         if (!root.open)
             return;
         let at = root.Window.activeFocusItem;
-        while (at && at !== root)
+        let lost = false;
+        while (at && at !== root) {
+            if (!at.visible || !at.enabled || at.front === false && at.share !== undefined)
+                lost = true;
             at = at.parent;
-        if (!at)
+        }
+        if (!at || lost)
             root.forceActiveFocus();
     }
 
@@ -642,6 +650,15 @@ Item {
             return;
         }
         event.accepted = true;
+    }
+
+    // A control turned off hands the keyboard to the panel's scope, outside the gallery.
+    Connections {
+        target: root.Window.window
+
+        function onActiveFocusItemChanged(): void {
+            Qt.callLater(root.keepKeys);
+        }
     }
 
     Connections {

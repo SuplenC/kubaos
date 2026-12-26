@@ -121,6 +121,7 @@ TestCase {
         Wallpapers.holdDepth = false;
         Wallpapers.sets = [];
         Wallpapers.stops = 0;
+        Wallpapers.depthCalls = [];
         Theme.night = false;
         Theme.nightPalette = null;
     }
@@ -352,6 +353,67 @@ TestCase {
         verify(picker.full);
         keyClick(Qt.Key_Right);
         compare(picker.front, suite.five[1]);
+    }
+
+    // The frame in front, and in it the control `test` finds.
+    function inFront(test: var): var {
+        const art = find(picker, item => item.share !== undefined && item.front === true && item.depth !== undefined);
+        return find(art, test);
+    }
+
+    function test_the_old_placard_s_hidden_switch_lets_go_of_the_keys() {
+        Wallpapers.flat = suite.five.reduce((flat, path) => Object.assign(flat, {
+                [path]: true
+            }), {});
+        opened();
+        const depthSwitch = suite.inFront(item => item.checked !== undefined && item.toggled !== undefined && item.activeFocusOnTab !== undefined);
+        verify(depthSwitch !== null);
+        depthSwitch.forceActiveFocus();
+        verify(depthSwitch.activeFocus);
+        keyClick(Qt.Key_Right);
+        tryCompare(picker, "lit", 1, 5000);
+        verify(!depthSwitch.activeFocus);
+        keyClick(Qt.Key_Return);
+        compare(Wallpapers.depthCalls, []);
+        tryCompare(picker, "open", false, 5000);
+        compare(Wallpapers.sets, [suite.five[1]]);
+    }
+
+    function test_apply_turned_off_under_the_keys_hands_them_back() {
+        Wallpapers.images = {
+            signs: [suite.five[0]],
+            yours: []
+        };
+        opened();
+        const apply = find(picker, item => item.text === "Apply" && item.activated !== undefined);
+        apply.forceActiveFocus();
+        verify(apply.activeFocus);
+        keyClick(Qt.Key_Up);
+        tryCompare(picker, "busy", false, 5000);
+        compare(picker.front, "");
+        verify(!apply.enabled);
+        keyClick(Qt.Key_Down);
+        tryCompare(picker, "front", suite.five[0], 5000);
+        tryCompare(picker, "busy", false, 5000);
+        keyClick(Qt.Key_2);
+        tryCompare(picker, "view", "desktop", 5000);
+    }
+
+    function test_the_bar_s_next_button_at_the_last_picture_hands_the_keys_back() {
+        opened();
+        keyClick(Qt.Key_F);
+        tryCompare(picker, "busy", false, 5000);
+        verify(picker.full);
+        const after = find(picker, item => item.label === "The picture after" && item.activated !== undefined);
+        after.forceActiveFocus();
+        for (let i = 1; i < suite.five.length; i++) {
+            keyClick(Qt.Key_Return);
+            tryCompare(picker, "front", suite.five[i], 5000);
+            tryCompare(picker, "busy", false, 5000);
+        }
+        verify(!after.enabled);
+        keyClick(Qt.Key_Left);
+        tryCompare(picker, "front", suite.five[3], 5000);
     }
 
     function test_the_gallery_s_keys_come_before_the_tabs() {

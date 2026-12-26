@@ -31,6 +31,8 @@ QtObject {
     property var sets: []
     property var asked: []
     property int stops: 0
+    // Every turn of depth asked for, `{ path, on }`, in order, those refused while one runs too.
+    property var depthCalls: []
 
     signal applied(string path, bool ok)
 
@@ -118,6 +120,10 @@ QtObject {
     }
 
     function setDepth(path: string, on: bool): void {
+        root.depthCalls = root.depthCalls.concat([{
+                path: path,
+                on: on
+            }]);
         if (Object.keys(root.depthAsked).length > 0)
             return;
         root.depthAsked = {
