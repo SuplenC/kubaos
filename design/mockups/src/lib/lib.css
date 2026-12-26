@@ -1850,6 +1850,36 @@
   --tooltip-shown: 1;
 }
 
+/* A floating card lifted out of the glass it lies in (`liftOutOfGlass`), so its glass blurs all that
+   is behind it: hung from its anchor by name, where it hung inside it. */
+.k-tooltip[data-lifted] {
+  position: absolute;
+  z-index: 3;
+  top: round(nearest, calc(anchor(bottom) + var(--space-s8)), 1px);
+  left: round(nearest, anchor(left), 1px);
+  pointer-events: none;
+  --tooltip-shown: 0;
+  transition: --tooltip-shown var(--motion-short) var(--easing-standard);
+}
+
+.k-tooltip[data-lifted][data-side="above"] {
+  top: auto;
+  bottom: round(nearest, calc(anchor(top) + var(--space-s8)), 1px);
+}
+
+.k-tooltip[data-lifted][data-held="end"] {
+  left: auto;
+  right: round(nearest, anchor(right), 1px);
+}
+
+.k-tooltip[data-lifted]:is([data-lit], [data-shown]) {
+  --tooltip-shown: 1;
+}
+
+.k-tooltip[data-lifted][data-shown] {
+  transition: none;
+}
+
 /* A term's card (`termed` in `lib/tooltip.ts`): beside its sentence in the layout, drawn over the
    word by the word's anchor, `space.s8` above it and from its start, as a floating card is. */
 .k-term-room {

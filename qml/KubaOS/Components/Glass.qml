@@ -26,6 +26,10 @@ Item {
     // What lies behind it in its own window, which it blurs itself; null where the compositor blurs
     // what is behind the window. It must not hold the glass, which would blur itself.
     property Item behind: null
+    // What `behind` lies on, which the glass sees under it: the glass of the card or window it is
+    // drawn on, taken whole. The desktop the compositor shows through that glass is left out, a few
+    // points of tint once the glass's own surface lies over it.
+    property color under: K.Tokens.color.surface
     // What lies over all of `behind` but under the glass, which the glass sees `behind` through: a
     // dialog's scrim. Transparent for none.
     property color dim: "transparent"
@@ -111,6 +115,16 @@ Item {
             anchors.fill: parent
             radius: root.corner
         }
+    }
+
+    // The picture of `behind` holds only what it draws, clear wherever it draws nothing; laid over
+    // what it lies on, it hides what is under the glass, as the glass's blur must. Without it, the
+    // words under the glass would show through it sharp, between their own blurred copies.
+    Rectangle {
+        anchors.fill: parent
+        visible: root.behind !== null
+        radius: root.corner
+        color: root.under
     }
 
     MultiEffect {
