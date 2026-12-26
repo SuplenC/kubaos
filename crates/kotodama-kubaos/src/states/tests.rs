@@ -499,6 +499,33 @@ fn the_current_wallpaper_is_skipped_while_depths_skip_list_names_it() {
 }
 
 #[test]
+fn the_current_wallpaper_has_depth_with_its_own_files_or_as_a_still_the_suite_cuts_out() {
+    let machine = Machine::new();
+    let wallpaper = "home/.local/state/theme/wallpaper";
+    let picture = |name: &str| machine.dir.path().join(name).display().to_string();
+
+    machine.write(wallpaper, &format!("{}\n", picture("sets/tower.jpg")));
+    let shipped_without = machine.read();
+    machine.write("sets/tower.depth/depth.toml", "format = 1\n");
+    let shipped = machine.read();
+    machine.write(wallpaper, &format!("{}\n", picture("own/harbour.jpg")));
+    let own = machine.read();
+    machine.write(
+        "config/kubaos/home/kubaos.d/suites/wallpaper-depth.toml",
+        "version = \"1\"\n",
+    );
+    let own_with_suite = machine.read();
+    machine.write(wallpaper, &format!("{}\n", picture("own/harbour.mp4")));
+    let video_with_suite = machine.read();
+
+    assert_eq!(shipped_without.get(HAS_DEPTH), Some(&on(false)));
+    assert_eq!(shipped.get(HAS_DEPTH), Some(&on(true)));
+    assert_eq!(own.get(HAS_DEPTH), Some(&on(false)));
+    assert_eq!(own_with_suite.get(HAS_DEPTH), Some(&on(true)));
+    assert_eq!(video_with_suite.get(HAS_DEPTH), Some(&on(false)));
+}
+
+#[test]
 fn the_selected_text_is_read_from_the_menus_config_files_as_the_daemon_merges_them() {
     let machine = Machine::new();
     let user = machine.dir.path().join("config/kubaos/menu/kotodama/user.toml");
@@ -565,6 +592,7 @@ fn without_a_config_home_or_runtime_dir_their_states_are_unknown() {
         BLUETOOTH_UNNAMED,
         DEPTH,
         DEPTH_SKIPPED,
+        HAS_DEPTH,
         FIRMWARE,
         UPDATE_BITWARDEN,
         UPDATE_NIX,

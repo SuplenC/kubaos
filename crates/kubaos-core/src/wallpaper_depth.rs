@@ -66,6 +66,12 @@ const ENABLED: &str = "enabled";
 const PUSH: &str = "push";
 const SKIP: &str = "skip";
 
+/// Whether `picture` has depth files of its own beside it, `<name>.depth/depth.toml` for
+/// `<name>.jpg`, as KubaOS's sets carry them.
+pub fn has_shipped_depth(picture: &Path) -> bool {
+    picture.with_extension("depth").join(FILE).is_file()
+}
+
 /// The settings file for the config home `config_home`, usually `~/.config`.
 pub fn path(config_home: &Path) -> PathBuf {
     kubaos_user_layer::dir(config_home, App::Wallpapers).join(FILE)
@@ -201,7 +207,8 @@ impl Settings {
     }
 }
 
-fn is_video(picture: &Path) -> bool {
+/// Whether `picture` is a video, which the Suite never cuts out.
+pub fn is_video(picture: &Path) -> bool {
     picture
         .extension()
         .and_then(|ext| ext.to_str())

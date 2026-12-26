@@ -583,7 +583,16 @@ fn the_wallpaper_depth_items_of_kubaos_toml_show_while_the_suite_is_installed_bu
             .with("kubaos.suites.wallpaper-depth", Reading::Bool(true))
             .with("wallpapers.depth", Reading::Bool(on))
             .with("wallpapers.depth-skipped", Reading::Bool(skipped))
+            .with("wallpapers.has-depth", Reading::Bool(true))
     };
+
+    // A wallpaper with no depth to turn has neither its own off nor its on.
+    for skipped in [true, false] {
+        let flat = installed(false, skipped)
+            .with("kubaos.suites.wallpaper-depth", Reading::Bool(false))
+            .with("wallpapers.has-depth", Reading::Bool(false));
+        assert_eq!(depth_items(&flat), Vec::<String>::new(), "skipped {skipped}");
+    }
 
     // A shipped picture has its depth without the Suite: its own off and on are always there.
     for on in [true, false] {

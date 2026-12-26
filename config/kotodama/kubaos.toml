@@ -93,8 +93,9 @@ kind = "scripts"
 # `update.nix`, `audio.noise-suppression`, `audio.echo-cancellation`,
 # `audio.takeover`, `menu.selected-text` (the menu offers what you highlight),
 # `wallpapers.depth` (the wallpaper-depth Suite cuts out your own
-# pictures) and `wallpapers.depth-skipped` (the current wallpaper is in its skip
-# list), true or false;
+# pictures), `wallpapers.depth-skipped` (the current wallpaper is in its skip
+# list) and `wallpapers.has-depth` (the current wallpaper has depth files of
+# its own, or is a still the Suite cuts out), true or false;
 # `power.scheduler` ("kernel", "lavd") and `power.low-battery` ("power-saver",
 # "super-saver", "off"). While a state can't be read, the action shows.
 #
@@ -435,7 +436,8 @@ run = ["qs", "ipc", "call", "wallpaper", "animate", "never"]
 
 # Wallpaper depth, the lock's clock behind the city (kubaos depth), listed
 # only while the wallpaper-depth Suite is installed, but for one wallpaper's
-# depth off and on, which KubaOS's own sets have without it. Each applies at
+# depth off and on, which KubaOS's own sets have without it: those show only
+# for a wallpaper with depth to turn (`wallpapers.has-depth`). Each applies at
 # once and is kept in ~/.config/kubaos/desktop/wallpapers/depth.toml.
 
 [extensions.kubaos.actions.wallpaper-depth-on]
@@ -478,7 +480,10 @@ subtitle = "The lock's clock stays in front of the current wallpaper"
 icon = "preferences-desktop-wallpaper"
 keywords = ["wallpaper depth", "cut-out", "lock screen", "clock", "skip"]
 run = ["kubaos", "depth", "skip"]
-shown_when = { state = "wallpapers.depth-skipped", is = false }
+shown_when = [
+  { state = "wallpapers.has-depth", is = true },
+  { state = "wallpapers.depth-skipped", is = false },
+]
 
 [extensions.kubaos.actions.wallpaper-depth-unskip]
 title = "Depth on this wallpaper again"
@@ -486,7 +491,10 @@ subtitle = "The current wallpaper's city stands in front of the lock's clock aga
 icon = "preferences-desktop-wallpaper"
 keywords = ["wallpaper depth", "cut-out", "lock screen", "clock"]
 run = ["kubaos", "depth", "unskip"]
-shown_when = { state = "wallpapers.depth-skipped", is = true }
+shown_when = [
+  { state = "wallpapers.has-depth", is = true },
+  { state = "wallpapers.depth-skipped", is = true },
+]
 
 [extensions.kubaos.actions.wallpaper-depth-push]
 title = "Set the lock's push"

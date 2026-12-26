@@ -28,6 +28,7 @@
 //! | `bluetooth.unnamed` | on: Bluetooth lists the devices that send no name | `S/quickshell/kubaos.json` |
 //! | `wallpapers.depth` | on: the wallpaper-depth Suite cuts out the user's own pictures | `U/desktop/wallpapers/depth.toml` |
 //! | `wallpapers.depth-skipped` | on: the current wallpaper is in depth's skip list | the same, and `~/.local/state/theme/wallpaper` |
+//! | `wallpapers.has-depth` | on: the current wallpaper has depth to turn off or on: its own depth files beside it, or a still while the wallpaper-depth Suite is installed | `~/.local/state/theme/wallpaper`, `<name>.depth/depth.toml` beside the picture, the Suite's file |
 //! | `update.firmware` | on: `kubaos update` updates firmware | `U/desktop/update/no-firmware` doesn't exist |
 //! | `update.bitwarden` | on: `kubaos update` moves Bitwarden desktop on within its series | `U/desktop/update/no-bitwarden` doesn't exist |
 //! | `update.nix` | on: `kubaos update` moves Nix on within its minor | `U/desktop/update/no-nix` doesn't exist |
@@ -128,10 +129,16 @@ pub const PREVIEW: &str = "kubaos.preview";
 pub const HELD: &str = "kubaos.held";
 /// Whether the control center's Bluetooth tab lists the devices in range that send no name.
 pub const BLUETOOTH_UNNAMED: &str = "bluetooth.unnamed";
+/// The Suite that cuts out the user's own pictures.
+const DEPTH_SUITE: &str = "wallpaper-depth";
 /// Whether the wallpaper-depth Suite cuts out the user's own pictures.
 pub const DEPTH: &str = "wallpapers.depth";
 /// Whether the current wallpaper is in wallpaper depth's skip list.
 pub const DEPTH_SKIPPED: &str = "wallpapers.depth-skipped";
+/// Whether the current wallpaper has depth to turn off or on: depth files of its own beside it, as
+/// KubaOS's sets carry them, or a still of the user's own while the wallpaper-depth Suite is
+/// installed to cut it out.
+pub const HAS_DEPTH: &str = "wallpapers.has-depth";
 /// Whether `kubaos update` updates firmware through fwupd.
 pub const FIRMWARE: &str = "update.firmware";
 /// Whether `kubaos update` moves Bitwarden desktop to the newest release of its series.
@@ -297,17 +304,25 @@ impl States {
     }
 
     /// Depth's switch from its settings, and whether they skip the current wallpaper, as the
-    /// theme records it in `wallpaper`. Neither reads while the settings don't, and the second
-    /// not while the record doesn't.
+    /// theme records it in `wallpaper`, and whether it has depth at all. None reads while the
+    /// settings don't, and the last two not while the record doesn't.
     fn read_depth(&mut self, settings: &Path, wallpaper: Option<&Path>) {
         let Ok(depth) = wallpaper_depth::Settings::load(settings) else {
             return;
         };
         self.set(DEPTH, Reading::Bool(depth.enabled));
         if let Some(Ok(current)) = wallpaper.map(wallpaper_depth::current_wallpaper) {
-            let skipped = current.is_some_and(|picture| depth.skips(&picture));
+            let skipped = current.as_deref().is_some_and(|picture| depth.skips(picture));
             self.set(DEPTH_SKIPPED, Reading::Bool(skipped));
+            let has = current.as_deref().is_some_and(|picture| self.has_depth(picture));
+            self.set(HAS_DEPTH, Reading::Bool(has));
         }
+    }
+
+    /// Whether `picture` has depth to turn off or on, as `HAS_DEPTH` says.
+    fn has_depth(&self, picture: &Path) -> bool {
+        wallpaper_depth::has_shipped_depth(picture)
+            || (self.suites.is_installed(DEPTH_SUITE) == Some(true) && !wallpaper_depth::is_video(picture))
     }
 
     /// Each optional group the manifest lists, on or off by the user's choice or its default, and
@@ -383,9 +398,9 @@ pub fn values(name: &str) -> Option<Values> {
         LOW_BATTERY => Some(Values::Words(LOW_BATTERY_STOPS)),
         TIDY_DAILY | AUTOMOUNT | FOLDER_SIZES | OPEN_WHERE_LAUNCHED | GREETING | MAC_ACCENTS | KEEP_AWAKE
         | PHONE_LINK | PROXY | PROXY_LOCAL_NETWORK | DND | PANEL_POWER_SAVING | CRITICAL_WARNING | BATTERY_NOTES
-        | BACKGROUND_YIELDS | UNFREE | PREVIEW | HELD | BLUETOOTH_UNNAMED | DEPTH | DEPTH_SKIPPED | FIRMWARE
-        | UPDATE_BITWARDEN | UPDATE_NIX | NOISE_SUPPRESSION | ECHO_CANCELLATION | TAKEOVER | SELECTED_TEXT
-        | WEATHER | BAR_WEATHER | WARNINGS => Some(Values::Bool),
+        | BACKGROUND_YIELDS | UNFREE | PREVIEW | HELD | BLUETOOTH_UNNAMED | DEPTH | DEPTH_SKIPPED | HAS_DEPTH
+        | FIRMWARE | UPDATE_BITWARDEN | UPDATE_NIX | NOISE_SUPPRESSION | ECHO_CANCELLATION | TAKEOVER
+        | SELECTED_TEXT | WEATHER | BAR_WEATHER | WARNINGS => Some(Values::Bool),
         _ if name.strip_prefix(PACKAGES).is_some_and(|group| !group.is_empty()) => Some(Values::Bool),
         _ if name.strip_prefix(SUITES).and_then(catalog::find).is_some() => Some(Values::Bool),
         _ => None,
