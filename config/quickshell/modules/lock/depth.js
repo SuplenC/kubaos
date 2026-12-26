@@ -8,20 +8,45 @@
 const PUSH = 0.025;
 const MOST_PUSH = 0.05;
 
+// A TOML string in each of its four forms, the triple-quoted ones first (`toml_edit` writes a
+// path holding both quote kinds as `"""…"""`, and one holding an apostrophe and a backslash as
+// `'''…'''`): its words are the first group that matched, basic ones (1 and 3) still escaped.
+const STRING = "\"\"\"((?:[^\"\\\\]|\\\\[\\s\\S]|\"(?!\"\"))*\"{0,2})\"\"\"|'''((?:[^']|'(?!''))*'{0,2})'''|\"((?:[^\"\\\\]|\\\\.)*)\"|'([^']*)'";
+
+// The words of a STRING match: a basic string's escapes decoded, a literal one's as it is.
+function wordsOf(found) {
+    if (found[1] !== undefined)
+        return unescaped(found[1]);
+    if (found[2] !== undefined)
+        return found[2];
+    if (found[3] !== undefined)
+        return unescaped(found[3]);
+    return found[4];
+}
+
+// A basic string's escapes, every one TOML has, decoded.
+function unescaped(text) {
+    const named = {
+        b: "\b",
+        t: "\t",
+        n: "\n",
+        f: "\f",
+        r: "\r",
+        e: "\u001b",
+        "\"": "\"",
+        "\\": "\\"
+    };
+    return text.replace(/\\(?:([btnfre"\\])|x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8}))/g, (all, name, x, u, U) => name !== undefined ? named[name] : String.fromCodePoint(parseInt(x ?? u ?? U, 16)));
+}
+
 // The line with its comment gone: from a `#` outside any quoted string to its end. A path may
 // hold a `#`, a comma or a bracket, so only the quotes say where a string stops.
 function uncommented(line) {
-    let quote = "";
-    for (let i = 0; i < line.length; i++) {
-        const c = line[i];
-        if (quote === "\"" && c === "\\")
-            i++;
-        else if (quote !== "" && c === quote)
-            quote = "";
-        else if (quote === "" && (c === "\"" || c === "'"))
-            quote = c;
-        else if (quote === "" && c === "#")
-            return line.slice(0, i);
+    const each = new RegExp(`${STRING}|(#)`, "g");
+    let found;
+    while ((found = each.exec(line)) !== null) {
+        if (found[5] !== undefined)
+            return line.slice(0, found.index);
     }
     return line;
 }
@@ -34,24 +59,24 @@ function valueOf(line) {
 // A TOML basic string's words, or null.
 function unquoted(value) {
     const quoted = /^"((?:[^"\\]|\\.)*)"$/.exec(value);
-    return quoted ? quoted[1].replace(/\\(["\\])/g, "$1") : null;
+    return quoted ? unescaped(quoted[1]) : null;
 }
 
-// The strings in a piece of an array's lines, basic or literal, read as whole strings, and
+// The strings in a piece of an array's lines, in any of TOML's forms, read as whole strings, and
 // whether the piece closes the array: a `]` outside them.
 function arrayPiece(piece) {
     const read = {
         strings: [],
         closed: false
     };
-    const each = /"((?:[^"\\]|\\.)*)"|'([^']*)'|(\])/g;
+    const each = new RegExp(`${STRING}|(\\])`, "g");
     let found;
     while ((found = each.exec(piece)) !== null) {
-        if (found[3] !== undefined) {
+        if (found[5] !== undefined) {
             read.closed = true;
             break;
         }
-        read.strings.push(found[1] !== undefined ? found[1].replace(/\\(["\\])/g, "$1") : found[2]);
+        read.strings.push(wordsOf(found));
     }
     return read;
 }

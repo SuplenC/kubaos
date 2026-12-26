@@ -65,6 +65,24 @@ TestCase {
         compare(skipping.skip, ["/p/a \"b\" #1.jpg", "/p/c].jpg"]);
     }
 
+    function test_a_skip_list_as_toml_edit_writes_it_reads_every_form() {
+        // A name with both quote kinds, one with an apostrophe and a backslash, one with a tab,
+        // each before a second entry, as `kubaos depth skip` writes them.
+        const both = Depth.settings("skip = [\"\"\"/p/it's \"[4k]\".jpg\"\"\", \"/p/after-both.jpg\"]\n");
+        const literal = Depth.settings("skip = ['''/p/it's a\\b.jpg''', \"/p/after-literal.jpg\"]\n");
+        const tab = Depth.settings("skip = [\"/p/a\\tb.jpg\", \"/p/after-tab.jpg\"] # skipped\n");
+
+        compare(both.skip, ["/p/it's \"[4k]\".jpg", "/p/after-both.jpg"]);
+        compare(literal.skip, ["/p/it's a\\b.jpg", "/p/after-literal.jpg"]);
+        compare(tab.skip, ["/p/a\tb.jpg", "/p/after-tab.jpg"]);
+    }
+
+    function test_a_triple_quoted_string_may_end_in_its_own_quotes_and_escapes_decode() {
+        const read = Depth.settings("skip = [\"\"\"/p/say \"hi\"\"\"\", '''/p/it's''''', \"/p/\\u00e9t\\u00e9 \\U0001F319.jpg\"]\n");
+
+        compare(read.skip, ["/p/say \"hi\"", "/p/it's''", "/p/\u00e9t\u00e9 \u{1F319}.jpg"]);
+    }
+
     function test_a_tint_is_not_taken_for_a_comment() {
         compare(made.tint, "#aabbcc");
     }
