@@ -45,7 +45,7 @@ K.Section {
             picture: ""
         }
     ]
-    // The mute pill's samples, a circle pinned on some, its hint under it.
+    // The mute pill's samples, a circle pinned on some, its hint under it or above it.
     readonly property var mutes: [{}, {
             muted: true
         }, {
@@ -99,6 +99,20 @@ K.Section {
             pinned: {
                 side: "both",
                 state: "hover"
+            }
+        }, {
+            micOnly: true
+        }, {
+            above: true,
+            pinned: {
+                side: "output",
+                state: "hover"
+            }
+        }, {
+            above: true,
+            pinned: {
+                side: "output",
+                state: "pressed"
             }
         }]
     // Now playing's samples.
@@ -161,6 +175,28 @@ K.Section {
                 part: "icon",
                 state: "pressed"
             }
+        }, {
+            pinned: {
+                part: "play",
+                state: "hover"
+            }
+        }, {
+            pinned: {
+                part: "play",
+                state: "pressed"
+            }
+        }, {
+            folded: true,
+            pinned: {
+                part: "play",
+                state: "hover"
+            }
+        }, {
+            folded: true,
+            pinned: {
+                part: "play",
+                state: "pressed"
+            }
         }]
     // Now playing with its players menu open: the players, the first active.
     readonly property var opens: [{
@@ -221,7 +257,7 @@ K.Section {
     }
 
     title: "Bar audio"
-    description: "The mute pill: both sides live, each muted, an app recording, the output low, a side with no device, a circle's hint and its states. Now playing: playing, paused, a long song scrolling and held mid-scroll, folded, its icon's states, and the players menu with one, three and five players, a long name and an app with no icon."
+    description: "The mute pill: both sides live, each muted, an app recording, the output low, a side with no device, the mic alone, a circle's hint under it and above it, and its states. Now playing: playing, paused, a long song scrolling and held mid-scroll, folded, its icon's and its play button's states, and the players menu with one, three and five players, a long name and an app with no icon."
 
     K.Flow {
         gap: K.Tokens.space.s24
@@ -233,15 +269,17 @@ K.Section {
                 id: mute
 
                 required property var modelData
-                readonly property bool hinted: mute.modelData.pinned?.state === "hover"
+                readonly property bool hinted: mute.modelData.pinned !== undefined
+                readonly property bool above: mute.modelData.above ?? false
 
-                // Room for the hint under a circle held hovered.
+                // Room for the hint under a circle held, or above it.
                 implicitWidth: mute.hinted ? Math.max(muteStrip.implicitWidth, K.Tokens.size.menu) : muteStrip.implicitWidth
                 implicitHeight: mute.hinted ? muteStrip.implicitHeight + K.Tokens.space.s48 : muteStrip.implicitHeight
 
                 GlassStrip {
                     id: muteStrip
 
+                    y: mute.above ? K.Tokens.space.s48 : 0
                     width: implicitWidth
                     height: implicitHeight
                     lit: pill.pointed
@@ -256,7 +294,9 @@ K.Section {
                         inputMuted: mute.modelData.inputMuted ?? false
                         inputMissing: mute.modelData.inputMissing ?? false
                         recording: mute.modelData.recording ?? false
+                        micOnly: mute.modelData.micOnly ?? false
                         pinned: mute.modelData.pinned ?? ({})
+                        hintAbove: mute.above
                     }
                 }
             }

@@ -13,6 +13,8 @@ Item {
     property string hint: ""
     property string label: ""
     property bool opens: false
+    // Its hint above it whatever the room.
+    property bool hintAbove: false
     // A sample's: the circle held hovered or pressed ("hover", "pressed").
     property string preview: ""
     readonly property bool hovered: mouse.containsMouse || root.preview !== ""
@@ -61,5 +63,6 @@ Item {
     K.Hint {
         text: root.hint
         shown: root.hint !== "" && root.hovered
+        above: root.hintAbove
     }
 }
