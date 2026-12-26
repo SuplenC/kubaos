@@ -6,12 +6,17 @@ import QtQuick
 QtObject {
     property bool locked: true
     readonly property real uptime: 274000
+    property var lockedFrom: null
 
     function readUptime(): void {
     }
 
     function lock(): void {
         console.log("session: lock");
+    }
+
+    function lockFrom(screen: string, look: var): void {
+        console.log(`session: lock from the power menu's look on ${screen}`);
     }
 
     function unlock(): void {

@@ -6,6 +6,7 @@ singleton Counters 1.0 Counters.qml
 singleton Bt 1.0 Bt.qml
 singleton Hypr 1.0 Hypr.qml
 singleton Idle 1.0 Idle.qml
+singleton Inhibitors 1.0 Inhibitors.qml
 singleton Keyboard 1.0 Keyboard.qml
 singleton MenuRequests 1.0 MenuRequests.qml
 singleton Motion 1.0 Motion.qml

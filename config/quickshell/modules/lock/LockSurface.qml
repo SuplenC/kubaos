@@ -112,7 +112,11 @@ WlSessionLockSurface {
                 root.opened();
         }
         Component.onCompleted: {
-            lock.lockIn(!root.arrived);
+            const from = Session.lockedFrom;
+            if (root.arrived && from && from.screen === root.screen?.name)
+                lock.lockFrom(from.look);
+            else
+                lock.lockIn(!root.arrived);
             lock.forceActiveFocus();
         }
 

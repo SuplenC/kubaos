@@ -12,6 +12,9 @@ Singleton {
     readonly property bool locked: persisted.locked
     // Seconds since boot, as last read (`readUptime`): the power menu reads it as it opens.
     property real uptime: 0
+    // Locked from the power menu's look at Lock: `{ screen, look }`, the screen the menu was on and
+    // the look's numbers, which that screen's lock starts from. Null otherwise.
+    property var lockedFrom: null
 
     onLockedChanged: lockFile.setText(locked ? "locked\n" : "")
 
@@ -20,12 +23,22 @@ Singleton {
         persisted.locked = true;
     }
 
+    // Locks from the power menu's look at Lock on `screen`, standing at `look`'s numbers.
+    function lockFrom(screen: string, look: var): void {
+        root.lockedFrom = {
+            screen: screen,
+            look: look
+        };
+        root.lock();
+    }
+
     // Only the lock screen calls this, after PAM succeeded. A security key's
     // touch is no keyboard or mouse input, so neither hypridle's resume nor
     // Hyprland lights screens its idle timer turned off: light them here,
     // the way hypridle's resume does, lid sync after so a failing script
     // leaves them on.
     function unlock(): void {
+        root.lockedFrom = null;
         persisted.locked = false;
         Quickshell.execDetached(["sh", "-c", `hyprctl dispatch 'hl.dsp.dpms({ action = "enable" })'; exec dot-hypr-lid sync`]);
     }
