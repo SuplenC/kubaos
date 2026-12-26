@@ -66,15 +66,25 @@ function remapped(floors, fronts, seen, applied) {
 }
 
 // The pictures waiting for their scheme once `paths` are asked for, the next first: `paths` in
-// their order, each once, ahead of those already `waiting`, none `made` already nor the one
-// `making` now.
-function wanting(waiting, paths, made, making) {
+// their order, each once, ahead of those already `waiting`, none `checked` already (asked for
+// since the gallery opened, by path) nor the one `making` now.
+function wanting(waiting, paths, checked, making) {
     const fresh = [];
     for (const path of paths) {
-        if (path !== "" && path !== making && made[path] === undefined && !fresh.includes(path))
+        if (path !== "" && path !== making && checked[path] === undefined && !fresh.includes(path))
             fresh.push(path);
     }
-    return fresh.concat(waiting.filter(path => !fresh.includes(path) && path !== making && made[path] === undefined));
+    return fresh.concat(waiting.filter(path => !fresh.includes(path) && path !== making && checked[path] === undefined));
+}
+
+// `schemes` with `path`'s scheme `made`: the same object when it already holds one equal to it,
+// so a picture checked again and unchanged relights nothing; a new one when it differs.
+function withScheme(schemes, path, made) {
+    if (path in schemes && JSON.stringify(schemes[path]) === JSON.stringify(made))
+        return schemes;
+    return Object.assign({}, schemes, {
+        [path]: made
+    });
 }
 
 // What the gallery asks schemes for on floor `pictures` with `at` in front: the front, then its

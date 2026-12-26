@@ -41,8 +41,12 @@ Singleton {
     readonly property list<string> imageExtensions: ["jpg", "jpeg", "png", "webp"]
     // Each picture's colours, `{ dark, light }` by matugen's names, as `dot-theme scheme` makes
     // them, by path: only those asked for (`wantSchemes`) and made so far, null for one that
-    // couldn't be made.
+    // couldn't be made. One asked for again keeps its old colours on show until the new arrive.
     property var schemes: ({})
+    // The pictures whose scheme has been asked for since the gallery opened, by path: each opening
+    // asks `dot-theme` once a picture, whose stamp makes a picture it already made cheap, so one
+    // replaced under the same name, or one that failed, is made again.
+    property var schemesChecked: ({})
     // The pictures waiting for their scheme, the next first.
     property var schemesWanted: []
     // What each listed picture's `depth.toml` says, `{ cut, tint }` by path: a shipped picture's
@@ -92,13 +96,15 @@ Singleton {
     // Asks for the schemes of `paths` not made yet, each once, ahead of those already waiting: the
     // picker names the picture in front of you first.
     function wantSchemes(paths: var): void {
-        root.schemesWanted = Gallery.wanting(root.schemesWanted, paths, root.schemes, schemeMaker.running ? schemeMaker.path : "");
+        root.schemesWanted = Gallery.wanting(root.schemesWanted, paths, root.schemesChecked, schemeMaker.running ? schemeMaker.path : "");
         root.nextScheme();
     }
 
-    // No more schemes made for now: the one being made is kept, the rest wait to be asked again.
+    // No more schemes made for now: the one being made is kept, the rest wait to be asked again,
+    // and the next opening checks each picture again.
     function stopSchemes(): void {
         root.schemesWanted = [];
+        root.schemesChecked = {};
     }
 
     function nextScheme(): void {
@@ -301,10 +307,14 @@ Singleton {
 
         command: ["sh", "-c", 'f=$(dot-theme scheme "$1") && cat "$f"', "sh", schemeMaker.path]
         stdout: StdioCollector {
-            // One that fails is kept as null, drawn in the tokens' own colours and not asked for again.
-            onStreamFinished: root.schemes = Object.assign({}, root.schemes, {
-                [schemeMaker.path]: Gallery.schemesOf(text)
-            })
+            // One that fails is kept as null, drawn in the tokens' own colours until it is asked for
+            // again at the next opening.
+            onStreamFinished: {
+                root.schemesChecked = Object.assign({}, root.schemesChecked, {
+                    [schemeMaker.path]: true
+                });
+                root.schemes = Gallery.withScheme(root.schemes, schemeMaker.path, Gallery.schemesOf(text));
+            }
         }
         // Making a video's scheme cuts its poster when it had none: the frame needs it listed.
         onExited: {

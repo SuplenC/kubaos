@@ -247,10 +247,59 @@ TestCase {
         compare(Gallery.wanting(["/c", "/a"], ["/a", "/b", "/a", "/b", ""], {}, ""), ["/a", "/b", "/c"]);
     }
 
-    function test_a_scheme_made_or_being_made_is_not_asked_for_again() {
+    function test_a_scheme_checked_this_opening_or_being_made_is_not_asked_for_again() {
         compare(Gallery.wanting(["/c"], ["/a", "/b", "/c"], {
-            "/a": null
+            "/a": true
         }, "/b"), ["/c"]);
+    }
+
+    function test_a_scheme_made_before_this_opening_is_asked_for_again() {
+        compare(Gallery.wanting([], ["/a", "/b"], {}, ""), ["/a", "/b"]);
+    }
+
+    function test_a_scheme_checked_again_and_unchanged_keeps_the_schemes_as_they_were() {
+        const schemes = {
+            "/a": {
+                dark: {
+                    primary: "#112233"
+                },
+                light: {}
+            },
+            "/b": null
+        };
+
+        verify(Gallery.withScheme(schemes, "/a", {
+            dark: {
+                primary: "#112233"
+            },
+            light: {}
+        }) === schemes);
+        verify(Gallery.withScheme(schemes, "/b", null) === schemes);
+    }
+
+    function test_a_scheme_that_changed_or_came_at_last_replaces_the_old() {
+        const schemes = {
+            "/a": {
+                dark: {
+                    primary: "#112233"
+                },
+                light: {}
+            },
+            "/b": null
+        };
+        const remade = {
+            dark: {
+                primary: "#445566"
+            },
+            light: {}
+        };
+
+        const changed = Gallery.withScheme(schemes, "/a", remade);
+        verify(changed !== schemes);
+        compare(changed["/a"], remade);
+        compare(Gallery.withScheme(schemes, "/b", remade)["/b"], remade);
+        compare(Gallery.withScheme(schemes, "/c", null)["/c"], null);
+        verify("/c" in Gallery.withScheme(schemes, "/c", null));
     }
 
     function test_the_schemes_go_front_then_neighbours_then_the_floor() {
