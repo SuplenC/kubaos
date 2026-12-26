@@ -192,3 +192,24 @@ fn a_stacked_bar_goes_back_to_one_line_once_its_buttons_fit() {
     assert_eq!(variant(&bar), "");
     assert!(matches!(line(&bar).role, Role::Layout { axis: Axis::X, .. }));
 }
+
+#[test]
+fn a_hugging_bar_is_as_wide_as_its_buttons_with_the_groups_two_gaps_apart() {
+    let bar = laid(restart_or_shut_down().hug(), 800.0);
+
+    let kids = &line(&bar).children;
+    let cancel = &kids[0].bounds;
+    let shut_down = &kids[2].bounds;
+    assert!((shut_down.x - (cancel.x + cancel.width) - 16.0).abs() < 1e-3, "{bar:?}");
+    let end = kids[3].bounds.x + kids[3].bounds.width;
+    assert!((end - (bar.bounds.x + bar.bounds.width)).abs() < 1e-3, "{bar:?}");
+    assert!(bar.bounds.width < 800.0, "{bar:?}");
+}
+
+#[test]
+fn a_hugging_bar_never_stacks() {
+    let bar = laid(full().hug(), 436.0);
+
+    assert_eq!(variant(&bar), "");
+    assert!(matches!(line(&bar).role, Role::Layout { axis: Axis::X, .. }));
+}

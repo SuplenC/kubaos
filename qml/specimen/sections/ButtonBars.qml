@@ -172,6 +172,19 @@ K.Section {
                     ]
                 }
             }
+
+            // A bar that hugs its buttons, at the start of the same room.
+            Item {
+                implicitWidth: section.dialogRoom
+                implicitHeight: hugged.height
+
+                RestartBar {
+                    id: hugged
+
+                    width: hugged.natural
+                    lead: "Restart"
+                }
+            }
         }
 
         K.Stack {

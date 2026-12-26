@@ -64,7 +64,8 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
         .push(room(dialog, danger()))
         .push(room(dialog, two("Restart and install the updates")))
         .push(room(dialog, two("Réštárt áñd íñštáll thé üpdátéš Réštárt áñd íñštáll")))
-        .push(room(dialog, one().inset()));
+        .push(room(dialog, one().inset()))
+        .push(room(dialog, two("Restart").hug()));
     let narrow = stack(look, Space::S24)
         .push(room(panel, small()))
         .push(room(panel, danger()))

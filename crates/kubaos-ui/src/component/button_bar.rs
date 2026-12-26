@@ -70,6 +70,7 @@ pub fn button_bar<M>(lead: Button<'_, M>) -> ButtonBar<'_, M> {
         size: ButtonSize::Md,
         inset: false,
         hangs: true,
+        hugs: false,
     }
 }
 
@@ -84,6 +85,7 @@ pub struct ButtonBar<'a, M> {
     size: ButtonSize,
     inset: bool,
     hangs: bool,
+    hugs: bool,
 }
 
 impl<'a, M: Clone + 'a> ButtonBar<'a, M> {
@@ -151,6 +153,13 @@ impl<'a, M: Clone + 'a> ButtonBar<'a, M> {
         ButtonBar { hangs: false, ..self }
     }
 
+    /// As wide as its buttons need on one line, the groups two gaps apart, where it ends a row as
+    /// wide as what it holds (the wallpaper picker's bar); it never stacks.
+    #[must_use]
+    pub fn hug(self) -> Self {
+        ButtonBar { hugs: true, ..self }
+    }
+
     pub fn view(self, look: &Look) -> Element<'a, M> {
         let size = self.size;
         let padding = self.inset.then(|| box_padding(size));
@@ -186,6 +195,7 @@ impl<'a, M: Clone + 'a> ButtonBar<'a, M> {
             hang,
             reach: padding.map_or(0.0, |space| f32::from(space.px())),
             gap: f32::from(Space::S8.px()),
+            hugs: self.hugs,
             scale: look.scale,
         })
     }
@@ -203,6 +213,8 @@ struct Bar<'a, M> {
     /// How far an inset bar's box reaches past the content's edges.
     reach: f32,
     gap: f32,
+    /// Whether it is as wide as the buttons need, never stacked.
+    hugs: bool,
     scale: Scale,
 }
 
@@ -303,12 +315,11 @@ impl<M> Widget<M, Theme, Renderer> for Bar<'_, M> {
     }
 
     fn size(&self) -> Size<Length> {
-        Size::new(Length::Fill, Length::Shrink)
+        let width = if self.hugs { Length::Shrink } else { Length::Fill };
+        Size::new(width, Length::Shrink)
     }
 
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
-        let room = limits.width(Length::Fill).max().width;
-        let width = room + 2.0 * self.reach;
         let height = limits.max().height;
         let mut widths = Vec::with_capacity(self.children.len());
         let mut tallest: f32 = 0.0;
@@ -324,7 +335,13 @@ impl<M> Widget<M, Theme, Renderer> for Bar<'_, M> {
             widths.push(node.size().width);
             tallest = tallest.max(node.size().height);
         }
-        let stacked = self.needed(&widths) > width;
+        let room = if self.hugs {
+            self.scale.snap_up(self.needed(&widths))
+        } else {
+            limits.width(Length::Fill).max().width
+        };
+        let width = room + 2.0 * self.reach;
+        let stacked = !self.hugs && self.needed(&widths) > width;
         *tree.state.downcast_mut::<Stacked>() = Stacked(stacked);
         let (nodes, tall) = if stacked {
             self.stack(tree, renderer, width)
