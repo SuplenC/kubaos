@@ -142,3 +142,47 @@ fn a_running_bead_hums_down_to_its_opacity_and_back() {
     assert!((hummed(motion, half) - Opacity::Hum.value()).abs() < 1e-6);
     assert!((hummed(motion, half * 2) - 1.0).abs() < 1e-6);
 }
+
+/// The widgets `element` is made of, by their kinds, depth first.
+fn shape(element: &Element<'_, ()>) -> Vec<(usize, iced::advanced::widget::tree::Tag)> {
+    fn walk(
+        tree: &iced::advanced::widget::Tree,
+        depth: usize,
+        out: &mut Vec<(usize, iced::advanced::widget::tree::Tag)>,
+    ) {
+        out.push((depth, tree.tag));
+        for child in &tree.children {
+            walk(child, depth + 1, out);
+        }
+    }
+    let mut out = Vec::new();
+    walk(&iced::advanced::widget::Tree::new(element), 0, &mut out);
+    out
+}
+
+#[test]
+fn a_rail_step_is_the_same_widgets_humming_or_not_and_pressable_or_not() {
+    let look = Look::new(Mode::Dark, Scale::X1);
+    let rail = |state: StepState, running: bool, pressable: bool| -> Element<'_, ()> {
+        step("Install")
+            .icon(Icon::Download)
+            .state(state)
+            .running(running)
+            .mark()
+            .rail()
+            .on_press_maybe(pressable.then_some(()))
+            .view(&look)
+    };
+
+    let todo = shape(&rail(StepState::Todo, false, false));
+    assert_eq!(
+        todo,
+        shape(&rail(StepState::Current, true, false)),
+        "the install starting to hum"
+    );
+    assert_eq!(
+        todo,
+        shape(&rail(StepState::Todo, false, true)),
+        "a step left behind, now pressable"
+    );
+}

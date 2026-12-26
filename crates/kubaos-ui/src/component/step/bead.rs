@@ -77,12 +77,12 @@ pub(super) fn bead<'a, M: 'a>(
         Some(level) => glowing.at(level).into(),
         None => glowing.into(),
     };
-    if !humming || look.motion.is_reduced() {
-        return glowing;
-    }
+    // Humming or not, the bead is the same widgets, so its light keeps fading as it starts or
+    // stops.
     Element::new(Hum {
         content: glowing,
         motion: look.motion,
+        on: humming && !look.motion.is_reduced(),
     })
 }
 
@@ -106,9 +106,11 @@ enum Since {
     At(Instant),
 }
 
+/// `content` humming while `on`; drawn whole, and its hum started afresh, while off.
 struct Hum<'a, M> {
     content: Element<'a, M>,
     motion: Motion,
+    on: bool,
 }
 
 impl<M> Widget<M, Theme, Renderer> for Hum<'_, M> {
@@ -151,10 +153,14 @@ impl<M> Widget<M, Theme, Renderer> for Hum<'_, M> {
     ) {
         if let Event::Window(window::Event::RedrawRequested(now)) = event {
             let since = tree.state.downcast_mut::<Since>();
-            if matches!(since, Since::New) {
-                *since = Since::At(*now);
+            if !self.on {
+                *since = Since::New;
+            } else {
+                if matches!(since, Since::New) {
+                    *since = Since::At(*now);
+                }
+                shell.request_redraw();
             }
-            shell.request_redraw();
         }
         self.content.as_widget_mut().update(
             &mut tree.children[0],
@@ -179,9 +185,15 @@ impl<M> Widget<M, Theme, Renderer> for Hum<'_, M> {
         viewport: &Rectangle,
     ) {
         let opacity = match tree.state.downcast_ref::<Since>() {
-            Since::New => 1.0,
-            Since::At(at) => hummed(self.motion, Instant::now().saturating_duration_since(*at)),
+            Since::At(at) if self.on => hummed(self.motion, Instant::now().saturating_duration_since(*at)),
+            _ => 1.0,
         };
+        if opacity >= 1.0 {
+            self.content
+                .as_widget()
+                .draw(&tree.children[0], renderer, theme, style, layout, cursor, viewport);
+            return;
+        }
         // The glow reaches past the symbol: the group holds all of it.
         let reach = f32::from(crate::tokens::FOCUS_FAR);
         fade::group(renderer, layout.bounds().expand(reach), opacity, |renderer| {

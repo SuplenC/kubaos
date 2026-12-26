@@ -38,14 +38,11 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 pub use chip_place::in_column;
-use iced::Background;
-use iced::Border;
 use iced::Color;
 use iced::Element;
 use iced::Length;
 use iced::Size as Room;
 use iced::widget;
-use iced::widget::container;
 
 use self::bead::Inks;
 use self::bead::bead;
@@ -69,7 +66,6 @@ use crate::layout::told;
 use crate::look::Corner;
 use crate::look::Look;
 use crate::look::nested;
-use crate::look::radius;
 use crate::probe;
 use crate::probe::Fixed;
 use crate::text::advance;
@@ -404,7 +400,8 @@ impl<M: Clone> Step<M> {
 }
 
 /// A step's surface round `padded`: a control, lit from the keyboard, where it takes a press, or
-/// its fill alone.
+/// one that takes no pointer, showing its fill alone. Both are the same widgets, so what they hold
+/// keeps its state, its light fading on, as the step comes to take a press or stops.
 #[expect(
     clippy::too_many_arguments,
     reason = "A step's surface: its parts, colours and states, each its own."
@@ -420,28 +417,24 @@ fn surface<'a, M: Clone + 'a>(
     key_pressed: bool,
     preview: Option<Preview>,
 ) -> Element<'a, M> {
-    if on_press.is_none() {
-        return widget::container(padded)
-            .width(Length::Fill)
-            .style(move |_theme| container::Style {
-                background: fill.map(Background::Color),
-                border: Border::default().rounded(radius(corner)),
-                ..container::Style::default()
-            })
-            .into();
-    }
-    let mut pressable = control(look, padded, corner, Ink::steady(main))
-        .tinted()
-        .focused(focused)
-        .key_pressed(key_pressed && focused)
-        .on_press_maybe(on_press)
-        .pin(preview.map(Preview::pin));
+    let inert = on_press.is_none();
+    let mut pressable = control(look, padded, corner, Ink::steady(main));
+    pressable = if inert {
+        pressable.part().enabled(true)
+    } else {
+        pressable
+            .tinted()
+            .focused(focused)
+            .key_pressed(key_pressed && focused)
+            .on_press_maybe(on_press)
+            .pin(preview.map(Preview::pin))
+    };
     if let Some(fill) = fill {
         pressable = pressable.fill(Fill::steady(fill, fill));
     }
-    focus_ring(look, pressable, corner, focused, Tone::Accent)
+    focus_ring(look, pressable, corner, focused && !inert, Tone::Accent)
         .hot()
-        .pressed(key_pressed && focused)
+        .pressed(key_pressed && focused && !inert)
         .into()
 }
 
