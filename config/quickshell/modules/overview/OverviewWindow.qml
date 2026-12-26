@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Widgets
 import KubaOS.Components as K
 import qs.services
 import qs.components
@@ -68,8 +69,12 @@ Item {
             h: 0
         })
     readonly property var drawn: place.now
-    // The scale it is drawn at, from its own size.
-    readonly property real zoom: root.window && root.window.rect.w > 0 ? root.drawn.w / root.window.rect.w : 1
+    // The scale it is drawn at: its miniature's while it rides on it, its loose box's while carried
+    // or waiting, the last of those while it shrinks out of the slot.
+    readonly property real zoom: root.loose ? root.looseBox?.s ?? root.lastZoom : root.space?.zoom ?? root.lastZoom
+    property real lastZoom: 1
+
+    onZoomChanged: root.lastZoom = root.zoom
     readonly property real fly: root.loose ? 0 : root.space?.fly ?? 0
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     // Whether it has stood on this surface's screen: only then is its picture taken here.
@@ -151,32 +156,73 @@ Item {
     // the windows' `size.gap` at that scale, never less than a window's on the desktop.
     readonly property real corner: Math.max(K.Tokens.radius.surface * root.zoom, K.Tokens.radius.control * (1 - root.fly) - K.Tokens.size.gap * root.zoom)
 
-    // Its own surface under the picture, until the picture comes.
-    Rectangle {
+    // Whether it is cut to its miniature's card, as it is while it rides on it.
+    readonly property bool cut: !root.loose && Overview.landing?.id !== root.address && root.space !== null
+
+    // Off its card, its shadow, which nothing cuts: lifted while carried or waiting, a window's
+    // glass shadow as it lands.
+    K.Shadowed {
         anchors.fill: parent
-        radius: root.corner
-        color: K.Tokens.color.surface
+        visible: !root.cut
+        cast: root.loose ? "lifted" : "glass"
+        corner: root.corner
+        opaque: true
     }
 
-    Loader {
-        anchors.fill: parent
-        active: root.seen && Overview.drawn
+    // Its card, in its own coordinates, with the card's corner; loose, its own box and corner.
+    ClippingRectangle {
+        id: card
 
-        sourceComponent: WindowStill {
-            radius: root.corner
-            toplevel: Stills.toplevelOf(root.address)
-        }
-    }
-
-    // The focused window's lit tube on its edge, as the desktop draws the active window's, at the
-    // window's own scale, never under a device pixel: `primary_core` by night, `primary` by day.
-    Rectangle {
-        anchors.fill: parent
-        visible: root.focused
-        radius: root.corner
+        x: root.cut ? root.space.x - root.x : 0
+        y: root.cut ? root.space.y - root.y : 0
+        width: root.cut ? root.space.width : root.width
+        height: root.cut ? root.space.height : root.height
+        radius: root.cut ? root.space.corner : root.corner
         color: "transparent"
-        border.width: K.Look.stroke(K.Tokens.focus.tube * root.zoom, root.dpr)
-        border.color: K.Tokens.mode === "light" ? K.Tokens.color.primary : K.Tokens.color.primary_core
+
+        Item {
+            x: -card.x
+            y: -card.y
+            width: root.width
+            height: root.height
+
+            // A window's glass shadow, cut with it where the card ends.
+            K.Shadowed {
+                anchors.fill: parent
+                visible: root.cut
+                corner: root.corner
+                opaque: true
+            }
+
+            // Its own surface under the picture, until the picture comes.
+            Rectangle {
+                anchors.fill: parent
+                radius: root.corner
+                color: K.Tokens.color.surface
+            }
+
+            Loader {
+                anchors.fill: parent
+                active: root.seen && Overview.drawn
+
+                sourceComponent: WindowStill {
+                    radius: root.corner
+                    toplevel: Stills.toplevelOf(root.address)
+                }
+            }
+
+            // The focused window's lit tube on its edge, as the desktop draws the active window's,
+            // at the window's own scale, never under a device pixel: `primary_core` by night,
+            // `primary` by day.
+            Rectangle {
+                anchors.fill: parent
+                visible: root.focused
+                radius: root.corner
+                color: "transparent"
+                border.width: K.Look.stroke(K.Tokens.focus.tube * root.zoom, root.dpr)
+                border.color: K.Tokens.mode === "light" ? K.Tokens.color.primary : K.Tokens.color.primary_core
+            }
+        }
     }
 
     // Carried, the lit line round it, which gives way to the slot's red in the slot.

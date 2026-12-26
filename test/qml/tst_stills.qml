@@ -193,7 +193,9 @@ TestCase {
                 workspace: 2,
                 x: 0,
                 y: 0,
+                // design-allow(size): a test's fixture, not a design value.
                 width: 10,
+                // design-allow(size): a test's fixture, not a design value.
                 height: 10,
                 floating: false
             }];

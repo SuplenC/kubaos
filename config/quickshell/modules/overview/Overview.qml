@@ -884,11 +884,22 @@ Singleton {
                 }
             }
         }
-        // A workspace snaps into the room it proposes, or the slot of the group it would join.
+        // A workspace snaps into the room it proposes, or the slot of the group it would join,
+        // fitted at its own shape and centred there.
         if (carry.kind === "space" && (target?.kind === "between" || target?.kind === "plus")) {
             const box = target.kind === "between" ? Model.roomBox(root.views, target.group) : Model.worldBox(root.views, target);
-            if (box)
-                return box;
+            if (box) {
+                const k = Math.min(box.w / carry.own.w, box.h / carry.own.h);
+                const w = carry.own.w * k;
+                const h = carry.own.h * k;
+                return {
+                    x: box.x + (box.w - w) / 2,
+                    y: box.y + (box.h - h) / 2,
+                    w,
+                    h,
+                    s: carry.own.s * k
+                };
+            }
         }
         if (carry.kind === "window" && target?.kind === "space") {
             const box = Model.worldBox(root.views, target);

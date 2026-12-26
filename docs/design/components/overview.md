@@ -2,14 +2,14 @@
 
 The shell's workspace overview: QML `Overview` in `config/quickshell/modules/overview/`, opened by Super+W, three fingers up and the Command menu's "Overview". Every workspace at once, full screen on every screen: windows and workspaces are carried between workspaces, groups and screens. Its mockup page is the source of truth: Shell surfaces, Overview, in `design/mockups/`. It is built from the library: `Glass`, `DepthPicture`, `FocusRing`, `Banner`, `Sentence`, `Icon` and `Text`.
 
-*Not built yet: three fingers open and close it whole once the swipe is made, never following the fingers, as Hyprland hands a gesture's progress to no client; a window in a miniature casts no shadow, as the library has no shadow of its own to cast; and a gap held in a group (1, 2, empty 3, 4) shows only while Hyprland keeps the empty workspace, which it destroys once left unless it is the one shown.*
+*Not built yet: three fingers open and close it whole once the swipe is made, never following the fingers, as Hyprland hands a gesture's progress to no client; and a gap held in a group (1, 2, empty 3, 4) shows only while Hyprland keeps the empty workspace, which it destroys once left unless it is the one shown.*
 
 ## What it is
 
 One world for every screen (`Overview.qml`), read from Hyprland as it opens and moved by the same calls the bar and the binds make, through the Hypr service: a window to a workspace, beside one of its windows or between two workspaces, a workspace to another place in its group or to another group, a window closed and a workspace deleted. Each screen's frame draws its part of the world (`OverviewSurface.qml`, under the bar, which slides away while it is open), so a thing carried from one screen to another is the same thing all the way. The rules are `overview.js`'s, held to the mockup's cases by `test/qml/tst_overview.qml`.
 
 - **Each screen shows its own group** in the middle, its workspaces as miniatures of the screen in rows, up to a 3 × 3 grid's size, then its new slot (`+`), unless the group holds ten. The groups waiting on a screen (a desk position with no screen of its own) sit under it at half the size, each under its name on a chip.
-- **A miniature** is the workspace's glass at the screen's shape, its windows where Hyprland has them, each a frozen picture of it from the set of the whole desk the Overview takes as it opens (the lock's stills service, `services/Stills.qml`), captured once as it first stands on a screen and never live, floating ones over the tiles. Each workspace's focused window has the lit tube on its edge at the miniature's scale.
+- **A miniature** is the workspace's glass at the screen's shape, its windows where Hyprland has them, each a frozen picture of it from the set of the whole desk the Overview takes as it opens (the lock's stills service, `services/Stills.qml`), captured once as it first stands on a screen and never live, floating ones over the tiles, each casting a window's glass shadow (`Shadowed`), cut with it at the card's edge, and the lifted shadow while carried or waiting. Each workspace's focused window has the lit tube on its edge at the miniature's scale.
 - **The wallpaper** stays, blurred by `size.lock_blur` and dimmed as the Overview arrives.
 
 | Part | Token |

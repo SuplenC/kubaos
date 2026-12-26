@@ -165,6 +165,33 @@ Item {
             }
         }
 
+        // Carried, a workspace's lit line round it, drawn over its windows (`OverviewWindow`'s z
+        // under a carried miniature's 40 is 401 and 402); it gives way to the slot's red in the
+        // slot, and fades where the miniature was last carried.
+        Item {
+            id: carriedRing
+
+            readonly property Item mini: Overview.carry?.kind === "space" ? root.miniOf(Overview.carry.id) : null
+            property Item last: null
+
+            onMiniChanged: {
+                if (carriedRing.mini)
+                    carriedRing.last = carriedRing.mini;
+            }
+
+            z: 403
+            x: carriedRing.last?.x ?? 0
+            y: carriedRing.last?.y ?? 0
+            width: carriedRing.last?.width ?? 0
+            height: carriedRing.last?.height ?? 0
+            opacity: carriedRing.last?.opacity ?? 0
+
+            K.FocusRing {
+                shown: carriedRing.mini !== null && Overview.carry.target?.kind !== "bin"
+                tone: "accent"
+            }
+        }
+
         // The room a carried workspace would take: an empty slot.
         Rectangle {
             readonly property var place: {
@@ -509,8 +536,7 @@ Item {
 
             SequentialAnimation {
                 PauseAnimation {
-                    // design-allow(duration): whether it is arriving, its share 1, not a time.
-                    duration: Overview.reduced || slotArriving.targetValue < 1 ? 0 : K.Tokens.duration.micro + K.Tokens.duration.swap_lag
+                    duration: Overview.reduced || slotArriving.targetValue <= 0 ? K.Tokens.duration.instant : K.Tokens.duration.micro + K.Tokens.duration.swap_lag
                 }
 
                 NumberAnimation {
@@ -613,13 +639,23 @@ Item {
         visible: label.place !== null && opacity > 0
         opacity: label.arrive
 
+        // It comes and goes with the new-workspace slots: in after them over `long`, out over
+        // `medium`.
         Behavior on arrive {
+            id: labelArriving
+
             enabled: !Overview.still
 
-            NumberAnimation {
-                duration: Overview.reduced ? K.Tokens.duration.short : K.Tokens.duration.long
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Overview.reduced ? K.Tokens.easing.standard : K.Tokens.easing.emphasized_decel
+            SequentialAnimation {
+                PauseAnimation {
+                    duration: Overview.reduced || labelArriving.targetValue <= 0 ? K.Tokens.duration.instant : K.Tokens.duration.micro + K.Tokens.duration.swap_lag
+                }
+
+                NumberAnimation {
+                    duration: Overview.reduced ? K.Tokens.duration.short : labelArriving.targetValue > 0 ? K.Tokens.duration.long : K.Tokens.duration.medium
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Overview.reduced ? K.Tokens.easing.standard : labelArriving.targetValue > 0 ? K.Tokens.easing.emphasized_decel : K.Tokens.easing.emphasized_accel
+                }
             }
         }
 
@@ -790,11 +826,38 @@ Item {
             }
         }
 
+        // Its line, `focus.tube` wide with no glow: the Danger tone's unlit glass, full Danger
+        // while something is carried or waits. Something pulled in and held lights the ring in its
+        // place, with its glow.
+        Rectangle {
+            anchors.fill: parent
+            radius: K.Tokens.radius.control
+            color: "transparent"
+            border.width: K.Look.stroke(K.Tokens.focus.tube, root.dpr)
+            border.color: slot.carrying || slot.pending ? K.Tokens.color.burn_error : K.Tokens.color.burn_error_glass
+            opacity: slot.held ? 0 : 1
+
+            Behavior on border.color {
+                ColorAnimation {
+                    duration: K.Tokens.duration.short
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: K.Tokens.easing.standard
+                }
+            }
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: K.Tokens.duration.short
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: K.Tokens.easing.standard
+                }
+            }
+        }
+
         K.FocusRing {
-            shown: true
+            shown: slot.held
             tone: "burn_error"
-            filled: slot.held
-            signs: slot.carrying || slot.pending ? K.Look.signs : 0
+            filled: true
         }
 
         // The delete symbol, which steps aside while something sits in the slot.

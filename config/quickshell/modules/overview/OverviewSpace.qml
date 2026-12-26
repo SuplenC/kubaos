@@ -84,6 +84,8 @@ Item {
     }
     // The scale its desktop is drawn at, from the screen's own size.
     readonly property real zoom: root.screen ? root.drawn.w / root.screen.width : 1
+    // Its card's corner, thinning to the screen's square as it flies.
+    readonly property real corner: K.Tokens.radius.control * (1 - root.fly)
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
 
     onWantedChanged: {
@@ -168,25 +170,17 @@ Item {
     // thin out with the flight.
     K.Glass {
         anchors.fill: parent
-        // design-allow(radius): the role's corner thinning to the screen's square as it flies, a share of it.
-        radius: K.Tokens.radius.control * (1 - root.fly)
+        radius: root.corner
         behind: root.behind
         opacity: 1 - root.fly
     }
 
     Rectangle {
         anchors.fill: parent
-        // design-allow(radius): the role's corner thinning to the screen's square as it flies, a share of it.
-        radius: K.Tokens.radius.control * (1 - root.fly)
+        radius: root.corner
         color: "transparent"
         border.width: K.Look.thin(root.dpr)
         border.color: K.Tokens.color.outline
         opacity: 1 - root.fly
-    }
-
-    // Carried, the lit line round it, which gives way to the slot's red in the slot.
-    K.FocusRing {
-        shown: root.carried && Overview.carry.target?.kind !== "bin"
-        tone: "accent"
     }
 }

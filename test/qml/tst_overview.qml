@@ -317,6 +317,7 @@ TestCase {
 
         compare(carry.target, { kind: "space", space: game });
         compare(Model.tilesShown(desk, game, carry, suite.m).game, desk.windows.game.rect);
+        // design-allow(size): a test's fixture, not a design value.
         const placed = { x: 300, y: 200, w: 800, h: 560 };
         compare(Model.callOf(desk, carry, placed, suite.m), { call: "window", address: "chat", id: 23, x: suite.centre.x + 300, y: suite.centre.y + suite.m.bar + 200 });
     }
@@ -673,6 +674,7 @@ TestCase {
         const r = desk.windows.chat.rect;
 
         compare(Model.callOf(desk, carry, r, suite.m), null);
+        // design-allow(size): a test's fixture, not a design value.
         compare(Model.callOf(desk, carry, { x: r.x + 40, y: r.y, w: r.w, h: r.h }, suite.m), { call: "window", address: "chat", id: 22, x: suite.centre.x + r.x + 40, y: suite.centre.y + suite.m.bar + r.y });
     }
 
@@ -709,9 +711,11 @@ TestCase {
         };
 
         compare(Model.siblingsOf(rects, Object.assign({ key: "a" }, rects.a), 10), ["b"]);
+        // design-allow(size): a test's fixture, not a design value.
         compare(Model.closeUp(rects, "a", 10).b, { x: 0, y: 0, w: 100, h: 110 });
         // Three: one left, two stacked right; the left one's room goes to both.
         const three = { a: rects.a, c: rects.c, d: rects.d };
+        // design-allow(size): a test's fixture, not a design value.
         three.a = { x: 0, y: 0, w: 100, h: 110 };
         compare(Model.siblingsOf(three, Object.assign({ key: "a" }, three.a), 10), ["c", "d"]);
     }
