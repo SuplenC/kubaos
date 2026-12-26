@@ -305,7 +305,7 @@ What the workspace's crates depend on directly.
 | `async-io` | The event loop zbus runs on in the automount and the Bluetooth agent | Stjepan Glavina | Apache-2.0 OR MIT | [github.com/smol-rs/async-io](https://github.com/smol-rs/async-io) |
 | `base64` | Encodes the Apps catalog actions' file contents | Marshall Pierce | MIT OR Apache-2.0 | [github.com/marshallpierce/rust-base64](https://github.com/marshallpierce/rust-base64) |
 | `clap` | The `kubaos` command's arguments | clap's individual contributors | MIT OR Apache-2.0 | [github.com/clap-rs/clap](https://github.com/clap-rs/clap) |
-| `crc32fast` | Checksums in the cursor theme's archive | Sam Rijs and Alex Crichton | MIT OR Apache-2.0 | [github.com/srijs/rust-crc32fast](https://github.com/srijs/rust-crc32fast) |
+| `crc32fast` | Checksums in the cursor theme's archive, and of the weather's kept MeteoAlarm areas | Sam Rijs and Alex Crichton | MIT OR Apache-2.0 | [github.com/srijs/rust-crc32fast](https://github.com/srijs/rust-crc32fast) |
 | `flate2` | Unpacks apt's package lists in `kubaos-apps-verify` | Alex Crichton and Josh Triplett | MIT OR Apache-2.0 | [github.com/rust-lang/flate2-rs](https://github.com/rust-lang/flate2-rs) |
 | `futures-lite` | Waits on D-Bus signals in the automount and the Bluetooth agent | Stjepan Glavina and contributors to futures-rs | Apache-2.0 OR MIT | [github.com/smol-rs/futures-lite](https://github.com/smol-rs/futures-lite) |
 | `iced` | The toolkit of `kubaos-ui`, Kōbō and the specimen | Héctor Ramón Jiménez | MIT | [github.com/iced-rs/iced](https://github.com/iced-rs/iced) |

@@ -49,6 +49,10 @@ pub enum AreasError {
     Json(#[source] serde_json::Error),
     #[error("the kept areas are cut short or in another shape")]
     Kept,
+    #[error("MeteoAlarm's area {0} is a polygon in a shape this can't read")]
+    Shape(String),
+    #[error("MeteoAlarm's areas file holds no area")]
+    Empty,
 }
 
 #[derive(Deserialize)]
@@ -69,13 +73,21 @@ struct Properties {
     country: String,
 }
 
-/// A feature's geometry: a shape an area can be, or anything else (a point, a line, a polygon that
-/// doesn't read), which is passed over whatever its coordinates hold.
+/// A feature's geometry: a shape an area can be, or another kind (a point, a line), which is
+/// passed over whatever its coordinates hold, or something else, which is passed over too.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum AnyGeometry {
     Shape(Geometry),
-    Other(serde::de::IgnoredAny),
+    Other(OtherGeometry),
+    Unknown(serde::de::IgnoredAny),
+}
+
+/// A geometry that isn't a shape that reads, by its kind.
+#[derive(Deserialize)]
+struct OtherGeometry {
+    #[serde(rename = "type")]
+    kind: String,
 }
 
 /// GeoJSON's shapes, as longitude and latitude.
@@ -86,12 +98,13 @@ enum Geometry {
     MultiPolygon(Vec<Vec<Vec<[f64; 2]>>>),
 }
 
-/// The small form of MeteoAlarm's GeoJSON `body`; a feature with no polygon, or one that doesn't
-/// read, is left out.
+/// The small form of MeteoAlarm's GeoJSON `body`; a feature with no polygon is left out.
 ///
 /// # Errors
 ///
-/// [`AreasError::Json`] when the body isn't GeoJSON of areas.
+/// [`AreasError::Json`] when the body isn't GeoJSON of areas, [`AreasError::Shape`] when a polygon
+/// is in a shape this can't read, and [`AreasError::Empty`] when no area is left: a file changed
+/// that way never takes the place of areas that read.
 pub fn compact(body: &[u8]) -> Result<Vec<u8>, AreasError> {
     let collection: Collection = serde_json::from_slice(body).map_err(AreasError::Json)?;
     let mut areas = Vec::new();
@@ -99,7 +112,10 @@ pub fn compact(body: &[u8]) -> Result<Vec<u8>, AreasError> {
         let polygons = match feature.geometry {
             Some(AnyGeometry::Shape(Geometry::Polygon(polygon))) => vec![polygon],
             Some(AnyGeometry::Shape(Geometry::MultiPolygon(polygons))) => polygons,
-            Some(AnyGeometry::Other(_)) | None => continue,
+            Some(AnyGeometry::Other(other)) if matches!(other.kind.as_str(), "Polygon" | "MultiPolygon") => {
+                return Err(AreasError::Shape(feature.properties.code));
+            }
+            Some(AnyGeometry::Other(_) | AnyGeometry::Unknown(_)) | None => continue,
         };
         let polygons: Vec<Vec<Vec<[i32; 2]>>> = polygons
             .iter()
@@ -136,6 +152,9 @@ pub fn compact(body: &[u8]) -> Result<Vec<u8>, AreasError> {
         put_u32(&mut area, shape.len());
         area.extend(shape);
         areas.push(area);
+    }
+    if areas.is_empty() {
+        return Err(AreasError::Empty);
     }
     let mut out = MAGIC.to_vec();
     put_u32(&mut out, areas.len());

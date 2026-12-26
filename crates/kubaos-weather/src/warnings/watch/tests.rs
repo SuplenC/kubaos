@@ -629,3 +629,26 @@ fn two_reads_at_once_never_fetch_the_areas_twice() {
         1
     );
 }
+
+fn downloads(fetch: &FakeFetch) -> usize {
+    fetch.asked().iter().filter(|url| url.starts_with(FILE)).count()
+}
+
+#[test]
+fn areas_damaged_at_their_full_length_are_dropped_and_fetched_again() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = meteoalarm();
+    let mut watcher = watching(&koszalin());
+    read(&mut watcher, &fetch, dir.path(), night());
+    let path = dir.path().join(cache::AREAS_FILE);
+    let kept = fs::read(&path).expect("kept");
+    let mut damaged = kept.clone();
+    let last = damaged.len() - 1;
+    damaged[last] ^= 0xff;
+    fs::write(&path, &damaged).expect("damage them");
+
+    read(&mut watcher, &fetch, dir.path(), night() + EVERY);
+
+    assert_eq!(downloads(&fetch), 2);
+    assert_eq!(fs::read(&path).expect("kept again"), kept);
+}

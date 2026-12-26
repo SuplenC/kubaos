@@ -159,3 +159,28 @@ fn the_codes_of_kept_areas_cut_short_are_refused() {
     assert!(super::codes(&kept[..kept.len() / 2]).is_err());
     assert!(super::codes(b"something else").is_err());
 }
+
+#[test]
+fn a_polygon_in_a_shape_that_does_not_read_fails_the_whole_file() {
+    let with_altitude = String::from_utf8(testing::AREAS.to_vec()).expect("text").replacen(
+        "\"features\":[",
+        "\"features\":[{\"type\":\"Feature\",\"properties\":{\"code\":\"XX001\",\"country\":\"XX\"},\
+         \"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[[16.0,54.0,0.0],[17.0,54.0,0.0],\
+         [17.0,55.0,0.0],[16.0,54.0,0.0]]]}},",
+        1,
+    );
+
+    assert!(matches!(
+        compact(with_altitude.as_bytes()),
+        Err(AreasError::Shape(code)) if code == "XX001"
+    ));
+}
+
+#[test]
+fn a_file_with_no_area_left_fails() {
+    let points = br#"{"type":"FeatureCollection","features":[{"type":"Feature",
+        "properties":{"code":"XX001","country":"XX"},
+        "geometry":{"type":"Point","coordinates":[16.0,54.0]}}]}"#;
+
+    assert!(matches!(compact(points), Err(AreasError::Empty)));
+}

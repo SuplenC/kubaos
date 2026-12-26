@@ -1,9 +1,10 @@
 //! The weather's cache, `~/.cache/kubaos/weather/` (`$XDG_CACHE_HOME/kubaos/weather/` when set):
 //! the last reading (`forecast.json`), so a login shows it at once, what the city search found
 //! for each zone (`places.json`), so a zone is looked up once, and the small form of MeteoAlarm's
-//! areas (`areas.bin`) with the file it was made from and when the hub was last asked
-//! (`areas.json`). Each file is replaced whole, through a temporary file and a rename; one that
-//! doesn't read, or was written in another shape, is dropped and read again from the service.
+//! areas (`areas.bin`) with the file it was made from, when the hub was last asked and the areas'
+//! checksum (`areas.json`). Each file is replaced whole, through a temporary file and a rename;
+//! one that doesn't read, was written in another shape or, for the areas, no longer matches its
+//! checksum, is dropped and read again from the service.
 //!
 //! # Owns
 //!
@@ -16,6 +17,7 @@
 use std::env;
 use std::fs;
 use std::io;
+use std::io::Write;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -126,15 +128,29 @@ pub struct AreasKept {
     pub checked_at: i64,
 }
 
-/// MeteoAlarm's areas in `dir`, in their small form, and what they were made from; none without
-/// both.
-pub fn areas(dir: &Path) -> Option<(Vec<u8>, AreasKept)> {
-    let kept = load(&dir.join(AREAS_KEPT_FILE))?;
-    let bytes = fs::read(dir.join(AREAS_FILE)).ok()?;
-    Some((bytes, kept))
+/// What `areas.json` holds: what the areas were made from, and the CRC-32 of `areas.bin`, which
+/// a damaged file of the right length still fails.
+#[derive(Serialize, Deserialize)]
+struct AreasNote {
+    #[serde(flatten)]
+    kept: AreasKept,
+    crc: u32,
 }
 
-/// Writes the areas' small form `bytes`, made from `kept`, over the ones in `dir`.
+/// MeteoAlarm's areas in `dir`, in their small form, and what they were made from; none without
+/// both, and none, both dropped, when the areas don't match their checksum.
+pub fn areas(dir: &Path) -> Option<(Vec<u8>, AreasKept)> {
+    let note: AreasNote = load(&dir.join(AREAS_KEPT_FILE))?;
+    let bytes = fs::read(dir.join(AREAS_FILE)).ok()?;
+    if crc32fast::hash(&bytes) != note.crc {
+        drop_areas(dir);
+        return None;
+    }
+    Some((bytes, note.kept))
+}
+
+/// Writes the areas' small form `bytes`, made from `kept`, over the ones in `dir`, on the disk
+/// before their note names them.
 ///
 /// # Errors
 ///
@@ -143,9 +159,17 @@ pub fn save_areas(dir: &Path, bytes: &[u8], kept: &AreasKept) -> io::Result<()> 
     fs::create_dir_all(dir)?;
     let path = dir.join(AREAS_FILE);
     let tmp = path.with_extension("bin.new");
-    fs::write(&tmp, bytes)?;
+    let mut file = fs::File::create(&tmp)?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
     fs::rename(&tmp, &path)?;
-    save_areas_kept(dir, kept)
+    save(
+        &dir.join(AREAS_KEPT_FILE),
+        &AreasNote {
+            kept: kept.clone(),
+            crc: crc32fast::hash(bytes),
+        },
+    )
 }
 
 /// Removes the areas in `dir` and what they were made from, so they are fetched again.
@@ -154,13 +178,22 @@ pub fn drop_areas(dir: &Path) {
     let _ = fs::remove_file(dir.join(AREAS_KEPT_FILE));
 }
 
-/// Writes what the areas in `dir` were made from, and when the hub was last asked.
+/// Writes what the areas in `dir` were made from, and when the hub was last asked, beside their
+/// checksum.
 ///
 /// # Errors
 ///
-/// When the folder or the file can't be written.
+/// When there is no note to keep the checksum of, or the file can't be written.
 pub fn save_areas_kept(dir: &Path, kept: &AreasKept) -> io::Result<()> {
-    save(&dir.join(AREAS_KEPT_FILE), kept)
+    let path = dir.join(AREAS_KEPT_FILE);
+    let note: AreasNote = load(&path).ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+    save(
+        &path,
+        &AreasNote {
+            kept: kept.clone(),
+            crc: note.crc,
+        },
+    )
 }
 
 /// The file at `path`, none when missing; a file that doesn't read is removed.
