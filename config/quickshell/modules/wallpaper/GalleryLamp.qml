@@ -77,6 +77,7 @@ Item {
         ShapePath {
             startX: 0
             startY: 0
+            // design-allow(size): -1 is Shape's own word for no stroke, not a size
             strokeWidth: -1
             fillGradient: RadialGradient {
                 centerX: root.lightWidth

@@ -90,6 +90,9 @@ Item {
         scale: root.front ? 1 : K.Tokens.scale.behind
         opacity: root.front ? 1 : K.Tokens.opacity.subdued
 
+        // The surface's corner, going as the frame steps out to the screen and undone by the zoom the
+        // wall is drawn at, so it is the surface's on the screen.
+        // design-allow(radius): the surface's role, eased out with the step and the zoom
         readonly property real radius: K.Tokens.radius.surface * (1 - root.out) / root.zoom
         readonly property int step: root.front ? 4 : 1
 

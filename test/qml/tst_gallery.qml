@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import "../../config/quickshell/modules/wallpaper/gallery.js" as Gallery
 import "../../qml/KubaOS/Components/lockmoves.js" as Moves
+import "gallery-tones.js" as Tones
 
 TestCase {
     name: "Gallery"
@@ -151,38 +152,38 @@ TestCase {
             colors: {
                 primary: {
                     dark: {
-                        color: "#9cccf5"
+                        color: Tones.night
                     },
                     light: {
-                        color: "#003a58"
+                        color: Tones.day
                     }
                 }
             }
         });
 
         compare(Gallery.schemeOf(text, "dark"), {
-            primary: "#9cccf5"
+            primary: Tones.night
         });
-        compare(Gallery.schemeOf(text, "light").primary, "#003a58");
+        compare(Gallery.schemeOf(text, "light").primary, Tones.day);
         compare(Gallery.schemeOf("not json", "dark"), null);
     }
 
     function test_a_frame_s_roles_come_from_its_colours_through_the_tokens_sources() {
         compare(Gallery.rolesOf({
-            tertiary: "#ffaa00",
-            surface: "#111111"
+            tertiary: Tones.amber,
+            surface: Tones.ink
         }, {
             cold: "tertiary",
             surface: "surface",
             primary: "primary"
         }), {
-            cold: "#ffaa00",
-            surface: "#111111"
+            cold: Tones.amber,
+            surface: Tones.ink
         });
     }
 
     function test_oklch_goes_there_and_back() {
-        for (const hex of ["#9cccf5", "#1c110c", "#ffffff", "#000000", "#e86d1f"])
+        for (const hex of [Tones.night, Tones.soot, Tones.white, Tones.black, Tones.ember])
             compare(Gallery.hexOf(Gallery.oklch(hex)), hex);
     }
 
@@ -191,10 +192,10 @@ TestCase {
             primary: 0.7
         };
         const warm = Gallery.roomOf({
-            primary: "#ffb691"
+            primary: Tones.peach
         }, neutral, 0).primary;
         const cold = Gallery.roomOf({
-            primary: "#9dcbf6"
+            primary: Tones.sky
         }, neutral, 0).primary;
 
         compare(warm, cold);
@@ -203,18 +204,18 @@ TestCase {
 
     function test_the_lit_room_is_the_picture_s_own_colours() {
         compare(Gallery.roomOf({
-            primary: "#ffb691"
+            primary: Tones.peach
         }, {
             primary: 0.7
         }, 1), {
-            primary: "#ffb691"
+            primary: Tones.peach
         });
     }
 
     function test_half_lit_the_room_keeps_the_picture_s_hue() {
-        const lit = Gallery.oklch("#e86d1f");
+        const lit = Gallery.oklch(Tones.ember);
         const half = Gallery.oklch(Gallery.roomOf({
-            primary: "#e86d1f"
+            primary: Tones.ember
         }, {
             primary: 0.5
         }, 0.5).primary);
@@ -227,31 +228,31 @@ TestCase {
         const neutral = Gallery.neutralOf({
             cold: "tertiary"
         }, {
-            cold: "#ffffff"
+            cold: Tones.white
         });
 
         fuzzyCompare(neutral.tertiary, 1, 1e-6);
     }
 
     function test_an_unlit_tube_is_its_tone_s_deep_glass_and_a_lit_one_its_core() {
-        const tone = "#7c93b0";
-        const off = Gallery.oklch(Gallery.tube(tone, 0, false, false, "#000000"));
-        const lit = Gallery.tube(tone, 1, false, false, "#000000");
+        const tone = Tones.slate;
+        const off = Gallery.oklch(Gallery.tube(tone, 0, false, false, Tones.black));
+        const lit = Gallery.tube(tone, 1, false, false, Tones.black);
 
         fuzzyCompare(off.l, Gallery.oklch(tone).l * 0.6, 0.01);
         compare(lit, Gallery.halfWhite(tone));
     }
 
     function test_by_day_a_tube_is_an_outline_and_its_tone_lit() {
-        compare(Gallery.tube("#e86d1f", 0, true, false, "#d0c4bb"), "#d0c4bb");
-        compare(Gallery.tube("#e86d1f", 1, true, false, "#d0c4bb"), "#e86d1f");
+        compare(Gallery.tube(Tones.ember, 0, true, false, Tones.sand), Tones.sand);
+        compare(Gallery.tube(Tones.ember, 1, true, false, Tones.sand), Tones.ember);
     }
 
     function test_the_light_goes_from_the_ink_s_grey_to_the_lamp_s_colour() {
-        const grey = Gallery.oklch(Gallery.lightOf("#e86d1f", "#eadfd8", 0));
+        const grey = Gallery.oklch(Gallery.lightOf(Tones.ember, Tones.paper, 0));
 
         fuzzyCompare(grey.c, 0, 1e-3);
-        compare(Gallery.lightOf("#e86d1f", "#eadfd8", 1), "#e86d1f");
+        compare(Gallery.lightOf(Tones.ember, Tones.paper, 1), Tones.ember);
     }
 
     function test_the_dark_room_keeps_a_faint_grey_over_the_lamp_in_front_alone() {
