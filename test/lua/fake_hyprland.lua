@@ -476,6 +476,19 @@ function F:apply(action)
     self.events[#self.events + 1] = "changeworkspaceid>>" .. record.id .. "," .. args.id
     record.id = args.id
     self.renumbered = self.renumbered + 1
+  elseif kind == "window.move" and args.x then
+    -- An exact move: a floating window placed in the layout, recorded as the place it is given.
+    local window = self:window_record((args.window:gsub("^address:", "")))
+    if window then
+      window.at = { args.x, args.y }
+    end
+  elseif kind == "window.move" and tostring(args.workspace):match("^special:") then
+    -- A special workspace: the window leaves its workspace for one no screen shows.
+    local window = self:window_record((args.window:gsub("^address:", "")))
+    if window then
+      self.passed = (self.passed or 0) + 1
+      window.workspace = { id = -1, special = args.workspace, monitor = window.workspace.monitor }
+    end
   elseif kind == "window.move" then
     local window = self:window_record((args.window:gsub("^address:", "")))
     local id = tonumber(args.workspace)

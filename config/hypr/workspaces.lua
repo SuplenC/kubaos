@@ -962,12 +962,13 @@ local function rearrange(monitor, moves)
 end
 
 -- Carry workspace `id` to place `index` (1 the first; past the last, the last)
--- of the group of `block` on a screen's bar, the focused screen unless named:
--- the numbers stay and the windows move (`workspace_blocks.carry`). A drop on
--- the bar runs it.
+-- of the group of `block`, `id` among the groups a screen's bar draws, the
+-- focused screen unless named, and the group of `block` wherever it is: the
+-- numbers stay and the windows move (`workspace_blocks.carry`). A drop on the
+-- bar runs it, and the Overview's, from one screen's group to another's.
 function M.carry(id, block, index, monitor_name)
   return on_monitor(monitor_name, function(monitor)
-    local moves = blocks_lib.carry(drawn_groups(monitor), id, block, index or math.huge)
+    local moves = blocks_lib.carry(drawn_groups(monitor, block), id, block, index or math.huge)
     if moves then
       rearrange(monitor, moves)
     end
@@ -990,20 +991,64 @@ end
 -- The side of a window dwindle puts the next one on, as `preselect` names it.
 local PRESELECT = { left = "l", right = "r", top = "u", bottom = "d" }
 
+-- The window of `address` Hyprland holds now, or nil once it has closed.
+local function window_of(address)
+  for _, window in ipairs(hl.get_windows()) do
+    if window.address == address then
+      return window
+    end
+  end
+  return nil
+end
+
+-- A special workspace the Overview passes a window through to tile it again where it already is:
+-- Hyprland does nothing for a move onto the workspace a window is on.
+local PASSING = "special:kubaos-overview"
+
 -- Move window `address` to workspace `id`, the focus staying on its screen, as the binds move the
 -- active one; a workspace that doesn't exist yet is made on the screen its block is on. Beside
 -- `beside`, a window's address there, it tiles on `side` of it ("left", "right", "top" or
--- "bottom"): dwindle splits the focused window toward its preselected side. The Overview's drop.
-function M.move_window_to(address, id, beside, side)
+-- "bottom"): dwindle splits the focused window toward its preselected side, so the preselect is
+-- sent only with the move that takes it, both windows still there, and a window already on `id`
+-- passes through a special workspace first to be tiled again. Focusing `beside` shows its
+-- workspace on its screen; what that screen showed is shown again after. Given `x` and `y`, the
+-- window floats there, in the layout's pixels. Nothing for a move that changes nothing, nor for a
+-- window that has closed. The Overview's drop.
+function M.move_window_to(address, id, beside, side, x, y)
   return on_monitor(nil, function(monitor)
+    local window = window_of(address)
+    if not window then
+      return
+    end
+    local here = window.workspace and window.workspace.id == id
+    local neighbour = beside and PRESELECT[side] and window_of(beside)
+    if neighbour and not (neighbour.workspace and neighbour.workspace.id == id) then
+      neighbour = nil
+    end
+    if here and not neighbour and not x then
+      return
+    end
     if not hl.get_workspace(id) then
       hl.dispatch(hl.dsp.focus({ monitor = home_screen(id, monitor).name }))
     end
-    if beside and PRESELECT[side] then
+    if neighbour then
+      if here then
+        hl.dispatch(hl.dsp.window.move({ workspace = PASSING, follow = false, window = "address:" .. address }))
+      end
+      local screen = neighbour.workspace.monitor
+      local shown = screen and screen.active_workspace and screen.active_workspace.id
       hl.dispatch(hl.dsp.focus({ window = "address:" .. beside }))
       hl.dispatch(hl.dsp.layout("preselect " .. PRESELECT[side]))
+      move_window_at(address, id, false)
+      if screen and shown and shown ~= id then
+        show(screen, shown)
+      end
+    elseif not here then
+      move_window_at(address, id, false)
     end
-    move_window_at(address, id, false)
+    if x and y then
+      hl.dispatch(hl.dsp.window.move({ x = x, y = y, window = "address:" .. address }))
+    end
     hl.dispatch(hl.dsp.focus({ monitor = monitor.name }))
     sync_kept()
   end)

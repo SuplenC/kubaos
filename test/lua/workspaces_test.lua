@@ -2396,6 +2396,70 @@ test("the Overview moves a window beside another, preselecting its side", functi
   same(world.layout_messages, { "preselect l" }, "preselected")
 end)
 
+test("the Overview tiles a window again beside another on its own workspace", function()
+  local world, module = two_screens()
+  world:focus_monitor("eDP-1")
+  run(module.focus(1))
+  local left = world:open_window()
+  local right = world:open_window()
+
+  run(module.move_window_to(left.address, 1, right.address, "right"))
+
+  same({ left.workspace.id, world.passed or 0, world.layout_messages }, { 1, 1, { "preselect r" } }, "passed through and back")
+end)
+
+test("the Overview sends nothing for a window let go where it is", function()
+  local world, module = two_screens()
+  world:focus_monitor("eDP-1")
+  run(module.focus(1))
+  local window = world:open_window()
+
+  run(module.move_window_to(window.address, 1))
+
+  same({ window.workspace.id, world.passed or 0, world.layout_messages }, { 1, 0, {} }, "nothing")
+end)
+
+test("the Overview preselects only beside a window still there", function()
+  local world, module = two_screens()
+  local windows = fill(world, module, "eDP-1", 1)
+
+  run(module.move_window_to(windows[1].address, 2, "0xdead", "left"))
+  same({ windows[1].workspace.id, world.layout_messages }, { 2, {} }, "moved, no preselect")
+
+  run(module.move_window_to("0xdead", 3))
+  same(world:window_record("0xdead"), nil, "a closed window: nothing")
+end)
+
+test("the Overview puts back what the neighbour's screen showed", function()
+  local world, module = two_screens()
+  local windows = fill(world, module, "eDP-1", 2)
+  run(module.focus(1))
+  local third = world:open_window()
+
+  run(module.move_window_to(third.address, 2, windows[2].address, "left"))
+
+  same({ third.workspace.id, world:shown_on("eDP-1") }, { 2, 1 }, "moved, the view kept")
+end)
+
+test("the Overview floats a window where it is let go", function()
+  local world, module = two_screens()
+  local windows = fill(world, module, "eDP-1", 2)
+
+  run(module.move_window_to(windows[1].address, 2, nil, nil, 300, 200))
+
+  same({ windows[1].workspace.id, windows[1].at }, { 2, { 300, 200 } }, "moved and placed")
+end)
+
+test("the Overview carries a workspace into another screen's group", function()
+  local world, module = two_screens()
+  local theirs = fill(world, module, "DP-1", 2)
+  local mine = fill(world, module, "eDP-1", 1)
+
+  run(module.carry(1, 1, 1, "eDP-1"))
+
+  same({ mine[1].workspace.id, theirs[1].workspace.id, theirs[2].workspace.id }, { 11, 12, 13 }, "joined at its place")
+end)
+
 test("the Overview moves a window after its group's last, onto another screen's", function()
   local world, module = two_screens()
   local windows = fill(world, module, "DP-1", 2)
