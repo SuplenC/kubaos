@@ -177,7 +177,7 @@ export default page<Shown>({
   slug: "power-menu",
   title: "Power menu",
   lede: "Leaving the room: five tiles on a card at the bottom, each action played on the desktop first.",
-  code: { unbuilt: "QML PowerMenu: old design" },
+  code: { qml: "PowerMenu, PowerRoom, PowerSplash, PowerBlocker", unbuilt: "QML: some blocker words not built" },
   from: ["lock", "panel-page", "tooltip", "chip", "banner"],
   stage: { live: () => room({ live: true }), hint: "click to open; arrows move; hold Enter", daylight: true },
   variants: [
