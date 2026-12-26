@@ -42,6 +42,8 @@ Item {
     property var line: null
     // How brightly the signs burn, 0 to 1: the scene's, unless a sample shows another.
     property real signs: K.Look.signs
+    // The roles it draws in: the tokens', or a scheme's (`Look.schemed`).
+    property var roles: Tokens.color
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     // Its tone's colours, turned as far toward the other's as it has.
@@ -56,7 +58,7 @@ Item {
     // `tone`'s tube, core, glass and unlit core: `kubaos-ui`'s `Tone::tube`, `core`, `glass` and
     // `unlit`. A burning tone's core is its line, and its glass is its unlit core too.
     function coloursOf(tone: string): var {
-        const c = Tokens.color;
+        const c = root.roles;
         switch (tone) {
         case "cold":
             return [c.cold, c.cold_core, c.cold_glass, c.cold_unlit];

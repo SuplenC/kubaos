@@ -29,7 +29,7 @@ FocusScope {
     // A symbol after the text, or none, in a role of its own: another way in, as the lock's
     // fingerprint reader is.
     property string trailing: ""
-    property color trailingColor: Tokens.color.on_surface_variant
+    property color trailingColor: root.c.on_surface_variant
     // How much of the leading and the trailing symbol shows, 0 to 1, and how far the trailing one
     // stands from its place: an owner laying another symbol over one to turn it into that, or
     // shaking one alone, as the lock does with its `lock` and its reader's `fingerprint`.
@@ -51,6 +51,10 @@ FocusScope {
     // Items that see each key before the text does: a list under a search, which takes the
     // arrows, Ctrl+J/K/N/P and Enter.
     property list<Item> forwardTo
+    // The colour roles it draws in, by their names, over the tokens' own, as `Lock`'s `scheme`:
+    // a picture of a lock drawn in its picture's colours. Empty, the tokens'.
+    property var scheme: ({})
+    readonly property var c: K.Look.schemed(root.scheme)
 
     readonly property bool fillWidth: true
     readonly property bool locked: root.status === "Locked"
@@ -59,8 +63,8 @@ FocusScope {
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     // The type the value and the placeholder are set in, and the icons sized by.
     readonly property QtObject style: root.size === "Sm" ? Tokens.type.body : Tokens.type.body_large
-    readonly property color disabledContent: K.Look.alpha(Tokens.color.on_surface, Tokens.opacity.disabled_content)
-    readonly property color valueColor: root.disabled ? root.disabledContent : root.locked ? Tokens.color.on_surface_variant : Tokens.color.on_surface
+    readonly property color disabledContent: K.Look.alpha(root.c.on_surface, Tokens.opacity.disabled_content)
+    readonly property color valueColor: root.disabled ? root.disabledContent : root.locked ? root.c.on_surface_variant : root.c.on_surface
     // What it says: the value, its bullets, or the placeholder while it is empty.
     readonly property bool empty: input.text === "" && input.preeditText === ""
     readonly property string words: root.empty ? root.placeholder : input.displayText
@@ -151,6 +155,7 @@ FocusScope {
 
     FieldFace {
         anchors.fill: parent
+        roles: root.c
         status: root.status
         up: Math.max(root.light, root.hovering * Tokens.opacity.hover / Tokens.opacity.press)
         invalid: root.invalid
@@ -159,7 +164,7 @@ FocusScope {
     Mark {
         opacity: root.iconShown
         name: root.icon
-        color: root.disabled ? root.disabledContent : Tokens.color.on_surface_variant
+        color: root.disabled ? root.disabledContent : root.c.on_surface_variant
     }
 
     Mark {
@@ -219,7 +224,7 @@ FocusScope {
             height: root.style.line
             radius: Tokens.radius.small
             visible: root.focused && width > 0
-            color: K.Look.alpha(Tokens.color.primary, Tokens.opacity.selection)
+            color: K.Look.alpha(root.c.primary, Tokens.opacity.selection)
         }
 
         TextInput {
@@ -295,7 +300,7 @@ FocusScope {
             text: root.placeholder
             elide: Text.ElideRight
             verticalAlignment: Text.AlignVCenter
-            color: root.disabled ? root.disabledContent : K.Look.alpha(Tokens.color.on_surface_variant, Tokens.opacity.placeholder_text)
+            color: root.disabled ? root.disabledContent : K.Look.alpha(root.c.on_surface_variant, Tokens.opacity.placeholder_text)
             font.family: root.style.family
             font.weight: root.style.weight
             font.pixelSize: root.style.size
@@ -325,9 +330,9 @@ FocusScope {
     Rectangle {
         id: caret
 
-        readonly property color tone: K.Look.mix(Tokens.color.primary, Tokens.color.error, root.invalid)
-        readonly property color core: K.Look.mix(Tokens.color.primary_core, Tokens.color.error_core, root.invalid)
-        readonly property color glass: K.Look.mix(Tokens.color.primary_glass, Tokens.color.error_glass, root.invalid)
+        readonly property color tone: K.Look.mix(root.c.primary, root.c.error, root.invalid)
+        readonly property color core: K.Look.mix(root.c.primary_core, root.c.error_core, root.invalid)
+        readonly property color glass: K.Look.mix(root.c.primary_glass, root.c.error_glass, root.invalid)
         readonly property int bands: Math.ceil(Tokens.caret.near * root.dpr - 1e-3)
         // How much of the glow shows, 0 to 1.
         property real glowing: 0
@@ -451,6 +456,7 @@ FocusScope {
     }
 
     K.FocusRing {
+        roles: root.c
         shown: root.lit
         toward: "error"
         turned: root.invalid

@@ -11,20 +11,22 @@ Rectangle {
     // How far its fill has gone to its lit one, and its tone to the error's, 0 to 1.
     property real up: 0
     property real invalid: 0
+    // The roles it draws in: the tokens', or a scheme's (`Look.schemed`).
+    property var roles: Tokens.color
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     readonly property color line: {
-        const c = Tokens.color;
+        const c = root.roles;
         if (root.status === "Disabled")
             return K.Look.alpha(c.on_surface, Tokens.opacity.disabled_container);
-        return K.Look.mix(K.Look.sunken(root.status === "Locked" ? "locked" : "input"), c.error, root.invalid);
+        return K.Look.mix(K.Look.sunkenIn(root.status === "Locked" ? "locked" : "input", c), c.error, root.invalid);
     }
 
     radius: Tokens.radius.control
     border.width: K.Look.hairline(root.dpr)
     border.color: K.Look.over(root.line, root.color)
     color: {
-        const c = Tokens.color;
+        const c = root.roles;
         if (root.status === "Disabled")
             return K.Look.alpha(c.on_surface, Tokens.opacity.disabled_container);
         const rest = c.surface_container_high;

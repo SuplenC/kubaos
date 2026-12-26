@@ -18,6 +18,29 @@ QtObject {
     // controls glow only with them on (`kubaos-ui`'s `Look::signs`).
     readonly property real signs: Tokens.mode === "dark" && !look.signsOff ? 1 : 0
 
+    // The colour roles a part draws in when its owner gives it `scheme` (roles by name, as `Lock`'s
+    // is): the scheme's where it names one, the tokens' otherwise, and the accent's derived roles
+    // made from the scheme's `primary` by the tokens' own recipes. With no scheme, the tokens' own.
+    function schemed(scheme: var): var {
+        if (!scheme || Object.keys(scheme).length === 0)
+            return Tokens.color;
+        const c = Tokens.color;
+        const made = {};
+        for (const name of ["on_surface", "on_surface_variant", "outline", "outline_variant", "surface_container_high", "surface_container_highest", "error", "error_core", "error_glass", "error_unlit", "cold", "cold_core", "cold_glass", "cold_unlit", "success", "success_core", "success_glass", "success_unlit", "warning", "warning_core", "warning_glass", "warning_unlit", "sharing", "sharing_core", "sharing_glass", "sharing_unlit", "burn_error", "burn_error_line", "burn_error_glass", "burn_success", "burn_success_line", "burn_success_glass", "burn_warning", "burn_warning_line", "burn_warning_glass", "primary"])
+            made[name] = scheme[name] ?? c[name];
+        if (scheme.primary !== undefined) {
+            const primary = Qt.color(scheme.primary);
+            made.primary_core = Tokens.towardWhite(primary, 0.5);
+            made.primary_unlit = Tokens.lift(primary, -1, 0.6, 0, 1.2);
+            made.primary_glass = Tokens.mode === "light" ? primary : made.primary_unlit;
+        } else {
+            made.primary_core = c.primary_core;
+            made.primary_unlit = c.primary_unlit;
+            made.primary_glass = c.primary_glass;
+        }
+        return made;
+    }
+
     // `c` with its alpha multiplied by `a`.
     function alpha(c: color, a: real): color {
         return Qt.alpha(c, c.a * a);
@@ -175,13 +198,19 @@ QtObject {
     // a card; "input", `outline` at full, for what takes input; "locked", a read-only field's.
     // `kubaos-ui`'s `Sunken`.
     function sunken(kind: string): color {
+        return look.sunkenIn(kind, Tokens.color);
+    }
+
+    // The same in `colours`, the roles a part draws in (`schemed`).
+    function sunkenIn(kind: string, colours: var): color {
+        const c = colours;
         switch (kind) {
         case "input":
-            return Tokens.color.outline;
+            return c.outline;
         case "locked":
-            return look.alpha(Tokens.color.outline, Tokens.opacity.locked);
+            return look.alpha(c.outline, Tokens.opacity.locked);
         default:
-            return look.alpha(Tokens.color.outline_variant, Tokens.opacity.outline_soft);
+            return look.alpha(c.outline_variant, Tokens.opacity.outline_soft);
         }
     }
 
