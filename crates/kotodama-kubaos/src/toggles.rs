@@ -218,7 +218,15 @@ impl Toggle {
             Toggle::Volume => &["sound", "audio"],
             Toggle::AudioOutput => &["speakers", "headphones", "sink", "sound output", "hdmi"],
             Toggle::AudioInput => &["microphone", "mic", "source"],
-            Toggle::AudioDevice => &["default", "speakers", "headphones", "headset", "output", "input", "sound"],
+            Toggle::AudioDevice => &[
+                "default",
+                "speakers",
+                "headphones",
+                "headset",
+                "output",
+                "input",
+                "sound",
+            ],
             Toggle::HeadsetMode => &[
                 "bluetooth",
                 "headphones",
@@ -516,7 +524,11 @@ fn choice_list(list: Toggle, mut choices: Vec<Choice>) -> Ran {
             kind: kind(DEVICE_KIND),
             identity: None,
             title: choice.title,
-            subtitle: if choice.in_use { Some("In use".to_owned()) } else { choice.subtitle },
+            subtitle: if choice.in_use {
+                Some("In use".to_owned())
+            } else {
+                choice.subtitle
+            },
             icon: Some(list.icon().to_owned()),
             names: Vec::new(),
             keywords: Vec::new(),

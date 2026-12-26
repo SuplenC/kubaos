@@ -395,7 +395,11 @@ fn audio_device_lists_the_defaults_the_one_playing_first_the_built_in_set_as_one
     assert_eq!(
         rows(ran),
         [
-            ("audio-device:phones".to_owned(), "WH-1000XM4".to_owned(), Some("In use".to_owned())),
+            (
+                "audio-device:phones".to_owned(),
+                "WH-1000XM4".to_owned(),
+                Some("In use".to_owned())
+            ),
             (
                 "audio-device:speakers".to_owned(),
                 "Built-in".to_owned(),
@@ -437,7 +441,11 @@ fn bluetooth_codec_lists_the_modes_codecs_best_first_the_one_running_in_use() {
     assert_eq!(
         rows(ran),
         [
-            ("headset-codec:aac".to_owned(), "AAC".to_owned(), Some("In use".to_owned())),
+            (
+                "headset-codec:aac".to_owned(),
+                "AAC".to_owned(),
+                Some("In use".to_owned())
+            ),
             (
                 "headset-codec:ldac".to_owned(),
                 "LDAC".to_owned(),
