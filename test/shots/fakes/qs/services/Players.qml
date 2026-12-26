@@ -58,8 +58,9 @@ QtObject {
         return player.identity;
     }
 
+    // The mockups' icons, `@ICONS@` filled in as a tree is staged.
     function icon(player: var): string {
-        return player.desktopEntry;
+        return `@ICONS@/${player.desktopEntry}.svg`;
     }
 
     function show(player: var): void {

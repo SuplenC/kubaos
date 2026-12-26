@@ -7,7 +7,8 @@ import "audio.js" as Logic
 // default is the built-in set until a scene picks another (`pickDefault`), a Bluetooth headset's mode
 // Calls until it sets Music. Spotify and Firefox play, Firefox moved to the speakers; nothing records
 // until a scene adds Discord. The devices are objects, as PipeWire's nodes are, so a row's device is
-// the default one by identity. Nothing here reaches PipeWire.
+// the default one by identity. The apps' icons are the mockups' (`@ICONS@`, filled in as a tree is
+// staged). Nothing here reaches PipeWire.
 QtObject {
     id: root
 
@@ -82,7 +83,7 @@ QtObject {
 
     readonly property Stream spotify: Stream {
         appName: "Spotify"
-        appIcon: "spotify"
+        appIcon: "@ICONS@/spotify.svg"
         isSink: true
         device: root.sink
         audio: Level {
@@ -91,7 +92,7 @@ QtObject {
     }
     readonly property Stream firefox: Stream {
         appName: "Firefox"
-        appIcon: "firefox"
+        appIcon: "@ICONS@/firefox.svg"
         isSink: true
         device: root.speakers
         audio: Level {
@@ -100,7 +101,7 @@ QtObject {
     }
     readonly property Stream discord: Stream {
         appName: "Discord"
-        appIcon: "discord"
+        appIcon: "@ICONS@/discord.svg"
         isSink: false
         device: root.source
         audio: Level {

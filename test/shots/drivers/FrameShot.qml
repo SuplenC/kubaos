@@ -1188,8 +1188,14 @@ QtObject {
             driver.screen.height = driver.shortScreen;
     }
 
-    // The Audio panel on the tab its state shows.
+    // The Audio panel on the tab its state shows, its meter held as the mockup's still one is: a
+    // live peak has fallen back to the level by the time the window is quiet enough to shoot.
     function audioTab(root: Item): void {
+        const view = driver.find(root, it => it.meterPeak !== undefined && it.metering !== undefined);
+        if (view) {
+            view.metering = false;
+            view.meterPeak = 0.68;
+        }
         const tab = ({
                 input: 1,
                 "music-input": 1,

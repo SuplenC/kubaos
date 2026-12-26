@@ -390,7 +390,7 @@ What the mockups (`design/mockups/`) ship to the page.
 - [`design/mockups/src/assets/audio/CREDITS.md`](design/mockups/src/assets/audio/CREDITS.md): the media player mockup's songs.
 - [`design/mockups/src/assets/video/CREDITS.md`](design/mockups/src/assets/video/CREDITS.md): the media player mockup's film, "Sintel", © copyright Blender Foundation | durian.blender.org, CC BY 3.0: one frame of it committed, and a five-minute cut that `just mockup-film` makes from the [download](https://download.blender.org/durian/movies/Sintel.2010.720p.mkv.zip) outside the repository.
 - [`design/mockups/src/assets/lock/CREDITS.md`](design/mockups/src/assets/lock/CREDITS.md): the Lock mockup's wallpapers and the tools that cut their depth.
-- The mockups' app icons (`design/mockups/src/assets/apps/`): each names its source and licence in its header comment.
+- The mockups' app icons (`design/mockups/src/assets/apps/`), which the screenshots' stand-in apps take too: each names its source and licence in its header comment.
 - [`branding/README.md`](branding/README.md): how the logo's photos were made, and their licence.
 - [`LICENSES/`](LICENSES): the licence texts the third-party files under `apps/*/` name in their headers.
 - The wallpapers' credits: [SuplenC/kubaos-wallpapers](https://github.com/SuplenC/kubaos-wallpapers), each set's `CREDITS.md`.

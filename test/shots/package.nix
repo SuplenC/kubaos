@@ -135,10 +135,13 @@ let
     vimPlugins.lualine-nvim
   ];
   # The tray's icons: Adwaita's symbolic one as it ships (no fill), the same kind filled #2e3436
-  # (as apps draw them for a light theme), and colour ones, for the tray and the menu's Results.
+  # (as apps draw them for a light theme), and colour ones, for the tray and the menu's Results;
+  # and the apps the stand-ins play and record with, as the mockups draw them.
+  apps = ../../design/mockups/src/assets/apps;
   icons = runCommand "kubaos-shots-icons" { } ''
     a=${adwaita-icon-theme}/share/icons/Adwaita
     mkdir -p $out
+    cp ${apps}/spotify.svg ${apps}/firefox.svg ${apps}/discord.svg $out/
     cp $a/symbolic/status/audio-volume-high-symbolic.svg $out/
     sed -e 's|<svg \([^>]*\)>|<svg \1><g fill="#2e3436">|' -e 's|</svg>|</g></svg>|' \
       $a/symbolic/status/network-wireless-signal-good-symbolic.svg >$out/network-wireless-dark-symbolic.svg
