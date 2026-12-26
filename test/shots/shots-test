@@ -422,15 +422,14 @@ prune_trims_no_base_a_run_holds() {
 }
 
 prune_never_touches_anything_but_the_bases_and_scratch() {
-  mkdir -p "$CACHE/target/release" "$CACHE/xdg/fontconfig" "$CACHE/notes" "$T/cache/kubaos/other"
-  touch -d '9 days ago' "$CACHE/target/release/libx.rlib" "$CACHE/xdg/fontconfig/cache" \
-    "$CACHE/notes" "$T/cache/kubaos/other" "$CACHE/target/release" "$CACHE/target"
+  mkdir -p "$CACHE/xdg/fontconfig" "$CACHE/notes" "$T/cache/kubaos/other"
+  touch -d '9 days ago' "$CACHE/xdg/fontconfig/cache" "$CACHE/notes" "$T/cache/kubaos/other"
   base 0123456789abcdef0123456789abcdef01234567 '9 days'
 
   run_prune >/dev/null
 
-  [[ -e $CACHE/target/release/libx.rlib && -e $CACHE/xdg/fontconfig/cache && -d $CACHE/notes &&
-    -d $T/cache/kubaos/other ]] || { echo "something else went"; return 1; }
+  [[ -e $CACHE/xdg/fontconfig/cache && -d $CACHE/notes && -d $T/cache/kubaos/other ]] ||
+    { echo "something else went"; return 1; }
   expect "the bases" "$(bases)" ""
 }
 
@@ -453,6 +452,19 @@ scratch_older_than_a_day_goes_and_newer_stays() {
 
   expect "the cache" "$(ls -A "$CACHE")" "tmp"
   expect "its tmp" "$(ls -A "$CACHE/tmp")" "tmp.new"
+}
+
+the_shared_cargo_target_goes_once_unwritten_for_a_day() {
+  mkdir -p "$CACHE/target/release/deps"
+  touch -d '2 days ago' "$CACHE/target/release/deps/old" "$CACHE/target/release/deps" "$CACHE/target/release" "$CACHE/target"
+  touch -d '2 hours ago' "$CACHE/target/release/deps/new"
+
+  run_prune >/dev/null
+  [[ -e $CACHE/target/release/deps/old ]] || { echo "the target went while written an hour ago"; return 1; }
+
+  touch -d '2 days ago' "$CACHE/target/release/deps/new" "$CACHE/target/release/deps"
+  run_prune >/dev/null
+  [[ ! -e $CACHE/target ]] || { echo "the target stayed"; return 1; }
 }
 
 compiled_qml_older_than_an_hour_goes_and_newer_stays() {
@@ -522,7 +534,8 @@ for t in a_shell_modules_file_renders_its_surface_alone the_frame_renders_every_
   a_run_that_dies_holding_its_base_lets_it_go a_run_holding_its_base_marks_it_used a_run_finding_its_base_dropped_under_it_starts_a_fresh_one \
   prune_keeps_the_last_harness_versions_of_a_base prune_trims_no_base_a_run_holds \
   prune_never_touches_anything_but_the_bases_and_scratch prune_refuses_a_folder_that_isnt_the_shots_cache \
-  scratch_older_than_a_day_goes_and_newer_stays compiled_qml_older_than_an_hour_goes_and_newer_stays \
+  scratch_older_than_a_day_goes_and_newer_stays the_shared_cargo_target_goes_once_unwritten_for_a_day \
+  compiled_qml_older_than_an_hour_goes_and_newer_stays \
   renders_beside_are_as_many_as_the_free_memory_holds \
   renders_now_are_those_running_and_as_many_more_as_the_free_memory_holds a_shot_is_of_the_pages_its_name_starts_with \
   a_bases_cargo_target_stays_with_its_trees_and_goes_with_them; do
