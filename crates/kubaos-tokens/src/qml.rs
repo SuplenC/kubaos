@@ -320,6 +320,17 @@ fn lights(out: &mut Writer, tokens: &Tokens) {
         ));
         mark(out, &tokens.neon.mark);
     });
+    out.group(
+        "    ",
+        Some("The boot splash: its pictures at 2x on a screen this many device pixels tall or taller."),
+        "boot",
+        |out| {
+            out.line(format!(
+                "        readonly property int plymouth_2x_from: {}",
+                tokens.boot.plymouth_2x_from
+            ));
+        },
+    );
 }
 
 /// The クバ mark as the bar's Command menu button draws it: its small size.

@@ -68,6 +68,9 @@ FocusScope {
     property real presence: 1
     // How much of the whole card shows with reduce motion, which fades it in place of `progress`.
     property real fade: 1
+    // How much of it its owner lets show, open and in place: the power menu's card fades with the
+    // room going dark. 1 unless its owner fades it.
+    property real showing: 1
     readonly property int travel: Tokens.space.s24
     default property alias content: body.data
 
@@ -113,7 +116,7 @@ FocusScope {
     // The rectangle the card covers once fully open, in the desk's coordinates.
     readonly property rect area: Qt.rect(root.leftFor(root.centre, root.span), root.atTop ? root.topEdge : root.desk.height - root.gap - root.depth, root.span, root.depth)
     // How much of the card shows, its content with it.
-    readonly property real contentOpacity: root.progress * root.fade
+    readonly property real contentOpacity: root.progress * root.fade * root.showing
     readonly property var probe: ({
             role: "component",
             name: "Sheet",
