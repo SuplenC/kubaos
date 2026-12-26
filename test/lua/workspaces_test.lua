@@ -2496,6 +2496,33 @@ test("the Overview's drops leave the pointer where it let go", function()
   same({ world.cursor, mine[1].workspace.id, theirs[1].workspace.id }, { { x = 2400, y = 300 }, 11, 12 }, "a workspace carried to another screen's group")
 end)
 
+test("a carry that shifts the shown workspace leaves the pointer on the other screen", function()
+  local world, module = two_screens()
+  local theirs = fill(world, module, "DP-1", 2)
+  local mine = fill(world, module, "eDP-1", 3)
+  run(module.focus(2))
+
+  world.cursor = { x = 2400, y = 300 }
+  run(module.carry(1, 1, 1, "eDP-1"))
+
+  same(world.cursor, { x = 2400, y = 300 }, "the pointer where it let go")
+  same({ mine[1].workspace.id, mine[2].workspace.id, theirs[1].workspace.id }, { 11, 1, 12 }, "carried, and the rest shifted down")
+  same(world:monitor_record("eDP-1").active.id, 1, "the laptop shows what shifted into its place")
+end)
+
+test("the Overview's move beside a window reopens a scratchpad that holds windows", function()
+  local world, module = two_screens()
+  local windows = fill(world, module, "eDP-1", 2)
+  local scratch = world:open_window()
+  run(hl.dsp.window.move({ workspace = "special:scratchpad", follow = false, window = "address:" .. scratch.address }))
+  world:monitor_record("eDP-1").special = "special:scratchpad"
+
+  run(module.move_window_to(windows[1].address, 2, windows[2].address, "left"))
+
+  same(world:monitor_record("eDP-1").special, "special:scratchpad", "open again after")
+  same(windows[1].workspace.id, 2, "moved")
+end)
+
 test("the Overview puts back what the neighbour's screen showed", function()
   local world, module = two_screens()
   local windows = fill(world, module, "eDP-1", 2)

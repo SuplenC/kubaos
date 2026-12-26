@@ -918,24 +918,22 @@ end
 -- Moves the windows of each workspace in `moves` (id -> id) to the workspace
 -- it maps to, all read before any moves, so a workspace whose windows leave as
 -- others arrive hands on only its own. A pinned window stays: it follows its
--- screen, not a workspace. Focus ends on `monitor`, the pointer where it was.
+-- screen, not a workspace. Focus ends on `monitor`.
 local function move_windows(monitor, moves)
-  pointer_kept(function()
-    local carried = {}
-    for _, window in ipairs(hl.get_windows()) do
-      local workspace = window.workspace
-      if not window.pinned and regular(workspace) and moves[workspace.id] then
-        carried[#carried + 1] = { address = window.address, to = moves[workspace.id] }
-      end
+  local carried = {}
+  for _, window in ipairs(hl.get_windows()) do
+    local workspace = window.workspace
+    if not window.pinned and regular(workspace) and moves[workspace.id] then
+      carried[#carried + 1] = { address = window.address, to = moves[workspace.id] }
     end
-    for _, window in ipairs(carried) do
-      if not hl.get_workspace(window.to) then
-        hl.dispatch(hl.dsp.focus({ monitor = home_screen(window.to, monitor).name }))
-      end
-      hl.dispatch(hl.dsp.window.move({ workspace = tostring(window.to), follow = false, window = "address:" .. window.address }))
+  end
+  for _, window in ipairs(carried) do
+    if not hl.get_workspace(window.to) then
+      hl.dispatch(hl.dsp.focus({ monitor = home_screen(window.to, monitor).name }))
     end
-    hl.dispatch(hl.dsp.focus({ monitor = monitor.name }))
-  end)
+    hl.dispatch(hl.dsp.window.move({ workspace = tostring(window.to), follow = false, window = "address:" .. window.address }))
+  end
+  hl.dispatch(hl.dsp.focus({ monitor = monitor.name }))
 end
 
 -- The workspace `id`, else the one `monitor` shows; nil when that is none of
@@ -959,18 +957,21 @@ local function draws(monitor, block)
 end
 
 -- Moves the windows in `moves` on `monitor`; what the screen shows goes with
--- its windows while they stay in a group its bar draws.
+-- its windows while they stay in a group its bar draws. The pointer ends where
+-- it was, after the screen's view has followed too: that focus would warp it.
 local function rearrange(monitor, moves)
   if not next(moves) then
     return
   end
-  local shown = workspace_or_shown(nil, monitor)
-  local follow = shown and moves[shown] and draws(monitor, block_of(moves[shown]))
-  move_windows(monitor, moves)
-  if follow then
-    go(monitor, moves[shown])
-  end
-  sync_kept()
+  pointer_kept(function()
+    local shown = workspace_or_shown(nil, monitor)
+    local follow = shown and moves[shown] and draws(monitor, block_of(moves[shown]))
+    move_windows(monitor, moves)
+    if follow then
+      go(monitor, moves[shown])
+    end
+    sync_kept()
+  end)
 end
 
 -- Carry workspace `id` to place `index` (1 the first; past the last, the last)
@@ -1017,11 +1018,11 @@ end
 -- Hyprland does nothing for a move onto the workspace a window is on.
 local PASSING = "special:kubaos-overview"
 
--- Opens or closes special workspace `special` (a workspace object) on `screen`, as Super+S does
+-- Opens or closes the special workspace named `name` (no `special:`) on `screen`, as Super+S does
 -- on the focused one.
-local function toggle_special(screen, special)
+local function toggle_special(screen, name)
   hl.dispatch(hl.dsp.focus({ monitor = screen.name }))
-  hl.dispatch(hl.dsp.workspace.toggle_special((special.name:gsub("^special:", ""))))
+  hl.dispatch(hl.dsp.workspace.toggle_special(name))
 end
 
 -- `move_window_to`'s moves, from `monitor`.
@@ -1047,7 +1048,10 @@ local function move_window_on(monitor, address, id, beside, side, x, y)
     end
     local screen = neighbour.workspace.monitor
     local shown = screen and screen.active_workspace and screen.active_workspace.id
-    local special = screen and screen.active_special_workspace
+    -- Its name is read before it closes: Hyprland destroys an empty special workspace as it
+    -- closes, and nothing of it can be read after.
+    local open = screen and screen.active_special_workspace
+    local special = open and open.name and (open.name:gsub("^special:", ""))
     if special then
       toggle_special(screen, special)
     end

@@ -190,10 +190,19 @@ function F:change_view(monitor, record)
   for _, window in ipairs(self.windows) do
     if window.pinned and window.workspace == old then
       self:fire("window.move_to_workspace", self:window_object(window), self:workspace_object(record))
-    self.splits_by_active[#self.splits_by_active + 1] = self.config.dwindle.use_active_for_splits
       window.workspace = record
     end
   end
+end
+
+-- Whether a window is on the special workspace `name`.
+function F:holds_special(name)
+  for _, window in ipairs(self.windows) do
+    if window.workspace and window.workspace.special == name then
+      return true
+    end
+  end
+  return false
 end
 
 function F:shown(record)
@@ -349,8 +358,21 @@ function F:monitor_object(record)
       if key == "is_mirror" then return false end
       if key == "focused" then return world.focused == record end
       if key == "active_workspace" then return world:workspace_object(record.active) end
+      -- A handle, as Hyprland's Lua gives one: an empty special workspace is destroyed as it
+      -- closes, and nothing of it can be read after.
       if key == "active_special_workspace" then
-        return record.special and { id = -98, name = record.special, special = true } or nil
+        local name = record.special
+        if not name then
+          return nil
+        end
+        return setmetatable({}, {
+          __index = function(_, field)
+            if record.special ~= name and not world:holds_special(name) then
+              return nil
+            end
+            return ({ id = -98, name = name, special = true })[field]
+          end,
+        })
       end
       if key == "set_workspace" then
         return function(_, options)
@@ -470,7 +492,18 @@ function F:apply(action)
       end
     end
   elseif kind == "cursor.move" then
+    -- `Actions::moveCursor` moves it as the mouse would, and `misc:mouse_move_focuses_monitor`
+    -- (on unless set) focuses the screen it lands on: the screens stand in a row by their `x`.
     self.cursor = { x = args.x, y = args.y }
+    local under = nil
+    for _, monitor in ipairs(self.monitors) do
+      if monitor.name ~= F.FALLBACK and monitor.x <= args.x and (not under or monitor.x > under.x) then
+        under = monitor
+      end
+    end
+    if under then
+      self:set_focused(under)
+    end
   elseif kind == "workspace.toggle_special" then
     -- On the focused screen, as `Actions::toggleSpecial`: open it, or close it when it is open.
     local name = "special:" .. args.name
@@ -522,6 +555,7 @@ function F:apply(action)
     -- window off its old workspace, and before the follow, so the counts are
     -- still those of before the move.
     self:fire("window.move_to_workspace", self:window_object(window), self:workspace_object(record))
+    self.splits_by_active[#self.splits_by_active + 1] = self.config.dwindle.use_active_for_splits
     window.workspace = record
     if args.follow then
       self:focus_workspace(id)
