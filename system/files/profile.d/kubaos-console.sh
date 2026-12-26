@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # KubaOS: installed to /etc/profile.d by install_shutdown_splash (system/lib.sh); bash and sh
 # login shells read it.
 #
