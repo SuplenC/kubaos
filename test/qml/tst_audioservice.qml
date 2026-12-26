@@ -364,6 +364,22 @@ TestCase {
         fuzzyCompare(suite.service.volume, 0.6, 1e-6);
     }
 
+    // A balance kept on the speakers stays with them: a new output that is silent takes its level
+    // evenly.
+    function test_a_kept_balance_stays_with_the_output_it_was_set_on() {
+        suite.start([suite.builtIn, suite.screen]);
+        suite.service.setBalance(0.5);
+        const quiet = suite.node("screen", true, 0);
+        Pipewire.nodes.values = [suite.speakers, suite.mic, quiet];
+
+        Pipewire.defaultAudioSink = quiet;
+        wait(0);
+        suite.service.setVolume(0.6);
+
+        fuzzyCompare(suite.service.balance, 0, 1e-6);
+        fuzzyCompare(suite.service.volume, 0.6, 1e-6);
+    }
+
     function test_a_device_is_named_and_drawn_by_its_listed_kind() {
         suite.start([suite.builtIn, suite.screen]);
 

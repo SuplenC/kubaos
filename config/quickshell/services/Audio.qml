@@ -26,10 +26,9 @@ Singleton {
     readonly property real balance: Logic.balance(root.sinkSides, root.sinkVolumes)
     // The balance as it last stood above silence: a level dragged to 0 and back keeps it.
     property real keptBalance: 0
-    onBalanceChanged: {
-        // The channels themselves, not `volume`, which may not have caught up with them yet.
+    onSinkVolumesChanged: {
         if (Logic.level(root.sinkVolumes) > 0)
-            root.keptBalance = root.balance;
+            root.keptBalance = root.ownBalance();
     }
     readonly property var sinks: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream && n.audio)
     readonly property PwNode source: Pipewire.defaultAudioSource
@@ -135,6 +134,17 @@ Singleton {
     function toggleMute(): void {
         if (sink?.audio)
             sink.audio.muted = !sink.audio.muted;
+    }
+
+    // The default output's balance read off its own channels, 0 while it is silent: `balance` may
+    // still be the last output's while the default changes.
+    function ownBalance(): real {
+        const audio = root.sink?.audio;
+        if (!audio)
+            return 0;
+        const volumes = [...audio.volumes];
+        const sides = [...audio.channels].map(c => Logic.sideOf(PwAudioChannel.toString(c)));
+        return Logic.level(volumes) > 0 ? Logic.balance(sides, volumes) : 0;
     }
 
     function setBalance(b: real): void {
@@ -358,7 +368,7 @@ Singleton {
     // a device that has only just come is followed when its list is read. A new output is checked
     // against the mic in use too, as moving the output alone leaves that mic heard.
     onSinkChanged: {
-        root.keptBalance = root.balance;
+        root.keptBalance = root.ownBalance();
         root.refreshHeadset();
         if (root.sink && root.device(root.sink.name)) {
             root.keep(Logic.followSink(root.defaultsState, root.defaults, root.sink.name));
