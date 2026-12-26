@@ -19,6 +19,8 @@ BarItem {
     property bool inputMissing: false
     property bool recording: false
     property bool micOnly: false
+    // A sample's: one side's circle held hovered or pressed, or both (`both`), `{ side, state }`.
+    property var pinned: ({})
     readonly property bool crossed: root.muted || root.missing
     readonly property bool inputCrossed: root.inputMuted || root.inputMissing
 
@@ -45,6 +47,7 @@ BarItem {
         id: output
 
         visible: !root.micOnly
+        preview: ["output", "both"].includes(root.pinned.side) ? root.pinned.state : ""
         wheels: true
         label: root.missing ? qsTr("Open the Audio panel") : root.muted ? qsTr("Unmute the output") : qsTr("Mute the output")
         hint: root.missing ? qsTr("No output device") : root.muted ? qsTr("Volume muted") : qsTr("Volume %1%").arg(Math.round(root.level * 100))
@@ -64,6 +67,7 @@ BarItem {
         id: input
 
         wheels: true
+        preview: ["input", "both"].includes(root.pinned.side) ? root.pinned.state : ""
         label: root.inputMissing ? qsTr("Open the Audio panel") : root.inputMuted ? qsTr("Unmute the mic") : qsTr("Mute the mic")
         hint: root.inputMissing ? qsTr("No mic") : root.inputMuted ? qsTr("Mic muted") : qsTr("Mic %1%").arg(Math.round(root.inputLevel * 100))
         onPressed: root.inputMissing ? root.panelAsked() : root.inputPressed()

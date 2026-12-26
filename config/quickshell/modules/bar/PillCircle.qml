@@ -13,8 +13,10 @@ Item {
     property string hint: ""
     property string label: ""
     property bool opens: false
-    readonly property bool hovered: mouse.containsMouse
-    readonly property bool down: mouse.pressed
+    // A sample's: the circle held hovered or pressed ("hover", "pressed").
+    property string preview: ""
+    readonly property bool hovered: mouse.containsMouse || root.preview !== ""
+    readonly property bool down: mouse.pressed || root.preview === "pressed"
     // Whether the wheel over it does anything; else the wheel goes to the pill.
     property bool wheels: false
 
@@ -58,6 +60,6 @@ Item {
 
     K.Hint {
         text: root.hint
-        shown: root.hint !== "" && mouse.containsMouse
+        shown: root.hint !== "" && root.hovered
     }
 }

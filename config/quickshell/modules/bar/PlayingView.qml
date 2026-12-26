@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell.Widgets
 import KubaOS.Components as K
 
 // Now playing, with no service behind it (`NowPlaying` feeds it): the active player's icon, which
@@ -18,6 +17,13 @@ BarItem {
     property bool compact: false
     // Whether the players menu is open from the icon.
     property bool menuOpen: false
+    // A sample's: one circle held hovered or pressed, `{ part, state }`: "icon", "previous", "play"
+    // or "next".
+    property var pinned: ({})
+    // A sample's: the song's words held this many `space.s32` along their pass, or -1 to run.
+    property int scrolled: -1
+    // A sample's: caught as it starts to fold or unfold, the song's room as it was.
+    property bool caught: false
     readonly property alias icon: icon
 
     // Its width at rest, wide or folded, which the bar's narrowing weighs: whatever plays, the song
@@ -40,16 +46,20 @@ BarItem {
     PillCircle {
         id: icon
 
+        preview: root.pinned.part === "icon" ? root.pinned.state : ""
         opens: true
         label: qsTr("Players: %1").arg(root.app)
         onPressed: root.iconPressed()
 
-        IconImage {
+        Image {
             x: K.Look.centre(parent.width - width, root.dpr)
             y: K.Look.centre(parent.height - height, root.dpr)
             visible: root.picture.toString() !== ""
-            implicitSize: K.Tokens.icon.s16
+            width: K.Tokens.icon.s16
+            height: K.Tokens.icon.s16
+            sourceSize: Qt.size(Math.ceil(K.Tokens.icon.s16 * root.dpr), Math.ceil(K.Tokens.icon.s16 * root.dpr))
             source: root.picture
+            fillMode: Image.PreserveAspectFit
             asynchronous: true
         }
 
@@ -65,6 +75,7 @@ BarItem {
     // The song's room stands `space.s4` further from the circles than they stand from each other.
     K.PillRoom {
         shown: !root.compact
+        caught: root.caught
 
         Item {
             implicitWidth: words.width + 2 * K.Tokens.space.s4
@@ -75,6 +86,7 @@ BarItem {
 
                 x: K.Tokens.space.s4
                 held: !root.playing
+                pinned: root.scrolled
                 parts: [
                     {
                         words: root.title,
@@ -99,6 +111,7 @@ BarItem {
     PillCircle {
         id: previous
 
+        preview: root.pinned.part === "previous" ? root.pinned.state : ""
         label: qsTr("Previous")
         onPressed: root.previousPressed()
 
@@ -114,6 +127,7 @@ BarItem {
     PillCircle {
         id: play
 
+        preview: root.pinned.part === "play" ? root.pinned.state : ""
         label: root.playing ? qsTr("Pause") : qsTr("Play")
         onPressed: root.playPressed()
 
@@ -129,6 +143,7 @@ BarItem {
     PillCircle {
         id: next
 
+        preview: root.pinned.part === "next" ? root.pinned.state : ""
         label: qsTr("Next")
         onPressed: root.nextPressed()
 
