@@ -16,6 +16,7 @@ calendar
 card
 checkbox
 chip
+choice-card
 clock
 collapsible
 command-menu
@@ -91,12 +92,14 @@ sparkline
 spinner
 spinner-in-context
 stack
+step
 stepper
 switch
 sysmon
 sysmon-processes
 table
 tabs
+task
 text
 tile
 toast

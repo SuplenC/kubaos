@@ -473,7 +473,7 @@ K.Pressable {
             }
 
             K.Icon {
-                visible: root.picks === "many"
+                visible: root.picks === "many" && root.checked
                 x: K.Look.snap((Tokens.size.check - Tokens.icon.s16) / 2, root.dpr)
                 y: K.Look.snap((Tokens.size.check - Tokens.icon.s16) / 2, root.dpr)
                 opacity: shape.shown

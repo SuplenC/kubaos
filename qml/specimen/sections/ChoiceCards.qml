@@ -13,8 +13,8 @@ K.Section {
     // A set's room on a page, a column of text; one card's, half of it less half the gap.
     readonly property real column: K.Tokens.size.column
     readonly property real half: (section.column - K.Tokens.space.s16) / 2
-    readonly property var title: ["Erase", "Erase the whole disk and install KubaOS on it"]
-    readonly property var line: ["Everything on it goes.", "Wipes all three partitions, Windows and its recovery partition included."]
+    readonly property var titles: ["Erase", "Erase the whole disk and install KubaOS on it"]
+    readonly property var lines: ["Everything on it goes.", "Wipes all three partitions, Windows and its recovery partition included."]
     readonly property var erase: ({
             glyph: "hard_drive",
             title: "Erase the disk",
@@ -45,43 +45,43 @@ K.Section {
             title: "Games",
             subtitle: "Steam and its runtime."
         })
-    readonly property var modes: [section.with(section.erase, {
+    readonly property var modes: [section.merged(section.erase, {
             checked: true
         }), section.alongside]
-    readonly property var suites: [section.with(section.shell, {
+    readonly property var suites: [section.merged(section.shell, {
             picks: "many",
             checked: true
-        }), section.with(section.desktop, {
+        }), section.merged(section.desktop, {
             picks: "many"
-        }), section.with(section.media, {
+        }), section.merged(section.media, {
             picks: "many",
             checked: true
-        }), section.with(section.games, {
+        }), section.merged(section.games, {
             picks: "many"
         })]
-    readonly property var lg: section.with(section.shell, {
+    readonly property var lg: section.merged(section.shell, {
         size: "Lg",
         picks: "many",
         checked: true
     })
     // The states table's rows: one of a set and any of it, each not picked and picked.
-    readonly property var rows: [section.alongside, section.with(section.erase, {
+    readonly property var rows: [section.alongside, section.merged(section.erase, {
             checked: true
-        }), section.with(section.desktop, {
+        }), section.merged(section.desktop, {
             picks: "many"
-        }), section.with(section.shell, {
+        }), section.merged(section.shell, {
             picks: "many",
             checked: true
         })]
 
     // `spec` with `more` over it.
-    function with(spec: var, more: var): var {
+    function merged(spec: var, more: var): var {
         return Object.assign({}, spec, more);
     }
 
     // `spec` in a state of the page's states table.
     function inState(spec: var, state: string): var {
-        return section.with(spec, {
+        return section.merged(spec, {
             focused: state === "lit" || state === "signs-off",
             preview: state === "pressed" ? "pressed" : "",
             disabled: state === "disabled",
@@ -91,7 +91,7 @@ K.Section {
 
     // A set of `picks` with `count` cards, the first picked.
     function set(picks: string, count: int): var {
-        return [section.erase, section.alongside, section.shell, section.desktop, section.media, section.games].slice(0, count).map((spec, index) => section.with(spec, {
+        return [section.erase, section.alongside, section.shell, section.desktop, section.media, section.games].slice(0, count).map((spec, index) => section.merged(spec, {
                     picks: picks,
                     checked: index === 0
                 }));
@@ -130,18 +130,17 @@ K.Section {
         }
     }
 
-    // Cards as a set of two across, in `room`.
+    // Cards as a set of two across, a column wide unless it says otherwise.
     component Set: Room {
-        id: set
+        id: group
 
         property var cards: []
-        property real room: section.column
 
-        across: set.room
+        across: section.column
 
         K.ChoiceGroup {
             Repeater {
-                model: set.cards
+                model: group.cards
 
                 Shown {
                     required property var modelData
@@ -171,7 +170,7 @@ K.Section {
                 }, {
                     title: section.erase.title,
                     subtitle: section.erase.subtitle
-                }, section.shell, section.lg, section.with(section.lg, {
+                }, section.shell, section.lg, section.merged(section.lg, {
                     mark: false
                 })]
 
@@ -188,7 +187,7 @@ K.Section {
         }
 
         Repeater {
-            model: [section.title[0], section.title[1], Samples.translated(section.title[1])].map(words => section.with(section.erase, {
+            model: [section.titles[0], section.titles[1], Samples.translated(section.titles[1])].map(words => section.merged(section.erase, {
                         title: words,
                         checked: true
                     }))
@@ -198,7 +197,7 @@ K.Section {
         }
 
         Repeater {
-            model: [section.line[0], section.line[1], Samples.translated(section.line[1])].map(words => section.with(section.erase, {
+            model: [section.lines[0], section.lines[1], Samples.translated(section.lines[1])].map(words => section.merged(section.erase, {
                         subtitle: words
                     }))
 
@@ -229,9 +228,9 @@ K.Section {
         }
 
         Set {
-            room: section.roomy
-            cards: [section.with(section.erase, {
-                    title: section.title[0],
+            across: section.roomy
+            cards: [section.merged(section.erase, {
+                    title: section.titles[0],
                     checked: true
                 }), section.alongside]
         }

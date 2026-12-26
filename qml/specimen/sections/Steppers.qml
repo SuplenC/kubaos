@@ -14,10 +14,42 @@ K.Section {
     readonly property string longLabel: "Check what goes on, then install it all"
 
     title: "Steppers"
-    description: "A page's own few steps on one line: at the first, along the way and at the last; four steps; a last label short, long and translated; two and five steps; and a long label wrapping in a window."
+    description: "A page's own few steps on one line, with Back and Next under them; at the first, along the way and at the last; four steps; a last label short, long and translated; two and five steps; and a long label wrapping in a window."
 
     K.Flow {
         gap: K.Tokens.space.s24
+
+        // The page's stage: Make it yours' steps at the first, with Back and Next under them.
+        Room {
+            across: K.Tokens.size.column
+
+            K.Stack {
+                fill: true
+                gap: K.Tokens.space.s24
+
+                K.Stepper {
+                    steps: section.steps
+                    current: 0
+                }
+
+                K.Row {
+                    gap: K.Tokens.space.s16
+                    align: "centre"
+
+                    K.Button {
+                        text: "Back"
+                        kind: "Text"
+                        icon: "arrow_back"
+                    }
+
+                    K.Button {
+                        text: "Next"
+                        icon: "arrow_forward"
+                        trailing: true
+                    }
+                }
+            }
+        }
 
         Repeater {
             // Each sample's steps, where it is, whether its done steps go back, and its room.

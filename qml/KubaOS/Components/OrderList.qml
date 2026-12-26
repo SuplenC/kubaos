@@ -118,12 +118,12 @@ Item {
             required property int index
             readonly property int place: root.places[rowBox.index] ?? rowBox.index
             readonly property bool isLifted: root.dragging === rowBox.index || root.dragging < 0 && root.lifted === rowBox.index
-            readonly property real top: rowBox.place > 0 ? K.Look.hairline(root.dpr) : 0
+            readonly property real edgeTop: rowBox.place > 0 ? K.Look.hairline(root.dpr) : 0
 
             // Sizes the row to `width`, its hairline at its top.
             function lay(width: real): void {
                 rowBox.width = width;
-                line.topPadding = rowBox.top;
+                line.topPadding = rowBox.edgeTop;
                 line.room = width;
                 line.width = width;
                 line.relayout();
@@ -174,7 +174,7 @@ Item {
             Rectangle {
                 visible: rowBox.place > 0
                 width: parent.width
-                height: rowBox.top
+                height: rowBox.edgeTop
                 color: Tokens.color.outline_variant
             }
 

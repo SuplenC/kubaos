@@ -33,7 +33,7 @@ use iced::widget::container;
 use self::light::lit_card;
 use crate::color;
 use crate::component::button::Preview;
-use crate::component::check::card_box;
+use crate::component::check::box_alone;
 use crate::component::check::disc_alone;
 use crate::component::icon_tile::TileSize;
 use crate::component::icon_tile::icon_tile;
@@ -371,7 +371,7 @@ impl<M: Clone> ChoiceCard<M> {
     {
         let mark = match self.picks {
             Picks::One => disc_alone(look, self.picked, enabled),
-            Picks::Many => card_box(look, self.picked, enabled),
+            Picks::Many => box_alone(look, self.picked, enabled),
         };
         let line = f32::from(Type::Subheading.line());
         let side = f32::from(Size::Check.px());

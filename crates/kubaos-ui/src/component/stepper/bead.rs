@@ -41,6 +41,7 @@ use crate::look::Look;
 use crate::look::outset;
 use crate::motion::Motion;
 use crate::scale::Scale;
+use crate::snap::snapped;
 use crate::text::inked_line;
 use crate::tokens;
 use crate::tokens::Duration;
@@ -222,10 +223,14 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Bead<'_, M> {
         let side = side();
         let after = side + f32::from(Space::S8.px());
         let room = (limits.max().width - after).max(0.0);
-        let label = self.label.as_widget_mut().layout(
-            &mut tree.children[1],
-            renderer,
-            &layout::Limits::new(Size::ZERO, Size::new(room, limits.max().height)),
+        // Its box ends on a whole device pixel, as every text's does, though its words end between.
+        let label = snapped(
+            scale,
+            &self.label.as_widget_mut().layout(
+                &mut tree.children[1],
+                renderer,
+                &layout::Limits::new(Size::ZERO, Size::new(room, limits.max().height)),
+            ),
         );
         let height = side.max(label.size().height);
         let disc = layout::Node::new(Size::new(side, side));

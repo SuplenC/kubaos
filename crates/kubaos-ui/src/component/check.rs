@@ -230,24 +230,14 @@ impl<'a, M: Clone + 'a> Check<'a, M> {
     }
 }
 
-/// A checkbox's box on its own, `ticked` or not, for a part that is the control: a list's row.
+/// A checkbox's box on its own, `ticked` or not, for a part that is the control: a list's row or a
+/// choice card.
 pub(crate) fn box_alone<'a, M: Clone + 'a>(look: &Look, ticked: bool, enabled: bool) -> Element<'a, M> {
     alone(
         look,
         Mark::Tick(if ticked { Tick::Full } else { Tick::Empty }),
         enabled,
         ticked,
-    )
-}
-
-/// A checkbox's box on its own for a choice card, its tick always there and shown as far as it is
-/// ticked, fading in and out with the box.
-pub(crate) fn card_box<'a, M: Clone + 'a>(look: &Look, ticked: bool, enabled: bool) -> Element<'a, M> {
-    alone(
-        look,
-        Mark::Tick(if ticked { Tick::Full } else { Tick::Empty }),
-        enabled,
-        true,
     )
 }
 
