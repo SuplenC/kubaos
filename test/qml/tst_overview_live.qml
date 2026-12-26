@@ -468,8 +468,9 @@ TestCase {
     }
 
     function test_a_held_drop_with_nothing_under_it_any_more_goes_home() {
-        // The files are the last of four; the pull requests' delete and the game's app quitting
-        // leave two, so nothing is under the place the files were drawn.
+        // The files are the last of four; the pull requests' delete and the game's and the files'
+        // apps quitting leave the editor's workspace and an empty one, so the files' workspace is
+        // gone and nothing is under the place it was drawn.
         suite.open(suite.everyday());
         suite.liftSpace(22);
         suite.intoSlot();
@@ -477,7 +478,7 @@ TestCase {
         suite.overSpace(24);
         Overview.drop(false);
         const halves = Model.halves(suite.area(), K.Tokens.size.gap);
-        Overview.given = suite.given([suite.win("code", 21, halves.first), suite.win("term", 21, halves.second), suite.win("files", 22, suite.area())], [21, 22, 23]);
+        Overview.given = suite.given([suite.win("code", 21, halves.first), suite.win("term", 21, halves.second)], [21, 22]);
         tryCompare(Overview, "reading", null, 3000);
         wait(K.Tokens.duration.micro);
         compare(suite.asked("move_window_to"), [], "nothing is asked");
@@ -486,6 +487,129 @@ TestCase {
             kind: "window",
             id: "code"
         }, "and glides there");
+    }
+
+    // The everyday desk with the pull requests' window put in the slot and its time run out while
+    // the editor is carried: the emptied 22 stays drawn, and Hyprland, closing the window, drops
+    // it without renumbering the rest.
+    function closeTheLoneWindowMidCarry() {
+        suite.open(suite.everyday());
+        suite.liftWindow("pr");
+        suite.intoSlot();
+        verify(suite.keyOf(22) !== null, "the emptied workspace stays in the grid");
+        suite.liftWindow("code");
+        Overview.confirmPending();
+        compare(suite.asked("close_window"), ['dot.workspaces.close_window("0xpr")']);
+    }
+
+    function hyprlandDropsTheEmptied22() {
+        const halves = Model.halves(suite.area(), K.Tokens.size.gap);
+        Overview.given = suite.given([suite.win("code", 21, halves.first), suite.win("term", 21, halves.second), suite.win("game", 23, suite.area()), suite.win("files", 24, suite.area())], [21, 23, 24, 25]);
+    }
+
+    function test_a_held_drop_lands_on_the_workspace_that_was_lit_when_one_emptied_goes() {
+        suite.closeTheLoneWindowMidCarry();
+        suite.overSpace(23);
+        compare(Overview.carry.target.space, suite.keyOf(23), "the game's workspace is lit");
+        Overview.drop(false);
+        compare(suite.asked("move_window_to"), []);
+        suite.hyprlandDropsTheEmptied22();
+        tryVerify(() => suite.asked("move_window_to").length === 1, 2000);
+        verify(suite.asked("move_window_to")[0].startsWith('dot.workspaces.move_window_to("0xcode", 23'), suite.asked("move_window_to")[0]);
+    }
+
+    function test_a_held_drop_in_a_gap_lands_between_the_same_two_when_one_emptied_goes() {
+        suite.closeTheLoneWindowMidCarry();
+        // Just past the game's right edge, the last in its row: the gap before the files.
+        const box = suite.boxOf(suite.keyOf(23));
+        Overview.moveTo(Qt.point(box.x + box.w + suite.m.gutter / 4, box.y + box.h / 2));
+        compare(Overview.carry.target, {
+            kind: "between",
+            group: 2,
+            index: 3
+        });
+        Overview.drop(false);
+        suite.hyprlandDropsTheEmptied22();
+        tryVerify(() => suite.asked("move_window_between").length === 1, 2000);
+        compare(suite.asked("move_window_between"), ['dot.workspaces.move_window_between("0xcode", 2, 3, "DP-2")'], "a new workspace after the game, before the files");
+    }
+
+    function test_a_held_drop_on_the_plus_lands_after_the_group_s_last_when_one_emptied_goes() {
+        suite.closeTheLoneWindowMidCarry();
+        suite.over({
+            kind: "plus",
+            group: 2
+        });
+        Overview.drop(false);
+        suite.hyprlandDropsTheEmptied22();
+        tryVerify(() => suite.asked("move_window_after").length === 1, 2000);
+        compare(suite.asked("move_window_after"), ['dot.workspaces.move_window_after("0xcode", 2, "DP-2")']);
+    }
+
+    // Workspaces 21 to 26: the editor and the terminal, the pull requests, the game, the files,
+    // the docs and the empty 26 the group keeps.
+    function sixOf() {
+        const halves = Model.halves(suite.area(), K.Tokens.size.gap);
+        return suite.given([suite.win("code", 21, halves.first), suite.win("term", 21, halves.second), suite.win("pr", 22, suite.area()), suite.win("game", 23, suite.area()), suite.win("files", 24, suite.area()), suite.win("docs", 25, suite.area())], [21, 22, 23, 24, 25, 26]);
+    }
+
+    // Hyprland's answer to the pull requests' delete: the rest down a place.
+    function hyprlandDeletes22() {
+        const halves = Model.halves(suite.area(), K.Tokens.size.gap);
+        Overview.given = suite.given([suite.win("code", 21, halves.first), suite.win("term", 21, halves.second), suite.win("game", 22, suite.area()), suite.win("files", 23, suite.area()), suite.win("docs", 24, suite.area())], [21, 22, 23, 24, 25]);
+    }
+
+    function test_a_held_drop_on_what_then_goes_into_the_slot_sends_nothing() {
+        suite.open(suite.sixOf());
+        suite.liftSpace(22);
+        suite.intoSlot();
+        suite.liftWindow("code");
+        suite.overSpace(24);
+        Overview.drop(false);
+        compare(suite.asked("delete_workspace"), ['dot.workspaces.delete_workspace(22, "DP-2")']);
+        // While the pull requests close, the files' workspace goes into the slot.
+        const files = suite.keyOf(24);
+        Overview.liftSpace(files, suite.middle(suite.boxOf(files)));
+        suite.intoSlot();
+        compare(Overview.pending.id, files);
+        suite.hyprlandDeletes22();
+        tryCompare(Overview, "reading", null, 3000);
+        wait(K.Tokens.duration.micro);
+        compare(suite.asked("move_window_to"), [], "nothing goes to the docs, under the place the files were");
+        compare(Overview.landing, {
+            kind: "window",
+            id: "code"
+        }, "the editor glides home");
+        compare(Overview.desk.windows.code.space, suite.keyOf(21));
+        compare(Overview.pending.id, files, "the files still wait in the slot");
+    }
+
+    function test_a_held_drop_in_a_gap_counts_the_places_as_hyprland_does_with_one_waiting() {
+        suite.open(suite.sixOf());
+        suite.liftSpace(22);
+        suite.intoSlot();
+        suite.liftWindow("code");
+        // The gap between the files and the docs, the third and fourth drawn.
+        suite.over({
+            kind: "between",
+            group: 2,
+            index: 3
+        });
+        compare(Overview.carry.target, {
+            kind: "between",
+            group: 2,
+            index: 3
+        });
+        Overview.drop(false);
+        // While the pull requests close, the game's workspace goes into the slot; Hyprland still
+        // has it, before the files, when the drop is sent.
+        const game = suite.keyOf(23);
+        Overview.liftSpace(game, suite.middle(suite.boxOf(game)));
+        suite.intoSlot();
+        suite.hyprlandDeletes22();
+        tryVerify(() => suite.asked("move_window_between").length === 1, 2000);
+        compare(suite.asked("move_window_between"), ['dot.workspaces.move_window_between("0xcode", 2, 4, "DP-2")'], "a new workspace before the docs, Hyprland's fourth place");
+        compare(Overview.pending.id, game, "the game still waits in the slot");
     }
 
     function test_a_workspace_whose_app_refuses_its_delete_comes_back() {

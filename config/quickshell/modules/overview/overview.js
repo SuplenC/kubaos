@@ -1244,6 +1244,52 @@ function targetOn(desk, carry, point, m) {
     return target && target.kind !== "refused" ? target : null;
 }
 
+// The keys of a group a place lies between for `carry`: the carried workspace's own left out, so
+// a place counts where it ends up.
+function othersOf(group, carry) {
+    return carry.kind === "space" ? group.keys.filter(key => key !== carry.id) : group.keys;
+}
+
+// The target `carry` has lit on `desk`, named by what stays the same on another desk: a
+// workspace's key, with the window beside and the half it was over and the point on its desktop
+// (`inSpace`); a gap's group and the keys either side of it; a "+"'s group. A key `trusted` says
+// no to is left out, so it is never found again.
+function litOf(desk, carry, target, inSpace, trusted) {
+    const kept = key => key !== undefined && trusted(key) ? key : null;
+    if (target.kind === "space")
+        return { kind: "space", space: kept(target.space), at: target.at ?? null, inSpace };
+    if (target.kind === "between") {
+        const others = othersOf(groupOfBlock(desk, target.group), carry);
+        return { kind: "between", group: target.group, before: kept(others[target.index - 1]), after: kept(others[target.index]) };
+    }
+    return { kind: "plus", group: target.group };
+}
+
+// The target `lit` names, found on `desk` for `carry`: null when what it names is gone from it, or
+// its group has no room any more.
+function litOn(desk, carry, lit, m) {
+    if (lit.kind === "space") {
+        const space = lit.space !== null ? desk.spaces[lit.space] : undefined;
+        if (!space || !groupOfKey(desk, lit.space))
+            return null;
+        const at = lit.at && space.windows.includes(lit.at.window) ? lit.at : lit.inSpace ? placeAt(desk, lit.space, lit.inSpace, carry, m) : null;
+        return at ? { kind: "space", space: lit.space, at } : { kind: "space", space: lit.space };
+    }
+    const group = groupOfBlock(desk, lit.group);
+    if (!group)
+        return null;
+    if (lit.kind === "plus")
+        return { kind: "plus", group: lit.group };
+    if (isFull(group) && !group.keys.includes(carry.id))
+        return null;
+    const others = othersOf(group, carry);
+    if (lit.before !== null && others.includes(lit.before))
+        return { kind: "between", group: lit.group, index: others.indexOf(lit.before) + 1 };
+    if (lit.after !== null && others.includes(lit.after))
+        return { kind: "between", group: lit.group, index: others.indexOf(lit.after) };
+    return null;
+}
+
 // ── The keyboard ──────────────────────────────────────────────────────────────────────────────
 
 // The workspace nearest `from` in direction `key` ("left", "right", "up", "down"), across screens:

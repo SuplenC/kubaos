@@ -373,9 +373,10 @@ Singleton {
 
     // A delete or a close sent, and nothing since worked out on a guess of how Hyprland answers it:
     // `{ addresses, until, deleted, sent, last }`, the windows it closes, and for a workspace's
-    // delete Hyprland as it stood when it was sent and at the last look (`answerNow`). Once they have gone, or by `until` for an app
-    // that keeps one open, the desk is read again and what waited for it runs on that desk
-    // (`afterReads`, each given the desk and returning it as it leaves it, or nothing).
+    // delete Hyprland as it stood when it was sent and at the last look (`answerNow`). Once they
+    // have gone, or by `until` for an app that keeps one open, the desk is read again and what
+    // waited for it runs on that desk (`afterReads`, each given the desk and the desk the read
+    // gave, and returning the desk as it leaves it, or nothing).
     property var reading: null
     property var afterReads: []
     // The desk and what waited in the slot as they stood before the first drop held for that read,
@@ -420,11 +421,12 @@ Singleton {
         if (root.given === null)
             Stills.takeEverywhere();
         let next = root.desk ? root.rebuilt() : null;
+        const read = next;
         root.unheld = null;
         const waited = root.afterReads;
         root.afterReads = [];
         for (const then of waited)
-            next = then(next) ?? next;
+            next = then(next, read) ?? next;
         if (next) {
             root.moving("reflow", "");
             root.desk = next;
@@ -636,20 +638,23 @@ Singleton {
         if (!cancel && root.pending?.kind === "space" && Model.callOf(root.desk, carry, placed, root.m))
             root.confirmPending();
         const call = cancel ? null : Model.callOf(root.desk, carry, placed, root.m);
-        // Held for a delete under way, a drop keeps only what it carried and where the pointer let
-        // go: its target is found again there on the desk Hyprland gives after it.
-        const held = call && root.reading ? {
-            kind: carry.kind,
-            id: carry.id,
-            grab: carry.grab,
-            point: root.pointer
-        } : null;
-        const next = cancel ? null : Model.applied(root.desk, carry, placed, root.m);
-        if (held && !root.unheld)
+        if (call && root.reading && !root.unheld)
             root.unheld = {
                 desk: root.desk,
                 pending: root.pending
             };
+        // Held for a delete under way, a drop keeps what it carried, the target that was lit, named
+        // by Hyprland's keys alone (a key a held drop drew is only a guess), and where the pointer
+        // let go: on the desk Hyprland gives after it, it lands on that target.
+        const held = call && root.reading ? {
+            kind: carry.kind,
+            id: carry.id,
+            grab: carry.grab,
+            point: root.pointer,
+            placed,
+            lit: Model.litOf(root.desk, carry, carry.target, root.inSpace(carry, root.views, root.pointer), root.hyprlandHas)
+        } : null;
+        const next = cancel ? null : Model.applied(root.desk, carry, placed, root.m);
         root.moving("land", carry.id);
         root.landing = {
             kind: carry.kind,
@@ -669,7 +674,7 @@ Singleton {
         }
         if (held) {
             // Drawn where it lands now, asked for once the delete under way has been answered.
-            root.afterReads = root.afterReads.concat([desk => root.dropOn(desk, held)]);
+            root.afterReads = root.afterReads.concat([(desk, read) => root.dropOn(desk, held, read)]);
             root.readIfDone();
         } else if (call) {
             root.ask(call, carry, root.desk);
@@ -678,20 +683,38 @@ Singleton {
             settle.restart();
     }
 
-    // A drop that waited for a delete, worked out again on `desk` as Hyprland gives it after it:
-    // what is under the place the pointer let go, by the hit test a drop in hand takes, never a key
-    // of the desk before. Nothing there that takes it, it glides back where it is and nothing is
+    // A drop that waited for a delete, on `desk` as it stands after the read (`read`, Hyprland's
+    // desk the read gave): onto the target that was lit when Hyprland still has it, else onto what
+    // is under the place the pointer let go, by the hit test a drop in hand takes. Nothing there
+    // that takes it, or the thing waiting in the slot, it glides back where it is and nothing is
     // asked. The desk as it leaves it.
-    function dropOn(desk: var, held: var): var {
-        const carry = desk ? Model.carryOn(desk, held) : null;
-        if (!carry)
+    function dropOn(desk: var, held: var, read: var): var {
+        if (!desk)
             return desk;
-        const target = Model.targetOn(desk, carry, held.point, root.m);
-        const again = Object.assign({}, carry, {
+        const pending = root.pending?.kind === "space" ? root.pending : null;
+        // Hyprland's groups still hold what waits in the slot, so a place is counted as it counts.
+        const hyprland = pending ? Model.restore(desk, pending.taken) : desk;
+        const carry = Model.carryOn(hyprland, held);
+        const seen = Model.carryOn(desk, held);
+        if (!carry || !seen)
+            return desk;
+        let lit = held.lit;
+        let placed = held.placed;
+        if (!Model.litOn(hyprland, carry, lit, root.m)) {
+            const hit = Model.targetOn(desk, seen, held.point, root.m);
+            const views = Model.viewsOf(desk, seen, root.m);
+            const again = Object.assign({}, seen, {
+                target: hit
+            });
+            lit = hit ? Model.litOf(desk, seen, hit, root.inSpace(again, views, held.point), key => !!read?.spaces[key]) : null;
+            placed = hit?.kind === "space" && seen.kind === "window" ? root.placedRect(again, views, held.point, desk) : null;
+        }
+        const target = lit ? Model.litOn(hyprland, carry, lit, root.m) : null;
+        const aimed = Object.assign({}, carry, {
             target
         });
-        const placed = again.kind === "window" && target?.kind === "space" ? root.placedRect(again, Model.viewsOf(desk, carry, root.m), held.point, desk) : null;
-        const call = target ? Model.callOf(desk, again, placed, root.m) : null;
+        const into = target?.kind === "space" && target.space === pending?.id;
+        const call = target && !into ? Model.callOf(hyprland, aimed, placed, root.m) : null;
         if (!call) {
             root.moving("land", held.id);
             root.landing = {
@@ -700,8 +723,28 @@ Singleton {
             };
             return desk;
         }
-        root.ask(call, again, desk);
-        return Model.applied(desk, again, placed, root.m) ?? desk;
+        root.ask(call, aimed, hyprland);
+        const shown = Model.litOn(desk, seen, lit, root.m);
+        return shown ? Model.applied(desk, Object.assign({}, seen, {
+            target: shown
+        }), placed, root.m) ?? desk : desk;
+    }
+
+    // Whether Hyprland's own desk, as it stood before the first drop held for the read, has the
+    // workspace `key`, or had it waiting in the slot.
+    function hyprlandHas(key: string): bool {
+        const hyprland = root.unheld;
+        return !!hyprland && (Model.groupOfKey(hyprland.desk, key) !== null || hyprland.pending?.kind === "space" && hyprland.pending.id === key);
+    }
+
+    // Where `point` lies on the desktop of the workspace `carry` targets in `views`, in its own
+    // pixels; null off a workspace.
+    function inSpace(carry: var, views: var, point: point): var {
+        const box = carry.target?.kind === "space" ? Model.worldBox(views, carry.target) : null;
+        return box ? {
+            x: (point.x - box.x) / box.s,
+            y: (point.y - box.y) / box.s
+        } : null;
     }
 
     // Where a carried floating window let go on a workspace with the pointer at `point` floats:
