@@ -6,8 +6,9 @@ import "../../services/audio.js" as Logic
 import "panel.js" as Panel
 
 // The Audio panel, a card under the mute pill: `AudioView` fed from `Audio`. It is as tall as its
-// content, its body scrolling past the screen's room. The meter runs only while the panel shows;
-// opening it lands on the output's slider and reads the switches again.
+// content, its body scrolling past the screen's room. While it shows the meter runs, and as it
+// opens `Audio` reads the switches, the headset and the devices again (`metering`); opening it lands
+// on the output's slider.
 K.Sheet {
     id: root
 
@@ -49,7 +50,6 @@ K.Sheet {
     onOpened: {
         view.contentY = 0;
         view.land();
-        Audio.refreshSwitches();
     }
 
     Binding {

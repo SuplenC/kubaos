@@ -79,6 +79,10 @@ Singleton {
     property var switches: ({})
     // The nodes the device list was last read for, so a stream coming or going reads nothing.
     readonly property string deviceNodes: [...root.sinks, ...root.sources].map(n => n.name).join(" ")
+    // A Bluetooth headset's own nodes. WirePlumber keeps one loopback output and input for a headset
+    // across its profiles, so a new mode or codec changes no default; only the nodes behind them
+    // come anew.
+    readonly property string headsetNodes: Pipewire.nodes.values.filter(n => (n.name ?? "").startsWith("bluez_")).map(n => `${n.id} ${n.name}`).join(" ")
 
     // Sets the output's level, up to full, as the volume keys do.
     function setVolume(v: real): void {
@@ -94,6 +98,12 @@ Singleton {
             return;
         sink.audio.muted = false;
         sink.audio.volumes = Logic.leveled(root.sinkVolumes, v, root.boostMax);
+    }
+
+    // Steps the output's level by the wheel's `steps` (`Logic.stepped`).
+    function stepVolume(steps: int): void {
+        if (steps !== 0)
+            root.setBoostedVolume(Logic.stepped(root.volume, steps));
     }
 
     function toggleMute(): void {
@@ -306,7 +316,7 @@ Singleton {
     }
 
     function setHeadsetMode(mode: string): void {
-        if (!root.headset || (mode !== "calls" && mode !== "music"))
+        if (!root.headset || (mode !== "calls" && mode !== "music") || mode === root.headsetMode)
             return;
         headsetSwitch.command = root.headsetCommand([mode]);
         headsetSwitch.running = true;
@@ -321,20 +331,33 @@ Singleton {
         return ["dot-audio", "headset", ...args];
     }
 
-    // A headset's mode changes the default devices (A2DP and HFP are nodes of their own), so a
-    // new default is when to read it again. Whoever set it (the Command menu, a headset taking
-    // over), the panel's default follows.
+    // A new default may be a headset's, so the headset is read again. Whoever set it (the Command
+    // menu, a headset taking over), the panel's default follows, once the device list holds the node:
+    // a device that has only just come is followed when its list is read. A new output is checked
+    // against the mic in use too, as moving the output alone leaves that mic heard.
     onSinkChanged: {
         root.refreshHeadset();
-        if (root.sink && root.defaults.length > 0)
+        if (root.sink && root.device(root.sink.name)) {
             root.keep(Logic.followSink(root.defaultsState, root.defaults, root.sink.name));
+            if (root.source)
+                root.keep(Logic.followSource(root.defaultsState, root.defaults, root.sink.name, root.source.name));
+        }
     }
     onSourceChanged: {
         root.refreshHeadset();
-        if (root.source && root.defaults.length > 0)
+        if (root.source && root.device(root.source.name))
             root.keep(Logic.followSource(root.defaultsState, root.defaults, root.sink?.name ?? "", root.source.name));
     }
     onDeviceNodesChanged: root.refreshDevices()
+    onHeadsetNodesChanged: root.refreshHeadset()
+    // While the panel shows: what it says is read again as it opens.
+    onMeteringChanged: {
+        if (root.metering) {
+            root.refreshSwitches();
+            root.refreshHeadset();
+            root.refreshDevices();
+        }
+    }
 
     // Nodes only report volume, mute and properties while bound.
     PwObjectTracker {
@@ -351,10 +374,22 @@ Singleton {
         }
     }
 
+    // A switch is read as it ends, and once more a moment later, as a headset may settle its
+    // profile after `wpctl` returns.
     Process {
         id: headsetSwitch
 
-        onExited: root.refreshHeadset()
+        onExited: {
+            root.refreshHeadset();
+            settled.restart();
+        }
+    }
+
+    Timer {
+        id: settled
+
+        interval: 1000
+        onTriggered: root.refreshHeadset()
     }
 
     Process {

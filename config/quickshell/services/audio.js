@@ -65,6 +65,12 @@ function leveled(volumes, v, max) {
     return current === 0 ? volumes.map(() => target) : volumes.map(x => x * target / current);
 }
 
+// The level after `steps` notches of the wheel, 5% each: never up past full, but down from a
+// boost a notch at a time, as the panel's slider may have set it.
+function stepped(volume, steps) {
+    return clamp(Math.min(volume + steps * 0.05, Math.max(1, volume)), boostMax);
+}
+
 // A channel's side, from its name as `PwAudioChannel.toString` gives it ("Front Left", "Rear
 // Right Center", "Low Frequency Effects"): -1 left, 1 right, 0 neither.
 function sideOf(channelName) {

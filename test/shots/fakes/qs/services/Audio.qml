@@ -218,6 +218,11 @@ QtObject {
         root.volume = Math.max(0, Math.min(1, v));
     }
 
+    function stepVolume(steps: int): void {
+        if (steps !== 0)
+            root.setBoostedVolume(Logic.stepped(root.volume, steps));
+    }
+
     function setBoostedVolume(v: real): void {
         root.muted = false;
         root.volume = Math.max(0, Math.min(root.boostMax, v));

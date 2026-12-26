@@ -53,10 +53,10 @@ Item {
         cursorShape: Qt.PointingHandCursor
         onClicked: root.pressed()
         onWheel: wheel => {
-            if (root.wheels)
+            wheel.accepted = root.wheels;
+            // A sideways swipe has no up or down to step.
+            if (root.wheels && wheel.angleDelta.y !== 0)
                 root.scrolled(wheel.angleDelta.y > 0 ? 1 : -1);
-            else
-                wheel.accepted = false;
         }
     }
 

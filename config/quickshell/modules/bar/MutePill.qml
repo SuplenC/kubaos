@@ -2,7 +2,7 @@ import QtQuick
 import qs.services
 
 // The mute pill on the bar's right, fed from `Audio` (`MuteView`): a press mutes a side, the wheel
-// over a circle steps its level by 5%, and a right press, or a press on a side with no device, opens
+// over a circle steps its level by 5% (the output never up past full, but down from a boost), and a right press, or a press on a side with no device, opens
 // or closes the Audio panel. A side is missing until PipeWire names its default.
 MuteView {
     level: Audio.volume
@@ -15,6 +15,6 @@ MuteView {
     onOutputPressed: Audio.toggleMute()
     onInputPressed: Audio.toggleInputMute()
     onPanelAsked: Panels.toggle("audio")
-    onOutputScrolled: steps => Audio.setVolume(Audio.volume + steps * 0.05)
+    onOutputScrolled: steps => Audio.stepVolume(steps)
     onInputScrolled: steps => Audio.setInputVolume(Audio.inputVolume + steps * 0.05)
 }
