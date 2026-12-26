@@ -232,14 +232,41 @@ impl<'a, M: Clone + 'a> Check<'a, M> {
 
 /// A checkbox's box on its own, `ticked` or not, for a part that is the control: a list's row.
 pub(crate) fn box_alone<'a, M: Clone + 'a>(look: &Look, ticked: bool, enabled: bool) -> Element<'a, M> {
+    alone(
+        look,
+        Mark::Tick(if ticked { Tick::Full } else { Tick::Empty }),
+        enabled,
+        ticked,
+    )
+}
+
+/// A checkbox's box on its own for a choice card, its tick always there and shown as far as it is
+/// ticked, fading in and out with the box.
+pub(crate) fn card_box<'a, M: Clone + 'a>(look: &Look, ticked: bool, enabled: bool) -> Element<'a, M> {
+    alone(
+        look,
+        Mark::Tick(if ticked { Tick::Full } else { Tick::Empty }),
+        enabled,
+        true,
+    )
+}
+
+/// A radio's disc on its own, `picked` or not, for a part that is the control: a choice card.
+pub(crate) fn disc_alone<'a, M: Clone + 'a>(look: &Look, picked: bool, enabled: bool) -> Element<'a, M> {
+    alone(look, Mark::Dot(picked), enabled, false)
+}
+
+/// `mark`'s box or disc on its own, fading as it is picked, with the tick where `tick`: the
+/// control is the part round it.
+fn alone<'a, M: Clone + 'a>(look: &Look, mark: Mark, enabled: bool, tick: bool) -> Element<'a, M> {
     let recipe = |r: &tokens::Recipe| color::recipe(&look.colors, look.mode, r);
     let side = f32::from(Size::Check.px());
-    let tick: Element<'a, M> = if ticked {
+    let picked = mark.picked();
+    let tick: Element<'a, M> = if tick {
         centre(look.scale, inked(look, Icon::Check, IconSize::S16))
     } else {
         widget::Space::new().into()
     };
-    let mark = Mark::Tick(if ticked { Tick::Full } else { Tick::Empty });
     let content = widget::container(tick).width(side).height(side);
     control(
         look,
@@ -248,7 +275,7 @@ pub(crate) fn box_alone<'a, M: Clone + 'a>(look: &Look, ticked: bool, enabled: b
         Ink::steady(recipe(&tokens::ON_PRIMARY_FILL)),
     )
     .face(Shape::new(look, mark))
-    .checked(ticked)
+    .checked(picked)
     .off_ink(Ink::steady(Color::TRANSPARENT))
     .enabled(enabled)
     .into()

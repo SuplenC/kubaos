@@ -37,6 +37,7 @@ use crate::snap::centre;
 use crate::tokens;
 use crate::tokens::IconSize;
 use crate::tokens::Mode;
+use crate::tokens::Opacity;
 use crate::tokens::Radius;
 use crate::tokens::Size;
 use crate::tokens::Type;
@@ -140,6 +141,9 @@ enum Tint {
     Accent,
     /// Stepped off a dialog's glass.
     OnDialog,
+    /// Lit with what it stands for: the accent's tint over the highest container, its mark in the
+    /// accent.
+    Lit,
 }
 
 /// A `size` tile showing `glyph` on the highest container, which reads on a list, a card and a
@@ -231,6 +235,16 @@ impl IconTile {
         }
     }
 
+    /// Lit with the picked lg choice card it leads: the accent at `opacity.tint` over its fill,
+    /// its symbol in the accent.
+    #[must_use]
+    pub(crate) fn lit(self) -> Self {
+        IconTile {
+            tint: Tint::Lit,
+            ..self
+        }
+    }
+
     /// On a dialog, who asks: the dialog's glass is the highest container at night, so the tile
     /// steps down to `surface_container` there; by day the glass is a step from the tile's own
     /// fill, too close to read, so the tile is `outline_variant` with its symbol or initial in
@@ -250,6 +264,10 @@ impl IconTile {
             (Tint::OnDialog, Mode::Dark) => (c.surface_container, c.on_surface_variant),
             (Tint::OnDialog, Mode::Light) => (c.outline_variant, c.on_surface),
             (Tint::Accent, _) => (c.surface_container_highest, c.primary),
+            (Tint::Lit, _) => (
+                color::mix(c.surface_container_highest, c.primary, Opacity::Tint.value()),
+                c.primary,
+            ),
             (Tint::Plain, _) => (c.surface_container_highest, c.on_surface_variant),
         };
         let side = f32::from(self.size.side().px());

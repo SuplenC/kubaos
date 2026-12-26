@@ -7,18 +7,22 @@
 //! # Owns
 //!
 //! - [`card`] and [`pressable_card`], built up with [`Card`]; [`card_header`] and [`card_actions`],
-//!   what one holds; [`choice_card`].
+//!   what one holds.
+//! - Through [`choice`]: [`choice_card`] and [`choice_group`], cards to pick from.
+
+mod choice;
 
 use iced::Background;
-use iced::Border;
 use iced::Element;
 use iced::Length;
-use iced::Shadow;
-use iced::Theme;
 use iced::widget;
 use iced::widget::container;
 
-use crate::color;
+pub use self::choice::ChoiceCard;
+pub use self::choice::ChoiceSize;
+pub use self::choice::Picks;
+pub use self::choice::choice_card;
+pub use self::choice::choice_group;
 use crate::component::button::Kind;
 use crate::component::button::Preview;
 use crate::component::button_bar::ButtonBar;
@@ -36,7 +40,6 @@ use crate::layout::Inset;
 use crate::layout::row;
 use crate::layout::stack;
 use crate::look::Look;
-use crate::look::radius;
 use crate::probe;
 use crate::probe::Fixed;
 use crate::snap::whole;
@@ -212,53 +215,4 @@ pub fn card_header<'a, M: 'a>(
 /// `bar` as it ends a card: its lead `Tonal`, and nothing hung past the card's padding.
 pub fn card_actions<'a, M: Clone + 'a>(look: &Look, bar: ButtonBar<'a, M>) -> Element<'a, M> {
     bar.lead_as(Kind::Tonal).no_hang().view(look)
-}
-
-/// One of a few cards to pick from. The picked one takes the secondary container and an accent
-/// hairline; focus is the cold ring, since the accent already means picked here. Without `on_pick`
-/// it is disabled: the card is the disabled container, with no hover and no ring, and the caller
-/// builds `content` at the disabled opacity (`look.faded(Opacity::DisabledContent.value())`), since
-/// iced can't dim what it is given.
-pub fn choice_card<'a, M: Clone + 'a>(
-    look: &Look,
-    content: impl Into<Element<'a, M>>,
-    picked: bool,
-    on_pick: Option<M>,
-    focused: bool,
-) -> Element<'a, M> {
-    let c = look.colors;
-    let hairline = look.hairline();
-    let enabled = on_pick.is_some();
-    let pressable = widget::button(content)
-        .width(Length::Fill)
-        .padding(Inset::all(Space::S16).padding())
-        .on_press_maybe(on_pick)
-        .style(move |_theme: &Theme, status| {
-            let fill = if !enabled {
-                color::alpha(c.on_surface, Opacity::DisabledContainer.value())
-            } else if picked {
-                c.secondary_container
-            } else if enabled && matches!(status, widget::button::Status::Hovered) {
-                color::mix(c.surface_container_low, c.on_surface, Opacity::Hover.value())
-            } else {
-                color::alpha(c.surface_container_low, Opacity::Well.value())
-            };
-            widget::button::Style {
-                background: Some(Background::Color(fill)),
-                text_color: c.on_surface,
-                border: Border {
-                    color: if picked && enabled {
-                        c.primary
-                    } else {
-                        c.outline_variant
-                    },
-                    width: hairline,
-                    radius: radius(CORNER).into(),
-                },
-                shadow: Shadow::default(),
-                snap: true,
-            }
-        });
-    let view: Element<'a, M> = focus_ring(look, pressable, CORNER, focused && enabled, Tone::Cold).into();
-    probe::component("ChoiceCard", ["", "", ""], Fixed::HOLDS, view)
 }

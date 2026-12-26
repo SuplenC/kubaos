@@ -14,7 +14,8 @@ Item {
     property bool shown: false
     // The tone the glow lights in, as `FocusRing`'s.
     property string tone: "accent"
-    // `content` for content drawn in its tone with nothing under it, `label` for a label on a fill.
+    // `content` for content drawn in its tone with nothing under it, `label` for a label on a fill,
+    // `near` for words lit as the neon is, glowing as far as a control's near glow.
     property string which: "content"
     // How brightly the signs burn, 0 to 1.
     property real signs: K.Look.signs
@@ -49,8 +50,8 @@ Item {
             return c.primary;
         }
     }
-    readonly property real reach: root.which === "label" ? Tokens.focus.label_near : Tokens.focus.content_near
-    readonly property real strength: root.which === "label" ? Tokens.focus.label_glow : Tokens.focus.content_glow
+    readonly property real reach: root.which === "label" ? Tokens.focus.label_near : root.which === "near" ? Tokens.focus.near : Tokens.focus.content_near
+    readonly property real strength: root.which === "label" ? Tokens.focus.label_glow : root.which === "near" ? Tokens.focus.near_opacity : Tokens.focus.content_glow
     readonly property int bands: Math.ceil(root.reach * root.dpr - 1e-3)
     // The sides' and corners' directions, as how far across and down for each device pixel out.
     readonly property var directions: [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]].map(([across, down]) => ({

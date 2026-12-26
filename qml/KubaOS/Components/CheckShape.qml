@@ -17,6 +17,8 @@ Item {
     // How brightly the signs burn, 0 to 1: the control's.
     property real signs: K.Look.signs
 
+    // Whether it draws its own focus line: not as a choice card's mark, whose card has the line.
+    property bool ringed: true
     // How far picked it is, 0 to 1, over `short`.
     property real checked: root.picked ? 1 : 0
     // The mark's colour: the fill's label, brightening lit with the signs on; grey when disabled.
@@ -70,7 +72,7 @@ Item {
 
     K.FocusRing {
         z: 1
-        shown: root.control.focused && root.control.enabled
+        shown: root.ringed && root.control.focused && root.control.enabled
         filled: root.picked
         line: [Tokens.color.primary_fill_line, Tokens.color.primary_fill_glass]
         hot: true

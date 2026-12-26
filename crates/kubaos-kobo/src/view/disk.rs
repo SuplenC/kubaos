@@ -13,8 +13,10 @@ use kubaos_core::probe::DiskInfo;
 use kubaos_core::probe::Probe;
 use kubaos_ui::Look;
 use kubaos_ui::color;
+use kubaos_ui::component::card::ChoiceCard;
 use kubaos_ui::component::card::card;
 use kubaos_ui::component::card::choice_card;
+use kubaos_ui::component::card::choice_group;
 use kubaos_ui::component::chip::ChipKind;
 use kubaos_ui::component::field::labelled;
 use kubaos_ui::component::list::list;
@@ -34,7 +36,6 @@ use kubaos_ui::layout::stack;
 use kubaos_ui::look::radius;
 use kubaos_ui::text::text;
 use kubaos_ui::tokens::IconSize;
-use kubaos_ui::tokens::Opacity;
 use kubaos_ui::tokens::Radius;
 use kubaos_ui::tokens::Shadow as ShadowToken;
 use kubaos_ui::tokens::Size;
@@ -202,41 +203,25 @@ fn layout_bar<'a>(d: &'a DiskInfo, mode: DiskMode, encrypt: bool, look: &Look) -
 }
 
 /// One of the two ways to use the disk: its symbol and name, and what it means for this disk.
-fn mode_card<'a>(
-    app: &'a App,
+fn mode_card(
+    app: &App,
     glyph: Icon,
-    title: &'a str,
+    title: &str,
     sub: String,
     mode: DiskMode,
     on_pick: Option<Message>,
-    look: &Look,
-) -> El<'a> {
-    let c = look.colors;
+) -> ChoiceCard<Message> {
     let picked = app.form.disk_mode.unwrap_or(DiskMode::Whole) == mode;
-    let dim = |colour: Color| {
-        if on_pick.is_some() {
-            colour
-        } else {
-            color::alpha(colour, Opacity::DisabledContent.value())
-        }
-    };
-    let (main, muted) = if picked {
-        (
-            c.on_secondary_container,
-            color::alpha(c.on_secondary_container, Opacity::SubduedText.value()),
-        )
-    } else {
-        (c.on_surface, c.on_surface_variant)
-    };
-    let content = stack(look, Space::S4)
-        .push(
-            row(look, Space::S8)
-                .center()
-                .push(icon(look, glyph, IconSize::S20, dim(main)))
-                .push(text(title, Type::Subheading, dim(main))),
-        )
-        .push(text(sub, Type::Small, dim(muted)));
-    choice_card(look, content, picked, on_pick, picked && app.is_focused(F::DiskMode))
+    let card = choice_card(title)
+        .glyph(glyph)
+        .subtitle(sub)
+        .picked(picked)
+        .focused(picked && app.is_focused(F::DiskMode))
+        .disabled(on_pick.is_none());
+    match on_pick {
+        Some(message) => card.on_pick(message),
+        None => card,
+    }
 }
 
 /// A setting with a switch: its symbol, its name and what it does, the switch at the end.
@@ -331,26 +316,29 @@ fn disk_modes<'a>(app: &'a App, d: &DiskInfo, probe: &Probe, look: &Look) -> El<
             others.map(|o| format!(", {o} included")).unwrap_or_default()
         ),
     };
-    let modes = grid(look, 2, Space::S16)
-        .push(mode_card(
-            app,
-            Icon::Storage,
-            "Install alongside",
-            free_sub,
-            DiskMode::FreeSpace,
-            d.fits_dual_boot(probe)
-                .then_some(Message::DiskModePick(DiskMode::FreeSpace)),
-            look,
-        ))
-        .push(mode_card(
-            app,
-            Icon::Warning,
-            "Erase the whole disk",
-            whole_sub,
-            DiskMode::Whole,
-            Some(Message::DiskModePick(DiskMode::Whole)),
-            look,
-        ));
+    let modes = choice_group(
+        look,
+        2,
+        [
+            mode_card(
+                app,
+                Icon::Storage,
+                "Install alongside",
+                free_sub,
+                DiskMode::FreeSpace,
+                d.fits_dual_boot(probe)
+                    .then_some(Message::DiskModePick(DiskMode::FreeSpace)),
+            ),
+            mode_card(
+                app,
+                Icon::Warning,
+                "Erase the whole disk",
+                whole_sub,
+                DiskMode::Whole,
+                Some(Message::DiskModePick(DiskMode::Whole)),
+            ),
+        ],
+    );
     widget::container(modes).id(ids::REVEAL_MODE).into()
 }
 

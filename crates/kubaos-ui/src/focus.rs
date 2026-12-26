@@ -702,6 +702,9 @@ pub enum ContentGlow {
     /// A sign lit on its own (a reached step's symbol in a rail): a control's whole glow, near and
     /// far ([`glow`]), round its strokes.
     Control,
+    /// A lit card's words and marks (a picked lg choice card's title): a control's near glow alone,
+    /// [`tokens::FOCUS_NEAR_OPACITY`] over [`tokens::FOCUS_NEAR`].
+    Near,
 }
 
 impl ContentGlow {
@@ -711,6 +714,7 @@ impl ContentGlow {
             ContentGlow::Content => tokens::FOCUS_CONTENT_NEAR,
             ContentGlow::Label => tokens::FOCUS_LABEL_NEAR,
             ContentGlow::Control => tokens::FOCUS_FAR,
+            ContentGlow::Near => tokens::FOCUS_NEAR,
         }
     }
 
@@ -720,6 +724,7 @@ impl ContentGlow {
             ContentGlow::Content => fade(d, tokens::FOCUS_CONTENT_NEAR, tokens::FOCUS_CONTENT_GLOW),
             ContentGlow::Label => fade(d, tokens::FOCUS_LABEL_NEAR, tokens::FOCUS_LABEL_GLOW),
             ContentGlow::Control => glow(d),
+            ContentGlow::Near => fade(d, tokens::FOCUS_NEAR, tokens::FOCUS_NEAR_OPACITY),
         }
     }
 }
@@ -866,6 +871,9 @@ pub enum Drawn {
     Words(String, Type),
     /// Words on one line cut where they don't fit, as [`crate::text::line`] cuts them.
     Line(String, Type),
+    /// Words wrapped between words to the width they are given, as [`crate::text::text`] wraps
+    /// them: a choice card's title.
+    Wrapped(String, Type),
     /// A symbol at a size, as [`crate::icon::icon`] draws it.
     Symbol(Icon, IconSize),
     /// A morphing symbol at a size, as [`crate::icon::morphing`] draws it: its glow follows its
@@ -967,6 +975,22 @@ impl<M> Glowing<'_, M> {
         use iced::advanced::text::Renderer as _;
         let at = bounds.position();
         match drawn {
+            Drawn::Wrapped(words, style) => renderer.fill_text(
+                text::Text {
+                    content: words.clone(),
+                    bounds: Size::new(bounds.width, bounds.height),
+                    size: Pixels(f32::from(style.size())),
+                    line_height: line_height(*style),
+                    font: font(*style),
+                    align_x: text::Alignment::Default,
+                    align_y: alignment::Vertical::Top,
+                    shaping: text::Shaping::default(),
+                    wrapping: text::Wrapping::Word,
+                },
+                at,
+                color,
+                clip,
+            ),
             Drawn::Words(words, style) | Drawn::Line(words, style) => renderer.fill_text(
                 text::Text {
                     content: words.clone(),

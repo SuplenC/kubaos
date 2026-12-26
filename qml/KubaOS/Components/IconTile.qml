@@ -33,6 +33,9 @@ Item {
     // Its symbol in the accent: the one of a list that comes first, as the default keyboard
     // layout's star.
     property bool accent: false
+    // How far it is lit, 0 to 1: a picked lg choice card's tile, tinted `primary` at `opacity.tint`
+    // and its symbol in `primary`.
+    property real lit: 0
     // On a dialog, who asks: the dialog's glass is the highest container at night, so the tile
     // steps down to `surface_container` there; by day the glass is a step from the tile's own fill,
     // too close to read, so the tile is `outline_variant` with its symbol or initial in
@@ -47,7 +50,7 @@ Item {
     readonly property int side: root.size === "Sm" ? Tokens.size.control_sm : root.size === "Lg" ? Tokens.size.control_lg : Tokens.size.control_md
     readonly property int glyph: root.size === "Sm" ? Tokens.type.body.icon : root.size === "Lg" ? Tokens.type.headline.icon : Tokens.icon.two_line
     readonly property bool day: Tokens.mode === "light"
-    readonly property color ink: root.danger ? Tokens.color.on_error : root.onDialog && root.day ? Tokens.color.on_surface : root.accent ? Tokens.color.primary : Tokens.color.on_surface_variant
+    readonly property color ink: root.danger ? Tokens.color.on_error : root.onDialog && root.day ? Tokens.color.on_surface : root.accent ? Tokens.color.primary : K.Look.mix(Tokens.color.on_surface_variant, Tokens.color.primary, root.lit)
     // The letter in the style whose icon is the tile's symbol box, so its line is that box.
     readonly property QtObject letterStyle: root.size === "Sm" ? Tokens.type.body_strong : root.size === "Lg" ? Tokens.type.headline : Tokens.type.subheading
     readonly property bool counts: root.count > 1
@@ -168,7 +171,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Tokens.radius.control
-        color: root.danger ? Tokens.color.error : root.onDialog ? (root.day ? Tokens.color.outline_variant : Tokens.color.surface_container) : K.Look.mix(Tokens.color.surface_container_highest, Tokens.color.surface_bright, root.day ? 0 : root.lift * Tokens.elevation.lighter_at_night)
+        color: root.danger ? Tokens.color.error : root.onDialog ? (root.day ? Tokens.color.outline_variant : Tokens.color.surface_container) : K.Look.mix(K.Look.mix(Tokens.color.surface_container_highest, Tokens.color.surface_bright, root.day ? 0 : root.lift * Tokens.elevation.lighter_at_night), Tokens.color.primary, Tokens.opacity.tint * root.lit)
     }
 
     K.Icon {
