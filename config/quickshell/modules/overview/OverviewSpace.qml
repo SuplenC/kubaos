@@ -4,7 +4,8 @@ import "overview.js" as Model
 
 // One workspace's miniature: its card on the shell's glass at its place in the grid, which the
 // wallpaper behind the Overview shows through, its line `stroke.thin` of `outline` in place of the
-// glass's ring. Its windows ride on it (`OverviewWindow.qml`), drawn by the surface over every card.
+// glass's ring. Its windows ride on it (`OverviewWindow.qml`), drawn by the surface over every
+// card.
 //
 // The screen's shown workspace flies: closed, it is the desktop itself, the screen less the bar's
 // band, its card thinned to nothing; as the Overview opens it shrinks into its place over `long`
@@ -101,7 +102,8 @@ Item {
     y: root.drawn.y
     width: root.drawn.w
     height: root.drawn.h
-    // Over the delete slot when carried, waiting or landing; the screen's own desktop over the others.
+    // Over the delete slot when carried, waiting or landing; the screen's own desktop over the
+    // others.
     z: root.carried || root.waiting || root.binned || Overview.landing?.id === root.key ? 40 : root.home ? 2 : 1
     opacity: (root.binned ? 0 : root.arrive) * (root.refused ? K.Tokens.opacity.locked : 1) * (Overview.pending?.covered && root.waiting ? 0 : 1)
     scale: root.binned ? 0 : K.Tokens.scale.behind + (1 - K.Tokens.scale.behind) * root.arrive
@@ -143,8 +145,7 @@ Item {
 
         SequentialAnimation {
             PauseAnimation {
-                // design-allow(duration): whether it is arriving, its share 1, not a time.
-                duration: Overview.reduced || arriving.targetValue < 1 || root.home ? 0 : [0, K.Tokens.duration.swap_lag, K.Tokens.duration.micro, K.Tokens.duration.micro + K.Tokens.duration.swap_lag][root.rank]
+                duration: Overview.reduced || arriving.targetValue <= 0 || root.home ? K.Tokens.duration.instant : [K.Tokens.duration.instant, K.Tokens.duration.swap_lag, K.Tokens.duration.micro, K.Tokens.duration.micro + K.Tokens.duration.swap_lag][root.rank]
             }
 
             NumberAnimation {

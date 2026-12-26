@@ -20,8 +20,8 @@ Item {
     readonly property var desk: Overview.desk
     readonly property var view: Model.viewOf(Overview.views, root.screenName)
     readonly property point at: root.view ? Qt.point(root.view.at.x, root.view.at.y) : Qt.point(0, 0)
-    // The screen the keyboard is on now, which the frame gives the keyboard to as the pointer moves:
-    // Hyprland's, or, with none yet, the one the desk names.
+    // The screen the keyboard is on now, which the frame gives the keyboard to as the pointer
+    // moves: Hyprland's, or, with none yet, the one the desk names.
     readonly property bool focusedScreen: Hypr.focusedScreen ? Hypr.focusedScreen.name === root.screenName : root.desk !== null && root.desk.focused === root.screenName
     // Whether its keys are the ones that take a key pressed now.
     readonly property bool holdsKeys: keys.focus
@@ -285,8 +285,8 @@ Item {
 
     // How both drags go, on the focused screen: a Tip line on the shell's glass at the left end of
     // the bottom margin, under every miniature, the delete slot's corner left free. It shows every
-    // time until both drags have been made with the pointer, then sinks `space.s16` as it fades over
-    // `medium`, for good.
+    // time until both drags have been made with the pointer, then sinks `space.s16` as it fades
+    // over `medium`, for good.
     Item {
         id: tip
 

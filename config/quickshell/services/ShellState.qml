@@ -6,9 +6,10 @@ import Quickshell.Io
 import qs.settings
 
 // What the shell's own panels change and remember across restarts, in one file,
-// `~/.local/state/quickshell/kubaos.json`: the wallpaper motion mode (`Motion`), whether
-// Bluetooth lists its unnamed devices (`Bt`) and the Overview's drags made, which end its tip. One
-// file has one writer, as each write puts the whole of it. The Command menu's on/off pairs read it too (crates/kotodama-kubaos, states.rs).
+// `~/.local/state/quickshell/kubaos.json`: the wallpaper motion mode (`Motion`), whether Bluetooth
+// lists its unnamed devices (`Bt`) and the Overview's drags made, which end its tip. One file has
+// one writer, as each write puts the whole of it. The Command menu's on/off pairs read it too
+// (crates/kotodama-kubaos, states.rs).
 Singleton {
     id: root
 

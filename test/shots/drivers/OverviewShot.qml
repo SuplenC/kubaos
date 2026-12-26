@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import KubaOS.Components as K
 import qs.services
 import qs.modules.overview
@@ -20,9 +21,10 @@ import "../imports/qs/modules/overview/overview.js" as Model
 //   lit=ID                       the keyboard's selection on workspace ID
 //   window=ADDRESS               the window lifted from its middle
 //   space=ID                     workspace ID lifted from its middle
-//   to=space:ID[:WINDOW:SIDE]    the pointer where that target is proposed; also between:BLOCK:INDEX,
-//                                plus:BLOCK, refused:BLOCK, bin, edge (just inside the delete
-//                                slot's reach, far from it), loose (off every place)
+//   to=space:ID[:WINDOW:SIDE]    the pointer where that target is proposed; also
+//                                between:BLOCK:INDEX, plus:BLOCK, refused:BLOCK, bin, edge (just
+//                                inside the delete slot's reach, far from it), loose (off every
+//                                place)
 //   cross=SHARE                  the pointer that share of the way from where it was lifted
 //   drop                         let go
 //   left=SHARE                   what waits in the slot has that share of its time left
@@ -40,6 +42,8 @@ QtObject {
     readonly property var steps: driver.args.slice(4)
     readonly property var m: Overview.m
     property var surfaces: []
+    // The shots' screen, as every scenario's.
+    readonly property ShellScreen shot: ShellScreen {}
     property point lifted: Qt.point(0, 0)
 
     // The mockup's desks at the shots' scale: the centre screen is the shot.
@@ -348,10 +352,8 @@ QtObject {
 
     // Every screen of the view, fitted into the shot and centred.
     property Window window: Window {
-        // design-allow(size): the shots' screen, as every scenario's.
-        width: 1600
-        // design-allow(size): the shots' screen, as every scenario's.
-        height: 1000
+        width: driver.shot.width
+        height: driver.shot.height
         visible: true
         color: K.Tokens.color.surface_container_lowest
 

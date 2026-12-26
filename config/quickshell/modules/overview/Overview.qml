@@ -7,8 +7,8 @@ import KubaOS.Components as K
 import qs.services
 import "overview.js" as Model
 
-// The Overview's world, once for every screen: whether it is open, the desk read from Hyprland as it
-// opens, what is carried and where, what waits in the delete slot, the keyboard's selection and
+// The Overview's world, once for every screen: whether it is open, the desk read from Hyprland as
+// it opens, what is carried and where, what waits in the delete slot, the keyboard's selection and
 // the drags learned. Each screen's frame draws its part (`OverviewSurface.qml`, in
 // `modules/frame/Frame.qml`); the rules are `overview.js`'s. What it asks of Hyprland goes through
 // the Hypr service, as the bar's and the binds' asks do.
@@ -31,8 +31,8 @@ Singleton {
     property bool still: false
 
     property var desk: null
-    // `{ kind, id, from, fromIndex, target, grab, own, scale }`: what is carried, `grab` the share of
-    // its box the pointer holds it by, `own` its box away from any place.
+    // `{ kind, id, from, fromIndex, target, grab, own, scale }`: what is carried, `grab` the share
+    // of its box the pointer holds it by, `own` its box away from any place.
     property var carry: null
     // The pointer in the world, while something is carried.
     property point pointer: Qt.point(0, 0)
@@ -275,7 +275,8 @@ Singleton {
     }
 
     // Read again once Hyprland's events settle, the keys handed on, what waits in the slot kept out
-    // and noted again as it now stands. One asked for while something is carried runs after the drop.
+    // and noted again as it now stands. One asked for while something is carried runs after the
+    // drop.
     function resync(): void {
         if (!root.open || root.given)
             return;
@@ -376,11 +377,10 @@ Singleton {
             fromIndex: group.keys.indexOf(key),
             target: null,
             scale: box.s,
+            // Where it was taken, a share of its width and of its height.
             grab: {
-                // design-allow(size): where it was taken, a share of its width from 0 to 1, not a length.
-                x: Math.min(1, Math.max(0, (point.x - box.x - rect.x * box.s) / (rect.w * box.s))),
-                // design-allow(size): where it was taken, a share of its height from 0 to 1, not a length.
-                y: Math.min(1, Math.max(0, (point.y - box.y - rect.y * box.s) / (rect.h * box.s)))
+                x: Model.shareOf(point.x - box.x - rect.x * box.s, rect.w * box.s),
+                y: Model.shareOf(point.y - box.y - rect.y * box.s, rect.h * box.s)
             }
         };
         carry.own = Model.ownOf(root.desk, carry, box.s, root.m);
@@ -625,7 +625,8 @@ Singleton {
         return where;
     }
 
-    // A thing deleted from the slot, shrinking out of sight over `medium` before it leaves the desk.
+    // A thing deleted from the slot, shrinking out of sight over `medium` before it leaves the
+    // desk.
     property var binned: null
 
     Timer {

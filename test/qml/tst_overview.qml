@@ -740,4 +740,11 @@ TestCase {
         compare(Model.rankOf(desk, suite.keyOf(desk, 24)), 3);
         compare(Model.rankOf(desk, suite.keyOf(desk, 31)), 3);
     }
+
+    function test_where_a_thing_is_taken_is_a_share_held_within_it() {
+        compare(Model.shareOf(suite.m.windowGap, 4 * suite.m.windowGap), 0.25);
+        compare(Model.shareOf(-suite.m.windowGap, suite.m.windowGap), 0);
+        compare(Model.shareOf(2 * suite.m.windowGap, suite.m.windowGap), 1);
+        compare(Model.shareOf(suite.m.windowGap, 0), 0);
+    }
 }

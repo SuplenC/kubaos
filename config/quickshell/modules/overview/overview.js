@@ -3,20 +3,20 @@
 // The Overview's world and its rules: the screens, the workspace groups each holds and the windows
 // on each workspace, read from Hyprland as the Overview opens; how a screen's grid is laid out;
 // where a carried window or workspace would land under the pointer, and what letting it go there
-// asks of Hyprland; what refuses. The mockup's rules (`design/mockups/src/pages/shell/overview-model.ts`
-// and `overview-parts.ts`), on Hyprland's workspaces: each group's places are workspace ids, which
-// stay, and what moves is the windows on them, as the bar's carry moves them
-// (`config/hypr/workspace_blocks.lua`). It knows nothing of QML: `Overview.qml` reads Hyprland into
-// the plain data `deskOf` takes and draws what this works out, and `test/qml/tst_overview.qml`
-// holds every rule to the mockup's cases.
+// asks of Hyprland; what refuses. The mockup's rules
+// (`design/mockups/src/pages/shell/overview-model.ts` and `overview-parts.ts`), on Hyprland's
+// workspaces: each group's places are workspace ids, which stay, and what moves is the windows on
+// them, as the bar's carry moves them (`config/hypr/workspace_blocks.lua`). It knows nothing of
+// QML: `Overview.qml` reads Hyprland into the plain data `deskOf` takes and draws what this works
+// out, and `test/qml/tst_overview.qml` holds every rule to the mockup's cases.
 //
 // A workspace is known here by a key of its own, which stays with its windows while the Overview is
 // open, so its miniature is one item for its whole life: carried within its group, it keeps its key
 // and takes another place's id. Every length is in logical pixels; a point or a box "in the world"
 // is in the desk's own, every screen at the place Hyprland's layout gives it.
 //
-// The measures every function takes are the design tokens, as `measuresOf` in `Overview.qml` hands
-// them on: `margin` (`space.s48`), `gutter` (`space.s24`), `apart` (`space.s32`), `label`
+// The measures every function takes are the design tokens, as `m` in `Overview.qml` hands them
+// on: `margin` (`space.s48`), `gutter` (`space.s24`), `apart` (`space.s32`), `label`
 // (`size.chip` and `space.s8`), `bar` (`size.bar`), `windowGap` (`size.gap`), `snap`, `snapLeast`,
 // `carried`, `dropReach` (the `scale` tokens of those names), `dropSlot` (`size.drop_slot`),
 // `slotPad` (`space.s16`), `slotInset` (`space.s48`) and `dpr`, the screen's device pixel ratio.
@@ -142,8 +142,9 @@ function siblingsOf(rects, removed, gap) {
     return [];
 }
 
-// `rects` (window -> box) once window `key` has left: its sibling's windows (`siblingsOf`) stretched
-// over the box the two halves made, as dwindle gives a closed window's room to its neighbour.
+// `rects` (window -> box) once window `key` has left: its sibling's windows (`siblingsOf`)
+// stretched over the box the two halves made, as dwindle gives a closed window's room to its
+// neighbour.
 function closeUp(rects, key, gap) {
     const removed = rects[key];
     const next = {};
@@ -827,8 +828,8 @@ function slotBox(view, shape, m) {
     };
 }
 
-// Whether `point` is in the delete slot's reach on `view`: on that screen, within `scale.drop_reach`
-// of its shorter side from the empty slot's middle.
+// Whether `point` is in the delete slot's reach on `view`: on that screen, within
+// `scale.drop_reach` of its shorter side from the empty slot's middle.
 function overBin(view, point, m) {
     if (!view || !inside(point, { x: view.at.x, y: view.at.y, w: view.size.w, h: view.size.h }))
         return false;
@@ -1229,4 +1230,9 @@ function rankOf(desk, key) {
     if (group.waits || shown === undefined || !group.keys.includes(shown))
         return 3;
     return Math.min(3, Math.abs(group.keys.indexOf(key) - group.keys.indexOf(shown)));
+}
+
+// How far `at` lies along `length`, from 0 at its start to 1 at its end, held within them.
+function shareOf(at, length) {
+    return length > 0 ? Math.min(1, Math.max(0, at / length)) : 0;
 }
