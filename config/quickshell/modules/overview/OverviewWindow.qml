@@ -124,8 +124,14 @@ Item {
         }
     }
 
-    x: root.drawn.x
-    y: root.drawn.y
+    // Riding on a refused workspace, it lies in that workspace's dimmed layer, dimmed as one with
+    // it.
+    readonly property Item lying: root.cut && root.space.refused ? root.space.lying : null
+
+    onLyingChanged: root.parent = root.lying ?? root.surface.ground
+
+    x: root.drawn.x - (root.lying ? root.lying.x : 0)
+    y: root.drawn.y - (root.lying ? root.lying.y : 0)
     width: root.drawn.w
     height: root.drawn.h
     // Over everything when loose or landing; else on its miniature, a floating one over the tiles.
@@ -168,11 +174,12 @@ Item {
     }
 
     // How far it is drawn below the size it is carried at while loose, as the delete slot shrinks
-    // it: its corner and its shadow shrink with the card, as the whole card is scaled, and grow
-    // back as it glides out. Over a workspace or a group's slot it takes that place's own size.
+    // it: its corner, its lit line and its shadow shrink with the card, as the whole card is
+    // scaled, and grow back as it glides out. Over a workspace or a group's slot it takes that
+    // place's own size. Riding on its workspace, it shrinks as that workspace does.
     readonly property var own: root.carried ? Overview.carry.own : root.waiting ? Overview.pending.own : null
     readonly property bool fitted: root.carried && (Overview.carry.target?.kind === "space" || Overview.carry.target?.kind === "plus")
-    readonly property real k: root.own && !root.fitted && root.own.w > 0 ? Math.min(1, root.drawn.w / root.own.w) : root.binned ? root.lastK : 1
+    readonly property real k: root.cut ? root.space.k : root.own && !root.fitted && root.own.w > 0 ? Math.min(1, root.drawn.w / root.own.w) : root.binned ? root.lastK : 1
     property real lastK: 1
 
     onKChanged: {
@@ -215,8 +222,8 @@ Item {
 
         opacity: root.dim
 
-        x: root.cut ? root.space.x - root.x : 0
-        y: root.cut ? root.space.y - root.y : 0
+        x: root.cut ? root.space.drawn.x - root.drawn.x : 0
+        y: root.cut ? root.space.drawn.y - root.drawn.y : 0
         width: root.cut ? root.space.width : root.width
         height: root.cut ? root.space.height : root.height
         radius: root.cut ? root.space.corner : root.corner
@@ -228,12 +235,22 @@ Item {
             width: root.width
             height: root.height
 
-            // A window's glass shadow, cut with it where the card ends.
-            K.Shadowed {
-                anchors.fill: parent
+            // A window's glass shadow, cut with it where the card ends, scaled with it.
+            Item {
+                width: parent.width / root.k
+                height: parent.height / root.k
                 visible: root.cut
-                corner: root.corner
-                opaque: true
+
+                transform: Scale {
+                    xScale: root.k
+                    yScale: root.k
+                }
+
+                K.Shadowed {
+                    anchors.fill: parent
+                    corner: root.corner / root.k
+                    opaque: true
+                }
             }
 
             // Its own surface under the picture, until the picture comes.
@@ -254,14 +271,14 @@ Item {
             }
 
             // The focused window's lit tube on its edge, as the desktop draws the active window's,
-            // at the window's own scale, never under a device pixel: `primary_core` by night,
-            // `primary` by day.
+            // at the window's own scale, never under a device pixel but where the slot shrinks its
+            // workspace: `primary_core` by night, `primary` by day.
             Rectangle {
                 anchors.fill: parent
                 visible: root.focused
                 radius: root.corner
                 color: "transparent"
-                border.width: K.Look.stroke(K.Tokens.focus.tube * root.zoom, root.dpr)
+                border.width: K.Look.stroke(K.Tokens.focus.tube * root.zoom, root.dpr) * root.k
                 border.color: K.Tokens.mode === "light" ? K.Tokens.color.primary : K.Tokens.color.primary_core
             }
         }

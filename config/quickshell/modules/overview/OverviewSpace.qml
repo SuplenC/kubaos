@@ -39,12 +39,15 @@ Item {
     readonly property int rank: root.group ? Model.rankOf(root.desk, root.key) : 3
     readonly property bool refused: root.carried && Overview.carry.target?.kind === "refused"
 
-    // Where its place wants it in the world, `{ x, y, w, h }`.
+    // Where its place wants it in the world, `{ x, y, w, h }`: deleted from the slot, where it last
+    // waited there, so it shrinks in the slot.
     readonly property var wanted: {
         if (root.carried)
             return Overview.carriedBox();
         if (root.waiting)
             return Overview.waitingBox();
+        if (root.binned)
+            return root.lastLoose;
         const box = Model.worldBox(Overview.views, {
             kind: "space",
             space: root.key
@@ -57,6 +60,7 @@ Item {
             w: 0,
             h: 0
         })
+    property var lastLoose: root.lastPlace
 
     // The desktop it flies to, the screen less the bar's band, in the world.
     readonly property var desktop: root.view ? {
@@ -107,7 +111,11 @@ Item {
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
 
     onWantedChanged: {
-        if (!root.carried && !root.waiting && root.wanted)
+        if (!root.wanted || root.binned)
+            return;
+        if (root.carried || root.waiting)
+            root.lastLoose = root.wanted;
+        else
             root.lastPlace = root.wanted;
     }
     onScreenChanged: {
@@ -115,21 +123,28 @@ Item {
             root.lastScreen = root.screen;
     }
 
-    x: root.drawn.x
-    y: root.drawn.y
+    // Refused, it lies in the surface's dimmed layer with its windows, dimmed as one with them.
+    readonly property Item lying: root.refused ? root.surface.dimmed : null
+
+    onLyingChanged: root.parent = root.lying ?? root.surface.ground
+
+    x: root.drawn.x - (root.lying ? root.lying.x : 0)
+    y: root.drawn.y - (root.lying ? root.lying.y : 0)
     width: root.drawn.w
     height: root.drawn.h
     // Over the delete slot when carried, waiting or landing; the screen's own desktop over the
     // others.
     z: root.carried || root.waiting || root.binned || Overview.landing?.id === root.key ? 40 : root.home ? 2 : 1
-    opacity: (root.binned ? 0 : root.arrive) * (root.refused ? K.Tokens.opacity.locked : 1) * (Overview.pending?.covered && root.waiting ? 0 : 1)
+    opacity: (root.binned ? 0 : root.arrive) * (Overview.pending?.covered && root.waiting ? 0 : 1)
     scale: root.binned ? 0 : K.Tokens.scale.behind + (1 - K.Tokens.scale.behind) * root.arrive
     visible: root.view !== null && root.opacity > 0
 
+    // With no place of its own for a moment, as its screen leaves the world, it stays where it last
+    // stood in the grid.
     Glider {
         id: glider
 
-        want: root.wanted
+        want: root.wanted ?? root.lastPlace
     }
 
     Connections {
@@ -196,10 +211,12 @@ Item {
             yScale: root.k
         }
 
+        // Off its place, carried, in the slot or landing, it casts the lifted shadow.
         K.Glass {
             anchors.fill: parent
             radius: Math.round(root.corner / root.k)
             behind: root.inSlot ? null : root.behind
+            lifted: root.carried || root.waiting || root.binned || Overview.landing?.id === root.key
         }
     }
 

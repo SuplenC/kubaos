@@ -35,6 +35,11 @@ Item {
         return root.minis[key] ?? null;
     }
 
+    // Where the parts lie in the world, and the layer a refused workspace and its windows are
+    // dimmed in as one.
+    readonly property Item ground: world
+    readonly property Item dimmed: refusedLayer
+
     function register(key: string, item: Item): void {
         const next = Object.assign({}, root.minis);
         if (item)
@@ -181,8 +186,8 @@ Item {
             }
 
             z: 403
-            x: carriedRing.last?.x ?? 0
-            y: carriedRing.last?.y ?? 0
+            x: carriedRing.last?.drawn.x ?? 0
+            y: carriedRing.last?.drawn.y ?? 0
             width: carriedRing.last?.width ?? 0
             height: carriedRing.last?.height ?? 0
 
@@ -190,6 +195,25 @@ Item {
                 shown: carriedRing.mini !== null && Overview.carry.target?.kind !== "bin"
                 tone: "accent"
             }
+        }
+
+        // A refused workspace, its card and the windows on it, dimmed as one, so its windows hide
+        // its glass as they do undimmed; padded so its lifted shadow is drawn whole. Its lit line
+        // stays whole, over it.
+        Item {
+            id: refusedLayer
+
+            readonly property Item mini: carriedRing.mini
+            readonly property bool on: refusedLayer.mini !== null && Overview.carry?.target?.kind === "refused"
+            readonly property real pad: K.Tokens.shadow.lifted.y + 2 * K.Tokens.shadow.lifted.blur
+
+            z: 40
+            x: refusedLayer.on ? refusedLayer.mini.drawn.x - refusedLayer.pad : 0
+            y: refusedLayer.on ? refusedLayer.mini.drawn.y - refusedLayer.pad : 0
+            width: refusedLayer.on ? refusedLayer.mini.drawn.w + 2 * refusedLayer.pad : 0
+            height: refusedLayer.on ? refusedLayer.mini.drawn.h + 2 * refusedLayer.pad : 0
+            opacity: refusedLayer.on ? K.Tokens.opacity.locked : 1
+            layer.enabled: refusedLayer.on
         }
 
         // The room a carried workspace would take: an empty slot.
