@@ -4,7 +4,8 @@ import KubaOS.Components as K
 
 // A depth picture: how far its picture and its city are pushed in, that a picture with no cut-out,
 // one with its depth turned off and reduce motion each leave the city on its sky, and that a
-// picture decoded again at a new size stays in while a new picture is not until it arrives.
+// picture decoded again at a new size stays in, one already decoded elsewhere too, while a new
+// picture is not in until it arrives.
 TestCase {
     id: suite
 
@@ -17,6 +18,7 @@ TestCase {
     height: 200
 
     readonly property url photo: Qt.resolvedUrl("../../branding/png/kubaos-icon-128.png")
+    readonly property url other: Qt.resolvedUrl("../../branding/png/kubaos-horizontal.png")
 
     K.DepthPicture {
         id: wallpaper
@@ -37,6 +39,43 @@ TestCase {
         height: 64
         picture: suite.photo
         cutout: suite.photo
+    }
+
+    // A picture of its own beside another, both decoded at the same size, so swapping it to the
+    // other's picture finds that one already in.
+    Component {
+        id: pairMaker
+
+        Item {
+            property alias one: one
+            property alias twin: twin
+
+            K.DepthPicture {
+                id: one
+
+                // design-allow(size): a test's fixture, not a design value.
+                width: 64
+                // design-allow(size): a test's fixture, not a design value.
+                height: 64
+                picture: suite.photo
+            }
+
+            K.DepthPicture {
+                id: twin
+
+                // design-allow(size): a test's fixture, not a design value.
+                width: 64
+                // design-allow(size): a test's fixture, not a design value.
+                height: 64
+                picture: suite.other
+            }
+        }
+    }
+
+    SignalSpy {
+        id: pairReadiness
+
+        signalName: "readyChanged"
     }
 
     SignalSpy {
@@ -133,5 +172,23 @@ TestCase {
         tryVerify(() => sized.ready);
         sized.picture = suite.photo;
         tryVerify(() => sized.ready);
+    }
+
+    function test_swapped_for_a_picture_already_in_it_stays_in_when_decoded_again() {
+        const pair = createTemporaryObject(pairMaker, suite);
+        tryVerify(() => pair.one.ready && pair.twin.ready);
+        wait(50);
+
+        pair.one.picture = suite.other;
+        verify(pair.one.ready);
+        wait(50);
+        pairReadiness.target = pair.one;
+        pairReadiness.clear();
+        // design-allow(size): a test's fixture, not a design value.
+        pair.one.width = 80;
+        wait(200);
+
+        verify(pair.one.ready);
+        compare(pairReadiness.count, 0, "it said it was out while decoded again");
     }
 }
