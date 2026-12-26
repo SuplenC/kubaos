@@ -268,6 +268,69 @@ function tilesOf(city, day, how) {
     ];
 }
 
+// A day, in ms: a time this near now needs no day beside it.
+const DAY = 86400000;
+
+// The time `ms` reads on `city`'s clock: "06:00" within a day of now, "Sat 06:00" further off.
+function clockThere(ms, city, how) {
+    const local = there(ms, city.offset, how.here);
+    const time = Qt.formatDateTime(local, how.timeFormat);
+    return Math.abs(ms - how.now.getTime()) < DAY ? time : `${Qt.locale().dayName(local.getDay(), SHORT)} ${time}`;
+}
+
+// `city`'s official warning as its banner says it: what and until when, then its words and, for
+// MeteoAlarm's, the national service, the level and the time of issue its terms ask to be shown
+// with it; the National Weather Service's names its office. Null with none.
+function warningOf(city, how) {
+    const warning = city.warning;
+    if (!warning)
+        return null;
+    const until = clockThere(warning.ends, city, how);
+    const issued = clockThere(warning.sent, city, how);
+    const words = warning.description === "" || /[.!?…]$/.test(warning.description) ? warning.description : `${warning.description}.`;
+    let credit;
+    if (city.warningsFrom === "nws")
+        credit = `${warning.service}.`;
+    else if (warning.level === null || warning.level === undefined)
+        credit = `${warning.service}, issued ${issued}.`;
+    else
+        credit = `${warning.service}, level ${warning.level}, issued ${issued}.`;
+    return {
+        title: `${warning.event} until ${until}`,
+        body: words === "" ? credit : `${words} ${credit}`
+    };
+}
+
+// The quiet line in a warning's place: its country has no warnings the card reads, or they can't
+// be reached; empty with nothing to say.
+function warningLine(city) {
+    switch (city.warnings) {
+    case "none":
+        return `${city.country} has no official weather warnings we can read.`;
+    case "unreachable":
+        return "Can't reach the official warnings.";
+    default:
+        return "";
+    }
+}
+
+// The credit to MeteoAlarm beside the forecast's, with its terms' disclaimer for its card, its
+// first sentence the card's name and the rest its body; null for a city whose warnings come from
+// elsewhere.
+function warningsCredit(city, weather) {
+    const source = weather.source.warnings;
+    if (city.warningsFrom !== "meteoalarm" || !source)
+        return null;
+    const split = source.disclaimer.indexOf(". ");
+    return {
+        words: `Warnings from ${source.name}`,
+        name: `Warnings from ${source.name}: opens ${source.name}'s site`,
+        site: source.site,
+        tip: split < 0 ? source.disclaimer : source.disclaimer.slice(0, split + 1),
+        tipBody: split < 0 ? "" : source.disclaimer.slice(split + 2)
+    };
+}
+
 // The weather view of `city` on the day `day` days from today.
 function weatherView(city, day, weather, how) {
     const of = city.days[day];
@@ -285,8 +348,9 @@ function weatherView(city, day, weather, how) {
             high: degrees(of.high, how),
             low: degrees(of.low, how)
         },
-        warning: city.warning,
-        noSource: city.warnings ? "" : `${city.country} has no official weather warnings we can read.`,
+        warning: warningOf(city, how),
+        warningLine: warningLine(city),
+        warningsCredit: warningsCredit(city, weather),
         hours: hoursOf(city, day, how),
         tiles: tilesOf(city, day, how),
         days: city.days.map((each, index) => {

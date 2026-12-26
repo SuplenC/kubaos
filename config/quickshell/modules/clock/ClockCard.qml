@@ -6,7 +6,8 @@ import KubaOS.Components as K
 // What the clock's card holds, in two views, from the words `words.js` makes: the clock view (the
 // time and the date beside home's weather card, the other cities' cards, the month and beside it
 // the picked day) and the weather view a card turns it into (Back and the city's name, its banner,
-// its warning, twelve hours, six tiles, the week, and where the forecast comes from). The column's
+// its warning, twelve hours, six tiles, the week, and where the forecast and the warnings come
+// from). The column's
 // width, the container padding at its sides and `space.s16` above and below, as tall as the view
 // it holds.
 //
@@ -33,6 +34,9 @@ K.Container {
     property bool turns: false
     // The skies held this many seconds in, the specimen's; -1 live.
     property real moment: -1
+    // The warnings' credit's card shown whatever the pointer and the keyboard do: the specimen's
+    // sample of it.
+    property bool tipShown: false
 
     // A weather card pressed: home's (-1) or a city's.
     signal opened(int whose)
@@ -316,8 +320,8 @@ K.Container {
                 }
 
                 K.Text {
-                    visible: weatherView.told.warning === null && weatherView.told.noSource !== ""
-                    text: weatherView.told.noSource
+                    visible: weatherView.told.warning === null && weatherView.told.warningLine !== ""
+                    text: weatherView.told.warningLine
                     style: K.Tokens.type.small
                     color: K.Tokens.color.on_surface_variant
                     maximumLines: 1
@@ -396,62 +400,44 @@ K.Container {
                     onPicked: index => root.pickedDay(index)
                 }
 
-                // The sources' credit and link, as their licences ask beside the data, says no more
-                // than the line beside it until the pointer or the keyboard is on it. It gives way
-                // to "Updated" when the two don't fit side by side.
+                // The sources' credits and links, as their licences and terms ask beside the data,
+                // say no more than the line beside them until the pointer or the keyboard is on one.
+                // The forecast's gives way to "Updated" when they don't all fit side by side; the
+                // warnings' keeps its width, `space.s16` after it, with MeteoAlarm's disclaimer on
+                // its card.
                 K.Row {
                     fill: true
                     align: "centre"
-                    yields: credit
+                    yields: forecastCredit
 
-                    // As wide as its words; its control reaches past them by a control's padding
-                    // and gives it back, so the line stands where it was and the ring stands off.
-                    Item {
-                        id: credit
+                    Credit {
+                        id: forecastCredit
 
-                        property real room: Infinity
+                        words: weatherView.told.source
+                        name: weatherView.told.sourceName
+                        site: weatherView.told.site
+                    }
 
-                        implicitWidth: creditWords.implicitWidth
-                        implicitHeight: creditWords.implicitHeight
+                    K.Gap {
+                        visible: weatherView.told.warningsCredit !== null
+                        space: K.Tokens.space.s16
+                    }
 
-                        K.Pressable {
-                            id: creditControl
+                    Credit {
+                        id: warningsCredit
 
-                            anchors.fill: parent
-                            anchors.topMargin: -K.Tokens.space.s4
-                            anchors.bottomMargin: -K.Tokens.space.s4
-                            anchors.leftMargin: -K.Tokens.space.s8
-                            anchors.rightMargin: -K.Tokens.space.s8
-                            Accessible.role: Accessible.Link
-                            Accessible.name: weatherView.told.sourceName
-                            onActivated: root.openedSource(weatherView.told.site)
+                        readonly property var told: weatherView.told.warningsCredit ?? ({})
 
-                            K.Text {
-                                id: creditWords
+                        visible: weatherView.told.warningsCredit !== null
+                        words: warningsCredit.told.words ?? ""
+                        name: warningsCredit.told.name ?? ""
+                        site: warningsCredit.told.site ?? ""
 
-                                x: K.Tokens.space.s8
-                                y: K.Tokens.space.s4
-                                room: credit.room
-                                maximumLines: 1
-                                text: weatherView.told.source
-                                style: K.Tokens.type.small
-                                color: creditControl.hovered ? K.Tokens.color.on_surface : K.Tokens.color.on_surface_variant
-
-                                Behavior on color {
-                                    ColorAnimation {
-                                        duration: K.Tokens.duration.short
-                                        easing.type: Easing.BezierSpline
-                                        easing.bezierCurve: K.Tokens.easing.standard
-                                    }
-                                }
-                            }
-
-                            K.FocusRing {
-                                shown: creditControl.focused
-                                controlRadius: K.Tokens.radius.control
-                                hot: true
-                                pressed: creditControl.keyDown
-                            }
+                        K.Tooltip {
+                            title: warningsCredit.told.tip ?? ""
+                            body: warningsCredit.told.tipBody ?? ""
+                            held: "end"
+                            shown: warningsCredit.lit || root.tipShown
                         }
                     }
 
@@ -565,5 +551,62 @@ K.Container {
         gap: K.Tokens.space.s16
         probe: null
         opacity: presence
+    }
+
+    // A source's credit: as wide as its words, its control reaching past them by a control's
+    // padding and giving it back, so the line stands where it was and the ring stands off. A press,
+    // Enter or Space opens `site`. What it holds (a tooltip) stands on its words.
+    component Credit: Item {
+        id: credit
+
+        property string words
+        property string name
+        property string site
+        property real room: Infinity
+        // The pointer or the keyboard is on it.
+        readonly property bool lit: control.hovered || control.focused
+
+        implicitWidth: creditWords.implicitWidth
+        implicitHeight: creditWords.implicitHeight
+
+        K.Pressable {
+            id: control
+
+            anchors.fill: parent
+            anchors.topMargin: -K.Tokens.space.s4
+            anchors.bottomMargin: -K.Tokens.space.s4
+            anchors.leftMargin: -K.Tokens.space.s8
+            anchors.rightMargin: -K.Tokens.space.s8
+            Accessible.role: Accessible.Link
+            Accessible.name: credit.name
+            onActivated: root.openedSource(credit.site)
+
+            K.Text {
+                id: creditWords
+
+                x: K.Tokens.space.s8
+                y: K.Tokens.space.s4
+                room: credit.room
+                maximumLines: 1
+                text: credit.words
+                style: K.Tokens.type.small
+                color: control.hovered ? K.Tokens.color.on_surface : K.Tokens.color.on_surface_variant
+
+                Behavior on color {
+                    ColorAnimation {
+                        duration: K.Tokens.duration.short
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: K.Tokens.easing.standard
+                    }
+                }
+            }
+
+            K.FocusRing {
+                shown: control.focused
+                controlRadius: K.Tokens.radius.control
+                hot: true
+                pressed: control.keyDown
+            }
+        }
     }
 }
