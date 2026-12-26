@@ -822,6 +822,7 @@ Item {
             y: root.height - K.Tokens.space.s24 - height
             opacity: root.full ? 0 : 1
             enabled: !root.full
+            behind: room
             groups: [
                 {
                     name: "Browse",
