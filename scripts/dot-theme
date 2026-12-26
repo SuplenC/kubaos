@@ -431,15 +431,35 @@ run_matugen() {
   return "$rc"
 }
 
+# Everything that decides <file>'s scheme for the picker, one item per line: the picture as it is
+# on disk (the path it resolves to, so a set's picture replaced in a new store path counts, and its
+# mtime and size), a video's poster the same way, the scheme, the matugen binary and config.toml.
+scheme_stamp() {
+  local file=$1 dir poster
+  dir=$(matugen_dir)
+  printf 'picture %s %s\n' "$(readlink -f -- "$file")" "$(stat -L -c '%Y %s' -- "$file")"
+  if is_video "$file"; then
+    poster=$(poster_for "$file")
+    printf 'poster %s %s\n' "$(readlink -f -- "$poster")" "$(stat -L -c '%Y %s' -- "$poster")"
+  fi
+  printf 'scheme %s\n' "$SCHEME"
+  printf 'matugen %s\n' "$(readlink -f -- "$(command -v matugen)")"
+  printf 'config %s\n' "$(sha256sum -- "$dir/config.toml" | cut -d' ' -f1)"
+}
+
 # <file>'s scheme, matugen's JSON with its dark and light colours, kept once per picture for the
 # wallpaper picker (services/Wallpapers.qml): templates aren't run, so nothing is applied. The
-# key is the md5 of the path as given, as the posters' and the depth's folders are.
+# key is the md5 of the path as given, as the posters' and the depth's folders are; beside it its
+# stamp (`scheme_stamp`), and it is made again whenever that differs. The folder holds one scheme
+# and stamp per picture the picker has shown, about 20 KB each, so the sets and the pictures in
+# ~/Pictures/wallpapers bound it; one moved or deleted leaves its two files behind.
 make_scheme() {
-  local file=$1 source dir out
+  local file=$1 source dir out stamp
   [[ -f $file ]] || die "no such file: $file"
   command -v matugen >/dev/null || die "matugen not found in PATH"
   out="$STATE/schemes/$(printf '%s' "$file" | md5sum | cut -d' ' -f1).json"
-  if [[ -s $out && ! $out -ot $file ]]; then
+  stamp=$(scheme_stamp "$file")
+  if [[ -s $out && -r $out.stamp && $(<"$out.stamp") == "$stamp" ]]; then
     printf '%s\n' "$out"
     return
   fi
@@ -453,6 +473,7 @@ make_scheme() {
     die "matugen failed for $source"
   }
   mv -f "$out.new" "$out"
+  printf '%s\n' "$stamp" >"$out.stamp.new" && mv -f "$out.stamp.new" "$out.stamp"
   printf '%s\n' "$out"
 }
 
