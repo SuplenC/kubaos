@@ -53,6 +53,9 @@ Item {
     property bool grey: !root.enabled
     // How brightly the signs burn, 0 to 1: the scene's, unless a sample shows another.
     property real signs: K.Look.signs
+    // The widest it may be; past it, its label is cut at an ellipsis on its one line. A row sets
+    // it to the room it leaves: words that aren't the shell's own (an app's name, its reason).
+    property real room: Infinity
 
     // Whether the pointer is on a pressable chip: what a tooltip on it follows.
     readonly property bool pointerOver: root.pressable && body.pointerOver
@@ -149,7 +152,7 @@ Item {
         return out;
     }
 
-    implicitWidth: root.shownIconOnly ? Tokens.size.chip : K.Look.snapUp(root.leftPadding + content.implicitWidth + root.rightPadding, root.dpr)
+    implicitWidth: root.shownIconOnly ? Tokens.size.chip : Math.min(K.Look.snapUp(root.leftPadding + content.implicitWidth + root.rightPadding, root.dpr), Math.floor(root.room * root.dpr) / root.dpr)
     implicitHeight: Tokens.size.chip
 
     Behavior on on {
@@ -202,6 +205,9 @@ Item {
         gap: Tokens.space.s4
         align: "centre"
         fixedHeight: Tokens.size.chip
+        // The label takes what the room leaves it beside the padding and the symbol.
+        room: root.room - root.leftPadding - root.rightPadding
+        yields: label
 
         K.Icon {
             visible: root.icon !== ""
@@ -211,10 +217,13 @@ Item {
         }
 
         K.Text {
+            id: label
+
             visible: !root.shownIconOnly
             text: root.text
             style: Tokens.type.label
             color: root.shown
+            maximumLines: 1
         }
 
         K.Pressable {
