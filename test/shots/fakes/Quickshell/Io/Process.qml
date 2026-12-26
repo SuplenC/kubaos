@@ -1,12 +1,17 @@
 import QtQuick
 
 // Stand-in for Process: it never runs anything. A command the shell reads state from gets the
-// answer a test gives (`Commands`), else a fixed one, as things stood when its run began; any other
-// finishes with nothing on stdout, exiting 0 unless `exits` gives its code, or never starts
-// (`unstartable`). Like Quickshell's, it says it exited before it says it stopped. Each command it is asked to run is written down in
-// `Commands.asked`. A run a test holds (`Commands.held`) stays open until the test releases it,
-// and a request made meanwhile is kept and run after it, with the command as it is then, as
-// Quickshell's Process does.
+// answer a test gives (`Commands`), else a fixed one; any other finishes with nothing on stdout,
+// exiting 0 unless `exits` gives its code, or never starts (`unstartable`). As Quickshell's Process
+// does, it takes its command and the answer as `running` turns true, ends on a later turn of the
+// event loop, sends `exited` before `running` turns false, and runs a request made meanwhile after
+// it, with the command as it is then. Each command it is asked to run is written down in
+// `Commands.asked`. A run a test holds (`Commands.held`) stays open until the test releases it.
+//
+// Where it parts from the real one: QML hears `running = true` only as a change, so a held run
+// reads as not running, for a request made while it is held to be heard; one made while a run that
+// is not held is under way, or from `exited`, is not heard. `exec` is always heard, from `exited`
+// too, where it begins at once.
 QtObject {
     id: process
 
@@ -37,8 +42,11 @@ QtObject {
     // The run under way: its command line and the answer it took as it began.
     property string line: ""
     property string out: ""
+    property bool active: false
     property bool holding: false
     property bool queued: false
+    // While a run begins, when `running` is its own doing, not a request.
+    property bool starting: false
     readonly property Connections releases: Connections {
         target: Commands
 
@@ -48,28 +56,31 @@ QtObject {
         }
     }
 
-    // The run begins on the next turn of the event loop, as a real one does; a timer of its own
-    // goes with the process, so one destroyed first never begins.
-    readonly property Timer beginning: Timer {
+    // A run ends on a later turn of the event loop; a timer of its own goes with the process, so
+    // one destroyed first never ends.
+    readonly property Timer ends: Timer {
         interval: 0
-        onTriggered: process.begin()
+        onTriggered: process.finish()
     }
 
     function begin(): void {
         process.line = (process.command ?? []).join(" ");
         Commands.asked = [...Commands.asked, process.line];
         if (process.unstartable.includes(process.line)) {
-            process.running = false;
+            if (process.running)
+                process.running = false;
             return;
         }
+        process.active = true;
+        process.starting = true;
         process.out = Commands.given[process.line] ?? process.answers[process.line] ?? "";
-        if (!Commands.held.includes(process.line)) {
-            process.finish();
-            return;
-        }
-        // Held, it shows as not running, so a request made meanwhile is seen and kept.
-        process.holding = true;
-        process.running = false;
+        process.holding = Commands.held.includes(process.line);
+        // Only a change is written, so a binding on `running` stays.
+        if (process.running === process.holding)
+            process.running = !process.holding;
+        process.starting = false;
+        if (!process.holding)
+            process.ends.restart();
     }
 
     function finish(): void {
@@ -85,17 +96,22 @@ QtObject {
             process.stderr.text = "";
             process.stderr.streamFinished();
         }
+        process.active = false;
         process.exited(process.exits[process.line] ?? 0, 0);
-        process.running = false;
-        if (process.queued) {
+        if (!process.active)
+            process.running = false;
+        if (process.queued && !process.active) {
             process.queued = false;
-            process.running = true;
+            process.begin();
         }
     }
 
     function exec(args: var): void {
         process.command = args?.command ?? args;
-        process.running = true;
+        if (process.active)
+            process.queued = true;
+        else
+            process.begin();
     }
 
     function signal(sig: int): void {
@@ -106,15 +122,17 @@ QtObject {
     }
 
     onRunningChanged: {
-        if (running && process.holding) {
+        if (!process.running || process.starting)
+            return;
+        if (process.active) {
             process.queued = true;
             process.running = false;
-        } else if (running) {
-            process.beginning.restart();
+        } else {
+            process.begin();
         }
     }
     Component.onCompleted: {
-        if (running)
-            process.beginning.restart();
+        if (process.running)
+            process.begin();
     }
 }

@@ -347,10 +347,13 @@ TestCase {
 
         suite.service.pickDefault("phones");
         tryVerify(() => suite.service.headset);
+        const reads = Commands.asked.filter(line => line.startsWith("dot-audio headset status"));
+        verify(reads.length > 0);
+        compare(reads.filter(line => !line.endsWith(" phones")), []);
         suite.service.setHeadsetMode("music");
-        tryVerify(() => suite.asked("dot-audio headset music phones") === 1);
         suite.service.setHeadsetCodec("aac");
         tryVerify(() => suite.asked("dot-audio codec aac phones") === 1);
+        compare(suite.asked("dot-audio headset music phones"), 1);
     }
 
     function test_a_level_dragged_to_zero_and_back_keeps_its_balance() {

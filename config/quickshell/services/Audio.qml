@@ -52,7 +52,6 @@ Singleton {
     // The chosen default's Bluetooth output, which the headset commands name; "" for the default
     // output's headset.
     readonly property string headsetNode: root.chosen?.kind === "bluetooth" ? (root.chosen.output?.node ?? "") : ""
-    onHeadsetNodeChanged: root.refreshHeadset()
     // The mode as last read, whose codecs the headset has.
     readonly property string headsetModeRead: root.headsetState.mode
 
@@ -406,6 +405,9 @@ Singleton {
 
         command: root.headsetCommand(["status", "--json"])
         running: true
+        // A new default's headset is read with its own node: the read follows the command, never
+        // the default it was asked for under.
+        onCommandChanged: root.refreshHeadset()
         stdout: StdioCollector {
             onStreamFinished: {
                 root.headsetState = Logic.headsetStatus(text);
