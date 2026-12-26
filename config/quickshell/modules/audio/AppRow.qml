@@ -13,6 +13,8 @@ K.Stack {
     property string pickerState: ""
     // A sample's: its slider drawn under the pointer.
     property bool pointed: false
+    // What its picker's menu's glass blurs, as `Select.behind`.
+    property Item behind: null
 
     signal picked(int index)
     signal moved(real level)
@@ -66,6 +68,7 @@ K.Stack {
                     drawn: root.pickerState === "open" ? 1 : -1
                     drawnAt: currentIndex
                     drawnUp: true
+                    behind: root.behind
                     onPicked: index => root.picked(index)
                 }
 

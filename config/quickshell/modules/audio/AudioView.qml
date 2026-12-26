@@ -68,6 +68,9 @@ K.PanelPage {
     property bool tabArriving: false
     // How far the picked tab's cards have faded in, 0 to 1: a pick fades the new ones in.
     property real cardsShown: 1
+    // What its floating cards' glass blurs: the panel under them. They float on the window's
+    // content item, outside it, so none blurs itself; with no window they lie in place.
+    readonly property Item glassBehind: root.Window.window ? root : null
 
     signal outputMoved(real level)
     signal outputMuteToggled
@@ -139,6 +142,7 @@ K.PanelPage {
         currentIndex: from.picked ?? -1
         placeholder: from.placeholder ?? ""
         enabled: !(from.disabled ?? false)
+        behind: root.glassBehind
     }
 
     // The Apps card: a row per app, `space.s16` apart, or its empty line.
@@ -171,6 +175,7 @@ K.PanelPage {
                     input: apps.input
                     pickerState: index === 0 ? root.appPicker : ""
                     pointed: root.pointed
+                    behind: root.glassBehind
                     onPicked: pick => root.appPicked(apps.input, index, pick)
                     onMoved: v => root.appMoved(apps.input, index, v)
                     onMuteToggled: root.appMuteToggled(apps.input, index)
@@ -272,6 +277,7 @@ K.PanelPage {
                 K.Tooltip {
                     title: root.link
                     shown: root.link !== "" && (root.linkShown || root.pointed || ((device.hovered || device.focused) && !device.open))
+                    behind: root.glassBehind
                 }
             }
 
@@ -283,6 +289,7 @@ K.PanelPage {
                 currentIndex: root.mode === "music" ? 1 : root.mode === "calls" ? 0 : -1
                 tipShown: root.modeTip === "calls" ? 0 : root.modeTip === "music" ? 1 : -1
                 tipsShown: root.pointed
+                behind: root.glassBehind
                 onPicked: index => root.modePicked(index === 0 ? "calls" : "music")
             }
 
@@ -301,6 +308,7 @@ K.PanelPage {
                     currentIndex: root.codec
                     drawn: root.codecOpen ? 1 : -1
                     drawnAt: root.codec
+                    behind: root.glassBehind
                     onPicked: index => root.codecPicked(index)
                 }
             }
