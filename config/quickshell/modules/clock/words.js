@@ -292,7 +292,7 @@ function warningOf(city, how) {
     const until = clockThere(warning.ends, city, how);
     const issued = clockThere(warning.sent, city, how);
     const said = warning.description.replace(/\s+/g, " ").trim();
-    const words = said === "" || /[.!?…]["'”“’‘»›)\]]*$/.test(said) ? said : `${said}.`;
+    const words = said === "" || /[.!?…]( ?[»›]|["'”“’‘»›«‹)\]])*$/.test(said) ? said : `${said}.`;
     let credit;
     if (city.warningsFrom === "nws")
         credit = `${warning.service}.`;
@@ -316,8 +316,8 @@ function warningBody(warning, width, advance) {
 
 // `words` cut to what `fits` takes: all of them, or up to the end of the last whole sentence that
 // fits, or, where the first sentence alone doesn't, up to the last whole word that fits with an
-// ellipsis after it, a comma, a colon or a full stop left at the cut going with it; a first word
-// that doesn't fit alone is cut at its last character that does.
+// ellipsis after it, a comma, a colon, a full stop or an ellipsis left at the cut going with it; a
+// first word that doesn't fit alone is cut at its last character that does.
 function cutToLines(words, fits) {
     if (words === "" || fits(words))
         return words;
@@ -326,7 +326,7 @@ function cutToLines(words, fits) {
     if (sentences > 0)
         return words.slice(0, ends[sentences - 1]);
     const all = words.split(" ");
-    const cut = count => `${all.slice(0, count).join(" ").replace(/[.,;:]+$/, "")}…`;
+    const cut = count => `${all.slice(0, count).join(" ").replace(/[.,;:…]+$/, "")}…`;
     const whole = longestFitting(all.length - 1, count => fits(cut(count)));
     if (whole > 0)
         return cut(whole);
@@ -335,18 +335,21 @@ function cutToLines(words, fits) {
     return part(Math.max(1, longestFitting(letters.length - 1, count => fits(part(count)))));
 }
 
-// Where each sentence in `words` ends: after its stop and any quote or bracket closing on it, with
-// a space after them and neither a small letter nor a figure after that, so "Max. gusts" and
-// "mind. 10 cm" go on while a capital or a letter of a script with no capitals starts a sentence. A
-// full stop ends one only after a word of more than three letters and no figure that isn't a
-// shortening, so "ca. 10 cm", "26. Dezember", "St. Gallen" and "evtl. Gewitter" go on too: one
-// passed over only makes the cut fall sooner, or at a word.
+// Where each sentence in `words` ends: after its stop and any quote or bracket closing on it
+// (French's guillemet after a space), with a space after them and neither a small letter nor a
+// figure after that, so "Max. gusts" and "mind. 10 cm" go on while a capital or a letter of a
+// script with no capitals starts a sentence. A full stop ends one only after a word of more than
+// three letters and no figure that isn't a shortening, so "ca. 10 cm", "26. Dezember", "St. Gallen"
+// and "evtl. Gewitter" go on too: one passed over only makes the cut fall sooner, or at a word.
 function sentenceEnds(words) {
     const ends = [];
     for (let at = 0; at < words.length - 1; at++) {
         if (!/[.!?…]/.test(words[at]))
             continue;
         let end = at + 1;
+        // French sets its closing guillemet off by a space; one with a word after it opens a quote.
+        if (words[end] === " " && /[»›]/.test(words[end + 1] ?? "") && (words[end + 2] ?? " ") === " ")
+            end += 2;
         while (CLOSING.test(words[end] ?? ""))
             end++;
         if (words[end] !== " ")
@@ -361,8 +364,8 @@ function sentenceEnds(words) {
     return ends;
 }
 
-// A quote or a bracket that closes on a sentence's stop.
-const CLOSING = /["'”“’‘»›)\]]/;
+// A quote or a bracket that closes on a sentence's stop: German and Danish close theirs with « and ‹.
+const CLOSING = /["'”“’‘»›«‹)\]]/;
 
 // Whether `word`, standing before a full stop, can end a sentence: more than three letters, no
 // figure, and none of the longer shortenings a warning uses. A letter is any character but a

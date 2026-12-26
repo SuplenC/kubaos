@@ -190,6 +190,37 @@ TestCase {
         compare(Words.warningOf(quoted, how).words, 'Police advise: "Avoid all travel."');
     }
 
+    function test_a_cut_after_an_ellipsis_ends_in_one_ellipsis() {
+        const said = `Des orages sont attendus… ${"x".repeat(70)} ce soir.`;
+
+        compare(Words.cutToLines(said, words => Words.linesOf(words, 30, wide) <= 3), "Des orages sont attendus…");
+    }
+
+    function test_a_quote_closed_the_german_the_danish_or_the_french_way_ends_its_sentence() {
+        const german = "Die Polizei rät: »Bleiben Sie zu Hause.« Straßen können überflutet werden.";
+        const danish = "Politiet siger: ›Bliv hjemme.‹ Veje kan blive oversvømmet.";
+        const french = "La préfecture dit : « Restez chez vous. » Les routes peuvent être inondées.";
+        const ends = said => Words.sentenceEnds(said).map(end => said.slice(0, end));
+
+        compare(ends(german), ["Die Polizei rät: »Bleiben Sie zu Hause.«"]);
+        compare(ends(danish), ["Politiet siger: ›Bliv hjemme.‹"]);
+        compare(ends(french), ["La préfecture dit : « Restez chez vous. »"]);
+    }
+
+    function test_a_german_quote_opened_after_a_stop_is_not_taken_into_the_sentence_before() {
+        const said = "Sturm am Abend. »Bleiben Sie zu Hause.« Mehr folgt.";
+
+        compare(Words.sentenceEnds(said).map(end => said.slice(0, end)), ["Sturm am Abend.", "Sturm am Abend. »Bleiben Sie zu Hause.«"]);
+    }
+
+    function test_words_ending_in_a_closed_quote_get_no_second_stop() {
+        for (const said of ["»Bleiben Sie zu Hause.«", "« Restez chez vous. »", "›Bliv hjemme.‹"]) {
+            const quoted = city({});
+            quoted.warning.description = said;
+            compare(Words.warningOf(quoted, how).words, said);
+        }
+    }
+
     function test_a_stop_before_a_letter_of_a_script_with_no_capitals_ends_a_sentence() {
         const said = "צפוי ערפל כבד באזורי החוף. הנהגים מתבקשים לנסוע בזהירות. הראות תרד אל מתחת למאה מטרים.";
 

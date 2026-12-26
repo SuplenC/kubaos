@@ -277,7 +277,7 @@ const WARNING_LINES = 3;
  */
 function warningBanner(warning: Warning): HTMLElement {
   const said = warning.words.replace(/\s+/g, " ").trim();
-  const words = said === "" || /[.!?…]["'”“’‘»›)\]]*$/.test(said) ? said : `${said}.`;
+  const words = said === "" || /[.!?…]( ?[»›]|["'”“’‘»›«‹)\]])*$/.test(said) ? said : `${said}.`;
   const bodyOf = (room: number) => [cutToLines(words, (some) => linesOf(some, room) <= WARNING_LINES), warning.credit].filter((part) => part !== "").join(" ");
   const box = banner({ tone: "Warning", icon: "warning", title: warning.title, body: bodyOf(Infinity), plain: true });
   let body = box.querySelectorAll<HTMLElement>(".k-text")[1];
@@ -298,8 +298,9 @@ function warningBanner(warning: Warning): HTMLElement {
 /**
  * `words` cut to what `fits` takes: all of them, or up to the end of the last whole sentence that
  * fits, or, where the first sentence alone doesn't, up to the last whole word that fits with an
- * ellipsis after it, a comma, a colon or a full stop left at the cut going with it; a first word
- * that doesn't fit alone is cut at its last character that does. `words.js`'s `cutToLines`.
+ * ellipsis after it, a comma, a colon, a full stop or an ellipsis left at the cut going with it; a
+ * first word that doesn't fit alone is cut at its last character that does. `words.js`'s
+ * `cutToLines`.
  */
 function cutToLines(words: string, fits: (some: string) => boolean): string {
   if (words === "" || fits(words)) return words;
@@ -307,7 +308,7 @@ function cutToLines(words: string, fits: (some: string) => boolean): string {
   const sentences = longestFitting(ends.length, (count) => fits(words.slice(0, ends[count - 1])));
   if (sentences > 0) return words.slice(0, ends[sentences - 1]);
   const all = words.split(" ");
-  const cut = (count: number) => `${all.slice(0, count).join(" ").replace(/[.,;:]+$/, "")}…`;
+  const cut = (count: number) => `${all.slice(0, count).join(" ").replace(/[.,;:…]+$/, "")}…`;
   const whole = longestFitting(all.length - 1, (count) => fits(cut(count)));
   if (whole > 0) return cut(whole);
   const letters = Array.from(all[0]!);
@@ -316,17 +317,19 @@ function cutToLines(words: string, fits: (some: string) => boolean): string {
 }
 
 /**
- * Where each sentence in `words` ends: after its stop and any quote or bracket closing on it, with a
- * space after them and neither a small letter nor a figure after that; a capital or a letter of a
- * script with no capitals starts one. A full stop ends one only after a word of more than three
- * letters and no figure that isn't a shortening, so "ca. 10 cm", "St. Gallen" and "evtl. Gewitter"
- * go on. `words.js`'s `sentenceEnds`.
+ * Where each sentence in `words` ends: after its stop and any quote or bracket closing on it
+ * (French's guillemet after a space), with a space after them and neither a small letter nor a
+ * figure after that; a capital or a letter of a script with no capitals starts one. A full stop
+ * ends one only after a word of more than three letters and no figure that isn't a shortening, so
+ * "ca. 10 cm", "St. Gallen" and "evtl. Gewitter" go on. `words.js`'s `sentenceEnds`.
  */
 function sentenceEnds(words: string): number[] {
   const ends: number[] = [];
   for (let at = 0; at < words.length - 1; at++) {
     if (!/[.!?…]/.test(words[at]!)) continue;
     let end = at + 1;
+    // French sets its closing guillemet off by a space; one with a word after it opens a quote.
+    if (words[end] === " " && /[»›]/.test(words[end + 1] ?? "") && (words[end + 2] ?? " ") === " ") end += 2;
     while (CLOSING.test(words[end] ?? "")) end++;
     if (words[end] !== " ") continue;
     const next = words[end + 1] ?? "";
@@ -337,8 +340,8 @@ function sentenceEnds(words: string): number[] {
   return ends;
 }
 
-/** A quote or a bracket that closes on a sentence's stop. */
-const CLOSING = /["'”“’‘»›)\]]/;
+/** A quote or a bracket that closes on a sentence's stop: German and Danish close theirs with « and ‹. */
+const CLOSING = /["'”“’‘»›«‹)\]]/;
 
 /** Whether `word`, standing before a full stop, can end a sentence: more than three letters, no figure, and none of the longer shortenings a warning uses. `words.js`'s `endsSentence`. */
 function endsSentence(word: string): boolean {
