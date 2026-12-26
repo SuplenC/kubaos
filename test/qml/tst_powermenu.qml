@@ -369,6 +369,39 @@ TestCase {
         compare(room.n.black, 0);
     }
 
+    // A shut down that hangs past its limit with the menu left open: the menu closes and the
+    // desktop comes back.
+    function test_a_shut_down_that_hangs_with_the_menu_open_gives_the_desktop_back() {
+        holdKey(Qt.Key_D);
+        keyRelease(Qt.Key_D);
+        tryVerify(() => Session.calls.length > 0, moveEnds);
+        verify(menu.shown && menu.dark);
+
+        Session.going = "";
+
+        verify(!menu.shown, "the menu closed");
+        tryVerify(() => !room.active, moveEnds, `the room gone, still playing "${room.playing}"`);
+        compare(room.n.black, 0);
+        compare(Session.calls, [["poweroff", false]]);
+    }
+
+    // Opened again while its room still plays its closing, with a shut down under way elsewhere:
+    // the room wasn't dark, so the menu opens over the desktop as it is, and Esc closes it.
+    function test_reopened_over_a_closing_room_while_under_way_takes_no_dark() {
+        menu.shown = false;
+        tryVerify(() => !room.active, moveEnds);
+        Session.going = "poweroff";
+        open();
+        menu.shown = false;
+        verify(room.active && room.n.black === 0, "the room plays its closing");
+
+        menu.shown = true;
+        verify(!menu.dark, "a closing room isn't the dark");
+        tryCompare(menu, "progress", 1, K.Tokens.duration.scene * 2);
+        keyClick(Qt.Key_Escape);
+        verify(!menu.shown, "Esc closes it");
+    }
+
     // Opened on another screen while a shut down is under way, then refused: the tiles take a
     // hold again.
     function test_opened_elsewhere_while_under_way_then_refused_the_tiles_come_back() {

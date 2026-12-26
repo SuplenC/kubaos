@@ -19,10 +19,11 @@ import "facts.js" as Facts
 // Keys: ← → or Tab and Shift+Tab move along the tiles, round; L and S act at once, O, R and D are
 // held; Enter or Space is the tile's own; Esc closes it, or in the blocker goes back to the tiles.
 // The letters are the actions' own (L is Lock), so only the arrows and Tab move. The pointer over
-// a tile puts the keyboard there. Once the room has gone dark and nothing has taken the machine
-// down (logind refused it, or it is slow), a fresh key or a press anywhere brings the desktop
-// back; a key still repeating from the hold does not. However the menu goes, the desktop is left
-// as it was.
+// a tile puts the keyboard there. Gone dark for a suspend or a log out, a fresh key or a press
+// anywhere brings the desktop back; a key still repeating from the hold does not. A restart or shut
+// down once sent keeps the dark, whatever is pressed, until it is refused, or until a minute after
+// the system took it the machine is still up (`Session.going`); then the desktop comes back by
+// itself. However the menu goes, the desktop is left as it was.
 K.Sheet {
     id: root
 
@@ -166,7 +167,7 @@ K.Sheet {
         root.locking = false;
         // A restart or shut down under way takes no other (`busy`): opened over its dark, the
         // dark stays.
-        if (Session.going !== "" && root.room.active) {
+        if (Session.going !== "" && root.room.active && root.room.n.black > 0) {
             root.dark = true;
             keys.forceActiveFocus();
             return;
@@ -423,17 +424,15 @@ K.Sheet {
             }
         }
 
-        // logind wouldn't take it, and nothing was stopped: the desktop comes back. `going` is
-        // empty by now, so the close reveals it.
-        function onRefused(action: string): void {
+        // The restart or shut down under way is over without going (refused, or hung past its
+        // limit; a refusal empties it before it is heard): the desktop comes back, the menu
+        // closing over it, or the dark it left when it closed lifting.
+        function onGoingChanged(): void {
+            if (Session.going !== "")
+                return;
             if (root.shown && root.dark)
                 Panels.close();
-        }
-
-        // Refused, or a shut down that hung past its limit: the dark that stayed when the menu
-        // closed goes too.
-        function onGoingChanged(): void {
-            if (Session.going === "" && !root.shown && root.room.active && root.room.n.black > 0)
+            else if (!root.shown && root.room.active && root.room.n.black > 0)
                 root.room.reveal();
         }
     }
