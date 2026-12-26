@@ -92,7 +92,8 @@ pub struct Marks {
     /// small copy of a screen or windows stepped back behind a lock. Its boxes are reported at the
     /// size they are laid out at, from its own top left on a whole device pixel, and its texts and
     /// icons are held to the boxes from it inward: the room it is drawn in holds the picture,
-    /// not its layout.
+    /// not its layout. Only its own box is held to the device grid and to its other instances,
+    /// since its inside is scaled as one and not snapped.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub picture: Option<f32>,
     /// Placed over its parent, out of its flow (CSS `position: absolute`): not one of its layout's
@@ -358,7 +359,8 @@ pub enum Rule {
     /// Siblings lined up across their layout, and grid cells in their columns and rows.
     Alignment,
     /// Every instance of a component and variant the same size, with its icons and label in the
-    /// same place.
+    /// same place. One inside a picture is held to none, since a picture's inside is scaled as one
+    /// and not snapped.
     Identical,
     /// Text that fits its box, and boxes that stay inside their parents.
     ClippedText,

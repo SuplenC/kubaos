@@ -92,6 +92,10 @@ struct Walk<'a> {
 }
 
 /// A box around the node being checked, as a finding names it.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Each is a fact of its own about the box, read by a rule of its own, any of them on together."
+)]
 struct Ancestor {
     label: String,
     bounds: Rect,
@@ -102,6 +106,8 @@ struct Ancestor {
     /// Whether it starts a space of its own ([`starts_space`]): what is inside is held to it and
     /// the boxes inside it, never to the boxes around it.
     space: bool,
+    /// Whether it is a picture of UI, drawn scaled.
+    picture: bool,
 }
 
 /// Whether `node` starts a space of its own: a picture, laid out at its own size and drawn
@@ -118,7 +124,12 @@ fn in_flow(node: &Node) -> Vec<&Node> {
 
 impl Walk<'_> {
     fn node(&mut self, node: &Node, path: &mut Vec<String>, ancestors: &mut Vec<Ancestor>) {
-        self.device_grid(node, path);
+        // A picture is scaled as one and its inside isn't snapped, so two copies round their parts
+        // to different pixels: only the picture's own box is held to the grid and to its twins.
+        let pictured = ancestors.iter().any(|ancestor| ancestor.picture);
+        if !pictured {
+            self.device_grid(node, path);
+        }
         self.scale_grid(node, path);
         self.fits(node, path, ancestors);
         match &node.role {
@@ -126,9 +137,11 @@ impl Walk<'_> {
             Role::Grid { columns, gap, align } => self.grid(node, *columns, *gap, *align, path),
             Role::Component { name, .. } if CONTAINERS.contains(&name.as_str()) => {
                 self.container_padding(node, path);
-                self.instance(node, path);
+                if !pictured {
+                    self.instance(node, path);
+                }
             }
-            Role::Component { .. } => self.instance(node, path),
+            Role::Component { .. } if !pictured => self.instance(node, path),
             _ => {}
         }
         self.icons_centred(node, path);
@@ -197,6 +210,7 @@ impl Walk<'_> {
             scrolls: matches!(node.role, Role::Scroll { .. }),
             across: matches!(node.role, Role::Scroll { .. }) && node.marks.across,
             space: starts_space(node),
+            picture: node.marks.picture.is_some(),
         });
         for (index, child) in node.children.iter().enumerate() {
             let segment = !matches!(node.role, Role::Box);
@@ -245,7 +259,7 @@ impl Walk<'_> {
 
     /// Every edge on a whole device pixel. A text's far edges are where its letters end, which the
     /// box it sits in rounds, so only where it starts counts. A spacer draws nothing, so it has no
-    /// edges to land.
+    /// edges to land. A box inside a picture isn't asked (`node`).
     fn device_grid(&mut self, node: &Node, path: &[String]) {
         if matches!(node.role, Role::Spacer { .. }) {
             return;

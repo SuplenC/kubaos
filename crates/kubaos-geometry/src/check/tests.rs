@@ -254,6 +254,37 @@ fn two_buttons_of_one_variant_at_different_heights_are_not_identical() {
 }
 
 #[test]
+fn a_button_inside_a_picture_is_held_to_no_other_instance() {
+    let pictured = |picture| {
+        let mut drawn = with(
+            Node::new(Role::Box, rect(0.0, 48.0, 400.0, 200.0)),
+            vec![button("Filled Md", rect(0.0, 48.0, 96.0, 44.0))],
+        );
+        drawn.marks.picture = picture;
+        let root = with(
+            Node::new(Role::Box, rect(0.0, 0.0, 400.0, 248.0)),
+            vec![button("Filled Md", rect(0.0, 0.0, 120.0, 40.0)), drawn],
+        );
+        rules_broken(&[frame("dark", 1.0, root)])
+    };
+
+    assert_eq!(pictured(Some(0.25)), [] as [Rule; 0]);
+    assert_eq!(pictured(None), [Rule::Identical]);
+}
+
+#[test]
+fn a_button_that_is_itself_a_picture_is_still_held_to_its_other_instances() {
+    let mut drawn = button("Filled Md", rect(0.0, 48.0, 96.0, 44.0));
+    drawn.marks.picture = Some(0.25);
+    let root = with(
+        Node::new(Role::Box, rect(0.0, 0.0, 400.0, 92.0)),
+        vec![button("Filled Md", rect(0.0, 0.0, 120.0, 40.0)), drawn],
+    );
+
+    assert_eq!(rules_broken(&[frame("dark", 1.0, root)]), [Rule::Identical]);
+}
+
+#[test]
 fn cards_holding_different_content_are_still_identical() {
     assert_eq!(two_holding("Card", Fixed::HOLDS), [] as [Rule; 0]);
 }
@@ -568,7 +599,7 @@ fn a_pictures_text_is_held_to_the_picture_not_the_room_it_is_drawn_in() {
 }
 
 #[test]
-fn a_pictures_own_layout_is_still_held_to_every_rule() {
+fn a_pictures_own_layout_is_held_to_every_rule_but_the_device_grid() {
     let natural = Size {
         width: 60.0,
         height: 20.0,
@@ -587,9 +618,47 @@ fn a_pictures_own_layout_is_still_held_to_every_rule() {
         [Rule::ClippedText]
     );
     assert_eq!(
-        rules_broken(&[room_with_picture(Some(0.25), vec![off_grid])]),
+        rules_broken(&[room_with_picture(None, vec![off_grid])]),
         [Rule::DeviceGrid]
     );
+}
+
+#[test]
+fn a_box_inside_a_picture_is_off_the_device_grid_rule() {
+    let off_grid = || Node::new(Role::Box, rect(8.5, 8.0, 40.0, 20.0));
+
+    assert_eq!(
+        rules_broken(&[room_with_picture(Some(0.25), vec![off_grid()])]),
+        [] as [Rule; 0]
+    );
+    assert_eq!(
+        rules_broken(&[room_with_picture(None, vec![off_grid()])]),
+        [Rule::DeviceGrid]
+    );
+}
+
+#[test]
+fn a_pictures_own_box_and_what_lies_outside_it_keep_the_device_grid_rule() {
+    let mut drawn = Node::new(Role::Box, rect(0.5, 0.0, 400.0, 200.0));
+    drawn.marks.picture = Some(0.25);
+    let own = frame(
+        "dark",
+        1.0,
+        with(Node::new(Role::Box, rect(0.0, 0.0, 100.0, 50.0)), vec![drawn]),
+    );
+    let mut kept = Node::new(Role::Box, rect(0.0, 0.0, 400.0, 200.0));
+    kept.marks.picture = Some(0.25);
+    let beside = frame(
+        "dark",
+        1.0,
+        with(
+            Node::new(Role::Box, rect(0.0, 0.0, 100.0, 50.0)),
+            vec![kept, Node::new(Role::Box, rect(8.5, 8.0, 40.0, 20.0))],
+        ),
+    );
+
+    assert_eq!(rules_broken(&[own]), [Rule::DeviceGrid]);
+    assert_eq!(rules_broken(&[beside]), [Rule::DeviceGrid]);
 }
 
 /// A row of two 40 px buttons 8 apart, and a third box placed `over` it or not, at -56.
