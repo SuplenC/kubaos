@@ -152,6 +152,7 @@ CommandButton 1.0 CommandButton.qml
 Workspaces 1.0 Workspaces.qml
 HeaderFade 1.0 HeaderFade.qml
 BadgedIcon 1.0 BadgedIcon.qml
+SmallInitial 1.0 SmallInitial.qml
 Figure 1.0 Figure.qml
 ProgressPanel 1.0 ProgressPanel.qml
 Raised 1.0 Raised.qml
@@ -169,7 +170,6 @@ internal FieldFace FieldFace.qml
 internal Rounded Rounded.qml
 internal SkyText SkyText.qml
 internal Thumb Thumb.qml
-internal SmallInitial SmallInitial.qml
 internal TimeLeft TimeLeft.qml
 internal WeatherCard WeatherCard.qml
 internal WeatherNow WeatherNow.qml
