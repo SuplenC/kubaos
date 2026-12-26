@@ -7,18 +7,30 @@ import "../sections/samples.js" as Samples
 // The "Shell only" page's lock screens: the Lock page's samples
 // (`design/mockups/src/pages/templates/lock.ts`, `locks.ts`), with its words and its wallpapers,
 // each on a screen of the page's size. The page draws each in its wallpaper's night scheme; here
-// they draw in the specimen's, as the tokens hold one scheme at a time.
+// they draw in the tokens' scheme, the specimen's, but for the two given a scheme of their own
+// (`scheme`), as the wallpaper picker gives each picture its own; theirs takes the tokens'
+// tertiary for the accent and a raised surface, so it stands apart from the rest. Last comes the
+// picture alone, as the picker's wall hangs it.
 K.Section {
     id: root
 
     title: "Lock"
-    description: "The lock screen at rest and awake on a cut-out, a dark sky and a picture with no depth; a 12-hour clock; the desktop's still locking and unlocking play on; the field checking, after a wrong password and after an unknown finger; the longest date, the narrowest and widest times and the longest misses, in English and in the stand-in translation; no picture yet; and a screen the size of an app's window."
+    description: "The lock screen at rest and awake on a cut-out, a dark sky and a picture with no depth; a 12-hour clock; the desktop's still locking and unlocking play on; the field checking, after a wrong password and after an unknown finger; the longest date, the narrowest and widest times and the longest misses, in English and in the stand-in translation; no picture yet; a screen the size of an app's window; at rest and awake in a scheme of its owner's; and the picture alone, pushed in and eased back."
 
     // A screen of the page's samples: a 16:10 panel, 1536 by 960 logical pixels.
     // design-allow(size): a sample's room, as the page's.
     readonly property real screenWidth: 1536
     // design-allow(size): a sample's room, as the page's.
     readonly property real screenHeight: 960
+    // A scheme its owner gives it, apart from the tokens': their tertiary for the accent and a
+    // raised surface.
+    readonly property var ownScheme: ({
+            primary: K.Tokens.color.tertiary,
+            surface: K.Tokens.color.surface_container_high,
+            surface_container_lowest: K.Tokens.color.surface_container_low,
+            on_surface: K.Tokens.color.on_surface,
+            on_surface_variant: K.Tokens.color.on_surface_variant
+        })
 
     component Screen: K.Lock {
         id: screen
@@ -222,6 +234,24 @@ K.Section {
         Screen {
             implicitWidth: K.Tokens.size.app_width
             implicitHeight: K.Tokens.size.app_height
+        }
+
+        Screen {
+            scheme: root.ownScheme
+        }
+
+        Screen {
+            phase: "awake"
+            scheme: root.ownScheme
+        }
+
+        Screen {
+            phase: "picture"
+        }
+
+        Screen {
+            phase: "picture"
+            picturePush: 0
         }
     }
 }
