@@ -31,8 +31,8 @@ Item {
     property Item desk
     property ShellScreen screen: null
     property bool shown: false
-    // The name the gallery holds the desktop's windows under while open, taken at opening and kept,
-    // so a screen renamed while it is open lets go of the one it took.
+    // The name the gallery holds the desktop's windows and asks for schemes under while open, taken
+    // at opening and kept, so a screen renamed while it is open lets go of the one it took.
     property string holding: ""
     // The windows' stills, one set shared by every frame, each `{ still, x, y, width, height }`:
     // a frozen capture of a window and where it stands on the screen. None are captured yet.
@@ -180,6 +180,8 @@ Item {
     // Made again, a screen unplugged: what it held of the shell's colours and the desktop goes.
     Component.onDestruction: {
         root.release();
+        if (root.holding !== "")
+            Wallpapers.stopSchemes(root.holding);
         root.letGoOfWindows();
     }
 
@@ -336,7 +338,9 @@ Item {
     // Asks for the schemes of the floor you are on: the front first, then its neighbours, then the
     // rest of the floor.
     function wantSchemes(): void {
-        Wallpapers.wantSchemes(Gallery.schemeOrder(root.floors[root.folder]?.pictures ?? [], root.ats[root.folder] ?? 0));
+        if (root.holding === "")
+            return;
+        Wallpapers.wantSchemes(root.holding, Gallery.schemeOrder(root.floors[root.folder]?.pictures ?? [], root.ats[root.folder] ?? 0));
     }
 
     // Every frame from the view it is in to `to`: the one in front with the Lock's own move.
@@ -617,7 +621,7 @@ Item {
         root.covering = false;
         moveEnd.target = null;
         moveEnd.holding = false;
-        Wallpapers.stopSchemes();
+        Wallpapers.stopSchemes(root.holding);
         root.letGoOfWindows();
         if (root.shown)
             Wallpapers.openOn = "";

@@ -31,6 +31,8 @@ QtObject {
     property var sets: []
     property var asked: []
     property int stops: 0
+    // The galleries asking for schemes now.
+    property var askers: []
     // Every turn of depth asked for, `{ path, on }`, in order, those refused while one runs too.
     property var depthCalls: []
     // Pictures a test says have a cut-out, by path, with no files of it.
@@ -98,12 +100,14 @@ QtObject {
     function refresh(): void {
     }
 
-    function wantSchemes(paths: var): void {
+    function wantSchemes(who: string, paths: var): void {
         root.asked = paths;
+        root.askers = root.askers.filter(each => each !== who).concat([who]);
     }
 
-    function stopSchemes(): void {
+    function stopSchemes(who: string): void {
         root.stops += 1;
+        root.askers = root.askers.filter(each => each !== who);
     }
 
     function depthOf(path: string): var {

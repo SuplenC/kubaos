@@ -149,6 +149,7 @@ TestCase {
         Wallpapers.stops = 0;
         Wallpapers.depthCalls = [];
         Wallpapers.cut = [];
+        Wallpapers.askers = [];
         // The stand-in answers only the last set, so a set left landing by a test is let go here.
         picker.landing = "";
         Stills.holders = [];
@@ -452,6 +453,23 @@ TestCase {
         keyClick(Qt.Key_Escape);
         tryCompare(picker, "open", false, 5000);
         compare(Stills.holders, []);
+        picker.screen = null;
+    }
+
+    function test_a_gallery_shutting_on_one_screen_leaves_the_other_s_schemes() {
+        const one = createTemporaryQmlObject("import Quickshell; ShellScreen { name: \"DP-1\" }", suite);
+        const two = createTemporaryQmlObject("import Quickshell; ShellScreen { name: \"DP-2\" }", suite);
+        const other = createTemporaryObject(pickerMaker, suite, {
+            screen: two
+        });
+        other.shown = true;
+        tryCompare(other, "busy", false, 5000);
+        picker.screen = one;
+        opened();
+        compare(Wallpapers.askers, ["wallpaper-DP-2", "wallpaper-DP-1"]);
+        other.shown = false;
+        tryCompare(other, "open", false, 5000);
+        compare(Wallpapers.askers, ["wallpaper-DP-1"]);
         picker.screen = null;
     }
 

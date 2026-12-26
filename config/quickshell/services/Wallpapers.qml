@@ -7,6 +7,7 @@ import qs.settings
 import qs.theme
 import "../modules/lock/depth.js" as Depth
 import "../modules/wallpaper/gallery.js" as Gallery
+import "stills.js" as Owners
 
 // Current wallpaper (from ~/.local/state/theme/wallpaper, written by dot-theme)
 // and the wallpapers available in each folder: stills, and videos that loop
@@ -43,10 +44,12 @@ Singleton {
     // them, by path: only those asked for (`wantSchemes`) and made so far, null for one that
     // couldn't be made. One asked for again keeps its old colours on show until the new arrive.
     property var schemes: ({})
-    // The pictures whose scheme has been asked for since the gallery opened, by path: each opening
-    // asks `dot-theme` once a picture, whose stamp makes a picture it already made cheap, so one
-    // replaced under the same name, or one that failed, is made again.
+    // The pictures whose scheme has been asked for since the gallery opened, by path, marked as
+    // their run starts: each opening asks `dot-theme` once a picture, whose stamp makes a picture it
+    // already made cheap, so one replaced under the same name, or one that failed, is made again.
     property var schemesChecked: ({})
+    // The galleries asking for schemes, one a screen: the queue goes only once none is left.
+    property var schemeHolders: []
     // The pictures waiting for their scheme, the next first.
     property var schemesWanted: []
     // What each listed picture's `depth.toml` says, `{ cut, tint }` by path: a shipped picture's
@@ -95,14 +98,18 @@ Singleton {
 
     // Asks for the schemes of `paths` not made yet, each once, ahead of those already waiting: the
     // picker names the picture in front of you first.
-    function wantSchemes(paths: var): void {
+    function wantSchemes(who: string, paths: var): void {
+        root.schemeHolders = Owners.holding(root.schemeHolders, who, true);
         root.schemesWanted = Gallery.wanting(root.schemesWanted, paths, root.schemesChecked, schemeMaker.running ? schemeMaker.path : "");
         root.nextScheme();
     }
 
-    // No more schemes made for now: the one being made is kept, the rest wait to be asked again,
-    // and the next opening checks each picture again.
-    function stopSchemes(): void {
+    // `who` wants no more schemes; once no gallery does, none are made for now: the one being made
+    // is kept, the rest wait to be asked again, and the next opening checks each picture again.
+    function stopSchemes(who: string): void {
+        root.schemeHolders = Owners.holding(root.schemeHolders, who, false);
+        if (root.schemeHolders.length > 0)
+            return;
         root.schemesWanted = [];
         root.schemesChecked = {};
     }
@@ -112,6 +119,9 @@ Singleton {
             return;
         schemeMaker.path = root.schemesWanted[0];
         root.schemesWanted = root.schemesWanted.slice(1);
+        root.schemesChecked = Object.assign({}, root.schemesChecked, {
+            [schemeMaker.path]: true
+        });
         schemeMaker.running = true;
     }
 
@@ -314,12 +324,7 @@ Singleton {
         stdout: StdioCollector {
             // One that fails is kept as null, drawn in the tokens' own colours until it is asked for
             // again at the next opening.
-            onStreamFinished: {
-                root.schemesChecked = Object.assign({}, root.schemesChecked, {
-                    [schemeMaker.path]: true
-                });
-                root.schemes = Gallery.withScheme(root.schemes, schemeMaker.path, Gallery.schemesOf(text));
-            }
+            onStreamFinished: root.schemes = Gallery.withScheme(root.schemes, schemeMaker.path, Gallery.schemesOf(text))
         }
         // Making a video's scheme cuts its poster when it had none: the frame needs it listed.
         onExited: {
