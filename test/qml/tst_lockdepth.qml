@@ -51,4 +51,40 @@ TestCase {
 
         compare(Depth.layers("/sets/a/b.jpg", true, "/sets/a/b.depth", on, none).cutout, "");
     }
+
+    function test_a_skipped_path_with_a_comma_brackets_or_a_hash_is_read_whole() {
+        const skipping = Depth.settings("skip = [\n  \"/p/tokyo, night.jpg\",\n  \"/p/tokyo [4k].jpg\",\n  \"/p/city #2.jpg\", # the third\n  'C:/literal, too.jpg',\n  \"/p/after.jpg\",\n]\npush = 0.02\n");
+
+        compare(skipping.skip, ["/p/tokyo, night.jpg", "/p/tokyo [4k].jpg", "/p/city #2.jpg", "C:/literal, too.jpg", "/p/after.jpg"]);
+        compare(skipping.push, 0.02);
+    }
+
+    function test_a_skip_list_on_one_line_keeps_its_quotes_and_its_comment_apart() {
+        const skipping = Depth.settings("skip = [\"/p/a \\\"b\\\" #1.jpg\", \"/p/c].jpg\"] # skipped\n");
+
+        compare(skipping.skip, ["/p/a \"b\" #1.jpg", "/p/c].jpg"]);
+    }
+
+    function test_a_tint_is_not_taken_for_a_comment() {
+        compare(made.tint, "#aabbcc");
+    }
+
+    function test_an_asked_depth_waits_until_the_settings_say_it_or_its_command_is_over() {
+        const asked = {
+            "/p/a.jpg": false,
+            "/p/b.jpg": true
+        };
+
+        // Off asked for a, on for b: the settings skip neither, then both.
+        compare(Depth.stillAsked(asked, [], ""), {
+            "/p/a.jpg": false
+        });
+        compare(Depth.stillAsked(asked, ["/p/a.jpg", "/p/b.jpg"], ""), {
+            "/p/b.jpg": true
+        });
+        compare(Depth.stillAsked(asked, ["/p/a.jpg"], ""), {});
+        compare(Depth.stillAsked(asked, ["/p/b.jpg"], "/p/a.jpg"), {
+            "/p/b.jpg": true
+        }, "a path whose command is over waits no longer, whatever the settings say");
+    }
 }

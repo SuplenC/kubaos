@@ -151,17 +151,18 @@ Singleton {
         depthSetter.running = true;
     }
 
-    // What turning depth on or off asked for, by path, until the settings say it.
+    // What turning depth on or off asked for, by path, until the settings say it or its command
+    // is over and the settings have been read again.
     property var depthAsked: ({})
+    // The path whose command has ended, settled by the settings' next reading.
+    property string depthDone: ""
 
-    onDepthSettingsChanged: {
-        const asked = {};
-        for (const path of Object.keys(root.depthAsked)) {
-            if (root.depthSettings.skip.includes(path) === root.depthAsked[path])
-                asked[path] = root.depthAsked[path];
-        }
-        root.depthAsked = asked;
+    function settleDepth(): void {
+        root.depthAsked = Depth.stillAsked(root.depthAsked, Depth.settings(depthSettingsFile.text()).skip, root.depthDone);
+        root.depthDone = "";
     }
+
+    onDepthSettingsChanged: root.depthAsked = Depth.stillAsked(root.depthAsked, root.depthSettings.skip, "")
 
     // Display name: file name without extension, dashes as spaces.
     function label(path: string): string {
@@ -288,6 +289,8 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
+        onLoaded: root.settleDepth()
+        onLoadFailed: root.settleDepth()
     }
 
     // One picture's scheme: made once and kept by `dot-theme`, read here.
@@ -341,11 +344,9 @@ Singleton {
 
         command: ["kubaos", "depth", depthSetter.on ? "unskip" : "skip", depthSetter.path]
         onExited: code => {
-            if (code !== 0) {
-                const asked = Object.assign({}, root.depthAsked);
-                delete asked[depthSetter.path];
-                root.depthAsked = asked;
-            }
+            root.depthDone = depthSetter.path;
+            if (code !== 0)
+                root.settleDepth();
             depthSettingsFile.reload();
             if (depthSetter.on)
                 sidecarReader.running = true;

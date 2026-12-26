@@ -8,9 +8,27 @@
 const PUSH = 0.025;
 const MOST_PUSH = 0.05;
 
+// The line with its comment gone: from a `#` outside any quoted string to its end. A path may
+// hold a `#`, a comma or a bracket, so only the quotes say where a string stops.
+function uncommented(line) {
+    let quote = "";
+    for (let i = 0; i < line.length; i++) {
+        const c = line[i];
+        if (quote === "\"" && c === "\\")
+            i++;
+        else if (quote !== "" && c === quote)
+            quote = "";
+        else if (quote === "" && (c === "\"" || c === "'"))
+            quote = c;
+        else if (quote === "" && c === "#")
+            return line.slice(0, i);
+    }
+    return line;
+}
+
 // A line's value with its comment and the spaces round it gone.
 function valueOf(line) {
-    return line.replace(/\s+#.*$/, "").trim();
+    return uncommented(line).trim();
 }
 
 // A TOML basic string's words, or null.
@@ -19,9 +37,23 @@ function unquoted(value) {
     return quoted ? quoted[1].replace(/\\(["\\])/g, "$1") : null;
 }
 
-// The strings in a piece of an array's lines, its brackets left out.
-function strings(piece) {
-    return piece.replace(/[\[\]]/g, "").split(",").map(each => unquoted(each.trim())).filter(each => each !== null);
+// The strings in a piece of an array's lines, basic or literal, read as whole strings, and
+// whether the piece closes the array: a `]` outside them.
+function arrayPiece(piece) {
+    const read = {
+        strings: [],
+        closed: false
+    };
+    const each = /"((?:[^"\\]|\\.)*)"|'([^']*)'|(\])/g;
+    let found;
+    while ((found = each.exec(piece)) !== null) {
+        if (found[3] !== undefined) {
+            read.closed = true;
+            break;
+        }
+        read.strings.push(found[1] !== undefined ? found[1].replace(/\\(["\\])/g, "$1") : found[2]);
+    }
+    return read;
 }
 
 // `{ enabled, push, skip }` from the settings' text, each its default where the text says nothing
@@ -36,10 +68,11 @@ function settings(text) {
         return read;
     let inSkip = false;
     for (const raw of text.split("\n")) {
-        const line = valueOf(raw.replace(/^\s*#.*$/, ""));
+        const line = valueOf(raw);
         if (inSkip) {
-            read.skip.push(...strings(line));
-            inSkip = !line.includes("]");
+            const piece = arrayPiece(line);
+            read.skip.push(...piece.strings);
+            inSkip = !piece.closed;
             continue;
         }
         const pair = /^(\w+)\s*=\s*(.*)$/.exec(line);
@@ -51,8 +84,9 @@ function settings(text) {
         else if (pair[1] === "push" && /^[0-9.]+$/.test(value) && Number(value) <= MOST_PUSH)
             read.push = Number(value);
         else if (pair[1] === "skip" && value.startsWith("[")) {
-            read.skip.push(...strings(value));
-            inSkip = !value.includes("]");
+            const piece = arrayPiece(value.slice(1));
+            read.skip.push(...piece.strings);
+            inSkip = !piece.closed;
         }
     }
     return read;
@@ -116,4 +150,16 @@ function layers(path, shipped, folder, settings, made) {
         cutout: `${folder}/cutout.png`,
         plate: shipped ? `${folder}/plate.png` : ""
     };
+}
+
+// What turning depth on or off still waits for, by path (`true` asked on), once the settings
+// list `skip`: a path they now say as asked is settled, and so is `done`, whose command has
+// ended, whatever they say, so nothing waits on a command that is over.
+function stillAsked(asked, skip, done) {
+    const left = {};
+    for (const path of Object.keys(asked)) {
+        if (path !== done && skip.includes(path) === asked[path])
+            left[path] = asked[path];
+    }
+    return left;
 }
