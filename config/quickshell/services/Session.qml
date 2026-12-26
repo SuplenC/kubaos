@@ -105,7 +105,12 @@ Singleton {
     UnderWay {
         id: underWay
 
-        onRefused: action => root.refused(action)
+        // Said in the same critical toast as a scheduled one refused, so it isn't only the desktop
+        // coming back.
+        onRefused: action => {
+            Quickshell.execDetached(["kubaos-idle", "refused", action]);
+            root.refused(action);
+        }
     }
 
     Process {
