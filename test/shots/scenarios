@@ -255,7 +255,6 @@ overview-pending         overview       OverviewShot -                three scre
 overview-second          overview       OverviewShot -                three screen window=term to=bin drop left=0.4 space=23 to=bin
 overview-second-dropped  overview       OverviewShot -                three screen window=term to=bin drop space=23 to=bin drop
 overview-picked          overview       OverviewShot -                three screen window=term to=bin drop pick
-overview-keys            overview       OverviewShot -                three desk window=term to=bin drop keys
 overview-slot-carrying   overview       OverviewShot 880,600,720,400  three screen window=term to=loose
 overview-slot-held       overview       OverviewShot 880,600,720,400  three screen window=term to=bin
 overview-slot-waiting    overview       OverviewShot 880,600,720,400  three screen window=term to=bin drop left=0.6

@@ -55,7 +55,7 @@ Scope {
         }
 
         function close(): void {
-            Overview.hide("", "");
+            Overview.hide("", "", null);
         }
     }
 

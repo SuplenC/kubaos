@@ -606,7 +606,6 @@ TestCase {
         compare(Model.groupOfBlock(result.desk, 2).places, [21, 22, 24]);
         compare(Model.idOf(result.desk, files), 24);
         compare(Model.deleteCall(result.taken, suite.where(desk)), { call: "delete", id: 23, screen: "DP-2" });
-        compare(Model.groupOfBlock(Model.settled(result.desk, result.taken), 2).places, [21, 22, 23]);
     }
 
     function test_a_waiting_workspace_is_deleted_where_its_windows_are_now() {

@@ -23,6 +23,8 @@ QtObject {
 
     function close(): void {
         console.log("panels: close");
+        root.current = "";
+        root.quiet = false;
     }
 
     function toggle(name: string): void {

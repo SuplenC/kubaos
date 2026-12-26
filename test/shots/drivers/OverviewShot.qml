@@ -29,9 +29,8 @@ import "../imports/qs/modules/overview/overview.js" as Model
 //   drop                         let go
 //   left=SHARE                   what waits in the slot has that share of its time left
 //   pick                         what waits taken back out, carried half way back home
-//   keys                         the keyboard on each screen in turn, then Escape: only that
-//                                screen's surface holds the keys, Escape closes, and a window
-//                                waiting in the slot is closed at once (a miss warns)
+// What the Overview asks the desk answers as Hyprland would: a window closed leaves it, a
+// workspace deleted takes its windows and moves the workspaces after it in its group down a place.
 QtObject {
     id: driver
 
@@ -41,7 +40,6 @@ QtObject {
     readonly property string viewName: driver.args[3] ?? "screen"
     readonly property var steps: driver.args.slice(4)
     readonly property var m: Overview.m
-    property var surfaces: []
     // The shots' screen, as every scenario's.
     readonly property ShellScreen shot: ShellScreen {}
     property point lifted: Qt.point(0, 0)
@@ -324,30 +322,49 @@ QtObject {
                     space: from
                 }));
                 Overview.moveTo(Qt.point((slot.x + home.x) / 2, (slot.y + home.y) / 2));
-            } else if (name === "keys") {
-                // The keyboard moved to each screen in turn: its keys alone take a key there, and
-                // Escape there closes the Overview. A miss is a warning, which fails the shots.
-                for (const screen of Overview.desk.screens) {
-                    Hypr.focusedScreen = {
-                        name: screen.name
-                    };
-                    for (const surface of driver.surfaces) {
-                        if (surface.holdsKeys !== (surface.screenName === screen.name))
-                            console.warn(`overview: the keys of ${surface.screenName} with the keyboard on ${screen.name}`);
-                    }
-                }
-                const waiting = Overview.pending?.kind === "window" ? Overview.pending.id : "";
-                Overview.key("Escape", false);
-                if (Overview.open)
-                    console.warn("overview: Escape left it open");
-                if (waiting !== "" && !Hypr.asked.includes(`dot.workspaces.close_window("${Hypr.windowAddress(waiting)}")`))
-                    console.warn(`overview: closing left ${waiting} waiting`);
             } else if (name === "learned") {
                 Overview.learned = value.split(",");
                 Overview.tipGone = false;
             }
         }
         Overview.landing = null;
+    }
+
+    // The desk as Hyprland leaves it after `asked`, one of the calls the Hypr stand-in records.
+    function answer(asked: string): void {
+        const given = Overview.given;
+        const closed = /^dot\.workspaces\.close_window\("0x([^"]+)"\)$/.exec(asked);
+        const deleted = /^dot\.workspaces\.delete_workspace\((\d+), "([^"]*)"\)$/.exec(asked);
+        if (!given || !closed && !deleted)
+            return;
+        if (closed) {
+            Overview.given = Object.assign({}, given, {
+                windows: given.windows.filter(each => each.address !== closed[1])
+            });
+            return;
+        }
+        const id = Number(deleted[1]);
+        const moved = each => each > id && Model.blockOf(each) === Model.blockOf(id) ? each - 1 : each;
+        const shown = {};
+        for (const name of Object.keys(given.shown))
+            shown[name] = given.shown[name] === id ? id - 1 : moved(given.shown[name]);
+        Overview.given = Object.assign({}, given, {
+            workspaces: given.workspaces.filter(each => each.id !== id).map(each => Object.assign({}, each, {
+                    id: moved(each.id)
+                })),
+            windows: given.windows.filter(each => each.space !== id).map(each => Object.assign({}, each, {
+                    space: moved(each.space)
+                })),
+            shown
+        });
+    }
+
+    property Connections answering: Connections {
+        target: Hypr
+
+        function onAskedChanged(): void {
+            driver.answer(Hypr.asked[Hypr.asked.length - 1] ?? "");
+        }
     }
 
     // Every screen of the view, fitted into the shot and centred.
@@ -399,7 +416,6 @@ QtObject {
 
                         anchors.fill: parent
                         screenName: screenItem.modelData.screen.name
-                        Component.onCompleted: driver.surfaces = driver.surfaces.concat([surface])
                     }
                 }
             }

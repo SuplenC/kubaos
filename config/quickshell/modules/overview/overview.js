@@ -179,16 +179,19 @@ function closeUp(rects, key, gap) {
 //   screens     [{ name, x, y, width, height, own, primary }]: logical, `own` the block of the
 //               position it stands at (-1 for none yet)
 //   workspaces  [{ id, screen }]: the regular workspaces, each with the connector it is on
-//   windows     [{ address, space, x, y, w, h, floating, title, app }]: the global logical box, in
-//               the order Hyprland last focused them, the latest first
+//   windows     [{ address, space, x, y, w, h, floating, title, app, pinned?, hidden? }]: the
+//               global logical box, in the order Hyprland last focused them, the latest first; a
+//               pinned window and a group's hidden tab are on no workspace here, as in the stills
+//               and the Lua (`whereOf`)
 //   shown       { connector: id }, the workspace each screen shows
 //   focused     the connector the keyboard is on
 //   names       { block: name }, the names the user gave the groups
 // A screen holds its own group and the groups whose workspaces it shows, as its bar draws them, in
 // block order. A group's places are its workspaces less the empty one it keeps after its last,
 // which its new-workspace slot stands for while another is shown. `before`, the desk as it was,
-// hands its keys on: a workspace keeps the key of the one most of its windows were on.
-function deskOf(input, m, before) {
+// hands its keys on: a workspace keeps the key of the one most of its windows were on, but never
+// a key in `reserved` (a thing deleted from the slot, still shrinking out of sight).
+function deskOf(input, m, before, reserved) {
     const screens = input.screens.map(s => ({
                 name: s.name,
                 x: s.x,
@@ -199,11 +202,12 @@ function deskOf(input, m, before) {
                 primary: s.primary === true,
                 dpr: s.dpr
             }));
+    const listed = input.windows.filter(w => w.pinned !== true && w.hidden !== true);
     const occupied = {};
-    for (const w of input.windows)
+    for (const w of listed)
         occupied[w.space] = true;
     const bySpace = {};
-    for (const w of input.windows) {
+    for (const w of listed) {
         bySpace[w.space] = bySpace[w.space] ?? [];
         bySpace[w.space].push(w);
     }
@@ -250,6 +254,8 @@ function deskOf(input, m, before) {
     };
     const screenOfName = name => screens.find(s => s.name === name);
     const used = {};
+    for (const key of reserved ?? [])
+        used[key] = true;
     for (const group of groups) {
         const screen = screenOfName(group.on);
         for (const id of group.places) {
@@ -1052,11 +1058,12 @@ function copyOf(desk) {
 // `what` (`{ window }` or `{ space }`) taken out of the desk into the delete slot until its time is
 // up, so taking it back out never reopens an app: `{ desk, taken }`. Hyprland still holds it all
 // the while, so every other workspace keeps its id: a workspace's own id is only left out of its
-// group's places, which close up once it is deleted (`settled`). A window's room goes to its
-// neighbour, and the focus on to the last window left. A screen left showing a taken workspace
+// group's places. Once it is deleted the desk is read again from Hyprland, never worked out. A
+// window's room goes to its neighbour, and the focus on to the last window left. A screen left showing a taken workspace
 // shows its first group's first.
 //   taken  { window, space, index, rect, rects, focused } or
-//          { space, block, index, id, windows, screen, standIn }: how it stood, to put it back
+//          { space, block, index, id, windows, screen, standIn, shown }: how it stood, to put it
+//          back, `shown` the screens that showed it
 function take(desk, what, m) {
     const next = copyOf(desk);
     if (what.window !== undefined) {
@@ -1089,7 +1096,8 @@ function take(desk, what, m) {
         id,
         windows: (desk.spaces[what.space]?.windows ?? []).slice(),
         screen: group.on,
-        standIn: ""
+        standIn: "",
+        shown: Object.keys(next.shown).filter(name => next.shown[name] === what.space)
     };
     group.keys = group.keys.filter(key => key !== what.space);
     group.places = group.places.filter(place => place !== id);
@@ -1139,22 +1147,8 @@ function restore(desk, taken) {
     }
     group.keys.splice(Math.min(taken.index, group.keys.length), 0, taken.space);
     group.places = group.places.concat([taken.id]).sort((a, b) => a - b);
-    return next;
-}
-
-// `desk` once the workspace `taken` took is deleted: its group's places closed up over its id, as
-// Hyprland shifts the workspaces after it down a place.
-function settled(desk, taken) {
-    const next = copyOf(desk);
-    const group = groupOfBlock(next, taken.block);
-    if (!group)
-        return next;
-    if (taken.standIn !== "") {
-        group.places = [taken.id];
-        return next;
-    }
-    const all = group.places.concat([taken.id]).sort((a, b) => a - b);
-    group.places = all.slice(0, group.keys.length);
+    for (const name of taken.shown ?? [])
+        next.shown[name] = taken.space;
     return next;
 }
 
@@ -1183,6 +1177,72 @@ function deleteCall(taken, where) {
     if (others.length > 0)
         return left.length > 0 ? { call: "close", addresses: left } : null;
     return { call: "delete", id, screen: taken.screen };
+}
+
+// The workspace each window is on, `{ address: id }`, from Hyprland's clients
+// (`{ address, workspace, pinned, hidden, mapped }`): a pinned window, a group's hidden tab and an
+// unmapped window are on no workspace, as the desk and the Lua's `windows_on` count them, so a
+// workspace holding one is still deleted whole, its tabs with it.
+function whereOf(clients) {
+    const where = {};
+    for (const each of clients) {
+        if (each.workspace > 0 && each.pinned !== true && each.hidden !== true && each.mapped !== false)
+            where[each.address] = each.workspace;
+    }
+    return where;
+}
+
+// Whether none of `addresses` is on a workspace in `where` any more.
+function gone(addresses, where) {
+    return addresses.every(address => where[address] === undefined);
+}
+
+// `carry` let go while a delete is still under way, held by keys rather than places so it can be
+// worked out again on the desk Hyprland gives after it: a place between two by the key it follows.
+function anchored(desk, carry) {
+    const target = carry.target;
+    if (target?.kind !== "between")
+        return carry;
+    const group = groupOfBlock(desk, target.group);
+    const after = group && target.index > 0 ? group.keys[target.index - 1] ?? null : null;
+    return Object.assign({}, carry, { target: Object.assign({}, target, { after }) });
+}
+
+// An `anchored` carry on `desk`, read again from Hyprland: its place found again by the keys it was
+// held by, its own place where it stands now. Null when what it carries or where it goes is gone;
+// a window beside one that has gone lands on the whole workspace.
+function reanchored(desk, carry) {
+    const target = carry.target;
+    if (!target)
+        return null;
+    let fromIndex = carry.fromIndex;
+    if (carry.kind === "window") {
+        if (!desk.windows[carry.id])
+            return null;
+    } else {
+        const group = groupOfKey(desk, carry.id);
+        if (!group)
+            return null;
+        fromIndex = group.keys.indexOf(carry.id);
+    }
+    let next = target;
+    if (target.kind === "space") {
+        if (!groupOfKey(desk, target.space))
+            return null;
+        if (target.at && !desk.windows[target.at.window])
+            next = Object.assign({}, target, { at: null });
+    } else if (target.kind === "between") {
+        const group = groupOfBlock(desk, target.group);
+        if (!group)
+            return null;
+        const index = target.after === null ? 0 : group.keys.indexOf(target.after) + 1;
+        if (target.after !== null && index === 0)
+            return null;
+        next = Object.assign({}, target, { index });
+    } else if (target.kind === "plus" && !groupOfBlock(desk, target.group)) {
+        return null;
+    }
+    return Object.assign({}, carry, { fromIndex, target: next });
 }
 
 // ── The keyboard ──────────────────────────────────────────────────────────────────────────────

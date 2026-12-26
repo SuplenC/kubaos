@@ -59,7 +59,14 @@ QtObject {
     function focusWorkspace(id: int): void {
     }
 
+    // The workspaces asked to be shown, the last one last, each `{ monitor, id }`.
+    property var went: []
+
     function focusOn(monitor: var, id: int): void {
+        went = [...went, {
+                monitor: monitor?.name ?? "",
+                id
+            }];
     }
 
     function step(monitor: var, direction: int, fallback: int): void {
