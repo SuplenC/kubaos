@@ -155,7 +155,7 @@ pub(crate) const SECTIONS: &[Section] = &[
 
 /// What of the page is laid out: all of it, as the window scrolls it, or one part alone, as the
 /// checks and the screenshots lay it out. The whole page is about 90,000 pixels tall, and a render
-/// of it held gigabytes; a part is a page of its own, a section's height.
+/// of all of it takes gigabytes and minutes; a part is a page of its own, a section's height.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Part {
     /// The bar, the page's header and every section.

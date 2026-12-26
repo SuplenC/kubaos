@@ -801,7 +801,7 @@ A marker sits on the line directly above the code it allows, with no other comme
 
 ### The geometry check
 
-`kubaos-specimen check` lays every page of the specimen out at 1, 1.25, 1.5 and 2, light and dark: 48 frames. A frame is the page's boxes, each with what it is, as `kubaos-ui`'s probes report them. Every layout primitive, component, text and icon wraps itself in a probe that lays out and draws exactly as its content. The rules (`kubaos-geometry`):
+`kubaos-specimen check` lays every page of the specimen out at 1, 1.25, 1.5 and 2, light and dark: eight frames a page, and the components page's eight for each of its parts (see "Parity"). A frame is the page's boxes, each with what it is, as `kubaos-ui`'s probes report them. Every layout primitive, component, text and icon wraps itself in a probe that lays out and draws exactly as its content. The rules (`kubaos-geometry`):
 
 | Rule | Fails when |
 |---|---|
@@ -861,14 +861,14 @@ kubaos-specimen parity: 472 frame(s), 0 difference(s), 0 finding(s)
 A difference names the frame, the node's box in each toolkit, and where it sits in the iced page; ten are listed per frame, and the count says how many there are:
 
 ```text
-components-light-2x parity: Text "1.8 / 4.2 GB" is 64.5×16 at (825.5, 4414.5) in QML and 86.5×16 at (825.5, 4414.5) in iced
+components-progress-light-2x parity: Text "1.8 / 4.2 GB" is 64.5×16 at (825.5, 734) in QML and 86.5×16 at (825.5, 734) in iced
     at Stack > Page > Stack > Stack > Section > Stack > Stack > Row > Stack > Stack > Row > Text "1.8 / 4.2 GB"
-kubaos-specimen parity: 8 frame(s), 144 difference(s), 0 finding(s)
+kubaos-specimen parity: 440 frame(s), 144 difference(s), 0 finding(s)
 ```
 
-That run is Qt drawing `mono` text in a proportional font from the desktop's own font directories, before `qml-specimen` was given `kubaos-ui`'s fonts alone.
+That is Qt drawing `mono` text in a proportional font, from the desktop's own font directories; `qml-specimen` gives it `kubaos-ui`'s fonts alone.
 
-The QML shots come from the same runner, `nix run .#checks.x86_64-linux.qml-specimen -- shots DIR`, drawn as the shell's are: by Qt Quick's GL renderer on Mesa's llvmpipe, in a private headless sway, so every effect the shell draws is in them, the shadows, the glow and the glass's blur and highlight. The frames are laid out on Qt's offscreen platform, whose software renderer draws no effects, which the boxes don't need. Each part is a picture of its own, `components-PART-MODE-SCALEx.png`, and the "Shell only" page's `shell-only-PART-…`; a shot waits until its part holds still, so two runs give the same pictures.
+The QML shots come from the same runner, `nix run .#checks.x86_64-linux.qml-specimen -- shots DIR`, drawn as the shell's are: by Qt Quick's GL renderer on Mesa's llvmpipe, in a private headless sway, so every effect the shell draws is in them, the shadows, the glow and the glass's blur and highlight. The frames are laid out on Qt's offscreen platform, whose software renderer draws no effects, which the boxes don't need. Each part but the gaps, which are frames alone, is a picture of its own, `components-PART-MODE-SCALEx.png`, and the "Shell only" page's `shell-only-PART-…`; a shot waits until its part holds still, so two runs give the same pictures.
 
 **The mockups.** Every mocked element in `design/mockups/` carries the same probe, and the site reports a page's boxes as a frame (`scripts/render.ts --frames`, in headless Chromium at every scale, light and dark). `just mockups-check` holds each frame to the rules above (a picture of UI, a gallery's small copy of a screen, is scaled as one and its inside isn't snapped, so what is inside it is held to neither `device-grid` nor `identical`, while its own box and everything outside it are), and each mocked component to its twin on the specimen's pages, of the same name, variant and words at the same mode and scale, wherever each page puts it (`kubaos-specimen mockup DIR SHELL`, a part only the shell has to its twin on the QML specimen's "Shell only" page, whose frames `qml-specimen shell-frames` writes into SHELL): its boxes to a hundredth of a device pixel and its texts' natural sizes to a hundredth of a logical pixel, as parity does. Where the specimen draws several such twins, the component is held to one it matches, as a hint held to its control's start matches the twin held there and not the centred one; where it matches none, to the twin below. A component whose width or height its parent sets (a tile, a progress bar, a meter, a divider) is held to a twin drawn at the same size where the specimen has one; at another size, each box inside it is held to what the component fixes: the same place from its start, its end, both or its middle, along the measure its parent sets. A component with no twin, whose words the specimen doesn't show (a translation's) or whose part it doesn't draw yet, is held to the rules alone. It is listed after the differences, one line for each name and variant with how many the pages draw (`no twin: Dialog Danger ×11`), and counted in the summary, so a page that passes says what it never compared; it doesn't fail the run, since a page is drawn before its part is built.
 
