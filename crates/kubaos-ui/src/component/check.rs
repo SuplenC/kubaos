@@ -272,7 +272,11 @@ fn alone<'a, M: Clone + 'a>(look: &Look, mark: Mark, enabled: bool, shows: Shows
     let side = f32::from(Size::Check.px());
     let picked = mark.picked();
     let ticked = mark == Mark::Tick(Tick::Full);
-    let mark_ink = Ink::steady(recipe(&tokens::ON_PRIMARY_FILL));
+    let mark_ink = Ink {
+        rest: recipe(&tokens::ON_PRIMARY_FILL),
+        lit: recipe(&tokens::ON_PRIMARY_FILL_LIT),
+        lit_off: recipe(&tokens::ON_PRIMARY_FILL),
+    };
     let (tick, off_ink): (Element<'a, M>, Ink) = match shows {
         Shows::Cut if ticked => (
             centre(look.scale, inked(look, Icon::Check, IconSize::S16)),

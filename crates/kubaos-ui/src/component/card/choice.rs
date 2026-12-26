@@ -426,3 +426,6 @@ pub fn choice_group<'a, M: Clone + 'a>(
         )
         .into()
 }
+
+#[cfg(test)]
+mod tests;
