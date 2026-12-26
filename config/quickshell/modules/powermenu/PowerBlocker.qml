@@ -14,7 +14,8 @@ import "facts.js" as Facts
 FocusScope {
     id: root
 
-    // The apps that won't quit, `[{ who, why, address }]`.
+    // The apps that won't quit, `[{ who, why, address }]`, each with a symbol (`icon`) where one is
+    // known.
     property var blocking: []
     // How far it still has to rise, 1 (`space.s24` low) to 0 (in place).
     property real rise: 0
@@ -95,8 +96,9 @@ FocusScope {
                         gap: K.Tokens.space.s12
                         align: "centre"
 
+                        // The app's initial: a lock names its app, not its symbol.
                         K.IconTile {
-                            icon: ""
+                            icon: line.modelData.icon ?? ""
                             name: line.modelData.who
                             size: "Md"
                         }

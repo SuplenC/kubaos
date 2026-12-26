@@ -280,7 +280,7 @@ K.Sheet {
         interval: K.Motion.reduced ? 0 : K.Tokens.duration.medium
         onTriggered: {
             if (root.blocked)
-                blocker.first.forceActiveFocus();
+                card.blocker.first.forceActiveFocus();
         }
     }
 
@@ -335,107 +335,42 @@ K.Sheet {
         onActiveFocusChanged: root.keyHeld = -1
     }
 
-    K.Stack {
+    PowerCard {
         id: card
 
         width: parent.width
-        fill: true
-        gap: K.Tokens.space.s16
-        leftPadding: K.Tokens.space.s16
-        rightPadding: K.Tokens.space.s16
-        topPadding: K.Tokens.space.s16
-        bottomPadding: K.Tokens.space.s16
-
-        PowerBlocker {
-            id: blocker
-
-            visible: root.blocked
-            blocking: root.blockers
-            rise: root.room.n.rise
-            opacity: root.room.n.blocker
-            onShown: address => root.show(address)
-            onQuit: root.proceed(root.current)
-            onBack: root.unblock()
-        }
-
-        K.Stack {
-            fill: true
-            gap: K.Tokens.space.s8
-            leftPadding: K.Tokens.space.s4
-            rightPadding: K.Tokens.space.s4
-
-            K.Text {
-                text: root.said
-                style: K.Tokens.type.body_strong
-                color: K.Tokens.color.on_surface
-            }
-
-            K.Row {
-                gap: K.Tokens.space.s8
-                align: "centre"
-
-                Repeater {
-                    model: Facts.facts(root.current, root.known)
-
-                    delegate: K.Chip {
-                        required property var modelData
-
-                        text: modelData.text
-                        icon: modelData.icon
-                        kind: modelData.kind
-                        tabStop: false
-                    }
-                }
+        actions: root.actions
+        current: root.current
+        keyHeld: root.keyHeld
+        keyed: root.keyed
+        blocked: root.blocked
+        still: root.blocked || root.acting
+        said: root.said
+        facts: Facts.facts(root.current, root.known)
+        blocking: root.blockers
+        rise: root.room.n.rise
+        blockerShown: root.room.n.blocker
+        onActivated: index => root.act(index)
+        onCommitted: index => root.commit(index)
+        onHolding: (index, held) => {
+            if (held) {
+                root.holding = index;
+                root.look(index);
+                root.room.hold(index);
+            } else if (root.holding === index) {
+                root.holding = -1;
+                if (!root.acting && !root.blocked)
+                    root.room.letGo(index);
             }
         }
-
-        K.Row {
-            gap: K.Tokens.space.s8
-
-            Repeater {
-                model: root.actions
-
-                delegate: PowerTile {
-                    id: tile
-
-                    required property var modelData
-                    required property int index
-
-                    icon: tile.modelData.icon
-                    name: tile.modelData.name
-                    key: tile.modelData.key
-                    held: tile.modelData.held
-                    still: root.blocked || root.acting
-                    tip: tile.modelData.held ? `${tile.modelData.name}, held` : tile.modelData.name
-                    tipBody: tile.index >= root.restartAt ? "No undo once the sign shows." : ""
-                    tipHeld: tile.index >= root.restartAt ? "end" : "start"
-                    tipShown: tile.pointerOver || (root.keyed && tile.focused && !root.blocked)
-                    focused: root.current === tile.index
-                    keyDown: root.keyHeld === tile.index
-                    onActivated: {
-                        if (!tile.still)
-                            root.act(tile.index);
-                    }
-                    onCommitted: root.commit(tile.index)
-                    onHoldingChanged: {
-                        if (tile.holding) {
-                            root.holding = tile.index;
-                            root.look(tile.index);
-                            root.room.hold(tile.index);
-                        } else if (root.holding === tile.index) {
-                            root.holding = -1;
-                            if (!root.acting && !root.blocked)
-                                root.room.letGo(tile.index);
-                        }
-                    }
-                    onPointerOverChanged: {
-                        if (tile.pointerOver && root.holding < 0 && !root.acting && !root.blocked) {
-                            root.keyed = true;
-                            root.current = tile.index;
-                        }
-                    }
-                }
+        onPointed: index => {
+            if (root.holding < 0 && !root.acting && !root.blocked) {
+                root.keyed = true;
+                root.current = index;
             }
         }
+        onShown: address => root.show(address)
+        onQuit: root.proceed(root.current)
+        onBack: root.unblock()
     }
 }
