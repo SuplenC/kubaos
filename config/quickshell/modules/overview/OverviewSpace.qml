@@ -135,8 +135,11 @@ Item {
     // Over the delete slot when carried, waiting or landing; the screen's own desktop over the
     // others.
     z: root.carried || root.waiting || root.binned || Overview.landing?.id === root.key ? 40 : root.home ? 2 : 1
-    opacity: (root.binned ? 0 : root.arrive) * (Overview.pending?.covered && root.waiting ? 0 : 1)
-    scale: root.binned ? 0 : K.Tokens.scale.behind + (1 - K.Tokens.scale.behind) * root.arrive
+    // How far it has gone, deleted from the slot, 0 to 1.
+    property real gone: root.binned ? 1 : 0
+
+    opacity: (1 - root.gone) * root.arrive * (Overview.pending?.covered && root.waiting ? 0 : 1)
+    scale: (1 - root.gone) * (K.Tokens.scale.behind + (1 - K.Tokens.scale.behind) * root.arrive)
     visible: root.view !== null && root.opacity > 0
 
     // With no place of its own for a moment, as its screen leaves the world, it stays where it last
@@ -189,11 +192,13 @@ Item {
     }
 
     // Deleted from the slot, it shrinks to nothing about its middle as it fades, over `medium`.
-    Behavior on scale {
-        enabled: root.binned && !Overview.still
+    Behavior on gone {
+        id: going
+
+        enabled: !Overview.still
 
         NumberAnimation {
-            duration: K.Tokens.duration.medium
+            duration: going.targetValue > 0 ? K.Tokens.duration.medium : K.Tokens.duration.instant
             easing.type: Easing.BezierSpline
             easing.bezierCurve: K.Tokens.easing.emphasized_accel
         }

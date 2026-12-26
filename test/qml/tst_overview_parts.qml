@@ -154,7 +154,34 @@ TestCase {
         Overview.confirmPending();
         compare(suite.boxOf(mini), waited, "deleted, it stays in the slot");
         compare(mini.k, k, "at the size the slot shrank it to");
-        wait(K.Tokens.duration.short);
+        wait(K.Tokens.duration.medium / 2);
         compare(suite.boxOf(mini), waited, "and shrinks there");
+        verify(mini.visible, "seen as it goes");
+        verify(mini.opacity > 0 && mini.opacity < 1, `fading half-way, at ${mini.opacity}`);
+        verify(mini.scale > 0 && mini.scale < 1, `shrinking half-way, at ${mini.scale}`);
+        const pr = suite.windowItem("pr");
+        verify(pr.visible, "its window seen with it");
+        compare(pr.opacity, mini.opacity, "its window fading with it");
+        compare(pr.transform[0].xScale, mini.scale, "and shrinking with it");
+        const middle = pr.mapToItem(surface, pr.transform[0].origin.x, pr.transform[0].origin.y);
+        const card = mini.mapToItem(surface, mini.width / 2, mini.height / 2);
+        compare(Qt.point(Math.round(middle.x), Math.round(middle.y)), Qt.point(Math.round(card.x), Math.round(card.y)), "about the card's middle");
+    }
+
+    function test_a_workspace_lifted_then_let_go_casts_the_resting_shadow_once_it_has_landed() {
+        const key = Model.keyOfId(Overview.desk, 22);
+        const mini = surface.miniOf(key);
+        const box = Model.worldBox(Overview.views, {
+            kind: "space",
+            space: key
+        });
+        Overview.liftSpace(key, Qt.point(box.x + box.w / 2, box.y + box.h / 2));
+        Overview.drop(true);
+        compare(Overview.landing, {
+            kind: "space",
+            id: key
+        }, "it lands back in its place");
+        tryCompare(Overview, "landing", null, K.Tokens.duration.long + K.Tokens.duration.medium);
+        verify(mini.z < 40, "and lies with the others again");
     }
 }

@@ -51,8 +51,24 @@ Singleton {
     // (`ShellState`); a shot gives its own. Both made, the tip leaves for good.
     property var learned: []
     property bool tipGone: root.learned.length === 2
-    // The last thing let go, which glides into its place: its kind and id.
+    // The last thing let go, while it glides into its place: its kind and id. Once it has landed
+    // it lies as the others do again.
     property var landing: null
+
+    onLandingChanged: {
+        if (root.landing) {
+            landed.interval = root.glideOf("land").duration;
+            landed.restart();
+        } else {
+            landed.stop();
+        }
+    }
+
+    Timer {
+        id: landed
+
+        onTriggered: root.landing = null
+    }
 
     readonly property bool reduced: K.Motion.reduced
     readonly property var m: ({

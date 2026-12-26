@@ -139,14 +139,19 @@ Item {
     opacity: root.binned ? 0 : (root.loose ? 1 : root.space?.opacity ?? 0) * (Overview.pending?.covered && root.waiting ? 0 : 1)
     visible: root.window !== null && root.opacity > 0 && root.width > 0
 
+    // Riding on a workspace deleted from the slot, it shrinks with it about the card's middle.
+    readonly property bool shrinking: !root.loose && root.space?.binned === true
+
     // Deleted from the slot, it shrinks to nothing about its middle as it fades, over `medium`.
     transform: Scale {
-        origin.x: root.width / 2
-        origin.y: root.height / 2
-        xScale: root.binned ? 0 : 1
-        yScale: root.binned ? 0 : 1
+        origin.x: root.shrinking ? root.space.drawn.x + root.space.width / 2 - root.drawn.x : root.width / 2
+        origin.y: root.shrinking ? root.space.drawn.y + root.space.height / 2 - root.drawn.y : root.height / 2
+        xScale: root.binned ? 0 : root.shrinking ? root.space.scale : 1
+        yScale: root.binned ? 0 : root.shrinking ? root.space.scale : 1
 
         Behavior on xScale {
+            enabled: !root.shrinking
+
             NumberAnimation {
                 duration: K.Tokens.duration.medium
                 easing.type: Easing.BezierSpline
@@ -155,6 +160,8 @@ Item {
         }
 
         Behavior on yScale {
+            enabled: !root.shrinking
+
             NumberAnimation {
                 duration: K.Tokens.duration.medium
                 easing.type: Easing.BezierSpline
