@@ -111,3 +111,11 @@ function everywhere(clients) {
 function sameEverywhere(a, b) {
     return a.length === b.length && a.every((each, i) => each.address === b[i].address && each.workspace === b[i].workspace && each.x === b[i].x && each.y === b[i].y && each.width === b[i].width && each.height === b[i].height && each.floating === b[i].floating);
 }
+
+// Who holds the set once `who` takes it (`taking`) or lets it go: each owner once, in the order
+// they took it. The set is let go only once nobody holds it, so the power menu letting go as it
+// closes never takes the lock's windows from under it.
+function holding(holders, who, taking) {
+    const others = holders.filter(each => each !== who);
+    return taking ? others.concat([who]) : others;
+}

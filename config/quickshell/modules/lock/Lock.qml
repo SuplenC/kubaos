@@ -34,9 +34,9 @@ Scope {
         function onLockedChanged(): void {
             if (Session.locked) {
                 root.arrived = true;
-                Stills.take();
+                Stills.take("lock");
             } else {
-                Stills.forget();
+                Stills.forget("lock");
             }
         }
     }

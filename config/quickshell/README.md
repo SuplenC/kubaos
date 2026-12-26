@@ -105,9 +105,10 @@ services/               singletons, no UI
                         time-keeping.json (watched), the timers, alarms, stopwatch and countdowns
                         it keeps, what rings and its sound, the clock's tick (each second only
                         while something that counts shows: `watch`)
-  Stills                the desktop's windows as a set of stills, taken as the session locks: each
-                        screen's windows, their Wayland handles and places (stills.js); and a
-                        set of the whole desk, every workspace's windows, for the Overview
+  Stills                the desktop's windows as a set of stills, taken as the session locks, held
+                        until its last owner lets it go: each screen's windows, their Wayland
+                        handles and places (stills.js); and a set of the whole desk, every
+                        workspace's windows, for the Overview
   Sysmon                the system monitor's stream (`kubaos-sysmon serve`, line JSON, paced by
                         the panel and the lock), the graphs' last minute, sysmon.toml (watched),
                         alerts as notifications, the readings' colour steps (sysmon.js)

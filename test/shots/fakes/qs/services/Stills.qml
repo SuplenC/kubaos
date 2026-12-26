@@ -47,12 +47,12 @@ QtObject {
                 height: root.screen.height - root.top - root.gap
             }))
 
-    function take(): void {
-        console.log("stills: take");
+    function take(who: string): void {
+        console.log(`stills: take for ${who}`);
     }
 
-    function forget(): void {
-        console.log("stills: forget");
+    function forget(who: string): void {
+        console.log(`stills: forget for ${who}`);
     }
 
     function on(screen: var): var {

@@ -207,4 +207,17 @@ TestCase {
         verify(!Stills.sameEverywhere(one, moved), "a window moved to another workspace is a new set");
         verify(!Stills.sameEverywhere(one, []), "a window gone is a new set");
     }
+
+    function test_the_set_is_held_until_its_last_owner_lets_it_go() {
+        const both = Stills.holding(Stills.holding([], "power", true), "lock", true);
+
+        compare(both, ["power", "lock"]);
+        compare(Stills.holding(both, "power", false), ["lock"]);
+        compare(Stills.holding(Stills.holding(both, "power", false), "lock", false), []);
+    }
+
+    function test_an_owner_taking_again_holds_it_once() {
+        compare(Stills.holding(["lock"], "lock", true), ["lock"]);
+        compare(Stills.holding(["lock"], "power", false), ["lock"]);
+    }
 }
