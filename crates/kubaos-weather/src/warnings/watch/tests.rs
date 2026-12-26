@@ -864,6 +864,41 @@ fn with_no_areas_kept_a_file_that_does_not_read_is_fetched_once() {
 }
 
 #[test]
+fn with_no_areas_kept_a_file_refused_once_is_fetched_again_a_day_later() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = lasting();
+    fetch.answer(FILE, b"<!DOCTYPE html><html><body>Not here</body></html>".to_vec());
+    let mut watcher = watching(&koszalin());
+    read(&mut watcher, &fetch, dir.path(), night());
+    fetch.answer(FILE, testing::AREAS);
+
+    read(&mut watcher, &fetch, dir.path(), night() + REFUSED_FOR - HUB_RETRY);
+    let barred = downloads(&fetch);
+    read(&mut watcher, &fetch, dir.path(), night() + REFUSED_FOR);
+
+    assert_eq!(barred, 1, "barred for the day");
+    assert_eq!(downloads(&fetch), 2);
+    assert!(matches!(
+        watcher.told(&koszalin(), night() + REFUSED_FOR),
+        Told::Read(Some(_))
+    ));
+}
+
+#[test]
+fn a_refusal_stamped_after_now_does_not_bar_the_file() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = lasting();
+    fetch.answer(FILE, b"<!DOCTYPE html>".to_vec());
+    let mut watcher = watching(&koszalin());
+    read(&mut watcher, &fetch, dir.path(), night());
+    fetch.answer(FILE, testing::AREAS);
+
+    read(&mut watcher, &fetch, dir.path(), night() - DAY);
+
+    assert_eq!(downloads(&fetch), 2, "the clock stepped back");
+}
+
+#[test]
 fn areas_damaged_at_their_full_length_are_dropped_and_fetched_again() {
     let dir = tempfile::tempdir().expect("a folder");
     let fetch = meteoalarm();

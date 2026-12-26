@@ -13,8 +13,9 @@
 //! and when the hub is due to be asked, the read that needed them asks it after it has answered
 //! ([`AreasReach::refresh`]); only a read with none kept waits for the fetch. They are held in
 //! memory only when the cache can't keep them. A fetch that failed with none kept is tried again a
-//! minute after it failed, then longer, up to an hour; a newer file that was fetched and refused
-//! isn't fetched again, and with areas kept the hub is next asked in a week.
+//! minute after it failed, then longer, up to an hour. A newer file that was fetched and refused
+//! isn't fetched again for a [`REFUSED_FOR`]: with areas kept the hub is next asked in a week, and
+//! with none the hub is still asked as a failed fetch is, but its file waits out the day.
 //!
 //! Every time is ms since the epoch, handed in, so the tests drive it with a clock of their own; a
 //! read counts the time that passes while it runs with [`Ticks`].
@@ -74,6 +75,10 @@ pub const HUB_EVERY: i64 = 7 * DAY;
 /// The wait after the hub couldn't be asked while the areas are kept, and the longest wait after
 /// the areas couldn't be fetched with none kept: an hour, in ms.
 pub const HUB_RETRY: i64 = 60 * MINUTE;
+
+/// How long a file of areas that was refused isn't fetched again: a day, in ms, so a wrong answer
+/// once (a page in its place) doesn't bar the file for as long as the service runs.
+pub const REFUSED_FOR: i64 = DAY;
 
 const MINUTE: i64 = 60_000;
 const DAY: i64 = 24 * 60 * MINUTE;
@@ -150,8 +155,8 @@ struct AreasState {
     held: Option<(Arc<Vec<u8>>, AreasKept)>,
     /// When a fetch with no areas kept last failed, and the wait from then before the next.
     failed: Option<(i64, i64)>,
-    /// The name of the newest file the hub named, when it was fetched and didn't read.
-    refused: Option<String>,
+    /// The name of the newest file the hub named, when it was fetched and didn't read, and when.
+    refused: Option<(String, i64)>,
 }
 
 /// Why the newest areas couldn't be had.
@@ -638,7 +643,7 @@ impl AreasReach {
     }
 
     /// The newest areas the hub names, and what they were made from: the `kept` ones when the hub
-    /// names the file they were made from, else its file, read and made small. A file refused once
+    /// names the file they were made from, else its file, read and made small. A file refused
     /// isn't fetched again.
     fn newest_areas(
         &self,
@@ -658,7 +663,13 @@ impl AreasReach {
         {
             return Ok((bytes.to_vec(), checked));
         }
-        if self.lock().refused.as_ref() == Some(&checked.name) {
+        let now = checked.checked_at;
+        if self
+            .lock()
+            .refused
+            .as_ref()
+            .is_some_and(|(name, at)| *name == checked.name && (0..REFUSED_FOR).contains(&(now - at)))
+        {
             return Err(Unfetched::Refused(format!(
                 "MeteoAlarm's {} doesn't read as areas",
                 checked.name
@@ -668,7 +679,7 @@ impl AreasReach {
         match areas::compact(&body) {
             Ok(bytes) => Ok((bytes, checked)),
             Err(err) => {
-                self.lock().refused = Some(checked.name);
+                self.lock().refused = Some((checked.name, now));
                 Err(Unfetched::Refused(chain(&err)))
             }
         }
