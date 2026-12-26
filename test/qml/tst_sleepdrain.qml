@@ -9,7 +9,6 @@ import "../../config/quickshell/services/session.js" as Start
 TestCase {
     name: "SleepDrain"
 
-    // design-allow(size): an hour in milliseconds, a test's fixture.
     readonly property real hour: 3600000
 
     function test_a_sleep_is_read_from_its_two_readings() {

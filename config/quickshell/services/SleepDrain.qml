@@ -63,7 +63,7 @@ Singleton {
     Timer {
         id: settle
 
-        // design-allow(duration): how long UPower may take to read the battery after a wake.
+        // How long UPower may take to read the battery after a wake.
         interval: 60000
         onTriggered: root.note()
     }

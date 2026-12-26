@@ -47,7 +47,6 @@ TestCase {
         anchors.bottom: parent.bottom
         icon: "warning"
         kind: "Warning"
-        // design-allow(size): a test's fixture, not a design value.
         room: 120
         text: "2 apps aren't done: rsync --archive --delete /home/kuba/Projects /mnt/backup, Zed"
     }
