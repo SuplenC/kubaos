@@ -4,7 +4,8 @@ import KubaOS.Components as K
 
 // The lock screen's template, its moves held and stepped by hand rather than by the clock: the
 // first key at rest lands in the field, a wrong password and an unknown finger, idling back to rest,
-// opening, a picture that never arrives, and its clock sampled smoothly only in a picture of it.
+// opening, a picture that never arrives, its scheme reaching the field, the picture read for a tint
+// only while its clock shows, and its clock sampled smoothly only in a picture of it.
 TestCase {
     id: suite
 
@@ -490,6 +491,48 @@ TestCase {
         compare(lock.tint, "");
         keyClick(Qt.Key_Return);
         compare(submitted.count, 1);
+    }
+
+    // The roles a schemed field reads that `Look.schemed` must give it.
+    function test_a_scheme_gives_every_role_the_field_reads() {
+        const request = new XMLHttpRequest();
+        request.open("GET", Qt.resolvedUrl("../../qml/KubaOS/Components/Field.qml"), false);
+        request.send();
+        const read = [...new Set(request.responseText.match(/\bc\.[a-z_]+/g).map(each => each.slice(2)))];
+        verify(read.length > 0);
+        const schemed = K.Look.schemed({
+            primary: "#123456"
+        });
+        for (const role of read)
+            verify(schemed[role] !== undefined, `${role} is missing from a scheme`);
+    }
+
+    function test_an_awake_lock_s_field_draws_in_the_lock_s_scheme() {
+        const scheme = {
+            primary: "#123456",
+            on_surface: "#abcdef",
+            on_surface_variant: "#fedcba",
+            outline: "#654321"
+        };
+        pictured.scheme = scheme;
+        pictured.phase = "awake";
+
+        compare(pictured.field.scheme, scheme);
+        verify(Qt.colorEqual(pictured.field.c.primary, scheme.primary));
+        verify(Qt.colorEqual(pictured.field.c.outline, scheme.outline));
+        verify(Qt.colorEqual(pictured.field.valueColor, scheme.on_surface));
+        pictured.scheme = {};
+        pictured.phase = "rest";
+    }
+
+    function test_the_picture_alone_reads_no_tint_until_the_clock_shows() {
+        lock.picture = Qt.resolvedUrl("../../branding/png/kubaos-horizontal.png");
+        lock.phase = "picture";
+        wait(300);
+        compare(lock.tint, "", "the picture alone read a tint for a clock it doesn't draw");
+
+        lock.phase = "rest";
+        tryVerify(() => lock.tint !== "", 5000);
     }
 
     function test_the_lock_draws_its_clock_pixel_for_pixel_and_a_picture_of_it_smoothly() {
