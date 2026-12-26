@@ -203,7 +203,7 @@ export interface FloatOptions {
  * layout: the toolbar or header around the control never moves. It shows while the control is
  * hovered, focused from the keyboard or pinned lit, and fades over `short`. Returns the anchor that
  * holds both, which goes where the control would. Under the card, while it shows, lies the surface
- * of the glass its control is on (`k-tip-under`), so its own glass blurs that too.
+ * of the glass its control is on (`tipUnder`), so its own glass blurs that too.
  */
 export function floatingTooltip(control: HTMLElement, tip: HTMLElement, options: FloatOptions = {}): HTMLElement {
   const anchor = document.createElement("span");
@@ -211,17 +211,7 @@ export function floatingTooltip(control: HTMLElement, tip: HTMLElement, options:
   tip.dataset.side = options.side ?? "below";
   tip.dataset.held = options.held ?? "start";
   tip.toggleAttribute("data-shown", options.shown ?? false);
-  // What the card's glass sees under it: the surface its control's words lie on, laid under them.
-  // A backdrop filter sees only what is drawn inside its backdrop root, the nearest box with a clip
-  // path, a mask, a filter or an opacity (a card's content box clips), and a card's glass lies in a
-  // layer of its own: without it, what lies bare under the card would read through it sharp,
-  // between its own blurred copies. The shell's glass does the same (`under` in QML's `Glass`).
-  const under = document.createElement("span");
-  under.className = "k-tip-under";
-  const name = `--k-tip-${++tips}`;
-  tip.style.setProperty("anchor-name", name);
-  under.style.setProperty("position-anchor", name);
-  anchor.append(control, tip, under);
+  anchor.append(control, tip, tipUnder(tip));
   if (options.within) keepWithin(anchor, tip, options.within);
   if (options.shows === "pressed") {
     anchor.dataset.shows = "pressed";
@@ -236,8 +226,26 @@ export function floatingTooltip(control: HTMLElement, tip: HTMLElement, options:
   return anchor;
 }
 
-/** How many floating cards are on the page: each one is named for its place, for what lies under it. */
+/** How many cards have a surface laid under them: each one is named for its place, for that layer. */
 let tips = 0;
+
+/**
+ * What the glass of the card `tip` sees under it (`k-tip-under`): the surface its control's words
+ * lie on, laid under them over the card's box exactly, shown as the card is. A backdrop filter sees
+ * only what is drawn inside its backdrop root, the nearest box with a clip path, a mask, a filter or
+ * an opacity (a card's content box clips), and a card's glass lies in a layer of its own: without
+ * it, what lies bare under the card would read through it sharp, between its own blurred copies.
+ * The shell's glass does the same (`under` in QML's `Glass`). Returns the layer, which goes beside
+ * the card, after it.
+ */
+export function tipUnder(tip: HTMLElement): HTMLElement {
+  const under = document.createElement("span");
+  under.className = "k-tip-under";
+  const name = `--k-tip-${++tips}`;
+  tip.style.setProperty("anchor-name", name);
+  under.style.setProperty("position-anchor", name);
+  return under;
+}
 
 /** Slides `tip` along until it is inside the box `within` names, each time it or that box resizes. */
 function keepWithin(anchor: HTMLElement, tip: HTMLElement, within: string): void {
@@ -270,7 +278,8 @@ let terms = 0;
  * `sentence`, a text, with `term` (one of its words, as `term()` makes it) explained on `tip`: the
  * card floats `space.s8` above the word, from its start, over whatever is there, and shows while the
  * word is hovered or focused from the keyboard. Returns the room that holds both, which goes where
- * the sentence would.
+ * the sentence would. Under the card, while it shows, lies the surface the sentence is on
+ * (`tipUnder`).
  */
 export function termed(sentence: HTMLElement, term: HTMLElement, tip: HTMLElement, options: { readonly shown?: boolean } = {}): HTMLElement {
   const name = `--k-term-${++terms}`;
@@ -279,7 +288,7 @@ export function termed(sentence: HTMLElement, term: HTMLElement, tip: HTMLElemen
   tip.toggleAttribute("data-shown", options.shown ?? false);
   const room = document.createElement("span");
   room.className = "k-term-room";
-  room.append(sentence, tip);
+  room.append(sentence, tip, tipUnder(tip));
   return room;
 }
 

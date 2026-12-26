@@ -1889,9 +1889,10 @@
   transition: none;
 }
 
-/* What a floating card's glass sees under it (`floatingTooltip`): the surface its control lies on,
-   under the words round the control, over the card's box exactly, shown as the card is. In the
-   anchor, which makes no stacking context, so it goes under everything its box holds. */
+/* What a card's glass sees under it (`tipUnder`): the surface its control lies on, under the words
+   round the control, over the card's box exactly, shown as the card is. Beside the card, in a box
+   that makes no stacking context (the anchor, the tab, the term's room), so it goes under
+   everything its box holds. */
 .k-tip-under {
   position: absolute;
   z-index: -1;
@@ -1919,6 +1920,19 @@
 
 .k-shortcuts-anchor[data-open] > .k-tip-under {
   visibility: hidden;
+}
+
+.k-tab:is(:hover, :focus-visible, [data-pinned]) > .k-tip-under,
+.k-tab > .k-tooltip[data-shown] ~ .k-tip-under,
+.k-term-room:has(.k-term:is(:hover, :focus-visible)) > .k-tip-under,
+.k-term-room > .k-tooltip[data-shown] ~ .k-tip-under {
+  opacity: 1;
+}
+
+.k-tab[data-pinned] > .k-tip-under,
+.k-tab > .k-tooltip[data-shown] ~ .k-tip-under,
+.k-term-room > .k-tooltip[data-shown] ~ .k-tip-under {
+  transition: none;
 }
 
 /* A select with a tooltip fills the anchor, and lights it as any control does; open, its list

@@ -35,7 +35,7 @@ import { focusRing } from "./focus.ts";
 import { row } from "./layout.ts";
 import { FIXED_HEIGHT, probe } from "./probe.ts";
 import { text } from "./text.ts";
-import { tooltip } from "./tooltip.ts";
+import { tipUnder, tooltip } from "./tooltip.ts";
 import { durationMs, raw } from "./tokens.ts";
 import { CHROME, settings } from "../site/settings.ts";
 
@@ -139,7 +139,7 @@ export function tabs(options: TabsOptions): HTMLElement {
       tip.dataset.held = index >= count / 2 ? "end" : "start";
       tip.toggleAttribute("data-shown", options.tipShown === index);
       each.setAttribute("aria-describedby", tip.id);
-      each.append(tip);
+      each.append(tip, tipUnder(tip));
     }
     each.addEventListener("click", () => pick(index, false));
     return each;
