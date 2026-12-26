@@ -167,6 +167,13 @@ t_a_bare_profile_that_names_no_codec_is_the_one_its_nodes_run() {
   expect "the codec and the list" "$(run_audio headset status --json | jq -c '[.codec, .codecs.music]')" '["ldac",["ldac","aac","sbc"]]'
 }
 
+t_a_translated_bare_profile_names_its_codec_while_another_runs() {
+  setup
+  graph bluez5 a2dp-sink-aac 0 | jq '(.[] | select(.id == 40) | .info.params.EnumProfile[] | select(.name == "a2dp-sink")).description = "Odtwarzanie o wysokiej dokładności (odpływ A2DP, kodek LDAC)"' >"$T/dump.json"
+
+  expect "the list" "$(run_audio headset status --json | jq -c .codecs.music)" '["ldac","aac","sbc"]'
+}
+
 t_codec_takes_the_bare_profile_back_for_the_best_codec() {
   setup
 

@@ -166,8 +166,9 @@ status() {
 # codecs best first with their profiles (`choices`), and whether the default
 # input is its own mic. PipeWire names the best codec's profile of a mode
 # bare (a2dp-sink, headset-head-unit) and the others by their codec
-# (a2dp-sink-aac); the bare one's codec is in its description ("codec LDAC")
-# or, while it runs, on its nodes. Nothing when neither default is a
+# (a2dp-sink-aac); the bare one's codec ends its description, after the
+# word for codec in the session's language ("(A2DP Sink, codec LDAC)",
+# "(odpływ A2DP, kodek LDAC)"), or, while it runs, is on its nodes. Nothing when neither default is a
 # Bluetooth device with both modes.
 headset_json() {
   pw-dump | jq -c '
@@ -195,7 +196,7 @@ headset_json() {
         | sort_by(-.priority)
         | map({
             codec: (if .name == $bare
-                    then ((.description // "") | capture("codec (?<c>[^)]+)\\)").c | spelled)
+                    then ((.description // "") | capture(", *[^ ,()]+ (?<c>[^,()]+)\\)$").c | spelled)
                          // (if .name == $current then $running else null end)
                     else .name | ltrimstr($bare + "-") end),
             name, index})
