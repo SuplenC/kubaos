@@ -58,7 +58,9 @@ in
   # `qs.components` and `qs.modules.<name>`, each with a qmldir made as `test/shots/stage.py` makes
   # it, since Quickshell names them and Qt's runner doesn't; a module's `WlrLayershell` bindings are
   # dropped as the harness drops them; the services' scripts sit beside the stand-ins that read them,
-  # as the stage puts them. Offscreen, as the sandbox has no display.
+  # as the stage puts them. The audio service itself is `AudioService`'s `Audio`, a type a test
+  # makes anew, on the stand-ins for PipeWire, its commands and ShellState. Offscreen, as the
+  # sandbox has no display.
   qml-logic =
     pkgs.runCommand "kubaos-qml-logic"
       {
@@ -78,6 +80,11 @@ in
         cp -r ${src}/test/shots/fakes fakes
         chmod -R u+w fakes
         cp ${src}/config/quickshell/services/*.js fakes/qs/services
+        service=$PWD/imports/AudioService
+        mkdir -p $service
+        sed '/^pragma Singleton$/d' ${src}/config/quickshell/services/Audio.qml > $service/Audio.qml
+        cp ${src}/config/quickshell/services/audio.js ${src}/test/qml/stand-ins/ShellState.qml $service
+        printf '%s\n' "module AudioService" "Audio 1.0 Audio.qml" "singleton ShellState 1.0 ShellState.qml" > $service/qmldir
         # The files of the shell's folder $1 as the module $2.
         module() {
           local dest=$PWD/imports/$(echo "$2" | tr . /)

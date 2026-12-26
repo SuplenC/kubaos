@@ -4,3 +4,4 @@ StdioCollector 1.0 StdioCollector.qml
 SplitParser 1.0 SplitParser.qml
 FileView 1.0 FileView.qml
 IpcHandler 1.0 IpcHandler.qml
+singleton Commands 1.0 Commands.qml

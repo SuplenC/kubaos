@@ -1,9 +1,10 @@
 import QtQuick
 
-// Stand-in for Process: it never runs anything. A command the shell reads state from gets a fixed
-// answer; any other finishes at once with nothing on stdout, exiting 0 unless `exits` gives its
-// code, or never starts (`unstartable`). Like Quickshell's, it says it exited before it says it
-// stopped.
+// Stand-in for Process: it never runs anything. A command the shell reads state from gets the
+// answer a test gives (`Commands`), else a fixed one; any other finishes at once with nothing on
+// stdout, exiting 0 unless `exits` gives its code, or never starts (`unstartable`). Like
+// Quickshell's, it says it exited before it says it stopped. Each command it is asked to run is
+// written down in `Commands.asked`.
 QtObject {
     id: process
 
@@ -32,21 +33,25 @@ QtObject {
     readonly property var unstartable: ["dot-session leave reboot"]
 
     function answer(): void {
-        const key = (process.command ?? []).join(" ");
-        if (process.unstartable.includes(key)) {
+        const line = (process.command ?? []).join(" ");
+        Commands.asked = [...Commands.asked, line];
+        if (process.unstartable.includes(line)) {
             process.running = false;
             return;
         }
-        const out = process.answers[key] ?? "";
-        if (process.stdout) {
+        const out = Commands.given[line] ?? process.answers[line] ?? "";
+        if (process.stdout?.streamFinished) {
             process.stdout.text = out;
             process.stdout.streamFinished();
+        } else if (process.stdout?.read) {
+            for (const line of out.split("\n").filter(Boolean))
+                process.stdout.read(line);
         }
         if (process.stderr) {
             process.stderr.text = "";
             process.stderr.streamFinished();
         }
-        process.exited(process.exits[key] ?? 0, 0);
+        process.exited(process.exits[line] ?? 0, 0);
         process.running = false;
     }
 
