@@ -20,15 +20,20 @@ PlayingView {
     function openMenu(): void {
         if (!root.window)
             return;
-        if (Panels.current === "playersmenu") {
+        if (Panels.current === "playersmenu")
             Panels.close();
+        else
+            Panels.open("playersmenu");
+    }
+
+    // Hangs the menu under the icon, however the panel was opened.
+    function place(): void {
+        if (!root.window)
             return;
-        }
         const at = root.icon.mapToItem(root.window.contentItem, 0, (root.icon.height + K.Tokens.size.chip) / 2 + K.Tokens.space.s12);
         popover.x = Math.max(K.Tokens.space.s8, Math.min(at.x, root.window.width - K.Tokens.size.menu - K.Tokens.space.s8));
         root.anchorY = at.y;
         menu.currentIndex = root.players.indexOf(root.player);
-        Panels.open("playersmenu");
         menu.forceActiveFocus();
     }
 
@@ -42,6 +47,10 @@ PlayingView {
     artist: root.player?.trackArtist ?? ""
     playing: root.player?.isPlaying ?? false
     menuOpen: Panels.current === "playersmenu"
+    onMenuOpenChanged: {
+        if (root.menuOpen)
+            root.place();
+    }
     onIconPressed: root.openMenu()
     onPlayPressed: Players.togglePlaying(root.player)
     onPreviousPressed: Players.previous(root.player)

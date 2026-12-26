@@ -433,7 +433,14 @@ QtObject {
             status: it => it.shownAt !== undefined
         }[item];
         const found = bar && called ? driver.find(bar, called) : null;
-        if (found)
+        // The mute pill and now playing are circles, each pinned as its mockup pins it: the
+        // output's circle, now playing's icon.
+        const state = look === "hovered" ? "hover" : look;
+        if (found && item === "mute")
+            found.pinned = { side: "output", state };
+        else if (found && item === "playing")
+            found.pinned = { part: "icon", state };
+        else if (found)
             found.preview = look;
         else
             console.warn(`shot: no bar item ${item} found`);
