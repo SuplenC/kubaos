@@ -10,7 +10,9 @@
 # - Geist and Geist Mono 1.8.1 (SIL OFL 1.1): the weights the type styles use,
 #   and the slants of the body's two.
 # - M PLUS 1 Medium (SIL OFL 1.1): a subset with only the characters of `jp`
-#   below, the Japanese accents the apps show.
+#   below, the Japanese accents the apps show. It keeps every name the font
+#   has: pyftsubset's default drops the typographic family, and without it the
+#   face is "M PLUS 1 Medium", which no request for "M PLUS 1" finds.
 # KubaOS Symbols are drawings, not a font: make-symbols.sh fetches them.
 set -euo pipefail
 cd "$(dirname "$0")/fonts"
@@ -42,6 +44,6 @@ cp "$tmp/geist/geist-font/OFL.txt" Geist-OFL.txt
 mplus=$(nix build --no-link --print-out-paths --inputs-from "$repo" nixpkgs#mplus-outline-fonts.githubRelease)
 nix shell --inputs-from "$repo" nixpkgs#python3Packages.fonttools -c \
   pyftsubset "$mplus/share/fonts/truetype/mplus-outline-fonts/Mplus1-Medium.ttf" \
-  --text="$jp" --layout-features='*' --output-file=MPLUS1-subset.ttf
+  --text="$jp" --layout-features='*' --name-IDs='*' --output-file=MPLUS1-subset.ttf
 curl -fsSL -o MPLUS1-OFL.txt https://raw.githubusercontent.com/google/fonts/main/ofl/mplus1/OFL.txt
 
