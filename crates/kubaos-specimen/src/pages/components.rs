@@ -46,6 +46,7 @@ mod media;
 pub mod menus;
 mod meters;
 mod notes;
+mod order_lists;
 pub mod page_scroll;
 mod picture_choices;
 mod pills;
@@ -62,9 +63,11 @@ mod shortcuts;
 mod skeletons;
 mod sliders;
 mod stacks;
+mod steppers;
 mod steps;
 mod tables;
 mod tabs;
+mod tasks;
 mod tiles;
 mod toasts;
 mod toggles;
@@ -129,6 +132,9 @@ pub(crate) const SECTIONS: &[Section] = &[
     picture_choices::SECTION,
     banners::SECTION,
     steps::SECTION,
+    steppers::SECTION,
+    tasks::SECTION,
+    order_lists::SECTION,
     description_lists::SECTION,
     dialogs::SECTION,
     toasts::SECTION,

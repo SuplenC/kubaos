@@ -217,6 +217,15 @@ K.Stack {
                 S.Steps {
                 }
 
+                S.Steppers {
+                }
+
+                S.Tasks {
+                }
+
+                S.OrderLists {
+                }
+
                 S.DescriptionLists {
                 }
 
