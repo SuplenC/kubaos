@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # boot-screens: the boot as the Boot mockup draws it, on a machine installed before it. GRUB's
-# menu under the unlit sign at the screen's scale, its entries and snapshots titled in plain
+# menu under the unlit sign at the screen's scale, the sign alone kept once an entry is chosen
+# and on a boot with the menu hidden, the editor's border gone, its entries and snapshots titled in plain
 # words, a quieter kernel line; the splash's sign in the middle of every screen with the
 # passphrase field under it at once, its last frame kept for the lock, and nothing but its dark
 # backdrop on the way down. The pictures an older theme drew from go. Each theme is installed and
@@ -22,7 +23,7 @@ source "$KUBAOS_DIR/system/lib.sh"
 [[ -d /boot/grub ]] || die "no /boot/grub: mount /boot and run kubaos update again"
 
 # The pictures the older themes drew from, which nothing reads any more: the splash's field
-# was drawn in parts, GRUB's sign was a picture of its own.
+# was drawn in parts, GRUB's sign was a picture of its own and its text screens had a box.
 for f in placeholder bullet bullet-busy caret icon-lock icon-busy field; do
   for suffix in "" @2x; do
     if [[ -e $PLY_THEME_DIR/$f$suffix.png ]]; then
@@ -30,9 +31,11 @@ for f in placeholder bullet bullet-busy caret icon-lock icon-busy field; do
     fi
   done
 done
-if [[ -e $GRUB_THEME_DIR/logo.png ]]; then
-  sudo_run rm -f "$GRUB_THEME_DIR/logo.png"
-fi
+for f in "$GRUB_THEME_DIR"/logo.png "$GRUB_THEME_DIR"/terminal_box*.png; do
+  if [[ -e $f ]]; then
+    sudo_run rm -f "$f"
+  fi
+done
 
 # Also disables and removes kubaos-shutdown-splash.service, which held the poweroff for the
 # sign's switch-off: the splash draws none now.

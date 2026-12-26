@@ -1207,41 +1207,93 @@ install_plymouth_theme() {
   fi
 }
 
-# grub_theme_scale: 2 when the screen GRUB draws on is at least `boot.plymouth_2x_from` device
-# pixels tall (the laptop's 2880x1800), where the splash takes its @2x pictures too, else 1. The
-# screen is the built-in panel when there is one, else the first connected one, at its preferred
-# mode, which GRUB_GFXMODE=auto takes from the firmware. With no screen to read (an image build,
-# a machine with no DRM driver yet), 1: GRUB draws the 1x theme at the middle of any screen.
+# grub_screen: "WIDTH HEIGHT", the screen GRUB draws on in device pixels: the built-in panel
+# when there is one, else the first connected screen, at its preferred mode, the one GRUB is
+# asked for (grub_gfxmode). Nothing with no screen to read: an image build, or a machine with
+# no DRM driver yet. KUBAOS_DRM_DIR stands in for /sys/class/drm in the tests.
+grub_screen() {
+  local drm="${KUBAOS_DRM_DIR:-/sys/class/drm}" status modes mode
+  ((IMAGE_BUILD)) && return 0
+  for status in "$drm"/card*-eDP-*/status "$drm"/card*-*/status; do
+    [[ -r $status && "$(<"$status")" == connected ]] || continue
+    modes="${status%/status}/modes"
+    [[ -r $modes ]] || continue
+    mode="$(head -n 1 "$modes" | sed -n 's/^\([0-9]*\)x\([0-9]*\).*/\1 \2/p')"
+    if [[ -n $mode ]]; then
+      echo "$mode"
+      return 0
+    fi
+  done
+}
+
+# png_width PNG: a PNG's width, from its header.
+png_width() {
+  local -a b
+  read -r -a b < <(od -An -tu1 -j16 -N4 "$1")
+  echo $(((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]))
+}
+
+# grub_theme_scale: 2 when the screen (grub_screen) is at least `boot.plymouth_2x_from` device
+# pixels tall (the laptop's 2880x1800) and the @2x sign fits across it, where the splash takes
+# its @2x pictures too; else 1, and 1 with no screen to read: GRUB draws the 1x theme at the
+# middle of any screen. A portrait 1080x1920 is tall enough, but the @2x sign is wider than it.
 grub_theme_scale() {
-  local from status modes height=0
+  local from screen width height
   from="$(sed -n 's/^tokens\.boot\.plymouth_2x_from = \([0-9]*\);$/\1/p' "$FILES_DIR/plymouth/kubaos/kubaos.script")"
   [[ -n $from ]] || die "kubaos.script holds no tokens.boot.plymouth_2x_from"
-  if ((!IMAGE_BUILD)); then
-    for status in /sys/class/drm/card*-eDP-*/status /sys/class/drm/card*-*/status; do
-      [[ -r $status && "$(<"$status")" == connected ]] || continue
-      modes="${status%/status}/modes"
-      [[ -r $modes ]] || continue
-      height="$(head -n 1 "$modes" | sed -n 's/^[0-9]*x\([0-9]*\).*/\1/p')"
-      [[ -n $height ]] && break
-      height=0
-    done
+  screen="$(grub_screen)"
+  if [[ -z $screen ]]; then
+    echo 1
+    return 0
   fi
-  if ((height >= from)); then echo 2; else echo 1; fi
+  read -r width height <<<"$screen"
+  if ((height >= from && width >= $(png_width "$FILES_DIR/grub/kubaos/sign-base@2x.png"))); then
+    echo 2
+  else
+    echo 1
+  fi
+}
+
+# grub_gfxmode: GRUB asked for the screen's own mode (grub_screen), else whatever the firmware
+# offers, in /etc/default/grub.d/11-kubaos-gfxmode.cfg, read after kubaos.cfg's `auto`. The
+# backdrop is drawn for that mode and GRUB stretches it to the mode it draws in, so a firmware
+# that starts in another mode would stretch the sign. With no screen to read the file goes and
+# `auto` stands, the backdrop flat. update-grub writes it into grub.cfg.
+grub_gfxmode() {
+  local conf=/etc/default/grub.d/11-kubaos-gfxmode.cfg screen width height
+  screen="$(grub_screen)"
+  if [[ -z $screen ]]; then
+    if [[ -e $conf ]]; then sudo_run rm -f "$conf"; fi
+    return 0
+  fi
+  read -r width height <<<"$screen"
+  write_root_file "$conf" 0644 <<CFG
+# KubaOS: the screen's own mode, which GRUB's backdrop is drawn for (grub_gfxmode, system/lib.sh).
+GRUB_GFXMODE="${width}x${height},auto"
+CFG
 }
 
 # install_grub_theme: the GRUB theme at the screen's scale (grub_theme_scale), with the .pf2 fonts
-# its theme names. The theme for a scale is theme.txt or theme@2x.txt in the repo, and goes in
-# as theme.txt, the file GRUB_THEME names; a new screen of another size takes the other at the
-# next install. GRUB reads this directory live, on /boot, with the grub.cfg update-grub last
-# wrote, so the fonts are rendered before anything there is touched: a font that won't build
-# leaves the installed theme whole. Fonts the theme no longer names go, because Ubuntu's
-# 00_header writes a `loadfont` for every .pf2 in the directory into grub.cfg and GRUB loads them
-# all on every boot. Until update-grub runs, the grub.cfg in place may name a font that went;
-# GRUB reports the missing file, draws the menu in its own `unicode` font and boots.
+# its theme names and the backdrop drawn for the screen. The theme for a scale is theme.txt or
+# theme@2x.txt in the repo, and goes in as theme.txt, the file GRUB_THEME names; a new screen of
+# another size takes the other at the next install. GRUB reads this directory live, on /boot,
+# with the grub.cfg update-grub last wrote, so the fonts are rendered before anything there is
+# touched: a font that won't build leaves the installed theme whole. Fonts the theme no longer
+# names go, because Ubuntu's 00_header writes a `loadfont` for every .pf2 in the directory into
+# grub.cfg and GRUB loads them all on every boot. Until update-grub runs, the grub.cfg in place
+# may name a font that went; GRUB reports the missing file, draws the menu in its own `unicode`
+# font and boots.
+#
+# The backdrop, background.png, is the screen's size with the unlit sign at its centre
+# (kubaos-grub-pictures): it is all GRUB keeps once an entry is chosen, and the whole frame of a
+# boot with the menu hidden (theme.txt.in says why). With no screen to read, or no python3 to
+# draw it, it is the repo's flat one, and the menu goes without the sign. The mono font gets
+# blank box-drawing glyphs, so the editor draws no border.
 install_grub_theme() {
-  local specs ttf family size name tmp f theme=theme.txt
+  local specs ttf family size name tmp f screen colour theme=theme.txt suffix=''
+  local pictures="$FILES_DIR/grub/kubaos-grub-pictures"
   local -a wanted=()
-  [[ "$(grub_theme_scale)" == 2 ]] && theme=theme@2x.txt
+  if [[ "$(grub_theme_scale)" == 2 ]]; then theme=theme@2x.txt suffix=@2x; fi
   specs="$(grub_theme_fonts "$FILES_DIR/grub/kubaos/$theme")"
   tmp="$(mktemp -d)"
   # A RETURN trap outlives the function that set it, so it clears itself.
@@ -1265,11 +1317,25 @@ install_grub_theme() {
       2> >(grep -v 'unsupported font feature' >&2 || true)
   done <<<"$specs"
 
+    if [[ $family == "Geist Mono" ]] && ! "$pictures" blank-box "$tmp/$name.pf2"; then
+      warn "$name.pf2 has no blank box-drawing glyphs: GRUB's editor draws its border as missing glyphs"
+    fi
   for f in "$FILES_DIR/grub/kubaos"/*.png; do
     install_root_file "$f" "$GRUB_THEME_DIR/$(basename "$f")" 0644
+  screen="$(grub_screen)"
+  colour="$(sed -n 's/^desktop-color: "\(#[0-9a-fA-F]\{6\}\)"$/\1/p' "$FILES_DIR/grub/kubaos/$theme")"
+  if [[ -n $screen ]]; then
+    # shellcheck disable=SC2086 # The screen is "WIDTH HEIGHT", two arguments.
+    "$pictures" background $screen "$FILES_DIR/grub/kubaos/sign-base$suffix.png" "$colour" "$tmp/background.png" ||
+      warn "GRUB's backdrop stays flat: kubaos-grub-pictures couldn't draw the sign into it"
+  fi
+  [[ -f $tmp/background.png ]] || cp "$FILES_DIR/grub/kubaos/background.png" "$tmp/background.png"
+
   done
+    [[ $(basename "$f") == background.png ]] && continue
   install_root_file "$FILES_DIR/grub/kubaos/$theme" "$GRUB_THEME_DIR/theme.txt" 0644
   for f in "$tmp"/*.pf2; do
+  install_root_file "$tmp/background.png" "$GRUB_THEME_DIR/background.png" 0644
     [[ -f $f ]] || continue
     install_root_file "$f" "$GRUB_THEME_DIR/$(basename "$f")" 0644
   done
@@ -1280,6 +1346,7 @@ install_grub_theme() {
   done
 }
 
+  grub_gfxmode
 # nix_parallel_builds: the Nix daemon runs as many builds at once as the
 # machine has cores (`max-jobs = auto` in /etc/nix/nix.conf), where Nix's
 # default is one. A release rebuilds KubaOS's crates, nine small builds that

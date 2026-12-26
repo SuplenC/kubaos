@@ -12,8 +12,8 @@
 //   and the caret while it takes keys), each cut from one box round the field and its glow, so
 //   the splash lays them all on one place; and `note-{hint,caps,busy,wrong}`, each its own size.
 // - `system/files/grub/kubaos/`: `hints` (the menu's key hints), the boxes GRUB stretches round
-//   its entries (`select_*`, `item_*`) and its text screens (`terminal_box_*`), and, at 1×, its
-//   backdrop (`background`).
+//   its entries (`select_*`, `item_*`), and, at 1×, its backdrop (`background`), which an install
+//   draws the sign on at the screen's size and keeps flat when it can't.
 // - `system/files/fonts/`: the fonts both draw their own text in.
 //
 // The pictures are cut on a transparent background: the splash and GRUB lay them on the same
@@ -278,17 +278,13 @@ async function grub(page: Page, origin: string, scale: number, suffix: string): 
   await nineSlice(page, lit, side, top, out("select"));
   await nineSlice(page, whole(await rect(page, ".boot-menu > :nth-child(2)")), side, top, out("item"));
   if (scale === 1) {
-    // One flat colour, as a picture: theme.txt's desktop-image, and GRUB_BACKGROUND, which makes
+    // One flat colour, as a picture: theme.txt's desktop-image and GRUB_BACKGROUND, which makes
     // GRUB's terminal draw black as see-through, so the editor and the shell sit on the backdrop.
+    // An install draws the sign into it at the screen's size; this is what stays when it can't.
     await setCut(page, "backdrop");
     const screen = whole(await rect(page, ".boot-splash"));
     await cut(page, { x: screen.x, y: screen.y, width: 16, height: 16 }, path.join(GRUB, "background.png"));
   }
-  await open(page, origin, "grub-shell", scale);
-  await page.addStyleTag({ content: ".boot-terminal > * { visibility: hidden !important; }" });
-  await setCut(page, "all");
-  const corner = Math.ceil(await measure(page, "--radius-surface"));
-  await nineSlice(page, whole(await rect(page, ".boot-terminal")), corner, corner, out("terminal_box"));
 }
 
 async function main(): Promise<void> {

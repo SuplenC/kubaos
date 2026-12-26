@@ -41,6 +41,9 @@ use crate::probe::Manifest;
 mod firstboot;
 mod records;
 
+#[cfg(test)]
+mod grub_tests;
+
 /// KubaOS's root-owned checkout in the payload's rootfs, on its `release`
 /// branch. The user flake takes KubaOS from here.
 pub const PAYLOAD_KUBAOS: &str = crate::setup::SYSTEM_KUBAOS;

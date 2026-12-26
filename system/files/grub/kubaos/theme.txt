@@ -3,9 +3,11 @@
 # KubaOS GRUB theme. Installed to /boot/grub/themes/kubaos by
 # install_grub_theme (system/lib.sh), which renders the .pf2 fonts this file
 # names next to it with grub-mkfont (Geist, Geist Medium and Geist Mono, from
-# system/files/fonts) and picks the scale a machine's screen takes. Its
-# pictures are the Boot mockup's own (design/mockups/scripts/boot-pictures.ts)
-# and the splash's dead glass (branding/neon.py).
+# system/files/fonts), picks the scale a machine's screen takes, and draws
+# background.png for that screen: the backdrop with the splash's dead glass
+# (sign-base, branding/neon.py) at its centre, where the splash lights it
+# (kubaos-grub-pictures). The other pictures are the Boot mockup's own
+# (design/mockups/scripts/boot-pictures.ts).
 #
 # `kubaos-tokens` writes theme.txt (at 1) and theme@2x.txt (at 2) from this
 # template, working out each name in double braces from design/tokens.toml:
@@ -17,26 +19,26 @@
 # GRUB draws in device pixels at the firmware's native mode and the splash
 # keeps that mode, so both take the same scale on a screen: 2 from
 # `boot.plymouth_2x_from` device pixels tall, 1 below.
+#
+# The sign is in the backdrop, not a component, because the backdrop is all
+# GRUB keeps once an entry is chosen: it takes the menu's components down by
+# drawing the backdrop again over the terminal's window, and that frame stays
+# until the splash. The window has no box and is the whole screen, so that
+# frame is the unlit sign alone, with no border and no keys left under it:
+# GRUB paints the backdrop from the window's corner, not the screen's, so any
+# other window would draw the sign away from where the menu and the splash
+# put it. GRUB has one backdrop for every screen it draws, so the editor's and
+# the shell's text sit over the sign too, from the screen's edge.
 title-text: ""
 desktop-color: "#130d08"
 desktop-image: "background.png"
 desktop-image-scale-method: "stretch"
 terminal-font: "Geist Mono Regular 12"
-terminal-left: "8%"
-terminal-top: "8%"
-terminal-width: "84%"
-terminal-height: "80%"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
 terminal-border: "0"
-terminal-box: "terminal_box_*.png"
-
-# The splash's sign, unlit, in the exact centre of the screen, where the
-# splash draws it: a spare pixel goes after it, as the splash puts it. Its
-# glow is its own clear space, so the menu starts at its foot.
-+ image {
-  left = 50%-456
-  top = 50%-149
-  file = "sign-base.png"
-}
 
 # The entries are `ListRow`s, `row` tall and `space.s4` apart, four in view,
 # the lit one as a list's lit row. GRUB draws an entry's box (item_*,

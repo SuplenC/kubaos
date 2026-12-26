@@ -35,6 +35,7 @@ getty/autologin.conf.in                                 system/50-hyprland.sh
 
 grub/10_linux                                           system/25-boot.sh
 grub/kubaos.cfg                                         system/25-boot.sh
+grub/kubaos-grub-pictures                               install_grub_theme
 grub/kubaos-snapshot-titles                             install_snapshot_titles
 grub/kubaos/*                                           install_grub_theme
 grub/theme.txt.in                                       source

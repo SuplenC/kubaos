@@ -228,12 +228,12 @@ check "  Ubuntu's 10_linux at the diverted path" test -x "$R/usr/lib/kubaos/grub
 grep -q 'KubaOS' "$R/etc/grub.d/10_linux" && ok "  /etc/grub.d/10_linux is the KubaOS wrapper" || fail "  /etc/grub.d/10_linux isn't the wrapper"
 g="$R/etc/default/grub.d/10-kubaos.cfg"
 for kv in 'GRUB_TIMEOUT_STYLE=hidden' 'GRUB_TIMEOUT=1' 'GRUB_RECORDFAIL_TIMEOUT=10' \
-  'GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"' 'GRUB_THEME="/boot/grub/themes/kubaos/theme.txt"' \
+  'GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3"' 'GRUB_THEME="/boot/grub/themes/kubaos/theme.txt"' \
   'GRUB_BACKGROUND="/boot/grub/themes/kubaos/background.png"'; do
   grep -qxF "$kv" "$g" && ok "10-kubaos.cfg: $kv" || fail "10-kubaos.cfg lacks $kv"
 done
-for f in theme.txt logo.png select_c.png item_c.png terminal_box_c.png background.png hints.png \
-  geist-regular-18.pf2 geist-medium-21.pf2 geistmono-regular-18.pf2; do
+for f in theme.txt sign-base.png select_c.png item_c.png background.png hints.png \
+  geist-regular-12.pf2 geist-medium-14.pf2 geistmono-regular-12.pf2; do
   check "GRUB theme /boot/grub/themes/kubaos/$f" test -s "$R/boot/grub/themes/kubaos/$f"
 done
 grep -q -- '--skip-login --noissue' "$R/etc/systemd/system/getty@tty1.service.d/autologin.conf" &&

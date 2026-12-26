@@ -4,8 +4,10 @@
 # its countdown (grub), Advanced options (grub-advanced), KubaOS snapshots (grub-snapshots) and a
 # snapshot's kernels (grub-kernels), the menu once a key has stopped its clock (grub-stopped), the
 # entry's editor (grub-edit, e), the GRUB shell (grub-shell, c), and an entry chosen while it
-# loads (grub-chosen). 1x is a 1920x1080 screen, 2x the laptop's 2880x1800, each with the theme
-# its scale takes (`theme@2x.txt` at 2, where the tree has one).
+# loads (grub-chosen). Then a normal boot, the menu hidden as KubaOS hides it: GRUB
+# waits for a key with no menu (grub-hidden), and the default entry once it boots (grub-booting). 1x is a
+# 1920x1080 screen, 2x the laptop's 2880x1800, each with the theme its scale takes
+# (`theme@2x.txt` at 2, where the tree has one).
 #
 # The image carries the theme's files and the .pf2 fonts its theme names, made with grub-mkfont as
 # system/25-boot.sh makes them, and a grub.cfg like the one update-grub writes: the theme, its
@@ -21,6 +23,7 @@ qemu=
 trap 'if [[ -n $qemu ]]; then kill "$qemu" 2>/dev/null; wait "$qemu" 2>/dev/null; fi; rm -rf "$work"' EXIT
 
 theme=$work/iso/boot/grub/themes/kubaos
+pictures=$tree/system/files/grub/kubaos-grub-pictures
 mkdir -p "$theme"
 cp "$tree"/system/files/grub/kubaos/* "$theme/"
 
@@ -45,6 +48,10 @@ fonts() {
     name=${name,,}-$size
     "$KUBAOS_SHOTS_GRUB/bin/grub-mkfont" -n "$family" -s "$size" -r 0x20-0x7e,0xa0-0xff \
       -o "$theme/$name.pf2" "$tree/system/files/fonts/$ttf" 2>/dev/null
+    # The terminal's font takes blank box-drawing glyphs, so the editor draws no border.
+    if [[ $family == "Geist Mono" && -x $pictures ]]; then
+      "$pictures" blank-box "$theme/$name.pf2"
+    fi
     echo "loadfont /boot/grub/themes/kubaos/$name.pf2"
   done < <(grep -oE '"[A-Za-z ]+ Regular [0-9]+"' "$1" | tr -d '"' | sort -u)
 }
@@ -62,11 +69,21 @@ keys() {
   done
 }
 
-for screen in 1920x1080:1 2880x1800:2; do
-  size=${screen%:*} scale=${screen#*:}
+# Each boot: the screen's size, its scale, and the menu shown (menu) or hidden (hidden).
+for run in 1920x1080:1:menu 2880x1800:2:menu 1920x1080:1:hidden 2880x1800:2:hidden; do
+  IFS=: read -r size scale style <<<"$run"
+  timeout=30
+  [[ $style == hidden ]] && timeout=4
   file=theme.txt
   [[ $scale == 2 && -f $theme/theme@2x.txt ]] && file=theme@2x.txt
   loadfonts=$(fonts "$theme/$file")
+  # The background, the screen's size with the unlit sign in its middle, as the install makes it.
+  suffix=
+  [[ $file == theme@2x.txt ]] && suffix=@2x
+  if [[ -x $pictures ]]; then
+    "$pictures" background "${size%x*}" "${size#*x}" "$theme/sign-base$suffix.png" \
+      "$(sed -n 's/^desktop-color: "\(.*\)"$/\1/p' "$theme/$file")" "$theme/background.png"
+  fi
   # The theme's backdrop, as ImageMagick writes a pixel: RRGGBB in capitals.
   backdrop=$(sed -n 's/^desktop-color: "#\([0-9a-fA-F]*\)"$/\1/p' "$theme/$file" | tr 'a-f' 'A-F')
   background=$(sed -n 's/^desktop-image: "\(.*\)"$/\1/p' "$theme/$file")
@@ -84,8 +101,8 @@ terminal_output gfxterm
 set theme=/boot/grub/themes/kubaos/$file
 export theme
 background_image /boot/grub/themes/kubaos/${background:-background.png}
-set timeout_style=menu
-set timeout=30
+set timeout_style=$style
+set timeout=$timeout
 menuentry "KubaOS Shinjuku" { sleep 30 }
 submenu "Advanced options for KubaOS Shinjuku" {
   menuentry "Linux 6.17.0-14" { true }
@@ -108,14 +125,14 @@ submenu "KubaOS snapshots" {
 menuentry "UEFI Firmware Settings" { true }
 CFG
   rm -f "$work/grub.iso"
-  grub-mkrescue -o "$work/grub.iso" "$work/iso" >"$out/boot-logs/grub-mkrescue-$scale.log" 2>&1
-  sock=$work/monitor-$scale
+  grub-mkrescue -o "$work/grub.iso" "$work/iso" >"$out/boot-logs/grub-mkrescue-$style-$scale.log" 2>&1
+  sock=$work/monitor-$style-$scale
   kvm=()
   [[ -w /dev/kvm ]] && kvm=(-enable-kvm)
   # The firmware's display takes the EDID's preferred mode, so GRUB's gfxmode finds the size.
   qemu-system-x86_64 "${kvm[@]}" -m 512 -bios "$KUBAOS_SHOTS_OVMF" -cdrom "$work/grub.iso" \
     -display none -device "VGA,edid=on,xres=${size%x*},yres=${size#*x},vgamem_mb=64" \
-    -monitor "unix:$sock,server,nowait" -nic none -no-reboot >"$out/boot-logs/qemu-$scale.log" 2>&1 &
+    -monitor "unix:$sock,server,nowait" -nic none -no-reboot >"$out/boot-logs/qemu-$style-$scale.log" 2>&1 &
   qemu=$!
   for _ in $(seq 100); do [[ -S $sock ]] && break; sleep 0.1; done
   # The firmware takes seconds, more without KVM: the menu is up once the corner is the theme's
@@ -125,12 +142,21 @@ CFG
     [[ -s $work/probe.ppm && $(magick "$work/probe.ppm" -format '%[hex:p{2,2}]' info: 2>/dev/null) == "$backdrop" ]] && break
     sleep 0.5
   done
-  sleep 1
   shot() {
     sleep 1
     mon "$sock" "screendump $work/$1-dark-${scale}x.ppm"
   }
   shot grub
+  if [[ $style == hidden ]]; then
+    shot grub-hidden
+    sleep "$timeout"
+    shot grub-booting
+    kill "$qemu"
+    wait "$qemu" 2>/dev/null || true
+    qemu=
+    continue
+  fi
+  sleep 1
   keys "$sock" down ret
   shot grub-advanced
   # Esc goes back to the main menu's first row.
