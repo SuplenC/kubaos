@@ -9,7 +9,7 @@
 //!
 //! # Owns
 //!
-//! - The order of the sections, and laying them out as the page.
+//! - The order of the sections, and laying them out as the page, or a part of it alone ([`Part`]).
 //!
 //! # Not here
 //!
@@ -69,6 +69,8 @@ mod tiles;
 mod toasts;
 mod toggles;
 mod tooltips;
+
+use std::iter;
 
 use iced::Element;
 use kubaos_ui::Look;
@@ -143,12 +145,69 @@ const SECTIONS: &[Section] = &[
     logs::SECTION,
 ];
 
-pub fn view<'a>(look: &Look) -> Element<'a, Message> {
+/// What of the page is laid out: all of it, as the window scrolls it, or one part alone, as the
+/// checks and the screenshots lay it out. The whole page is about 90,000 pixels tall, and a render
+/// of it held gigabytes; a part is a page of its own, a section's height.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Part {
+    /// The bar, the page's header and every section.
+    Whole,
+    /// The bar and the page's header, with no section.
+    Head,
+    /// The section at this place in the page's order alone, with no bar and no header.
+    Section(usize),
+}
+
+impl Part {
+    /// The parts the page is laid out in, a part at a time: the head, then each section in its
+    /// place.
+    pub fn each() -> impl Iterator<Item = Part> {
+        iter::once(Part::Head).chain((0..SECTIONS.len()).map(Part::Section))
+    }
+
+    /// Whether the part shows the bar and the page's header.
+    pub fn has_head(self) -> bool {
+        matches!(self, Part::Whole | Part::Head)
+    }
+
+    /// The part's name in frame and file names: `head`, or the section's title in lower case,
+    /// each run of other characters than `a`–`z` and digits a hyphen. `qml/specimen/main.qml`
+    /// names the QML section's part the same way, from its title, which parity pairs them by.
+    pub fn slug(self) -> String {
+        match self {
+            Part::Whole => String::new(),
+            Part::Head => "head".to_owned(),
+            Part::Section(at) => slug(SECTIONS[at].title),
+        }
+    }
+}
+
+/// `title` in lower case, each run of characters but `a`–`z` and digits one hyphen, none at
+/// either end.
+fn slug(title: &str) -> String {
+    let lower = title.to_lowercase();
+    let words: Vec<&str> = lower
+        .split(|c: char| !(c.is_ascii_lowercase() || c.is_ascii_digit()))
+        .filter(|word| !word.is_empty())
+        .collect();
+    words.join("-")
+}
+
+/// The sections `part` shows, one after another: every one, the one it is, or none.
+pub fn view<'a>(look: &Look, part: Part) -> Element<'a, Message> {
+    let shown: &[Section] = match part {
+        Part::Whole => SECTIONS,
+        Part::Head => &[],
+        Part::Section(at) => &SECTIONS[at..=at],
+    };
     stack(look, Space::S48)
         .extend(
-            SECTIONS
+            shown
                 .iter()
                 .map(|part| section(look, part.title, part.lede, (part.view)(look))),
         )
         .into()
 }
+
+#[cfg(test)]
+mod tests;

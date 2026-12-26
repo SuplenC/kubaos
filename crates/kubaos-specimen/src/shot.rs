@@ -179,7 +179,7 @@ pub fn frame(specimen: &Specimen, width: f32) -> Result<Frame, Error> {
     ui.operate(&renderer, &mut collect);
     let root = collect.into_tree().ok_or(Error::Empty)?;
     Ok(Frame {
-        page: specimen.page.slug().to_owned(),
+        page: specimen.name(),
         mode: mode_name(specimen.mode).to_owned(),
         scale: specimen.scale.factor(),
         root,

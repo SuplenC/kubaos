@@ -44,6 +44,7 @@ use kubaos_ui::tokens::Space;
 use kubaos_ui::tokens::Type;
 
 use crate::pages;
+use crate::pages::components::Part;
 
 /// A page of the specimen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -117,6 +118,28 @@ pub struct Specimen {
     pub seconds: f32,
     /// In a window: the page scrolls. In a screenshot it is laid out whole.
     pub live: bool,
+    /// What of the components page is shown: [`Part::Whole`] on every other page.
+    pub part: Part,
+}
+
+impl Specimen {
+    /// What is shown, in frame and file names: the page's slug, and on the components page laid
+    /// out a part at a time, the part's after it (`components-buttons`).
+    pub fn name(&self) -> String {
+        match self.part {
+            Part::Whole => self.page.slug().to_owned(),
+            part => format!("{}-{}", self.page.slug(), part.slug()),
+        }
+    }
+
+    /// The parts `page` is laid out in for the checks and the screenshots: the components page's,
+    /// a part at a time, and every other page whole.
+    pub fn parts(page: Page) -> Vec<Part> {
+        match page {
+            Page::Components => Part::each().collect(),
+            _ => vec![Part::Whole],
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -162,10 +185,11 @@ pub fn view<'a>(specimen: &'a Specimen, behind: Option<&Snapshot>) -> Element<'a
     } else {
         page(&look, content)
     };
-    let whole = stack(&look, Gap::NONE)
-        .push(bar(specimen, &look))
-        .push(divider(&look))
-        .push(body);
+    let mut whole = stack(&look, Gap::NONE);
+    if specimen.part.has_head() {
+        whole = whole.push(bar(specimen, &look)).push(divider(&look));
+    }
+    let whole = whole.push(body);
     widget::container(whole)
         .id(ROOT)
         .width(Length::Fill)

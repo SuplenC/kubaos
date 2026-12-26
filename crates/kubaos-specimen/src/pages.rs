@@ -24,6 +24,7 @@ use kubaos_ui::layout::header;
 use kubaos_ui::layout::stack;
 use kubaos_ui::tokens::Space;
 
+use crate::pages::components::Part;
 use crate::specimen::Message;
 use crate::specimen::Page;
 use crate::specimen::Specimen;
@@ -72,13 +73,17 @@ pub fn view<'a>(specimen: &Specimen, look: &Look, behind: Option<&Snapshot>) -> 
         Page::Type => type_scale::view(look),
         Page::Colour => colour::view(look),
         Page::Space => space::view(look, behind),
-        Page::Components => components::view(look),
+        Page::Components => components::view(look, specimen.part),
         Page::Templates => templates::view(look),
         Page::Icons => icons::view(look),
         Page::Motion => motion::view(look, specimen.seconds, specimen.live),
     };
-    stack(look, Space::S40)
-        .push(header(look, accent, specimen.page.title()).subtitle(lede))
-        .push(body)
-        .into()
+    let mut page = stack(look, Space::S40);
+    if specimen.part.has_head() {
+        page = page.push(header(look, accent, specimen.page.title()).subtitle(lede));
+    }
+    if specimen.part != Part::Head {
+        page = page.push(body);
+    }
+    page.into()
 }

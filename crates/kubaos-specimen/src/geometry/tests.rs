@@ -35,21 +35,18 @@ fn every_page_holds_to_the_geometry_rules_at_every_scale_in_both_modes() {
 fn the_probes_report_the_components_pages_buttons_texts_and_icons() {
     shot::load_fonts();
     let frames = frames().expect("lay every page out");
-    let components = frames
+    let parts: Vec<_> = frames
         .iter()
-        .find(|f| f.page == "components")
-        .expect("the components page");
+        .filter(|f| f.page.starts_with("components-") && f.mode == "dark" && (f.scale - 1.0).abs() < f32::EPSILON)
+        .collect();
+    let counted = |matches: &dyn Fn(&Role) -> bool| parts.iter().map(|f| count(&f.root, matches)).sum::<usize>();
 
-    let buttons = count(
-        &components.root,
-        &|role| matches!(role, Role::Component { name, .. } if name == "Button" || name == "IconButton"),
-    );
-    let texts = count(
-        &components.root,
-        &|role| matches!(role, Role::Text { content, .. } if !content.is_empty()),
-    );
-    let icons = count(&components.root, &|role| matches!(role, Role::Icon { .. }));
+    let buttons =
+        counted(&|role| matches!(role, Role::Component { name, .. } if name == "Button" || name == "IconButton"));
+    let texts = counted(&|role| matches!(role, Role::Text { content, .. } if !content.is_empty()));
+    let icons = counted(&|role| matches!(role, Role::Icon { .. }));
 
+    assert!(parts.len() > 1, "{} parts of the components page", parts.len());
     assert!(buttons > 100, "{buttons} buttons");
     assert!(texts > 100, "{texts} texts");
     assert!(icons > 50, "{icons} icons");

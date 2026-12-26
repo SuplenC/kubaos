@@ -53,14 +53,18 @@ M switches light and dark, Esc closes it.
 
 shots  every page, or the PAGEs named, in light and dark at 1, 1.25, 1.5 and 2, as PNG
        files in DIR, named PAGE-MODE-SCALE.png (type-dark-1.25x.png), each listing the boxes
-       whose edges fall between device pixels
+       whose edges fall between device pixels. The components page is drawn a part at a time:
+       its bar and header as components-head, then each section alone, named for its title
+       (components-icon-buttons-dark-1x.png)
 pages  the pages' names, as shots takes and writes them, one a line
-check  the same pages, light and dark at every scale, held to the geometry rules (docs/DESIGN.md,
-       \"Checks\"); exit 1 on any finding. With DIR, each page's frame is written there as
-       PAGE-MODE-SCALE.json, the input `kubaos-design geometry` reads
-parity the components page as `KubaOS.Components` draws it (qml/specimen/), read from DIR as
-       components-MODE-SCALEx.json for both modes at every scale: each frame held to the geometry
-       rules and to the iced page's boxes, node for node; exit 1 on any difference
+check  the same pages, light and dark at every scale, the components page a part at a time as
+       shots draws it, held to the geometry rules (docs/DESIGN.md, \"Checks\"); exit 1 on any
+       finding. With DIR, each frame is written there as PAGE-MODE-SCALE.json, the input
+       `kubaos-design geometry` reads
+parity the components page as `KubaOS.Components` draws it (qml/specimen/), a part at a time,
+       read from DIR as components-PART-MODE-SCALEx.json for every part in both modes at every
+       scale: each frame held to the geometry rules and to the iced part's boxes, node for node;
+       exit 1 on any difference, or on a part one side lays out and the other hasn't
 mockup the mockup site's frames in DIR (PAGE-MODE-SCALEx.json, from design/mockups'
        scripts/render.ts), each held to the geometry rules, and each of its components to its twin
        on the specimen's pages, of the same name, variant and words at the same mode and scale,
@@ -128,9 +132,8 @@ fn print_pages() {
 }
 
 #[expect(
-    clippy::print_stdout,
     clippy::print_stderr,
-    reason = "The shots written and their off-grid boxes are the command's report, for the developer who ran it."
+    reason = "A failure is the command's answer to the developer who ran it."
 )]
 fn shots(dir: &Path, pages: &[Page]) -> ExitCode {
     if let Err(err) = fs::create_dir_all(dir) {
@@ -141,26 +144,16 @@ fn shots(dir: &Path, pages: &[Page]) -> ExitCode {
     for &page in pages {
         for mode in [Mode::Dark, Mode::Light] {
             for scale in Scale::SUPPORTED {
-                let specimen = Specimen {
-                    page,
-                    mode,
-                    scale,
-                    seconds: 0.0,
-                    live: false,
-                };
-                let mode_name = shot::mode_name(mode);
-                let path = dir.join(format!("{}-{mode_name}-{}x.png", page.slug(), scale.factor()));
-                let result = shot::render(&specimen, SHOT_WIDTH)
-                    .and_then(|image| shot::write_png(&path, &image).map(|()| image.off_grid));
-                match result {
-                    Ok(off_grid) if off_grid.is_empty() => println!("{}", path.display()),
-                    Ok(off_grid) => {
-                        println!("{}: {} boxes off the device grid", path.display(), off_grid.len());
-                        for bounds in off_grid.iter().take(AUDIT_SHOWN) {
-                            println!("  {bounds:?}");
-                        }
-                    }
-                    Err(err) => {
+                for part in Specimen::parts(page) {
+                    let specimen = Specimen {
+                        page,
+                        mode,
+                        scale,
+                        seconds: 0.0,
+                        live: false,
+                        part,
+                    };
+                    if let Err(err) = shoot(dir, &specimen) {
                         eprintln!("kubaos-specimen: {err}");
                         return ExitCode::FAILURE;
                     }
@@ -169,6 +162,36 @@ fn shots(dir: &Path, pages: &[Page]) -> ExitCode {
         }
     }
     ExitCode::SUCCESS
+}
+
+/// One shot of `specimen` in `dir`, named for what it shows, its mode and its scale
+/// (`components-buttons-dark-1.25x.png`), and its line in the report.
+///
+/// # Errors
+///
+/// As [`shot::render`] and [`shot::write_png`].
+#[expect(
+    clippy::print_stdout,
+    reason = "The shot written and its off-grid boxes are the command's report, for the developer who ran it."
+)]
+fn shoot(dir: &Path, specimen: &Specimen) -> Result<(), shot::Error> {
+    let mode_name = shot::mode_name(specimen.mode);
+    let path = dir.join(format!(
+        "{}-{mode_name}-{}x.png",
+        specimen.name(),
+        specimen.scale.factor()
+    ));
+    let image = shot::render(specimen, SHOT_WIDTH)?;
+    shot::write_png(&path, &image)?;
+    if image.off_grid.is_empty() {
+        println!("{}", path.display());
+    } else {
+        println!("{}: {} boxes off the device grid", path.display(), image.off_grid.len());
+        for bounds in image.off_grid.iter().take(AUDIT_SHOWN) {
+            println!("  {bounds:?}");
+        }
+    }
+    Ok(())
 }
 
 #[expect(

@@ -26,6 +26,7 @@ use kubaos_ui::Scale;
 use kubaos_ui::elevation;
 use kubaos_ui::elevation::Snapshot;
 
+use crate::pages::components::Part;
 use crate::shot;
 use crate::specimen;
 use crate::specimen::Message;
@@ -68,6 +69,7 @@ impl App {
                 scale: Scale::default(),
                 seconds: 0.0,
                 live: true,
+                part: Part::Whole,
             },
             started: Instant::now(),
             behind: None,

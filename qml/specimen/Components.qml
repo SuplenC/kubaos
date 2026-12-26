@@ -6,11 +6,18 @@ import "sections" as S
 // `kubaos-specimen` draws with `kubaos-ui` (`crates/kubaos-specimen/src/pages/components.rs` and
 // the bar above it), box for box, so the cross-toolkit test can hold the two to the same frame and
 // their screenshots can be laid side by side. Each section is a file of its own in sections/.
+//
+// `main.qml` lays the page out a part at a time: the bar and the header with no section, then
+// each section alone, with no bar and no header, as `kubaos-specimen`'s `Part` does.
 K.Stack {
     id: root
 
     // The scale the page is shown at, named in the bar.
     property real shownScale: 1
+    // Whether the bar and the page's header are shown.
+    property bool head: true
+    // The first section shown: the one a part laid out alone shows, which its title names.
+    readonly property Item firstSection: sections.children[0] ?? null
 
     fill: true
 
@@ -18,6 +25,8 @@ K.Stack {
     // band: the container padding at the sides, as the page under it, and a small control's room
     // above and below.
     K.Container {
+        visible: root.head
+
         K.Row {
             gap: K.Tokens.space.s16
             align: "centre"
@@ -68,6 +77,7 @@ K.Stack {
     }
 
     K.Divider {
+        visible: root.head
     }
 
     K.Page {
@@ -75,12 +85,16 @@ K.Stack {
             gap: K.Tokens.space.s40
 
             K.Header {
+                visible: root.head
                 accent: "部品"
                 title: "Components"
                 subtitle: "The closed set: every kind and size, resting, hovered, pressed, focused and disabled."
             }
 
             K.Stack {
+                id: sections
+
+                visible: sections.children.length > 0
                 gap: K.Tokens.space.s48
 
                 // One file each under sections/, in the iced page's order

@@ -1,7 +1,7 @@
 //! The geometry check of the specimen: every page laid out at every supported scale, light and
-//! dark, then held to the design language's rules (`kubaos-geometry`). And parity with QML: the
-//! components page as `KubaOS.Components` lays it out, held to the same rules and to the iced
-//! page's boxes.
+//! dark, the components page a part at a time, then held to the design language's rules
+//! (`kubaos-geometry`). And parity with QML: the components page as `KubaOS.Components` lays it
+//! out, part by part, held to the same rules and to the iced parts' boxes.
 //!
 //! # Owns
 //!
@@ -13,6 +13,7 @@
 //! - Laying one page out: [`crate::shot::frame`]. The rules themselves: `kubaos-geometry`.
 
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -42,7 +43,8 @@ pub fn rules() -> Rules {
     }
 }
 
-/// Every page, dark then light, at every supported scale, laid out as the screenshots are.
+/// Every page, dark then light, at every supported scale, laid out as the screenshots are: the
+/// components page a part at a time.
 ///
 /// # Errors
 ///
@@ -50,14 +52,26 @@ pub fn rules() -> Rules {
 pub fn frames() -> Result<Vec<Frame>, shot::Error> {
     let mut frames = Vec::new();
     for page in Page::ALL {
-        for mode in [Mode::Dark, Mode::Light] {
-            for scale in Scale::SUPPORTED {
+        frames.extend(page_frames(page)?);
+    }
+    Ok(frames)
+}
+
+/// `page`'s frames, dark then light, at every supported scale, each scale's parts in the page's
+/// order. The `identical` rule holds each component to the first of its kind in this order: the
+/// same as the whole page's, so laying the page out a part at a time picks the same first.
+fn page_frames(page: Page) -> Result<Vec<Frame>, shot::Error> {
+    let mut frames = Vec::new();
+    for mode in [Mode::Dark, Mode::Light] {
+        for scale in Scale::SUPPORTED {
+            for part in Specimen::parts(page) {
                 let specimen = Specimen {
                     page,
                     mode,
                     scale,
                     seconds: 0.0,
                     live: false,
+                    part,
                 };
                 frames.push(shot::frame(&specimen, SHOT_WIDTH)?);
             }
@@ -99,9 +113,10 @@ pub enum ParityError {
     Shot(#[source] shot::Error),
 }
 
-/// The components page as `KubaOS.Components` lays it out, read from `dir` as
-/// `components-MODE-SCALEx.json` in both modes at every supported scale, held to the geometry rules
-/// and to the iced page's boxes, node for node.
+/// The components page as `KubaOS.Components` lays it out, a part at a time, read from `dir` as
+/// `components-PART-MODE-SCALEx.json` for every part in both modes at every supported scale, held
+/// to the geometry rules and to the iced part's boxes, node for node. A part QML lays out that the
+/// iced page hasn't, a section one side has and the other lacks, is a difference.
 ///
 /// # Errors
 ///
@@ -109,42 +124,64 @@ pub enum ParityError {
 pub fn parity(dir: &Path) -> Result<Parity, ParityError> {
     let mut report = Parity::default();
     let mut qml_frames = Vec::new();
-    for mode in [Mode::Dark, Mode::Light] {
-        for scale in Scale::SUPPORTED {
-            let specimen = Specimen {
-                page: Page::Components,
-                mode,
-                scale,
-                seconds: 0.0,
-                live: false,
-            };
-            let iced = shot::frame(&specimen, SHOT_WIDTH).map_err(ParityError::Shot)?;
-            let path = dir.join(format!("{}.json", iced.name()));
-            let text = fs::read_to_string(&path).map_err(|source| ParityError::Read {
-                path: path.clone(),
-                source,
-            })?;
-            let qml: Frame = serde_json::from_str(&text).map_err(|source| ParityError::Frame { path, source })?;
-            let differences = parity::compare(&iced, &qml, ("iced", "QML"));
-            report.differences += differences.len();
-            report
-                .lines
-                .extend(differences.iter().take(parity::SHOWN).map(ToString::to_string));
-            if differences.len() > parity::SHOWN {
-                report.lines.push(format!(
-                    "{}: {} more difference(s)",
-                    iced.name(),
-                    differences.len() - parity::SHOWN
-                ));
+    let mut expected = BTreeSet::new();
+    for iced in page_frames(Page::Components).map_err(ParityError::Shot)? {
+        let name = iced.name();
+        let path = dir.join(format!("{name}.json"));
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(source) if source.kind() == io::ErrorKind::NotFound => {
+                report.differences += 1;
+                report
+                    .lines
+                    .push(format!("{name}: the iced page has this part and QML hasn't"));
+                continue;
             }
-            report.frames += 1;
-            qml_frames.push(qml);
+            Err(source) => return Err(ParityError::Read { path, source }),
+        };
+        let qml: Frame = serde_json::from_str(&text).map_err(|source| ParityError::Frame { path, source })?;
+        let differences = parity::compare(&iced, &qml, ("iced", "QML"));
+        report.differences += differences.len();
+        report
+            .lines
+            .extend(differences.iter().take(parity::SHOWN).map(ToString::to_string));
+        if differences.len() > parity::SHOWN {
+            report.lines.push(format!(
+                "{name}: {} more difference(s)",
+                differences.len() - parity::SHOWN
+            ));
         }
+        report.frames += 1;
+        qml_frames.push(qml);
+        expected.insert(name);
+    }
+    for extra in frame_names(dir)?.into_iter().filter(|name| !expected.contains(name)) {
+        report.differences += 1;
+        report
+            .lines
+            .push(format!("{extra}: QML has this part and the iced page hasn't"));
     }
     let findings = kubaos_geometry::check(&qml_frames, &rules());
     report.findings = findings.len();
     report.lines.extend(findings.iter().map(ToString::to_string));
     Ok(report)
+}
+
+/// The names of the frames in `dir`: its `.json` files, without the extension.
+fn frame_names(dir: &Path) -> Result<Vec<String>, ParityError> {
+    let entries = fs::read_dir(dir).map_err(|source| ParityError::Read {
+        path: dir.to_path_buf(),
+        source,
+    })?;
+    Ok(entries
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let path = entry.path();
+            let json = path.extension().is_some_and(|ext| ext == "json");
+            json.then(|| path.file_stem().map(|stem| stem.to_string_lossy().into_owned()))
+                .flatten()
+        })
+        .collect())
 }
 
 /// What holding the mockups' frames to the specimen found.

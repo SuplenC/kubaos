@@ -1,46 +1,124 @@
 import QtQuick
 import KubaOS.Components as K
 
-// Lays the QML specimen out headless and reports it, for the cross-toolkit test
-// (`kubaos-specimen parity`) and for screenshots to set beside `kubaos-specimen`'s:
+// Lays the QML specimen out headless and reports it, a part at a time, for the cross-toolkit test
+// (`kubaos-specimen parity`), the mockups' check, and screenshots to set beside
+// `kubaos-specimen`'s:
 //
-//   qml main.qml -- WIDTH MODE [BANDS HEIGHT MARGIN]
-//   qml main.qml -- WIDTH MODE shell-only
+//   qml main.qml -- WIDTH MODE PAGE MARGIN [BANDS HEIGHT]
 //
-// WIDTH is the page's width in logical pixels, MODE `dark` or `light`; the scale is the
-// display's (`QT_SCALE_FACTOR`). Once the layout has settled, the page's geometry frame is printed
-// as one line starting `frame `, and the runner quits. With BANDS, the window is HEIGHT logical
-// pixels tall and the page is grabbed down it a band at a time, into BANDS-0.png, BANDS-1.png
-// and on, each band with MARGIN of what is round it above and below, so a hint or a tooltip at a
-// band's edge has the room it has on the page and opens the way it does there; `shot WxH in N bands` then gives the page's size in device pixels and their number,
-// for `qml-specimen` to cut the margins off and join them. A GL renderer can't grab the whole page at once: it is taller
-// than the largest texture llvmpipe makes.
+// WIDTH is the page's width in logical pixels, MODE `dark` or `light`, PAGE `components` or
+// `shell-only`; the scale is the display's (`QT_SCALE_FACTOR`). The window keeps MARGIN logical
+// pixels round the part above and below, so a hint or a tooltip at its edge has the room it has on
+// the page and opens the way it does there, where the next section is under it. The page is laid
+// out a part at a time, each a page of its own: its header (the components page's with the bar
+// above it), then each section of its list alone, made from the page's own file with the other
+// sections taken out, so a part is laid out as it is on the page. The whole components page is
+// about 90,000 pixels tall, and one render of it held gigabytes and took Qt minutes to take down.
 //
-// The "Shell only" page (`ShellOnly.qml`) is laid out under the components page and is in the
-// screenshot, but not in the frame: its parts have no iced twin for parity to hold them to. With
-// `shell-only` it is laid out alone and the frame is its own, for the mockups' check
-// (`kubaos-specimen mockup`), without the minute the components page takes.
+// Once a part's layout has settled, its geometry frame is printed as one line starting `frame `,
+// named `PAGE-PART`, PART `head` or the section's title in lower case with hyphens, as
+// `kubaos-specimen`'s `Part` names the iced one. With BANDS, the window is at most HEIGHT logical
+// pixels tall and the part is then grabbed down it a band at a time, into BANDS-PART-0.png,
+// BANDS-PART-1.png and on, each band with MARGIN of what is round it above and below, for the same
+// room; `shot PART WxH in N bands, still in T ms` then gives the part's size in device pixels,
+// their number and how long the part took to hold still, for `qml-specimen` to cut the margins off
+// and join them. A part shorter than a band is one band of its own height. After the last part,
+// `parts done N` says how many there were, and the runner ends the process.
 Window {
     id: window
 
     readonly property var arguments: Qt.application.arguments.slice(Qt.application.arguments.indexOf("--") + 1)
     readonly property real pageWidth: Number(window.arguments[0])
-    // Whether only the "Shell only" page is laid out and reported.
-    readonly property bool shellAlone: window.arguments[2] === "shell-only"
-    // The page reported: the components page, or the "Shell only" one.
-    readonly property Item reported: window.shellAlone ? shellOnly : specimen.item
-    readonly property string bands: window.shellAlone ? "" : window.arguments[2] ?? ""
+    readonly property string pageName: window.arguments[2] ?? "components"
+    readonly property real around: Number(window.arguments[3] ?? "0")
+    readonly property string bands: window.arguments[4] ?? ""
     // How tall a band is, in logical pixels, as given.
-    readonly property string band: window.arguments[3] ?? ""
-    readonly property real around: Number(window.arguments[4] ?? "")
-    // How far down the page one band is from the next.
+    readonly property string band: window.arguments[5] ?? ""
+    // The part's height with its margins, in whole logical pixels.
+    readonly property int roomy: Math.ceil(page.height + 2 * window.around)
+    // How far down the part one band is from the next.
     readonly property real step: window.height - 2 * window.around
-    readonly property real pageHeight: specimen.height + shellOnly.height
+    // The page's file, which each part is made from.
+    readonly property url source: Qt.resolvedUrl(window.pageName === "shell-only" ? "ShellOnly.qml" : "Components.qml")
+    readonly property var lines: window.read(window.source).split("\n")
+    readonly property int sectionCount: window.lines.filter(line => window.sectionLine.test(line)).length
+    // A line of the page's list that places a section: `S.Buttons {`.
+    readonly property var sectionLine: /^(\s*)S\.\w+ \{$/
+    // The part laid out: -1 for the header, then each section by its place in the list.
+    property int at: -1
+    property Item reported: null
+    property string partName: ""
 
     width: window.pageWidth
-    height: window.bands === "" ? window.pageHeight : Number(window.band)
+    // A part with its margins inside a band is grabbed in one band of its own height, in whole
+    // logical pixels, as a window is.
+    height: window.bands === "" ? window.roomy : Math.min(Number(window.band), window.roomy)
     visible: true
     color: K.Tokens.color.surface
+
+    // The text of the file at `url`.
+    function read(url: url): string {
+        const request = new XMLHttpRequest();
+        request.open("GET", url, false);
+        request.send();
+        return request.responseText;
+    }
+
+    // The page's file with every section of its list taken out but the one at `keep`, or every one
+    // for -1.
+    function partText(keep: int): string {
+        const kept = [];
+        let section = -1;
+        let closing = "";
+        for (const line of window.lines) {
+            if (closing !== "") {
+                if (line === closing)
+                    closing = "";
+                continue;
+            }
+            const opened = window.sectionLine.exec(line);
+            if (opened && ++section !== keep) {
+                closing = `${opened[1]}}`;
+                continue;
+            }
+            kept.push(line);
+        }
+        return kept.join("\n");
+    }
+
+    // `title` in lower case, each run of characters but `a`–`z` and digits one hyphen, none at
+    // either end: `kubaos-specimen`'s name for the same part.
+    function slug(title: string): string {
+        return title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    }
+
+    // Makes the part at `at` and starts laying it out, the one before it taken down.
+    function make(at: int): void {
+        window.reported?.destroy();
+        window.at = at;
+        // A file of its own beside the page's, so its relative imports resolve as the page's and
+        // Qt never mistakes it for the page's file, which its cache of compiled files keys by.
+        const url = window.source.toString().replace(/\.qml$/, `.part-${at + 1}.qml`);
+        const part = Qt.createQmlObject(window.partText(at), page, url);
+        part.width = Qt.binding(() => window.width);
+        part.head = at < 0;
+        if ("shownScale" in part)
+            part.shownScale = window.devicePixelRatio;
+        window.reported = part;
+        window.partName = at < 0 ? "head" : window.slug(part.firstSection?.title ?? "");
+        settle.begin();
+    }
+
+    // The part after the one laid out, or the end once each has been.
+    function next(): void {
+        if (window.at + 1 < window.sectionCount) {
+            window.make(window.at + 1);
+            return;
+        }
+        console.log(`parts done ${window.sectionCount + 1}`);
+        Qt.quit();
+    }
 
     // The page's boxes as the geometry check reads them: every item that says what it is, from
     // the page's top left, with the items that say nothing left out and their children kept. A
@@ -114,17 +192,21 @@ Window {
         }));
     }
 
-    // The page's frame, or null when its tree doesn't come down to one root, which the geometry
-    // check needs.
+    // The part's frame, or null when its tree doesn't come down to one root, which the geometry
+    // check needs, or its section has no title to name it by.
     function frame(): var {
+        if (window.partName === "") {
+            console.error(`section ${window.at + 1} of ${window.pageName} has no title`);
+            return null;
+        }
         const roots = [];
         window.node(window.reported, roots, 0, null, false);
         if (roots.length !== 1) {
-            console.error(`the page has ${roots.length} roots, not one`);
+            console.error(`${window.pageName}-${window.partName} has ${roots.length} roots, not one`);
             return null;
         }
         return {
-            page: window.shellAlone ? "shell-only" : "components",
+            page: `${window.pageName}-${window.partName}`,
             mode: K.Tokens.mode,
             scale: window.devicePixelRatio,
             root: roots[0]
@@ -135,37 +217,25 @@ Window {
         K.Tokens.mode = window.arguments[1] === "light" ? "light" : "dark";
         // A breathing skeleton draws every frame, and the page is grabbed once it draws none.
         K.Breath.held = true;
+        if (window.sectionCount === 0) {
+            console.error(`${window.source} places no section`);
+            Qt.exit(1);
+            return;
+        }
+        window.make(-1);
     }
 
-    // The page on the surface, as `kubaos-specimen` draws it.
+    // The part on the surface, as `kubaos-specimen` draws it.
     Rectangle {
         id: page
 
+        y: window.around
         width: window.width
-        height: window.pageHeight
+        height: window.reported?.height ?? 0
         color: K.Tokens.color.surface
-
-        Loader {
-            id: specimen
-
-            active: !window.shellAlone
-
-            sourceComponent: Components {
-                width: window.width
-                shownScale: window.devicePixelRatio
-            }
-        }
-
-        ShellOnly {
-            id: shellOnly
-
-            y: specimen.height
-            width: window.width
-            height: shellOnly.implicitHeight
-        }
     }
 
-    // How many layouts the page has: every item that arranges children.
+    // How many layouts the part has: every item that arranges children.
     function layouts(item: Item): int {
         let n = typeof item.arrange === "function" ? 1 : 0;
         for (const child of item.children)
@@ -173,8 +243,9 @@ Window {
         return n;
     }
 
-    // One pass over the whole page, as a resize makes it: how many times a layout arranged its
-    // children, printed as `passes N layouts M ms T` for `qml-specimen` to hold to a bound.
+    // One pass over the whole part, as a resize makes it: how many times a layout arranged its
+    // children, printed as `passes N layouts M ms T part NAME` for `qml-specimen` to hold to a
+    // bound.
     function measurePass(): void {
         const narrower = window.width - K.Tokens.space.s4;
         K.LayoutPasses.count = 0;
@@ -183,16 +254,19 @@ Window {
         window.reported.relayout();
         const passes = K.LayoutPasses.count;
         const took = Date.now() - start;
-        window.reported.width = window.width;
+        window.reported.width = Qt.binding(() => window.width);
         window.reported.relayout();
-        console.log(`passes ${passes} layouts ${window.layouts(window.reported)} ms ${took}`);
+        console.log(`passes ${passes} layouts ${window.layouts(window.reported)} ms ${took} part ${window.pageName}-${window.partName}`);
     }
 
-    // Grabs the band at INDEX and the ones under it. The page moves up under the window; the hints
+    // Grabs the band at INDEX and the ones under it. The part moves up under the window; the hints
     // that float over it place themselves over their controls as each frame is drawn, so the grab
     // waits for them to follow. A grab draws an item where it is in itself, so the content can't
     // move as one.
     function grabBand(index: int): void {
+        // A grab holds its picture until the engine collects it, and a run of parts left
+        // uncollected holds gigabytes: the pictures already saved are let go before the next.
+        gc();
         page.y = window.around - index * window.step;
         following.index = index;
         following.restart();
@@ -200,21 +274,22 @@ Window {
 
     function grabFollowed(index: int): void {
         window.contentItem.grabToImage(result => {
-            result.saveToFile(`${window.bands}-${index}.png`);
-            if ((index + 1) * window.step < window.pageHeight) {
+            const name = `${window.pageName}-${window.partName}`;
+            result.saveToFile(`${window.bands}-${name}-${index}.png`);
+            if ((index + 1) * window.step < page.height) {
                 window.grabBand(index + 1);
                 return;
             }
-            // The page is as tall as a window of its height: whole logical pixels, the fraction
+            // The part is as tall as a window of its height: whole logical pixels, the fraction
             // dropped, times the scale.
             const ratio = window.devicePixelRatio;
-            console.log(`shot ${Math.round(window.width * ratio)}x${Math.round(Math.trunc(window.pageHeight) * ratio)} in ${index + 1} bands`);
-            Qt.quit();
+            console.log(`shot ${name} ${Math.round(window.width * ratio)}x${Math.round(Math.trunc(page.height) * ratio)} in ${index + 1} bands, still in ${still.took} ms`);
+            window.next();
         });
     }
 
-    // Waits for the page to hold still before it is grabbed: caught mid-move, two runs would
-    // differ. Still is no frame drawn for `quiet` ms; a page still drawing after `longest` ms fails
+    // Waits for the part to hold still before it is grabbed: caught mid-move, two runs would
+    // differ. Still is no frame drawn for `quiet` ms; a part still drawing after `longest` ms fails
     // rather than be grabbed half-way.
     Timer {
         id: still
@@ -223,6 +298,9 @@ Window {
         readonly property int longest: 20000
         property real started: 0
         property real lastFrame: 0
+        // How long the part took to hold still, which the shot's line reports: the part nearest
+        // `longest` is the one to look at when a run fails.
+        property real took: 0
 
         function begin(): void {
             still.started = Date.now();
@@ -236,10 +314,11 @@ Window {
             const now = Date.now();
             if (now - still.lastFrame >= still.quiet) {
                 still.stop();
+                still.took = now - still.started;
                 window.grabBand(0);
             } else if (now - still.started > still.longest) {
                 still.stop();
-                console.error(`the page was still drawing after ${still.longest} ms`);
+                console.error(`${window.pageName}-${window.partName} was still drawing after ${still.longest} ms`);
                 Qt.exit(1);
             }
         }
@@ -256,39 +335,45 @@ Window {
         onTriggered: window.grabFollowed(following.index)
     }
 
-    // Lays out until two reports in a row agree, measures a pass, then lays out until two reports
-    // agree again and reports.
+    // Lays the part out until two reports in a row agree, measures a pass, then lays out until two
+    // reports agree again and reports it.
     Timer {
+        id: settle
+
         property string last: ""
         property bool measured: false
 
+        function begin(): void {
+            settle.last = "";
+            settle.measured = false;
+            settle.restart();
+        }
+
         interval: 100
         repeat: true
-        running: true
         onTriggered: {
-            specimen.item?.relayout();
-            shellOnly.relayout();
+            window.reported.relayout();
             const frame = window.frame();
             if (frame === null) {
+                settle.stop();
                 Qt.exit(1);
                 return;
             }
-            // The "Shell only" page settles with the frame: its height is in what is compared.
-            const report = `${JSON.stringify(frame)} ${shellOnly.height}`;
-            if (report !== last) {
-                last = report;
+            const report = JSON.stringify(frame);
+            if (report !== settle.last) {
+                settle.last = report;
                 return;
             }
-            if (!measured) {
-                measured = true;
-                last = "";
+            if (!settle.measured) {
+                settle.measured = true;
+                settle.last = "";
                 window.measurePass();
                 return;
             }
-            running = false;
-            console.log(`frame ${JSON.stringify(frame)}`);
+            settle.stop();
+            console.log(`frame ${report}`);
             if (window.bands === "") {
-                Qt.quit();
+                window.next();
                 return;
             }
             still.begin();

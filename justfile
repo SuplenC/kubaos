@@ -155,7 +155,7 @@ design-check-ui: && design-parity
     cargo run -q -p kubaos-design -- contrast >/dev/null
     cargo run -q -p kubaos-specimen -- check
 
-# The components page drawn with KubaOS.Components, laid out headless by Qt (qml-specimen, from the flake) and held to the iced page's boxes, node for node, at every scale, light and dark. The flake sees the files git knows about: `git add` a new QML file first, or it is left out of the page.
+# The components page drawn with KubaOS.Components, laid out headless by Qt (qml-specimen, from the flake) a part at a time, its head and then each section alone, and each part held to the iced page's, node for node, at every scale, light and dark. The flake sees the files git knows about: `git add` a new QML file first, or it is left out of the page.
 design-parity:
     #!/usr/bin/env bash
     set -euo pipefail
