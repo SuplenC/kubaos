@@ -18,9 +18,9 @@ import "stills.js" as Placed
 Singleton {
     id: root
 
-    // Each screen's windows by the screen's name, from the back: `{ toplevel, address, x, y,
-    // width, height }`, `toplevel` Quickshell's Wayland handle, the place in logical pixels from
-    // the screen's top left. Empty until `take`.
+    // Each screen's windows by the screen's name, from the back: `{ toplevel, address, pid, x, y,
+    // width, height }`, `toplevel` Quickshell's Wayland handle, `pid` its client's process, the
+    // place in logical pixels from the screen's top left. Empty until `take`.
     property var taken: ({})
     // Hyprland's client list read again as `take` asks: the windows it holds move to where the
     // answer puts them while the set settles, then hold still.
@@ -134,6 +134,7 @@ Singleton {
             sets[screen.name] = Placed.placed(clients, shown).map(each => ({
                         toplevel: toplevels[each.index].wayland,
                         address: toplevels[each.index].address,
+                        pid: clients[each.index]?.pid ?? 0,
                         x: each.x,
                         y: each.y,
                         width: each.width,

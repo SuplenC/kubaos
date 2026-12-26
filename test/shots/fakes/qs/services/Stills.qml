@@ -6,8 +6,9 @@ import KubaOS.Components as K
 // Stand-in for Stills: the set taken of a desktop holding the Lock page's two windows, Files and
 // Terminal, tiled side by side `size.gap` from the bar's band, from the screen's edges and from
 // each other, each its share of the row in whole pixels and the last taking what is left. A shot
-// holds a window's capture back by its address (`late`). The set of the whole desk holds nothing:
-// an Overview shot gives its own desk, its windows drawn as their surface.
+// holds a window's capture back by its address (`late`), or lays out windows of its own
+// (`windows`, the power menu's three). The set of the whole desk holds nothing: an Overview shot
+// gives its own desk, its windows drawn as their surface.
 QtObject {
     id: root
 
@@ -18,9 +19,10 @@ QtObject {
     readonly property real top: K.Tokens.size.bar + root.gap
     readonly property real row: root.screen.width - 2 * root.gap
     readonly property real share: Math.floor((root.row - root.gap) / 2)
-    readonly property var windows: [
+    property var windows: [
         {
             address: "0xf11e5",
+            pid: 4101,
             title: "Files",
             line: "~/Projects/kubaos",
             x: root.gap,
@@ -28,6 +30,7 @@ QtObject {
         },
         {
             address: "0x7e2a1",
+            pid: 4102,
             title: "Terminal",
             line: "cargo build --release",
             x: root.gap * 2 + root.share,
@@ -41,10 +44,11 @@ QtObject {
                     late: root.late.includes(window.address)
                 },
                 address: window.address,
+                pid: window.pid,
                 x: window.x,
-                y: root.top,
+                y: window.y ?? root.top,
                 width: window.width,
-                height: root.screen.height - root.top - root.gap
+                height: window.height ?? root.screen.height - root.top - root.gap
             }))
 
     function take(who: string): void {
