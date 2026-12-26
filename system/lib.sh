@@ -551,6 +551,15 @@ install_keyboard_writer() {
   install_root_file "$FILES_DIR/polkit/50-kubaos-keyboard.rules" /etc/polkit-1/rules.d/50-kubaos-keyboard.rules 0644
 }
 
+# install_leave_rule: the polkit rule that lets an admin at the machine reboot
+# or power off past the apps' blocking locks, which the power menu's Quit
+# anyway asks for once the screen is dark and no agent could ask for a
+# password. 50-hyprland.sh runs it, and a migration on machines installed
+# before it.
+install_leave_rule() {
+  install_root_file "$FILES_DIR/polkit/50-kubaos-leave.rules" /etc/polkit-1/rules.d/50-kubaos-leave.rules 0644
+}
+
 # install_power_helper [--actions]: what the power stops (crates/kubaos-power)
 # need as root. The helper that writes their knobs in /sys, the polkit action
 # pkexec runs it under and the rule that lets an admin at the machine through

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # test/dot-session-test: `scripts/dot-session shell` with `qs` and
 # `systemd-cat` stubbed and a runtime dir of the test's own, so nothing
-# reaches the live session.
+# reaches the live session; and `leave` with a PATH of stubs alone, so no
+# systemctl, loginctl or busctl but the stubs can be reached.
 #
 #   test/dot-session-test REPO
 #
@@ -45,3 +46,57 @@ if ((runs != 2)); then
   exit 1
 fi
 echo "ok   a shell that dies comes back though the log stream broke"
+
+# leave: logind's answer from a stub busctl, every systemctl and loginctl a stub that only writes
+# down how it was called. The PATH holds the stubs and the few tools the script needs, nothing
+# else: a call the stubs miss fails rather than reaching the machine.
+LEAVE="$SCRATCH/leave"
+mkdir -p "$LEAVE/bin"
+for tool in readlink id timeout; do
+  ln -s "$(command -v "$tool")" "$LEAVE/bin/$tool"
+done
+for tool in systemctl loginctl; do
+  cat >"$LEAVE/bin/$tool" <<STUB
+#!$(command -v bash)
+echo "$tool \$*" >>"$LEAVE/calls"
+STUB
+done
+cat >"$LEAVE/bin/busctl" <<STUB
+#!$(command -v bash)
+echo "s \"\$(cat "$LEAVE/answer")\""
+STUB
+chmod +x "$LEAVE"/bin/*
+
+# leave ANSWER ARGS...: runs `dot-session leave ARGS...` with logind answering ANSWER; prints its
+# exit code, the calls in $LEAVE/calls.
+leave() {
+  printf '%s' "$1" >"$LEAVE/answer"
+  shift
+  : >"$LEAVE/calls"
+  local code=0
+  PATH="$LEAVE/bin" XDG_RUNTIME_DIR="$SCRATCH/run" "$(command -v bash)" "$REPO/scripts/dot-session" leave "$@" >/dev/null 2>&1 || code=$?
+  echo "$code"
+}
+
+bad=0
+check() {
+  if [[ $2 == "$3" ]]; then
+    echo "ok   $1"
+  else
+    echo "FAIL $1: got [$2], wanted [$3]"
+    bad=1
+  fi
+}
+
+code=$(leave inhibited poweroff)
+check "a power off an app's lock holds stops nothing" "$code $(tr '\n' ';' <"$LEAVE/calls")" "75 "
+code=$(leave inhibited poweroff --anyway)
+check "a power off past the locks stops the session, then skips them" "$code $(tr '\n' ';' <"$LEAVE/calls")" \
+  "0 systemctl --user stop graphical-session.target;systemctl --check-inhibitors=no poweroff;"
+code=$(leave challenge reboot --anyway)
+check "a reboot polkit would ask for stops nothing, even past the locks" "$code $(tr '\n' ';' <"$LEAVE/calls")" "75 "
+code=$(leave yes reboot)
+check "a reboot logind takes stops the session, then reboots" "$code $(tr '\n' ';' <"$LEAVE/calls")" \
+  "0 systemctl --user stop graphical-session.target;systemctl reboot;"
+exit "$bad"
+

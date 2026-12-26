@@ -20,10 +20,15 @@
 #   dot-session restart-idle    in the session: restart hypridle, if it runs
 #   dot-session start-idle      in the session: restart hypridle, or start it if it
 #                               isn't running. `kubaos-idle` runs it after a change
-#   dot-session leave logout|reboot|poweroff
+#   dot-session leave logout|reboot|poweroff [--anyway]
 #                               in the session: stop graphical-session.target
 #                               and wait for it, then end the session, reboot
-#                               or power off. The power menu runs it.
+#                               or power off. The power menu runs it. A reboot
+#                               or power off logind won't take (an app's
+#                               blocking lock, another user's session) stops
+#                               nothing and exits 75; --anyway goes past the
+#                               apps' locks (the menu's Quit anyway), which
+#                               polkit lets a local, active admin do.
 #
 # It only touches what runs: with no Hyprland, no shell or no tmux server there
 # is nothing to do. A Quickshell or hypridle the user stopped stays stopped.
@@ -204,16 +209,46 @@ start_idle() {
   exec hypridle
 }
 
-# leave ACTION: the session's units (the portals, the polkit agent, Ghostty)
-# stop while Hyprland still answers them, and only then does the session end.
-# Hyprland gone first, they lose the display and die with an error, and the
-# shutdown waits on whatever was still stopping. The stop is bounded: the
-# power menu must work even when a unit won't stop.
+# takes ACTION [anyway]: whether logind will reboot or power off now, asked
+# before anything stops (CanReboot, CanPowerOff): "yes", or with `anyway`
+# also "inhibited", an operation only an app's lock holds, which skipping the
+# locks gets past once polkit allows it
+# (system/files/polkit/50-kubaos-leave.rules). Anything else, or no answer,
+# is no.
+takes() {
+  local method answer
+  case "$1" in
+    reboot) method=CanReboot ;;
+    poweroff) method=CanPowerOff ;;
+  esac
+  answer=$(busctl call org.freedesktop.login1 /org/freedesktop/login1 \
+    org.freedesktop.login1.Manager "$method" 2>/dev/null) || return 1
+  answer=${answer#s }
+  answer=${answer//\"/}
+  [[ $answer == yes || ($2 == anyway && $answer == inhibited) ]]
+}
+
+# leave ACTION [anyway]: the session's units (the portals, the polkit agent,
+# Ghostty) stop while Hyprland still answers them, and only then does the
+# session end. Hyprland gone first, they lose the display and die with an
+# error, and the shutdown waits on whatever was still stopping. The stop is
+# bounded: the power menu must work even when a unit won't stop. A reboot or
+# power off logind won't take is refused before anything stops, so the session
+# is never left half stopped.
 leave() {
+  if [[ $1 != logout ]] && ! takes "$1" "${2:-}"; then
+    echo "dot-session: logind won't $1 now; nothing was stopped" >&2
+    exit 75
+  fi
   timeout 15 systemctl --user stop graphical-session.target || true
   case "$1" in
     logout) exec loginctl terminate-session "${XDG_SESSION_ID:-}" ;;
-    reboot | poweroff) exec systemctl "$1" ;;
+    reboot | poweroff)
+      if [[ ${2:-} == anyway ]]; then
+        exec systemctl --check-inhibitors=no "$1"
+      fi
+      exec systemctl "$1"
+      ;;
   esac
 }
 
@@ -227,8 +262,14 @@ case "${1:-}" in
   restart-idle) restart_idle ;;
   start-idle) start_idle ;;
   leave)
-    [[ $# == 2 && $2 =~ ^(logout|reboot|poweroff)$ ]] || { usage >&2; exit 2; }
-    leave "$2"
+    if [[ $# == 2 && $2 =~ ^(logout|reboot|poweroff)$ ]]; then
+      leave "$2"
+    elif [[ $# == 3 && $2 =~ ^(reboot|poweroff)$ && $3 == --anyway ]]; then
+      leave "$2" anyway
+    else
+      usage >&2
+      exit 2
+    fi
     ;;
   -h | --help) usage ;;
   *) usage >&2; exit 2 ;;

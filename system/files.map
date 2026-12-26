@@ -65,6 +65,7 @@ polkit/org.kubaos.apps.policy                           install_apps_policy
 polkit/50-kubaos-keyboard.rules                         install_keyboard_writer
 polkit/org.kubaos.keyboard.policy                       install_keyboard_writer
 polkit/50-kubaos-keyd.rules                             install_mac_accents
+polkit/50-kubaos-leave.rules                            install_leave_rule
 polkit/50-kubaos-power.rules                            install_power_helper
 polkit/org.kubaos.power.policy                          install_power_helper
 polkit/50-kubaos-proxy.rules                            install_proxy_helper
