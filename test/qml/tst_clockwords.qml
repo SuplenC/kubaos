@@ -168,6 +168,28 @@ TestCase {
         compare(Words.cutToLines(said, words => Words.linesOf(words, 20, wide) <= 3), "Es fallen verbreitet Schneemengen von ca. 10 cm, in Staulagen…");
     }
 
+    function test_a_stop_before_a_figure_or_after_a_longer_shortening_ends_no_sentence() {
+        const said = "Neuschnee über 1000 Meter. 10 cm in Tälern. Schnee von mind. 10 cm, Regen und evtl. Gewitter, inkl. Hagel. Approx. Sturm.";
+
+        compare(Words.sentenceEnds(said).map(end => said.slice(end - 7, end)), ["Tälern.", " Hagel."]);
+    }
+
+    function test_a_cut_at_a_word_after_a_stop_puts_its_ellipsis_in_the_stops_place() {
+        const said = `Neuschnee bis 10 cm. ${"x".repeat(70)} am Abend.`;
+
+        compare(Words.cutToLines(said, words => Words.linesOf(words, 20, wide) <= 3), "Neuschnee bis 10 cm…");
+    }
+
+    function test_a_sentence_closed_by_a_quote_or_a_bracket_after_its_stop_ends_there() {
+        const said = 'Police advise: "Avoid all travel." Coastal roads may flood (Danger to life!) Stay indoors tonight and tomorrow.';
+        const quoted = city({});
+        quoted.warning.description = 'Police advise: "Avoid all travel."';
+
+        compare(Words.sentenceEnds(said).map(end => said.slice(end - 8, end)), ['travel."', 'o life!)']);
+        compare(Words.cutToLines(said, words => Words.linesOf(words, 20, wide) <= 3), 'Police advise: "Avoid all travel."');
+        compare(Words.warningOf(quoted, how).words, 'Police advise: "Avoid all travel."');
+    }
+
     function test_a_stop_before_a_letter_of_a_script_with_no_capitals_ends_a_sentence() {
         const said = "צפוי ערפל כבד באזורי החוף. הנהגים מתבקשים לנסוע בזהירות. הראות תרד אל מתחת למאה מטרים.";
 

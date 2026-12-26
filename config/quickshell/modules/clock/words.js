@@ -292,7 +292,7 @@ function warningOf(city, how) {
     const until = clockThere(warning.ends, city, how);
     const issued = clockThere(warning.sent, city, how);
     const said = warning.description.replace(/\s+/g, " ").trim();
-    const words = said === "" || /[.!?…]$/.test(said) ? said : `${said}.`;
+    const words = said === "" || /[.!?…]["'”“’‘»›)\]]*$/.test(said) ? said : `${said}.`;
     let credit;
     if (city.warningsFrom === "nws")
         credit = `${warning.service}.`;
@@ -316,8 +316,8 @@ function warningBody(warning, width, advance) {
 
 // `words` cut to what `fits` takes: all of them, or up to the end of the last whole sentence that
 // fits, or, where the first sentence alone doesn't, up to the last whole word that fits with an
-// ellipsis after it, a comma or a colon left at the cut going with it; a first word that doesn't
-// fit alone is cut at its last character that does.
+// ellipsis after it, a comma, a colon or a full stop left at the cut going with it; a first word
+// that doesn't fit alone is cut at its last character that does.
 function cutToLines(words, fits) {
     if (words === "" || fits(words))
         return words;
@@ -326,7 +326,7 @@ function cutToLines(words, fits) {
     if (sentences > 0)
         return words.slice(0, ends[sentences - 1]);
     const all = words.split(" ");
-    const cut = count => `${all.slice(0, count).join(" ").replace(/[,;:]$/, "")}…`;
+    const cut = count => `${all.slice(0, count).join(" ").replace(/[.,;:]+$/, "")}…`;
     const whole = longestFitting(all.length - 1, count => fits(cut(count)));
     if (whole > 0)
         return cut(whole);
@@ -335,32 +335,45 @@ function cutToLines(words, fits) {
     return part(Math.max(1, longestFitting(letters.length - 1, count => fits(part(count)))));
 }
 
-// Where each sentence in `words` ends, after its stop, with a space after it and no small letter
-// after that, so "Max. gusts" goes on while a capital, a figure or a letter of a script with no
-// capitals starts a sentence. A full stop ends one only after a word of more than three letters
-// and no figure, so "ca. 10 cm", "26. Dezember" and "St. Gallen" go on too: one passed over only
-// makes the cut fall sooner, or at a word.
+// Where each sentence in `words` ends: after its stop and any quote or bracket closing on it, with
+// a space after them and neither a small letter nor a figure after that, so "Max. gusts" and
+// "mind. 10 cm" go on while a capital or a letter of a script with no capitals starts a sentence. A
+// full stop ends one only after a word of more than three letters and no figure that isn't a
+// shortening, so "ca. 10 cm", "26. Dezember", "St. Gallen" and "evtl. Gewitter" go on too: one
+// passed over only makes the cut fall sooner, or at a word.
 function sentenceEnds(words) {
     const ends = [];
     for (let at = 0; at < words.length - 1; at++) {
-        if (!/[.!?…]/.test(words[at]) || words[at + 1] !== " ")
+        if (!/[.!?…]/.test(words[at]))
             continue;
-        const next = words[at + 2] ?? "";
-        if (next !== next.toUpperCase())
+        let end = at + 1;
+        while (CLOSING.test(words[end] ?? ""))
+            end++;
+        if (words[end] !== " ")
+            continue;
+        const next = words[end + 1] ?? "";
+        if (/[0-9]/.test(next) || next !== next.toUpperCase())
             continue;
         if (words[at] === "." && !endsSentence(words.slice(words.lastIndexOf(" ", at) + 1, at)))
             continue;
-        ends.push(at + 1);
+        ends.push(end);
     }
     return ends;
 }
 
-// Whether `word`, standing before a full stop, can end a sentence: more than three letters, and no
-// figure. A letter is any character but a figure, a space, a mark or a symbol, so every script's
-// count.
+// A quote or a bracket that closes on a sentence's stop.
+const CLOSING = /["'”“’‘»›)\]]/;
+
+// Whether `word`, standing before a full stop, can end a sentence: more than three letters, no
+// figure, and none of the longer shortenings a warning uses. A letter is any character but a
+// figure, a space, a mark or a symbol, so every script's count.
 function endsSentence(word) {
-    return !/[0-9]/.test(word) && word.replace(NOT_LETTERS, "").length > 3;
+    const letters = word.replace(NOT_LETTERS, "");
+    return !/[0-9]/.test(word) && letters.length > 3 && !SHORTENINGS.includes(letters.toLowerCase());
 }
+
+// Shortenings of more than three letters that a full stop follows mid-sentence.
+const SHORTENINGS = ["approx", "bzgl", "evtl", "excl", "exkl", "incl", "inkl", "mind", "teilw", "vorr", "zzgl"];
 
 // What isn't a letter, for `endsSentence`.
 const NOT_LETTERS = /[\s0-9.,;:!?…()[\]{}"'«»„“”‘’‹›\/\\\-‐–—%°*+=<>&#@_|~^`$€£]/g;
