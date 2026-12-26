@@ -12,9 +12,10 @@ import KubaOS.Components as K
 // ↓ moves the row the keyboard is on a place, and it keeps the keyboard there. A row moved glides to
 // its new place and the row it passed to its own over `medium` on `standard_decel`, at once with
 // reduce motion. The list keeps the order itself and tells it (`moved`, `toggled`); each row keeps
-// its own delegate, so its switch and its focus go with it. An owner handing `items` back in the
-// order and with the switches the list told it keeps the rows as they are; any other `items` is
-// laid out afresh, in its own order. Disabled, the whole list recedes over `short`
+// its own delegate, so its switch and its focus go with it. `items` holding the same things, by
+// their names, keep their rows, moved to the places and switches it gives them, so an owner
+// handing back the move it was told keeps the rows as they are; `items` with other things is laid
+// out afresh, in its own order. Disabled, the whole list recedes over `short`
 // to `opacity.disabled_content` and takes no pointer, its rows kept where they are. A row the
 // keyboard is on takes the cold tube round it; Tab goes on to its switch, which lights as a switch
 // does, the row then taking no tube.
@@ -73,12 +74,24 @@ Item {
         return now;
     }
 
-    // Takes `items` afresh, unless they are the order and the switches the list already shows.
+    // Takes `items`: the same things, by their names, keep their rows, moved to the places and
+    // switches `items` gives them, so the keyboard and a drag stay with their thing; any other
+    // things are laid out afresh, in their own order.
     function adopt(): void {
-        const now = root.ordered();
-        const echoed = root.items.length === now.length && root.items.every((item, place) => item.name === now[place].name && item.on === now[place].on);
-        if (echoed)
+        const at = new Map(root.items.map((item, place) => [item.name, place]));
+        const same = at.size === root.items.length && root.items.length === root.things.length && root.things.every(thing => at.has(thing.name));
+        if (same) {
+            const places = root.things.map(thing => at.get(thing.name));
+            const ons = places.map(place => root.items[place].on);
+            const moved = places.some((place, i) => place !== root.places[i]);
+            if (!moved && ons.every((on, i) => on === root.ons[i]))
+                return;
+            root.places = places;
+            root.ons = ons;
+            if (moved)
+                root.relayout();
             return;
+        }
         root.things = root.items.map(item => ({
                     name: item.name,
                     on: item.on
@@ -121,7 +134,8 @@ Item {
 
     // Moves the keyboard on from the row at `place`, or from its switch, top to bottom by place:
     // each row, then its switch; past either end, out of the list, to what comes before or after
-    // it.
+    // it. The rows and switches are no stops of the focus chain: Tab comes in through `entry` and
+    // Shift+Tab through `exit`, so the list is entered at its ends by place.
     function tab(place: int, fromSwitch: bool, forward: bool): void {
         const reason = forward ? Qt.TabFocusReason : Qt.BacktabFocusReason;
         const at = place * 2 + (fromSwitch ? 1 : 0) + (forward ? 1 : -1);
@@ -130,10 +144,8 @@ Item {
             (at % 2 === 0 ? row : row.toggle).forceActiveFocus(reason);
             return;
         }
-        // The focus chain runs through the rows in the order they were made: out of the list from
-        // the last stop made, or back from the first.
-        const edge = forward ? rowsRepeater.itemAt(rowsRepeater.count - 1).toggle : rowsRepeater.itemAt(0);
-        const out = edge.nextItemInFocusChain(forward);
+        // Out of the list past the stop that takes Tab in at that end.
+        const out = (forward ? exit : entry).nextItemInFocusChain(forward);
         if (out)
             out.forceActiveFocus(reason);
     }
@@ -173,6 +185,17 @@ Item {
         }
     }
 
+    // Where Tab comes into the list from before it: on to the top row, whichever was made first.
+    Item {
+        id: entry
+
+        activeFocusOnTab: rowsRepeater.count > 0
+        onActiveFocusChanged: {
+            if (entry.activeFocus)
+                root.rowAt(0).forceActiveFocus(Qt.TabFocusReason);
+        }
+    }
+
     Repeater {
         id: rowsRepeater
 
@@ -198,7 +221,6 @@ Item {
             }
 
             z: rowBox.isLifted ? 1 : 0
-            activeFocusOnTab: true
             Keys.onPressed: event => {
                 if (root.disabled || !(event.modifiers & Qt.AltModifier) || (event.key !== Qt.Key_Up && event.key !== Qt.Key_Down))
                     return;
@@ -307,6 +329,7 @@ Item {
                     id: rowSwitch
 
                     checked: root.ons[rowBox.index] ?? false
+                    activeFocusOnTab: false
                     focused: activeFocus || root.keyboardOnSwitch && root.keyboardRow === rowBox.place
                     Keys.onTabPressed: root.tab(rowBox.place, true, true)
                     Keys.onBacktabPressed: root.tab(rowBox.place, true, false)
@@ -354,6 +377,17 @@ Item {
                     border.color: Tokens.color.cold
                 }
             }
+        }
+    }
+
+    // Where Shift+Tab comes into the list from after it: back to the bottom row's switch.
+    Item {
+        id: exit
+
+        activeFocusOnTab: rowsRepeater.count > 0
+        onActiveFocusChanged: {
+            if (exit.activeFocus)
+                root.rowAt(rowsRepeater.count - 1).toggle.forceActiveFocus(Qt.BacktabFocusReason);
         }
     }
 

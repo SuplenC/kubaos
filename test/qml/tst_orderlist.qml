@@ -2,9 +2,9 @@ import QtQuick
 import QtTest
 import KubaOS.Components as K
 
-// An order list keeps the order it was moved to while its owner hands it back, and lays out any
-// other `items` afresh: a move echoed keeps the rows and the keyboard where they are, and items
-// changed after a move or a toggle are shown in their own order and with their own switches.
+// An order list keeps each thing's row while `items` holds the same things: a move echoed keeps
+// the rows and the keyboard where they are, and the same things reordered or switched move their
+// own rows. Other things are laid out afresh. Tab goes by place, into the list at its ends too.
 TestCase {
     id: suite
 
@@ -22,6 +22,12 @@ TestCase {
         K.OrderList {
             width: suite.width
         }
+    }
+
+    Component {
+        id: buttonComponent
+
+        K.Button {}
     }
 
     function engines() {
@@ -113,6 +119,60 @@ TestCase {
         list.items = items;
 
         compare(list.ons, [false, true, false]);
+    }
+
+    function test_the_same_things_changed_keep_their_rows_and_the_keyboard() {
+        const list = made(engines());
+        const google = row(list, "Google");
+        google.forceActiveFocus();
+        list.move(0, 1);
+        const items = engines();
+        list.items = [items[1], items[0], items[2]];
+
+        // The owner turns DuckDuckGo on itself, then puts Google back on top.
+        list.items = [items[1], items[0], Object.assign({}, items[2], {
+                on: true
+            })];
+        compare(list.ons, [true, true, true]);
+        verify(google.activeFocus, "the keyboard stays on Google's row");
+        list.items = [items[0], items[1], items[2]];
+
+        tryVerify(() => shown(list).join() === "Google,Bing,DuckDuckGo");
+        compare(list.things.map(thing => thing.name), ["Google", "Bing", "DuckDuckGo"], "the rows are the ones it had");
+        verify(google.activeFocus);
+        keyClick(Qt.Key_Down, Qt.AltModifier);
+        tryVerify(() => shown(list).join() === "Bing,Google,DuckDuckGo", "Alt+Down moves Google");
+    }
+
+    function test_tab_comes_into_a_moved_list_at_its_ends_by_place() {
+        const before = createTemporaryObject(buttonComponent, suite, {
+            text: "Before"
+        });
+        const list = made(engines());
+        const after = createTemporaryObject(buttonComponent, suite, {
+            text: "After"
+        });
+        list.move(0, 2);
+        tryVerify(() => shown(list).join() === "Bing,DuckDuckGo,Google");
+
+        before.forceActiveFocus();
+        keyClick(Qt.Key_Tab);
+        verify(row(list, "Bing").activeFocus, "Tab comes in at the top row");
+        keyClick(Qt.Key_Tab);
+        keyClick(Qt.Key_Tab);
+        verify(row(list, "DuckDuckGo").activeFocus, "and goes down by place");
+
+        after.forceActiveFocus();
+        keyClick(Qt.Key_Backtab);
+        verify(row(list, "Google").toggle.activeFocus, "Shift+Tab comes in at the bottom row's switch");
+        keyClick(Qt.Key_Backtab);
+        verify(row(list, "Google").activeFocus);
+        keyClick(Qt.Key_Backtab);
+        verify(row(list, "DuckDuckGo").toggle.activeFocus);
+
+        row(list, "Google").toggle.forceActiveFocus();
+        keyClick(Qt.Key_Tab);
+        verify(after.activeFocus, "past the bottom, out of the list");
     }
 
     function test_tab_goes_top_to_bottom_by_place_after_a_move() {
