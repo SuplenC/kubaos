@@ -174,9 +174,11 @@ impl Fetch for FakeFetch {
     fn get_within(&self, url: &str, _limits: Limits) -> Result<Vec<u8>, FetchError> {
         self.asked.lock().expect("asked").push(url.to_owned());
         let answers = self.answers.lock().expect("answers");
+        // The longest start the URL has, so one document can answer apart from its feed's others.
         let answer = answers
             .iter()
-            .find(|(start, _)| url.starts_with(**start))
+            .filter(|(start, _)| url.starts_with(**start))
+            .max_by_key(|(start, _)| start.len())
             .map(|(_, answer)| answer.clone());
         match answer {
             Some(Ok(body)) => Ok(body),

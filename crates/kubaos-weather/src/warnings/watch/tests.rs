@@ -1,4 +1,6 @@
 use std::fs;
+use std::sync::Arc;
+use std::thread;
 
 use super::*;
 use crate::places::Role;
@@ -327,5 +329,303 @@ fn an_american_city_reads_the_nws_at_its_point() {
     assert_eq!(
         fetch.asked(),
         ["https://api.weather.gov/alerts/active?point=47.6062,-122.3321"]
+    );
+}
+
+/// The fog over Koszalin ends at 11:00 UTC.
+fn fog_ends() -> i64 {
+    at("2026-12-26T11:00:00Z")
+}
+
+#[test]
+fn a_warning_past_its_end_leaves_the_card_and_a_read_is_due_then() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = meteoalarm();
+    let mut watcher = watching(&koszalin());
+    let just_before = fog_ends() - 2 * MINUTE;
+    read(&mut watcher, &fetch, dir.path(), just_before);
+
+    assert!(matches!(watcher.told(&koszalin(), just_before), Told::Read(Some(_))));
+    assert_eq!(
+        watcher.due(just_before),
+        Some(fog_ends()),
+        "due at the end, before five minutes"
+    );
+    assert_eq!(watcher.next_change(just_before), Some(fog_ends()));
+    assert_eq!(watcher.told(&koszalin(), fog_ends()), Told::Read(None));
+}
+
+#[test]
+fn a_read_counts_its_age_from_when_its_feed_was_asked() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = meteoalarm();
+    let mut watcher = watching(&koszalin());
+    let job = watcher.job(night(), Some(dir.path().to_owned()), "en").expect("due");
+    let outcome = job.run(&fetch);
+
+    watcher.finished(outcome, night() + 4 * MINUTE);
+
+    assert_eq!(watcher.due(night() + 4 * MINUTE), Some(night() + EVERY));
+    assert!(matches!(
+        watcher.told(&koszalin(), night() + STALE),
+        Told::Read(Some(_))
+    ));
+    assert_eq!(watcher.told(&koszalin(), night() + STALE + 1), Told::Checking);
+}
+
+#[test]
+fn a_read_stamped_after_now_is_not_told_and_a_read_is_due_at_once() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = meteoalarm();
+    let mut watcher = watching(&koszalin());
+    read(&mut watcher, &fetch, dir.path(), night());
+    let stepped_back = night() - 60 * MINUTE;
+
+    assert_eq!(watcher.told(&koszalin(), stepped_back), Told::Checking);
+    assert_eq!(watcher.due(stepped_back), Some(stepped_back));
+}
+
+#[test]
+fn a_failure_stamped_after_now_does_not_hold_the_next_read_back() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = meteoalarm();
+    fetch.offline(FEED);
+    let mut watcher = watching(&koszalin());
+    read(&mut watcher, &fetch, dir.path(), night());
+    let stepped_back = night() - 60 * MINUTE;
+
+    assert_eq!(watcher.due(stepped_back), Some(stepped_back));
+}
+
+/// Gdańsk on the morning of the 25th, when the snow is in force over an area the cut file lacks.
+fn morning() -> i64 {
+    at("2026-12-25T10:00:00Z")
+}
+
+#[test]
+fn a_kept_answer_that_the_warnings_cannot_be_placed_goes_stale_too() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = meteoalarm();
+    let mut watcher = watching(&gdansk());
+    read(&mut watcher, &fetch, dir.path(), morning());
+    assert_eq!(watcher.told(&gdansk(), morning() + STALE), Told::NoSource);
+
+    assert_eq!(watcher.told(&gdansk(), morning() + STALE + 1), Told::Checking);
+    fetch.offline(FEED);
+    read(&mut watcher, &fetch, dir.path(), morning() + STALE + 1);
+    assert_eq!(watcher.told(&gdansk(), morning() + STALE + 1), Told::Unreachable);
+}
+
+/// The Polish feed with a second warning over Koszalin: the snow, moved there and lasting the
+/// night.
+fn two_over_koszalin() -> FakeFetch {
+    let fetch = meteoalarm();
+    let feed = String::from_utf8(testing::FEED_POLAND.to_vec())
+        .expect("text")
+        .replace("<value>PL2461</value>", "<value>PL3261</value>")
+        .replace("EMMA_ID:PL2461", "EMMA_ID:PL3261")
+        .replace(
+            "<cap:expires>2026-12-25T13:00:00+00:00",
+            "<cap:expires>2026-12-26T20:00:00+00:00",
+        );
+    fetch.answer(FEED, feed.into_bytes());
+    fetch
+}
+
+const FOG_DOCUMENT: &str = "https://feeds.meteoalarm.org/api/v1/warnings/feeds-poland/e0d74568";
+
+#[test]
+fn a_document_that_cannot_be_read_leaves_the_other_warnings_shown_and_is_asked_again() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = two_over_koszalin();
+    fetch.offline(FOG_DOCUMENT);
+    let mut watcher = watching(&koszalin());
+
+    read(&mut watcher, &fetch, dir.path(), night());
+    read(&mut watcher, &fetch, dir.path(), night() + EVERY);
+
+    assert!(matches!(
+        watcher.told(&koszalin(), night() + EVERY),
+        Told::Read(Some(_))
+    ));
+    let asked = fetch.asked();
+    assert_eq!(asked.iter().filter(|url| url.starts_with(FOG_DOCUMENT)).count(), 2);
+    assert_eq!(
+        asked
+            .iter()
+            .filter(|url| url.starts_with(DOCUMENT) && !url.starts_with(FOG_DOCUMENT))
+            .count(),
+        1,
+        "the one that read is kept"
+    );
+}
+
+#[test]
+fn a_document_that_cannot_be_read_with_nothing_else_to_show_is_a_failed_read() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = meteoalarm();
+    fetch.offline(FOG_DOCUMENT);
+    let mut watcher = watching(&koszalin());
+
+    read(&mut watcher, &fetch, dir.path(), night());
+
+    assert_eq!(watcher.told(&koszalin(), night()), Told::Unreachable);
+}
+
+/// The Polish feed with the fog over Koszalin given by a polygon round the town instead of its
+/// area, and in force from midnight, beside the snow given by an area.
+fn fog_by_polygon() -> FakeFetch {
+    let fetch = meteoalarm();
+    let feed = String::from_utf8(testing::FEED_POLAND.to_vec())
+        .expect("text")
+        .replacen(
+            "<cap:geocode>\n      <valueName>EMMA_ID</valueName>\n      <value>PL3261</value>\n    </cap:geocode>",
+            "<cap:polygon>54.0,16.0 54.4,16.0 54.4,16.4 54.0,16.4 54.0,16.0</cap:polygon>",
+            1,
+        )
+        .replacen(
+            "https://meteoalarm.org?geocode=EMMA_ID:PL3261",
+            "https://meteoalarm.org",
+            1,
+        )
+        .replacen(
+            "<cap:onset>2026-12-25T23:00:00+00:00",
+            "<cap:onset>2026-12-25T00:00:00+00:00",
+            1,
+        );
+    fetch.answer(FEED, feed.into_bytes());
+    fetch
+}
+
+#[test]
+fn without_the_areas_a_warning_with_its_own_polygon_still_shows() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = fog_by_polygon();
+    fetch.offline(sources::HUB);
+    let mut koszalin_watched = watching(&koszalin());
+    let mut gdansk_watched = watching(&gdansk());
+
+    read(&mut koszalin_watched, &fetch, dir.path(), morning());
+    read(&mut gdansk_watched, &fetch, dir.path(), morning());
+
+    assert!(matches!(
+        koszalin_watched.told(&koszalin(), morning()),
+        Told::Read(Some(_))
+    ));
+    assert_eq!(
+        gdansk_watched.told(&gdansk(), morning()),
+        Told::Unreachable,
+        "the snow needs the areas, which couldn't be had"
+    );
+}
+
+#[test]
+fn damaged_areas_are_dropped_and_fetched_again() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = meteoalarm();
+    let mut watcher = watching(&koszalin());
+    read(&mut watcher, &fetch, dir.path(), night());
+    let path = dir.path().join(cache::AREAS_FILE);
+    let kept = fs::read(&path).expect("kept");
+    fs::write(&path, &kept[..kept.len() / 2]).expect("damage them");
+
+    read(&mut watcher, &fetch, dir.path(), night() + EVERY);
+
+    assert!(matches!(
+        watcher.told(&koszalin(), night() + EVERY),
+        Told::Read(Some(_))
+    ));
+    assert_eq!(fetch.asked().iter().filter(|url| url.starts_with(FILE)).count(), 2);
+    assert_eq!(fs::read(&path).expect("kept again"), kept);
+}
+
+#[test]
+fn with_no_areas_kept_a_failed_fetch_waits_longer_each_time_up_to_an_hour() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = meteoalarm();
+    fetch.offline(FILE);
+    let mut watcher = watching(&koszalin());
+
+    let mut downloads = Vec::new();
+    for minute in 0..=240 {
+        let now = night() + minute * MINUTE;
+        let before = fetch.asked().iter().filter(|url| url.starts_with(FILE)).count();
+        read(&mut watcher, &fetch, dir.path(), now);
+        if fetch.asked().iter().filter(|url| url.starts_with(FILE)).count() > before {
+            downloads.push(minute);
+        }
+    }
+
+    assert_eq!(downloads, [0, 1, 3, 7, 15, 31, 63, 123, 183]);
+    assert_eq!(
+        fetch.asked().iter().filter(|url| url.starts_with(FEED)).count(),
+        241,
+        "the feed keeps its minute"
+    );
+}
+
+#[test]
+fn a_cache_that_cannot_be_written_holds_the_areas_so_they_are_fetched_once() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let blocked = dir.path().join("a file");
+    fs::write(&blocked, b"").expect("a file in the way");
+    let cache = blocked.join("weather");
+    let fetch = meteoalarm();
+    let mut watcher = watching(&koszalin());
+
+    for read_number in 0..12 {
+        read(&mut watcher, &fetch, &cache, night() + read_number * EVERY);
+    }
+
+    let asked = fetch.asked();
+    assert_eq!(asked.iter().filter(|url| url.starts_with(FILE)).count(), 1);
+    assert_eq!(asked.iter().filter(|url| url.starts_with(sources::HUB)).count(), 1);
+    assert!(matches!(
+        watcher.told(&koszalin(), night() + 11 * EVERY),
+        Told::Read(Some(_))
+    ));
+}
+
+#[test]
+fn a_city_just_watched_is_read_while_another_citys_read_runs() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = meteoalarm();
+    let mut watcher = watching(&koszalin());
+    let koszalins = watcher.job(night(), Some(dir.path().to_owned()), "en").expect("due");
+
+    watcher.watch(Target::of(&gdansk()));
+    let gdansks = watcher.job(night(), Some(dir.path().to_owned()), "en");
+
+    assert!(gdansks.is_some(), "not held behind Koszalin's");
+    watcher.finished(koszalins.run(&fetch), night());
+    watcher.finished(gdansks.expect("due").run(&fetch), night());
+    assert_eq!(watcher.told(&gdansk(), night()), Told::Read(None));
+    assert!(matches!(watcher.told(&koszalin(), night()), Told::Read(Some(_))));
+}
+
+#[test]
+fn two_reads_at_once_never_fetch_the_areas_twice() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = Arc::new(meteoalarm());
+    let mut watcher = watching(&koszalin());
+    let first = watcher.job(night(), Some(dir.path().to_owned()), "en").expect("due");
+    watcher.watch(Target::of(&gdansk()));
+    let second = watcher.job(night(), Some(dir.path().to_owned()), "en").expect("due");
+
+    let runs: Vec<_> = [first, second]
+        .into_iter()
+        .map(|job| {
+            let fetch = Arc::clone(&fetch);
+            thread::spawn(move || job.run(fetch.as_ref()))
+        })
+        .collect();
+    for run in runs {
+        watcher.finished(run.join().expect("a read"), night());
+    }
+
+    assert_eq!(fetch.asked().iter().filter(|url| url.starts_with(FILE)).count(), 1);
+    assert_eq!(
+        fetch.asked().iter().filter(|url| url.starts_with(sources::HUB)).count(),
+        1
     );
 }

@@ -148,6 +148,12 @@ pub fn save_areas(dir: &Path, bytes: &[u8], kept: &AreasKept) -> io::Result<()> 
     save_areas_kept(dir, kept)
 }
 
+/// Removes the areas in `dir` and what they were made from, so they are fetched again.
+pub fn drop_areas(dir: &Path) {
+    let _ = fs::remove_file(dir.join(AREAS_FILE));
+    let _ = fs::remove_file(dir.join(AREAS_KEPT_FILE));
+}
+
 /// Writes what the areas in `dir` were made from, and when the hub was last asked.
 ///
 /// # Errors
