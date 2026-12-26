@@ -299,7 +299,10 @@ Item {
         Qt.callLater(() => {
             if (!root.open || root.leaving)
                 return;
-            root.playViews(["picture", "desktop", "lock"].includes(asked) ? asked : "picture");
+            // A view asked for as the panel opened, after this opening began, is the one it opens on.
+            const view = root.askedView || asked;
+            root.askedView = "";
+            root.playViews(["picture", "desktop", "lock"].includes(view) ? view : "picture");
             const landed = () => {
                 root.covering = false;
                 root.busy = false;
@@ -594,6 +597,8 @@ Item {
         moveEnd.holding = false;
         Wallpapers.stopSchemes();
         root.letGoOfWindows();
+        if (root.shown)
+            Wallpapers.openOn = "";
         if (root.applying === "")
             root.release();
         if (root.shown)
@@ -726,8 +731,10 @@ Item {
                 holdLimit.restart();
         }
 
+        // Taken only by the gallery on show and not on its way out: one on its way out leaves it,
+        // and clears it as it shuts, so no later opening finds it.
         function onOpenOnChanged(): void {
-            if (!root.open || root.leaving || root.cancelling || Wallpapers.openOn === "")
+            if (!root.shown || !root.open || root.leaving || root.cancelling || Wallpapers.openOn === "")
                 return;
             root.askedView = Wallpapers.openOn;
             Wallpapers.openOn = "";

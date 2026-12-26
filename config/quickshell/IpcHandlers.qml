@@ -102,8 +102,10 @@ Scope {
                 return `unknown view '${name}': picture, desktop or lock`;
             if (Session.locked)
                 return "locked: the wallpaper picker opens once the session is unlocked";
-            Wallpapers.openOn = name;
+            // Open first: the panel moving to the focused screen shuts the other screen's gallery
+            // before the view is asked for, so the one opening takes it.
             Panels.open("wallpaper");
+            Wallpapers.openOn = name;
             return name;
         }
 

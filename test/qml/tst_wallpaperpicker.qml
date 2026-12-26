@@ -581,6 +581,40 @@ TestCase {
         compare(Wallpapers.openOn, "");
     }
 
+    function test_a_view_asked_for_as_the_gallery_opens_is_the_one_it_opens_on() {
+        picker.shown = true;
+        Wallpapers.openOn = "lock";
+        tryCompare(picker, "busy", false, 5000);
+        compare(picker.view, "lock");
+        compare(Wallpapers.openOn, "");
+    }
+
+    function test_a_view_asked_for_on_the_way_out_is_not_kept_for_the_next_opening() {
+        opened();
+        keyClick(Qt.Key_Escape);
+        verify(picker.leaving || picker.cancelling);
+        Wallpapers.openOn = "lock";
+        tryCompare(picker, "open", false, 5000);
+        compare(Wallpapers.openOn, "");
+        picker.shown = false;
+        opened();
+        compare(picker.view, "picture");
+    }
+
+    function test_a_view_asked_for_goes_to_the_gallery_opening_not_the_one_shutting() {
+        const other = createTemporaryObject(pickerMaker, suite);
+        other.shown = true;
+        tryCompare(other, "busy", false, 5000);
+        // The panel moves to the other screen: this one shuts, that one opens, then the view comes.
+        other.shown = false;
+        picker.shown = true;
+        Wallpapers.openOn = "lock";
+        tryCompare(picker, "busy", false, 5000);
+        compare(picker.view, "lock");
+        tryCompare(other, "open", false, 5000);
+        verify(other.view !== "lock", "the gallery shutting took the view");
+    }
+
     function test_a_wallpaper_on_no_floor_fades_the_room_in_rather_than_stepping_out_of_another() {
         Wallpapers.current = "/elsewhere/picture.jpg";
         picker.shown = true;
