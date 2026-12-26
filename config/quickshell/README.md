@@ -235,7 +235,7 @@ The polkit agent is in-shell but turned off (`Settings.polkitAgent: false`), and
 | `brightnessctl` | setting brightness | apt |
 | `dot-theme` | applying a wallpaper | this repo |
 | `kubaos-clock`, `kubaos-sysmon`, `kubaos-weather` | the clock popup's dates, the system monitor's stream, the weather | this repo, Nix (`home/clock.nix`, `home/sysmon.nix`, `home/weather.nix`) |
-| `kubaos-idle` | stopping Keep awake, cancelling a scheduled action (the bar's marker) | this repo, Nix (`home/idle.nix`) |
+| `kubaos-idle` | stopping Keep awake, cancelling a scheduled action (the bar's marker), the toast of a restart or shut down the power menu sent and the system refused | this repo, Nix (`home/idle.nix`) |
 | `btop` | the system monitor's full picture | Nix (`home/cli.nix`) |
 | `dot-hypr-record`, `dot-hypr-screenshot` | recording indicator, capture buttons | this repo |
 | `dot-session leave` (then `systemctl`, `loginctl`) | power menu: log out, restart, shut down | this repo |
