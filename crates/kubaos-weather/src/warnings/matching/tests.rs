@@ -13,19 +13,126 @@ fn poland() -> &'static Country {
     COUNTRIES.iter().find(|country| country.code == "PL").expect("Poland")
 }
 
+const RIGA: Point = Point {
+    latitude: 56.9754,
+    longitude: 24.1285,
+};
+
+const DAUGAVPILS: Point = Point {
+    latitude: 55.8747,
+    longitude: 26.5362,
+};
+
+/// At sea off Groningen, inside the polygon of Rottum's wind warning.
+const ROTTUM: Point = Point {
+    latitude: 53.7942,
+    longitude: 6.0189,
+};
+
+const AMSTERDAM: Point = Point {
+    latitude: 52.3676,
+    longitude: 4.9041,
+};
+
+/// The areas file's word on a place inside the areas `inside`, holding the shapes of `held`.
+fn placed(inside: &[&str], held: &[&str]) -> Placed {
+    Placed {
+        inside: inside.iter().map(|code| (*code).to_owned()).collect(),
+        held: held.iter().map(|code| (*code).to_owned()).collect(),
+    }
+}
+
+/// Every area of the Polish feed's cut, in the file.
+fn polish_file(inside: &[&str]) -> Placed {
+    placed(inside, &["PL3261", "PL2461", "PL805", "PL1465"])
+}
+
 #[test]
-fn a_place_gets_the_warnings_in_force_over_its_areas() {
+fn a_warning_given_by_emma_id_holds_in_its_areas_and_nowhere_else() {
     let entries = meteoalarm::feed(testing::FEED_POLAND).expect("a feed");
-    let areas = vec!["PL3261".to_owned()];
+    let night = at("2026-12-26T02:00:00Z");
 
-    let before = entries_for(&entries, &areas, KOSZALIN, at("2026-12-25T22:00:00Z"));
-    let during = entries_for(&entries, &areas, KOSZALIN, at("2026-12-26T02:00:00Z"));
-    let elsewhere = entries_for(&entries, &["PL1465".to_owned()], KOSZALIN, at("2026-12-26T02:00:00Z"));
+    let before = matched(
+        &entries,
+        KOSZALIN,
+        Some(&polish_file(&["PL3261"])),
+        at("2026-12-25T22:00:00Z"),
+    );
+    let during = matched(&entries, KOSZALIN, Some(&polish_file(&["PL3261"])), night);
+    let elsewhere = matched(&entries, KOSZALIN, Some(&polish_file(&["PL1465"])), night);
 
-    assert!(before.is_empty(), "the fog starts at 23:00");
-    assert_eq!(during.len(), 1);
-    assert_eq!(during[0].event, "Yellow Fog warning");
-    assert!(elsewhere.is_empty(), "never a warning for another area");
+    assert!(needs_areas(&entries, night));
+    assert!(
+        before.held.iter().all(|entry| entry.event != "Yellow Fog warning"),
+        "the fog starts at 23:00"
+    );
+    assert_eq!(during.held.len(), 1);
+    assert_eq!(during.held[0].event, "Yellow Fog warning");
+    assert!(!during.unplaced);
+    assert!(elsewhere.held.is_empty(), "never a warning for another area");
+    assert!(!elsewhere.unplaced, "every warning in force is placed, elsewhere");
+}
+
+#[test]
+fn a_warning_whose_areas_the_file_lacks_cannot_be_placed() {
+    let entries = meteoalarm::feed(testing::FEED_POLAND).expect("a feed");
+    let night = at("2026-12-26T02:00:00Z");
+
+    let lacking = matched(&entries, KOSZALIN, Some(&placed(&["PL1465"], &["PL1465"])), night);
+    let no_file = matched(&entries, KOSZALIN, None, night);
+
+    assert!(lacking.held.is_empty());
+    assert!(lacking.unplaced);
+    assert!(no_file.unplaced);
+}
+
+#[test]
+fn a_warning_given_by_a_polygon_alone_holds_where_it_does_with_no_file() {
+    let entries = meteoalarm::feed(testing::FEED_LATVIA).expect("a feed");
+    let night = at("2026-12-26T02:00:00Z");
+
+    let riga = matched(&entries, RIGA, None, night);
+    let daugavpils = matched(&entries, DAUGAVPILS, None, night);
+
+    assert!(
+        !needs_areas(&entries, night),
+        "Latvia's areas are in the file, its warning isn't"
+    );
+    assert_eq!(riga.held.len(), 1);
+    assert_eq!(riga.held[0].event, "Yellow Fog Warning");
+    assert!(daugavpils.held.is_empty());
+    assert!(!daugavpils.unplaced);
+}
+
+#[test]
+fn an_area_given_both_ways_is_placed_by_its_polygon() {
+    let entries = meteoalarm::feed(testing::FEED_NETHERLANDS).expect("a feed");
+    let now = at("2026-12-26T12:00:00Z");
+    // The file puts Amsterdam inside NL805, which the polygon doesn't reach.
+    let file = placed(&["NL805"], &["NL805"]);
+
+    let rottum = matched(&entries, ROTTUM, None, now);
+    let amsterdam = matched(&entries, AMSTERDAM, Some(&file), now);
+
+    assert!(!needs_areas(&entries, now));
+    assert_eq!(rottum.held.len(), 1, "one warning, though two entries");
+    assert_eq!(rottum.held[0].event, "Moderate Wind");
+    assert!(
+        amsterdam.held.is_empty(),
+        "the warning's own outline over the file's area"
+    );
+    assert!(!amsterdam.unplaced);
+}
+
+#[test]
+fn a_warning_that_gives_no_area_cannot_be_placed() {
+    let mut entries = meteoalarm::feed(testing::FEED_LATVIA).expect("a feed");
+    entries[0].polygons.clear();
+
+    let found = matched(&entries, RIGA, None, at("2026-12-26T02:00:00Z"));
+
+    assert!(found.held.is_empty());
+    assert!(found.unplaced);
 }
 
 #[test]
@@ -76,11 +183,11 @@ fn a_united_kingdom_warning_holds_where_its_polygon_does() {
     };
     let now = at("2026-12-26T06:00:00Z");
 
-    let found = entries_for(&entries, &[], glasgow, now);
+    let found = matched(&entries, glasgow, None, now).held;
 
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].event, "Yellow rain warning");
-    assert!(entries_for(&entries, &[], london, now).is_empty());
+    assert!(matched(&entries, london, None, now).held.is_empty());
 }
 
 #[test]

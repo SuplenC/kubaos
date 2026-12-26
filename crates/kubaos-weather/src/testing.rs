@@ -32,9 +32,18 @@ pub const FEED_POLAND: &[u8] = include_bytes!("../tests/fixtures/feed-poland-cut
 pub const CAP_POLAND: &[u8] = include_bytes!("../tests/fixtures/cap-poland.xml");
 /// MeteoAlarm's feed for the United Kingdom, whose warnings carry polygons, the same day.
 pub const FEED_UK: &[u8] = include_bytes!("../tests/fixtures/feed-united-kingdom.atom");
+/// MeteoAlarm's feed for Latvia, one of its warnings on 26 December 2026: fog over Riga until
+/// 07:00 UTC, given by a polygon alone, though Latvia's areas are in MeteoAlarm's file.
+pub const FEED_LATVIA: &[u8] = include_bytes!("../tests/fixtures/feed-latvia-cut.atom");
+/// MeteoAlarm's feed for the Netherlands the same day: one warning's area, Rottum, given twice, by
+/// its `EMMA_ID` and by its polygon, wind until 00:48 UTC the next day.
+pub const FEED_NETHERLANDS: &[u8] = include_bytes!("../tests/fixtures/feed-netherlands-cut.atom");
+/// MeteoAlarm's feed for France the same day, one warning: avalanches over the Hautes-Pyrénées,
+/// given by its NUTS code, with its `EMMA_ID` only in its link.
+pub const FEED_FRANCE: &[u8] = include_bytes!("../tests/fixtures/feed-france-cut.atom");
 /// MeteoAlarm's areas, cut down to Koszalin, the county round it, Warsaw and Berlin.
 pub const AREAS: &[u8] = include_bytes!("../tests/fixtures/areas-cut.json");
-/// MeteoAlarm's Redistribution Hub, as its content API served it.
+/// MeteoAlarm's Redistribution Hub, as its content API served it on 26 December 2026.
 pub const HUB: &[u8] = include_bytes!("../tests/fixtures/hub.json");
 /// The National Weather Service's alerts at Seattle, 25 December 2026.
 pub const NWS_SEATTLE: &[u8] = include_bytes!("../tests/fixtures/nws-seattle.json");

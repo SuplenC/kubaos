@@ -3,7 +3,9 @@
 //! was issued in.
 //!
 //! A feed entry is one warning in one area: a warning over three areas is three entries, each
-//! linking the same CAP document. Cancelled warnings leave the feed.
+//! linking the same CAP document. An area given both ways is two entries, one with its `EMMA_ID`
+//! and one with its polygon, which share the [`Entry::area`] they stand for. Cancelled warnings
+//! leave the feed.
 //!
 //! # Owns
 //!
@@ -26,7 +28,11 @@ const ATOM: &str = "http://www.w3.org/2005/Atom";
 /// One warning in a feed, in one area.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
-    /// The areas it covers, by `EMMA_ID`.
+    /// The CAP area it stands for: its document and the area's place in it, the same for the
+    /// entry that gives the area by `EMMA_ID` and the one that gives it by polygon.
+    pub area: String,
+    /// The areas it covers, by `EMMA_ID`, as its geocodes or the link to it on MeteoAlarm's map
+    /// name them.
     pub areas: Vec<String>,
     /// The polygons it covers, each a ring of points as latitude and longitude.
     pub polygons: Vec<Vec<(f64, f64)>>,
@@ -87,21 +93,42 @@ fn read_entry(entry: Node<'_, '_>) -> Option<Entry> {
         .find(|link| link.attribute("type") == Some("application/cap+xml"))?
         .attribute("href")?
         .to_owned();
-    let areas = entry
+    // A warning given by another code (France's, Bulgaria's and Hungary's NUTS) still names its
+    // area's `EMMA_ID` in the link to it on MeteoAlarm's map.
+    let mut areas: Vec<String> = entry
         .children()
         .filter(|node| node.has_tag_name((CAP, "geocode")))
         .filter(|geocode| {
             child_text(*geocode, ATOM, "valueName").or(child_text(*geocode, "", "valueName")) == Some("EMMA_ID")
         })
         .filter_map(|geocode| child_text(geocode, ATOM, "value").or(child_text(geocode, "", "value")))
+        .chain(
+            entry
+                .children()
+                .filter(|node| node.has_tag_name((ATOM, "link")))
+                .filter_map(|link| link.attribute("href")?.split_once("geocode=EMMA_ID:"))
+                .map(|(_, code)| code),
+        )
+        .filter(|code| !code.is_empty())
         .map(str::to_owned)
         .collect();
+    areas.sort();
+    areas.dedup();
     let polygons = entry
         .children()
         .filter(|node| node.has_tag_name((CAP, "polygon")))
         .filter_map(|polygon| ring(polygon.text()?))
         .collect();
+    let area = entry
+        .children()
+        .find(|node| node.has_tag_name((ATOM, "id")))
+        .and_then(|id| id.text())
+        .map_or_else(
+            || format!("{document}#{}", cap("areaDesc").unwrap_or_default()),
+            area_of,
+        );
     Some(Entry {
+        area,
         areas,
         polygons,
         event: cap("event").unwrap_or_default().to_owned(),
@@ -110,6 +137,19 @@ fn read_entry(entry: Node<'_, '_>) -> Option<Entry> {
         expires: time(cap("expires")?)?,
         document,
     })
+}
+
+/// The CAP area an entry's `id` stands for: the id less the index of its polygon or geocode, which
+/// is all that tells the entries of one area apart.
+fn area_of(id: &str) -> String {
+    let Some((base, query)) = id.split_once('?') else {
+        return id.to_owned();
+    };
+    let kept: Vec<&str> = query
+        .split('&')
+        .filter(|param| !param.starts_with("index_polygon=") && !param.starts_with("index_geocode="))
+        .collect();
+    format!("{base}?{}", kept.join("&"))
 }
 
 /// A CAP polygon, `lat,lon lat,lon …`; none with fewer than three points or one that doesn't read.

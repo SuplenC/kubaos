@@ -9,8 +9,8 @@
 //!
 //! # Owns
 //!
-//! - [`Source`], [`Country`] and [`Matched`], the zones' countries ([`of_zone`]), and the URLs
-//!   asked ([`feed_url`], [`nws_url`], [`HUB`]).
+//! - [`Source`] and [`Country`], the zones' countries ([`of_zone`]), and the URLs asked
+//!   ([`feed_url`], [`nws_url`], [`HUB`]).
 //!
 //! # Not here
 //!
@@ -30,16 +30,6 @@ pub const METEOALARM_SITE: &str = "https://meteoalarm.org";
 /// The National Weather Service's alerts in effect at a point.
 pub const NWS: &str = "https://api.weather.gov/alerts/active";
 
-/// How a country's warnings are matched to a place.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Matched {
-    /// By the areas they name (`EMMA_ID`), whose shapes MeteoAlarm's file holds: a place in none of
-    /// its country's areas can't be matched.
-    Areas,
-    /// By the polygon each warning carries, as the United Kingdom's do.
-    Polygons,
-}
-
 /// A country MeteoAlarm serves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Country {
@@ -49,7 +39,6 @@ pub struct Country {
     pub feed: &'static str,
     /// Its national service's short name, shown with each warning.
     pub service: &'static str,
-    pub matched: Matched,
 }
 
 /// Where a place's warnings come from.
@@ -69,63 +58,53 @@ impl Source {
     }
 }
 
-const fn areas(code: &'static str, feed: &'static str, service: &'static str) -> Country {
-    Country {
-        code,
-        feed,
-        service,
-        matched: Matched::Areas,
-    }
+const fn country(code: &'static str, feed: &'static str, service: &'static str) -> Country {
+    Country { code, feed, service }
 }
 
 /// MeteoAlarm's countries. Where two services share a country (Bosnia and Herzegovina, Norway, the
 /// United Kingdom), the service is the first the list names, unless the warning's sender is
 /// another's ([`service_of_sender`]).
 pub const COUNTRIES: &[Country] = &[
-    areas("AD", "andorra", "SMN"),
-    areas("AT", "austria", "GeoSphere Austria"),
-    areas("BA", "bosnia-herzegovina", "FHMZ"),
-    areas("BE", "belgium", "IRM/KMI"),
-    areas("BG", "bulgaria", "NIMH"),
-    areas("CH", "switzerland", "MeteoSwiss"),
-    areas("CY", "cyprus", "CYMET"),
-    areas("CZ", "czechia", "CHMI"),
-    areas("DE", "germany", "DWD"),
-    areas("DK", "denmark", "DMI"),
-    areas("EE", "estonia", "ESTEA"),
-    areas("ES", "spain", "AEMET"),
-    areas("FI", "finland", "FMI"),
-    areas("FR", "france", "Météo-France"),
-    areas("GR", "greece", "HNMS"),
-    areas("HR", "croatia", "DHMZ"),
-    areas("HU", "hungary", "HungaroMet"),
-    areas("IE", "ireland", "Met Éireann"),
-    areas("IL", "israel", "IMS"),
-    areas("IS", "iceland", "IMO"),
-    areas("IT", "italy", "MeteoAM"),
-    areas("LT", "lithuania", "LHMT"),
-    areas("LU", "luxembourg", "MeteoLux"),
-    areas("LV", "latvia", "LVĢMC"),
-    areas("MD", "moldova", "AMM"),
-    areas("ME", "montenegro", "ZHMS"),
-    areas("MK", "republic-of-north-macedonia", "HMS"),
-    areas("MT", "malta", "MAMO"),
-    areas("NL", "netherlands", "KNMI"),
-    areas("NO", "norway", "MET Norway"),
-    areas("PL", "poland", "IMGW"),
-    areas("PT", "portugal", "IPMA"),
-    areas("RO", "romania", "ANM"),
-    areas("RS", "serbia", "RHMZ"),
-    areas("SE", "sweden", "SMHI"),
-    areas("SI", "slovenia", "ARSO"),
-    areas("SK", "slovakia", "SHMÚ"),
-    areas("UA", "ukraine", "UHMC"),
-    Country {
-        code: "UK",
-        feed: "united-kingdom",
-        service: "Met Office",
-        matched: Matched::Polygons,
-    },
+    country("AD", "andorra", "SMN"),
+    country("AT", "austria", "GeoSphere Austria"),
+    country("BA", "bosnia-herzegovina", "FHMZ"),
+    country("BE", "belgium", "IRM/KMI"),
+    country("BG", "bulgaria", "NIMH"),
+    country("CH", "switzerland", "MeteoSwiss"),
+    country("CY", "cyprus", "CYMET"),
+    country("CZ", "czechia", "CHMI"),
+    country("DE", "germany", "DWD"),
+    country("DK", "denmark", "DMI"),
+    country("EE", "estonia", "ESTEA"),
+    country("ES", "spain", "AEMET"),
+    country("FI", "finland", "FMI"),
+    country("FR", "france", "Météo-France"),
+    country("GR", "greece", "HNMS"),
+    country("HR", "croatia", "DHMZ"),
+    country("HU", "hungary", "HungaroMet"),
+    country("IE", "ireland", "Met Éireann"),
+    country("IL", "israel", "IMS"),
+    country("IS", "iceland", "IMO"),
+    country("IT", "italy", "MeteoAM"),
+    country("LT", "lithuania", "LHMT"),
+    country("LU", "luxembourg", "MeteoLux"),
+    country("LV", "latvia", "LVĢMC"),
+    country("MD", "moldova", "AMM"),
+    country("ME", "montenegro", "ZHMS"),
+    country("MK", "republic-of-north-macedonia", "HMS"),
+    country("MT", "malta", "MAMO"),
+    country("NL", "netherlands", "KNMI"),
+    country("NO", "norway", "MET Norway"),
+    country("PL", "poland", "IMGW"),
+    country("PT", "portugal", "IPMA"),
+    country("RO", "romania", "ANM"),
+    country("RS", "serbia", "RHMZ"),
+    country("SE", "sweden", "SMHI"),
+    country("SI", "slovenia", "ARSO"),
+    country("SK", "slovakia", "SHMÚ"),
+    country("UA", "ukraine", "UHMC"),
+    country("UK", "united-kingdom", "Met Office"),
 ];
 
 /// The second services of a shared country, by the host their warnings name as sender.

@@ -39,6 +39,18 @@ fn meteoalarm() -> FakeFetch {
     fetch
 }
 
+/// MeteoAlarm with the fog over Koszalin lasting the year, so a read weeks on still needs the
+/// areas.
+fn lasting() -> FakeFetch {
+    let fetch = meteoalarm();
+    let feed = String::from_utf8(testing::FEED_POLAND.to_vec()).expect("text").replace(
+        "<cap:expires>2026-12-26T11:00:00+00:00",
+        "<cap:expires>2027-12-26T11:00:00+00:00",
+    );
+    fetch.answer(FEED, feed.into_bytes());
+    fetch
+}
+
 fn watching(place: &Place) -> Watcher {
     let mut watcher = Watcher::default();
     watcher.set_on(true);
@@ -93,7 +105,7 @@ fn the_areas_are_read_once_and_kept_small() {
 #[test]
 fn the_hub_is_asked_again_after_a_week_and_a_newer_file_read() {
     let dir = tempfile::tempdir().expect("a folder");
-    let fetch = meteoalarm();
+    let fetch = lasting();
     let mut watcher = watching(&koszalin());
     read(&mut watcher, &fetch, dir.path(), night());
 
@@ -111,19 +123,67 @@ fn the_hub_is_asked_again_after_a_week_and_a_newer_file_read() {
     assert_eq!(kept.name, "MeteoAlarm_Geocodes_2027_02_01.json");
 }
 
+fn gdansk() -> Place {
+    place("Gdańsk", "Europe/Warsaw", 54.352, 18.6466)
+}
+
 #[test]
-fn a_city_in_none_of_its_countrys_areas_says_its_warnings_cannot_be_read() {
+fn a_city_clear_of_every_warning_in_force_is_told_none() {
     let dir = tempfile::tempdir().expect("a folder");
     let fetch = meteoalarm();
-    let gdansk = place("Gdańsk", "Europe/Warsaw", 54.352, 18.6466);
-    let mut watcher = watching(&gdansk);
+    let mut watcher = watching(&gdansk());
 
     read(&mut watcher, &fetch, dir.path(), night());
 
-    assert_eq!(watcher.told(&gdansk, night()), Told::NoSource);
+    assert_eq!(
+        watcher.told(&gdansk(), night()),
+        Told::Read(None),
+        "the fog is over Koszalin"
+    );
+}
+
+#[test]
+fn a_warning_in_force_that_cannot_be_placed_says_its_warnings_cannot_be_read() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = meteoalarm();
+    let morning = at("2026-12-25T10:00:00Z");
+    let mut watcher = watching(&gdansk());
+
+    read(&mut watcher, &fetch, dir.path(), morning);
+
+    assert_eq!(
+        watcher.told(&gdansk(), morning),
+        Told::NoSource,
+        "the snow's area isn't in the cut file, so it may be Gdańsk's"
+    );
+}
+
+#[test]
+fn warnings_given_by_polygons_need_no_areas() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = FakeFetch::default();
+    fetch.answer(
+        "https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-latvia",
+        testing::FEED_LATVIA,
+    );
+    fetch.answer(
+        "https://feeds.meteoalarm.org/api/v1/warnings/feeds-latvia/",
+        testing::CAP_POLAND,
+    );
+    let riga = place("Riga", "Europe/Riga", 56.9754, 24.1285);
+    let mut watcher = watching(&riga);
+
+    read(&mut watcher, &fetch, dir.path(), night());
+
+    let Told::Read(Some(warning)) = watcher.told(&riga, night()) else {
+        panic!("Riga's fog is told");
+    };
+    assert_eq!(warning.service, "LVĢMC");
     assert!(
-        !fetch.asked().iter().any(|url| url.starts_with(FEED)),
-        "no feed is read for it"
+        !fetch
+            .asked()
+            .iter()
+            .any(|url| url.starts_with(sources::HUB) || url.starts_with(FILE))
     );
 }
 
@@ -194,6 +254,21 @@ fn a_city_watched_again_after_a_while_waits_for_its_read() {
 }
 
 #[test]
+fn a_city_watched_again_within_ten_minutes_shows_its_warning_at_once() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let fetch = meteoalarm();
+    let mut watcher = watching(&koszalin());
+    read(&mut watcher, &fetch, dir.path(), night());
+    watcher.watch(None);
+
+    watcher.watch(Target::of(&koszalin()));
+    let later = night() + STALE - MINUTE;
+
+    assert!(matches!(watcher.told(&koszalin(), later), Told::Read(Some(_))));
+    assert_eq!(watcher.due(later), Some(night() + EVERY), "and is read again when due");
+}
+
+#[test]
 fn offline_with_no_areas_kept_the_warnings_cannot_be_reached() {
     let dir = tempfile::tempdir().expect("a folder");
     let fetch = FakeFetch::default();
@@ -207,17 +282,16 @@ fn offline_with_no_areas_kept_the_warnings_cannot_be_reached() {
 #[test]
 fn the_kept_areas_stand_when_the_hub_cannot_be_reached() {
     let dir = tempfile::tempdir().expect("a folder");
-    let fetch = meteoalarm();
+    let fetch = lasting();
     let mut watcher = watching(&koszalin());
     read(&mut watcher, &fetch, dir.path(), night());
     fetch.offline(sources::HUB);
 
     read(&mut watcher, &fetch, dir.path(), night() + HUB_EVERY);
 
-    assert_eq!(
-        watcher.told(&koszalin(), night() + HUB_EVERY),
-        Told::Read(None),
-        "read, the fog long gone"
+    assert!(
+        matches!(watcher.told(&koszalin(), night() + HUB_EVERY), Told::Read(Some(_))),
+        "read from the areas kept"
     );
     let (_, kept) = cache::areas(dir.path()).expect("kept");
     assert_eq!(kept.checked_at, night() + HUB_RETRY, "asked again in an hour");

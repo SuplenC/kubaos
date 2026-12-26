@@ -23,11 +23,14 @@
 //! # Owns
 //!
 //! - Turning the GeoJSON into the small form ([`compact`]), finding a point's areas in it
-//!   ([`containing`]), and the newest file the hub names ([`newest`]).
+//!   ([`containing`]) and the areas it holds ([`codes`]), and the newest file the hub names
+//!   ([`newest`]).
 //!
 //! # Not here
 //!
 //! - Reading and keeping the file: [`super::watch`]. Where the hub is: [`super::sources`].
+
+use std::collections::BTreeSet;
 
 use serde::Deserialize;
 
@@ -166,6 +169,29 @@ pub fn containing(kept: &[u8], point: Point) -> Result<Vec<Area>, AreasError> {
         }
     }
     Ok(found)
+}
+
+/// The `EMMA_ID`s of every area the small form `kept` holds a shape for: a warning naming none of
+/// them can't be placed.
+///
+/// # Errors
+///
+/// [`AreasError::Kept`] when `kept` is cut short or in another shape.
+pub fn codes(kept: &[u8]) -> Result<BTreeSet<String>, AreasError> {
+    let mut reader = Reader {
+        bytes: kept.strip_prefix(MAGIC).ok_or(AreasError::Kept)?,
+    };
+    let mut codes = BTreeSet::new();
+    for _ in 0..reader.u32()? {
+        codes.insert(reader.text()?);
+        reader.text()?;
+        for _ in 0..4 {
+            reader.i32()?;
+        }
+        let len = reader.u32()? as usize;
+        reader.take(len)?;
+    }
+    Ok(codes)
 }
 
 /// Whether the polygons in `shape`, their points counted from `corner`, hold `at`: inside a

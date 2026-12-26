@@ -25,12 +25,12 @@ use super::Told;
 use super::Warning;
 use super::areas;
 use super::matching;
+use super::matching::Placed;
 use super::meteoalarm;
 use super::meteoalarm::Alert;
 use super::nws;
 use super::sources;
 use super::sources::Country;
-use super::sources::Matched;
 use super::sources::Source;
 use crate::cache;
 use crate::cache::AreasKept;
@@ -60,7 +60,8 @@ const DAY: i64 = 24 * 60 * MINUTE;
 /// What a read found for a city.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Read {
-    /// Its warnings can't be matched to it: it is in none of its country's areas.
+    /// No warning in force covers it that can be told, and one in force can't be placed: it gives
+    /// no area, or only areas MeteoAlarm's file has no shape for.
     Unmatched,
     /// The warning in force there, or none.
     Found(Option<Warning>),
@@ -237,7 +238,7 @@ pub struct Outcome {
 
 impl Job {
     /// Reads the city's warnings through `fetch`: the National Weather Service's alerts at its
-    /// point, or its country's MeteoAlarm feed matched to its areas, with the documents of the
+    /// point, or its country's MeteoAlarm feed matched to its point, with the documents of the
     /// warnings that hold there.
     pub fn run(self, fetch: &dyn Fetch) -> Outcome {
         let mut documents = BTreeMap::new();
@@ -266,27 +267,25 @@ impl Job {
         country: &Country,
         documents: &mut BTreeMap<String, Alert>,
     ) -> Result<Read, String> {
-        let areas: Vec<String> = match country.matched {
-            Matched::Areas => {
-                let kept = self.areas(fetch)?;
-                let found = areas::containing(&kept, self.target.point).map_err(|err| chain(&err))?;
-                let codes: Vec<String> = found
-                    .into_iter()
-                    .filter(|area| area.country == country.code)
-                    .map(|area| area.code)
-                    .collect();
-                if codes.is_empty() {
-                    return Ok(Read::Unmatched);
-                }
-                codes
-            }
-            Matched::Polygons => Vec::new(),
-        };
         let body = fetch
             .get_within(&sources::feed_url(country), Limits::FEED)
             .map_err(|err| chain(&err))?;
         let entries = meteoalarm::feed(&body).map_err(|err| chain(&err))?;
-        let held = matching::entries_for(&entries, &areas, self.target.point, self.now);
+        let placed = if matching::needs_areas(&entries, self.now) {
+            let kept = self.areas(fetch)?;
+            let inside = areas::containing(&kept, self.target.point)
+                .map_err(|err| chain(&err))?
+                .into_iter()
+                .filter(|area| area.country == country.code)
+                .map(|area| area.code)
+                .collect();
+            let held = areas::codes(&kept).map_err(|err| chain(&err))?;
+            Some(Placed { inside, held })
+        } else {
+            None
+        };
+        let matched = matching::matched(&entries, self.target.point, placed.as_ref(), self.now);
+        let held = matched.held;
         for entry in &held {
             if documents.contains_key(&entry.document) {
                 continue;
@@ -298,6 +297,9 @@ impl Job {
                 meteoalarm::alert(&body).map_err(|err| chain(&err))?
             };
             documents.insert(entry.document.clone(), alert);
+        }
+        if held.is_empty() && matched.unplaced {
+            return Ok(Read::Unmatched);
         }
         let found: Vec<_> = held
             .iter()

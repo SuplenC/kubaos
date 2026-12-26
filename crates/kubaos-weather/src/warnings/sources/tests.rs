@@ -16,10 +16,7 @@ fn a_zone_of_meteoalarms_countries_reads_its_feed_and_an_american_one_the_nws() 
     assert_eq!(of_zone("Pacific/Honolulu"), Some(Source::Nws));
     assert!(matches!(
         of_zone("Europe/London"),
-        Some(Source::MeteoAlarm(Country {
-            matched: Matched::Polygons,
-            ..
-        }))
+        Some(Source::MeteoAlarm(Country { code: "UK", .. }))
     ));
 }
 
