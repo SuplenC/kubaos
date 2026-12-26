@@ -284,11 +284,12 @@ K.Section {
                 y: K.Tokens.space.s16
                 spacing: K.Tokens.space.s8
 
-                Row {
-                    spacing: K.Tokens.space.s8
+                // The symbol centred down the title's line on a whole device pixel.
+                K.Row {
+                    gap: K.Tokens.space.s8
+                    align: "centre"
 
                     K.Icon {
-                        anchors.verticalCenter: parent.verticalCenter
                         name: window.glyph
                         size: K.Tokens.type.small.icon
                         color: K.Tokens.color.on_surface_variant
@@ -321,6 +322,7 @@ K.Section {
                 visible: window.why !== ""
                 opacity: window.refuse
                 text: window.why
+                room: window.width - 2 * K.Tokens.space.s12
                 icon: "warning"
                 kind: "Warning"
                 tabStop: false

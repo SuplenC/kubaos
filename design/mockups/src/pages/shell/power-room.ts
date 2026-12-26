@@ -24,10 +24,11 @@ import { iconTile } from "../../lib/icon-tile.ts";
 import { filling, row, stack } from "../../lib/layout.ts";
 import { lock } from "../../lib/lock.ts";
 import { paintNight } from "../../lib/lock-tint.ts";
+import { declare } from "../../lib/probe.ts";
 import { progressBar, setProgress } from "../../lib/progress.ts";
 import { role } from "../../lib/radius.ts";
 import { hang, sheet } from "../../lib/sheet.ts";
-import { text } from "../../lib/text.ts";
+import { clamped, text } from "../../lib/text.ts";
 import { floatingTooltip, keyTooltip } from "../../lib/tooltip.ts";
 import type { Duration, Easing, NonEmpty, Track } from "../../site/page.ts";
 import { css, milliseconds, struck } from "../../site/recipe.ts";
@@ -78,12 +79,12 @@ interface Shown {
   readonly title: string;
   readonly line: string;
   readonly glyph: string;
-  readonly blocks?: { readonly app: string; readonly why: string; readonly chip: string };
+  readonly blocks?: { readonly app: string; readonly why: string; readonly icon: boolean };
 }
 
 const WINDOWS: readonly Shown[] = [
-  { title: "kitty — ~/kubaos", line: "cargo build --release", glyph: "terminal", blocks: { app: "kitty", why: "Still running cargo build.", chip: "cargo build is running" } },
-  { title: "Zed — main.rs", line: "let menu = PowerMenu::new();", glyph: "code", blocks: { app: "Zed", why: "Changes to main.rs aren't saved.", chip: "main.rs isn't saved" } },
+  { title: "kitty — ~/kubaos", line: "cargo build --release", glyph: "terminal", blocks: { app: "kitty", why: "Still running cargo build.", icon: false } },
+  { title: "Zed — main.rs", line: "let menu = PowerMenu::new();", glyph: "code", blocks: { app: "Zed", why: "Changes to main.rs aren't saved.", icon: true } },
   { title: "Files — Pictures", line: "wallpapers, shots, notes.md", glyph: "folder" },
 ];
 
@@ -138,8 +139,8 @@ function facts(index: number, situation: Situation): HTMLElement[] {
     [fact("schedule", "Up 3 d 4 h"), fact("battery_full", "87%")],
     [fact("battery_full", "87%, about 9 days asleep")],
     [blocked ?? fact("desktop_windows", "3 windows close")],
-    [situation.update ? fact("system_update_alt", "Installs Shinjuku 0.1.3") : fact("schedule", "Up 3 d 4 h"), blocked],
-    [blocked, fact("schedule", "Up 3 d 4 h"), situation.update ? fact("system_update_alt", "0.1.3 waits for a restart") : null],
+    [situation.update ? fact("system_update_alt", "Finishes an update") : fact("schedule", "Up 3 d 4 h"), blocked],
+    [blocked, fact("schedule", "Up 3 d 4 h"), situation.update ? fact("system_update_alt", "An update waits for a restart") : null],
   ];
   return lists[index]!.filter((each): each is HTMLElement => each !== null);
 }
@@ -463,9 +464,15 @@ function windowOf(shown: Shown, index: number): HTMLElement {
   drawn.classList.add("k-lock-window", "power-window");
   drawn.dataset.at = String(index);
   drawn.style.setProperty("--corner", corner.css);
-  drawn.append(row("s8", "centre", icon(shown.glyph, "var(--type-small-icon)", "var(--color-on_surface_variant)"), text(shown.title, "body_strong", "on_surface")), text(shown.line, "small", "on_surface_variant"));
+  // The symbol centred down the title's line on a whole device pixel, as an icon beside a label is.
+  const glyph = document.createElement("span");
+  glyph.className = "k-icon-line";
+  glyph.style.setProperty("--line", "var(--type-body_strong-line)");
+  glyph.style.setProperty("--icon-size", "var(--type-small-icon)");
+  glyph.append(icon(shown.glyph, "var(--type-small-icon)", "var(--color-on_surface_variant)"));
+  drawn.append(row("s8", "centre", glyph, text(shown.title, "body_strong", "on_surface")), text(shown.line, "small", "on_surface_variant"));
   if (shown.blocks) {
-    const why = warned(shown.blocks.chip, "warning");
+    const why = warned(shown.blocks.why, "warning");
     why.classList.add("power-why");
     drawn.append(why);
     const ring = focusRing(drawn, "surface", "warning", false);
@@ -481,7 +488,9 @@ function tileOfAction(action: Action, name: string): HTMLButtonElement {
   made.dataset.action = action.id;
   made.dataset.hot = "";
   const glyph = icon(action.icon, "var(--icon-s24)", "var(--power-glyph)");
-  made.append(glyph, text(name, "button", "on_surface"));
+  // Its name on one line, cut at an ellipsis at the tile's edge, as a Tile's title is: a longer
+  // language's words vary.
+  made.append(glyph, declare(clamped(name, "button", "on_surface"), { variable: true }));
   focusRing(made, "control", "accent", false).dataset.pressable = "";
   return made;
 }
@@ -508,7 +517,8 @@ function build(options: RoomOptions): Built {
     const show = button({ label: "Show", kind: "Text", size: "Sm" });
     shows.push(show);
     const named = stack(0, "start", text(blocks.app, "body_strong", "on_surface"), text(blocks.why, "small", "on_surface_variant"));
-    const line = row("s12", "centre", iconTile({ glyph: WINDOWS[at]!.glyph, size: "Md" }), filling(named), show);
+    const tile = blocks.icon ? iconTile({ glyph: WINDOWS[at]!.glyph, size: "Md" }) : iconTile({ name: blocks.app, size: "Md" });
+    const line = row("s12", "centre", tile, filling(named), show);
     line.classList.add("power-who");
     return line;
   });
@@ -516,7 +526,7 @@ function build(options: RoomOptions): Built {
   const bar = buttonBar({ protagonists: [{ label: "Quit anyway" }], tone: "Danger", size: "Sm" });
   const quit = bar.protagonists[0]!;
   const timed = progressBar({ fraction: 0, timed: true, danger: true });
-  const red = banner({ tone: "Danger", icon: "warning", title: "Quit them anyway", body: "Zed's changes to main.rs are lost, and cargo build stops.", actions: bar.element, foot: timed });
+  const red = banner({ tone: "Danger", icon: "warning", title: "Quit them anyway", body: "They close at once; anything unsaved in them is lost.", actions: bar.element, foot: timed });
   const blocker = stack("s8", "start", filling(who), filling(red));
   blocker.classList.add("power-blocker");
   const slot = document.createElement("span");
