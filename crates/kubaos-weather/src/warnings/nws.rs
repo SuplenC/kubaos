@@ -103,28 +103,37 @@ pub fn alerts(body: &[u8]) -> Result<Vec<Alert>, ReadError> {
         .collect())
 }
 
-/// What an alert's `description` says to expect: in the service's usual layout of bullets
-/// (`* WHAT...`, `* WHERE...`, `* WHEN...`), its WHAT paragraph without its label, since the card
-/// already shows the place and the time; none when it has bullets but no WHAT. A description with
-/// no bullets is its words as it is.
+/// What an alert's `description` says to expect. In the service's usual layout of bullets
+/// (`* WHAT...`, `* WHERE...`, `* WHEN...`) it is the WHAT paragraph without its label, since the
+/// card already shows the place and the time. A description bulleted some other way, as storm and
+/// fire warnings are (`* Tornado Warning for...`, `* WINDS...`), is its words as they are, less any
+/// WHERE and WHEN paragraph, each of which runs to the next bullet; so is one with no bullets.
 pub fn words(description: &str) -> String {
     let bullet = |line: &str| line.trim_start().starts_with("* ");
-    if !description.lines().any(bullet) {
-        return description.trim().to_owned();
+    let labelled = |line: &str, label: &str| line.trim_start().starts_with(label);
+    if description.lines().any(|line| labelled(line, "* WHAT")) {
+        let mut lines = description.lines().skip_while(|line| !labelled(line, "* WHAT"));
+        let first = lines.next().unwrap_or_default();
+        let first = first.trim_start().trim_start_matches("* WHAT").trim_start_matches('.');
+        return std::iter::once(first)
+            .chain(lines.take_while(|line| !bullet(line)))
+            .collect::<Vec<_>>()
+            .join("\n")
+            .trim()
+            .to_owned();
     }
-    let mut lines = description
-        .lines()
-        .skip_while(|line| !line.trim_start().starts_with("* WHAT"));
-    let Some(first) = lines.next() else {
-        return String::new();
-    };
-    let first = first.trim_start().trim_start_matches("* WHAT").trim_start_matches('.');
-    std::iter::once(first)
-        .chain(lines.take_while(|line| !bullet(line)))
-        .collect::<Vec<_>>()
-        .join("\n")
-        .trim()
-        .to_owned()
+    let mut dropping = false;
+    let mut kept: Vec<&str> = Vec::new();
+    for line in description.lines() {
+        if bullet(line) {
+            dropping = labelled(line, "* WHERE") || labelled(line, "* WHEN");
+        }
+        let blank_again = line.trim().is_empty() && kept.last().is_some_and(|last| last.trim().is_empty());
+        if !dropping && !blank_again {
+            kept.push(line);
+        }
+    }
+    kept.join("\n").trim().to_owned()
 }
 
 /// How severe a CAP severity is, Unknown least.

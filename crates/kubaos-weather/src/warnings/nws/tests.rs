@@ -41,10 +41,36 @@ fn an_alert_with_no_bullets_says_its_description_as_it_is() {
 }
 
 #[test]
-fn bullets_with_no_what_say_nothing() {
+fn bullets_of_only_where_and_when_say_nothing() {
     assert_eq!(words("* WHERE...Seattle.\n\n* WHEN...Until 3 PM."), "");
     assert_eq!(
         words("* WHAT...Gusts to 50 mph.\n* WHERE...Seattle."),
         "Gusts to 50 mph."
+    );
+}
+
+#[test]
+fn a_storm_warning_bulleted_its_own_way_says_its_text_as_it_is() {
+    let tornado = "The National Weather Service in Norman has issued a\n\n\
+        * Tornado Warning for...\n  Northwestern Cleveland County in central Oklahoma...\n\n\
+        * Until 1015 PM CDT.\n\n\
+        * At 932 PM CDT, a severe thunderstorm capable of producing a tornado was located\n  \
+        near Moore, moving east at 25 mph.";
+    assert_eq!(words(tornado), tornado);
+}
+
+#[test]
+fn a_fire_warning_bulleted_its_own_way_says_its_text_less_where_and_when() {
+    let red_flag = "...RED FLAG WARNING IN EFFECT...\n\n\
+        * AFFECTED AREA...Fire weather zones 278 and 279.\n\n\
+        * WHEN...From noon to 8 PM.\n\n\
+        * WINDS...Southwest 20 to 30 mph with gusts up to 50 mph.\n\n\
+        * IMPACTS...Any fires that develop will spread rapidly.";
+    assert_eq!(
+        words(red_flag),
+        "...RED FLAG WARNING IN EFFECT...\n\n\
+        * AFFECTED AREA...Fire weather zones 278 and 279.\n\n\
+        * WINDS...Southwest 20 to 30 mph with gusts up to 50 mph.\n\n\
+        * IMPACTS...Any fires that develop will spread rapidly."
     );
 }
