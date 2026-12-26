@@ -16,8 +16,6 @@ QtObject {
         property string name
         property string kind
         property bool isSink
-        readonly property string connectionName: Logic.linkWords(kind)
-        readonly property string connectionIcon: Logic.kindIcon(kind, isSink)
     }
 
     component Level: QtObject {
@@ -160,8 +158,13 @@ QtObject {
     property bool noiseSuppression: true
     property bool echoCancellation: false
     property bool takeover: true
-    property bool metering: false
+    property int meters: 0
+    readonly property bool metering: root.meters > 0
     property real inputLevel: 0.46
+
+    function meter(on: bool): void {
+        root.meters = Math.max(0, root.meters + (on ? 1 : -1));
+    }
 
     function listed(node: var): var {
         return {
@@ -254,12 +257,16 @@ QtObject {
         return node.description;
     }
 
+    function kindOf(node: var): string {
+        return root.device(node?.name ?? "")?.kind ?? "";
+    }
+
     function connectionName(node: var): string {
-        return node.connectionName;
+        return Logic.linkWords(root.kindOf(node));
     }
 
     function connectionIcon(node: var): string {
-        return node.connectionIcon;
+        return Logic.kindIcon(root.kindOf(node), node?.isSink ?? false);
     }
 
     function appName(stream: var): string {

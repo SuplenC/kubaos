@@ -313,12 +313,63 @@ TestCase {
     function test_the_panel_showing_reads_the_switches_the_headset_and_the_devices() {
         suite.start([suite.builtIn]);
 
-        suite.service.metering = true;
+        suite.service.meter(true);
         wait(0);
 
         compare(suite.asked("dot-audio status --json"), 1);
         compare(suite.asked("dot-audio headset status --json"), 1);
         compare(suite.asked("dot-audio devices --json"), 1);
+    }
+
+    function test_the_headset_commands_name_the_chosen_headset() {
+        suite.start([suite.builtIn, suite.headset]);
+        Commands.given = Object.assign({}, Commands.given, {
+            "dot-audio headset status --json phones": suite.headsetStatus("calls")
+        });
+
+        suite.service.pickDefault("phones");
+        tryVerify(() => suite.service.headset);
+        suite.service.setHeadsetMode("music");
+        tryVerify(() => suite.asked("dot-audio headset music phones") === 1);
+        suite.service.setHeadsetCodec("aac");
+        tryVerify(() => suite.asked("dot-audio codec aac phones") === 1);
+    }
+
+    function test_a_level_dragged_to_zero_and_back_keeps_its_balance() {
+        suite.start([suite.builtIn]);
+
+        suite.service.setBalance(0.5);
+        suite.service.setVolume(0);
+        suite.service.setVolume(0.6);
+
+        fuzzyCompare(suite.service.balance, 0.5, 1e-6);
+        fuzzyCompare(suite.service.volume, 0.6, 1e-6);
+    }
+
+    function test_a_device_is_named_and_drawn_by_its_listed_kind() {
+        suite.start([suite.builtIn, suite.screen]);
+
+        compare(suite.service.connectionName(suite.screenOut), "HDMI");
+        compare(suite.service.connectionIcon(suite.screenOut), "device_tv");
+        compare(suite.service.connectionName(suite.speakers), "Built-in");
+        compare(suite.service.connectionIcon(suite.mic), "device_laptop");
+        // Not listed yet: no link to name, the plain output's icon.
+        compare(suite.service.connectionName(suite.phones), "");
+        compare(suite.service.connectionIcon(suite.phones), "speaker");
+    }
+
+    function test_one_screens_panel_closing_leaves_the_others_meter_on() {
+        suite.start([suite.builtIn]);
+
+        suite.service.meter(true);
+        suite.service.meter(true);
+        suite.service.meter(false);
+        verify(suite.service.metering);
+
+        suite.service.meter(false);
+        verify(!suite.service.metering);
+        suite.service.meter(false);
+        compare(suite.service.meters, 0);
     }
 
     function test_the_wheel_steps_down_from_a_boost_and_never_up_past_full() {

@@ -11,8 +11,8 @@ import "audio.js" as Logic
 // mode and codec (`dot-audio headset`). Over PipeWire's two defaults it keeps the Audio panel's
 // one: a default device that sets the output and its mic together, with each side's own device
 // over it (`chosen`, `ownOutput`, `ownInput`, remembered in `ShellState`). Each device's link and
-// the defaults to pick from are `dot-audio devices`', read again as devices come and go. While
-// `metering` is on, `dot-audio level` reads the default input's peak into `inputLevel`.
+// the defaults to pick from are `dot-audio devices`', read again as devices come and go. While a
+// panel meters (`meter`), `dot-audio level` reads the default input's peak into `inputLevel`.
 Singleton {
     id: root
 
@@ -24,6 +24,13 @@ Singleton {
     readonly property real boostMax: Logic.boostMax
     // From -1 (left only) to 1 (right only); 0 for a mono output.
     readonly property real balance: Logic.balance(root.sinkSides, root.sinkVolumes)
+    // The balance as it last stood above silence: a level dragged to 0 and back keeps it.
+    property real keptBalance: 0
+    onBalanceChanged: {
+        // The channels themselves, not `volume`, which may not have caught up with them yet.
+        if (Logic.level(root.sinkVolumes) > 0)
+            root.keptBalance = root.balance;
+    }
     readonly property var sinks: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream && n.audio)
     readonly property PwNode source: Pipewire.defaultAudioSource
     readonly property var sources: Pipewire.nodes.values.filter(n => !n.isSink && !n.isStream && n.audio)
@@ -37,11 +44,16 @@ Singleton {
     readonly property var inputApps: Logic.apps(root.streams, false)
     readonly property bool micInUse: root.inputApps.length > 0
 
-    // The default output's Bluetooth headset, when it is one: its name and "calls" or "music", the
-    // mode asked for while a switch to it is under way (`asked`), else the one read.
+    // The chosen default's Bluetooth headset (`headsetNode`), else the default output's, when it is
+    // one: its name and "calls" or "music", the mode asked for while a switch to it is under way
+    // (`asked`), else the one read.
     readonly property bool headset: root.headsetState.device !== ""
     readonly property string headsetDevice: root.headsetState.device
     readonly property string headsetMode: root.asked.mode || root.headsetState.mode
+    // The chosen default's Bluetooth output, which the headset commands name; "" for the default
+    // output's headset.
+    readonly property string headsetNode: root.chosen?.kind === "bluetooth" ? (root.chosen.output?.node ?? "") : ""
+    onHeadsetNodeChanged: root.refreshHeadset()
     // The mode as last read, whose codecs the headset has.
     readonly property string headsetModeRead: root.headsetState.mode
 
@@ -71,8 +83,10 @@ Singleton {
     readonly property bool echoCancellation: root.switches.echo === true
     readonly property bool takeover: root.switches.takeover === true
 
-    // The default input's peak, 0 to 1, while `metering`.
-    property bool metering: false
+    // The default input's peak, 0 to 1, while any screen's panel meters: each counts itself in as
+    // it shows and out as it goes, so one closing never stops another's meter.
+    property int meters: 0
+    readonly property bool metering: root.meters > 0
     property real inputLevel: 0
 
     readonly property var sinkVolumes: sink?.audio ? [...sink.audio.volumes] : []
@@ -101,7 +115,7 @@ Singleton {
         if (!sink?.audio)
             return;
         sink.audio.muted = false;
-        sink.audio.volumes = Logic.leveled(root.sinkVolumes, v, 1);
+        sink.audio.volumes = Logic.leveled(root.sinkVolumes, v, 1, root.sinkSides, root.keptBalance);
     }
 
     // Sets the output's level, past full up to `boostMax`.
@@ -109,7 +123,7 @@ Singleton {
         if (!sink?.audio)
             return;
         sink.audio.muted = false;
-        sink.audio.volumes = Logic.leveled(root.sinkVolumes, v, root.boostMax);
+        sink.audio.volumes = Logic.leveled(root.sinkVolumes, v, root.boostMax, root.sinkSides, root.keptBalance);
     }
 
     // Steps the output's level by the wheel's `steps` (`Logic.stepped`).
@@ -124,8 +138,10 @@ Singleton {
     }
 
     function setBalance(b: real): void {
-        if (sink?.audio)
-            sink.audio.volumes = Logic.balanced(root.sinkSides, root.sinkVolumes, b);
+        if (!sink?.audio)
+            return;
+        root.keptBalance = Math.max(-1, Math.min(1, b));
+        sink.audio.volumes = Logic.balanced(root.sinkSides, root.sinkVolumes, b);
     }
 
     function setInputVolume(v: real): void {
@@ -225,7 +241,7 @@ Singleton {
             return;
         root.ask({
             codec: codec
-        }, ["dot-audio", "codec", codec]);
+        }, root.aimed(["dot-audio", "codec", codec]));
     }
 
     // Runs a headset switch, keeping what it asks for; Quickshell runs one asked for while another
@@ -241,47 +257,18 @@ Singleton {
         return node?.description || node?.nickname || node?.name || "Unknown device";
     }
 
-    // How the device is attached: "bluetooth", "usb", "hdmi", "builtin", or "" for a virtual one.
-    // A Bluetooth headset's nodes are loopbacks WirePlumber makes, without the device's
-    // `device.api`, so they are known by their `bluez_` names.
-    function connection(node: PwNode): string {
-        const props = node?.properties ?? {};
-        const api = props["device.api"] ?? "";
-        if (api === "bluez5" || (node?.name ?? "").startsWith("bluez_"))
-            return "bluetooth";
-        if (api === "")
-            return "";
-        if (props["device.bus"] === "usb")
-            return "usb";
-        if ((props["device.profile.name"] ?? "").includes("hdmi"))
-            return "hdmi";
-        return "builtin";
+    // How the device is attached, as the device list names it ("bluetooth", "usb", "jack", "hdmi",
+    // "builtin"), the words and icon the panel gives it alike. A node not yet listed has none.
+    function kindOf(node: PwNode): string {
+        return root.device(node?.name ?? "")?.kind ?? "";
     }
 
     function connectionName(node: PwNode): string {
-        switch (connection(node)) {
-        case "bluetooth":
-            return qsTr("Bluetooth");
-        case "usb":
-            return qsTr("USB");
-        case "hdmi":
-            return qsTr("HDMI");
-        case "builtin":
-            return qsTr("Built-in");
-        }
-        return "";
+        return Logic.linkWords(root.kindOf(node));
     }
 
     function connectionIcon(node: PwNode): string {
-        switch (connection(node)) {
-        case "bluetooth":
-            return "bluetooth";
-        case "usb":
-            return "usb";
-        case "hdmi":
-            return "tv";
-        }
-        return node?.isSink ? "speaker" : "mic";
+        return Logic.kindIcon(root.kindOf(node), node?.isSink ?? false);
     }
 
     function appName(stream: PwNode): string {
@@ -356,7 +343,13 @@ Singleton {
 
     // `dot-audio headset` with its arguments: `calls`, `music`, or `status --json`.
     function headsetCommand(args: var): var {
-        return ["dot-audio", "headset", ...args];
+        return root.aimed(["dot-audio", "headset", ...args]);
+    }
+
+    // A headset command aimed at the chosen default's headset, the one the panel shows, whichever
+    // headset plays: with two, the script would take the default output's.
+    function aimed(command: var): var {
+        return root.headsetNode === "" ? command : [...command, root.headsetNode];
     }
 
     // A new default may be a headset's, so the headset is read again. Whoever set it (the Command
@@ -364,6 +357,7 @@ Singleton {
     // a device that has only just come is followed when its list is read. A new output is checked
     // against the mic in use too, as moving the output alone leaves that mic heard.
     onSinkChanged: {
+        root.keptBalance = root.balance;
         root.refreshHeadset();
         if (root.sink && root.device(root.sink.name)) {
             root.keep(Logic.followSink(root.defaultsState, root.defaults, root.sink.name));
@@ -378,6 +372,10 @@ Singleton {
     }
     onDeviceNodesChanged: root.refreshDevices()
     onHeadsetNodesChanged: root.refreshHeadset()
+    function meter(on: bool): void {
+        root.meters = Math.max(0, root.meters + (on ? 1 : -1));
+    }
+
     // While the panel shows: what it says is read again as it opens.
     onMeteringChanged: {
         if (root.metering) {

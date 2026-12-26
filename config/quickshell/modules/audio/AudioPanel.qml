@@ -53,10 +53,15 @@ K.Sheet {
         view.land();
     }
 
-    Binding {
-        target: Audio
-        property: "metering"
-        value: root.shown
+    // Counted in while it shows, on each screen alike.
+    onShownChanged: Audio.meter(root.shown)
+    Component.onCompleted: {
+        if (root.shown)
+            Audio.meter(true);
+    }
+    Component.onDestruction: {
+        if (root.shown)
+            Audio.meter(false);
     }
 
     AudioView {

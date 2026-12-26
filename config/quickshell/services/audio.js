@@ -66,12 +66,16 @@ function level(volumes) {
     return volumes.length === 0 ? 0 : Math.max(...volumes);
 }
 
-// The channel volumes for level `v`, scaled together so the balance holds. Silent channels have
-// no balance left to keep, so they all take `v`.
-function leveled(volumes, v, max) {
+// The channel volumes for level `v`, scaled together so the balance holds. Silent channels keep
+// no balance of their own: they take `v` at the balance `kept` they had before going silent, by
+// their `sides`; with none given, all of them take `v`.
+function leveled(volumes, v, max, sides, kept) {
     const target = clamp(v, max);
     const current = level(volumes);
-    return current === 0 ? volumes.map(() => target) : volumes.map(x => x * target / current);
+    if (current !== 0)
+        return volumes.map(x => x * target / current);
+    const even = volumes.map(() => target);
+    return sides && kept ? balanced(sides, even, kept) : even;
 }
 
 // The level after `steps` notches of the wheel, 5% each: never up past full, but down from a

@@ -154,6 +154,13 @@ TestCase {
         compare(Audio.leveled([0, 0], 0.7, Audio.boostMax), [0.7, 0.7]);
     }
 
+    function test_silent_channels_take_the_new_level_at_the_balance_they_had() {
+        const volumes = Audio.leveled([0, 0], 0.8, Audio.boostMax, [-1, 1], 0.5);
+
+        fuzzyCompare(volumes[0], 0.4, 1e-6);
+        fuzzyCompare(volumes[1], 0.8, 1e-6);
+    }
+
     function test_channels_take_their_side_from_their_name() {
         compare(["Front Left", "Front Right", "Front Center", "Low Frequency Effects", "Rear Left Center", "Mono"].map(Audio.sideOf), [-1, 1, 0, 0, -1, 0]);
     }
