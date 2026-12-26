@@ -54,7 +54,8 @@ in
   # The screenshots' stand-ins (test/shots/fakes) take Quickshell's, Kotodama's and the services'
   # place, so a module of the shell can be tested on its own: the Command menu's Action panel and
   # forms, a notification's menu, the system monitor's readings. The shell's own components are
-  # `qs.components`, and the Overview's module `qs.modules.overview`, each with a qmldir made as
+  # `qs.components`, and the Overview's and the frame's modules, `qs.modules.overview` and
+  # `qs.modules.frame` (the keys round its panels), each with a qmldir made as
   # `test/shots/stage.py` makes it, since Quickshell names them and Qt's runner doesn't.
   # Offscreen, as the sandbox has no display.
   qml-logic =
@@ -92,6 +93,7 @@ in
         }
         module qs.components components
         module qs.modules.overview modules/overview
+        module qs.modules.frame modules/frame
         ${pkgs.qt6.qtdeclarative}/bin/qmltestrunner -import ${kubaos-components}/lib/qt-6/qml -import ${src}/test/shots/fakes -import $PWD/imports -input ${src}/test/qml 2>&1 | tee log
         # A message from the QML engine fails the check, as it fails the e2e checks: some, as a
         # row whose making outlives its list, are info lines no TestCase can catch.

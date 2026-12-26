@@ -3,11 +3,14 @@ import QtTest
 import KubaOS.Components as K
 import qs.services
 import qs.modules.overview
+import qs.modules.frame
 import "../../config/quickshell/modules/overview/overview.js" as Model
 
 // The Overview's keyboard, with real key events: of its surfaces, one a screen, only the one on
 // the screen the keyboard is on takes a key; Escape there closes it, closing a window waiting in
-// the slot at once; a panel open over it holds the keys until it closes.
+// the slot at once; a panel open over it holds the keys until it closes, and the frame's keys
+// round its panels (`PanelKeys`) take them back, so Escape closes that panel, and one opened
+// after the Overview has closed.
 TestCase {
     id: suite
 
@@ -58,6 +61,14 @@ TestCase {
             title: address,
             app: address
         };
+    }
+
+    // The frame's keys round its panels, as each screen's frame holds them.
+    PanelKeys {
+        id: panelKeys
+
+        width: suite.width
+        height: suite.height
     }
 
     OverviewSurface {
@@ -153,5 +164,24 @@ TestCase {
         tryCompare(rightSurface, "holdsKeys", true);
         keyClick(Qt.Key_Escape);
         compare(Overview.open, false);
+    }
+
+    function test_escape_closes_a_panel_opened_over_it() {
+        tryCompare(rightSurface, "holdsKeys", true);
+        Panels.current = "powermenu";
+        tryVerify(() => panelKeys.activeFocus, 1000, "the frame's keys take the keyboard");
+        keyClick(Qt.Key_Escape);
+        compare(Panels.current, "", "Escape closed the panel");
+        compare(Overview.open, true, "and left the Overview open");
+        tryCompare(rightSurface, "holdsKeys", true);
+    }
+
+    function test_escape_closes_a_panel_opened_after_it_closed() {
+        tryCompare(rightSurface, "holdsKeys", true);
+        Overview.hide("", "", null);
+        tryVerify(() => panelKeys.activeFocus, 1000, "the frame's keys have the keyboard back");
+        Panels.current = "clock";
+        keyClick(Qt.Key_Escape);
+        compare(Panels.current, "");
     }
 }
