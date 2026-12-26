@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Services.Mpris
 import KubaOS.Components as K
 import qs.services
 
@@ -12,7 +11,8 @@ PlayingView {
     id: root
 
     required property QsWindow window
-    readonly property MprisPlayer player: Players.active
+    // `Players`' active MprisPlayer, untyped so the screenshots' stand-in players can take its place.
+    readonly property var player: Players.active
     readonly property var players: Players.players
     // Where the menu hangs from, in the window's coordinates.
     property real anchorY: 0
