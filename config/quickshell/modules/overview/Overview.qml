@@ -206,6 +206,7 @@ Singleton {
                     address: each.address,
                     space: each.workspace.id,
                     x: each.lastIpcObject.at[0],
+                    // design-allow(size): the second of Hyprland's pair, an index, not a length.
                     y: each.lastIpcObject.at[1],
                     w: each.lastIpcObject.size[0],
                     h: each.lastIpcObject.size[1],
@@ -309,7 +310,9 @@ Singleton {
             target: null,
             scale: box.s,
             grab: {
+                // design-allow(size): where it was taken, a share of its width from 0 to 1, not a length.
                 x: Math.min(1, Math.max(0, (point.x - box.x - rect.x * box.s) / (rect.w * box.s))),
+                // design-allow(size): where it was taken, a share of its height from 0 to 1, not a length.
                 y: Math.min(1, Math.max(0, (point.y - box.y - rect.y * box.s) / (rect.h * box.s)))
             }
         };
@@ -563,10 +566,8 @@ Singleton {
             root.liftSpace(was.id, point);
         if (root.carry)
             root.carry = Object.assign({}, root.carry, {
-                grab: {
-                    x: 0.5,
-                    y: 0.5
-                },
+                // Held by its middle as it leaves the slot.
+                grab: ({ x: 0.5, y: 0.5 }),
                 own: was.own
             });
         root.moveTo(point);

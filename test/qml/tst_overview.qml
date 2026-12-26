@@ -30,11 +30,8 @@ TestCase {
             dpr: 1
         })
 
-    // design-allow(size): the mockup desk's screens, as Hyprland's layout places them.
     readonly property var portrait: ({ name: "DP-1", x: 0, y: 0, width: 1080, height: 1920, own: 1, primary: false })
-    // design-allow(size): the mockup desk's screens, as Hyprland's layout places them.
     readonly property var centre: ({ name: "DP-2", x: 1080, y: 480, width: 2560, height: 1440, own: 2, primary: true })
-    // design-allow(size): the mockup desk's screens, as Hyprland's layout places them.
     readonly property var laptop: ({ name: "eDP-1", x: 3640, y: 720, width: 1920, height: 1200, own: 0, primary: false })
 
     // The room a screen's windows tile, and its halves: the first two of a workspace's windows.
@@ -83,6 +80,7 @@ TestCase {
             win("term", 21, c, wide.second),
             win("pr", 22, c, wide.first),
             win("settings", 22, c, wide.second),
+            // design-allow(size): Telegram floating over the centre's 2, where the mockup has it.
             win("chat", 22, c, ({ x: 100, y: 760, w: 800, h: 560 }), true),
             win("game", 23, c, suite.area(c)),
             win("files", 24, c, wide.first),
@@ -132,10 +130,7 @@ TestCase {
         const r = window.rect;
         const dx = side === "left" ? -1 : side === "right" ? 1 : 0;
         const dy = side === "top" ? -1 : side === "bottom" ? 1 : 0;
-        return {
-            x: box.x + (r.x + r.w / 2 + dx * r.w / 3) * box.s,
-            y: box.y + (r.y + r.h / 2 + dy * r.h / 3) * box.s
-        };
+        return Qt.point(box.x + (r.x + r.w / 2 + dx * r.w / 3) * box.s, box.y + (r.y + r.h / 2 + dy * r.h / 3) * box.s);
     }
 
     function carryWindow(desk, address) {
@@ -404,7 +399,7 @@ TestCase {
         const all = suite.views(desk, carry);
         const section = Model.viewOf(all, "DP-2").layout.sections[0];
 
-        carry.target = Model.spaceTarget(desk, all, { x: suite.centre.x + section.places[1].x + section.places[1].w / 2, y: suite.centre.y + section.places[1].y + section.places[1].h / 2 }, carry, zones, suite.m);
+        carry.target = Model.spaceTarget(desk, all, Qt.point(suite.centre.x + section.places[1].x + section.places[1].w / 2, suite.centre.y + section.places[1].y + section.places[1].h / 2), carry, zones, suite.m);
 
         compare(carry.target, { kind: "between", group: 2, index: 1 });
         compare(Model.callOf(desk, carry), { call: "carry", id: 24, block: 2, index: 2 });
@@ -417,7 +412,7 @@ TestCase {
         const all = suite.views(desk, carry);
         const place = Model.viewOf(all, "DP-1").layout.sections[0].places[1];
 
-        carry.target = Model.spaceTarget(desk, all, { x: place.x + place.w / 2, y: place.y + place.h / 2 }, carry, zones, suite.m);
+        carry.target = Model.spaceTarget(desk, all, Qt.point(place.x + place.w / 2, place.y + place.h / 2), carry, zones, suite.m);
 
         compare(carry.target, { kind: "between", group: 1, index: 1 });
         compare(Model.roomsNow(carry).length, 2);
@@ -533,9 +528,9 @@ TestCase {
         compare(Model.hit(desk, all, Model.pointOf(desk, all, suite.carryWindow(desk, "term"), { kind: "space", space: suite.keyOf(desk, 23), at: { window: "game", side: "left" } }, suite.m), null, suite.m), { kind: "window", id: "game", space: suite.keyOf(desk, 23) });
         const chat = desk.windows.chat;
         const box = Model.worldBox(all, { kind: "space", space: pulls });
-        compare(Model.hit(desk, all, { x: box.x + (chat.rect.x + 2) * box.s, y: box.y + (chat.rect.y + 2) * box.s }, null, suite.m), { kind: "window", id: "chat", space: pulls });
+        compare(Model.hit(desk, all, Qt.point(box.x + (chat.rect.x + 2) * box.s, box.y + (chat.rect.y + 2) * box.s), null, suite.m), { kind: "window", id: "chat", space: pulls });
         compare(Model.hit(desk, all, suite.middle(Model.worldBox(all, { kind: "plus", group: 2 })), null, suite.m), { kind: "plus", group: 2 });
-        compare(Model.hit(desk, all, { x: suite.centre.x + 2, y: suite.centre.y + 2 }, null, suite.m), { kind: "wallpaper" });
+        compare(Model.hit(desk, all, Qt.point(suite.centre.x + 2, suite.centre.y + 2), null, suite.m), { kind: "wallpaper" });
     }
 
     function test_a_group_goes_by_its_name_else_its_number() {
@@ -564,9 +559,9 @@ TestCase {
         const slot = Model.slotBox(view, null, suite.m);
 
         verify(Model.overBin(view, suite.middle(slot), suite.m));
-        verify(Model.overBin(view, { x: slot.x - K.Tokens.scale.drop_reach * suite.centre.height + slot.w / 2 + 1, y: slot.y + slot.h / 2 }, suite.m));
+        verify(Model.overBin(view, Qt.point(slot.x - K.Tokens.scale.drop_reach * suite.centre.height + slot.w / 2 + 1, slot.y + slot.h / 2), suite.m));
         verify(!Model.overBin(view, suite.middle(Model.worldBox(all, { kind: "space", space: suite.keyOf(desk, 21) })), suite.m));
-        verify(!Model.overBin(view, { x: suite.laptop.x + 10, y: suite.laptop.y + suite.laptop.height - 10 }, suite.m));
+        verify(!Model.overBin(view, Qt.point(suite.laptop.x + 10, suite.laptop.y + suite.laptop.height - 10), suite.m));
         compare(slot.h, K.Tokens.size.drop_slot + 2 * K.Tokens.space.s16);
         compare(slot.x + slot.w, suite.centre.x + suite.centre.width - K.Tokens.space.s48);
     }

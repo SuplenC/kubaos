@@ -141,6 +141,7 @@ Item {
 
         SequentialAnimation {
             PauseAnimation {
+                // design-allow(duration): whether it is arriving, its share 1, not a time.
                 duration: Overview.reduced || arriving.targetValue < 1 || root.home ? 0 : [0, K.Tokens.duration.swap_lag, K.Tokens.duration.micro, K.Tokens.duration.micro + K.Tokens.duration.swap_lag][root.rank]
             }
 
@@ -167,6 +168,7 @@ Item {
     // thin out with the flight.
     K.Glass {
         anchors.fill: parent
+        // design-allow(radius): the role's corner thinning to the screen's square as it flies, a share of it.
         radius: K.Tokens.radius.control * (1 - root.fly)
         behind: root.behind
         opacity: 1 - root.fly
@@ -174,6 +176,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
+        // design-allow(radius): the role's corner thinning to the screen's square as it flies, a share of it.
         radius: K.Tokens.radius.control * (1 - root.fly)
         color: "transparent"
         border.width: K.Look.thin(root.dpr)

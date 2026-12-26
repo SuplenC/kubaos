@@ -495,6 +495,7 @@ Item {
 
             SequentialAnimation {
                 PauseAnimation {
+                    // design-allow(duration): whether it is arriving, its share 1, not a time.
                     duration: Overview.reduced || slotArriving.targetValue < 1 ? 0 : K.Tokens.duration.micro + K.Tokens.duration.swap_lag
                 }
 

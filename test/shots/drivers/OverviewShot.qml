@@ -39,55 +39,42 @@ QtObject {
     property var surfaces: []
     property point lifted: Qt.point(0, 0)
 
-    // design-allow(size): the mockup's desks at the shots' scale: the centre screen is the shot.
+    // The mockup's desks at the shots' scale: the centre screen is the shot.
     readonly property var screensOf: ({
-            three: [
-                {
-                    name: "DP-1",
-                    x: 0,
-                    y: 0,
-                    width: 1000,
-                    height: 1600,
-                    own: 1
-                },
-                {
-                    name: "DP-2",
-                    x: 1000,
-                    y: 300,
-                    width: 1600,
-                    height: 1000,
-                    own: 2
-                },
-                {
-                    name: "eDP-1",
-                    x: 2600,
-                    y: 400,
-                    width: 1280,
-                    height: 800,
-                    own: 0
-                }
-            ],
-            laptop: [
-                {
-                    name: "eDP-1",
-                    x: 0,
-                    y: 0,
-                    width: 1600,
-                    height: 1000,
-                    own: 0
-                }
-            ],
-            ultrawide: [
-                {
-                    name: "DP-3",
-                    x: 0,
-                    y: 0,
-                    width: 2400,
-                    height: 1000,
-                    own: 2
-                }
-            ]
+            // The portrait, the centre and the laptop as Hyprland's layout places them.
+            three: [driver.screen("DP-1", 0, 0, 1000, 1600, 1), driver.screen("DP-2", 1000, 300, 1600, 1000, 2), driver.screen("eDP-1", 2600, 400, 1280, 800, 0)],
+            // The laptop alone, the shot's size.
+            laptop: [driver.screen("eDP-1", 0, 0, 1600, 1000, 0)],
+            // An ultrawide alone.
+            ultrawide: [driver.screen("DP-3", 0, 0, 2400, 1000, 2)]
         })
+
+    // A screen as Hyprland gives it: its name, its place and size in the layout, its desk position.
+    function screen(name: string, x: real, y: real, width: real, height: real, own: int): var {
+        return {
+            name,
+            x,
+            y,
+            width,
+            height,
+            own
+        };
+    }
+
+    // A window's box, in its screen's pixels.
+    function box(x: real, y: real, w: real, h: real): var {
+        return {
+            x,
+            y,
+            w,
+            h
+        };
+    }
+
+    // Telegram floating over the centre's 2, where the mockup has it: shares of the screen.
+    function chatBox(screen: var): var {
+        return driver.box(Math.round(screen.width * 0.06), Math.round(screen.height * 0.45), Math.round(screen.width * 0.32), Math.round(screen.height * 0.4));
+    }
 
     function area(screen: var): var {
         return {
@@ -157,12 +144,7 @@ QtObject {
         const tall = driver.halves(driver.area(portrait));
         const wide = driver.halves(driver.area(centre));
         const right = driver.halves(wide.second);
-        let windows = [win("mail", 1, laptop, driver.area(laptop)), win("spotify", 2, laptop, driver.halves(driver.area(laptop)).first), win("telegram", 2, laptop, driver.halves(driver.area(laptop)).second), win("docs", 11, portrait, tall.first), win("git", 11, portrait, tall.second), win("discord", 12, portrait, driver.area(portrait)), win("btop", 13, portrait, driver.area(portrait)), win("code", 21, centre, wide.first), win("term", 21, centre, wide.second), win("pr", 22, centre, wide.first), win("settings", 22, centre, wide.second), win("chat", 22, centre, {
-                x: Math.round(centre.width * 0.06),
-                y: Math.round(centre.height * 0.45),
-                w: Math.round(centre.width * 0.32),
-                h: Math.round(centre.height * 0.4)
-            }, true), win("game", 23, centre, driver.area(centre)), win("files", 24, centre, wide.first), win("nvim", 24, centre, right.first), win("video", 24, centre, right.second), win("cut", 31, centre, driver.area(centre)), win("music", 32, centre, wide.first), win("notes", 32, centre, wide.second)];
+        let windows = [win("mail", 1, laptop, driver.area(laptop)), win("spotify", 2, laptop, driver.halves(driver.area(laptop)).first), win("telegram", 2, laptop, driver.halves(driver.area(laptop)).second), win("docs", 11, portrait, tall.first), win("git", 11, portrait, tall.second), win("discord", 12, portrait, driver.area(portrait)), win("btop", 13, portrait, driver.area(portrait)), win("code", 21, centre, wide.first), win("term", 21, centre, wide.second), win("pr", 22, centre, wide.first), win("settings", 22, centre, wide.second), win("chat", 22, centre, driver.chatBox(centre), true), win("game", 23, centre, driver.area(centre)), win("files", 24, centre, wide.first), win("nvim", 24, centre, right.first), win("video", 24, centre, right.second), win("cut", 31, centre, driver.area(centre)), win("music", 32, centre, wide.first), win("notes", 32, centre, wide.second)];
         let ext2 = [21, 22, 23, 24, 25];
         if (fill === "gap") {
             // 1, 2, an empty 3 shown elsewhere, 4: the game's workspace held empty.
@@ -177,12 +159,7 @@ QtObject {
             const third = (room.w - 2 * driver.m.windowGap) / 3;
             const row = (room.h - 2 * driver.m.windowGap) / 3;
             for (let i = 0; i < 9; i++)
-                windows.push(win(`tile${i}`, 21, centre, {
-                    x: Math.round(room.x + (i % 3) * (third + driver.m.windowGap)),
-                    y: Math.round(room.y + Math.floor(i / 3) * (row + driver.m.windowGap)),
-                    w: Math.round(third),
-                    h: Math.round(row)
-                }));
+                windows.push(win(`tile${i}`, 21, centre, driver.box(Math.round(room.x + (i % 3) * (third + driver.m.windowGap)), Math.round(room.y + Math.floor(i / 3) * (row + driver.m.windowGap)), Math.round(third), Math.round(row))));
         }
         let spaces = [[1, laptop], [2, laptop], [3, laptop], [11, portrait], [12, portrait], [13, portrait], [14, portrait], ...ext2.map(id => [id, centre]), [31, centre], [32, centre], [33, centre]];
         let shown = {
@@ -342,7 +319,9 @@ QtObject {
 
     // Every screen of the view, fitted into the shot and centred.
     property Window window: Window {
+        // design-allow(size): the shots' screen, as every scenario's.
         width: 1600
+        // design-allow(size): the shots' screen, as every scenario's.
         height: 1000
         visible: true
         color: K.Tokens.color.surface_container_lowest
