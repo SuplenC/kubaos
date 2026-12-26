@@ -1,6 +1,6 @@
 pragma Singleton
 import QtQuick
-import "../../../../../config/quickshell/services/audio.js" as Logic
+import "audio.js" as Logic
 
 // Stand-in for Audio: the mockups' laptop. Its built-in speakers at 62% and its built-in mic at 80%,
 // a Bluetooth headset (WH-1000XM4), a USB headset, the headphone jack and a screen over HDMI. The

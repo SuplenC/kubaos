@@ -57,7 +57,8 @@ in
   # Overview and the keys round the frame's panels. The shell's own components and modules are
   # `qs.components` and `qs.modules.<name>`, each with a qmldir made as `test/shots/stage.py` makes
   # it, since Quickshell names them and Qt's runner doesn't; a module's `WlrLayershell` bindings are
-  # dropped as the harness drops them. Offscreen, as the sandbox has no display.
+  # dropped as the harness drops them; the services' scripts sit beside the stand-ins that read them,
+  # as the stage puts them. Offscreen, as the sandbox has no display.
   qml-logic =
     pkgs.runCommand "kubaos-qml-logic"
       {
@@ -74,6 +75,9 @@ in
       ''
         export HOME=$(mktemp -d)
         export XDG_RUNTIME_DIR=$HOME
+        cp -r ${src}/test/shots/fakes fakes
+        chmod -R u+w fakes
+        cp ${src}/config/quickshell/services/*.js fakes/qs/services
         # The files of the shell's folder $1 as the module $2.
         module() {
           local dest=$PWD/imports/$(echo "$2" | tr . /)
@@ -117,7 +121,7 @@ in
         ratio 1
         ratio 1.5
         runner() {
-          ${pkgs.qt6.qtdeclarative}/bin/qmltestrunner -import ${kubaos-components}/lib/qt-6/qml -import ${src}/test/shots/fakes -import $PWD/imports "$@"
+          ${pkgs.qt6.qtdeclarative}/bin/qmltestrunner -import ${kubaos-components}/lib/qt-6/qml -import $PWD/fakes -import $PWD/imports "$@"
         }
         runner -import $PWD/ratio-1 -input ${src}/test/qml 2>&1 | tee log
         # The power menu's sign again on a screen scaled by 1.5, with the environment shell.qml's
