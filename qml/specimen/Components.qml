@@ -196,6 +196,9 @@ K.Stack {
                 S.Cards {
                 }
 
+                S.ChoiceCards {
+                }
+
                 S.Sheets {
                 }
 

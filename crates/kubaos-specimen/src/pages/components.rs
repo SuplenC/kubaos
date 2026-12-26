@@ -23,6 +23,7 @@ mod buttons;
 mod calendars;
 mod cards;
 mod chips;
+mod choice_cards;
 mod collapsibles;
 mod containers;
 mod description_lists;
@@ -125,6 +126,7 @@ pub(crate) const SECTIONS: &[Section] = &[
     tooltips::SECTION,
     shortcuts::SECTION,
     cards::SECTION,
+    choice_cards::SECTION,
     sheets::SECTION,
     backdrops::SECTION,
     calendars::SECTION,

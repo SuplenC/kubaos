@@ -228,7 +228,6 @@ Every radius means something: what the shape is. There are five, plus full, on o
 - **A control placed inside content keeps its role.** A button in a card or a field in a dialog isn't filling its parent, so it keeps the control radius; nesting is for a shape that fills one less an inset. The marks (a checkbox, a keycap) keep the small radius wherever they are.
 - **Why roles:** radii with no reason to pick one over another meant every surface picked its own, and nothing told a 16 card from a 16 button. A role says what the shape is, so the same thing has the same corner everywhere, and a corner that differs says it is a different thing.
 - The lint fails on a radius written as a number, a shell radius that isn't a role (`Theme.rounding.lg`), and a radius derived by hand (`outer - inset`); see "Checks".
-- *Not built yet: `kubaos-ui` and `KubaOS.Components` still draw a step at 12 in a well; the mockups draw the ladder.*
 
 ## Motion
 
@@ -421,7 +420,9 @@ Each component reports its shared name, its variant (the words below that apply,
 | `Dialog` | tone `Normal`, `Danger` | width | content |
 | `Scrim` | none | none | none; its window's over an app |
 | `Banner` | tone `Info`, `Warning`, `Danger`, `Tip`; size `Regular`, `Small`, `Line` | none, holds content | content; `Line` none |
-| `Step` | `todo`, `current`, `done` or `action`; `icon`; `mark` | none | control, nested 12 in a surface |
+| `Step` | `todo`, `current`, `done` or `action`; `icon`; `two-line`; `mark`; `failed`; `running` | none | row in a well, nested 12 in a surface |
+| `Stepper` | `2-steps`, `3-steps`, `4-steps` or `5-steps` | height | full, its beads |
+| `Task` | `done` | none | content |
 | `DescriptionList` | `actions` | none | none |
 | `ErrorBlock` | `long` | none | content |
 | `List` | `Flush` | none | content; none when flush |
@@ -432,7 +433,9 @@ Each component reports its shared name, its variant (the words below that apply,
 | `ProgressPanel` | `running`, `succeeded` or `failed` | none | none |
 | `Media` | none | none | the caller's: control in a picker, row in a card |
 | `PictureChoice` | `name-over` or `name-under` | none, holds content | control |
-| `Card`, `ChoiceCard` | none | none, holds content | content |
+| `Card` | none | none, holds content | content |
+| `ChoiceCard` | size `Lg` | none, holds content | content |
+| `OrderList` | none | none, holds content | small, a lifted row |
 | `Raised` | `Step` and its number, `0` (the plain surface), `1`, `2`, `3` or `4` | both | the caller's |
 | `Sunken` | `Soft`, `Input` or `Locked` | both | the caller's |
 | `Glass` | none, or `Lifted` (carried) | none, holds content | the caller's |

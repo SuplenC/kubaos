@@ -4,8 +4,7 @@ import "samples.js" as Samples
 
 // The components page's "Cards" section, drawn with `KubaOS.Components`: the section
 // `crates/kubaos-specimen/src/pages/components/cards.rs` draws with `kubaos-ui`, box for box. The
-// Card mockup page's samples, with its words, in the rooms it draws them in; then the choice
-// cards.
+// Card mockup page's samples, with its words, in the rooms it draws them in.
 K.Section {
     id: section
 
@@ -21,7 +20,7 @@ K.Section {
     readonly property var states: [[false, -1, "", true], [true, -1, "", true], [true, 0, "", true], [false, -1, "pressed", true], [false, -1, "", false]]
 
     title: "Cards"
-    description: "A card with a button bar, one to press and one holding a picture; a header and a body at each width; a card to press resting, focused, focused with the signs off, pressed and disabled, with its line and without; its words long and translated; two side by side. Then cards to pick from, which take the accent, so their focus tube is the cold one."
+    description: "A card with a button bar, one to press and one holding a picture; a header and a body at each width; a card to press resting, focused, focused with the signs off, pressed and disabled, with its line and without; its words long and translated; two side by side."
 
     // What a card holds, 16 apart.
     component Held: K.Stack {
@@ -240,67 +239,6 @@ K.Section {
                     }
                 }
             }
-        }
-
-        K.Grid {
-            columns: 4
-            gap: K.Tokens.space.s24
-
-            K.ChoiceCard {
-                checked: true
-
-                CardText {
-                    title: "Erase the disk"
-                    body: "Everything on it goes."
-                }
-            }
-
-            K.ChoiceCard {
-                CardText {
-                    title: "Install alongside"
-                    body: "Keep Windows, shrink it."
-                }
-            }
-
-            K.ChoiceCard {
-                checked: true
-                focused: true
-
-                CardText {
-                    title: "Focused, picked"
-                    body: "The cold tube."
-                }
-            }
-
-            K.ChoiceCard {
-                enabled: false
-
-                CardText {
-                    title: "Keep it as it is"
-                    body: "No room left on this disk."
-                }
-            }
-        }
-    }
-
-    // A choice card's title over a line under it.
-    component CardText: K.Stack {
-        id: words
-
-        property string title
-        property string body
-
-        gap: K.Tokens.space.s4
-
-        K.Text {
-            text: words.title
-            style: K.Tokens.type.subheading
-        }
-
-        K.Text {
-            text: words.body
-            style: K.Tokens.type.small
-            color: K.Tokens.color.on_surface_variant
         }
     }
 }

@@ -54,7 +54,7 @@ export default page<"rest" | "selected">({
   slug: "stepper",
   title: "Stepper",
   lede: "A page's own few steps on one line under its title: where you are, and back a step.",
-  code: { unbuilt: "neither library has it yet" },
+  code: { rust: "stepper::stepper(steps, current)", qml: "Stepper" },
   stage: { live, hint: "Next and Back move it; a done step takes a press", daylight: true },
   variants: [
     { name: "At the first", for: "nothing done", sample: () => still(0) },
