@@ -26,6 +26,8 @@ Item {
     readonly property bool binned: Overview.binned?.kind === "window" && Overview.binned.id === root.address
     readonly property bool loose: root.carried || root.waiting || root.binned
     readonly property bool refused: root.carried && Overview.carry.target?.kind === "refused"
+    // Refused, its card and shadow dim; its lit line round it stays whole.
+    readonly property real dim: root.refused ? K.Tokens.opacity.locked : 1
     readonly property bool focused: !root.loose && root.window !== null && root.desk.spaces[root.window.space]?.focused === root.address
 
     // Its tile on its workspace's desktop, which glides there on its own.
@@ -128,7 +130,7 @@ Item {
     height: root.drawn.h
     // Over everything when loose or landing; else on its miniature, a floating one over the tiles.
     z: root.loose || Overview.landing?.id === root.address ? 500 : (root.space?.z ?? 1) * 10 + (root.window?.floating ? 2 : 1)
-    opacity: root.binned ? 0 : (root.loose ? 1 : root.space?.opacity ?? 0) * (root.refused ? K.Tokens.opacity.locked : 1) * (Overview.pending?.covered && root.waiting ? 0 : 1)
+    opacity: root.binned ? 0 : (root.loose ? 1 : root.space?.opacity ?? 0) * (Overview.pending?.covered && root.waiting ? 0 : 1)
     visible: root.window !== null && root.opacity > 0 && root.width > 0
 
     // Deleted from the slot, it shrinks to nothing about its middle as it fades, over `medium`.
@@ -165,26 +167,53 @@ Item {
         }
     }
 
+    // How far it is drawn below the size it is carried at while loose, as the delete slot shrinks
+    // it: its corner and its shadow shrink with the card, as the whole card is scaled, and grow
+    // back as it glides out. Over a workspace or a group's slot it takes that place's own size.
+    readonly property var own: root.carried ? Overview.carry.own : root.waiting ? Overview.pending.own : null
+    readonly property bool fitted: root.carried && (Overview.carry.target?.kind === "space" || Overview.carry.target?.kind === "plus")
+    readonly property real k: root.own && !root.fitted && root.own.w > 0 ? Math.min(1, root.drawn.w / root.own.w) : root.binned ? root.lastK : 1
+    property real lastK: 1
+
+    onKChanged: {
+        if (!root.binned)
+            root.lastK = root.k;
+    }
+
     // The corner a miniature at the scale it is drawn at gives a window: the miniature's own less
-    // the windows' `size.gap` at that scale, never less than a window's on the desktop.
-    readonly property real corner: Math.max(K.Tokens.radius.surface * root.zoom, K.Tokens.radius.control * (1 - root.fly) - K.Tokens.size.gap * root.zoom)
+    // the windows' `size.gap` at that scale, never less than a window's on the desktop; shrunk with
+    // the card in the slot.
+    readonly property real corner: Math.max(K.Tokens.radius.surface * root.zoom, K.Tokens.radius.control * (1 - root.fly) - K.Tokens.size.gap * root.zoom) * root.k
 
     // Whether it is cut to its miniature's card, as it is while it rides on it.
     readonly property bool cut: !root.loose && Overview.landing?.id !== root.address && root.space !== null
 
     // Off its card, its shadow, which nothing cuts: lifted while carried or waiting, a window's
     // glass shadow as it lands.
-    K.Shadowed {
-        anchors.fill: parent
+    Item {
+        width: parent.width / root.k
+        height: parent.height / root.k
         visible: !root.cut
-        cast: root.loose ? "lifted" : "glass"
-        corner: root.corner
-        opaque: true
+        opacity: root.dim
+
+        transform: Scale {
+            xScale: root.k
+            yScale: root.k
+        }
+
+        K.Shadowed {
+            anchors.fill: parent
+            cast: root.loose ? "lifted" : "glass"
+            corner: root.corner / root.k
+            opaque: true
+        }
     }
 
     // Its card, in its own coordinates, with the card's corner; loose, its own box and corner.
     ClippingRectangle {
         id: card
+
+        opacity: root.dim
 
         x: root.cut ? root.space.x - root.x : 0
         y: root.cut ? root.space.y - root.y : 0

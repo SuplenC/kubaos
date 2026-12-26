@@ -167,7 +167,8 @@ Item {
 
         // Carried, a workspace's lit line round it, drawn over its windows (`OverviewWindow`'s z
         // under a carried miniature's 40 is 401 and 402); it gives way to the slot's red in the
-        // slot, and fades where the miniature was last carried.
+        // slot, and fades where the miniature was last carried. Refused, the miniature dims and
+        // its line stays whole.
         Item {
             id: carriedRing
 
@@ -184,7 +185,6 @@ Item {
             y: carriedRing.last?.y ?? 0
             width: carriedRing.last?.width ?? 0
             height: carriedRing.last?.height ?? 0
-            opacity: carriedRing.last?.opacity ?? 0
 
             K.FocusRing {
                 shown: carriedRing.mini !== null && Overview.carry.target?.kind !== "bin"
@@ -858,10 +858,11 @@ Item {
             }
         }
 
+        // Its tube the Danger tone itself, which runs into the solid fill with no line between.
         K.FocusRing {
             shown: slot.held
             tone: "burn_error"
-            filled: true
+            filled: false
         }
 
         // The delete symbol, which steps aside while something sits in the slot.
@@ -894,21 +895,34 @@ Item {
         }
 
         // The timer: a bar `size.progress` tall in the bottom margin, as wide as what waits above
-        // it, its fill the time left.
+        // it, its fill the time left. Covered by a second thing held, it stands still, inked as the
+        // delete symbol is on the solid Danger.
         Rectangle {
+            id: timer
+
+            property color ink: slot.held ? K.Tokens.color.on_burn_error : K.Tokens.color.burn_error
+
             x: K.Tokens.space.s16
             y: slot.height - (K.Tokens.space.s16 + K.Tokens.size.progress) / 2
             width: slot.width - 2 * K.Tokens.space.s16
             height: K.Tokens.size.progress
             radius: height / 2
-            color: K.Look.alpha(K.Tokens.color.burn_error, K.Tokens.opacity.tint)
-            visible: slot.pending !== null && !slot.held
+            color: K.Look.alpha(timer.ink, K.Tokens.opacity.tint)
+            visible: slot.pending !== null
+
+            Behavior on ink {
+                ColorAnimation {
+                    duration: K.Tokens.duration.short
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: K.Tokens.easing.standard
+                }
+            }
 
             Rectangle {
                 width: parent.width * slot.hold
                 height: parent.height
                 radius: parent.radius
-                color: K.Tokens.color.burn_error
+                color: timer.ink
             }
         }
     }

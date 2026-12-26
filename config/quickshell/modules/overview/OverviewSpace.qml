@@ -85,8 +85,25 @@ Item {
     }
     // The scale its desktop is drawn at, from the screen's own size.
     readonly property real zoom: root.screen ? root.drawn.w / root.screen.width : 1
+    // How far it is drawn below its own size while loose, as the delete slot shrinks it: its
+    // corner, its line and its glass's shadows shrink with the card, as the whole card is scaled,
+    // and grow back as it glides out. Fitted into a room or a group's slot, it is drawn smaller
+    // with its own corner.
+    readonly property var own: root.carried ? Overview.carry.own : root.waiting ? Overview.pending.own : null
+    readonly property bool fitted: root.carried && (Overview.carry.target?.kind === "between" || Overview.carry.target?.kind === "plus")
+    readonly property real k: root.own && !root.fitted && root.own.w > 0 ? Math.min(1, root.drawn.w / root.own.w) : root.binned ? root.lastK : 1
+    property real lastK: 1
+    // Held or waiting in the slot, it lies on the slot's red: its glass shows that, not the
+    // wallpaper.
+    readonly property bool inSlot: root.waiting || root.binned || root.carried && Overview.carry.target?.kind === "bin"
+
+    onKChanged: {
+        if (!root.binned)
+            root.lastK = root.k;
+    }
+
     // Its card's corner, thinning to the screen's square as it flies.
-    readonly property real corner: K.Tokens.radius.control * (1 - root.fly)
+    readonly property real corner: K.Tokens.radius.control * (1 - root.fly) * root.k
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
 
     onWantedChanged: {
@@ -169,18 +186,28 @@ Item {
 
     // As it flies to the screen it becomes the desktop itself: the glass, its line and its shadow
     // thin out with the flight.
-    K.Glass {
-        anchors.fill: parent
-        radius: root.corner
-        behind: root.behind
+    Item {
+        width: parent.width / root.k
+        height: parent.height / root.k
         opacity: 1 - root.fly
+
+        transform: Scale {
+            xScale: root.k
+            yScale: root.k
+        }
+
+        K.Glass {
+            anchors.fill: parent
+            radius: Math.round(root.corner / root.k)
+            behind: root.inSlot ? null : root.behind
+        }
     }
 
     Rectangle {
         anchors.fill: parent
         radius: root.corner
         color: "transparent"
-        border.width: K.Look.thin(root.dpr)
+        border.width: K.Look.thin(root.dpr) * root.k
         border.color: K.Tokens.color.outline
         opacity: 1 - root.fly
     }
