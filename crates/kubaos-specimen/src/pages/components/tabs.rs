@@ -76,6 +76,15 @@ fn tipped<'a>() -> Vec<Tab<'a>> {
     ]
 }
 
+/// The wallpaper gallery's views, each picked by a key from anywhere in it.
+fn keyed<'a>() -> Vec<Tab<'a>> {
+    vec![
+        Tab::new("Picture").key("1"),
+        Tab::new("Desktop").key("2"),
+        Tab::new("Lock").key("3"),
+    ]
+}
+
 /// The audio panel's sides in Music mode: Input is disabled.
 fn music_sides<'a>() -> Vec<Tab<'a>> {
     let [output, input, options] = SIDES.map(Tab::new);
@@ -178,6 +187,9 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
             .push(panel(look, vec![of(&tipped(), 0).tip_shown(0).view(look)]))
             .push(panel(look, vec![of(&tipped(), 0).tip_shown(1).view(look)])),
     );
+    let keys = stack(look, Space::S16)
+        .push(gap(Space::S64))
+        .push(panel(look, vec![of(&keyed(), 1).tip_shown(1).view(look)]));
     let column = stack(look, Space::S16).push(of(&worded(&MOTION), 1).view(look));
     let column = widget::container(column).width(Extent::Fixed(Size::Column).length());
     stack(look, Space::S32)
@@ -186,6 +198,7 @@ fn view<'a>(look: &Look) -> Element<'a, Message> {
         .push(labelled(look, "A choice's words", flow(look, Space::S16, words)))
         .push(labelled(look, "Filling a panel", panels))
         .push(labelled(look, "What a choice means", tips))
+        .push(labelled(look, "A choice's key", keys))
         .push(labelled(look, "Filling a column", column))
         .into()
 }

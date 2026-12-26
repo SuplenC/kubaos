@@ -19,6 +19,7 @@ use self::well::Well;
 use crate::color;
 use crate::component::Pin;
 use crate::component::hint::Held;
+use crate::component::tooltip::key_tooltip;
 use crate::component::tooltip::placed_tooltip;
 use crate::component::tooltip::tooltip;
 use crate::control::Ink;
@@ -45,13 +46,14 @@ use crate::tokens::Type;
 mod rail;
 mod well;
 
-/// One choice of a [`tabs`] row: its label, an optional symbol before it and what picking it
-/// means.
+/// One choice of a [`tabs`] row: its label, an optional symbol before it, what picking it means
+/// and the key that picks it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Tab<'a> {
     label: &'a str,
     icon: Option<Icon>,
     tip: Option<&'a str>,
+    key: Option<&'a str>,
     disabled: bool,
 }
 
@@ -62,6 +64,7 @@ impl<'a> Tab<'a> {
             label,
             icon: None,
             tip: None,
+            key: None,
             disabled: false,
         }
     }
@@ -79,6 +82,13 @@ impl<'a> Tab<'a> {
     #[must_use]
     pub fn tip(self, tip: &'a str) -> Tab<'a> {
         Tab { tip: Some(tip), ..self }
+    }
+
+    /// The key that picks it from anywhere in its window, as keycaps after the name on its
+    /// tooltip, so the shortcut is learnt where the choice is.
+    #[must_use]
+    pub fn key(self, key: &'a str) -> Tab<'a> {
+        Tab { key: Some(key), ..self }
     }
 
     /// Whether it alone can't be picked now: dimmed, and the arrows pass over it.
@@ -251,8 +261,10 @@ impl<'a, M: Clone + 'a, F: Fn(usize) -> M> Tabs<'a, '_, F> {
             .enabled(enabled)
             .on_press_maybe((enabled && !picked).then(|| (self.on_pick)(index)))
             .pin((self.held == Some(index)).then_some(Pin::Pressed));
-        let Some(tip) = choice.tip else {
-            return drawn.into();
+        let card = match (choice.key, choice.tip) {
+            (Some(key), tip) => key_tooltip(choice.label, key).body(tip.unwrap_or_default()),
+            (None, Some(tip)) => tooltip(choice.label, tip),
+            (None, None) => return drawn.into(),
         };
         let held = if index * 2 >= self.choices.len() {
             Held::End
@@ -260,7 +272,7 @@ impl<'a, M: Clone + 'a, F: Fn(usize) -> M> Tabs<'a, '_, F> {
             Held::Start
         };
         let shown = self.tip == Some(index) || (self.focused && picked);
-        placed_tooltip(look, drawn, tooltip(choice.label, tip).view(look), shown, held)
+        placed_tooltip(look, drawn, card.view(look), shown, held)
     }
 }
 

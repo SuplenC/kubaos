@@ -265,6 +265,27 @@ K.Section {
         }
 
         Labelled {
+            name: "A choice's key"
+
+            K.Stack {
+                gap: K.Tokens.space.s16
+
+                K.Gap {
+                    space: K.Tokens.space.s64
+                }
+
+                Room {
+                    K.Tabs {
+                        labels: ["Picture", "Desktop", "Lock"]
+                        keys: ["1", "2", "3"]
+                        currentIndex: 1
+                        tipShown: 1
+                    }
+                }
+            }
+        }
+
+        Labelled {
             name: "Filling a column"
 
             Room {
