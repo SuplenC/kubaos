@@ -316,6 +316,7 @@ writeShellApplication {
     threads=$((($(nproc) + first - 1) / first))
     work=$(mktemp -d "$dir/.qml-specimen.XXXXXX")
     trap 'kill $(jobs -p) 2>/dev/null || true; wait; rm -rf "$work"' EXIT
+    mkdir "$work/joined"
     pages=(components)
     case $what in
     shell-frames) pages=(shell-only) ;;
@@ -344,10 +345,13 @@ writeShellApplication {
     wait || true
 
     # join PNG PX BANDS...: the bands, top to bottom, their margins cut off, cut to the part's size
-    # PX in device pixels, as PNG: a part in one band is that band, cut.
+    # PX in device pixels, as PNG: a part in one band is that band, cut. The picture is made in the
+    # work directory and moved to PNG whole, so a join that fails leaves no PNG, half-written or
+    # from an earlier run, and its log says why.
     join() {
-      local png=$1 px=$2 width step cut band_png
+      local png=$1 px=$2 width step cut band_png joined
       shift 2
+      joined=$work/joined/''${png##*/}
       local -a pieces=()
       width=''${px%x*}
       step=$(((band - 2 * margin) * width / 1280))
@@ -359,7 +363,8 @@ writeShellApplication {
       # the work directory rather than in memory.
       MAGICK_TEMPORARY_PATH=$work ${lib.getExe' imagemagick "magick"} -limit memory 512MiB -limit map 512MiB \
         -limit height 400KP "''${pieces[@]}" -append -crop "$px+0+0" \
-        +repage -alpha off -define png:exclude-chunks=date,time "$png"
+        +repage -alpha off -define png:exclude-chunks=date,time "$joined" 2>"$joined.log" &&
+        mv "$joined" "$png"
     }
 
     written=()
@@ -434,6 +439,7 @@ writeShellApplication {
         while (($(jobs -rp | wc -l) >= first)); do
           wait -n || true
         done
+        rm -f "$dir/$part-$at.png"
         join "$dir/$part-$at.png" "$px" "''${bands_png[@]}" &
         written+=("$dir/$part-$at.png")
       done <<<"$shots"
@@ -441,7 +447,8 @@ writeShellApplication {
     wait || true
     for png in "''${written[@]}"; do
       if [[ ! -s $png ]]; then
-        echo "qml-specimen: $png wasn't joined" >&2
+        echo "qml-specimen: $png wasn't joined:" >&2
+        cat "$work/joined/''${png##*/}.log" >&2 || true
         exit 1
       fi
       echo "$png"
