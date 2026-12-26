@@ -38,6 +38,9 @@ Item {
     property real lit: 0
     // How brightly the signs burn, 0 to 1, for a lit tile's glow.
     property real signs: K.Look.signs
+    // Whether its symbol's glow stays made while its light is out for a moment: a picked card's,
+    // striking on.
+    property bool kept: false
     // On a dialog, who asks: the dialog's glass is the highest container at night, so the tile
     // steps down to `surface_container` there; by day the glass is a step from the tile's own fill,
     // too close to read, so the tile is `outline_variant` with its symbol or initial in
@@ -190,6 +193,7 @@ Item {
         K.LitContent {
             follows: true
             light: root.lit
+            kept: root.kept
             which: "near"
             signs: root.signs
             copy: K.Icon {

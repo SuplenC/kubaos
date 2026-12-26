@@ -16,6 +16,9 @@ Item {
     // it, rather than fading on its own: a picked lg choice card's symbol, title and mark.
     property bool follows: false
     property real light: 0
+    // Whether its copies stay made while it is out for a moment: a picked card's, whose light
+    // steps through nothing as it strikes.
+    property bool kept: false
     // The tone the glow lights in, as `FocusRing`'s.
     property string tone: "accent"
     // `content` for content drawn in its tone with nothing under it, `label` for a label on a fill,
@@ -98,7 +101,7 @@ Item {
     }
 
     Repeater {
-        model: root.visible ? root.bands * root.directions.length : 0
+        model: root.signs > 0 && (root.visible || root.kept) ? root.bands * root.directions.length : 0
 
         Loader {
             required property int index

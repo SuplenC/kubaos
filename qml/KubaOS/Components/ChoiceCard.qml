@@ -324,6 +324,7 @@ K.Pressable {
                 size: "Lg"
                 icon: root.glyph === "" ? "check" : root.glyph
                 lit: root.lightness
+                kept: root.checked && root.enabled
                 signs: root.signs
             }
 
@@ -448,6 +449,7 @@ K.Pressable {
             shown: root.checked && root.enabled
             follows: root.lg
             light: root.lightness
+            kept: root.lg && root.checked && root.enabled
             which: words.which
             signs: root.signs
             copy: K.Text {
@@ -500,6 +502,7 @@ K.Pressable {
             K.LitContent {
                 follows: true
                 light: root.lightness
+                kept: root.checked && root.enabled
                 which: "near"
                 signs: root.signs
                 copy: Rectangle {
