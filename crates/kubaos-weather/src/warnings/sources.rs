@@ -20,9 +20,9 @@ use crate::fetch::Point;
 
 /// MeteoAlarm's feeds: one Atom feed a country, named by its slug.
 pub const FEEDS: &str = "https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-";
-/// MeteoAlarm's Redistribution Hub, as its site's content API serves the page: it links the
-/// newest file of the areas' shapes, whose name carries its date.
-pub const HUB: &str = "https://meteoalarm.org/api/v1/content-pages/redistribution-hub?locale=en";
+/// MeteoAlarm's Redistribution Hub, as the content API behind its site serves the page: it links
+/// the newest file of the areas' shapes, whose name carries its date.
+pub const HUB: &str = "https://cms-visualization.meteoalarm.org/api/v1/content-pages/redistribution-hub?locale=en";
 /// The only host a file the hub links may be read from: MeteoAlarm's documents' repository.
 pub const FILES: &str = "https://gitlab.com/meteoalarm-pm-group/documents/";
 /// MeteoAlarm's site, which its terms ask every redistributing application to link.
