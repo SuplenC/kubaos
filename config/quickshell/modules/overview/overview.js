@@ -1251,13 +1251,14 @@ function othersOf(group, carry) {
 }
 
 // The target `carry` has lit on `desk`, named by what stays the same on another desk: a
-// workspace's key, with the window beside and the half it was over and the point on its desktop
-// (`inSpace`); a gap's group and the keys either side of it; a "+"'s group. A key `trusted` says
+// workspace's key, with the window beside and the half it was over and, for that half, the point
+// on its desktop (`inSpace`), so a drop that lit no half (a key's, or onto an empty workspace)
+// gets none; a gap's group and the keys either side of it; a "+"'s group. A key `trusted` says
 // no to is left out, so it is never found again.
 function litOf(desk, carry, target, inSpace, trusted) {
     const kept = key => key !== undefined && trusted(key) ? key : null;
     if (target.kind === "space")
-        return { kind: "space", space: kept(target.space), at: target.at ?? null, inSpace };
+        return { kind: "space", space: kept(target.space), at: target.at ?? null, inSpace: target.at ? inSpace : null };
     if (target.kind === "between") {
         const others = othersOf(groupOfBlock(desk, target.group), carry);
         return { kind: "between", group: target.group, before: kept(others[target.index - 1]), after: kept(others[target.index]) };

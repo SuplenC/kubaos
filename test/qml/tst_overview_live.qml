@@ -620,6 +620,79 @@ TestCase {
         compare(Overview.pending.id, game, "the game still waits in the slot");
     }
 
+    function test_a_held_drop_on_an_emptied_workspace_hyprland_drops_goes_home() {
+        // The emptied 22 is lit; once Hyprland drops it the game's workspace stands where it was.
+        suite.closeTheLoneWindowMidCarry(suite.sixOf());
+        suite.overSpace(22);
+        compare(Overview.carry.target.space, suite.keyOf(22));
+        Overview.drop(false);
+        const halves = Model.halves(suite.area(), K.Tokens.size.gap);
+        Overview.given = suite.given([suite.win("code", 21, halves.first), suite.win("term", 21, halves.second), suite.win("game", 23, suite.area()), suite.win("files", 24, suite.area()), suite.win("docs", 25, suite.area())], [21, 23, 24, 25, 26]);
+        tryCompare(Overview, "reading", null, 3000);
+        wait(K.Tokens.duration.micro);
+        compare(suite.asked("move_window_to"), [], "nothing goes to the game's workspace");
+        compare(Overview.landing, {
+            kind: "window",
+            id: "code"
+        }, "the editor glides home");
+        compare(Overview.desk.windows.code.space, suite.keyOf(21));
+    }
+
+    function test_a_held_drop_on_a_workspace_deleted_from_the_slot_before_the_read_goes_home() {
+        suite.open(suite.sixOf());
+        suite.liftSpace(22);
+        suite.intoSlot();
+        suite.liftWindow("code");
+        suite.overSpace(24);
+        Overview.drop(false);
+        // The files' workspace goes into the slot and is deleted at once, as a move made elsewhere
+        // or closing the Overview deletes what waits.
+        const files = suite.keyOf(24);
+        Overview.liftSpace(files, suite.middle(suite.boxOf(files)));
+        suite.intoSlot();
+        Overview.confirmPending();
+        compare(suite.asked("delete_workspace"), ['dot.workspaces.delete_workspace(22, "DP-2")', 'dot.workspaces.delete_workspace(24, "DP-2")']);
+        const halves = Model.halves(suite.area(), K.Tokens.size.gap);
+        Overview.given = suite.given([suite.win("code", 21, halves.first), suite.win("term", 21, halves.second), suite.win("game", 22, suite.area()), suite.win("docs", 23, suite.area())], [21, 22, 23, 24]);
+        tryCompare(Overview, "reading", null, 3000);
+        wait(K.Tokens.duration.micro);
+        compare(suite.asked("move_window_to"), [], "nothing goes to the docs, now in the files' place");
+        compare(Overview.desk.windows.code.space, suite.keyOf(21));
+    }
+
+    function test_a_held_window_sent_by_the_keys_goes_beside_no_window() {
+        suite.open(suite.sixOf());
+        suite.liftSpace(24);
+        suite.intoSlot();
+        compare(Overview.selected, suite.keyOf(21));
+        compare(Overview.desk.spaces[suite.keyOf(21)].focused, "code");
+        // Shift and Right send the editor to the pull requests' workspace; the files' delete goes
+        // first, so the drop is held.
+        Overview.key("Right", true);
+        compare(suite.asked("delete_workspace"), ['dot.workspaces.delete_workspace(24, "DP-2")']);
+        const halves = Model.halves(suite.area(), K.Tokens.size.gap);
+        Overview.given = suite.given([suite.win("code", 21, halves.first), suite.win("term", 21, halves.second), suite.win("pr", 22, suite.area()), suite.win("game", 23, suite.area()), suite.win("docs", 24, suite.area())], [21, 22, 23, 24, 25]);
+        tryVerify(() => suite.asked("move_window_to").length === 1, 2000);
+        compare(suite.asked("move_window_to"), ['dot.workspaces.move_window_to("0xcode", 22, nil, nil)'], "as the same keys send it with nothing waiting");
+    }
+
+    function test_a_held_drop_lands_though_its_window_s_workspace_went_into_the_slot() {
+        suite.open(suite.sixOf());
+        suite.liftSpace(22);
+        suite.intoSlot();
+        suite.liftWindow("code");
+        suite.overSpace(24);
+        Overview.drop(false);
+        // While the pull requests close, the editor's own workspace, drawn with the terminal
+        // alone, goes into the slot.
+        suite.liftSpace(21);
+        suite.intoSlot();
+        compare(Overview.pending.taken.windows, ["term"]);
+        suite.hyprlandDeletes22();
+        tryVerify(() => suite.asked("move_window_to").length === 1, 2000);
+        verify(suite.asked("move_window_to")[0].startsWith('dot.workspaces.move_window_to("0xcode", 23'), suite.asked("move_window_to")[0]);
+    }
+
     function test_a_workspace_whose_app_refuses_its_delete_comes_back() {
         suite.open(suite.everyday());
         suite.liftSpace(22);

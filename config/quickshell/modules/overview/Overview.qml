@@ -701,10 +701,11 @@ Singleton {
     }
 
     // A drop that waited for a delete, on `desk` as it stands after the read (`read`, Hyprland's
-    // desk the read gave): onto the target that was lit when Hyprland still has it, else onto what
-    // is under the place the pointer let go, by the hit test a drop in hand takes. Nothing there
-    // that takes it, or the thing waiting in the slot, it glides back where it is and nothing is
-    // asked. The desk as it leaves it.
+    // desk the read gave): onto the target that was lit when Hyprland still has it. A lit
+    // workspace Hyprland no longer has, or the thing waiting in the slot, and it glides back where
+    // it is and nothing is asked; another target gone, onto what is under the place the pointer
+    // let go, by the hit test a drop in hand takes, and with nothing there, home. The desk as it
+    // leaves it.
     function dropOn(desk: var, held: var, read: var): var {
         if (!desk)
             return desk;
@@ -712,12 +713,18 @@ Singleton {
         // Hyprland's groups still hold what waits in the slot, so a place is counted as it counts.
         const hyprland = pending ? Model.restore(desk, pending.taken) : desk;
         const carry = Model.carryOn(hyprland, held);
-        const seen = Model.carryOn(desk, held);
-        if (!carry || !seen)
+        if (!carry)
             return desk;
+        // Drawn where the person sees it; null when it rides a workspace that waits in the slot.
+        const seen = Model.carryOn(desk, held);
         let lit = held.lit;
         let placed = held.placed;
-        if (!Model.litOn(hyprland, carry, lit, root.m)) {
+        // A workspace Hyprland had, gone since, is not stood in for by whatever moved into its
+        // place: the drop goes home. The point stands for the other targets.
+        const gone = !Model.litOn(hyprland, carry, lit, root.m);
+        if (gone && (lit.kind === "space" && lit.space !== null || !seen)) {
+            lit = null;
+        } else if (gone) {
             const hit = Model.targetOn(desk, seen, held.point, root.m);
             const views = Model.viewsOf(desk, seen, root.m);
             const again = Object.assign({}, seen, {
@@ -741,6 +748,9 @@ Singleton {
             return desk;
         }
         root.ask(call, aimed, hyprland);
+        // Off the grid, it is drawn where Hyprland puts it at the next read.
+        if (!seen)
+            return desk;
         const shown = Model.litOn(desk, seen, lit, root.m);
         return shown ? Model.applied(desk, Object.assign({}, seen, {
             target: shown
