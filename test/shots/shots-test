@@ -468,6 +468,17 @@ compiled_qml_older_than_an_hour_goes_and_newer_stays() {
   [[ -e $CACHE/xdg/fontconfig/old-cache ]] || { echo "fontconfig's cache went"; return 1; }
 }
 
+a_bases_cargo_target_stays_with_its_trees_and_goes_with_them() {
+  mkdir -p "$CACHE/$C6/target/release" "$CACHE/0123456789abcdef0123456789abcdef01234567/target/release"
+  base "$C6" '2 hours' aaaaaaaaaaaa
+  base 0123456789abcdef0123456789abcdef01234567 '9 days'
+
+  run_prune >/dev/null
+
+  [[ -d $CACHE/$C6/target/release ]] || { echo "the kept base's target went"; return 1; }
+  expect "the bases" "$(bases)" "$C6"
+}
+
 for t in a_shell_modules_file_renders_its_surface_alone the_frame_renders_every_surface_that_opens_in_it \
   a_specimen_pages_own_file_renders_that_page_alone the_specimens_shared_code_renders_every_page \
   a_shared_input_renders_everything a_qml_component_renders_the_qml_surfaces_alone \
@@ -486,7 +497,8 @@ for t in a_shell_modules_file_renders_its_surface_alone the_frame_renders_every_
   a_run_that_dies_holding_its_base_lets_it_go a_run_holding_its_base_marks_it_used a_run_finding_its_base_dropped_under_it_starts_a_fresh_one \
   prune_keeps_the_last_harness_versions_of_a_base prune_trims_no_base_a_run_holds \
   prune_never_touches_anything_but_the_bases_and_scratch prune_refuses_a_folder_that_isnt_the_shots_cache \
-  scratch_older_than_a_day_goes_and_newer_stays compiled_qml_older_than_an_hour_goes_and_newer_stays; do
+  scratch_older_than_a_day_goes_and_newer_stays compiled_qml_older_than_an_hour_goes_and_newer_stays \
+  a_bases_cargo_target_stays_with_its_trees_and_goes_with_them; do
   test_case "${t//_/ }" "$t"
 done
 exit "$failed"

@@ -47,9 +47,10 @@
 # BEFORE shots are cached in ~/.cache/kubaos/shots/<rev>/ and reused while the rev, this harness
 # and its pinned tools are the same. After each run the cache keeps the trees of the last four
 # base commits used and drops the rest, and those of a base no branch has any more; a base a run
-# is using is never dropped, and the shared cargo target stays (`lib.sh`, `prune`). Every render
-# runs in its own headless sway, on its own runtime dir, from an emptied environment; it never
-# starts Quickshell and never touches the session.
+# is using is never dropped (`lib.sh`, `prune`). Each base's BEFORE builds in a cargo target of
+# its own, in its trees, and goes with them. Every render runs in its own headless sway, on its
+# own runtime dir, from an emptied environment; it never starts Quickshell and never touches the
+# session.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -176,14 +177,14 @@ extract() {
 # tokens and templates) into TREE, where the shell's and the terminals' renders read them. AFTER,
 # the working tree, gets only those (`kubaos-tokens build`), so no checked-in file changes under
 # you; BEFORE, an extracted rev, gets every output, which a rev from before they were built at all
-# already has. BEFORE builds the generator in the target dir iced's BEFORE uses.
+# already has. BEFORE builds the generator in its base's own target dir, `before_target`.
 tokens() {
   local side=$1 tree=$2
   mkdir -p "$out/logs"
   if [[ $side == after ]]; then
     (cd "$tree" && cargo run -q -p kubaos-tokens -- build "$tree" --root "$tree")
   else
-    (cd "$tree" && CARGO_TARGET_DIR="$cache/target" cargo run -q -p kubaos-tokens -- write --root "$tree")
+    (cd "$tree" && CARGO_TARGET_DIR="$before_target" cargo run -q -p kubaos-tokens -- write --root "$tree")
   fi >"$out/logs/tokens-$side.log" 2>&1 || die "the token outputs of $side weren't written: $out/logs/tokens-$side.log"
 }
 
@@ -305,11 +306,11 @@ specimen_tour() {
 
 # mockups_tour SIDE TREE DIR: the pages in `picked_mockups` that DIR has no shots of yet, drawn
 # from TREE's mockup site into DIR as mockups-PAGE-*.png, each marked done. A tree with no site
-# marks them done with no shot, as new. The BEFORE side builds the tokens' generator in the target
-# dir iced's BEFORE uses.
+# marks them done with no shot, as new. The BEFORE side builds the tokens' generator in its base's
+# own target dir.
 mockups_tour() {
   local side=$1 tree=$2 dir=$3 page run=(env)
-  [[ $side == before ]] && run=(env CARGO_TARGET_DIR="$cache/target")
+  [[ $side == before ]] && run=(env CARGO_TARGET_DIR="$before_target")
   local -a pages=()
   for page in "${picked_mockups[@]}"; do
     [[ -e $dir/.mockups-$page-done ]] || pages+=("$page")
@@ -327,10 +328,10 @@ mockups_tour() {
 }
 
 # iced SIDE TREE DIR: Kōbō's and the specimen's shots of TREE into DIR, as `kobo` and
-# `picked_pages` ask. The BEFORE side builds in a target dir of its own, shared across revs.
+# `picked_pages` ask. The BEFORE side builds in its base's own target dir, `before_target`.
 iced() {
   local side=$1 tree=$2 dir=$3 run=(env)
-  [[ $side == before ]] && run=(env CARGO_TARGET_DIR="$cache/target")
+  [[ $side == before ]] && run=(env CARGO_TARGET_DIR="$before_target")
   raw=$work/raw
   mkdir -p "$out/logs"
   if ((kobo)); then
@@ -375,10 +376,10 @@ terminal_side() {
 }
 
 # boot SIDE TREE DIR: the boot surfaces' shots of TREE into DIR, each renderer once per DIR. The
-# BEFORE side builds the pointer's `kubaos` in the target dir iced's BEFORE uses.
+# BEFORE side builds the pointer's `kubaos` in its base's own target dir.
 boot() {
   local side=$1 tree=$2 dir=$3 s run=(env)
-  [[ $side == before ]] && run=(env CARGO_TARGET_DIR="$cache/target")
+  [[ $side == before ]] && run=(env CARGO_TARGET_DIR="$before_target")
   mkdir -p "$out/logs" "$dir"
   for s in "${boot_surfaces[@]}"; do
     [[ -e $dir/.$s-done ]] && continue
@@ -607,6 +608,10 @@ main() {
   fi
 
   hold_base "$cache/$base"
+  # HAZARD: each base builds in a target dir of its own. A base's tree is extracted once and keeps
+  # its first mtimes, so in a target dir shared with a base built after it, cargo takes the newer
+  # base's build as current and draws the older base with the newer base's tools.
+  before_target=$cache/$base/target
   local before_dir
   before_dir=$cache/$base/$(harness_hash)
   rm -rf "$out"
