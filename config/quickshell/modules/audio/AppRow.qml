@@ -11,6 +11,8 @@ K.Stack {
     property bool input: false
     // A sample's: the picker lit or drawn open ("lit", "open").
     property string pickerState: ""
+    // A sample's: its slider drawn under the pointer.
+    property bool pointed: false
 
     signal picked(int index)
     signal moved(real level)
@@ -39,16 +41,50 @@ K.Stack {
                 maximumLines: 1
             }
 
-            K.Select {
-                inline: true
-                options: root.app.picker?.options ?? []
-                icons: root.app.picker?.icons ?? []
-                currentIndex: root.app.picker?.picked ?? 0
-                focused: root.pickerState === "lit" || activeFocus
-                drawn: root.pickerState === "open" ? 1 : -1
-                drawnAt: currentIndex
-                drawnUp: true
-                onPicked: index => root.picked(index)
+            // The picker, and a sample's menu drawn open over it, upward as near the panel's foot,
+            // its options in line with the picker's words.
+            Item {
+                id: pickerBox
+
+                // The room its row offers, the picker's: a long device's name ends short of it.
+                property real room: Infinity
+
+                implicitWidth: picker.implicitWidth
+                implicitHeight: picker.implicitHeight
+
+                K.Select {
+                    id: picker
+
+                    width: parent.width
+                    height: parent.height
+                    room: pickerBox.room
+                    inline: true
+                    options: root.app.picker?.options ?? []
+                    icons: root.app.picker?.icons ?? []
+                    currentIndex: root.app.picker?.picked ?? 0
+                    focused: root.pickerState === "lit" || activeFocus
+                    drawn: root.pickerState === "open" ? 1 : -1
+                    drawnAt: currentIndex
+                    drawnUp: true
+                    onPicked: index => root.picked(index)
+                }
+
+                Loader {
+                    active: picker.sample
+                    sourceComponent: K.Popover {
+                        menu: true
+                        fixedWidth: K.Tokens.size.menu
+                        x: -(K.Tokens.space.s4 + K.Tokens.space.s8 + (picker.hasIcons ? K.Tokens.icon.s16 + K.Tokens.space.s8 : 0))
+                        y: -K.Tokens.space.s4 - implicitHeight
+
+                        K.Menu {
+                            bare: true
+                            picked: picker.currentIndex
+                            currentIndex: picker.drawnAt
+                            entries: picker.entries
+                        }
+                    }
+                }
             }
         }
     }
@@ -62,6 +98,7 @@ K.Stack {
         toggledWords: qsTr("Muted")
         toggleLabel: qsTr("Mute %1").arg(root.app.name ?? "")
         toggledLabel: qsTr("Unmute %1").arg(root.app.name ?? "")
+        preview: root.pointed ? "hovered" : ""
         Accessible.name: root.app.name ?? ""
         onMoved: v => root.moved(v)
         onIconActivated: root.muteToggled()

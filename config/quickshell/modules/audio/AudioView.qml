@@ -62,6 +62,12 @@ K.PanelPage {
     // or open ("lit", "open").
     property bool landed: false
     property string appPicker: ""
+    // A sample's: every control drawn under the pointer at once, as the states table's lit cell.
+    property bool pointed: false
+    // A sample's: the picked tab's cards held clear, as they start to fade in from another tab.
+    property bool tabArriving: false
+    // How far the picked tab's cards have faded in, 0 to 1: a pick fades the new ones in.
+    property real cardsShown: 1
 
     signal outputMoved(real level)
     signal outputMuteToggled
@@ -84,6 +90,7 @@ K.PanelPage {
     }
 
     title: qsTr("Audio")
+    onTabChanged: arrival.restart()
     Keys.onPressed: event => {
         const n = event.key - Qt.Key_1;
         if (n >= 0 && n < 3 && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && !(n === 1 && root.inputOff)) {
@@ -98,7 +105,8 @@ K.PanelPage {
         maximumLines: 1
     }
 
-    // A card of its parts, `space.s8` apart under its label.
+    // A card of its parts, `space.s8` apart under its label: the card's body, its parts
+    // `space.s16` apart as every card's are, holding the one block.
     component LabelledCard: K.Card {
         id: labelled
 
@@ -106,13 +114,18 @@ K.PanelPage {
         default property alias parts: column.data
 
         K.Stack {
-            id: column
-
             fill: true
-            gap: K.Tokens.space.s8
+            gap: K.Tokens.space.s16
 
-            Label {
-                text: labelled.label
+            K.Stack {
+                id: column
+
+                fill: true
+                gap: K.Tokens.space.s8
+
+                Label {
+                    text: labelled.label
+                }
             }
         }
     }
@@ -157,12 +170,25 @@ K.PanelPage {
                     app: modelData
                     input: apps.input
                     pickerState: index === 0 ? root.appPicker : ""
+                    pointed: root.pointed
                     onPicked: pick => root.appPicked(apps.input, index, pick)
                     onMoved: v => root.appMoved(apps.input, index, v)
                     onMuteToggled: root.appMuteToggled(apps.input, index)
                 }
             }
         }
+    }
+
+    NumberAnimation {
+        id: arrival
+
+        target: root
+        property: "cardsShown"
+        from: 0
+        to: 1
+        duration: K.Tokens.duration.short
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: K.Tokens.easing.standard
     }
 
     K.Stack {
@@ -190,6 +216,7 @@ K.PanelPage {
                 toggleLabel: qsTr("Mute")
                 toggledLabel: qsTr("Unmute")
                 focused: root.landed || activeFocus
+                preview: root.pointed ? "hovered" : ""
                 Accessible.name: qsTr("Volume")
                 onMoved: v => root.outputMoved(v * root.boost)
                 onIconActivated: root.outputMuteToggled()
@@ -205,6 +232,7 @@ K.PanelPage {
                 toggledWords: qsTr("Muted")
                 toggleLabel: qsTr("Mute the mic")
                 toggledLabel: qsTr("Unmute the mic")
+                preview: root.pointed ? "hovered" : ""
                 Accessible.name: qsTr("Microphone")
                 onMoved: v => root.inputMoved(v)
                 onIconActivated: root.inputMuteToggled()
@@ -222,18 +250,28 @@ K.PanelPage {
         LabelledCard {
             label: qsTr("Device")
 
-            Picker {
-                id: device
+            // The default's Select with its link's tooltip beside it, over it.
+            Item {
+                readonly property bool fillWidth: true
 
-                from: root.defaultPicker
-                trailing: root.defaultPicker.trailing ?? []
-                drawn: root.defaultOpen ? 1 : -1
-                drawnAt: Math.max(0, currentIndex)
-                onPicked: index => root.defaultPicked(index)
+                implicitWidth: device.implicitWidth
+                implicitHeight: device.implicitHeight
+
+                Picker {
+                    id: device
+
+                    width: parent.width
+                    height: parent.height
+                    from: root.defaultPicker
+                    trailing: root.defaultPicker.trailing ?? []
+                    drawn: root.defaultOpen ? 1 : -1
+                    drawnAt: Math.max(0, currentIndex)
+                    onPicked: index => root.defaultPicked(index)
+                }
 
                 K.Tooltip {
                     title: root.link
-                    shown: root.link !== "" && (root.linkShown || ((device.hovered || device.focused) && !device.open))
+                    shown: root.link !== "" && (root.linkShown || root.pointed || ((device.hovered || device.focused) && !device.open))
                 }
             }
 
@@ -244,6 +282,7 @@ K.PanelPage {
                 tips: root.mode !== "" ? [qsTr("Your mic works; music sounds flatter."), qsTr("The best sound; the mic is off.")] : []
                 currentIndex: root.mode === "music" ? 1 : root.mode === "calls" ? 0 : -1
                 tipShown: root.modeTip === "calls" ? 0 : root.modeTip === "music" ? 1 : -1
+                tipsShown: root.pointed
                 onPicked: index => root.modePicked(index === 0 ? "calls" : "music")
             }
 
@@ -281,6 +320,7 @@ K.PanelPage {
             // Output: the output's own device and balance, then the apps playing.
             K.Stack {
                 visible: root.tab === 0
+                opacity: root.tabArriving ? 0 : root.cardsShown
                 fill: true
                 gap: K.Tokens.space.s12
 
@@ -316,6 +356,7 @@ K.PanelPage {
             // Input: the mic's own device, then the apps recording.
             K.Stack {
                 visible: root.tab === 1 && !root.inputOff
+                opacity: root.tabArriving ? 0 : root.cardsShown
                 fill: true
                 gap: K.Tokens.space.s12
 
@@ -337,17 +378,23 @@ K.PanelPage {
             // Input in Music mode: why, and the way back to Calls.
             K.Card {
                 visible: root.tab === 1 && root.inputOff
+                opacity: root.tabArriving ? 0 : root.cardsShown
 
-                K.EmptyState {
-                    icon: "mic_off"
-                    title: qsTr("Music mode is on")
-                    body: qsTr("The headset has no microphone in Music mode. Switch to Calls to use it.")
-                    action: Component {
-                        K.Button {
-                            text: qsTr("Switch to Calls")
-                            kind: "Text"
-                            icon: "call"
-                            onActivated: root.modePicked("calls")
+                K.Stack {
+                    fill: true
+                    gap: K.Tokens.space.s16
+
+                    K.EmptyState {
+                        icon: "mic_off"
+                        title: qsTr("Music mode is on")
+                        body: qsTr("The headset has no microphone in Music mode. Switch to Calls to use it.")
+                        action: Component {
+                            K.Button {
+                                text: qsTr("Switch to Calls")
+                                kind: "Text"
+                                icon: "call"
+                                onActivated: root.modePicked("calls")
+                            }
                         }
                     }
                 }
@@ -355,6 +402,7 @@ K.PanelPage {
 
             K.List {
                 visible: root.tab === 2
+                opacity: root.tabArriving ? 0 : root.cardsShown
 
                 K.ListRow {
                     title: qsTr("Noise suppression")
