@@ -122,6 +122,8 @@ TestCase {
         Wallpapers.sets = [];
         Wallpapers.stops = 0;
         Wallpapers.depthCalls = [];
+        Stills.holders = [];
+        Stills.takes = 0;
         Theme.night = false;
         Theme.nightPalette = null;
     }
@@ -272,6 +274,59 @@ TestCase {
         keyClick(Qt.Key_Escape);
         tryCompare(picker, "open", false, 5000);
         compare(Theme.room, null);
+    }
+
+    function test_the_desktop_s_windows_are_taken_once_at_opening_and_let_go_on_every_way_out() {
+        const ways = [() => keyClick(Qt.Key_Escape), () => picker.cancel(), () => {
+                keyClick(Qt.Key_Right);
+                tryCompare(picker, "lit", 1, 5000);
+                keyClick(Qt.Key_Return);
+            }, () => {
+                picker.shown = false;
+            }];
+        for (const out of ways) {
+            Stills.takes = 0;
+            opened();
+            compare(Stills.takes, 1);
+            compare(Stills.holders, [picker.holding]);
+            verify(picker.holding.startsWith("wallpaper-"));
+            out();
+            tryCompare(picker, "open", false, 5000);
+            picker.shown = false;
+            tryCompare(picker, "applying", "");
+            compare(Stills.holders, [], "every way out lets the set go");
+            compare(Stills.takes, 1, "the set is taken once an opening");
+        }
+    }
+
+    function test_a_picker_shutting_under_the_lock_leaves_the_lock_s_windows() {
+        opened();
+        Stills.take("lock");
+        keyClick(Qt.Key_Escape);
+        tryCompare(picker, "open", false, 5000);
+        compare(Stills.holders, ["lock"], "the lock still holds the set it has just taken");
+    }
+
+    function test_a_screen_renamed_while_open_lets_go_of_the_name_it_took() {
+        const screen = createTemporaryQmlObject("import Quickshell; ShellScreen { name: \"DP-1\" }", suite);
+        picker.screen = screen;
+        opened();
+        compare(Stills.holders, ["wallpaper-DP-1"]);
+        screen.name = "DP-2";
+        keyClick(Qt.Key_Escape);
+        tryCompare(picker, "open", false, 5000);
+        compare(Stills.holders, []);
+        picker.screen = null;
+    }
+
+    function test_a_picker_destroyed_while_open_lets_its_windows_go() {
+        const made = createTemporaryObject(pickerMaker, suite);
+        made.shown = true;
+        tryCompare(made, "busy", false, 5000);
+        compare(Stills.holders, [made.holding]);
+        made.destroy();
+        wait(0);
+        compare(Stills.holders, []);
     }
 
     function test_a_picker_destroyed_while_open_takes_its_room_and_preview_away() {

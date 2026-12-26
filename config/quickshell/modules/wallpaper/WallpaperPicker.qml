@@ -29,7 +29,11 @@ Item {
     id: root
 
     property Item desk
+    property ShellScreen screen: null
     property bool shown: false
+    // The name the gallery holds the desktop's windows under while open, taken at opening and kept,
+    // so a screen renamed while it is open lets go of the one it took.
+    property string holding: ""
     // The windows' stills, one set shared by every frame, each `{ still, x, y, width, height }`:
     // a frozen capture of a window and where it stands on the screen. None are captured yet.
     property var windows: []
@@ -168,7 +172,10 @@ Item {
     onFrontChanged: Qt.callLater(root.keepKeys)
     onFolderChanged: Qt.callLater(root.keepKeys)
     // Made again, a screen unplugged: what it held of the shell's colours and the desktop goes.
-    Component.onDestruction: root.release()
+    Component.onDestruction: {
+        root.release();
+        root.letGoOfWindows();
+    }
 
     // The colours of `path`'s scheme in `mode`, by matugen's names, or null before it is made.
     function colours(path: string, mode: string): var {
@@ -253,6 +260,10 @@ Item {
     // room; the lamp strikes as it lands. A desktop whose wallpaper hangs on no floor has no frame
     // to step back into: the room fades in over it.
     function opening(): void {
+        // The desktop's windows as they stand, before the room covers them: its frames draw them.
+        root.letGoOfWindows();
+        root.holding = `wallpaper-${root.screen?.name ?? ""}`;
+        Stills.take(root.holding);
         walkBack.stop();
         depthFade.stop();
         root.release();
@@ -571,10 +582,18 @@ Item {
         moveEnd.target = null;
         moveEnd.holding = false;
         Wallpapers.stopSchemes();
+        root.letGoOfWindows();
         if (root.applying === "")
             root.release();
         if (root.shown)
             Panels.close();
+    }
+
+    function letGoOfWindows(): void {
+        if (root.holding === "")
+            return;
+        Stills.forget(root.holding);
+        root.holding = "";
     }
 
     // The shell's colours and the desktop's picture back to the applied wallpaper's: what this

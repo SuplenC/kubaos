@@ -7,8 +7,9 @@ import KubaOS.Components as K
 // Terminal, tiled side by side `size.gap` from the bar's band, from the screen's edges and from
 // each other, each its share of the row in whole pixels and the last taking what is left. A shot
 // holds a window's capture back by its address (`late`), or lays out windows of its own
-// (`windows`, the power menu's three). The set of the whole desk holds nothing: an Overview shot
-// gives its own desk, its windows drawn as their surface.
+// (`windows`, the power menu's three); a test reads who holds the set and how often it was taken.
+// The set of the whole desk holds nothing: an Overview shot gives its own desk, its windows drawn
+// as their surface.
 QtObject {
     id: root
 
@@ -51,11 +52,13 @@ QtObject {
                 height: window.height ?? root.screen.height - root.top - root.gap
             }))
 
-    // Who holds the set, as `take` and `forget` name them.
+    // Who holds the set, as `take` and `forget` name them, and how often it was taken.
     property var holders: []
+    property int takes: 0
 
     function take(who: string): void {
         console.log(`stills: take for ${who}`);
+        root.takes += 1;
         if (!root.holders.includes(who))
             root.holders = root.holders.concat([who]);
     }

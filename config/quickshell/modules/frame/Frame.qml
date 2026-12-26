@@ -332,6 +332,7 @@ Scope {
                 WallpaperPicker {
                     id: wallpaperPicker
 
+                    screen: scope.screen
                     desk: desk
                     shown: root.panel === "wallpaper"
                 }
