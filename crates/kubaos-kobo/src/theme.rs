@@ -18,8 +18,8 @@ pub const LOGO_SIGN: &[u8] = include_bytes!("../assets/logo/kubaos-sign-1024.png
 /// while the PNG decodes.
 pub const LOGO_SIGN_ASPECT: f32 = 1024.0 / 335.0;
 
-/// Small Japanese accents above screen titles, like the shell's clock. Every character here must
-/// be in `kubaos-ui`'s M PLUS 1 subset (`crates/kubaos-ui/assets/fonts`).
+/// Small Japanese accents above screen titles, like the shell's clock, drawn in `kubaos-ui`'s
+/// bundled M PLUS 1 Accents, which `make-fonts.sh` cuts to every character written here.
 pub mod jp {
     pub const WELCOME: &str = "ようこそ";
     pub const LANGUAGE: &str = "言語と入力";

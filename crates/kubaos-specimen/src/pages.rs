@@ -35,9 +35,9 @@ pub fn view<'a>(specimen: &Specimen, look: &Look, behind: Option<&Snapshot>) -> 
     let (accent, lede) = match specimen.page {
         Page::Type => (
             "書体",
-            "Geist for the interface, Geist Mono for anything typed or read by a machine, M PLUS 1 for \
-             the Japanese accents. Eleven sizes, 64 for the hero and 80 for the lock screen's clock \
-             alone; every line height a multiple of 4.",
+            "Geist for the interface, Geist Mono for anything typed or read by a machine, M PLUS 1 \
+             Accents for the Japanese accents. Eleven sizes, 64 for the hero and 80 for the lock \
+             screen's clock alone; every line height a multiple of 4.",
         ),
         Page::Colour => (
             "色",

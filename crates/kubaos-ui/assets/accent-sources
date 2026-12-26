@@ -2,6 +2,7 @@
 # the repo's root, is in the bundled accents font (`make-fonts.sh` cuts it to them, and
 # `kubaos-ui`'s `text::loaded` tests hold it to them). Tests and `.tsv` files are left out:
 # they hold names for an icon tile's initial, which draws in the installed M PLUS 1.
+config/hypr
 crates/kubaos-kobo/src
 crates/kubaos-specimen/src
 crates/kubaos-ui/src
