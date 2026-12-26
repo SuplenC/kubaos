@@ -182,7 +182,7 @@ K.Pressable {
                 height: halo.height + out * 2
                 radius: K.Look.outset(Tokens.radius.content, out)
                 color: "transparent"
-                border.width: 1 / root.dpr
+                border.width: out
                 border.color: K.Look.alpha(Tokens.color.primary, root.ring(index, root.shine) * root.glow)
             }
         }
@@ -235,7 +235,7 @@ K.Pressable {
                 height: tileHalo.height + out * 2
                 radius: K.Look.outset(Tokens.radius.control, out)
                 color: "transparent"
-                border.width: 1 / root.dpr
+                border.width: out
                 border.color: K.Look.alpha(Tokens.color.primary, root.ring(index, i => {
                     const d = (i + 0.5) / root.dpr;
                     return d >= Tokens.focus.far ? 0 : Tokens.focus.near_opacity * Math.pow(1 - d / Tokens.focus.far, 2);
