@@ -89,7 +89,7 @@ pub struct Section {
 }
 
 /// The page's sections, in the order they show.
-const SECTIONS: &[Section] = &[
+pub(crate) const SECTIONS: &[Section] = &[
     buttons::SECTION,
     icon_buttons::SECTION,
     button_bars::SECTION,

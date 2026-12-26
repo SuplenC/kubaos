@@ -4,12 +4,20 @@ use std::fs;
 use std::path::Path;
 
 use kubaos_geometry::Fixed;
+use kubaos_geometry::Frame;
 use kubaos_geometry::Role;
+use kubaos_ui::Mode;
+use kubaos_ui::Scale;
 
 use super::Twinless;
 use super::frames;
+use super::parity_with;
 use super::rules;
+use crate::SHOT_WIDTH;
+use crate::pages::components::SECTIONS;
 use crate::shot;
+use crate::specimen::Page;
+use crate::specimen::Specimen;
 
 fn count(node: &kubaos_geometry::Node, matches: &dyn Fn(&Role) -> bool) -> usize {
     usize::from(matches(&node.role)) + node.children.iter().map(|c| count(c, matches)).sum::<usize>()
@@ -46,7 +54,7 @@ fn the_probes_report_the_components_pages_buttons_texts_and_icons() {
     let texts = counted(&|role| matches!(role, Role::Text { content, .. } if !content.is_empty()));
     let icons = counted(&|role| matches!(role, Role::Icon { .. }));
 
-    assert!(parts.len() > 1, "{} parts of the components page", parts.len());
+    assert_eq!(parts.len(), SECTIONS.len() + 1, "the head and each section");
     assert!(buttons > 100, "{buttons} buttons");
     assert!(texts > 100, "{texts} texts");
     assert!(icons > 50, "{icons} icons");
@@ -178,4 +186,132 @@ fn components_with_no_twin_count_each_page_once_whatever_its_frames() {
         counted,
         BTreeMap::from([("Dialog Info".to_owned(), 7), ("Ring".to_owned(), 1)])
     );
+}
+
+/// The components page's iced parts, dark at 1x, in the page's order.
+fn iced_parts() -> Vec<Frame> {
+    shot::load_fonts();
+    Specimen::parts(Page::Components)
+        .into_iter()
+        .map(|part| {
+            let specimen = Specimen {
+                page: Page::Components,
+                mode: Mode::Dark,
+                scale: Scale::X1,
+                seconds: 0.0,
+                live: false,
+                part,
+            };
+            shot::frame(&specimen, SHOT_WIDTH).expect("lay the part out")
+        })
+        .collect()
+}
+
+/// A folder as `qml-specimen frames` writes it, from `frames` and the list of parts `names`.
+fn written(frames: &[Frame], names: &[String]) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().expect("a folder for the frames");
+    for frame in frames {
+        let text = serde_json::to_string(frame).expect("the frame as JSON");
+        fs::write(dir.path().join(format!("{}.json", frame.name())), text).expect("write the frame");
+    }
+    let mut listed = names.join("\n");
+    listed.push('\n');
+    fs::write(dir.path().join("components-dark-1x.parts"), listed).expect("write the list");
+    dir
+}
+
+fn names(frames: &[Frame]) -> Vec<String> {
+    frames
+        .iter()
+        .map(|frame| frame.page.trim_start_matches("components-").to_owned())
+        .collect()
+}
+
+#[test]
+fn qml_frames_written_from_the_iced_ones_are_the_same_parts() {
+    let iced = iced_parts();
+    let dir = written(&iced, &names(&iced));
+
+    let report = parity_with(&iced, dir.path()).expect("compare the frames");
+
+    assert_eq!(report.differences, 0, "{:?}", report.lines);
+    assert_eq!(report.frames, SECTIONS.len() + 1);
+}
+
+#[test]
+fn a_part_qml_lacks_and_one_it_has_alone_are_two_differences() {
+    let iced = iced_parts();
+    let mut qml: Vec<Frame> = iced
+        .iter()
+        .filter(|frame| frame.page != "components-badges")
+        .cloned()
+        .collect();
+    let mut unknown = qml[3].clone();
+    unknown.page = "components-unknown".to_owned();
+    qml.push(unknown);
+    let dir = written(&qml, &names(&qml));
+
+    let report = parity_with(&iced, dir.path()).expect("compare the frames");
+
+    assert_eq!(report.differences, 2, "{:?}", report.lines);
+    assert!(
+        report
+            .lines
+            .iter()
+            .any(|line| line.contains("iced page has the part badges and QML hasn't")),
+        "{:?}",
+        report.lines
+    );
+    assert!(
+        report
+            .lines
+            .iter()
+            .any(|line| line.contains("QML has the part unknown and the iced page hasn't")),
+        "{:?}",
+        report.lines
+    );
+}
+
+#[test]
+fn two_qml_sections_of_one_name_are_a_difference() {
+    let iced = iced_parts();
+    let mut listed = names(&iced);
+    let tabs = listed.iter().position(|name| name == "tabs").expect("a tabs part");
+    listed.insert(tabs + 1, "tabs".to_owned());
+    let dir = written(&iced, &listed);
+
+    let report = parity_with(&iced, dir.path()).expect("compare the frames");
+
+    assert_eq!(report.differences, 1, "{:?}", report.lines);
+    assert!(
+        report.lines[0].contains("2 of QML's sections are named tabs"),
+        "{:?}",
+        report.lines
+    );
+}
+
+#[test]
+fn two_qml_sections_swapped_are_a_difference() {
+    let iced = iced_parts();
+    let mut listed = names(&iced);
+    let tabs = listed.iter().position(|name| name == "tabs").expect("a tabs part");
+    listed.swap(tabs, tabs + 1);
+    let dir = written(&iced, &listed);
+
+    let report = parity_with(&iced, dir.path()).expect("compare the frames");
+
+    assert_eq!(report.differences, 1, "{:?}", report.lines);
+    assert!(report.lines[0].contains("is in another place"), "{:?}", report.lines);
+}
+
+#[test]
+fn a_missing_list_of_parts_is_a_difference() {
+    let iced = iced_parts();
+    let dir = written(&iced, &names(&iced));
+    fs::remove_file(dir.path().join("components-dark-1x.parts")).expect("remove the list");
+
+    let report = parity_with(&iced, dir.path()).expect("compare the frames");
+
+    assert_eq!(report.differences, 1, "{:?}", report.lines);
+    assert!(report.lines[0].contains("QML listed no parts"), "{:?}", report.lines);
 }

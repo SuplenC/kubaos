@@ -35,5 +35,8 @@ image = { version = "0.25", default-features = false, features = ["jpeg"] }
 serde_json.workspace = true
 thiserror.workspace = true
 
+[dev-dependencies]
+tempfile.workspace = true
+
 [lints]
 workspace = true
