@@ -152,7 +152,7 @@ function walk(element: Element, at: Walk, into: FrameNode[]): void {
       into.push({ ...role, role: String(role.role), bounds, children: [] });
       return;
     }
-    ({ bounds, space } = unscaled(bounds, matrix, at));
+    ({ bounds, space } = unscaled(bounds, matrix, style, at));
   }
   const aside = floats === true ? (Number.parseFloat((element as HTMLElement).style.getPropertyValue("--shift")) || 0) / at.perCss : 0;
   if (aside !== 0) {
@@ -382,19 +382,22 @@ function displaced(style: CSSStyleDeclaration, m: DOMMatrix): boolean {
 }
 
 /**
- * A picture's box and the space of what it holds: the box where it is laid out, at the size it is
- * laid out at, worked back from where it is drawn (`bounds`) and its transform; everything inside
- * at its own size from there. Its own grid starts at its own top left, as the screen it is a
- * picture of does, so that corner is put on the whole device pixel nearest where it is laid out:
- * a gallery lays its pictures out wherever its shares fall.
+ * A picture's box and the space of what it holds: the box where it is laid out, worked back from
+ * where it is drawn (`bounds`) and its transform, at the size its style lays it out at; everything
+ * inside at its own size from there. Its own grid starts at its own top left, as the screen it is
+ * a picture of does, so that corner is put on the whole device pixel nearest where it is laid out:
+ * a gallery lays its pictures out wherever its shares fall. Its size is read from its style, not
+ * worked back from the drawing: the browser draws a transformed box in single precision, which far
+ * down a page is off by a thousandth of a pixel, and a picture drawn small grows that past a 64th.
  */
-function unscaled(bounds: Bounds, m: DOMMatrix, at: Walk): { bounds: Bounds; space: Space } {
+function unscaled(bounds: Bounds, m: DOMMatrix, style: CSSStyleDeclaration, at: Walk): { bounds: Bounds; space: Space } {
   const onPixel = (logical: number) => Math.round(logical * at.perCss) / at.perCss;
+  const [width, height] = laidOutSize(style);
   const laid: Bounds = {
     x: onPixel(bounds.x - m.e / at.perCss),
     y: onPixel(bounds.y - m.f / at.perCss),
-    width: bounds.width / m.a,
-    height: bounds.height / m.d,
+    width: width > 0 ? width / at.perCss : bounds.width / m.a,
+    height: height > 0 ? height / at.perCss : bounds.height / m.d,
   };
   const outer = at.space;
   const space: Space = (drawn) => {

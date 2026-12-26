@@ -98,6 +98,13 @@ const CASES: Case[] = [
     check: (root) => boxIs(one(root, "Box"), 52, 0, 40, 40),
   },
   {
+    name: "a picture drawn small far down the page is reported at the size it is laid out at",
+    html: `<div style="padding-top: 75000px">
+      <div style="scale: 0.0458; transform-origin: 0 0; width: 2552px; height: 1396px"></div>
+    </div>`,
+    check: (root) => boxIs(root.children[0]!, 0, 75000, 2552, 1396),
+  },
+  {
     name: "a picture's layout off the device grid stays off it",
     scale: 2,
     html: `<div style="scale: 0.3; transform-origin: 0 0; width: 400px; height: 200px">
