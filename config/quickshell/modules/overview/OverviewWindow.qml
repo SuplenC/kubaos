@@ -70,8 +70,17 @@ Item {
         })
     readonly property var drawn: place.now
     // The scale it is drawn at: its miniature's while it rides on it, its loose box's while carried
-    // or waiting, the last of those while it shrinks out of the slot.
-    readonly property real zoom: root.loose ? root.looseBox?.s ?? root.lastZoom : root.space?.zoom ?? root.lastZoom
+    // or waiting, each measured against the box it glides to, so it turns from one to the other as
+    // it glides; the last of those while it shrinks out of the slot.
+    readonly property real zoom: {
+        const d = root.drawn.w;
+        if (root.loose) {
+            const box = root.looseBox;
+            return box && box.w > 0 ? d * box.s / box.w : root.lastZoom;
+        }
+        const t = tile.now.w;
+        return root.space && t > 0 ? d / t : root.lastZoom;
+    }
     property real lastZoom: 1
 
     onZoomChanged: root.lastZoom = root.zoom

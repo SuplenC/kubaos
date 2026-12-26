@@ -222,7 +222,7 @@ overview-empty           overview       OverviewShot -                laptop scr
 overview-crowded         overview       OverviewShot -                three screen fill=crowded
 overview-full            overview       OverviewShot -                three screen fill=full
 overview-gap             overview       OverviewShot -                three screen fill=gap
-overview-named           overview       OverviewShot -                laptop screen name=Studio_and_the_long_evenings
+overview-named           overview       OverviewShot -                laptop screen name=Living_room_television
 overview-crossing        overview       OverviewShot -                three desk window=term to=space:13 cross=0.55
 overview-other-slot      overview       OverviewShot -                three desk window=term to=plus:0
 overview-between         overview       OverviewShot -                three screen window=term to=between:2:2
