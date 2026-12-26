@@ -666,8 +666,9 @@ Item {
         opacity: root.n.clock * root.clockShown
         visible: opacity > 0
         layer.enabled: clock.cut
-        // Drawn scaled (a picture of the lock), its texture is sampled, never picked pixel by pixel.
-        layer.smooth: true
+        // Drawn scaled (a picture of the lock), its texture is sampled, never picked pixel by pixel;
+        // the lock itself draws it pixel for pixel.
+        layer.smooth: !root.live
         layer.effect: ShaderEffect {
             readonly property var city: cityUnder
 

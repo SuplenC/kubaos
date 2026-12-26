@@ -4,7 +4,7 @@ import KubaOS.Components as K
 
 // The lock screen's template, its moves held and stepped by hand rather than by the clock: the
 // first key at rest lands in the field, a wrong password and an unknown finger, idling back to rest,
-// opening, and a picture that never arrives.
+// opening, a picture that never arrives, and its clock sampled smoothly only in a picture of it.
 TestCase {
     id: suite
 
@@ -31,6 +31,16 @@ TestCase {
         whole: "Monday, 2 November 2026"
     }
 
+    // A picture of a lock, as the wallpaper picker draws one.
+    K.Lock {
+        id: pictured
+
+        width: lock.width
+        height: lock.height
+        visible: false
+        time: "21:47"
+    }
+
     SignalSpy {
         id: submitted
 
@@ -43,6 +53,18 @@ TestCase {
 
         target: lock
         signalName: "finished"
+    }
+
+    // The lock's clock: the item that cuts it with the city.
+    function clockOf(item: Item): var {
+        if (item.cut !== undefined && item.layer.effect)
+            return item;
+        for (const child of item.children) {
+            const found = suite.clockOf(child);
+            if (found)
+                return found;
+        }
+        return null;
     }
 
     // Steps the move playing to its end.
@@ -468,5 +490,11 @@ TestCase {
         compare(lock.tint, "");
         keyClick(Qt.Key_Return);
         compare(submitted.count, 1);
+    }
+
+    function test_the_lock_draws_its_clock_pixel_for_pixel_and_a_picture_of_it_smoothly() {
+        verify(suite.clockOf(lock) !== null);
+        verify(!suite.clockOf(lock).layer.smooth);
+        verify(suite.clockOf(pictured).layer.smooth);
     }
 }
