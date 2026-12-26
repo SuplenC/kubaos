@@ -44,6 +44,11 @@ function unchecked() {
     return "Couldn't check which apps won't quit.";
 }
 
+// The line while a restart or shut down sent is under way, which takes no other.
+function underWay(action) {
+    return action === "reboot" ? "Already restarting." : "Already shutting down.";
+}
+
 // The line once a held action meets `count` apps that won't quit.
 function waitingOn(count) {
     return count === 1 ? "Waiting on 1 app. It won't quit on its own." : `Waiting on ${count} apps. They won't quit on their own.`;

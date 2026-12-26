@@ -33,8 +33,11 @@ K.Pressable {
     // Held to its end and not let go since: it takes no second hold until the key or the button
     // comes up, whatever the card does meanwhile.
     property bool spent: false
+    // Telling the card its hold reached the end: it stays held through that, whatever the card
+    // does in answer, so the card hears the end before any letting go.
+    property bool ending: false
     readonly property bool down: root.keyDown || root.pointerDown
-    readonly property bool holding: root.held && root.enabled && !root.still && !root.spent && (root.keyDown || (root.pointerDown && root.pointerOver))
+    readonly property bool holding: root.held && root.enabled && (root.ending || !root.still && !root.spent && (root.keyDown || (root.pointerDown && root.pointerOver)))
 
     // Held to the end.
     signal committed
@@ -83,8 +86,11 @@ K.Pressable {
             if (!root.holding || root.hold < 1)
                 return;
             root.hold = 0;
-            root.spent = true;
+            root.ending = true;
             root.committed();
+            // Still down, it waits for the release; let go meanwhile, it is free.
+            root.spent = root.down;
+            root.ending = false;
         }
     }
 

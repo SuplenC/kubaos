@@ -91,6 +91,8 @@ K.Sheet {
     property bool dark: false
     // The chosen action runs past the apps' locks: Quit anyway.
     property bool anyway: false
+    // Lock asked for from the menu: the room stands at the look until the lock covers the screen.
+    property bool locking: false
 
     // A held action that met locks that couldn't be read, read again once.
     property bool retried: false
@@ -158,6 +160,16 @@ K.Sheet {
         root.acting = false;
         root.dark = false;
         root.anyway = false;
+        root.locking = false;
+        // A restart or shut down under way takes no other: opened over its dark, the dark stays.
+        if (Session.going !== "") {
+            root.acting = true;
+            if (root.room.active) {
+                root.dark = true;
+                keys.forceActiveFocus();
+                return;
+            }
+        }
         Session.readUptime();
         Session.readStart();
         Updates.readWaiting();
@@ -174,9 +186,11 @@ K.Sheet {
         root.waiting = false;
         root.keyHeld = -1;
         root.blocked = false;
-        if (root.dark)
+        // Closed in the dark of a restart or shut down under way, the dark stays: nothing cancels
+        // it. Closed for the lock, the room stands at the look until the lock covers it.
+        if (root.dark && Session.going === "")
             root.room.reveal();
-        else if (!Session.locked)
+        else if (!root.dark && !Session.locked && !root.locking)
             root.room.close(root.looked);
         root.dark = false;
     }
@@ -199,6 +213,8 @@ K.Sheet {
             return Facts.holding(root.current);
         if (root.unchecked)
             return Facts.unchecked();
+        if (Session.going !== "")
+            return Facts.underWay(Session.going);
         return Facts.lead(root.current, root.known);
     }
 
@@ -257,6 +273,7 @@ K.Sheet {
     }
 
     function lockNow(): void {
+        root.locking = true;
         Session.lockFrom(root.room.screen.name, root.room.lockLook());
     }
 
@@ -275,10 +292,13 @@ K.Sheet {
 
     // The chosen action, now that what holds it is read: asks first, or goes. Locks that couldn't
     // be read are read once more; still not read, nothing goes and the tiles come back.
+    // What follows is set before `waiting` clears: a tile pressed during the wait takes no hold
+    // in between.
     function decide(): void {
-        root.waiting = false;
-        if (!root.shown || root.chosen < 0)
+        if (!root.shown || root.chosen < 0) {
+            root.waiting = false;
             return;
+        }
         if (!Inhibitors.known) {
             if (!root.retried) {
                 root.retried = true;
@@ -288,13 +308,16 @@ K.Sheet {
             }
             root.retried = false;
             root.unchecked = true;
+            root.holding = -1;
             root.room.letGo(root.chosen);
             root.chosen = -1;
+            root.waiting = false;
             return;
         }
         root.retried = false;
         if (root.blocking.length > 0) {
             root.blocked = true;
+            root.waiting = false;
             root.room.letGo(root.chosen);
             root.room.block();
             blockerFocus.start();
@@ -302,6 +325,7 @@ K.Sheet {
             return;
         }
         root.proceed(false);
+        root.waiting = false;
     }
 
     // The chosen action, past the apps' locks when `anyway`: the room goes dark, and the action runs
@@ -338,6 +362,12 @@ K.Sheet {
         Hyprland.dispatch(Hyprland.usingLua ? `hl.dsp.focus({ window = "address:0x${address}" })` : `focuswindow address:0x${address}`);
     }
 
+    // The room goes from over the lock, unseen.
+    function standDown(): void {
+        root.locking = false;
+        root.room.standDown();
+    }
+
     // The keyboard onto a tile plays its action; the pointer too.
     onCurrentChanged: {
         root.unchecked = false;
@@ -363,21 +393,42 @@ K.Sheet {
     Connections {
         target: Session
 
-        // Locked under it (Lock, or the lid shut from the dark after Suspend): the menu goes with
-        // the room, unseen, so the desktop is as it was once unlocked.
+        // Locked under it (Lock, or the lid shut from the dark after Suspend): the menu goes, and
+        // the room stands where it is until the lock covers the screen, at most a `long`, so the
+        // desktop never shows between; then it goes, unseen, and the desktop is as it was once
+        // unlocked. Unlocked first, it goes at once.
         function onLockedChanged(): void {
-            if (!Session.locked || !root.room.active)
+            if (!root.room.active)
                 return;
+            if (!Session.locked) {
+                lockCovers.stop();
+                root.standDown();
+                return;
+            }
+            root.locking = true;
             root.dark = false;
             if (root.shown)
                 Panels.close();
-            root.room.standDown();
+            if (Session.secure)
+                root.standDown();
+            else
+                lockCovers.restart();
         }
 
-        // logind wouldn't take it, and nothing was stopped: the desktop comes back.
+        function onSecureChanged(): void {
+            if (Session.secure && lockCovers.running) {
+                lockCovers.stop();
+                root.standDown();
+            }
+        }
+
+        // logind wouldn't take it, and nothing was stopped: the desktop comes back, from the dark
+        // that stayed when the menu closed too.
         function onRefused(action: string): void {
             if (root.shown && root.dark)
                 Panels.close();
+            else if (!root.shown && root.room.active && root.room.n.black > 0)
+                root.room.reveal();
         }
     }
 
@@ -392,6 +443,14 @@ K.Sheet {
             else if (root.blocked && Inhibitors.known && root.blocking.length === 0)
                 root.unblock();
         }
+    }
+
+    // The room standing over a lock that doesn't yet cover the screen goes after a `long` anyway.
+    Timer {
+        id: lockCovers
+
+        interval: K.Tokens.duration.long
+        onTriggered: root.standDown()
     }
 
     // Lock pressed before its look had played: the look plays for a `long`, then it locks.
@@ -442,7 +501,7 @@ K.Sheet {
                 // The key that finished the hold still repeats: only a fresh press brings the
                 // desktop back.
                 event.accepted = true;
-                if (!event.isAutoRepeat && root.keyHeld < 0)
+                if (!event.isAutoRepeat && root.keyHeld < 0 && Session.going === "")
                     Panels.close();
                 return;
             }

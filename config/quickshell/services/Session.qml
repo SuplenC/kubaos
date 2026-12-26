@@ -23,6 +23,12 @@ Singleton {
     // Locked from the power menu's look at Lock: `{ screen, look }`, the screen the menu was on and
     // the look's numbers, which that screen's lock starts from. Null otherwise.
     property var lockedFrom: null
+    // Whether the lock covers every screen (`WlSessionLock.secure`, which the lock module sets):
+    // what stood over the desktop as it locked may go then.
+    property bool secure: false
+    // The reboot or power off under way ("reboot", "poweroff"), from when it is sent until
+    // `dot-session` refuses it, or empty: nothing cancels it, and no other goes meanwhile.
+    readonly property string going: leaving.running ? leaving.action : ""
 
     onLockedChanged: lockFile.setText(locked ? "locked\n" : "")
 
@@ -51,8 +57,8 @@ Singleton {
         Quickshell.execDetached(["sh", "-c", `hyprctl dispatch 'hl.dsp.dpms({ action = "enable" })'; exec dot-hypr-lid sync`]);
     }
 
-    // The power menu's Reboot or Power off didn't go ahead: logind wouldn't take it (an app's lock,
-    // another user's session), and `dot-session` stopped nothing.
+    // The power menu's Reboot or Power off didn't go ahead: logind wouldn't take it, an app holds
+    // a lock, or neither could be read, and `dot-session` stopped nothing.
     signal refused(string action)
 
     function suspend(): void {

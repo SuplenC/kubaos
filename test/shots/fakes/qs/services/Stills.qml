@@ -51,12 +51,18 @@ QtObject {
                 height: window.height ?? root.screen.height - root.top - root.gap
             }))
 
+    // Who holds the set, as `take` and `forget` name them.
+    property var holders: []
+
     function take(who: string): void {
         console.log(`stills: take for ${who}`);
+        if (!root.holders.includes(who))
+            root.holders = root.holders.concat([who]);
     }
 
     function forget(who: string): void {
         console.log(`stills: forget for ${who}`);
+        root.holders = root.holders.filter(each => each !== who);
     }
 
     function on(screen: var): var {

@@ -41,6 +41,12 @@ Scope {
         }
     }
 
+    Binding {
+        target: Session
+        property: "secure"
+        value: sessionLock.secure
+    }
+
     // The lock draws in the wallpaper's night scheme, whatever the mode.
     Binding {
         target: Theme
@@ -77,6 +83,8 @@ Scope {
     }
 
     WlSessionLock {
+        id: sessionLock
+
         locked: Session.locked
 
         LockSurface {

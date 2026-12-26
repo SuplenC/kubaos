@@ -12,6 +12,9 @@ QtObject {
     property real startSeconds: 38
     property bool asksAtStart: false
     property var lockedFrom: null
+    property bool secure: false
+    // The reboot or power off sent and not refused, as the real one's `dot-session` runs it.
+    property string going: ""
     property var calls: []
 
     signal refused(string action)
@@ -52,10 +55,25 @@ QtObject {
     }
 
     function reboot(anyway: bool): void {
-        root.called("reboot", anyway);
+        root.leave("reboot", anyway);
     }
 
     function poweroff(anyway: bool): void {
-        root.called("poweroff", anyway);
+        root.leave("poweroff", anyway);
+    }
+
+    // A second one while one is under way is dropped, as the real one drops it.
+    function leave(action: string, anyway: bool): void {
+        if (root.going !== "")
+            return;
+        root.going = action;
+        root.called(action, anyway);
+    }
+
+    // logind refused the one under way: nothing was stopped.
+    function refuse(): void {
+        const action = root.going;
+        root.going = "";
+        root.refused(action);
     }
 }

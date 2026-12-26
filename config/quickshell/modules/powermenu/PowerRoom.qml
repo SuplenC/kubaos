@@ -29,8 +29,9 @@ Item {
     // Holds the move where it stands: a shot seeks it instead.
     property bool held: false
     // Who holds the stills set for this screen's room (`Stills`): each screen's room its own, so
-    // one closing never lets go of another's.
-    readonly property string holder: `power:${root.screen?.name ?? ""}`
+    // one closing never lets go of another's. Named as it opens, and kept: an unplugged screen
+    // loses its name before the room lets go.
+    property string holder: ""
 
     readonly property var kanjis: ["日", "月", "火", "水", "木", "金", "土"]
     readonly property var windows: root.active ? Stills.on(root.screen) : []
@@ -68,6 +69,8 @@ Item {
     // stepping back.
     function open(): void {
         cycle.stop();
+        if (!root.active)
+            root.holder = `power:${root.screen?.name ?? ""}`;
         Stills.take(root.holder);
         root.active = true;
         player.stand(Room.rest(Stills.on(root.screen).length));

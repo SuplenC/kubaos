@@ -139,6 +139,8 @@ TestCase {
         Session.locked = false;
         Session.calls = [];
         Session.lockedFrom = null;
+        Session.secure = false;
+        Session.going = "";
         Inhibitors.blocking = [];
         Inhibitors.answers = true;
         Inhibitors.fails = false;
@@ -151,6 +153,9 @@ TestCase {
     }
 
     function cleanup() {
+        // An action a test sent and left under way ends here, so the dark it keeps goes too.
+        Session.going = "";
+        Session.locked = false;
         menu.shown = false;
         tryVerify(() => !menu.active && !room.active, moveEnds);
         verify(!menu.active, "the menu gone");
@@ -295,7 +300,11 @@ TestCase {
         tryVerify(() => calls("lockFrom").length === 1, K.Tokens.duration.long * 2);
         compare(Session.lockedFrom.look.windows, 0, "the lock takes the look's windows hidden");
         Session.locked = true;
-        verify(!room.active, "locked, the room stands down under the lock");
+        verify(!menu.shown);
+        verify(room.active, "the room stands at the look until the lock covers the screen");
+        compare(room.playing, "", "and plays no closing");
+        Session.secure = true;
+        verify(!room.active, "covered, the room stands down under the lock");
     }
 
     function test_locked_from_the_dark_leaves_no_black_over_the_desktop() {
@@ -304,6 +313,7 @@ TestCase {
         compare(room.n.black, 1);
 
         Session.locked = true;
+        Session.secure = true;
 
         verify(!room.active);
         compare(room.n.black, 0);
@@ -315,7 +325,7 @@ TestCase {
         keyRelease(Qt.Key_R);
         tryVerify(() => calls("reboot").length === 1, moveEnds);
 
-        Session.refused("reboot");
+        Session.refuse();
 
         verify(!menu.shown);
     }
@@ -379,9 +389,13 @@ TestCase {
     function test_a_hold_ending_while_the_apps_are_read_waits_for_them() {
         Inhibitors.answers = false;
         holdKey(Qt.Key_D);
+        const dusk = room.n.dark;
         keyRelease(Qt.Key_D);
         verify(menu.waiting, "it waits for the answer");
         verify(!menu.dark);
+        wait(K.Tokens.duration.slow);
+        verify(room.playing !== "look", "the hold's end isn't taken for letting go");
+        verify(room.n.dark >= dusk - 0.01, "the room stays at the hold's dark while it waits");
 
         Inhibitors.next = suite.zedAndKitty;
         Inhibitors.answer();
@@ -477,6 +491,274 @@ TestCase {
         verify(menu.blocked, "a failed read is no app quitting");
         compare(menu.blocking.length, 2, "the last list stays");
         compare(Session.calls, []);
+    }
+
+    function pressTile(name) {
+        const it = tile(name);
+        mouseMove(it, it.width / 2, it.height / 2);
+        mousePress(it, it.width / 2, it.height / 2);
+    }
+
+    function releaseTile(name) {
+        const it = tile(name);
+        mouseRelease(it, it.width / 2, it.height / 2);
+    }
+
+    function test_a_tile_pressed_during_the_wait_takes_no_hold_and_the_one_held_runs() {
+        Inhibitors.answers = false;
+        pressTile("Shut down");
+        tryVerify(() => menu.waiting, hold * 3, "Shut down held to its end, waiting on the read");
+        releaseTile("Shut down");
+        pressTile("Restart");
+        wait(hold / 2);
+        compare(menu.holding, -1, "no hold while it waits");
+
+        Inhibitors.answer();
+
+        compare(menu.current, 4, "still on Shut down");
+        compare(menu.holding, -1, "Restart took no hold as the wait ended");
+        tryVerify(() => Session.calls.length > 0, moveEnds);
+        releaseTile("Restart");
+        wait(hold * 2);
+        compare(Session.calls, [["poweroff", false]], "the one held to its end, once");
+    }
+
+    function test_a_failed_read_then_one_that_finds_apps_asks_first() {
+        Inhibitors.fails = true;
+        Inhibitors.answers = false;
+        keyPress(Qt.Key_D);
+        tryVerify(() => menu.waiting, hold * 3);
+        Inhibitors.answer();
+        verify(menu.waiting, "read once more");
+
+        Inhibitors.fails = false;
+        Inhibitors.next = suite.zedAndKitty;
+        Inhibitors.answer();
+        keyRelease(Qt.Key_D);
+
+        verify(menu.blocked, "the apps it found ask first");
+        compare(menu.chosen, 4);
+        compare(Session.calls, []);
+    }
+
+    function test_esc_during_the_second_read_then_its_late_answer_does_nothing() {
+        Inhibitors.fails = true;
+        Inhibitors.answers = false;
+        holdKey(Qt.Key_D);
+        keyRelease(Qt.Key_D);
+        Inhibitors.answer();
+        verify(menu.waiting && Inhibitors.reading, "read once more");
+
+        keyClick(Qt.Key_Escape);
+        verify(!menu.shown);
+        Inhibitors.fails = false;
+        Inhibitors.answer();
+
+        wait(moveEnds / 2);
+        compare(Session.calls, []);
+    }
+
+    function test_esc_while_waiting_then_a_late_answer_does_nothing() {
+        Inhibitors.answers = false;
+        holdKey(Qt.Key_R);
+        keyRelease(Qt.Key_R);
+        verify(menu.waiting);
+
+        keyClick(Qt.Key_Escape);
+        Inhibitors.answer();
+
+        wait(moveEnds / 2);
+        compare(Session.calls, []);
+    }
+
+    function test_another_panel_taking_over_while_waiting_runs_nothing() {
+        Inhibitors.answers = false;
+        holdKey(Qt.Key_O);
+        keyRelease(Qt.Key_O);
+        verify(menu.waiting);
+
+        // The frame shows another panel: the menu is closed under it.
+        menu.shown = false;
+        Inhibitors.answer();
+
+        wait(moveEnds / 2);
+        compare(Session.calls, []);
+    }
+
+    function test_quit_anyway_after_a_failed_reread_shuts_down_past_the_locks() {
+        Inhibitors.blocking = suite.zedAndKitty;
+        holdKey(Qt.Key_D);
+        keyRelease(Qt.Key_D);
+        verify(menu.blocked);
+        Inhibitors.fails = true;
+        Inhibitors.refresh();
+        verify(menu.blocked);
+
+        const quit = quitAnyway();
+        tryVerify(() => card().blocker.first.activeFocus, K.Tokens.duration.medium * 3);
+        quit.forceActiveFocus();
+        keyPress(Qt.Key_Return);
+        tryVerify(() => menu.dark, hold * 3);
+        keyRelease(Qt.Key_Return);
+
+        tryVerify(() => Session.calls.length > 0, moveEnds);
+        compare(Session.calls, [["poweroff", true]]);
+    }
+
+    function test_quit_anyway_for_log_out_logs_out() {
+        Inhibitors.blocking = suite.zedAndKitty;
+        holdKey(Qt.Key_O);
+        keyRelease(Qt.Key_O);
+        verify(menu.blocked);
+
+        const quit = quitAnyway();
+        tryVerify(() => card().blocker.first.activeFocus, K.Tokens.duration.medium * 3);
+        quit.forceActiveFocus();
+        keyPress(Qt.Key_Return);
+        tryVerify(() => menu.dark, hold * 3);
+        keyRelease(Qt.Key_Return);
+
+        tryVerify(() => Session.calls.length > 0, moveEnds);
+        compare(Session.calls, [["logout", false]]);
+    }
+
+    function test_a_reread_under_the_blocker_with_other_apps_names_them() {
+        Inhibitors.blocking = suite.zedAndKitty;
+        holdKey(Qt.Key_D);
+        keyRelease(Qt.Key_D);
+        verify(menu.blocked);
+
+        Inhibitors.next = [suite.zedAndKitty[1]];
+        Inhibitors.refresh();
+
+        verify(menu.blocked);
+        compare(menu.blockers.map(each => each.who), ["kitty"]);
+        compare(menu.said, Facts.waitingOn(1));
+    }
+
+    function test_a_tile_held_again_by_key_after_a_release_runs() {
+        Inhibitors.fails = true;
+        keyPress(Qt.Key_O);
+        tryVerify(() => menu.unchecked, hold * 3);
+        keyRelease(Qt.Key_O);
+
+        Inhibitors.fails = false;
+        holdKey(Qt.Key_O);
+        keyRelease(Qt.Key_O);
+
+        tryVerify(() => calls("logout").length === 1, moveEnds);
+    }
+
+    function test_a_tile_held_again_by_pointer_after_a_release_runs() {
+        Inhibitors.fails = true;
+        pressTile("Log out");
+        tryVerify(() => menu.unchecked, hold * 3);
+        releaseTile("Log out");
+
+        Inhibitors.fails = false;
+        pressTile("Log out");
+        tryVerify(() => menu.dark, hold * 3);
+        releaseTile("Log out");
+
+        tryVerify(() => calls("logout").length === 1, moveEnds);
+    }
+
+    function test_a_tile_pressed_while_the_blocker_asks_then_a_close_leaves_nothing() {
+        Inhibitors.blocking = suite.zedAndKitty;
+        holdKey(Qt.Key_D);
+        keyRelease(Qt.Key_D);
+        verify(menu.blocked);
+        // A fresh press: the tile has never held, so only the menu's guard keeps it from holding.
+        pressTile("Restart");
+
+        menu.shown = false;
+
+        tryVerify(() => !room.active, moveEnds, `the room stood down, still playing "${room.playing}"`);
+        releaseTile("Restart");
+        compare(Session.calls, []);
+    }
+
+    function test_a_key_once_shut_down_is_sent_keeps_the_dark() {
+        holdKey(Qt.Key_D);
+        keyRelease(Qt.Key_D);
+        tryVerify(() => Session.calls.length > 0, moveEnds);
+
+        keyClick(Qt.Key_A);
+
+        verify(menu.shown, "nothing cancels it, so nothing comes back");
+        compare(room.n.black, 1);
+        Session.refuse();
+        verify(!menu.shown, "refused, the desktop comes back");
+    }
+
+    function test_closed_once_sent_the_dark_stays_and_no_second_action_goes() {
+        holdKey(Qt.Key_D);
+        keyRelease(Qt.Key_D);
+        tryVerify(() => Session.calls.length > 0, moveEnds);
+
+        menu.shown = false;
+        wait(moveEnds / 4);
+        verify(room.active, "the dark stays over the desktop");
+        compare(room.n.black, 1);
+
+        menu.shown = true;
+        tryVerify(() => menu.dark && menu.acting, K.Tokens.duration.scene, "opened again over it, it takes nothing");
+        keyPress(Qt.Key_R);
+        wait(hold * 2);
+        keyRelease(Qt.Key_R);
+        compare(Session.calls, [["poweroff", false]]);
+
+        Session.refuse();
+        tryVerify(() => !menu.shown && room.n.black === 0, moveEnds, "refused, the desktop comes back");
+    }
+
+    function test_after_a_refusal_it_can_be_tried_again() {
+        holdKey(Qt.Key_R);
+        keyRelease(Qt.Key_R);
+        tryVerify(() => Session.calls.length > 0, moveEnds);
+        Session.refuse();
+        verify(!menu.shown);
+        tryVerify(() => !room.active, moveEnds);
+
+        open();
+        holdKey(Qt.Key_R);
+        keyRelease(Qt.Key_R);
+
+        tryVerify(() => Session.calls.length === 2, moveEnds);
+        compare(Session.calls, [["reboot", false], ["reboot", false]]);
+    }
+
+    function test_the_room_goes_from_over_a_lock_that_never_says_it_covers() {
+        keyClick(Qt.Key_L);
+        tryVerify(() => calls("lockFrom").length === 1, K.Tokens.duration.long * 2);
+
+        Session.locked = true;
+        verify(room.active);
+
+        tryVerify(() => !room.active, K.Tokens.duration.long * 2, "gone after a long at most");
+    }
+
+    function test_unlocked_before_the_lock_covers_the_room_goes_at_once() {
+        keyClick(Qt.Key_L);
+        tryVerify(() => calls("lockFrom").length === 1, K.Tokens.duration.long * 2);
+        Session.locked = true;
+        verify(room.active);
+
+        Session.locked = false;
+
+        verify(!room.active);
+    }
+
+    function test_the_stills_are_let_go_by_the_name_they_were_taken_by() {
+        verify(Stills.holders.includes("power:HEADLESS-1"));
+
+        // Unplugged, a screen loses its name before the room lets go.
+        Stills.screen.name = "";
+        menu.shown = false;
+        tryVerify(() => !room.active, moveEnds);
+        Stills.screen.name = "HEADLESS-1";
+
+        compare(Stills.holders.filter(each => each.startsWith("power:")), []);
     }
 
     function card() {
