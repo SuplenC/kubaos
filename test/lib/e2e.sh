@@ -4748,10 +4748,16 @@ shutdown_splash_migration() {
 # GRUB's theme with its old fonts. It installs both themes, Geist Mono and the
 # .pf2 fonts theme.txt names, removes the fonts neither uses, and the hook
 # links the monospace font the theme has; in a container it leaves the
-# initramfs and grub.cfg alone. Then a second run, which changes nothing.
+# initramfs and grub.cfg alone. Then a second run, which changes nothing, and
+# a run on a machine with a tall panel, which takes the @2x theme. The
+# container shows the host's screens under /sys/class/drm, so every run is
+# given its own list of screens (KUBAOS_DRM_DIR), first an empty one.
 boot_theme_migration() {
-  local mig out ply=/usr/share/plymouth/themes/kubaos grub=/boot/grub/themes/kubaos spec ttf name dest
+  local mig out drm ply=/usr/share/plymouth/themes/kubaos grub=/boot/grub/themes/kubaos spec ttf name dest
+  local -x KUBAOS_DRM_DIR
   mig="$(ls "$REPO"/migrations/system/*-boot-theme-tokens.sh)"
+  drm="$(mktemp -d)"
+  KUBAOS_DRM_DIR="$drm"
   rm -rf "$ply" "$grub"
   install -d "$ply" "$grub"
   echo '# the theme of an older release' >"$ply/kubaos.script"
@@ -4784,7 +4790,18 @@ boot_theme_migration() {
     echo "FAIL the boot-theme-tokens migration changed something on its second run (above)"
     return 1
   fi
-  echo "ok   the boot-theme-tokens migration: both themes, Geist Mono and GRUB's fonts, nothing on a second run"
+
+  install -d "$drm/card1-eDP-1"
+  echo connected >"$drm/card1-eDP-1/status"
+  echo 2880x1800 >"$drm/card1-eDP-1/modes"
+  out="$(KUBAOS_DIR="$REPO" bash -euo pipefail "$mig" 2>&1)" || { echo "FAIL $mig, with a tall panel:"; echo "$out" | tail; return 1; }
+  cmp -s "$REPO/system/files/grub/kubaos/theme@2x.txt" "$grub/theme.txt" ||
+    { echo "FAIL a 2880x1800 panel didn't get the @2x GRUB theme"; return 1; }
+  while IFS= read -r spec; do
+    IFS='|' read -r ttf _ _ name <<<"$spec"
+    [[ -s $grub/$name.pf2 ]] || { echo "FAIL no $grub/$name.pf2 for $ttf, which theme@2x.txt names"; return 1; }
+  done < <(bash -c 'source "$1/system/lib.sh"; grub_theme_fonts "$1/system/files/grub/kubaos/theme@2x.txt"' _ "$REPO")
+  echo "ok   the boot-theme-tokens migration: both themes, Geist Mono and GRUB's fonts, nothing on a second run, the @2x theme on a tall panel"
   plymouth_hook_fonts || return 1
 }
 
