@@ -434,8 +434,9 @@ keywords = ["video wallpaper", "motion", "still"]
 run = ["qs", "ipc", "call", "wallpaper", "animate", "never"]
 
 # Wallpaper depth, the lock's clock behind the city (kubaos depth), listed
-# only while the wallpaper-depth Suite is installed. Each applies at once and
-# is kept in ~/.config/kubaos/desktop/wallpapers/depth.toml.
+# only while the wallpaper-depth Suite is installed, but for one wallpaper's
+# depth off and on, which KubaOS's own sets have without it. Each applies at
+# once and is kept in ~/.config/kubaos/desktop/wallpapers/depth.toml.
 
 [extensions.kubaos.actions.wallpaper-depth-on]
 title = "Turn wallpaper depth on"
@@ -472,26 +473,20 @@ shown_when = [
 ]
 
 [extensions.kubaos.actions.wallpaper-depth-skip]
-title = "No cut-out on this wallpaper"
+title = "Depth off on this wallpaper"
 subtitle = "The lock's clock stays in front of the current wallpaper"
 icon = "preferences-desktop-wallpaper"
-keywords = ["wallpaper depth", "lock screen", "clock", "skip"]
+keywords = ["wallpaper depth", "cut-out", "lock screen", "clock", "skip"]
 run = ["kubaos", "depth", "skip"]
-shown_when = [
-  { state = "kubaos.suites.wallpaper-depth", is = true },
-  { state = "wallpapers.depth-skipped", is = false },
-]
+shown_when = { state = "wallpapers.depth-skipped", is = false }
 
 [extensions.kubaos.actions.wallpaper-depth-unskip]
-title = "Cut this wallpaper out again"
-subtitle = "Gives the current wallpaper its cut-out back"
+title = "Depth on this wallpaper again"
+subtitle = "The current wallpaper's city stands in front of the lock's clock again"
 icon = "preferences-desktop-wallpaper"
-keywords = ["wallpaper depth", "lock screen", "clock"]
+keywords = ["wallpaper depth", "cut-out", "lock screen", "clock"]
 run = ["kubaos", "depth", "unskip"]
-shown_when = [
-  { state = "kubaos.suites.wallpaper-depth", is = true },
-  { state = "wallpapers.depth-skipped", is = true },
-]
+shown_when = { state = "wallpapers.depth-skipped", is = true }
 
 [extensions.kubaos.actions.wallpaper-depth-push]
 title = "Set the lock's push"

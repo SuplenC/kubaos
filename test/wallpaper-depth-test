@@ -284,13 +284,13 @@ redo_stops_the_unit_empties_the_folder_and_queues_it_even_when_up_to_date() {
   expect "units started" "$(calls systemd-run)" 1
 }
 
-forget_stops_the_unit_and_deletes_the_folder() {
+halt_stops_the_unit_and_keeps_the_folder() {
   queue job "$PICTURE"
 
-  queue forget "$PICTURE"
+  queue halt "$PICTURE"
 
   grep -qx -- "--user stop --quiet kubaos-depth-$(key "$PICTURE").service" "$LOG/systemctl"
-  [[ ! -e $(folder "$PICTURE") && -d $H/.cache/kubaos/wallpapers ]]
+  [[ -f $(folder "$PICTURE")/source ]]
 }
 
 stop_stops_every_pictures_unit() {
@@ -320,13 +320,13 @@ needs_kubaos_an_unreadable_settings_file_is_the_defaults() {
   expect "units started" "$(calls systemd-run)" 1
 }
 
-needs_kubaos_skipping_this_wallpaper_forgets_it_and_unskipping_queues_it_again() {
+needs_kubaos_skipping_this_wallpaper_keeps_its_cut_out_and_unskipping_needs_no_new_run() {
   dot_theme with-queue set "$PICTURE"
   queue job "$PICTURE"
 
   depth skip
 
-  [[ ! -e $(folder "$PICTURE") ]]
+  [[ -f $(folder "$PICTURE")/source ]]
   expect "the skip list" "$(depth show | sed -n 2p)" "$PICTURE"
   grep -qx -- "--user stop --quiet kubaos-depth-$(key "$PICTURE").service" "$LOG/systemctl"
   dot_theme with-queue set "$PICTURE"
@@ -335,6 +335,15 @@ needs_kubaos_skipping_this_wallpaper_forgets_it_and_unskipping_queues_it_again()
   depth unskip
 
   expect "the skip list" "$(depth show | sed -n 2p)" ""
+  expect "units started" "$(calls systemd-run)" 1
+}
+
+needs_kubaos_unskipping_a_wallpaper_whose_run_was_stopped_queues_it_again() {
+  dot_theme with-queue set "$PICTURE"
+
+  depth skip
+  depth unskip
+
   expect "units started" "$(calls systemd-run)" 2
 }
 
@@ -379,10 +388,11 @@ for t in a_new_picture_starts_one_low_priority_unit_named_for_it \
   login_queues_the_wallpaper_again_when_the_theme_is_up_to_date \
   without_the_suite_setting_a_wallpaper_does_nothing_more \
   redo_stops_the_unit_empties_the_folder_and_queues_it_even_when_up_to_date \
-  forget_stops_the_unit_and_deletes_the_folder stop_stops_every_pictures_unit \
+  halt_stops_the_unit_and_keeps_the_folder stop_stops_every_pictures_unit \
   needs_kubaos_with_depth_off_or_the_picture_skipped_the_queue_starts_nothing \
   needs_kubaos_an_unreadable_settings_file_is_the_defaults \
-  needs_kubaos_skipping_this_wallpaper_forgets_it_and_unskipping_queues_it_again \
+  needs_kubaos_skipping_this_wallpaper_keeps_its_cut_out_and_unskipping_needs_no_new_run \
+  needs_kubaos_unskipping_a_wallpaper_whose_run_was_stopped_queues_it_again \
   needs_kubaos_turning_depth_off_stops_every_unit_and_on_queues_this_wallpaper \
   needs_kubaos_redo_queues_this_wallpaper_again_and_refuses_one_without_a_cut_out; do
   name=${t#needs_kubaos_}

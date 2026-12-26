@@ -562,7 +562,7 @@ fn a_list_of_states_shows_an_action_only_while_each_holds() {
 }
 
 #[test]
-fn the_wallpaper_depth_items_of_kubaos_toml_show_only_while_the_suite_is_installed() {
+fn the_wallpaper_depth_items_of_kubaos_toml_show_while_the_suite_is_installed_but_one_wallpapers_depth() {
     let (registry, _) = Registry::from_config(&shipped(), &crate::toggles::ids());
     let items = [
         "wallpaper-depth-on",
@@ -585,12 +585,17 @@ fn the_wallpaper_depth_items_of_kubaos_toml_show_only_while_the_suite_is_install
             .with("wallpapers.depth-skipped", Reading::Bool(skipped))
     };
 
+    // A shipped picture has its depth without the Suite: its own off and on are always there.
     for on in [true, false] {
         for skipped in [true, false] {
             let removed = installed(on, skipped).with("kubaos.suites.wallpaper-depth", Reading::Bool(false));
             assert_eq!(
                 depth_items(&removed),
-                Vec::<String>::new(),
+                [if skipped {
+                    "wallpaper-depth-unskip"
+                } else {
+                    "wallpaper-depth-skip"
+                }],
                 "on {on}, skipped {skipped}"
             );
         }

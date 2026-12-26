@@ -3,8 +3,8 @@
 //!   kubaos depth on               depth for your own pictures; queues the current wallpaper
 //!   kubaos depth off              no depth for them; stops every waiting or running run
 //!   kubaos depth redo [PICTURE]   make the cut-out again, even when it is up to date
-//!   kubaos depth skip [PICTURE]   no cut-out on the picture; stops its run, removes its results
-//!   kubaos depth unskip [PICTURE] cut the picture out again; queues it
+//!   kubaos depth skip [PICTURE]   no cut-out on the picture; stops its run, keeps what it made
+//!   kubaos depth unskip [PICTURE] its cut-out again; queues it when it isn't made yet
 //!   kubaos depth push <0-0.05>    how far the wallpaper comes toward you in the lock motion
 //!   kubaos depth show             print the settings, then the skipped pictures, one a line
 //!
@@ -195,7 +195,7 @@ fn skip(paths: &Paths, picture: &Path) -> ExitCode {
     if let Err(e) = wallpaper_depth::skip(&paths.settings, picture) {
         return failed(&e);
     }
-    queue_quietly(&["forget".as_ref(), picture.as_os_str()])
+    queue_quietly(&["halt".as_ref(), picture.as_os_str()])
 }
 
 fn unskip(paths: &Paths, picture: &Path) -> ExitCode {

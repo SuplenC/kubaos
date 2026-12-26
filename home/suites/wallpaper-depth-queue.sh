@@ -10,7 +10,7 @@
 #                                      give it no cut-out
 #   kubaos-depth-queue redo PICTURE    stop its unit, empty its folder and queue
 #                                      it again
-#   kubaos-depth-queue forget PICTURE  stop its unit and delete its folder
+#   kubaos-depth-queue halt PICTURE    stop its unit, keeping what it has made
 #   kubaos-depth-queue stop            stop every picture's unit
 #   kubaos-depth-queue job PICTURE     the unit's command: wait for AC power, run
 #                                      the tool, record what the folder was made from
@@ -45,7 +45,7 @@ RESULTS="$HOME/.cache/kubaos/wallpapers"
 AC_POLL="${KUBAOS_DEPTH_AC_POLL:-60}"
 
 usage() {
-  echo "usage: kubaos-depth-queue PICTURE | redo PICTURE | forget PICTURE | stop | job PICTURE" >&2
+  echo "usage: kubaos-depth-queue PICTURE | redo PICTURE | halt PICTURE | stop | job PICTURE" >&2
   exit 2
 }
 
@@ -130,13 +130,13 @@ redo() {
   queue "$1"
 }
 
-forget() {
+# A skipped picture keeps its folder: turned back on, a finished cut-out needs no new run.
+halt() {
   stop_unit "$1"
-  rm -rf -- "${RESULTS:?}/$(key_of "$1")"
 }
 
 case ${1:-} in
-  redo | forget)
+  redo | halt)
     (($# == 2)) && [[ $2 == /* ]] || usage
     "$1" "$2"
     ;;

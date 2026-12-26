@@ -11,8 +11,8 @@
 # grows by: 0 holds it still, 0.05 at most. Default 0.025.
 # push = 0.025
 #
-# Pictures that never get a cut-out, by path, shipped or your own. "No cut-out on this
-# wallpaper" in the Command menu adds the current one; "Cut this wallpaper out again"
+# Pictures that never get a cut-out, by path, shipped or your own. "Depth off on this
+# wallpaper" in the Command menu adds the current one; "Depth on this wallpaper again"
 # takes it out.
 # skip = ["/home/you/Pictures/wallpapers/harbour.jpg"]
 #
