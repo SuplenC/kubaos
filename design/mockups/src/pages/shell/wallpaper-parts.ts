@@ -542,8 +542,8 @@ export function gallery(options: GalleryOptions = {}): HTMLElement {
   room.append(floorsPanel);
 
   // The bar, the shortcuts and the tooltips.
-  const bar = document.createElement("span");
-  bar.className = "gl-bar";
+  const bar = glass(document.createElement("span"));
+  bar.classList.add("gl-bar");
   const shortcutsMade = shortcutsButton(PICKER_KEYS, { shown: options.shortcuts ?? false });
   shortcutsMade.element.classList.add("gl-info");
   const tip = document.createElement("span");
@@ -743,7 +743,8 @@ export function gallery(options: GalleryOptions = {}): HTMLElement {
     }
     const actions = buttonBar({
       antagonists: [{ label: "Cancel" }],
-      protagonists: [{ label: "Apply", kind: "Filled" }, ...(S.view === "lock" ? [{ label: "Clock", kind: "Text" as const, icon: "schedule" }, { label: S.awake ? "Rest" : "Wake", kind: "Text" as const }] : [])],
+      // An empty floor has nothing in front to apply.
+      protagonists: [{ label: "Apply", kind: "Filled", ...(hung ? {} : { disabled: true }) }, ...(S.view === "lock" ? [{ label: "Clock", kind: "Text" as const, icon: "schedule" }, { label: S.awake ? "Rest" : "Wake", kind: "Text" as const }] : [])],
       size: "Sm",
     });
     tipOn(actions.antagonists[0]!, "Cancel", "Esc");

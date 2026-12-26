@@ -407,7 +407,8 @@
   );
 }
 
-/* The bar along the foot: glass, a pill, `space.s8` round its small controls. */
+/* The bar along the foot: the shell's glass (`glass()`), a pill, `space.s8` round its small
+   controls. */
 .gl-bar {
   position: absolute;
   /* Centred across the screen on whole device pixels, as the builds centre: the odd one goes
@@ -423,8 +424,6 @@
   gap: var(--space-s16);
   padding: var(--space-s8);
   border-radius: var(--radius-full);
-  background: rgb(from var(--color-surface) r g b / var(--opacity-glass));
-  backdrop-filter: blur(var(--size-lock_blur));
   white-space: nowrap;
   transition: translate var(--motion-long) var(--easing-emphasized_decel);
 }
@@ -474,7 +473,12 @@
   display: flex;
   align-items: center;
   gap: var(--space-s16);
-  padding-right: var(--space-s16);
+}
+
+/* The room after the lead's rule, inside the cell that shrinks: as the cell's own padding it would
+   keep it open by that much, shut. */
+.gl-bar-lead .gl-bar-rule {
+  margin-right: var(--space-s16);
 }
 
 /* The step's two buttons each ease their own width, from nothing to their own. As two tracks of one
@@ -486,6 +490,9 @@
 }
 
 .gl-step-pair > * {
+  /* A box of its own, not a line: a line box round the button would stand it taller than the bar's
+     tokens and off their middle. */
+  display: flex;
   flex: none;
   width: 0;
   transition:
