@@ -112,7 +112,9 @@ pub fn words(description: &str) -> String {
     if !description.lines().any(bullet) {
         return description.trim().to_owned();
     }
-    let mut lines = description.lines().skip_while(|line| !line.trim_start().starts_with("* WHAT"));
+    let mut lines = description
+        .lines()
+        .skip_while(|line| !line.trim_start().starts_with("* WHAT"));
     let Some(first) = lines.next() else {
         return String::new();
     };

@@ -43,5 +43,8 @@ fn an_alert_with_no_bullets_says_its_description_as_it_is() {
 #[test]
 fn bullets_with_no_what_say_nothing() {
     assert_eq!(words("* WHERE...Seattle.\n\n* WHEN...Until 3 PM."), "");
-    assert_eq!(words("* WHAT...Gusts to 50 mph.\n* WHERE...Seattle."), "Gusts to 50 mph.");
+    assert_eq!(
+        words("* WHAT...Gusts to 50 mph.\n* WHERE...Seattle."),
+        "Gusts to 50 mph."
+    );
 }

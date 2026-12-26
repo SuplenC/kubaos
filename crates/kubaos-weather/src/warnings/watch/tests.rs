@@ -697,7 +697,13 @@ fn a_slow_failed_fetch_of_the_areas_waits_from_when_it_failed() {
 
     let mut counted = Vec::new();
     let half = MINUTE / 2;
-    for after in [0, 5 * MINUTE + half, 6 * MINUTE + half, 12 * MINUTE + half, 13 * MINUTE + half] {
+    for after in [
+        0,
+        5 * MINUTE + half,
+        6 * MINUTE + half,
+        12 * MINUTE + half,
+        13 * MINUTE + half,
+    ] {
         ticks.store(after, Ordering::SeqCst);
         read(&mut watcher, &fetch, dir.path(), night() + after);
         counted.push(downloads(&fetch));
@@ -736,7 +742,9 @@ fn a_read_waiting_behind_a_failed_fetch_of_the_areas_does_not_fetch_them_again()
             let running = Arc::clone(&fetch);
             let run = thread::spawn(move || job.run(running.as_ref()));
             if downloads(&fetch) == 0 {
-                was_asked.recv_timeout(Duration::from_secs(10)).expect("the first fetches the file");
+                was_asked
+                    .recv_timeout(Duration::from_secs(10))
+                    .expect("the first fetches the file");
             }
             run
         })
@@ -770,7 +778,9 @@ fn a_city_with_areas_kept_is_placed_at_once_while_another_read_refreshes_them() 
         let fetch = Arc::clone(&fetch);
         thread::spawn(move || refresh.run(fetch.as_ref()))
     };
-    was_asked.recv_timeout(Duration::from_secs(10)).expect("the refresh asks the hub");
+    was_asked
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the refresh asks the hub");
     let (done, placed) = mpsc::channel();
     {
         let fetch = Arc::clone(&fetch);
@@ -816,7 +826,10 @@ fn a_document_that_cannot_be_read_is_asked_once_a_read_however_many_blocks_name_
     let start = feed[..named].rfind("<entry>").expect("its start");
     let end = named + feed[named..].find("</entry>").expect("its end") + "</entry>".len();
     let other_block = feed[start..end].replace("index_info=1", "index_info=0");
-    fetch.answer(FEED, format!("{}{other_block}{}", &feed[..end], &feed[end..]).into_bytes());
+    fetch.answer(
+        FEED,
+        format!("{}{other_block}{}", &feed[..end], &feed[end..]).into_bytes(),
+    );
     fetch.offline(FOG_DOCUMENT);
     let mut watcher = watching(&koszalin());
 
