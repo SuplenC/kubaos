@@ -3,7 +3,7 @@ import QtTest
 import "../../config/quickshell/modules/bar" as Bar
 
 // A circle of the mute pill and now playing under the wheel: a notch up or down steps once, a
-// sideways swipe not at all.
+// touchpad's small turns step once they make a notch, and a mostly sideways swipe not at all.
 TestCase {
     id: suite
 
@@ -42,5 +42,28 @@ TestCase {
         compare(scrolls.count, 2);
         compare(scrolls.signalArguments[0][0], 1);
         compare(scrolls.signalArguments[1][0], -1);
+    }
+
+    function test_small_turns_step_once_they_make_a_notch() {
+        const circle = createTemporaryObject(circleOf, suite);
+        scrolls.target = circle;
+        scrolls.clear();
+
+        for (let i = 0; i < 3; i++)
+            mouseWheel(circle, circle.width / 2, circle.height / 2, 0, 30);
+        compare(scrolls.count, 0);
+        mouseWheel(circle, circle.width / 2, circle.height / 2, 0, 30);
+        compare(scrolls.count, 1);
+        compare(scrolls.signalArguments[0][0], 1);
+    }
+
+    function test_a_swipe_more_sideways_than_up_steps_nothing() {
+        const circle = createTemporaryObject(circleOf, suite);
+        scrolls.target = circle;
+        scrolls.clear();
+
+        for (let i = 0; i < 4; i++)
+            mouseWheel(circle, circle.width / 2, circle.height / 2, 40, -38);
+        compare(scrolls.count, 0);
     }
 }

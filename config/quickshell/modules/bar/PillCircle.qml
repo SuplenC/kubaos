@@ -48,15 +48,25 @@ Item {
     MouseArea {
         id: mouse
 
+        // The wheel's turn not yet a whole notch: a touchpad sends it in pieces.
+        property real wheelTurn: 0
+
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: root.pressed()
         onWheel: wheel => {
             wheel.accepted = root.wheels;
-            // A sideways swipe has no up or down to step.
-            if (root.wheels && wheel.angleDelta.y !== 0)
-                root.scrolled(wheel.angleDelta.y > 0 ? 1 : -1);
+            // A swipe more sideways than up or down has no step in it.
+            if (!root.wheels || Math.abs(wheel.angleDelta.y) <= Math.abs(wheel.angleDelta.x))
+                return;
+            // A wheel's notch is 120 (Qt's QWheelEvent::angleDelta), up positive.
+            mouse.wheelTurn += wheel.angleDelta.y;
+            const notches = Math.trunc(mouse.wheelTurn / 120);
+            if (notches === 0)
+                return;
+            mouse.wheelTurn -= notches * 120;
+            root.scrolled(notches);
         }
     }
 
