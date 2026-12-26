@@ -34,9 +34,11 @@ QtObject {
             made.push(() => driver.picker.pickFolder(2));
         else if (driver.state === "one")
             made.push(() => driver.picker.pickFolder(1));
+        else if (["longname", "fulllongname", "notarrived"].includes(driver.state))
+            // Its picture hangs first, before the applied one the gallery opens on.
+            made.push(() => driver.picker.move(-1));
         else {
-            const first = ["current", "longname", "fulllongname", "notarrived"].includes(driver.state);
-            const at = first ? 0 : driver.state === "disabled" ? 4 : driver.state === "video" ? 3 : 2;
+            const at = driver.state === "current" ? 0 : driver.state === "disabled" ? 4 : driver.state === "video" ? 3 : 2;
             for (let i = 0; i < at; i += 1)
                 made.push(() => driver.picker.move(1));
         }
