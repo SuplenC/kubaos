@@ -25,7 +25,8 @@ The wallpaper picker's stand-in reads its fixtures from `qs/services/fixtures.js
 harness's empty one: each picture the stand-in lists has its scheme, matugen's JSON as `dot-theme
 scheme` makes it (kept in the shots' cache by the picture's path, as the sets are pinned), and the
 two pictures the mockup's depth layers are cut for have their `.depth` folder in OUT, the layers
-made PNG as the contract names them.
+made PNG as the contract names them. One picture is linked under the picker's longest name too
+(OUT/named), with its scheme, for the driver's long-name states.
 """
 
 import hashlib
@@ -55,6 +56,9 @@ def fill(path: pathlib.Path, wallpapers: str, icons: str) -> None:
 
 # The pictures whose depth layers the mockups carry, by their set.
 DEPTH = {"japanese": ["shinjuku-purple-hour", "tokyo-tower-blue-hour"]}
+# The picker's longest name, 40 letters as the mockup's (`content.text`), on a picture of the sets.
+LONG_NAME = "kabukicho-rain-after-the-last-train-home"
+LONG_NAME_OF = "shinjuku/kabukicho-red-gate.jpg"
 MATUGEN_CONFIG = "[config]\nversion_check = false\ncaching = false\n\n[templates]\n"
 
 
@@ -90,6 +94,11 @@ def fixtures(tree: pathlib.Path, harness: pathlib.Path, out: pathlib.Path, wallp
     # A video's colours are its poster's, as `dot-theme scheme` takes them.
     source = {p: re.sub(r"\.mp4$", ".poster.jpg", p).replace("@WALLPAPERS@", wallpapers) for p in pictures}
     schemes = {p.replace("@WALLPAPERS@", wallpapers): scheme(source[p], out) for p in pictures}
+    # A picture under a name at the toolbar's length, for the placard's and the full screen's longest.
+    named = out / "named" / f"{LONG_NAME}.jpg"
+    named.parent.mkdir(parents=True, exist_ok=True)
+    named.symlink_to(f"{wallpapers}/{LONG_NAME_OF}")
+    schemes[str(named)] = schemes[f"{wallpapers}/{LONG_NAME_OF}"]
     depth = out / "depth"
     assets = tree / "design/mockups/src/assets/lock"
     for folder, names in DEPTH.items():
@@ -104,6 +113,7 @@ def fixtures(tree: pathlib.Path, harness: pathlib.Path, out: pathlib.Path, wallp
         "// Made by stage.py: each listed picture's scheme by its path, and where the depth folders are.\n"
         f"var schemes = {json.dumps(schemes)};\n"
         f"var depth = {json.dumps(str(depth))};\n"
+        f"var named = {json.dumps(str(named))};\n"
     )
 
 

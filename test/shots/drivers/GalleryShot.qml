@@ -12,9 +12,13 @@ import qs.modules.wallpaper
 //
 // VIEW: picture, desktop or lock. STATE: rest (or none: the third picture, Tokyo Tower, in front),
 // lit (a control's tooltip: the next view's tab, or Wake), open (the shortcuts), disabled (the
-// fifth, with no cut-out), loading (no scheme made yet), empty (your empty folder), one (the set
-// with one picture), video (the fourth, a video), flat (Tokyo Tower's depth off), full (stepped
-// out to the full screen), awake (the lock awake on the full screen), signsoff (the signs off).
+// fifth, with no cut-out), unschemed (no picture's scheme made yet), stills (the windows' stills
+// not landed, as rest: nothing captures them yet), empty (your empty folder), one (the set with one
+// picture), video (the fourth, a video), flat (Tokyo Tower's depth off), full (stepped out to the
+// full screen), awake (the lock awake on the full screen), signsoff (the signs off), current (the
+// applied picture in front, marked Current), longname and fulllongname (in front a picture under
+// the picker's longest name, on the wall and on the full screen), notarrived (in front a picture
+// still on its way).
 QtObject {
     id: driver
 
@@ -31,7 +35,8 @@ QtObject {
         else if (driver.state === "one")
             made.push(() => driver.picker.pickFolder(1));
         else {
-            const at = driver.state === "disabled" ? 4 : driver.state === "video" ? 3 : 2;
+            const first = ["current", "longname", "fulllongname", "notarrived"].includes(driver.state);
+            const at = first ? 0 : driver.state === "disabled" ? 4 : driver.state === "video" ? 3 : 2;
             for (let i = 0; i < at; i += 1)
                 made.push(() => driver.picker.move(1));
         }
@@ -39,7 +44,7 @@ QtObject {
             made.push(() => driver.picker.toggleDepth());
         if (driver.view !== "picture" && driver.state !== "empty")
             made.push(() => driver.picker.setView(driver.view));
-        if (driver.state === "full" || driver.state === "awake")
+        if (driver.state === "full" || driver.state === "awake" || driver.state === "fulllongname")
             made.push(() => driver.picker.step(true));
         if (driver.state === "awake")
             made.push(() => driver.picker.wake(true));
@@ -141,7 +146,12 @@ QtObject {
             yours: []
         };
         Wallpapers.current = "@WALLPAPERS@/shinjuku/kabukicho-red-gate.jpg";
-        if (driver.state === "loading")
+        if (driver.state === "longname" || driver.state === "fulllongname")
+            Wallpapers.images.shinjuku.unshift(Wallpapers.named);
+        // Built here, so the staging makes no scheme for a picture that isn't there.
+        if (driver.state === "notarrived")
+            Wallpapers.images.shinjuku.unshift(`${driver.sets}/shinjuku/not-arrived` + ".jpg");
+        if (driver.state === "unschemed")
             Wallpapers.schemes = {};
         driver.window = driver.windowComponent.createObject(null);
         driver.picker = driver.window.contentItem.children.find(item => item.wantSchemes !== undefined);

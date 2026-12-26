@@ -16,6 +16,8 @@ QtObject {
     property string preview: ""
     readonly property string shown: preview || current
     property string openOn: ""
+    // A picture under the picker's longest name, made when the tree is staged, for the shots.
+    readonly property string named: Fixtures.named
     // Each picture's colours by path, `{ dark, light }`, read once from matugen's JSON.
     property var schemes: root.read(Fixtures.schemes)
     // The pictures turned flat, by path.

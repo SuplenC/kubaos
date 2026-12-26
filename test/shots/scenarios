@@ -152,17 +152,17 @@ wallpaper-picture-rest   wallpaper      GalleryShot -                 picture re
 wallpaper-picture-lit    wallpaper      GalleryShot -                 picture lit
 wallpaper-picture-open   wallpaper      GalleryShot -                 picture open
 wallpaper-picture-nocut  wallpaper      GalleryShot -                 picture disabled
-wallpaper-picture-unmade wallpaper      GalleryShot -                 picture loading
+wallpaper-picture-unschemed wallpaper  GalleryShot -                 picture unschemed
 wallpaper-desktop-rest   wallpaper      GalleryShot -                 desktop rest
 wallpaper-desktop-lit    wallpaper      GalleryShot -                 desktop lit
 wallpaper-desktop-open   wallpaper      GalleryShot -                 desktop open
 wallpaper-desktop-nocut  wallpaper      GalleryShot -                 desktop disabled
-wallpaper-desktop-unmade wallpaper      GalleryShot -                 desktop loading
+wallpaper-desktop-unschemed wallpaper  GalleryShot -                 desktop unschemed
 wallpaper-lock-rest      wallpaper      GalleryShot -                 lock rest
 wallpaper-lock-lit       wallpaper      GalleryShot -                 lock lit
 wallpaper-lock-open      wallpaper      GalleryShot -                 lock open
 wallpaper-lock-nocut     wallpaper      GalleryShot -                 lock disabled
-wallpaper-lock-unmade    wallpaper      GalleryShot -                 lock loading
+wallpaper-lock-unschemed wallpaper      GalleryShot -                 lock unschemed
 wallpaper-empty          wallpaper      GalleryShot -                 picture empty
 wallpaper-one            wallpaper      GalleryShot -                 picture one
 wallpaper-video          wallpaper      GalleryShot -                 picture video
@@ -170,6 +170,11 @@ wallpaper-flat           wallpaper      GalleryShot -                 lock flat
 wallpaper-full-desktop   wallpaper      GalleryShot -                 desktop full
 wallpaper-full-awake     wallpaper      GalleryShot -                 lock awake
 wallpaper-signsoff       wallpaper      GalleryShot -                 picture signsoff
+wallpaper-desktop-stills wallpaper      GalleryShot -                 desktop stills
+wallpaper-current        wallpaper      GalleryShot -                 picture current
+wallpaper-longname       wallpaper      GalleryShot -                 picture longname
+wallpaper-full-longname  wallpaper      GalleryShot -                 picture fulllongname
+wallpaper-notarrived     wallpaper      GalleryShot -                 picture notarrived
 powermenu                powermenu      FrameShot   400,640,800,360   powermenu
 powermenu-tip            powermenu      FrameShot   400,640,800,360   powermenu tip
 powermenu-held           powermenu      FrameShot   400,640,800,360   powermenu held
