@@ -59,6 +59,9 @@ K.Page {
             S.Locks {
             }
 
+            S.PowerMenus {
+            }
+
             S.NotificationCards {
             }
 

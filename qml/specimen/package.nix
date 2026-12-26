@@ -75,6 +75,15 @@ let
       # The control center's radio wells, which its samples draw as the shell does.
       ../../config/quickshell/modules/controlcenter/RadioTab.qml
       ../../config/quickshell/modules/controlcenter/ConnectForm.qml
+      # The power menu's card, the blocker in it, the dark with the boot splash's sign, and the
+      # moves and words they play, which the Power menu section draws.
+      ../../config/quickshell/modules/powermenu/PowerCard.qml
+      ../../config/quickshell/modules/powermenu/PowerTile.qml
+      ../../config/quickshell/modules/powermenu/PowerBlocker.qml
+      ../../config/quickshell/modules/powermenu/PowerSplash.qml
+      ../../config/quickshell/modules/powermenu/room.js
+      ../../config/quickshell/modules/powermenu/facts.js
+      (lib.fileset.fileFilter (file: lib.hasPrefix "sign-" file.name) ../../system/files/plymouth/kubaos)
     ];
   };
   # HAZARD: nixpkgs' `makeFontsConf` also lists the user's and the system's font directories and
