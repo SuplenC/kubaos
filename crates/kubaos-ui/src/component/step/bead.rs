@@ -26,6 +26,7 @@ use iced::advanced::Widget;
 use iced::advanced::layout;
 use iced::advanced::mouse;
 use iced::advanced::renderer;
+use iced::advanced::widget::Operation;
 use iced::advanced::widget::Tree;
 use iced::advanced::widget::tree;
 use iced::window;
@@ -138,6 +139,12 @@ impl<M> Widget<M, Theme, Renderer> for Hum<'_, M> {
         self.content
             .as_widget_mut()
             .layout(&mut tree.children[0], renderer, limits)
+    }
+
+    fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
+        self.content
+            .as_widget_mut()
+            .operate(&mut tree.children[0], layout, renderer, operation);
     }
 
     fn update(
