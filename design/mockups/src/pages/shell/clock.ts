@@ -131,7 +131,7 @@ export default page<Shown>({
   },
   focus: doesntApply("no line of its own; the month, the tabs and Back light theirs."),
   content: {
-    text: doesntApply("a city's long name is cut with an ellipsis: see Long city names."),
+    text: doesntApply("a city's long name is cut with an ellipsis: see Long city names; a long warning to three lines: see A long warning."),
     missingPicture: doesntApply("its skies are drawn; every symbol is fixed."),
     counts: doesntApply("none to eight cities: see Cities."),
   },
