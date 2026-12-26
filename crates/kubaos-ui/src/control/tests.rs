@@ -97,7 +97,7 @@ fn part_drawn_in_a_pressed_control(follows: bool) -> Option<(f32, f32)> {
         Radius::Small,
         Ink::steady(REST),
     )
-    .face(Seen(seen.clone()))
+    .face(Seen(Rc::clone(&seen)))
     .enabled(true);
     let part = if follows { part.follows() } else { part.part() };
     let round = control(&look, part, Radius::Small, Ink::steady(REST))

@@ -296,11 +296,11 @@ impl IconTile {
                 .opacity(shown)
                 .into(),
             (None, Mark::Symbol(glyph)) if lit => {
-                let size = self.size.icon();
+                let symbol = self.size.icon();
                 let glowing = lit_content(
                     look,
-                    inked(look, glyph, size),
-                    Drawn::Symbol(glyph, size),
+                    inked(look, glyph, symbol),
+                    Drawn::Symbol(glyph, symbol),
                     true,
                     Tone::Accent,
                     ContentGlow::Near,

@@ -47,6 +47,7 @@ use crate::tokens::Opacity;
 
 /// How a bead is inked and lit: `rest` unlit, `lit` lit, its glow a control's, the two moving
 /// together.
+#[derive(Debug, Clone, Copy)]
 pub(super) struct Inks {
     pub rest: Color,
     pub lit: Color,
