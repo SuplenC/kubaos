@@ -342,7 +342,7 @@ impl<M: Clone> ChoiceCard<M> {
                 parts = parts
                     .push(probe::probe(
                         Tag::Spacer { fill: true },
-                        widget::Space::new().height(Length::Fill),
+                        widget::Space::new().width(Length::Fill).height(Length::Fill),
                     ))
                     .push(stack(look, Space::S8).width(Extent::Fill).extend(lines));
             }

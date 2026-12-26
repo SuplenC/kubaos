@@ -360,6 +360,7 @@ K.Pressable {
 
         // The room between an lg card's words and its foot, which a taller row of the set gives.
         Item {
+            readonly property bool fillWidth: true
             readonly property var probe: ({
                     role: "spacer",
                     fill: true
