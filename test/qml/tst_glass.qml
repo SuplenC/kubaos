@@ -18,13 +18,11 @@ TestCase {
     // A page of sharp dark bars on nothing, as a card's words lie on its own glass.
     component Bars: Item {
         Repeater {
-            // design-allow(size): a test's fixture, not a design value.
             model: 24
 
             Rectangle {
                 required property int index
 
-                // design-allow(size): a test's fixture, not a design value.
                 x: index * 10
                 // design-allow(size): a test's fixture, not a design value.
                 width: 2
@@ -68,7 +66,6 @@ TestCase {
         const y = Math.round(scene.height / 2);
         let least = 1;
         let most = 0;
-        // design-allow(size): a test's fixture, not a design value.
         for (let x = 40; x < scene.width - 40; x++) {
             const pixel = image.pixel(x, y);
             const light = (pixel.r + pixel.g + pixel.b) / 3;
