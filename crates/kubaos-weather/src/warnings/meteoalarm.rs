@@ -10,7 +10,8 @@
 //! # Owns
 //!
 //! - [`Entry`] and reading a feed ([`feed`]); [`Alert`], [`Info`] and reading a CAP document
-//!   ([`alert`]); picking the words for a language ([`Alert::info_in`]).
+//!   ([`alert`]); the info block an entry names ([`Alert::block`]) and its words in a language
+//!   ([`Alert::words`]).
 //!
 //! # Not here
 //!
@@ -246,7 +247,8 @@ pub struct Alert {
     pub sender: String,
     /// When it was issued, ms since the epoch.
     pub sent: i64,
-    /// Its words, one block a language.
+    /// Its info blocks, in the document's order, which a feed entry's `index_info` counts in: one
+    /// for each language of each thing it warns of.
     pub infos: Vec<Info>,
 }
 
