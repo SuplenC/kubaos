@@ -292,7 +292,10 @@ fun make_sprites(d)
 
 # Lays screen `d` out: the sign in its exact centre, a spare pixel after it, as
 # GRUB's theme puts it; the field centred under the sign's foot, the sign's glow
-# its clear space; the note `space.s8` under the field.
+# its clear space; the note `space.s8` under the field. A screen takes the @2x
+# pictures from `boot.plymouth_2x_from` device pixels tall, and only when the
+# @2x sign fits across it too: a portrait 1080x1920 is tall enough but
+# narrower than the sign, so it stays at 1, as GRUB's theme does.
 fun layout_screen(d)
 {
   if (!global.screen[d].made)
@@ -304,7 +307,11 @@ fun layout_screen(d)
   y0 = Window.GetY(d);
   s = 1;
   if (H >= tokens.boot.plymouth_2x_from)
-    s = 2;
+    {
+      wide = picture("sign-base", 2);
+      if (loaded(wide) && wide.GetWidth() <= W)
+        s = 2;
+    }
   scr.s = s;
   scr.W = W;
   scr.H = H;

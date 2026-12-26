@@ -4,8 +4,9 @@
 # lit sign, the empty passphrase field, Caps Lock on, a passphrase typed, the field while
 # cryptsetup works, and a wrong passphrase. 1x is a 1920x1080 screen, 2x the laptop's 2880x1800,
 # where the theme takes its @2x pictures. plymouth-two-dark-1x.png is the empty field on the
-# renderer's two fake screens of different sizes, and plymouth-shutdown-dark-1x.png the splash
-# on the way down.
+# renderer's two fake screens of different sizes, plymouth-portrait-dark-1x.png the empty field
+# on a portrait 1080x1920, tall enough for @2x but narrower than the @2x sign, so it stays at 1x,
+# and plymouth-shutdown-dark-1x.png the splash on the way down.
 #
 # It stands in for the initramfs: only the script and label-freetype plugins and the X11
 # renderer, the theme at its installed path, Geist as /usr/share/fonts/Plymouth.ttf, and no
@@ -51,11 +52,11 @@ if [[ $run == shutdown ]]; then
   "$ply/plymouth" quit
   exit
 fi
-if [[ $run == two ]]; then
+if [[ $run == two || $run == portrait ]]; then
   sleep 3
   "$ply/plymouth" ask-for-password --prompt="Please unlock disk cryptroot: " >/dev/null &
   sleep 0.8
-  shot plymouth-two
+  shot "plymouth-$run"
   "$ply/plymouth" quit
   exit
 fi
@@ -83,7 +84,7 @@ shot plymouth-error
 EOF
 
 # Each run: the screen's size, its scale, the steps, and whether the renderer fakes two screens.
-for run in 1920x1080:1:states: 2880x1800:2:states: 1920x1080:1:shutdown: 1920x1080:1:two:1; do
+for run in 1920x1080:1:states: 2880x1800:2:states: 1920x1080:1:shutdown: 1920x1080:1:two:1 1080x1920:1:portrait:; do
   IFS=: read -r size scale steps fake <<<"$run"
   "$KUBAOS_SHOTS_BWRAP" --unshare-all --die-with-parent --new-session --uid 0 --gid 0 \
     --tmpfs / --ro-bind /nix /nix --symlink "$KUBAOS_SHOTS_SH" /bin/sh \
