@@ -566,6 +566,31 @@ fn the_current_wallpaper_has_depth_from_its_sets_files_or_as_an_own_still_the_su
 }
 
 #[test]
+fn an_own_still_whose_run_ended_with_no_depth_file_has_no_depth() {
+    let machine = Machine::new();
+    let picture = machine.dir.path().join("own/harbour.jpg");
+    let folder = wallpaper_depth::own_folder(&machine.dir.path().join("home"), &picture);
+    let source = folder
+        .join(wallpaper_depth::SOURCE_FILE)
+        .strip_prefix(machine.dir.path())
+        .expect("under the machine")
+        .to_path_buf();
+    machine.write("home/.local/state/theme/wallpaper", &format!("{}\n", picture.display()));
+    machine.write(
+        "config/kubaos/home/kubaos.d/suites/wallpaper-depth.toml",
+        "version = \"1\"\n",
+    );
+    let waiting = machine.read();
+    // The queue writes `source` as a run ends, one the tool failed on too, which leaves no
+    // `depth.toml`.
+    machine.write(source, "1024 1700000000 1\n");
+    let failed = machine.read();
+
+    assert_eq!(waiting.get(HAS_DEPTH), Some(&on(true)), "its run not ended yet");
+    assert_eq!(failed.get(HAS_DEPTH), Some(&on(false)), "its run ended with nothing");
+}
+
+#[test]
 fn the_selected_text_is_read_from_the_menus_config_files_as_the_daemon_merges_them() {
     let machine = Machine::new();
     let user = machine.dir.path().join("config/kubaos/menu/kotodama/user.toml");

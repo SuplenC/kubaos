@@ -28,7 +28,7 @@
 //! | `bluetooth.unnamed` | on: Bluetooth lists the devices that send no name | `S/quickshell/kubaos.json` |
 //! | `wallpapers.depth` | on: the wallpaper-depth Suite cuts out the user's own pictures | `U/desktop/wallpapers/depth.toml` |
 //! | `wallpapers.depth-skipped` | on: the current wallpaper is in depth's skip list | the same, and `~/.local/state/theme/wallpaper` |
-//! | `wallpapers.has-depth` | on: the current wallpaper has a cut-out to turn off or on, as the lock decides it: one of KubaOS's sets whose `<name>.depth/` kept one, or a still of the user's own while the wallpaper-depth Suite is installed and depth is on, unless its run ended keeping none | `~/.local/state/theme/wallpaper`, `<name>.depth/depth.toml` beside a set's picture, the Suite's file, `U/desktop/wallpapers/depth.toml`, `~/.cache/kubaos/wallpapers/<md5 of the path>/depth.toml` |
+//! | `wallpapers.has-depth` | on: the current wallpaper has a cut-out to turn off or on, as the lock decides it: one of KubaOS's sets whose `<name>.depth/` kept one, or a still of the user's own while the wallpaper-depth Suite is installed and depth is on, unless its run ended keeping none | `~/.local/state/theme/wallpaper`, `<name>.depth/depth.toml` beside a set's picture, the Suite's file, `U/desktop/wallpapers/depth.toml`, `depth.toml` and `source` in `~/.cache/kubaos/wallpapers/<md5 of the path>/` |
 //! | `update.firmware` | on: `kubaos update` updates firmware | `U/desktop/update/no-firmware` doesn't exist |
 //! | `update.bitwarden` | on: `kubaos update` moves Bitwarden desktop on within its series | `U/desktop/update/no-bitwarden` doesn't exist |
 //! | `update.nix` | on: `kubaos update` moves Nix on within its minor | `U/desktop/update/no-nix` doesn't exist |
@@ -325,7 +325,7 @@ impl States {
     /// Whether `picture` has a cut-out to turn off or on, as `HAS_DEPTH` says and the lock decides
     /// it (`depth.js`, `layers`). One of KubaOS's sets has only the depth files beside it, and one
     /// of the user's own only the Suite's folder: a run not ended yet counts, its cut-out on its
-    /// way.
+    /// way, and one that ended with no `depth.toml`, its `source` alone, kept nothing.
     fn has_depth(&self, picture: &Path, depth: &wallpaper_depth::Settings, places: &Places) -> bool {
         if picture.starts_with(&places.wallpaper_sets) {
             return wallpaper_depth::sidecar(&wallpaper_depth::shipped_folder(picture)) == Sidecar::CutOut;
@@ -334,7 +334,12 @@ impl States {
             && depth.enabled
             && !wallpaper_depth::is_video(picture)
             && places.home.as_deref().is_none_or(|home| {
-                wallpaper_depth::sidecar(&wallpaper_depth::own_folder(home, picture)) != Sidecar::NoCutOut
+                let own = wallpaper_depth::own_folder(home, picture);
+                match wallpaper_depth::sidecar(&own) {
+                    Sidecar::CutOut => true,
+                    Sidecar::NoCutOut => false,
+                    Sidecar::Missing => !own.join(wallpaper_depth::SOURCE_FILE).exists(),
+                }
             })
     }
 
