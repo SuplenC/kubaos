@@ -3759,7 +3759,7 @@ c_suite_proto() {
   local frag="$USER_HOME/.config/mise/conf.d/kubaos-proto.toml" pathconf="$USER_HOME/.config/mise/conf.d/kubaos-proto_path.toml"
   local proto_home="$USER_HOME/.local/share/proto" installs="$USER_HOME/.local/share/mise/installs"
   local shims="$USER_HOME/.local/share/mise/shims" migration=("$REPO"/migrations/user/*-proto-on-mise.sh)
-  local out before gen path moon i
+  local out before gen path moon i newest
   install_kubaos || return 1
   user_flake "$u" || return 1
   as_user cp "$REPO/user-flake/home.nix" "$u/home.nix"
@@ -3838,17 +3838,21 @@ c_suite_proto() {
   echo "ok   a folder pinning proto 0.62.3, moon 2.6.3 and Node 22 runs them there in a login and an interactive shell (proto through proto run), the Node Suite's 26 everywhere else"
   expect_ok "kubaos suite remove node" kz 'kubaos suite remove node --foreground' || return 1
 
-  # An upgrade, from a fragment asking for 0.62.
+  # An upgrade, from a fragment asking for 0.62, moves past the catalog's 0.63 to the newest
+  # proto release.
+  newest="$(zrun "cd / && mise ls-remote aqua:moonrepo/proto" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | tail -1)"
+  [[ -n $newest ]] || { echo "FAIL mise lists no proto release"; return 1; }
   as_user sed -i 's/"0\.63"/"0.62"/' "$frag"
   zrun 'cd / && MISE_YES=1 mise install && MISE_YES=1 mise lock --global && MISE_YES=1 mise prune --tools' >"$LOGS/proto-behind.log" 2>&1 &&
     [[ $(zrun 'proto --version') == "proto 0.62."* ]] ||
     { echo "FAIL setting proto back to 0.62"; tail -5 "$LOGS/proto-behind.log"; return 1; }
   out="$(kz 'kubaos suite upgrade proto --no-switch' 2>&1)" ||
     { echo "FAIL kubaos suite upgrade proto"; printf '%s\n' "$out" | tail -20; return 1; }
-  grep -qE '^upgraded proto: aqua:moonrepo/proto 0\.62 → 0\.63 \(0\.63\.[0-9]+\)$' <<<"$out" && grep -qx '"aqua:moonrepo/proto" = "0.63"' "$frag" &&
-    [[ $(zrun 'proto --version') == "proto 0.63."* && -z $(find "$installs/aqua-moonrepo-proto" -mindepth 1 -maxdepth 1 -type d -name '0.62*') ]] ||
-    { echo "FAIL upgrade: not 0.62 → 0.63 in the fragment with 0.62 pruned"; printf '%s\n' "$out"; cat "$frag"; return 1; }
-  echo "ok   kubaos suite upgrade proto: 0.62 → 0.63, the fragment rewritten, 0.62 pruned"
+  grep -qxF "upgraded proto: aqua:moonrepo/proto 0.62 → ${newest%.*} ($newest)" <<<"$out" &&
+    grep -qxF "\"aqua:moonrepo/proto\" = \"${newest%.*}\"" "$frag" &&
+    [[ $(zrun 'proto --version') == "proto $newest" && -z $(find "$installs/aqua-moonrepo-proto" -mindepth 1 -maxdepth 1 -type d -name '0.62*') ]] ||
+    { echo "FAIL upgrade: not 0.62 → ${newest%.*} ($newest) in the fragment with 0.62 pruned"; printf '%s\n' "$out"; cat "$frag"; return 1; }
+  echo "ok   kubaos suite upgrade proto: 0.62 → ${newest%.*} ($newest), the fragment rewritten, 0.62 pruned"
 
   out="$(kz 'kubaos suite remove proto --foreground' 2>&1)" ||
     { echo "FAIL kubaos suite remove proto"; printf '%s\n' "$out" | tail -20; return 1; }
