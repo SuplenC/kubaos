@@ -2380,7 +2380,7 @@ DESKTOP
   ((bad)) || echo "ok   Yazi, Tidy Downloads and the mounted drive's Eject Item are found"
 
   # The clock popup's Items, and a date query answered in the top row by its
-  # engine (crates/kubaos-clock), which the calculator can't read.
+  # engine (crates/kubaos-clock), above the calculator's answer to it.
   out="$(in_session "$query 'Open calendar' 'Add countdown' 'Add time zone' 'Calendar settings'" 2>&1)" ||
     { echo "FAIL querying the menu: $out"; bad=1; }
   for want in 'Open calendar:clock-open' 'Add countdown:clock-add-countdown' \
