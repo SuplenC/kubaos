@@ -500,7 +500,7 @@ renders_now_are_those_running_and_as_many_more_as_the_free_memory_holds() {
 # renders_held DIR N JOBS: runs JOBS stub renders, at most N at once, in a shell holding a base, as
 # `shots` does, and prints the most that ran at once; a hang ends in `timeout`'s failure. Each stub
 # waits, for at most 3 s, until N are running or one has seen N, so the count reads N however
-# slowly they start, and more if more ran.
+# slowly they start. It then stays a moment and counts again, so one started over the N is seen.
 renders_held() {
   local dir=$1 n=$2 count=$3 i
   mkdir -p "$T/run"
@@ -516,6 +516,8 @@ done
 seen=$(ls "$run" | wc -l)
 echo "$seen" >>"$peaks"
 ((seen < n)) || touch "$full"
+sleep 0.3
+ls "$run" | wc -l >>"$peaks"
 rm "$run/$i"
 STUB
   for ((i = 0; i < count; i++)); do
