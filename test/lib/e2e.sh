@@ -498,21 +498,32 @@ GREETING_MARK='███▀▀▀▀▀▀▀███'
 # greets ENV...: how many greetings an interactive zsh shows with ENV, in a
 # pty, given the commands on stdin.
 greets() { zsh_pty "env $* zsh -i" | grep -c -- "$GREETING_MARK" || true; }
-# An interactive start's median wall time, in ms. The harness measured 51 ms
-# before the init caches and 40 ms after; 100 ms is the issue's target and
-# leaves room for a loaded machine.
+# An interactive start's median wall time, in ms: the issue's target, with
+# room for a loaded machine.
 ZSH_START_BUDGET_MS=100
+# A median over the budget is measured again, after a pause, up to this many
+# rounds in all: a machine busy for one round passes the next, and a slower
+# start is over in every round.
+ZSH_START_ROUNDS=3
 c_zsh_start() {
-  local zcache="$USER_HOME/.cache/kubaos/zsh" times median f before after n bad=0
-  # In a pty, so zle is on and fzf and atuin load as they do in a terminal.
-  times="$(zsh_pty "zsh -fc 'zmodload zsh/datetime; repeat 22 { t=\$EPOCHREALTIME; zsh -i -c exit; print \"ms \$(( (EPOCHREALTIME - t) * 1000 ))\" }'" |
-    sed -n 's/^ms //p' | tail -n 20)"
-  median="$(sort -n <<<"$times" | awk '{ a[NR] = $1 } END { printf "%.1f", (a[int((NR + 1) / 2)] + a[int(NR / 2) + 1]) / 2 }')"
-  echo "     zsh -i -c exit, 20 runs (ms): $(sort -n <<<"$times" | awk '{ printf "%.0f ", $1 }')"
-  if awk -v m="$median" -v b="$ZSH_START_BUDGET_MS" 'BEGIN { exit !(m <= b) }'; then
-    echo "ok   interactive zsh starts in $median ms (median), within the $ZSH_START_BUDGET_MS ms budget"
+  local zcache="$USER_HOME/.cache/kubaos/zsh" times median round within=0 f before after n bad=0
+  for ((round = 1; round <= ZSH_START_ROUNDS; round++)); do
+    ((round == 1)) || sleep 5
+    # In a pty, so zle is on and fzf and atuin load as they do in a terminal.
+    times="$(zsh_pty "zsh -fc 'zmodload zsh/datetime; repeat 22 { t=\$EPOCHREALTIME; zsh -i -c exit; print \"ms \$(( (EPOCHREALTIME - t) * 1000 ))\" }'" |
+      sed -n 's/^ms //p' | tail -n 20)"
+    median="$(sort -n <<<"$times" | awk '{ a[NR] = $1 } END { printf "%.1f", (a[int((NR + 1) / 2)] + a[int(NR / 2) + 1]) / 2 }')"
+    echo "     round $round, zsh -i -c exit, 20 runs (ms): $(sort -n <<<"$times" | awk '{ printf "%.0f ", $1 }')"
+    echo "     round $round: median $median ms, /proc/loadavg $(</proc/loadavg)"
+    if awk -v m="$median" -v b="$ZSH_START_BUDGET_MS" 'BEGIN { exit !(m <= b) }'; then
+      within=1
+      break
+    fi
+  done
+  if ((within)); then
+    echo "ok   interactive zsh starts in $median ms (median, round $round), within the $ZSH_START_BUDGET_MS ms budget"
   else
-    echo "FAIL interactive zsh starts in $median ms (median), over the $ZSH_START_BUDGET_MS ms budget"
+    echo "FAIL interactive zsh starts over the $ZSH_START_BUDGET_MS ms budget in all $ZSH_START_ROUNDS rounds, the last at $median ms (median)"
     bad=1
   fi
 
