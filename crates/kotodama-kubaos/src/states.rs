@@ -485,6 +485,13 @@ impl Places {
         self.menu_config.clone()
     }
 
+    /// The folder of the depth the wallpaper-depth Suite makes, a folder for each of the user's
+    /// own pictures, whose `depth.toml` and `source` say whether the current one has a cut-out:
+    /// none without a home.
+    pub fn own_depth(&self) -> Option<PathBuf> {
+        self.home.as_deref().map(wallpaper_depth::own_depth_dir)
+    }
+
     /// Every file a state is read from, so a change to any of them reads the states again.
     pub fn files(&self) -> Vec<PathBuf> {
         let mut files = vec![self.apt_choices.clone(), self.apt_manifest.clone()];

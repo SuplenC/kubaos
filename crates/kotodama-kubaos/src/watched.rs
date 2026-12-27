@@ -1,9 +1,11 @@
 //! Which file events the Extension's watchers act on: a write, a rename or a removal of the one
-//! file each watches, or of any file of a kind in a folder, never a read of it.
+//! file each watches, of any file of a kind in a folder, or of files by name in its folders,
+//! never a read of it.
 //!
 //! # Owns
 //!
-//! - Telling a change of a watched file, or of a folder's files, from a read of it.
+//! - Telling a change of a watched file, of a folder's files or of its folders' files, from a read
+//!   of it.
 //! - Saying why a watcher couldn't start, naming the kernel's limit when it is one.
 //!
 //! # Not here
@@ -37,6 +39,21 @@ pub fn changes_in(event: &Event, dir: &Path, extension: &str) -> bool {
             .paths
             .iter()
             .any(|path| path.parent() == Some(dir) && path.extension().is_some_and(|ext| ext == extension))
+}
+
+/// Whether `event` changes a file named one of `names` in a folder right in `dir`,
+/// `<dir>/<folder>/<name>`: one made, written, renamed or removed there, the folder's own removal
+/// with it. Not a read, as in [`changes`].
+#[must_use]
+pub fn changes_below(event: &Event, dir: &Path, names: &[&str]) -> bool {
+    !event.kind.is_access()
+        && event.paths.iter().any(|path| {
+            path.parent().and_then(Path::parent) == Some(dir)
+                && path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| names.contains(&name))
+        })
 }
 
 /// Why a watcher couldn't start: `err`, and the sysctl to raise when the user's inotify instances

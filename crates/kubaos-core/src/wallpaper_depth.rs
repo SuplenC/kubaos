@@ -104,10 +104,16 @@ pub fn shipped_folder(picture: &Path) -> PathBuf {
     picture.with_extension("depth")
 }
 
+/// The folder under the home `home` that holds the depth of each of the user's own pictures, a
+/// folder each ([`own_folder`]).
+pub fn own_depth_dir(home: &Path) -> PathBuf {
+    home.join(OWN_DEPTH_DIR)
+}
+
 /// The folder the Suite makes `picture`'s depth in, for the home `home`: named by the md5 of the
 /// path, as the queue (`home/suites/wallpaper-depth-queue.sh`) and the lock name it.
 pub fn own_folder(home: &Path, picture: &Path) -> PathBuf {
-    home.join(OWN_DEPTH_DIR).join(md5::hex(picture.as_os_str().as_bytes()))
+    own_depth_dir(home).join(md5::hex(picture.as_os_str().as_bytes()))
 }
 
 /// What a depth folder's `depth.toml` says.

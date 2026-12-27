@@ -432,6 +432,7 @@ fn read_sources(
     let drives_watcher = drives_file.and_then(|file| watch_drives(file, events.clone()));
     let desk_watcher = read_desk(extension, events.clone());
     let (places, states_watcher) = read_states(extension, events.clone());
+    let depth_watcher = watch_own_depth(places.clone(), events.clone());
     extension.set_counters(CounterList::read());
     let searching = events.clone();
     let fetch: Arc<dyn Fetch> = Arc::new(Curl::system());
@@ -460,6 +461,7 @@ fn read_sources(
         drives_watcher,
         desk_watcher,
         states_watcher,
+        depth_watcher,
         startup_watcher,
         apps_watcher,
         update_watcher,
@@ -874,5 +876,29 @@ fn watch_states(places: Places, events: Sender<Event<Own>>) -> Option<Watcher> {
     .map_err(|err| kotodama_extension::log!("not watching the states of the actions: {}", watched::why(&err)))
     .ok()?;
     watcher.watch(dirs);
+    Some(watcher)
+}
+
+/// Watches the folders the wallpaper-depth Suite makes the depth of the user's own pictures in,
+/// sending the states as a run ends or a redo empties one, so `wallpapers.has-depth` follows the
+/// cut-out it waits for. A watch of its own, as it looks into every picture's folder, the whole
+/// folder made only once the Suite runs.
+fn watch_own_depth(places: Places, events: Sender<Event<Own>>) -> Option<Watcher> {
+    let dir = places.own_depth()?;
+    // The events name the real path, behind any symlink on the way.
+    let dir = dir.canonicalize().unwrap_or(dir);
+    let below = dir.clone();
+    let watcher = Watcher::start(
+        "depth",
+        RecursiveMode::Recursive,
+        SETTLE,
+        move |event, _| watched::changes_below(event, &below, &[wallpaper_depth::FILE, wallpaper_depth::SOURCE_FILE]),
+        move |_| {
+            let _ = events.send(Event::Own(Own::States(States::read(&places))));
+        },
+    )
+    .map_err(|err| kotodama_extension::log!("not watching the wallpapers' depth: {}", watched::why(&err)))
+    .ok()?;
+    watcher.watch(vec![dir]);
     Some(watcher)
 }
