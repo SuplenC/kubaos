@@ -8,8 +8,8 @@ import "stills.js" as Placed
 
 // The desktop's windows as they were at a moment, for what plays on the desktop as it was: the
 // lock's still, and the desktops the wallpaper picker's frames and the power menu draw. One set at
-// a time, taken in one call and held by whoever took it (the lock, the power menu) until the last
-// of them lets it go: for each screen, the windows on the workspace it shows, each with its
+// a time, taken in one call and held by whoever took it (the lock, the power menu, each screen's
+// wallpaper picker) until the last of them lets it go: for each screen, the windows on the workspace it shows, each with its
 // Wayland handle and where Hyprland lays it out (`stills.js`). Nothing here captures: whoever
 // draws the set (`components/WindowStills.qml`) asks the compositor for one frame of each, into
 // its own window, so taking it costs a read of what Quickshell already holds. Beside it, a set of
@@ -38,7 +38,9 @@ Singleton {
     // again, which a window opened or moved since the last read is missing from.
     function take(who: string): void {
         root.holders = Placed.holding(root.holders, who, true);
-        root.taken = root.read();
+        const now = root.read();
+        if (!Placed.same(now, root.taken))
+            root.taken = now;
         root.settling = true;
         settle.restart();
         Hyprland.refreshToplevels();
