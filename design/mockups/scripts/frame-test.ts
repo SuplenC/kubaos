@@ -31,6 +31,8 @@ interface Case {
   readonly scale?: number;
   /** What is wrong with the frame's root, or null. */
   readonly check: (root: Node) => string | null;
+  /** Walked twice: the second frame is the first, and every box's inline style is as it was. */
+  readonly twice?: boolean;
 }
 
 /** A probe's attribute. */
@@ -165,6 +167,21 @@ const CASES: Case[] = [
       <span ${BOX} style="display: block; margin-left: 9.5px; width: 40px; height: 40px"></span>
     </div>`,
     check: (root) => boxIs(one(root, "Box"), 4.75, 0, 20, 20),
+  },
+  {
+    name: "a page walked twice gives one frame, and its pictures' styles are as they were, scaled inline or by a class",
+    twice: true,
+    html: `<style>.small { scale: 0.5; transform-origin: 0 0; transition: scale 1s; }</style>
+    <div style="scale: 0.96; width: 400px; height: 100px">
+      <span ${BOX} style="display: block; width: 40px; height: 40px"></span>
+    </div>
+    <div class="small" style="width: 400px; height: 100px">
+      <span ${BOX} style="display: block; width: 40px; height: 40px"></span>
+    </div>
+    <div class="small" style="width: 400px; height: 100px">
+      <div class="small"><span ${BOX}></span></div>
+    </div>`,
+    check: () => null,
   },
   {
     name: "a picture laid out between device pixels is measured from its own corner, on a whole pixel",
@@ -457,6 +474,24 @@ const CASES: Case[] = [
   },
 ];
 
+/**
+ * Walks the page twice, in the browser, before anything else walks it: what differs between the
+ * two frames, or in a box's `style` attribute from before the walks to after them, or null.
+ */
+function walkedTwice(scale: number): string | null {
+  const page = document.getElementById("page")!;
+  const walk = () => JSON.stringify((globalThis as unknown as { frame: (...a: unknown[]) => { root: unknown } }).frame(page, "case", "dark", scale).root);
+  const boxes = [...page.querySelectorAll("*")];
+  const were = boxes.map((box) => box.getAttribute("style"));
+  const first = walk();
+  const second = walk();
+  if (first !== second) return "the second walk's frame isn't the first's";
+  const changed = boxes.findIndex((box, i) => box.getAttribute("style") !== were[i]);
+  if (changed < 0) return null;
+  const box = boxes[changed]!;
+  return `${box.outerHTML.slice(0, box.outerHTML.indexOf(">") + 1)} has the style ${String(box.getAttribute("style"))}, not ${String(were[changed])}`;
+}
+
 async function main(): Promise<void> {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const source = readFileSync(path.join(here, "../src/site/frame.ts"), "utf8");
@@ -470,10 +505,11 @@ async function main(): Promise<void> {
       await page.setContent(`<!doctype html><body style="margin: 0"><div id="page" style="width: 400px">${each.html}</div></body>`);
       await page.addScriptTag({ content: walk });
       const scale = each.scale ?? 1;
+      const again = each.twice ? await page.evaluate(walkedTwice, scale) : null;
       const root = (await page.evaluate((at) => (globalThis as unknown as { frame: (...a: unknown[]) => { root: unknown } }).frame(document.getElementById("page"), "case", "dark", at).root, scale)) as Node;
       let wrong: string | null;
       try {
-        wrong = each.check(root);
+        wrong = again ?? each.check(root);
       } catch (error) {
         wrong = error instanceof Error ? error.message : String(error);
       }
