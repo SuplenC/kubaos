@@ -506,12 +506,20 @@ ZSH_START_BUDGET_MS=100
 # start is over in every round.
 ZSH_START_ROUNDS=3
 c_zsh_start() {
-  local zcache="$USER_HOME/.cache/kubaos/zsh" times median round within=0 f before after n bad=0
+  local zcache="$USER_HOME/.cache/kubaos/zsh" times measured median round within=0 f before after n bad=0
   for ((round = 1; round <= ZSH_START_ROUNDS; round++)); do
     ((round == 1)) || sleep 5
     # In a pty, so zle is on and fzf and atuin load as they do in a terminal.
     times="$(zsh_pty "zsh -fc 'zmodload zsh/datetime; repeat 22 { t=\$EPOCHREALTIME; zsh -i -c exit; print \"ms \$(( (EPOCHREALTIME - t) * 1000 ))\" }'" |
       sed -n 's/^ms //p' | tail -n 20)"
+    # With fewer times than 20, or one that isn't above 0, the median would
+    # pass a start that was never timed.
+    measured="$(awk '$1 > 0' <<<"$times" | wc -l)"
+    if ((measured != 20)); then
+      echo "FAIL round $round timed $measured interactive zsh starts above 0 ms, not 20: $(tr '\n' ' ' <<<"$times")"
+      bad=1
+      break
+    fi
     median="$(sort -n <<<"$times" | awk '{ a[NR] = $1 } END { printf "%.1f", (a[int((NR + 1) / 2)] + a[int(NR / 2) + 1]) / 2 }')"
     echo "     round $round, zsh -i -c exit, 20 runs (ms): $(sort -n <<<"$times" | awk '{ printf "%.0f ", $1 }')"
     echo "     round $round: median $median ms, /proc/loadavg $(</proc/loadavg)"
@@ -522,7 +530,7 @@ c_zsh_start() {
   done
   if ((within)); then
     echo "ok   interactive zsh starts in $median ms (median, round $round), within the $ZSH_START_BUDGET_MS ms budget"
-  else
+  elif ((!bad)); then
     echo "FAIL interactive zsh starts over the $ZSH_START_BUDGET_MS ms budget in all $ZSH_START_ROUNDS rounds, the last at $median ms (median)"
     bad=1
   fi
