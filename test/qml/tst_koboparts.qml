@@ -60,12 +60,14 @@ TestCase {
     Component {
         id: groupComponent
 
-        // Four cards in two rows, the second disabled, each picking itself when it is told to.
+        // Four cards in two rows, the second disabled unless told otherwise, each picking itself
+        // when it is told to.
         K.ChoiceGroup {
             id: group
 
             property string picks: "one"
             property int chosen: 2
+            property int disabledCard: 1
 
             // design-allow(size): a test's fixture, not a design value.
             width: 720
@@ -78,9 +80,45 @@ TestCase {
 
                     title: "Card " + index
                     picks: group.picks
-                    enabled: index !== 1
+                    enabled: index !== group.disabledCard
                     checked: group.chosen === index
                     onPicked: group.chosen = index
+                }
+            }
+        }
+    }
+
+    Component {
+        id: growingComponent
+
+        // Cards a Repeater makes from a model that can gain one at its top.
+        K.ChoiceGroup {
+            id: growing
+
+            property alias names: names
+            property string chosen: "A"
+
+            // design-allow(size): a test's fixture, not a design value.
+            width: 720
+
+            Repeater {
+                model: ListModel {
+                    id: names
+
+                    ListElement {
+                        name: "A"
+                    }
+                    ListElement {
+                        name: "B"
+                    }
+                }
+
+                K.ChoiceCard {
+                    required property string name
+
+                    title: name
+                    checked: growing.chosen === name
+                    onPicked: growing.chosen = name
                 }
             }
         }
@@ -94,14 +132,17 @@ TestCase {
         }
     }
 
-    // The group made, with a button before it to Tab from.
+    property Item before: null
+
+    // The group made and laid out, with a button before it to Tab from.
     function made(props) {
         const before = createTemporaryObject(beforeComponent, suite);
+        suite.before = before;
         const group = createTemporaryObject(groupComponent, suite, Object.assign({
             // design-allow(size): a test's fixture, not a design value.
             y: 100
         }, props ?? {}));
-        tryVerify(() => group.cards.length === 4);
+        tryVerify(() => group.cards.length === 4 && group.cards[3].width > 0, 5000, "the cards laid out");
         before.forceActiveFocus();
         return group;
     }
@@ -138,8 +179,52 @@ TestCase {
         compare(group.chosen, 2, "j goes down a row");
         keyClick(Qt.Key_End);
         compare(group.chosen, 3);
+        keyClick(Qt.Key_Up);
+        compare(group.chosen, 0, "↑ goes up a row, past the disabled card");
+        keyClick(Qt.Key_End);
         keyClick(Qt.Key_Home);
         compare(group.chosen, 0);
+    }
+
+    function test_down_and_j_go_a_row_down_in_two_columns() {
+        const group = made({
+            chosen: 0,
+            disabledCard: -1
+        });
+        keyClick(Qt.Key_Tab);
+
+        keyClick(Qt.Key_J);
+        compare(group.chosen, 2, "j goes down a row");
+        keyClick(Qt.Key_Home);
+        keyClick(Qt.Key_Down);
+        compare(group.chosen, 2, "↓ goes down a row");
+    }
+
+    function test_a_card_clicked_in_a_set_of_many_is_where_tab_comes_in() {
+        const group = made({
+            picks: "many",
+            chosen: -1
+        });
+
+        mouseClick(group.cards[2]);
+        suite.before.forceActiveFocus();
+        keyClick(Qt.Key_Tab);
+
+        verify(group.cards[2].activeFocus, "the keyboard comes in on the third card");
+    }
+
+    function test_a_card_gained_at_the_top_is_first_for_the_keys() {
+        const group = createTemporaryObject(growingComponent, suite);
+        tryVerify(() => group.cards.length === 2);
+        group.names.insert(0, {
+            name: "X"
+        });
+        tryVerify(() => group.cards.length === 3);
+
+        group.cards.find(card => card.title === "A").forceActiveFocus();
+        keyClick(Qt.Key_Left);
+
+        compare(group.chosen, "X", "← from A reaches the card above it in the order");
     }
 
     function test_the_arrows_only_move_in_a_set_of_many_and_space_turns_a_card() {
