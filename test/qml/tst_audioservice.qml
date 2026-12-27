@@ -237,6 +237,21 @@ TestCase {
         compare(ShellState.audioInput, "");
     }
 
+    // A duplex device, an output and a mic in one node, named as the default source is a mic.
+    function test_a_duplex_default_source_is_a_mic() {
+        suite.start([suite.builtIn]);
+        const duplex = suite.node("duplex", true, 0.6);
+        duplex.type = PwNodeType.Audio | PwNodeType.Sink | PwNodeType.Source;
+        Pipewire.nodes.values = [suite.speakers, suite.mic, duplex];
+        Pipewire.defaultAudioSource = duplex;
+        wait(0);
+
+        compare(suite.service.source, duplex);
+        verify(suite.service.sources.includes(duplex));
+        suite.service.toggleInputMute();
+        verify(duplex.audio.muted);
+    }
+
     // The screen as the output's own device sleeps: its node goes and PipeWire falls back to the
     // speakers, then it wakes and PipeWire comes back to it. It stays the output's own, and the
     // laptop stays the Default.

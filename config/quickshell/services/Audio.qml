@@ -31,10 +31,11 @@ Singleton {
             root.keptBalance = root.ownBalance();
     }
     readonly property var sinks: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream && n.audio)
-    // No mic at all: with no source to pick, WirePlumber makes an output's monitor the default
-    // source and Quickshell hands over that output itself, which the mic's controls would act on.
-    readonly property PwNode source: Pipewire.defaultAudioSource?.isSink ? null : Pipewire.defaultAudioSource
-    readonly property var sources: Pipewire.nodes.values.filter(n => !n.isSink && !n.isStream && n.audio)
+    // A node is a mic by its Source flag, so a duplex device is one. No mic at all: with no source
+    // to pick, WirePlumber makes an output's monitor the default source and Quickshell hands over
+    // that output itself, which has no Source flag and which the mic's controls would act on.
+    readonly property PwNode source: root.isSource(Pipewire.defaultAudioSource) ? Pipewire.defaultAudioSource : null
+    readonly property var sources: Pipewire.nodes.values.filter(n => root.isSource(n) && !n.isStream && n.audio)
     readonly property real inputVolume: source?.audio?.volume ?? 0
     readonly property bool inputMuted: source?.audio?.muted ?? false
     readonly property string inputIcon: inputMuted || inputVolume <= 0 ? "mic_off" : "mic"
@@ -118,6 +119,10 @@ Singleton {
     readonly property string headsetNodes: Pipewire.nodes.values.filter(n => (n.name ?? "").startsWith("bluez_")).map(n => `${n.id} ${n.name}`).join(" ")
 
     // Sets the output's level, up to full, as the volume keys do.
+    function isSource(node: PwNode): bool {
+        return ((node?.type ?? 0) & PwNodeType.Source) !== 0;
+    }
+
     function setVolume(v: real): void {
         if (!sink?.audio)
             return;
