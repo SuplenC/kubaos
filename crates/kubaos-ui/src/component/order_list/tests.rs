@@ -139,6 +139,8 @@ enum Do {
 
 const FIRST: &[&str] = &["Google", "Bing", "DuckDuckGo", "Brave"];
 const TAKEN: &[&str] = &["Bing", "Google", "DuckDuckGo", "Brave"];
+/// The first row put two places down, where it was asked to go three.
+const CLAMPED: &[&str] = &["Bing", "DuckDuckGo", "Google", "Brave"];
 
 /// What the list sends at each of the `script`'s pointer moves, the first row's handle pressed
 /// first.
@@ -215,4 +217,22 @@ fn a_view_before_a_slow_owners_answer_asks_nothing_more_and_the_row_lands_once()
         Do::Pointer(2.0),
     ]);
     assert_eq!(sent, [vec![(0, 1)], vec![], vec![], vec![(1, 2)]]);
+}
+
+#[test]
+fn a_row_the_owner_puts_elsewhere_than_asked_is_dragged_on_from_where_it_stands() {
+    let sent = scripted(&[Do::Pointer(3.0), Do::View(CLAMPED), Do::Pointer(1.0)]);
+    assert_eq!(sent, [vec![(0, 3)], vec![(2, 1)]]);
+}
+
+#[test]
+fn an_answer_landing_after_the_pointer_went_back_is_dragged_on_from_where_the_row_stands() {
+    let sent = scripted(&[Do::Pointer(1.0), Do::Pointer(0.0), Do::View(TAKEN), Do::Pointer(0.1)]);
+    assert_eq!(sent, [vec![(0, 1)], vec![], vec![(1, 0)]]);
+}
+
+#[test]
+fn a_second_row_crossed_before_the_list_is_drawn_again_asks_nothing() {
+    let sent = scripted(&[Do::Pointer(1.0), Do::Pointer(2.0)]);
+    assert_eq!(sent, [vec![(0, 1)], vec![]]);
 }

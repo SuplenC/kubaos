@@ -241,24 +241,22 @@ pub(super) struct Rows<'a, M> {
     pub(super) focused: Option<usize>,
 }
 
-/// A drag in progress: the row's key, and where the pointer was when it last moved it a place.
+/// A drag in progress: the row's key, and where the pointer was when the row last moved.
 #[derive(Debug, Clone)]
 struct Drag {
     key: String,
-    /// Where the pointer was, down the list, when the row was last where it is.
+    /// Where the pointer was, down the list, when the row came to the place it stands at.
     from: f32,
-    /// The move last asked of the owner. It is asked once: a place asked for is not asked for
-    /// again while the pointer stays on it, whether the owner is slow to answer or refuses.
-    /// Taken (the row stands at the place asked), `from` goes on by its distance; refused, the
-    /// row is where it was and `from` stays.
-    asked: Option<Asked>,
-}
-
-/// A move asked of the owner: the place the row was asked to go to, and how far down that is.
-#[derive(Debug, Clone, Copy)]
-struct Asked {
-    to: usize,
-    by: f32,
+    /// The place the row stands at, as the owner's order last put it.
+    at: usize,
+    /// How far apart the rows are: the dragged row's height.
+    pitch: f32,
+    /// The place last asked for, while the pointer stays on its row: a place the owner refused
+    /// is not asked for again.
+    asked: Option<usize>,
+    /// Whether a move was asked since the list was last drawn: one between two views, so a move
+    /// is never asked from a place the owner has not answered yet.
+    sent: bool,
 }
 
 /// A row gliding to its place: how far from it it started, and when.
@@ -360,13 +358,20 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Rows<'_, M> {
             tree.children = reordered;
             state.keys.clone_from(&self.keys);
             state.reordered = true;
+            // However far the owner moved the row, asked or not, the drag goes on from there.
             if let Some(drag) = &mut state.drag
-                && let Some(asked) = drag.asked
-                && self.keys.get(asked.to) == Some(&drag.key)
+                && let Some(now) = self.keys.iter().position(|key| *key == drag.key)
+                && now != drag.at
             {
-                drag.from += asked.by;
+                #[expect(clippy::cast_precision_loss, reason = "a few rows")]
+                let moved = (now as f32 - drag.at as f32) * drag.pitch;
+                drag.from += moved;
+                drag.at = now;
                 drag.asked = None;
             }
+        }
+        if let Some(drag) = &mut state.drag {
+            drag.sent = false;
         }
         tree.diff_children(&self.lines);
     }
@@ -451,12 +456,16 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Rows<'_, M> {
                 let grabbed = layout
                     .children()
                     .zip(&self.keys)
-                    .find(|(row, _)| Self::handle(*row).is_some_and(|handle| cursor.is_over(handle)));
-                if let (Some((_, key)), Some(at)) = (grabbed, cursor.position()) {
+                    .enumerate()
+                    .find(|(_, (row, _))| Self::handle(*row).is_some_and(|handle| cursor.is_over(handle)));
+                if let (Some((place, (row, key))), Some(pointer)) = (grabbed, cursor.position()) {
                     state.drag = Some(Drag {
                         key: key.clone(),
-                        from: at.y,
+                        from: pointer.y,
+                        at: place,
+                        pitch: row.bounds().height,
                         asked: None,
+                        sent: false,
                     });
                     shell.capture_event();
                     shell.request_redraw();
@@ -471,19 +480,18 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Rows<'_, M> {
                     && let Some(at) = self.keys.iter().position(|key| *key == drag.key)
                     && let Some(row) = layout.children().nth(at)
                 {
-                    let pitch = row.bounds().height;
+                    drag.pitch = row.bounds().height;
                     #[expect(
                         clippy::cast_possible_truncation,
                         reason = "a pointer's travel in rows: a few, rounded first"
                     )]
-                    let by = ((position.y - drag.from) / pitch).round() as isize;
+                    let by = ((position.y - drag.from) / drag.pitch).round() as isize;
                     let to = at.saturating_add_signed(by).min(self.keys.len().saturating_sub(1));
                     if to == at {
                         drag.asked = None;
-                    } else if drag.asked.is_none_or(|asked| asked.to != to) {
-                        #[expect(clippy::cast_precision_loss, reason = "a few rows")]
-                        let by = (to as f32 - at as f32) * pitch;
-                        drag.asked = Some(Asked { to, by });
+                    } else if !drag.sent && drag.asked != Some(to) {
+                        drag.asked = Some(to);
+                        drag.sent = true;
                         shell.publish(on_move(at, to));
                     }
                 }
