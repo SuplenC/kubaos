@@ -60,7 +60,7 @@ While something is carried, the delete slot arrives in the bottom right corner o
 | Enter | Goes to the lit workspace: it grows into the screen |
 | Esc | Puts a carried thing back, or closes |
 
-There is no stop for Tab: the arrows move the keyboard across screens. It opens on the focused screen's shown workspace, its tube off until a key. It doesn't open over the lock, nor under the dark of a restart or shut down the power menu sent. It takes the keyboard as a panel does, so opening it while a panel is open closes the panel first, as opening one panel closes another, the time-keeping sheet that opened by itself for a ringing alarm or timer among them, which stops the ring as another panel opening over it does; only the surface on the screen the keyboard is on takes a key, and a panel opened over it holds the keys until it closes.
+There is no stop for Tab: the arrows move the keyboard across screens. It opens on the focused screen's shown workspace, its tube off until a key. It doesn't open over the lock, nor under the dark of a restart or shut down the power menu sent. It takes the keyboard as a panel does, so opening it while a panel is open closes the panel first, as opening one panel closes another, the time-keeping sheet that opened by itself for a ringing alarm or timer among them, which stops the ring as another panel opening over it does; only the surface on the screen the keyboard is on takes a key, and a panel opened over it holds the keys until it closes. The power menu is the one panel never opened over it: asked for, the Overview closes as its Esc closes it, and the menu opens once it is shut, over the desktop, the bar there; closing the menu lands on the desktop.
 
 ## The tip
 
