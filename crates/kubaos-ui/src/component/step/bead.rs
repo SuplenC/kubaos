@@ -1,5 +1,5 @@
-//! A rail step's symbol, its bead: lit and glowing once its step is reached, humming while the
-//! current step's work runs.
+//! A rail step's symbol, its bead: lit and glowing once its step is reached, humming while its
+//! step's work runs, whichever step it is.
 //!
 //! # Owns
 //!

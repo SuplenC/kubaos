@@ -9,8 +9,8 @@
 // To do is a Neutral chip, done an Accent chip with a check (a Neutral one on the selected row,
 // where the accent's tint leaves its label under 4.5:1), an action a Filled chip with its symbol;
 // the current step is the selected row, on `secondary_container`. In a rail the symbol is lit in
-// `primary` once its step is reached, glowing at night, the current one humming while it runs, and
-// the current row is a quiet fill. A pressable step is a
+// `primary` once its step is reached, glowing at night, humming while its step's work runs,
+// whichever step it is, and the current row is a quiet fill. A pressable step is a
 // control: focused from the keyboard, the accent's tube inside its edge with the glow outside at
 // night; hovered and pressed, the state layer over its fill, quiet, with no line and no glow.
 //
@@ -53,7 +53,7 @@ export interface StepOptions {
   readonly selected?: boolean;
   /** It takes a press. */
   readonly pressable?: boolean;
-  /** The current step's work is running (the install): in a rail, its symbol hums. */
+  /** Its step's work is running (the install), whichever step it is: in a rail, its symbol hums. */
   readonly running?: boolean;
   readonly box?: StepBox;
   readonly pinned?: Pinned;
