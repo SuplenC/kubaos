@@ -106,7 +106,7 @@ add "$U/menu/kotodama/user.toml" $'[extensions.apps.names]\nnvim = "Mine"'
 printf '%s\n' '// mine' '{ "menuMotion": "fades" }' >"$U/desktop/quickshell/settings.json"
 add "$U/desktop/cursor/cursor.toml" 'size = 32'
 add "$U/desktop/keyboard/keyboard.toml" 'mac_accents = false'
-add "$U/desktop/clock/clock.toml" 'analog = true'
+add "$U/desktop/clock/clock.toml" 'first_weekday = "sunday"'
 add "$U/desktop/sysmon/sysmon.toml" 'style = "bars"'
 add "$U/desktop/idle/idle.toml" $'[battery]\nlock = "2m"'
 add "$U/desktop/workspaces/groups.toml" '# user probe'
@@ -208,7 +208,7 @@ grep -qE '^nvim = "Mine"  # .*/kotodama/user\.toml$' <<<"$out" ||
 step_done "new defaults live, the user's values win"
 
 out="$(kubaos-clock state 2>&1)" || true
-[[ $out == *'"analog":true'* ]] || fail "the clock didn't read the user's analog = true: $out"
+[[ $out == *'"firstWeekdayName":"Sunday"'* ]] || fail "the clock didn't read the user's first_weekday = \"sunday\": $out"
 out="$(kubaos-sysmon settings 2>&1)" || true
 [[ $out == *'"style":"bars"'* ]] || fail "the system monitor didn't read the user's style: $out"
 out="$(kubaos cursor show 2>&1)" || true
