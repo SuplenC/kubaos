@@ -46,9 +46,6 @@ use crate::usage_error;
 /// The Suite's queue command, on PATH while the Suite is installed.
 const QUEUE: &str = "kubaos-depth-queue";
 
-/// KubaOS's wallpaper sets, as `scripts/dot-theme` finds them (`SETS_DIR`).
-const SETS_DIR: &str = "/usr/share/kubaos/wallpapers";
-
 #[derive(Subcommand)]
 pub enum DepthCmd {
     /// Turn depth on for your own pictures, and queue the current wallpaper.
@@ -113,9 +110,7 @@ impl Paths {
         Ok(Paths {
             settings: wallpaper_depth::path(&config),
             wallpaper: wallpaper_depth::wallpaper_file(&home),
-            sets: env::var_os("KUBAOS_WALLPAPERS")
-                .filter(|dir| !dir.is_empty())
-                .map_or_else(|| PathBuf::from(SETS_DIR), PathBuf::from),
+            sets: wallpaper_depth::sets_dir(),
         })
     }
 }

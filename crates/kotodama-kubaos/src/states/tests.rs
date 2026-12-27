@@ -54,6 +54,7 @@ impl Machine {
             shell_state: Some(root.join("state/quickshell/kubaos.json")),
             wallpaper: Some(root.join("home/.local/state/theme/wallpaper")),
             home: Some(root.join("home")),
+            wallpaper_sets: root.join("sets"),
             menu_config: vec![root.join("etc/xdg/kotodama"), root.join("config/kotodama")],
         }
     }
@@ -500,7 +501,7 @@ fn the_current_wallpaper_is_skipped_while_depths_skip_list_names_it() {
 }
 
 #[test]
-fn the_current_wallpaper_has_depth_with_a_cut_out_of_its_own_or_as_a_still_the_suite_cuts_out() {
+fn the_current_wallpaper_has_depth_from_its_sets_files_or_as_an_own_still_the_suite_cuts_out() {
     let machine = Machine::new();
     let wallpaper = "home/.local/state/theme/wallpaper";
     let settings = "config/kubaos/desktop/wallpapers/depth.toml";
@@ -522,12 +523,17 @@ fn the_current_wallpaper_has_depth_with_a_cut_out_of_its_own_or_as_a_still_the_s
     machine.write("sets/tower.depth/depth.toml", "format = 1\nmethod = \"none\"\n");
     let shipped_none = machine.read();
     current("own/harbour.jpg");
+    // The lock never looks beside one of the user's own pictures, so neither does the state.
+    machine.write("own/harbour.depth/depth.toml", "format = 1\nmethod = \"sky\"\n");
     let own = machine.read();
     machine.write(
         "config/kubaos/home/kubaos.d/suites/wallpaper-depth.toml",
         "version = \"1\"\n",
     );
     let own_with_suite = machine.read();
+    current("sets/bridge.jpg");
+    let shipped_without_with_suite = machine.read();
+    current("own/harbour.jpg");
     machine.write(own_sidecar("own/harbour.jpg"), "format = 1\nmethod = \"object\"\n");
     let own_cut = machine.read();
     machine.write(own_sidecar("own/harbour.jpg"), "format = 1\nmethod = \"none\"\n");
@@ -542,10 +548,19 @@ fn the_current_wallpaper_has_depth_with_a_cut_out_of_its_own_or_as_a_still_the_s
     assert_eq!(shipped_without.get(HAS_DEPTH), Some(&on(false)));
     assert_eq!(shipped.get(HAS_DEPTH), Some(&on(true)));
     assert_eq!(shipped_none.get(HAS_DEPTH), Some(&on(false)));
-    assert_eq!(own.get(HAS_DEPTH), Some(&on(false)));
+    assert_eq!(own.get(HAS_DEPTH), Some(&on(false)), "its files beside it are no set's");
     assert_eq!(own_with_suite.get(HAS_DEPTH), Some(&on(true)), "its run not ended yet");
+    assert_eq!(
+        shipped_without_with_suite.get(HAS_DEPTH),
+        Some(&on(false)),
+        "the Suite cuts out no set"
+    );
     assert_eq!(own_cut.get(HAS_DEPTH), Some(&on(true)));
-    assert_eq!(own_none.get(HAS_DEPTH), Some(&on(false)));
+    assert_eq!(
+        own_none.get(HAS_DEPTH),
+        Some(&on(false)),
+        "its folder, not the files beside it"
+    );
     assert_eq!(own_depth_off.get(HAS_DEPTH), Some(&on(false)));
     assert_eq!(video_with_suite.get(HAS_DEPTH), Some(&on(false)));
 }

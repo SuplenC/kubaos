@@ -92,6 +92,7 @@ use kubaos_clock::settings as clock_settings;
 use kubaos_core::autostart::Dirs as AutostartDirs;
 use kubaos_core::keyboard;
 use kubaos_core::keyboard::settings as keyboard_settings;
+use kubaos_core::wallpaper_depth;
 use kubaos_sysmon::processes;
 use kubaos_sysmon::serve;
 use kubaos_weather::fetch::Curl;
@@ -421,7 +422,7 @@ fn read_sources(
     let keyboard_watcher = keyboard_files.and_then(|files| watch_keyboards(files, events.clone()));
     let sets_file = wallpapers::sets_file();
     if let Some(file) = &sets_file {
-        extension.set_wallpaper_sets(WallpaperSets::read(&wallpapers::sets_dir(), file));
+        extension.set_wallpaper_sets(WallpaperSets::read(&wallpaper_depth::sets_dir(), file));
     }
     let sets_watcher = sets_file.and_then(|file| watch_wallpaper_sets(file, events.clone()));
     let drives_file = drives::file();
@@ -674,7 +675,7 @@ fn watch_wallpaper_sets(file: PathBuf, events: Sender<Event<Own>>) -> Option<Wat
         // `dot-theme` writes the file through a temporary one and a rename.
         move |event, _| watched::changes(event, &changed),
         move |_| {
-            let sets = WallpaperSets::read(&wallpapers::sets_dir(), &file);
+            let sets = WallpaperSets::read(&wallpaper_depth::sets_dir(), &file);
             let _ = events.send(Event::Own(Own::WallpaperSets(sets)));
         },
     )

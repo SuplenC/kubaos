@@ -20,8 +20,9 @@
 //! - The settings, their defaults and bounds, reading the file and changing a value in it.
 //! - Which pictures the wallpaper-depth Suite cuts out ([`Settings::refusal`]), and the current
 //!   wallpaper as the theme records it ([`current_wallpaper`]).
-//! - Where a picture's depth is ([`own_folder`] for the user's own) and whether its `depth.toml`
-//!   kept a cut-out ([`sidecar`]), as the lock reads them (`modules/lock/depth.js`).
+//! - Where a picture's depth is, beside it for one of KubaOS's sets ([`sets_dir`]) and in
+//!   [`own_folder`] for the user's own, and whether its `depth.toml` kept a cut-out ([`sidecar`]),
+//!   as the lock reads them (`modules/lock/depth.js`).
 //!
 //! # Not here
 //!
@@ -42,6 +43,8 @@ use toml_edit::Array;
 use toml_edit::DocumentMut;
 use toml_edit::Item;
 use toml_edit::Value;
+
+use crate::update::record::SystemPaths;
 
 /// Depth is on for the user's own pictures as soon as the Suite is installed: installing it is
 /// the choice.
@@ -64,6 +67,16 @@ const WALLPAPER_FILE: &str = ".local/state/theme/wallpaper";
 /// Where the Suite makes the depth of the user's own pictures under the home, one folder each.
 const OWN_DEPTH_DIR: &str = ".cache/kubaos/wallpapers";
 
+/// What an own picture's folder was made from, which the queue writes as each run ends, one that
+/// kept nothing too: beside no `depth.toml`, the run ended with no cut-out.
+pub const SOURCE_FILE: &str = "source";
+
+/// Where KubaOS's sets are, one folder each, when [`SETS_VAR`] doesn't say.
+pub const SETS_DIR: &str = "/usr/share/kubaos/wallpapers";
+
+/// The variable that moves the sets' folder, which `scripts/dot-theme` reads too.
+pub const SETS_VAR: &str = "KUBAOS_WALLPAPERS";
+
 /// The `depth.toml` format the lock reads.
 const SIDECAR_FORMAT: i64 = 1;
 
@@ -74,6 +87,16 @@ const VIDEO_EXTENSIONS: &[&str] = &["mp4", "webm", "mkv", "mov"];
 const ENABLED: &str = "enabled";
 const PUSH: &str = "push";
 const SKIP: &str = "skip";
+
+/// The folder of KubaOS's sets: [`SETS_VAR`]'s, else [`SETS_DIR`] under the machine's root
+/// ([`SystemPaths::from_env`]). A picture under it is one of the sets, whose depth ships beside
+/// it ([`shipped_folder`]); any other is the user's own ([`own_folder`]).
+pub fn sets_dir() -> PathBuf {
+    std::env::var_os(SETS_VAR).filter(|dir| !dir.is_empty()).map_or_else(
+        || SystemPaths::from_env().root().join(SETS_DIR.trim_start_matches('/')),
+        PathBuf::from,
+    )
+}
 
 /// The folder of depth files beside `picture`, `<name>.depth/` for `<name>.jpg`, as KubaOS's sets
 /// carry them.
@@ -236,7 +259,7 @@ impl Settings {
     }
 
     /// Why the Suite doesn't cut `picture` out, `None` when it does. `sets` is the folder of
-    /// KubaOS's sets, `/usr/share/kubaos/wallpapers`.
+    /// KubaOS's sets, [`sets_dir`].
     pub fn refusal(&self, picture: &Path, sets: &Path) -> Option<Refusal> {
         if self.skips(picture) {
             Some(Refusal::Skipped)

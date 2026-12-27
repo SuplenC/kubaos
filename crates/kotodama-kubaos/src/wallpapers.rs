@@ -25,7 +25,6 @@ use kotodama_protocol::Action;
 use kotodama_protocol::Item;
 use kotodama_protocol::ItemKind;
 use kotodama_protocol::NamespacedKind;
-use kubaos_core::update::record::SystemPaths;
 use kubaos_user_layer::App;
 
 use crate::run::Runner;
@@ -40,9 +39,6 @@ pub const HIDE: &str = "hide";
 /// A set's Item is this and its id, `wallpaper-set:shinjuku`.
 const PREFIX: &str = "wallpaper-set:";
 
-/// Where the sets are, one folder each, when `KUBAOS_WALLPAPERS` doesn't say; `scripts/dot-theme`
-/// reads the same variable.
-pub const DEFAULT_SETS_DIR: &str = "/usr/share/kubaos/wallpapers";
 /// The sets file, in the wallpapers' folder of the user layer.
 const SETS_FILE: &str = "sets";
 /// The picker's folder of the user's own wallpapers, which is no set.
@@ -149,21 +145,6 @@ impl WallpaperSets {
     fn shown(&self) -> usize {
         self.sets.values().filter(|shown| **shown != Shown::Hidden).count()
     }
-}
-
-/// The folder of the sets: `KUBAOS_WALLPAPERS`, else [`DEFAULT_SETS_DIR`] under the machine's
-/// root ([`SystemPaths::from_env`]).
-pub fn sets_dir() -> PathBuf {
-    std::env::var_os("KUBAOS_WALLPAPERS")
-        .filter(|value| !value.is_empty())
-        .map_or_else(
-            || {
-                SystemPaths::from_env()
-                    .root()
-                    .join(DEFAULT_SETS_DIR.trim_start_matches('/'))
-            },
-            PathBuf::from,
-        )
 }
 
 /// The sets file, `~/.config/kubaos/desktop/wallpapers/sets`; none without a config home.
