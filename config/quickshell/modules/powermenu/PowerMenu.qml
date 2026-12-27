@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Hyprland
 import KubaOS.Components as K
 import qs.services
+import qs.modules.overview
 import "facts.js" as Facts
 
 // The power menu, "Leaving the room": a card `size.gap` above the middle of the screen's bottom
@@ -358,9 +359,15 @@ K.Sheet {
         keys.forceActiveFocus();
     }
 
-    // The window at `address` of an app that won't quit, brought forward: the menu closes.
+    // The window at `address` of an app that won't quit, brought forward: the menu closes. Over the
+    // Overview, which would hide it and under which Hyprland focuses nothing, the Overview closes
+    // onto it.
     function show(address: string): void {
         Panels.close();
+        if (Overview.open) {
+            Overview.hide("", address, null);
+            return;
+        }
         Hyprland.dispatch(Hyprland.usingLua ? `hl.dsp.focus({ window = "address:0x${address}" })` : `focuswindow address:0x${address}`);
     }
 
@@ -434,6 +441,18 @@ K.Sheet {
                 Panels.close();
             else if (!root.shown && root.room.active && root.room.n.black > 0)
                 root.room.reveal();
+        }
+    }
+
+    // The Overview arriving closed the menu: with nothing under way and the session unlocked, the
+    // room goes at once, so the Overview's flight in is seen rather than played behind the room's
+    // closing.
+    Connections {
+        target: Overview
+
+        function onArrivingChanged(): void {
+            if (Overview.arriving && root.room.active && Session.going === "" && !Session.locked && !root.locking)
+                root.standDown();
         }
     }
 

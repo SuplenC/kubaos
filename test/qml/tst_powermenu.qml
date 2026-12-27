@@ -3,6 +3,7 @@ import QtTest
 import KubaOS.Components as K
 import qs.services
 import qs.modules.powermenu
+import qs.modules.overview
 import "../../config/quickshell/modules/powermenu/facts.js" as Facts
 
 // The power menu driven as it is used, with keys and presses on its tiles and its blocker, over
@@ -400,6 +401,38 @@ TestCase {
         tryCompare(menu, "progress", 1, K.Tokens.duration.scene * 2);
         keyClick(Qt.Key_Escape);
         verify(!menu.shown, "Esc closes it");
+    }
+
+    // The Overview opened over the menu: the room goes at once, so the Overview's flight in shows.
+    function test_the_overview_opened_over_the_menu_finds_the_room_gone() {
+        // The menu open as the frame opens it, which is what the Overview closes.
+        Panels.current = "powermenu";
+        Overview.show();
+        Panels.current = "";
+
+        verify(!menu.shown);
+        verify(!room.active, `the room stood down, still playing "${room.playing}"`);
+        tryCompare(Overview, "open", true);
+        Overview.hide("", "", null);
+        tryVerify(() => !Overview.drawn, moveEnds);
+    }
+
+    // Show from the blocker with the Overview open under the menu: the Overview closes onto the
+    // window, and focuses it once it has given the keyboard back.
+    function test_show_over_the_overview_closes_the_overview_onto_the_window() {
+        menu.shown = false;
+        tryVerify(() => !room.active, moveEnds);
+        Hypr.asked = [];
+        Overview.show();
+        tryCompare(Overview, "open", true);
+        open();
+
+        menu.show("a1b2");
+
+        verify(!menu.shown);
+        verify(!Overview.open, "the Overview closes");
+        tryVerify(() => Hypr.asked.some(each => each.includes("focus_window") && each.includes("a1b2")), moveEnds, "and focuses the window");
+        tryVerify(() => !Overview.drawn, moveEnds);
     }
 
     // Opened on another screen while a shut down is under way, then refused: the tiles take a
