@@ -63,6 +63,33 @@ function boxIs(node: Node, x: number, y: number, width: number, height: number):
     : `${node.name ?? node.role} is ${b.width}×${b.height} at (${b.x}, ${b.y}), not ${width}×${height} at (${x}, ${y})`;
 }
 
+/**
+ * A window's row stepped back as the power menu's are, `top` CSS pixels down a page walked at 2: a
+ * symbol's box `icon` high, a title `title` high in a 40 px line, a part of fixed height `fixed`.
+ */
+function windowsAt(top: number, icon: number, title: number, fixed: number): string {
+  return `<div style="padding-top: ${top}px; --scale: 2">
+    <div style="scale: 0.96; transform-origin: 0 0; width: 800px; height: 400px">
+      <span ${probe({ role: "icon", name: "symbol" })} style="display: block; width: 32px; height: ${icon}px"></span>
+      <span ${TEXT} style="display: block; --natural: 30; width: 80px; height: ${title}px; line-height: 40px">Title</span>
+      <span ${probe({ role: "component", name: "Fixed", variant: "", fixed: { width: false, height: true } })} style="display: block; width: 80px; height: ${fixed}px"></span>
+    </div>
+  </div>`;
+}
+
+/** A length in logical pixels at 2 as the browser lays it out, in whole 64ths of a CSS pixel. */
+function laidOut(logical: number): number {
+  return Math.floor(logical * 2 * 64) / 64 / 2;
+}
+
+/** What differs between `windowsAt`'s boxes and the heights expected, `y` down, or null. */
+function sizesAre(root: Node, y: number, icon: number, title: number, fixed: number): string | null {
+  const text = one(root, "text");
+  const needs = (text.natural as { height: number }).height;
+  if (needs !== 20) return `the title needs ${needs}, not 20`;
+  return boxIs(one(root, "symbol"), 0, y, 16, icon) ?? boxIs(text, 0, y + icon, 40, title) ?? boxIs(one(root, "Fixed"), 0, y + icon + title, 40, fixed);
+}
+
 const CASES: Case[] = [
   {
     name: "a box drawn scaled is reported at the size it is laid out at, marked as a picture",
@@ -103,6 +130,33 @@ const CASES: Case[] = [
       <div style="scale: 0.0458; transform-origin: 0 0; width: 2552px; height: 1396px"></div>
     </div>`,
     check: (root) => boxIs(root.children[0]!, 0, 75000, 2552, 1396),
+  },
+  {
+    name: "a picture's boxes off their sizes keep the fraction they are laid out with",
+    scale: 2,
+    html: windowsAt(0, 32.032, 39.96, 47.98),
+    check: (root) => sizesAre(root, 0, laidOut(16.016), laidOut(19.98), laidOut(23.99)),
+  },
+  {
+    name: "a picture's boxes far down the page are read as exactly as they are laid out",
+    scale: 2,
+    html: windowsAt(420000, 32, 40, 48),
+    check: (root) => sizesAre(root, 210000, 16, 20, 24),
+  },
+  {
+    name: "a box moved or scaled inside a picture far down the page is read where it is laid out in it",
+    scale: 2,
+    html: `<div style="padding-top: 420000px; --scale: 2">
+      <div style="scale: 0.5; transform-origin: 0 0; width: 800px; height: 400px">
+        <div style="translate: 10px 4px; width: 80px">
+          <span ${BOX} style="display: block; width: 32px; height: 32px"></span>
+        </div>
+        <div style="scale: 0.96; margin-left: 100px; width: 200px; height: 100px">
+          <span ${probe({ role: "component", name: "Inner", variant: "", fixed: { width: false, height: true } })} style="display: block; margin-left: 8px; width: 48px; height: 48px"></span>
+        </div>
+      </div>
+    </div>`,
+    check: (root) => boxIs(one(root, "Box"), 5, 210002, 16, 16) ?? boxIs(one(root, "Inner"), 54, 210016, 24, 24),
   },
   {
     name: "a picture's layout off the device grid stays off it",

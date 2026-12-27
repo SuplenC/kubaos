@@ -9,7 +9,8 @@
 // - A box drawn scaled (CSS `scale`, or a `transform` that scales) is a picture of UI, such as
 //   the Gallery's small screens or windows stepped back behind a lock: it and everything in it
 //   are reported at the size they are laid out at, from its own top left on a whole pixel, marked
-//   `picture` with the ratio it is drawn at.
+//   `picture` with the ratio it is drawn at. What it holds is read where it is laid out in it, with
+//   the picture drawn unscaled for the moment, as exactly as the page's own boxes are.
 //   A bar item's content pressed (`.k-bar-dip`) is read as it is laid out, with no box of its own,
 //   as the builds read theirs.
 // - What isn't drawn is left out: a box at no opacity or hidden, and one parked wholly outside a
@@ -60,8 +61,8 @@ export interface Frame {
   root: FrameNode;
 }
 
-/** A box as drawn in the viewport, mapped to logical pixels in the space being walked. */
-type Space = (drawn: DOMRectReadOnly) => Bounds;
+/** `element`'s box as drawn in the viewport, mapped to logical pixels in the space being walked. */
+type Space = (drawn: DOMRectReadOnly, element: Element) => Bounds;
 
 /** A box that cuts off what it holds, as drawn in the viewport. */
 interface Clip {
@@ -89,6 +90,10 @@ interface Walk {
   readonly over: boolean;
   /** The CSS pixels a logical pixel takes, outside any picture. */
   readonly perCss: number;
+  /** The viewport's pixels a logical pixel takes, drawn unscaled. */
+  readonly perViewport: number;
+  /** The pictures round what is walked, outermost first. */
+  readonly pictures: readonly HTMLElement[];
 }
 
 /** How near two lengths are, in CSS pixels, to count as one: Chromium lays out in 1/64 px. */
@@ -116,7 +121,7 @@ function walk(element: Element, at: Walk, into: FrameNode[]): void {
   const hidden = unseen(element, style, drawn, at.clips, moved, shrunk);
   if (hidden) {
     // A layout's child that isn't drawn still takes its place in the layout.
-    if (laidOut) into.push({ role: "box", unseen: hidden, bounds: at.space(drawn), children: [] });
+    if (laidOut) into.push({ role: "box", unseen: hidden, bounds: at.space(drawn, element), children: [] });
     return;
   }
   const probe = element.dataset.probe;
@@ -143,8 +148,9 @@ function walk(element: Element, at: Walk, into: FrameNode[]): void {
   if (out || at.over || style.position === "sticky") role.over = true;
   if ((out && floats === true) || (declared && matrix && displaced(style, matrix) && cutInPart(drawn, at.clips))) role.floats = true;
   if (scroller && role.role === "scroll") role.across = true;
-  let bounds = at.space(drawn);
+  let bounds = at.space(drawn, element);
   let space = at.space;
+  let pictures = at.pictures;
   if (picture && matrix) {
     role.picture = Number(picture.ratio.toFixed(4));
     if (picture.turned) {
@@ -152,24 +158,25 @@ function walk(element: Element, at: Walk, into: FrameNode[]): void {
       into.push({ ...role, role: String(role.role), bounds, children: [] });
       return;
     }
-    ({ bounds, space } = unscaled(bounds, matrix, style, at));
+    ({ bounds, space } = unscaled(element as HTMLElement, bounds, matrix, style, at));
+    pictures = [...pictures, element as HTMLElement];
   }
   const aside = floats === true ? (Number.parseFloat((element as HTMLElement).style.getPropertyValue("--shift")) || 0) / at.perCss : 0;
   if (aside !== 0) {
     const placed = space;
-    space = (inside) => {
-      const box = placed(inside);
+    space = (inside, of) => {
+      const box = placed(inside, of);
       return { ...box, x: box.x - aside };
     };
     bounds = { ...bounds, x: bounds.x - aside };
   }
   if (picture && dips) {
-    for (const child of element.children) walk(child, { ...at, space, clips, part }, into);
+    for (const child of element.children) walk(child, { ...at, space, clips, part, pictures }, into);
     return;
   }
   const children: FrameNode[] = [];
   if (role.role !== "icon") {
-    for (const child of element.children) walk(child, { ...at, space, clips, part, over: false }, children);
+    for (const child of element.children) walk(child, { ...at, space, clips, part, over: false, pictures }, children);
   }
   // A component nothing of is drawn (a tooltip whose card has faded out, a backdrop whose picture and
   // dialog have, a bar's pill of which a narrow screen shows only the empty edge) isn't drawn itself.
@@ -386,11 +393,13 @@ function displaced(style: CSSStyleDeclaration, m: DOMMatrix): boolean {
  * where it is drawn (`bounds`) and its transform, at the size its style lays it out at; everything
  * inside at its own size from there. Its own grid starts at its own top left, as the screen it is
  * a picture of does, so that corner is put on the whole device pixel nearest where it is laid out:
- * a gallery lays its pictures out wherever its shares fall. Its size is read from its style, not
- * worked back from the drawing: the browser draws a transformed box in single precision, which far
- * down a page is off by a thousandth of a pixel, and a picture drawn small grows that past a 64th.
+ * a gallery lays its pictures out wherever its shares fall. Its size is read from its style, and
+ * what it holds from where it is laid out in it (`laidOutIn`), not worked back from the drawing:
+ * the browser draws a transformed box in single precision, which far down a page is off by a
+ * thousandth of a pixel, and a picture drawn small grows that past a 64th. A box the picture can't
+ * be read unscaled for is worked back from the drawing.
  */
-function unscaled(bounds: Bounds, m: DOMMatrix, style: CSSStyleDeclaration, at: Walk): { bounds: Bounds; space: Space } {
+function unscaled(picture: HTMLElement, bounds: Bounds, m: DOMMatrix, style: CSSStyleDeclaration, at: Walk): { bounds: Bounds; space: Space } {
   const onPixel = (logical: number) => Math.round(logical * at.perCss) / at.perCss;
   const [width, height] = laidOutSize(style);
   const laid: Bounds = {
@@ -400,11 +409,53 @@ function unscaled(bounds: Bounds, m: DOMMatrix, style: CSSStyleDeclaration, at: 
     height: height > 0 ? height / at.perCss : bounds.height / m.d,
   };
   const outer = at.space;
-  const space: Space = (drawn) => {
-    const b = outer(drawn);
+  const rects = laidOutIn(picture, at.pictures);
+  const corner = rects?.get(picture);
+  const per = at.perViewport;
+  const space: Space = (drawn, element) => {
+    const rect = rects?.get(element);
+    if (rect && corner) return { x: laid.x + (rect.left - corner.left) / per, y: laid.y + (rect.top - corner.top) / per, width: rect.width / per, height: rect.height / per };
+    const b = outer(drawn, element);
     return { x: laid.x + (b.x - bounds.x) / m.a, y: laid.y + (b.y - bounds.y) / m.d, width: b.width / m.a, height: b.height / m.d };
   };
   return { bounds: laid, space };
+}
+
+/** What draws a box moved, scaled or turned, which a picture is read without. */
+const TRANSFORMS = ["transform", "scale", "translate", "rotate"] as const;
+
+/**
+ * Every box in `picture` as it is laid out, in the viewport's pixels: read with it and the
+ * pictures round it (`around`) drawn unscaled for that moment, so only what moves or scales inside
+ * it is still drawn so, and put back as they were. Unscaled they still hold what is placed in them
+ * (`will-change`), and nothing moves on the way back (`transition`). Null when one of them is mid
+ * change, which taking its transitions away would end.
+ */
+function laidOutIn(picture: HTMLElement, around: readonly HTMLElement[]): Map<Element, DOMRectReadOnly> | null {
+  const stack = [...around, picture];
+  if (stack.some((each) => each.getAnimations().some((animation) => animation instanceof CSSTransition && animation.playState !== "finished"))) return null;
+  const were = stack.map((each) => each.getAttribute("style"));
+  for (const each of stack) {
+    each.style.setProperty("transition", "none", "important");
+    for (const property of TRANSFORMS) each.style.setProperty(property, "none", "important");
+    each.style.setProperty("will-change", "transform", "important");
+  }
+  const rects = new Map<Element, DOMRectReadOnly>([[picture, picture.getBoundingClientRect()]]);
+  for (const each of picture.querySelectorAll("*")) rects.set(each, each.getBoundingClientRect());
+  // Back as they were with no transition first, its style taken, then their transitions back.
+  stack.forEach((each, i) => {
+    restyle(each, were[i] ?? null);
+    each.style.setProperty("transition", "none", "important");
+    void getComputedStyle(each).transform;
+  });
+  stack.forEach((each, i) => restyle(each, were[i] ?? null));
+  return rects;
+}
+
+/** `element`'s inline style put back to `style`, or taken away when it had none. */
+function restyle(element: HTMLElement, style: string | null): void {
+  if (style === null) element.removeAttribute("style");
+  else element.setAttribute("style", style);
 }
 
 /**
@@ -573,7 +624,7 @@ export function frame(page: HTMLElement, slug: string, mode: string, scale: numb
     height: drawn.height / perLogical,
   });
   const children: FrameNode[] = [];
-  const at: Walk = { space, part: false, clips: [], over: false, perCss: scale };
+  const at: Walk = { space, part: false, clips: [], over: false, perCss: scale, perViewport: perLogical, pictures: [] };
   const restore = [atStart(page), settled(page)];
   for (const child of page.children) walk(child, at, children);
   for (const each of restore) each();
