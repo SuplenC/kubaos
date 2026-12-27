@@ -25,6 +25,11 @@ Singleton {
     // Nothing of it drawn, its closing played out: the power menu opens only then (`Frame.qml`), so
     // its room pictures the desktop, never the Overview, and the bar is there.
     readonly property bool shut: !root.drawn
+    // The power menu asked for and shown only once the Overview is shut: until then it waits, the
+    // frame holding the keyboard for it (`PanelKeys.qml`). Each screen's frame shows it where its
+    // panel is (`Frame.qml`).
+    readonly property bool powerMenuShown: Panels.current === "powermenu" && root.shut
+    readonly property bool powerMenuWaits: Panels.current === "powermenu" && !root.shut
     // Drawn closed for a moment as it opens, so every part arrives from its closed look.
     property bool arriving: false
     // The desk a shot gives (`test/shots/drivers/OverviewShot.qml`), in `deskOf`'s input's shape;
@@ -144,7 +149,7 @@ Singleton {
     // Overview closes as its Esc closes it and the menu opens once it is shut; asked again in the
     // meantime it stays asked, so a second press neither drops it nor opens two.
     function togglePowerMenu(): void {
-        if (Panels.current === "powermenu" && !root.shut)
+        if (root.powerMenuWaits)
             return;
         Panels.toggle("powermenu");
     }
@@ -199,11 +204,15 @@ Singleton {
         root.tipGone = root.learned.length === 2;
         root.arriving = true;
         Qt.callLater(() => {
-            root.arriving = false;
+            // Open before it stops arriving, so it never reads as shut between.
             root.open = true;
+            root.arriving = false;
             // Hyprland's answer to the read asked for above lands after the desk was built.
             if (root.given === null)
                 settle.restart();
+            // The power menu asked for as it arrived: it closes again for it.
+            if (Panels.current === "powermenu")
+                root.hide("", "", null);
         });
     }
 

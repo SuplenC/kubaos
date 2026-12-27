@@ -316,7 +316,7 @@ Scope {
                     desk: desk
                     room: powerRoom
                     // Over the Overview, once it has closed: never both drawn.
-                    shown: root.panel === "powermenu" && Overview.shut
+                    shown: root.focused && Overview.powerMenuShown
                 }
 
                 WallpaperPicker {
