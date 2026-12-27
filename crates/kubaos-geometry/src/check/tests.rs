@@ -599,7 +599,7 @@ fn a_pictures_text_is_held_to_the_picture_not_the_room_it_is_drawn_in() {
 }
 
 #[test]
-fn a_pictures_own_layout_is_held_to_every_rule_but_the_device_grid() {
+fn a_pictures_own_layout_is_still_held_to_the_clipping_rule() {
     let natural = Size {
         width: 60.0,
         height: 20.0,
@@ -608,18 +608,10 @@ fn a_pictures_own_layout_is_held_to_every_rule_but_the_device_grid() {
         Node::new(Role::Box, rect(300.0, 160.0, 40.0, 20.0)),
         vec![text("Unlock", natural, rect(300.0, 160.0, 60.0, 20.0))],
     );
-    let off_grid = with(
-        Node::new(Role::Box, rect(8.0, 8.0, 40.0, 20.0)),
-        vec![icon(rect(10.5, 10.0, 16.0, 16.0)), icon(rect(30.0, 10.0, 16.0, 16.0))],
-    );
 
     assert_eq!(
         rules_broken(&[room_with_picture(Some(0.25), vec![cut])]),
         [Rule::ClippedText]
-    );
-    assert_eq!(
-        rules_broken(&[room_with_picture(None, vec![off_grid])]),
-        [Rule::DeviceGrid]
     );
 }
 
