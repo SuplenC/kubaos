@@ -49,8 +49,9 @@ Singleton {
     // couldn't be made. One asked for again keeps its old colours on show until the new arrive.
     property var schemes: ({})
     // The pictures whose scheme has been asked for since the gallery opened, by path, marked as
-    // their run starts: each opening asks `dot-theme` once a picture, whose stamp makes a picture it
-    // already made cheap, so one replaced under the same name, or one that failed, is made again.
+    // their run starts: each opening asks `dot-theme` once a picture, whose stamp makes a picture
+    // it already made cheap, so one replaced under the same name, or one that failed, is made
+    // again.
     property var schemesChecked: ({})
     // The galleries asking for schemes, one a screen: the queue goes only once none is left.
     property var schemeHolders: []
@@ -334,8 +335,8 @@ Singleton {
 
         command: ["sh", "-c", 'f=$(dot-theme scheme "$1") && cat "$f"', "sh", schemeMaker.path]
         stdout: StdioCollector {
-            // One that fails is kept as null, drawn in the tokens' own colours until it is asked for
-            // again at the next opening.
+            // One that fails is kept as null, drawn in the tokens' own colours until it is asked
+            // for again at the next opening.
             onStreamFinished: root.schemes = Gallery.withScheme(root.schemes, schemeMaker.path, Gallery.schemesOf(text))
         }
         // Making a video's scheme cuts its poster when it had none: the frame needs it listed.

@@ -509,8 +509,8 @@ export function lock(options: LockOptions): Lock {
   picture.addEventListener("load", () => later(place));
   void document.fonts.ready.then(() => later(place));
 
-  // A clock of its own look is the wallpaper picker's clock editor's, which the library's Lock hasn't
-  // got yet; the picture alone has no clock.
+  // A clock of its own look is the wallpaper picker's clock editor's, which the library's Lock
+  // hasn't got yet; the picture alone has no clock.
   const ahead = options.clock && options.phase !== "picture" ? { ahead: "lock.md: a clock's own look (its place, size, colour, glow, date and the layers before it) isn't in the library yet" } : {};
   probe(element, { role: "component", name: "Lock", variant: variant(options.phase, wallpaper.depth && "cutout"), fixed: { width: false, height: false, holds: true } }, ahead);
   return {

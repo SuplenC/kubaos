@@ -2,14 +2,14 @@ import QtQuick
 import KubaOS.Components as K
 import "gallery.js" as Gallery
 
-// The neon lamp over a picture on the wall, and its light (`docs/design/components/wallpaper-picker.md`,
-// "The wall"): a tube `space.s4` thick and `scale.gallery_lamp` of its picture wide, in that
-// picture's own primary whether lit or not, so a lamp never changes colour; and round its middle a
-// radial light over wall and floor alike, `scale.gallery_light_width` of the screen across and
-// `scale.gallery_light_height` down, fallen to a quarter at `scale.gallery_light_falloff` of its
-// reach. Only the lamp over the picture in front of you lights, as far as the room is lit
-// (`lamp`); while it is off the one in front keeps the dark room's grey. By day, and with the signs
-// off, nothing glows: the tube's tone alone.
+// The neon lamp over a picture on the wall, and its light
+// (`docs/design/components/wallpaper-picker.md`, "The wall"): a tube `space.s4` thick and
+// `scale.gallery_lamp` of its picture wide, in that picture's own primary whether lit or not, so a
+// lamp never changes colour; and round its middle a radial light over wall and floor alike,
+// `scale.gallery_light_width` of the screen across and `scale.gallery_light_height` down, fallen to
+// a quarter at `scale.gallery_light_falloff` of its reach. Only the lamp over the picture in front
+// of you lights, as far as the room is lit (`lamp`); while it is off the one in front keeps the
+// dark room's grey. By day, and with the signs off, nothing glows: the tube's tone alone.
 //
 // Its middle is where it is put: the owner places it by `x` and `y` of that point.
 Item {

@@ -42,7 +42,8 @@ Item {
     property string still: ""
     // The time and the words the clock draws, the picker's.
     property var clock: ({})
-    // The desktop's windows, as `Stills` took them as the gallery opened (`WallpaperPicker.windows`).
+    // The desktop's windows, as `Stills` took them as the gallery opened
+    // (`WallpaperPicker.windows`).
     property var windows: []
     // The one capture of each of them every frame draws (`WallpaperPicker`'s bare `WindowStills`).
     property Item captures: null
@@ -95,8 +96,8 @@ Item {
         scale: root.front ? 1 : K.Tokens.scale.behind
         opacity: root.front ? 1 : K.Tokens.opacity.subdued
 
-        // The surface's corner, going as the frame steps out to the screen and undone by the zoom the
-        // wall is drawn at, so it is the surface's on the screen.
+        // The surface's corner, going as the frame steps out to the screen and undone by the zoom
+        // the wall is drawn at, so it is the surface's on the screen.
         // design-allow(radius): the surface's role, eased out with the step and the zoom
         readonly property real radius: K.Tokens.radius.surface * (1 - root.out) / root.zoom
         readonly property int step: root.front ? 4 : 1
@@ -301,7 +302,8 @@ Item {
                 checked: root.depth.made && !root.depth.flat
                 // Turned off, it can be turned on again whatever is left of its cut-out.
                 enabled: root.depth.made || root.depth.flat
-                // Qt keeps a Tab stop on the control holding the keys: it goes once the gallery has them.
+                // Qt keeps a Tab stop on the control holding the keys: it goes once the gallery has
+                // them.
                 activeFocusOnTab: root.front || depthSwitch.activeFocus
                 onToggled: root.depthToggled()
 

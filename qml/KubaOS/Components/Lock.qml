@@ -34,15 +34,16 @@ Item {
     // The digits' tint as the picture's depth files give it, read off the picture when empty.
     property string givenTint: ""
     // "rest", "awake", "desktop" or "picture" (the picture alone, no clock and no bar, as the
-    // wallpaper picker's wall hangs it): where it stands while no move plays. A move ends in its own.
+    // wallpaper picker's wall hangs it): where it stands while no move plays. A move ends in its
+    // own.
     property string phase: "rest"
-    // How far the picture alone stands pushed in, 0 to 1: the wall pushes in the one in front of you
-    // and eases the others back.
+    // How far the picture alone stands pushed in, 0 to 1: the wall pushes in the one in front of
+    // you and eases the others back.
     property real picturePush: 1
     // How far the city stands ahead of its sky, as the wall glides past it (`DepthPicture`'s).
     property real cityLead: 0
-    // The colour roles it draws in, by their names, over the tokens' own: the wallpaper picker draws
-    // each picture in its own scheme. Empty, the tokens'.
+    // The colour roles it draws in, by their names, over the tokens' own: the wallpaper picker
+    // draws each picture in its own scheme. Empty, the tokens'.
     property var scheme: ({})
     // What the field shows: "rest", "loading" (a password or a finger being checked), "error" (a
     // wrong password) or "unknown" (a finger the reader doesn't know), with `error` saying what went

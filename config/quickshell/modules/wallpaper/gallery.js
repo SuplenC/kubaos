@@ -1,11 +1,11 @@
 .pragma library
 
-// The wallpaper picker's logic (`docs/design/components/wallpaper-picker.md`): what a key does, where
-// a step along the wall or between floors lands, the words and chips under the picture in front of
-// you, which of the Lock's moves each picture plays between the views, how lit the room is through a
-// lamp's strike, and the colours: a picture's scheme as matugen keeps it, the roles a frame draws
-// in, and the room's, which keep the picture's hues and rise from the tokens' own neutral as the
-// room lights.
+// The wallpaper picker's logic (`docs/design/components/wallpaper-picker.md`): what a key does,
+// where a step along the wall or between floors lands, the words and chips under the picture in
+// front of you, which of the Lock's moves each picture plays between the views, how lit the room is
+// through a lamp's strike, and the colours: a picture's scheme as matugen keeps it, the roles a
+// frame draws in, and the room's, which keep the picture's hues and rise from the tokens' own
+// neutral as the room lights.
 
 const VIEWS = ["picture", "desktop", "lock"];
 
@@ -94,7 +94,8 @@ function schemeOrder(pictures, at) {
     return near.concat(pictures.filter(path => path !== "" && !near.includes(path)));
 }
 
-// The picture `by` along from `at` on a floor of `count`, held to its ends; -1 when it doesn't move.
+// The picture `by` along from `at` on a floor of `count`, held to its ends; -1 when it doesn't
+// move.
 function stepped(at, by, count) {
     if (count === 0)
         return -1;
@@ -102,8 +103,8 @@ function stepped(at, by, count) {
     return to === at ? -1 : to;
 }
 
-// Whether the floor `level` of `floors` (each `{ count }`) can be gone to: an empty folder only from
-// the wall's Picture view, where its frame holding the EmptyState can show.
+// Whether the floor `level` of `floors` (each `{ count }`) can be gone to: an empty folder only
+// from the wall's Picture view, where its frame holding the EmptyState can show.
 function canGoTo(level, floors, view, full) {
     if (level < 0 || level >= floors.length)
         return false;

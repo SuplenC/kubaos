@@ -144,7 +144,8 @@ Item {
                         size: "Sm"
                         explained: true
                         enabled: root.canBefore
-                        // Qt keeps a Tab stop on the control holding the keys: it goes once the gallery has them.
+                        // Qt keeps a Tab stop on the control holding the keys: it goes once the
+                        // gallery has them.
                         activeFocusOnTab: root.full || beforeButton.activeFocus
                         onActivated: root.before()
 
@@ -170,7 +171,8 @@ Item {
                         size: "Sm"
                         explained: true
                         enabled: root.canAfter
-                        // Qt keeps a Tab stop on the control holding the keys: it goes once the gallery has them.
+                        // Qt keeps a Tab stop on the control holding the keys: it goes once the
+                        // gallery has them.
                         activeFocusOnTab: root.full || afterButton.activeFocus
                         onActivated: root.after()
 
@@ -216,7 +218,8 @@ Item {
                 kind: "Text"
                 size: "Sm"
                 icon: "desktop_windows"
-                // Qt keeps a Tab stop on the control holding the keys: it goes once the gallery has them.
+                // Qt keeps a Tab stop on the control holding the keys: it goes once the gallery has
+                // them.
                 activeFocusOnTab: !root.full || fullButton.activeFocus
                 onActivated: root.stepped(true)
 
@@ -239,7 +242,8 @@ Item {
                 kind: "Text"
                 size: "Sm"
                 explained: true
-                // Qt keeps a Tab stop on the control holding the keys: it goes once the gallery has them.
+                // Qt keeps a Tab stop on the control holding the keys: it goes once the gallery has
+                // them.
                 activeFocusOnTab: root.full || wallButton.activeFocus
                 onActivated: root.stepped(false)
 

@@ -95,8 +95,8 @@ Scope {
             Panels.toggle("wallpaper");
         }
 
-        // The picker opened on a view: picture, desktop or lock; already open, it goes to that view.
-        // Locked, nothing opens.
+        // The picker opened on a view: picture, desktop or lock; already open, it goes to that
+        // view. Locked, nothing opens.
         function view(name: string): string {
             if (!["picture", "desktop", "lock"].includes(name))
                 return `unknown view '${name}': picture, desktop or lock`;

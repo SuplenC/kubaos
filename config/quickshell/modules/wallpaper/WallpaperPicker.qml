@@ -312,7 +312,8 @@ Item {
         Qt.callLater(() => {
             if (!root.open || root.leaving)
                 return;
-            // A view asked for as the panel opened, after this opening began, is the one it opens on.
+            // A view asked for as the panel opened, after this opening began, is the one it opens
+            // on.
             const view = root.askedView || asked;
             root.askedView = "";
             root.playViews(["picture", "desktop", "lock"].includes(view) ? view : "picture");
