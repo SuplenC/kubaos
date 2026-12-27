@@ -31,6 +31,7 @@
 //!   `user-layer/desktop/wallpapers/depth.toml`. The cut-outs themselves: `crates/kubaos-depth`.
 
 use std::fmt;
+use std::fmt::Write;
 use std::fs;
 use std::io;
 use std::os::unix::ffi::OsStrExt;
@@ -38,6 +39,8 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use kubaos_user_layer::App;
+use md5::Digest;
+use md5::Md5;
 use serde::Deserialize;
 use toml_edit::Array;
 use toml_edit::DocumentMut;
@@ -113,7 +116,13 @@ pub fn own_depth_dir(home: &Path) -> PathBuf {
 /// The folder the Suite makes `picture`'s depth in, for the home `home`: named by the md5 of the
 /// path, as the queue (`home/suites/wallpaper-depth-queue.sh`) and the lock name it.
 pub fn own_folder(home: &Path, picture: &Path) -> PathBuf {
-    own_depth_dir(home).join(md5::hex(picture.as_os_str().as_bytes()))
+    let key = Md5::digest(picture.as_os_str().as_bytes())
+        .iter()
+        .fold(String::new(), |mut key, byte| {
+            let _ = write!(key, "{byte:02x}");
+            key
+        });
+    own_depth_dir(home).join(key)
 }
 
 /// What a depth folder's `depth.toml` says.
@@ -427,8 +436,6 @@ fn edit(path: &Path, change: impl FnOnce(&mut DocumentMut) -> bool) -> Result<bo
     fs::rename(&tmp, path).map_err(SettingsError::Write)?;
     Ok(true)
 }
-
-mod md5;
 
 #[cfg(test)]
 mod tests;

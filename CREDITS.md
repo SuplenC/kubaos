@@ -320,6 +320,7 @@ What the workspace's crates depend on directly.
 | `kotodama-protocol` | The messages between the Extension and the menu | SuplenC | Apache-2.0 | [github.com/SuplenC/kotodama](https://github.com/SuplenC/kotodama) |
 | `kotodamad` | Ranks the Extension's Items in its tests as the menu does | SuplenC | Apache-2.0 | [github.com/SuplenC/kotodama](https://github.com/SuplenC/kotodama) |
 | `log` | The services' logs | The Rust Project Developers | MIT OR Apache-2.0 | [github.com/rust-lang/log](https://github.com/rust-lang/log) |
+| `md-5` | Names the folder of a picture's depth as the queue's `md5sum` and the lock do | RustCrypto Developers | MIT OR Apache-2.0 | [github.com/RustCrypto/hashes](https://github.com/RustCrypto/hashes) |
 | `ort` | ONNX Runtime from Rust, for the depth models | pyke.io and Nicolas Bigaouette | MIT OR Apache-2.0 | [github.com/pykeio/ort](https://github.com/pykeio/ort) |
 | `png` | Writes the specimen's screenshots | The image-rs Developers | MIT OR Apache-2.0 | [github.com/image-rs/image-png](https://github.com/image-rs/image-png) |
 | `resvg` | Renders Bibata's SVG cursors in the wallpaper's colour, and reads and draws an app's icon for its tile | The Resvg Authors | Apache-2.0 OR MIT | [github.com/linebender/resvg](https://github.com/linebender/resvg) |
