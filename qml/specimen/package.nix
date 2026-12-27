@@ -206,8 +206,9 @@ writeShellApplication {
     # Qt, Mesa and the fonts, a private home and runtime dir, and that sway's socket, its output
     # in LOG, and ends it as `ended` does. Nothing of the desktop's (WAYLAND_DISPLAY,
     # HYPRLAND_INSTANCE_SIGNATURE, DISPLAY, the D-Bus session) reaches it. The sway and the runtime
-    # dir go when it ends, however it ends. It is run in a shell of its own, `&` or `( )`: its
-    # traps are that shell's, so the kill that ends the shell reaches them.
+    # dir go when it ends, however it ends: a render or a sway that is gone already fails its kill,
+    # which must not end the trap before the rest of it. It is run in a shell of its own, `&` or
+    # `( )`: its traps are that shell's, so the kill that ends the shell reaches them.
     isolated() {
       scale=$1
       log=$2
@@ -215,7 +216,7 @@ writeShellApplication {
       rt=$(mktemp -d "''${TMPDIR:-/tmp}/qml-specimen.XXXXXX")
       sway=
       render=
-      trap 'if [[ -n $render ]]; then kill "$render" 2>/dev/null; fi; if [[ -n $sway ]]; then kill "$sway" 2>/dev/null; wait "$sway" 2>/dev/null; fi; rm -rf "$rt"' EXIT
+      trap 'if [[ -n $render ]]; then kill "$render" 2>/dev/null || true; fi; if [[ -n $sway ]]; then kill "$sway" 2>/dev/null || true; wait "$sway" 2>/dev/null || true; fi; rm -rf "$rt"' EXIT
       trap 'exit 130' INT TERM
       # The window is up to a band tall and may be taller than the output; sway would otherwise
       # hold a floating window to the output's size.
