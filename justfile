@@ -200,7 +200,7 @@ mockups-check *pages: _mockups-site
     just _mockups-frames "$@"
     just _mockups-players "$@"
 
-# The mockups' check's first half (`mockups-check`): the walk and the centring held to their small pages, then each page drawn, held to the rules and its twins. The QML specimen's "Shell only" frames, which only `kubaos-specimen mockup` reads, are laid out beside the rest, as they take minutes.
+# The mockups' check's first half (`mockups-check`): the walk and the centring held to their small pages, then each page drawn, held to the rules and its twins. The QML specimen's "Shell only" frames, which only `kubaos-specimen mockup` reads, are laid out beside the rest, as they take minutes, or before it with `MOCKUPS_SHELL_FRAMES_FIRST` set, where the machine has not the cores and the memory for both at once (a hosted runner).
 [positional-arguments]
 mockups-frames *pages: _mockups-site
     just _mockups-frames "$@"
@@ -217,14 +217,22 @@ _mockups-frames *pages:
     frames="$(mktemp -d)"
     shell="$(mktemp -d)"
     trap 'kill $(jobs -p) 2>/dev/null || true; wait; rm -rf "$frames" "$shell"' EXIT
-    QML_SPECIMEN_JOBS="${MOCKUPS_JOBS:-}" nix run .#checks.{{host}}-linux.qml-specimen -- shell-frames "$shell" >/dev/null &
-    shell_frames=$!
+    shell_frames() {
+      QML_SPECIMEN_JOBS="${MOCKUPS_JOBS:-}" nix run .#checks.{{host}}-linux.qml-specimen -- shell-frames "$shell" >/dev/null
+    }
+    beside=
+    if [[ -n ${MOCKUPS_SHELL_FRAMES_FIRST:-} ]]; then
+      shell_frames
+    else
+      shell_frames &
+      beside=$!
+    fi
     cd design/mockups
     node --disable-warning=ExperimentalWarning scripts/frame-test.ts
     node --disable-warning=ExperimentalWarning scripts/centre-test.ts
     node --disable-warning=ExperimentalWarning scripts/back-test.ts
     node scripts/render.ts "$frames" --frames "$@"
-    wait "$shell_frames"
+    [[ -z $beside ]] || wait "$beside"
     cargo run -q -p kubaos-specimen -- mockup "$frames" "$shell"
 
 [positional-arguments]

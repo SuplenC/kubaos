@@ -310,11 +310,14 @@ jobs:
     name: mockups
     needs: changes
     runs-on: ubuntu-latest
-    # Every checked page drawn at each scale in both modes, beside the QML
-    # specimen's "Shell only" frames: about half an hour on a hosted runner.
+    # The QML specimen's "Shell only" frames, then every checked page drawn at
+    # each scale in both modes: about forty minutes on a hosted runner. One
+    # after the other: its 4 CPUs and 16 GB don't hold both at once, and the
+    # runner stops answering.
     timeout-minutes: 60
     env:
       NEEDED: ${{ needs.changes.outputs.mockups }}
+      MOCKUPS_SHELL_FRAMES_FIRST: 1
     steps:
       - name: Check out
         if: env.NEEDED == 'true'
@@ -351,10 +354,12 @@ jobs:
     # Every motion player of the checked pages seeked, beside the mockups
     # job's drawing, which it doesn't need. Two and a half hours on one hosted
     # runner, so eight jobs share the pages in their settings out, every
-    # eighth (`--shard K/8`): about twenty minutes each, and the one with the
-    # Overview's heaviest setting about half an hour. Each lets the others
-    # finish when it fails, so every slice says what it found.
-    timeout-minutes: 60
+    # eighth (`--shard K/8`): twenty to fifty-five minutes each. The pages
+    # that draw a whole desktop (`wallpaper`, `power-menu`, `overview`) take
+    # up to forty minutes a setting, and a slice that holds several of their
+    # heaviest runs past an hour. Each lets the others finish when it fails,
+    # so every slice says what it found.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
