@@ -249,6 +249,7 @@ export default page<Shown>({
   keyboard: {
     keys: [
       { keys: ["Super+Escape", "XF86PowerOff"], does: "opens it; Esc closes it" },
+      { keys: ["Super+Escape"], does: "over the Overview: the Overview closes, then it opens" },
       { keys: ["←", "→"], does: "the last or next tile, round; it plays" },
       { keys: ["Tab", "Shift+Tab"], does: "the same, the next or the last" },
       { keys: ["L", "S"], does: "Lock, Suspend: at once" },

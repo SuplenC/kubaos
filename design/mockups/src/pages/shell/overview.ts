@@ -380,6 +380,7 @@ export default page<Shown>({
       { keys: ["Super+W"], does: "opens it; again, or Esc, closes" },
       { keys: ["Three fingers up"], does: "opens it, as Super+W does" },
       { keys: ["Three fingers down"], does: "closes it, as Esc does" },
+      { keys: ["Super+Escape"], does: "closes it as Esc does; the power menu opens once shut" },
       { keys: ["Pointer over one"], does: "the open hand: a window or workspace can be carried" },
       { keys: ["Pointer, carrying"], does: "the closed hand, until it is let go" },
       { keys: ["Left button"], does: "on a window, dragged: carries the window" },
