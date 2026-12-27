@@ -205,8 +205,9 @@ writeShellApplication {
     # Qt, Mesa and the fonts, a private home and runtime dir, and that sway's socket, its output
     # in LOG, and ends it as `ended` does. Nothing of the desktop's (WAYLAND_DISPLAY,
     # HYPRLAND_INSTANCE_SIGNATURE, DISPLAY, the D-Bus session) reaches it. The sway and the runtime
-    # dir go when it ends, however it ends.
-    isolated() (
+    # dir go when it ends, however it ends. It is run in a shell of its own, `&` or `( )`: its
+    # traps are that shell's, so the kill that ends the shell reaches them.
+    isolated() {
       scale=$1
       log=$2
       shift 2
@@ -248,13 +249,13 @@ writeShellApplication {
       render=$!
       ended "$log" "$render"
       render=
-    )
+    }
 
     # frame SCALE LOG CMD...: lays a page out with CMD on Qt's offscreen platform, its output in LOG,
     # without the desktop's own Qt settings (a platform theme, a style, its scaling, its QML
     # imports), which would change what is laid out, and ends it as `ended` does. Each part's frame
-    # is one line, whole once `parts done` follows it.
-    frame() (
+    # is one line, whole once `parts done` follows it. Run with `&`, as `isolated` is.
+    frame() {
       scale=$1
       log=$2
       shift 2
@@ -277,15 +278,15 @@ writeShellApplication {
       trap 'kill "$render" 2>/dev/null || true' EXIT
       trap 'exit 130' INT TERM
       ended "$log" "$render"
-    )
+    }
 
     # Runs `env` in a render's place with the desktop's session variables set, and holds what it
     # sees to the render's own.
     self_test() {
       local report bad=0 out
       out=$(mktemp -d)
-      WAYLAND_DISPLAY=wayland-1 HYPRLAND_INSTANCE_SIGNATURE=live DISPLAY=:0 \
-        DBUS_SESSION_BUS_ADDRESS=unix:path=/live QS_CONFIG_PATH=/live isolated 1 "$out/env" env
+      (WAYLAND_DISPLAY=wayland-1 HYPRLAND_INSTANCE_SIGNATURE=live DISPLAY=:0 \
+        DBUS_SESSION_BUS_ADDRESS=unix:path=/live QS_CONFIG_PATH=/live isolated 1 "$out/env" env)
       report=$(<"$out/env")
       rm -rf "$out"
       if grep -E '^(HYPRLAND_INSTANCE_SIGNATURE|DISPLAY|QS_[A-Z_]*|SWAYSOCK|DBUS_SESSION_BUS_ADDRESS)=' <<<"$report"; then
