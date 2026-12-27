@@ -141,9 +141,10 @@ K.Section {
     }
 
     // Steps in Kōbō's rail: marks at their end, back to back, the first two taking a press where
-    // `pressable`.
+    // `pressable`. Its id is no name a step has: inside the delegate a step's own `rail` would
+    // answer for it, which the step's `spec` sets.
     component Rail: Room {
-        id: rail
+        id: railSample
 
         required property var steps
         property bool pressable: false
@@ -154,7 +155,7 @@ K.Section {
             fill: true
 
             Repeater {
-                model: rail.steps
+                model: railSample.steps
 
                 Shown {
                     required property var modelData
@@ -163,7 +164,7 @@ K.Section {
                     spec: Object.assign({}, modelData, {
                         box: "rail",
                         mark: true,
-                        pressable: rail.pressable && index < 2
+                        pressable: railSample.pressable && index < 2
                     })
                 }
             }
