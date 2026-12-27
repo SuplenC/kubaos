@@ -20,10 +20,14 @@ K.Grid {
     // a card restacks it among the others without telling.
     readonly property var cards: root.children.filter(root.isCard)
     readonly property bool one: root.cards.length > 0 && root.cards[0].picks === "one"
+    // Counts the times the cards were read again after a change, so `stop` reads their order
+    // once a Repeater has restacked a card it gained.
+    property int restacked: 0
     // The card a pointer holds down.
     readonly property Item pressed: root.cards.find(card => card.pointerDown) ?? null
     // The card Tab stops on.
     readonly property Item stop: {
+        root.restacked;
         const focused = root.cards.find(card => card.activeFocus);
         if (focused)
             return focused;
@@ -58,6 +62,15 @@ K.Grid {
             cards[next].picked();
     }
 
+    // Reads the stop again once the cards have settled: a Repeater restacks a card it gains after
+    // telling of it, and says nothing then.
+    function reread(): void {
+        // The call can arrive once the set is torn down, when `root` is gone.
+        if (!root)
+            return;
+        root.restacked += 1;
+    }
+
     // Only the stop takes Tab; the arrows move between the cards.
     function restop(): void {
         root.cards.forEach(card => card.activeFocusOnTab = card === root.stop && card.enabled);
@@ -68,7 +81,10 @@ K.Grid {
     level: true
 
     onStopChanged: root.restop()
-    onCardsChanged: root.restop()
+    onCardsChanged: {
+        root.restop();
+        Qt.callLater(root.reread);
+    }
     Component.onCompleted: root.restop()
 
     onPressedChanged: {

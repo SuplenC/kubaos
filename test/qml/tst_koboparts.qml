@@ -213,6 +213,26 @@ TestCase {
         verify(group.cards[2].activeFocus, "the keyboard comes in on the third card");
     }
 
+    function test_tab_comes_in_on_a_card_gained_at_the_top_with_nothing_picked() {
+        const before = createTemporaryObject(beforeComponent, suite);
+        const group = createTemporaryObject(growingComponent, suite, {
+            chosen: "",
+            // design-allow(size): a test's fixture, not a design value.
+            y: 100
+        });
+        tryVerify(() => group.cards.length === 2);
+        group.names.insert(0, {
+            name: "X"
+        });
+        tryVerify(() => group.cards.length === 3);
+        wait(0);
+
+        before.forceActiveFocus();
+        keyClick(Qt.Key_Tab);
+
+        verify(group.cards.find(card => card.title === "X").activeFocus, "the keyboard comes in on the new first card");
+    }
+
     function test_a_card_gained_at_the_top_is_first_for_the_keys() {
         const group = createTemporaryObject(growingComponent, suite);
         tryVerify(() => group.cards.length === 2);
