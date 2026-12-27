@@ -1811,10 +1811,12 @@ c_session_reload() {
 }
 
 # shell_back OLD N: until one Quickshell other than OLD runs and $QS_LOG has
-# loaded a config N times, for up to 20 s; that Quickshell's pid in the
-# caller's $now.
+# loaded a config N times; that Quickshell's pid in the caller's $now. It
+# waits up to 60 s, as long as a first start may take to load (qs_start): a
+# restart on a busy machine also waits on an IPC call and the old shell's exit
+# before the new one loads.
 shell_back() {
-  for _ in $(seq 100); do
+  for _ in $(seq 300); do
     now="$(qs_pids)"
     [[ -n $now && $now != "$1" && $now != *' '* && $(grep -c 'Configuration Loaded' "$QS_LOG") -ge $2 ]] && return 0
     sleep 0.2
@@ -1876,7 +1878,8 @@ c_shell_supervisor() {
   shell_back "" 5 || { echo "FAIL a bare qs didn't start"; bad=1; }
   pid="$now"
   in_session "bash '$REPO/scripts/dot-session' restart-shell >>$QS_LOG 2>&1" &
-  shell_back "$pid" 6 || { echo "FAIL Quickshell is '$now' after restart-shell with no supervisor, was '$pid'"; bad=1; }
+  shell_back "$pid" 6 ||
+    { echo "FAIL Quickshell is '$now' after restart-shell with no supervisor, was '$pid'"; tail -20 "$QS_LOG"; bad=1; }
   pid="$now"
   pkill -KILL -u "$USER_NAME" -x .quickshell-wra
   shell_back "$pid" 7 && echo "ok   restart-shell puts an unsupervised shell under a supervisor ($pid -> $now)" ||
