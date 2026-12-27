@@ -152,10 +152,12 @@ link_caches() {
 # copy_repo: /src -> ~/Projects/dotfiles, fresh git index so the flake sees
 # untracked files too. docs/screenshots and .git stay behind (60 MB each;
 # nothing reads them, and the flake would copy them into the store on every
-# changed run), and so do the build outputs (target, install/out, iso) and
-# the agents' worktrees in .claude/worktrees: gigabytes, still being written
-# while the copy reads them. The rest of .claude is tracked and tested (its
-# worktree hook).
+# changed run), and so do the build outputs (target, install/out, iso), the
+# agents' worktrees in .claude/worktrees (gigabytes, still being written while
+# the copy reads them) and a developer's own .claude/settings.local.json, which
+# Claude Code writes, may hold environment values, and no .gitignore of the
+# repo's lists, so the snapshot and the store would keep it. The rest of
+# .claude is tracked, and the checks run its worktree hook.
 copy_repo() {
   local t0
   t0="$(now)"
@@ -164,6 +166,7 @@ copy_repo() {
   install -d -o "$USER_NAME" -g "$USER_NAME" "$REPO"
   tar -C "$SRC" --exclude=./.git --exclude=./docs/screenshots --exclude='._*' --exclude=.DS_Store \
     --exclude=./test/out --exclude=./target --exclude=./install/out --exclude=./iso --exclude=./.claude/worktrees \
+    --exclude=./.claude/settings.local.json \
     -cf - . | runuser -u "$USER_NAME" -- tar -C "$REPO" -xf -
   as_user sh -c "cd '$REPO' && git init -q -b main && git add -A && \
     git -c user.name=test -c user.email=test@vm commit -q -m 'test snapshot' --no-gpg-sign"
