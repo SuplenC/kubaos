@@ -153,9 +153,16 @@ QtObject {
         Wallpapers.current = "@WALLPAPERS@/shinjuku/kabukicho-red-gate.jpg";
         if (driver.state === "longname" || driver.state === "fulllongname")
             Wallpapers.images.shinjuku.unshift(Wallpapers.named);
-        // Built here, so the staging makes no scheme for a picture that isn't there.
-        if (driver.state === "notarrived")
-            Wallpapers.images.shinjuku.unshift(`${driver.sets}/shinjuku/not-arrived` + ".jpg");
+        // Built here, so the staging makes no picture for it. Its scheme is the one last made for
+        // it, as `dot-theme` keeps it by path whether or not the picture has arrived: the mockup's
+        // is Kabukicho's.
+        if (driver.state === "notarrived") {
+            const path = `${driver.sets}/shinjuku/not-arrived` + ".jpg";
+            Wallpapers.images.shinjuku.unshift(path);
+            Wallpapers.schemes = Object.assign({}, Wallpapers.schemes, {
+                [path]: Wallpapers.schemes[Wallpapers.current]
+            });
+        }
         if (driver.state === "unschemed")
             Wallpapers.schemes = {};
         driver.window = driver.windowComponent.createObject(null);
