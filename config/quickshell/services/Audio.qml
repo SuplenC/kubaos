@@ -118,11 +118,13 @@ Singleton {
     // them come anew.
     readonly property string headsetNodes: Pipewire.nodes.values.filter(n => (n.name ?? "").startsWith("bluez_")).map(n => `${n.id} ${n.name}`).join(" ")
 
-    // Sets the output's level, up to full, as the volume keys do.
+    // Whether a node makes sound to record, by its Source flag: `isSink` says only that it takes
+    // sound in, which an output and a duplex device both do.
     function isSource(node: PwNode): bool {
         return ((node?.type ?? 0) & PwNodeType.Source) !== 0;
     }
 
+    // Sets the output's level, up to full, as the volume keys do.
     function setVolume(v: real): void {
         if (!sink?.audio)
             return;
