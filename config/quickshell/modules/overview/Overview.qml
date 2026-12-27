@@ -22,6 +22,9 @@ Singleton {
     property bool open: false
     // Drawn: open, or closing until the flight back into the desktop has landed.
     readonly property bool drawn: root.open || root.arriving || leaving.running
+    // Nothing of it drawn, its closing played out: the power menu opens only then (`Frame.qml`), so
+    // its room pictures the desktop, never the Overview, and the bar is there.
+    readonly property bool shut: !root.drawn
     // Drawn closed for a moment as it opens, so every part arrives from its closed look.
     property bool arriving: false
     // The desk a shot gives (`test/shots/drivers/OverviewShot.qml`), in `deskOf`'s input's shape;
@@ -137,6 +140,25 @@ Singleton {
 
     // ── Opening and closing ──
 
+    // The power menu, from its key or the Command menu. Asked for while the Overview is drawn, the
+    // Overview closes as its Esc closes it and the menu opens once it is shut; asked again in the
+    // meantime it stays asked, so a second press neither drops it nor opens two.
+    function togglePowerMenu(): void {
+        if (Panels.current === "powermenu" && !root.shut)
+            return;
+        Panels.toggle("powermenu");
+    }
+
+    // The power menu asked for while open, by any way in: it closes first, as its Esc closes it.
+    Connections {
+        target: Panels
+
+        function onCurrentChanged(): void {
+            if (Panels.current === "powermenu" && root.open)
+                root.hide("", "", null);
+        }
+    }
+
     function toggle(): void {
         if (root.open)
             root.hide("", "", null);
@@ -228,8 +250,9 @@ Singleton {
         if (then)
             asks.push(then);
         root.keyed = false;
-        root.open = false;
+        // The flight out starts before it stops being open, so it never reads as shut between.
         leaving.restart();
+        root.open = false;
         focusing.asks = asks;
         if (asks.length > 0)
             focusing.restart();

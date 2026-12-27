@@ -63,7 +63,7 @@ Scope {
         target: "powermenu"
 
         function toggle(): void {
-            Panels.toggle("powermenu");
+            Overview.togglePowerMenu();
         }
     }
 

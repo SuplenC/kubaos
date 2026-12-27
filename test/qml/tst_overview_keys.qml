@@ -155,7 +155,7 @@ TestCase {
 
     function test_a_panel_open_over_it_holds_the_keys_until_it_closes() {
         tryCompare(rightSurface, "holdsKeys", true);
-        Panels.current = "powermenu";
+        Panels.current = "clock";
         tryCompare(rightSurface, "holdsKeys", false);
         compare(leftSurface.holdsKeys, false);
         keyClick(Qt.Key_Escape);
@@ -168,7 +168,7 @@ TestCase {
 
     function test_escape_closes_a_panel_opened_over_it() {
         tryCompare(rightSurface, "holdsKeys", true);
-        Panels.current = "powermenu";
+        Panels.current = "clock";
         tryVerify(() => panelKeys.activeFocus, 1000, "the frame's keys take the keyboard");
         keyClick(Qt.Key_Escape);
         compare(Panels.current, "", "Escape closed the panel");
