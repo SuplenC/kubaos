@@ -20,7 +20,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Browser, chromium, type Page } from "playwright-core";
-import { chromiumPath, inOrder, jobs, serve } from "./browser.ts";
+import { chosen, chromiumPath, inOrder, jobs, serve } from "./browser.ts";
 
 const WIDTH = 1280;
 const SCALES = ["1", "1.25", "1.5", "2"];
@@ -75,10 +75,7 @@ async function main(): Promise<void> {
     };
     const first = await tab(0, settings[0]!.mode, settings[0]!.scale);
     const pages = await first.page.evaluate(() => window.kubaos.pages);
-    const unknown = named.filter((slug) => !pages.some((p) => p.slug === slug));
-    if (unknown.length > 0) throw new Error(`no page ${unknown.join(", ")}: one of ${pages.map((p) => p.slug).join(", ")}`);
-    const chosen = pages.filter((p) => named.length === 0 || named.includes(p.slug));
-    const items = settings.flatMap(({ mode, scale }) => chosen.map(({ level, slug }) => ({ mode, scale, level, slug })));
+    const items = settings.flatMap(({ mode, scale }) => chosen(pages, named).map(({ level, slug }) => ({ mode, scale, level, slug })));
     await inOrder(
       items,
       jobs(),

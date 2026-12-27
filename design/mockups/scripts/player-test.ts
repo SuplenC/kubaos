@@ -21,7 +21,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Browser, chromium, type Page } from "playwright-core";
-import { chromiumPath, inOrder, jobs, serve } from "./browser.ts";
+import { chosen, chromiumPath, inOrder, jobs, serve } from "./browser.ts";
 
 const FRAME = 1000 / 60;
 
@@ -334,7 +334,7 @@ async function main(): Promise<void> {
     const first = tabs[0]!.page;
     await first.goto(`${origin}/index.html?${base}&${settings[0][0]}`);
     await first.evaluate(() => window.kubaos.ready);
-    const pages = (await first.evaluate(() => window.kubaos.pages)).filter((p) => named.length === 0 || named.includes(p.slug));
+    const pages = chosen(await first.evaluate(() => window.kubaos.pages), named);
     tabs.push(...(await Promise.all(Array.from({ length: Math.min(count, pages.length * settings.length) - 1 }, () => open(browser)))));
     const items = pages.flatMap(({ level, slug }) => settings.map(([query, set]) => ({ level, slug, query: `${base}&${query}`, set })));
     await inOrder(
