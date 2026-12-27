@@ -3,9 +3,10 @@ import QtTest
 import KubaOS.Components as K
 
 // The lock screen's template, its moves held and stepped by hand rather than by the clock: the
-// first key at rest lands in the field, a wrong password and an unknown finger, idling back to rest,
-// opening, a picture that never arrives, its scheme reaching the field, the picture read for a tint
-// only while its clock shows, and its clock sampled smoothly only in a picture of it.
+// first key at rest lands in the field, a wrong password and an unknown finger, idling back to
+// rest, opening, a picture that never arrives, its scheme reaching the field, the picture read for
+// a tint only while its clock shows, and its clock sampled smoothly only in a picture of it drawn
+// scaled.
 TestCase {
     id: suite
 
@@ -39,6 +40,7 @@ TestCase {
         width: lock.width
         height: lock.height
         visible: false
+        scaled: true
         time: "21:47"
     }
 

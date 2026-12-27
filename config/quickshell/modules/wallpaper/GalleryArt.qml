@@ -153,6 +153,7 @@ Item {
 
                     width: root.screenWidth
                     height: root.screenHeight
+                    scaled: true
                     scheme: root.scheme
                     picture: root.still !== "" ? `file://${root.still}` : ""
                     cutout: root.depth.cutout !== "" ? `file://${root.depth.cutout}` : ""

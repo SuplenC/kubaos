@@ -68,6 +68,8 @@ Item {
     // Driven by a person: keys and presses wake it, the field takes the keyboard, and it goes back
     // to rest when left alone. Otherwise a picture of it, its field drawn lit.
     property bool live: false
+    // Drawn scaled, as a picture of it: its cut clock's texture is sampled smoothly.
+    property bool scaled: false
     // Held, a move stands where `seek` puts it rather than playing on its own.
     property bool held: false
     // How much of the clock shows over what its phase or move gives it, 0 to 1: an owner fading it
@@ -666,9 +668,9 @@ Item {
         opacity: root.n.clock * root.clockShown
         visible: opacity > 0
         layer.enabled: clock.cut
-        // Drawn scaled (a picture of the lock), its texture is sampled, never picked pixel by pixel;
-        // the lock itself draws it pixel for pixel.
-        layer.smooth: !root.live
+        // Drawn scaled, its texture is sampled, never picked pixel by pixel; the lock itself, and a
+        // picture of it at its own size, draw it pixel for pixel.
+        layer.smooth: root.scaled
         layer.effect: ShaderEffect {
             readonly property var city: cityUnder
 
