@@ -46,6 +46,9 @@ Item {
     // too close to read, so the tile is `outline_variant` with its symbol or initial in
     // `on_surface`.
     property bool onDialog: false
+    // Greyed with the disabled lg choice card it leads: its symbol `on_surface` at
+    // `opacity.disabled_content`, as the card's words and foot are.
+    property bool disabled: false
     // How far what holds it has risen a container role at night (0 -> 1), its own fill with it: a
     // notification a group's preview lifts.
     property real lift: 0
@@ -55,7 +58,7 @@ Item {
     readonly property int side: root.size === "Sm" ? Tokens.size.control_sm : root.size === "Lg" ? Tokens.size.control_lg : Tokens.size.control_md
     readonly property int glyph: root.size === "Sm" ? Tokens.type.body.icon : root.size === "Lg" ? Tokens.type.headline.icon : Tokens.icon.two_line
     readonly property bool day: Tokens.mode === "light"
-    readonly property color ink: root.danger ? Tokens.color.on_error : root.onDialog && root.day ? Tokens.color.on_surface : root.accent ? Tokens.color.primary : K.Look.mix(Tokens.color.on_surface_variant, Tokens.color.primary, root.lit)
+    readonly property color ink: root.disabled ? K.Look.alpha(Tokens.color.on_surface, Tokens.opacity.disabled_content) : root.danger ? Tokens.color.on_error : root.onDialog && root.day ? Tokens.color.on_surface : root.accent ? Tokens.color.primary : K.Look.mix(Tokens.color.on_surface_variant, Tokens.color.primary, root.lit)
     // The letter in the style whose icon is the tile's symbol box, so its line is that box.
     readonly property QtObject letterStyle: root.size === "Sm" ? Tokens.type.body_strong : root.size === "Lg" ? Tokens.type.headline : Tokens.type.subheading
     readonly property bool counts: root.count > 1

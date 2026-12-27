@@ -150,6 +150,8 @@ enum Tint {
     /// Lit with what it stands for: the accent's tint over the highest container, its mark in the
     /// accent.
     Lit,
+    /// The highest container, its mark grey: the tile of a disabled lg choice card.
+    Disabled,
 }
 
 /// A `size` tile showing `glyph` on the highest container, which reads on a list, a card and a
@@ -252,6 +254,16 @@ impl IconTile {
         }
     }
 
+    /// Greyed with the disabled lg choice card it leads: its symbol `on_surface` at
+    /// `opacity.disabled_content`, as the card's words and foot are.
+    #[must_use]
+    pub(crate) fn disabled(self) -> Self {
+        IconTile {
+            tint: Tint::Disabled,
+            ..self
+        }
+    }
+
     /// On a dialog, who asks: the dialog's glass is the highest container at night, so the tile
     /// steps down to `surface_container` there; by day the glass is a step from the tile's own
     /// fill, too close to read, so the tile is `outline_variant` with its symbol or initial in
@@ -277,6 +289,10 @@ impl IconTile {
                 c.primary,
             ),
             (Tint::Plain, _) => (c.surface_container_highest, c.on_surface_variant),
+            (Tint::Disabled, _) => (
+                c.surface_container_highest,
+                color::alpha(c.on_surface, Opacity::DisabledContent.value()),
+            ),
         };
         let side = f32::from(self.size.side().px());
         let corner = radius(CORNER);

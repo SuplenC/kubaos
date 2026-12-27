@@ -285,6 +285,30 @@ TestCase {
         compare(unseenCopies(card, true), 0);
     }
 
+    // The icon tile `item` holds, or null.
+    function iconTile(item) {
+        for (const child of item.children) {
+            if (child.letterStyle !== undefined)
+                return child;
+            const found = iconTile(child);
+            if (found)
+                return found;
+        }
+        return null;
+    }
+
+    function test_a_disabled_lg_cards_tile_symbol_is_grey() {
+        const card = createTemporaryObject(cardComponent, suite, {
+            size: "Lg",
+            checked: true,
+            enabled: false
+        });
+        const tile = iconTile(card);
+
+        verify(tile);
+        compare(tile.ink, card.grey, "the card's grey, as its words and foot");
+    }
+
     function test_a_task_made_done_is_lit_from_its_first_frame() {
         const task = createTemporaryObject(taskComponent, suite, {
             done: true

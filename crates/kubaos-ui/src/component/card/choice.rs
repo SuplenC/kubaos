@@ -6,7 +6,7 @@
 //! symbol are the accent's words (`primary_lit`), fading over `short`, with the label glow round
 //! them at night while the signs are on; its tube is cold, since the accent already means picked.
 //! Disabled, it keeps its resting surface and its words, symbols and mark go grey, an lg card's
-//! foot too.
+//! tile symbol and foot too.
 //!
 //! An lg card is a page's whole question: its symbol on an lg icon tile with the mark at the line's
 //! end, its title in `heading` over its line in `body`, and what picking it brings at its foot.
@@ -295,8 +295,9 @@ impl<M: Clone> ChoiceCard<M> {
         };
         let mark = self.mark.then(|| self.mark_slot(look, enabled));
         if lg {
-            // Its tile lights as far as the card does.
-            let badge = icon_tile(self.glyph.unwrap_or(Icon::Check), TileSize::Lg).lit();
+            // Its tile lights as far as the card does; disabled, its symbol is grey.
+            let badge = icon_tile(self.glyph.unwrap_or(Icon::Check), TileSize::Lg);
+            let badge = if enabled { badge.lit() } else { badge.disabled() };
             let lead = row(look, Gap::NONE).width(Extent::Fill).push(badge.view(look));
             let lead = match mark {
                 Some(mark) => lead.push(fill()).push(mark),
