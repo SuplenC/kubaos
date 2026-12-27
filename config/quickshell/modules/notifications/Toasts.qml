@@ -52,6 +52,8 @@ Item {
     // Whether there is no room beside the open card: the popups wait for it to go.
     readonly property bool waiting: root.beside !== null && root.besideX < root.gap
     property bool gliding: false
+    // Whether the column is on its way beside a card or back: the toast probe's frames in motion.
+    readonly property bool moving: glide.running
 
     onBesideChanged: root.gliding = !K.Motion.reduced
 
@@ -65,6 +67,8 @@ Item {
         enabled: root.gliding
 
         NumberAnimation {
+            id: glide
+
             duration: K.Tokens.duration.long
             easing.type: Easing.BezierSpline
             easing.bezierCurve: K.Tokens.easing.emphasized_decel

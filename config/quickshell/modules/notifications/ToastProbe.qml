@@ -5,10 +5,13 @@ import QtQuick
 // so, to catch a glide). Frame.qml loads it only when Quickshell runs with
 // KUBAOS_TOAST_PROBE=1; `c_notifications` (test/lib/e2e.sh) reads the lines.
 //
-//   toast probe: panel=X,Y,W,H ... stack=NAME,CARDS,X,Y,W,H ...
+//   toast probe: panel=X,Y,W,H ... stack=NAME,CARDS,X,Y,W,H ... motion=MOTION
 //
 // A panel is listed while any of it is on screen; CARDS counts the
 // notifications a stack shows now, each of a popup's (0 while it waits).
+// MOTION is `gliding` while a listed panel opens, closes or settles
+// (`K.Sheet.moving`) or a stack glides beside a card or back (its `moving`),
+// and `settled` once they all stand still.
 Timer {
     id: probe
 
@@ -26,8 +29,13 @@ Timer {
     running: true
     onTriggered: {
         const parts = probe.panels.filter(d => d.active).map(d => `panel=${rect(d)}`);
-        for (const name in probe.stacks)
-            parts.push(`stack=${name},${probe.stacks[name].drawn},${rect(probe.stacks[name])}`);
+        let moving = probe.panels.some(d => d.active && d.moving);
+        for (const name in probe.stacks) {
+            const stack = probe.stacks[name];
+            parts.push(`stack=${name},${stack.drawn},${rect(stack)}`);
+            moving = moving || stack.moving;
+        }
+        parts.push(`motion=${moving ? "gliding" : "settled"}`);
         const line = parts.join(" ");
         if (line === probe.last)
             return;
