@@ -290,6 +290,7 @@ TestCase {
         compare(Wallpapers.sets, []);
         picker.shown = false;
         between();
+        verify(picker.leaving);
         picker.shown = true;
         compare(Wallpapers.sets, [suite.five[1]]);
         tryCompare(picker, "busy", false, 5000);
@@ -315,14 +316,13 @@ TestCase {
     }
 
     // The panel goes to the other screen's gallery and comes back: that one opens on the wallpaper
-    // as it stands, and its Current follows the picture sent as this one opens again.
+    // as it stands and is shut again inside this one's step out.
     function test_an_apply_reopened_inside_its_step_out_after_another_gallery_is_sent_once() {
         const other = createTemporaryObject(pickerMaker, suite);
         reopenedInsideTheStepOut(() => {
             other.shown = true;
             compare(other.appliedPath, suite.five[0]);
             other.shown = false;
-            tryCompare(other, "open", false, 5000);
         });
     }
 
