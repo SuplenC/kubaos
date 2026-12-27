@@ -4,6 +4,7 @@
 
 import { cubic, durationMs, length, number } from "../lib/tokens.ts";
 import type { Curve, Duration, Easing, Move, NonEmpty, Strike, Track, Value } from "./page.ts";
+import { playsBack } from "./back.ts";
 import { PATHS } from "./recolour.ts";
 import { type Mode, settings } from "./settings.ts";
 
@@ -219,11 +220,9 @@ export function loop(move: Move, mode: Mode = settings().mode): Loop {
   const tail = move.tail && set !== "reduced" ? milliseconds(move.tail) / speed : 0;
   const length = parts + tail;
   const backStart = hold + length + hold;
-  const plays = move.back === "plays";
-  const total = plays ? backStart + length : backStart;
   const led = leads(tracks);
-  // Played back, a later track would go back before the earlier one it follows has.
-  if (plays && led.size > 0) throw new Error(`${move.name} plays back, so no two of its tracks may share a property`);
+  const plays = playsBack(move.name, move.back, set === "reduced", led.size > 0);
+  const total = plays ? backStart + length : backStart;
   const timed: Timed[] = [];
   for (const { track, cue, duration } of timing) {
     const lead = led.get(track);
