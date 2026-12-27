@@ -184,7 +184,6 @@ TestCase {
         wait(50);
         pairReadiness.target = pair.one;
         pairReadiness.clear();
-        // design-allow(size): a test's fixture, not a design value.
         pair.one.width = 80;
         wait(200);
 

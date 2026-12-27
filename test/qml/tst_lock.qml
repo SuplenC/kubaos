@@ -501,6 +501,7 @@ TestCase {
         const read = [...new Set(request.responseText.match(/\bc\.[a-z_]+/g).map(each => each.slice(2)))];
         verify(read.length > 0);
         const schemed = K.Look.schemed({
+            // design-allow(colour): a test's fixture, not a design value.
             primary: "#123456"
         });
         for (const role of read)
@@ -509,9 +510,13 @@ TestCase {
 
     function test_an_awake_lock_s_field_draws_in_the_lock_s_scheme() {
         const scheme = {
+            // design-allow(colour): a test's fixture, not a design value.
             primary: "#123456",
+            // design-allow(colour): a test's fixture, not a design value.
             on_surface: "#abcdef",
+            // design-allow(colour): a test's fixture, not a design value.
             on_surface_variant: "#fedcba",
+            // design-allow(colour): a test's fixture, not a design value.
             outline: "#654321"
         };
         pictured.scheme = scheme;

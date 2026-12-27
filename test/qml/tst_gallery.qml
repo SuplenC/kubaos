@@ -261,6 +261,7 @@ TestCase {
         const schemes = {
             "/a": {
                 dark: {
+                    // design-allow(colour): a test's fixture, not a design value.
                     primary: "#112233"
                 },
                 light: {}
@@ -270,6 +271,7 @@ TestCase {
 
         verify(Gallery.withScheme(schemes, "/a", {
             dark: {
+                // design-allow(colour): a test's fixture, not a design value.
                 primary: "#112233"
             },
             light: {}
@@ -281,6 +283,7 @@ TestCase {
         const schemes = {
             "/a": {
                 dark: {
+                    // design-allow(colour): a test's fixture, not a design value.
                     primary: "#112233"
                 },
                 light: {}
@@ -289,6 +292,7 @@ TestCase {
         };
         const remade = {
             dark: {
+                // design-allow(colour): a test's fixture, not a design value.
                 primary: "#445566"
             },
             light: {}

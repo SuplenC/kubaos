@@ -67,7 +67,9 @@ TestCase {
         suite.service.wantSchemes("wallpaper-A", ["/p/c.jpg", "/p/b.jpg"]);
         compare(suite.service.schemesWanted, ["/p/c.jpg", "/p/b.jpg"]);
 
+        // design-allow(colour): a test's fixture, not a design value.
         Held.finish(suite.indexOf("/p/a.jpg"), suite.scheme("#112233"), 0);
+        // design-allow(colour): a test's fixture, not a design value.
         compare(suite.service.schemes["/p/a.jpg"].dark.primary, "#112233");
         tryVerify(() => suite.making().length === 1);
         compare(suite.making(), ["/p/c.jpg"]);
@@ -89,6 +91,7 @@ TestCase {
     function test_a_run_ending_after_the_gallery_shut_is_asked_for_again() {
         suite.service.wantSchemes("wallpaper-A", ["/p/a.jpg"]);
         suite.service.stopSchemes("wallpaper-A");
+        // design-allow(colour): a test's fixture, not a design value.
         Held.finish(suite.indexOf("/p/a.jpg"), suite.scheme("#112233"), 0);
         wait(0);
         suite.service.wantSchemes("wallpaper-A", ["/p/a.jpg"]);

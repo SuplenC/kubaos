@@ -84,6 +84,7 @@ TestCase {
     }
 
     function test_a_tint_is_not_taken_for_a_comment() {
+        // design-allow(colour): a test's fixture, not a design value.
         compare(made.tint, "#aabbcc");
     }
 
