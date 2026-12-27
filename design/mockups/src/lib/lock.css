@@ -562,7 +562,8 @@
    its digits and its kicker alike (their masks, `lib/lock.ts`), so the date stands at the clock's
    depth, a step changes the clock alone and the picture is never redrawn. With no layers in front
    nothing cuts it: not the city's own mask either. The kicker gets the digits' room for its mask:
-   Chromium clips a mask to the border box. */
+   Chromium clips a mask to the border box, a whole device pixel each way so its box lands as its
+   words do. */
 .k-lock[data-clocked] .k-lock-clock {
   z-index: 1;
 }
@@ -572,8 +573,9 @@
 }
 
 .k-lock[data-layered] .k-lock-kicker {
-  padding: var(--kicker-height);
-  margin: calc(-1 * var(--kicker-height));
+  --kicker-room: round(up, var(--kicker-height), 1px);
+  padding: var(--kicker-room);
+  margin: calc(-1 * var(--kicker-room));
   mask-origin: content-box;
   mask-clip: no-clip;
 }
