@@ -194,7 +194,7 @@ mockups-build: _mockups-deps
 _mockups-site: _mockups-deps
     cd design/mockups && npm run -s typecheck && node scripts/property-check.ts && npx vite build --logLevel warn
 
-# The mockups' check (docs/DESIGN.md, "The mockups"): the walk that reads a page's boxes and the pass that centres them on device pixels held to small pages first (`scripts/frame-test.ts`, `scripts/centre-test.ts`), and when a move's loop plays it back held to its rule (`scripts/back-test.ts`), then each page laid out in headless Chromium at every scale, light and dark, held to the geometry rules, and each mocked component to its twin on the specimen's pages (`kubaos-specimen mockup`), a part only the shell has to its twin on the QML specimen's "Shell only" page, wherever each page puts it; then every motion player seeked and held to its recipe (`scripts/player-test.ts`). With PAGEs (slugs, as `#/atoms/button`), those pages alone, together: the `identical` rule compares their instances with each other's only. With none, the whole site, which not every page passes yet: the site is drawn ahead of the libraries. Its two halves are recipes of their own, `mockups-frames` and `mockups-players`, which CI runs as two jobs. The drawing and the player test take `MOCKUPS_JOBS` pages at once, one per CPU unless set (`MOCKUPS_JOBS=1` for one at a time); what they say reads in the pages' order either way.
+# The mockups' check (docs/DESIGN.md, "The mockups"): the walk that reads a page's boxes and the pass that centres them on device pixels held to small pages first (`scripts/frame-test.ts`, `scripts/centre-test.ts`), and when a move's loop plays it back held to its rule (`scripts/back-test.ts`), then each page laid out in headless Chromium at every scale, light and dark, held to the geometry rules, and each mocked component to its twin on the specimen's pages (`kubaos-specimen mockup`), a part only the shell has to its twin on the QML specimen's "Shell only" page, wherever each page puts it; then every motion player seeked and held to its recipe (`scripts/player-test.ts`). With PAGEs (slugs, as `#/atoms/button`), those pages alone, together: the `identical` rule compares their instances with each other's only. With none, the whole site, which not every page passes yet: the site is drawn ahead of the libraries. Its two halves are recipes of their own, `mockups-frames` and `mockups-players`, which CI runs as two jobs. The drawing and the player test take `MOCKUPS_JOBS` pages at once, one per CPU unless set (`MOCKUPS_JOBS=1` for one at a time), and the "Shell only" frames, drawn beside them, no more than that many renders at once; what they say reads in the pages' order either way.
 [positional-arguments]
 mockups-check *pages: _mockups-site
     just _mockups-frames "$@"
@@ -217,7 +217,7 @@ _mockups-frames *pages:
     frames="$(mktemp -d)"
     shell="$(mktemp -d)"
     trap 'kill $(jobs -p) 2>/dev/null || true; wait; rm -rf "$frames" "$shell"' EXIT
-    nix run .#checks.{{host}}-linux.qml-specimen -- shell-frames "$shell" >/dev/null &
+    QML_SPECIMEN_JOBS="${MOCKUPS_JOBS:-}" nix run .#checks.{{host}}-linux.qml-specimen -- shell-frames "$shell" >/dev/null &
     shell_frames=$!
     cd design/mockups
     node --disable-warning=ExperimentalWarning scripts/frame-test.ts

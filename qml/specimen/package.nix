@@ -125,12 +125,13 @@ let
     kubaos-components
   ];
   # What one render holds at its peak, in MB, measured over a page's parts at 2x: they are laid
-  # out one at a time, each taken down before the next. A frame's layout holds about 0.7 GB; a
-  # shot also holds the band it draws in, and the shell's lock screen, the tallest part, takes
-  # one to 3 GB. How many renders run at once comes from these and the free memory, not from the
+  # out one at a time, each taken down before the next. A frame's layout of the components page
+  # holds about 0.7 GB and one of the shell-only page up to 1.9 GB; a shot also holds the band it
+  # draws in, and the shell's lock screen, the tallest part, takes one to 3 GB. How many renders run at once comes from these and the free memory, not from the
   # cores: several agents' runs share one machine, and renders sized by the cores alone can take
   # all of its memory.
   frameMegabytes = 800;
+  shellFrameMegabytes = 1900;
   shotMegabytes = 3100;
 in
 writeShellApplication {
@@ -158,6 +159,7 @@ writeShellApplication {
     # machine's other work takes and gives back memory while this one runs.
     beside() {
       local free n cores each=${toString frameMegabytes}
+      [[ $what != shell-frames ]] || each=${toString shellFrameMegabytes}
       [[ $what != shots ]] || each=${toString shotMegabytes}
       free=$(awk '$1 == "MemAvailable:" { print int($2 / 1024) }' /proc/meminfo)
       cores=$(nproc)
