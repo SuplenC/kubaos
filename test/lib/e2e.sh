@@ -4134,10 +4134,10 @@ c_bluetooth() {
     [[ -s $state ]] && break
     sleep 0.1
   done
-  if [[ $(cat "$state" 2>/dev/null) == '{"agent":false,"prompt":null,"pairing":[],"errors":{}}' ]]; then
+  if [[ $(cat "$state" 2>/dev/null) == '{"agent":false,"prompt":null,"pairing":[],"errors":{},"rssi":{}}' ]]; then
     echo "ok   the agent writes its state, unregistered with no bluetoothd (${i}00 ms)"
   else
-    echo "FAIL the agent wrote no state to $state:"
+    echo "FAIL the agent's state in $state isn't the unregistered one with no bluetoothd:"
     cat "$state" "$LOGS/bluetooth-agent.log" 2>/dev/null
     bad=1
   fi
