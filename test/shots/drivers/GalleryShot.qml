@@ -27,6 +27,8 @@ QtObject {
     readonly property string view: driver.args[2] ?? "picture"
     readonly property string state: driver.args[3] ?? "rest"
     readonly property string sets: "@WALLPAPERS@"
+    // The screen the gallery opens on, named as the shell's are, so it holds the stills under it.
+    readonly property ShellScreen screen: ShellScreen {}
     // What each state does once the gallery has opened, one step at a time.
     readonly property var steps: {
         const made = [];
@@ -72,6 +74,7 @@ QtObject {
 
             WallpaperPicker {
                 anchors.fill: parent
+                screen: driver.screen
             }
         }
     }
