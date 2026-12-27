@@ -64,6 +64,7 @@ TestCase {
         const bar = barOf.createObject(window.contentItem, {
             screen: suite.screen,
             window: window,
+            // design-allow(size): a test's fixture, not a design value.
             width: 1600
         });
         verify(bar !== null);

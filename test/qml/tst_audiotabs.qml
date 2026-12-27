@@ -21,7 +21,6 @@ TestCase {
         Module.AudioView {
             id: view
 
-            // design-allow(size): a test's fixture, not a design value.
             tallest: 1000
             hasOutput: true
             level: 0.62
