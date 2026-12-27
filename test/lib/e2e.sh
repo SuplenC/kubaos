@@ -1824,10 +1824,27 @@ shell_back() {
   return 1
 }
 
+# shell_exits: how many shell exits the supervisor (`dot-session shell`) has
+# logged in $QS_LOG.
+shell_exits() { grep -c 'Quickshell exited with status' "$QS_LOG" || true; }
+
+# one_exit BEFORE WHAT: whether the supervisor logged exactly one exit since it
+# had logged BEFORE, so the shell shell_back found came up at its first start.
+# The 60 s wait alone would also pass a shell that died as it started and came
+# up after the supervisor's backoff.
+one_exit() {
+  local exits
+  exits="$(shell_exits)"
+  ((exits == $1 + 1)) && return 0
+  echo "FAIL the supervisor logged $((exits - $1)) shell exits $2, not one:"
+  grep 'Quickshell exited with status' "$QS_LOG" | tail -5
+  return 1
+}
+
 # A shell that dies comes back under `dot-session shell`, locked again if it
 # was locked; `qs kill` stops it for good.
 c_shell_supervisor() {
-  local pid now rc bad=0
+  local pid now rc exits bad=0
   as_user bash "$REPO/test/dot-session-test" "$REPO" || { echo "FAIL test/dot-session-test"; bad=1; }
   session_start sway 1280x720 1
   : >"$QS_LOG"
@@ -1848,19 +1865,33 @@ c_shell_supervisor() {
   ((rc == 1)) && echo "ok   a second dot-session shell exits 1" ||
     { echo "FAIL a second dot-session shell exited $rc"; bad=1; }
 
+  exits="$(shell_exits)"
   pkill -KILL -u "$USER_NAME" -x .quickshell-wra
-  shell_back "$pid" 2 && echo "ok   a killed Quickshell comes back ($pid -> $now)" ||
-    { echo "FAIL Quickshell is '$now' after a kill, was '$pid'"; tail -20 "$QS_LOG"; bad=1; }
+  if shell_back "$pid" 2; then
+    one_exit "$exits" "after a kill" && echo "ok   a killed Quickshell comes back ($pid -> $now)" || bad=1
+  else
+    echo "FAIL Quickshell is '$now' after a kill, was '$pid'"; tail -20 "$QS_LOG"; bad=1
+  fi
   pid="$now"
 
+  exits="$(shell_exits)"
   in_session "bash '$REPO/scripts/dot-session' restart-shell" >/dev/null 2>&1
-  shell_back "$pid" 3 && echo "ok   restart-shell leaves the supervisor one new shell ($pid -> $now)" ||
-    { echo "FAIL Quickshell is '$now' after restart-shell, was '$pid'"; tail -20 "$QS_LOG"; bad=1; }
+  if shell_back "$pid" 3; then
+    one_exit "$exits" "after restart-shell" &&
+      echo "ok   restart-shell leaves the supervisor one new shell ($pid -> $now)" || bad=1
+  else
+    echo "FAIL Quickshell is '$now' after restart-shell, was '$pid'"; tail -20 "$QS_LOG"; bad=1
+  fi
   pid="$now"
 
   in_session 'qs ipc call session lock' >/dev/null 2>&1
+  exits="$(shell_exits)"
   pkill -KILL -u "$USER_NAME" -x .quickshell-wra
-  shell_back "$pid" 4 || { echo "FAIL Quickshell is '$now' after a kill while locked"; bad=1; }
+  if shell_back "$pid" 4; then
+    one_exit "$exits" "after a kill while locked" || bad=1
+  else
+    echo "FAIL Quickshell is '$now' after a kill while locked"; bad=1
+  fi
   now="$(in_session 'qs ipc call session locked' 2>/dev/null || true)"
   [[ $now == true ]] && echo "ok   a shell killed while locked comes back locked" ||
     { echo "FAIL the shell back from a kill while locked says locked '$now'"; bad=1; }
@@ -1881,9 +1912,14 @@ c_shell_supervisor() {
   shell_back "$pid" 6 ||
     { echo "FAIL Quickshell is '$now' after restart-shell with no supervisor, was '$pid'"; tail -20 "$QS_LOG"; bad=1; }
   pid="$now"
+  exits="$(shell_exits)"
   pkill -KILL -u "$USER_NAME" -x .quickshell-wra
-  shell_back "$pid" 7 && echo "ok   restart-shell puts an unsupervised shell under a supervisor ($pid -> $now)" ||
-    { echo "FAIL Quickshell is '$now' after a kill of a shell restart-shell started, was '$pid'"; tail -20 "$QS_LOG"; bad=1; }
+  if shell_back "$pid" 7; then
+    one_exit "$exits" "after a kill of a shell restart-shell started" &&
+      echo "ok   restart-shell puts an unsupervised shell under a supervisor ($pid -> $now)" || bad=1
+  else
+    echo "FAIL Quickshell is '$now' after a kill of a shell restart-shell started, was '$pid'"; tail -20 "$QS_LOG"; bad=1
+  fi
   in_session 'qs kill' >/dev/null 2>&1
   sleep 3
 
