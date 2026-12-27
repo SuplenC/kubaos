@@ -357,6 +357,27 @@ TestCase {
         verify(suite.asked("dot-audio headset status --json") >= 1);
     }
 
+    // Takeover held on (WirePlumber not yet knowing the setting), noise and echo turned meanwhile:
+    // all three run, in order, and the switches are read only once the last has ended.
+    function test_switches_turned_while_one_runs_each_run_after_it() {
+        suite.start([suite.builtIn]);
+        Commands.held = ["dot-audio takeover on"];
+
+        suite.service.setSwitch("takeover", true);
+        wait(0);
+        suite.service.setSwitch("noise", true);
+        suite.service.setSwitch("echo", true);
+        wait(0);
+        compare(suite.asked("dot-audio status --json"), 0);
+        Commands.held = [];
+        Commands.release("dot-audio takeover on");
+        tryVerify(() => suite.asked("dot-audio status --json") === 1);
+
+        const turns = Commands.asked.filter(line => /^dot-audio (noise|echo|takeover) /.test(line));
+        compare(turns, ["dot-audio takeover on", "dot-audio noise on", "dot-audio echo on"]);
+        verify(Commands.asked.indexOf("dot-audio status --json") > Commands.asked.indexOf("dot-audio echo on"));
+    }
+
     function test_a_switch_is_read_again_a_moment_after_it_ends() {
         suite.start([suite.builtIn], suite.headsetStatus("music"));
 

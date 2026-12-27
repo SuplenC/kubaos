@@ -103,6 +103,11 @@ Singleton {
     // (`Logic.waiting`).
     property bool switchRuns: false
     property var waiting: []
+    // The noise, echo and takeover switches run one at a time, as a Process keeps one command: one
+    // turned while another runs waits, the last turn of each switch only, and the switches are read
+    // once none is left to run, so a read in between flips no row back.
+    property bool turnRuns: false
+    property var turnsWaiting: []
     property var deviceState: Logic.devicesStatus("")
     property var switches: ({})
     // The nodes the device list was last read for, so a stream coming or going reads nothing.
@@ -244,8 +249,16 @@ Singleton {
         root.switches = Object.assign({}, root.switches, {
             [name]: on
         });
-        switchSet.command = ["dot-audio", name, on ? "on" : "off"];
-        switchSet.running = true;
+        const command = ["dot-audio", name, on ? "on" : "off"];
+        if (root.turnRuns) {
+            root.turnsWaiting = [...root.turnsWaiting.filter(w => w.name !== name), {
+                    name: name,
+                    command: command
+                }];
+            return;
+        }
+        root.turnRuns = true;
+        switchSet.exec(command);
     }
 
     function refreshSwitches(): void {
@@ -501,7 +514,16 @@ Singleton {
     Process {
         id: switchSet
 
-        onExited: root.refreshSwitches()
+        onExited: {
+            const next = root.turnsWaiting[0];
+            if (next) {
+                root.turnsWaiting = root.turnsWaiting.slice(1);
+                switchSet.exec(next.command);
+                return;
+            }
+            root.turnRuns = false;
+            root.refreshSwitches();
+        }
     }
 
     // The peak as it comes, about 20 lines a second; gone with nothing to meter.
