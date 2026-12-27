@@ -244,13 +244,13 @@ function devicesStatus(text) {
 
 // The default chosen: the one the state names while it is there, else the one whose output is
 // PipeWire's default output, else the first. An output playing on its own device says nothing of
-// the Default, so then it is the machine's own set.
+// the Default, so then it is the machine's own set, else a default whose output is not that device.
 function chosen(state, defaults, sinkNode) {
     const saved = defaults.find(d => d.key === state.default);
     if (saved)
         return saved;
     if (state.output && state.output === sinkNode)
-        return defaults.find(d => d.set) ?? defaults[0] ?? null;
+        return defaults.find(d => d.set) ?? defaults.find(d => d.output?.node !== sinkNode) ?? defaults[0] ?? null;
     return defaults.find(d => d.output?.node === sinkNode) ?? defaults[0] ?? null;
 }
 

@@ -345,6 +345,18 @@ TestCase {
         compare(Audio.followSink(away, suite.defaults, "screen", ["speakers", "headset", "screen"]), state);
     }
 
+    // With no built-in set listed, the own output listed first is still no Default: the Default
+    // shown is the other.
+    function test_with_no_set_an_own_output_listed_first_is_not_the_default() {
+        const speakers = Object.assign({}, suite.builtIn, {
+            set: false
+        });
+        compare(Audio.chosen({
+            default: "headset",
+            output: "screen"
+        }, [suite.screen, speakers], "screen"), speakers);
+    }
+
     // The screen as the output's own device is away, and a headset connects and becomes PipeWire's
     // default: that is no fallback, so it is followed.
     function test_a_headset_taking_over_while_the_own_output_is_away_is_followed() {
