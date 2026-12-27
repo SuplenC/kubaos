@@ -45,6 +45,7 @@ bar-hover-playing        bar            FrameShot   300,0,600,80      bar hover-
 bar-muted                bar            FrameShot   900,0,700,40      bar muted
 bar-recording            bar            FrameShot   900,0,700,40      bar recording
 bar-nooutput             bar            FrameShot   900,0,700,80      bar nooutput
+bar-playing              bar            FrameShot   300,0,600,40      bar playing
 bar-paused               bar            FrameShot   300,0,600,40      bar paused
 bar-playersmenu          bar            FrameShot   300,0,600,360     playersmenu
 bar-more                 bar            FrameShot   512,0,512,480     bar more
@@ -172,10 +173,13 @@ audio-music-input        audio          FrameShot   1100,0,500,1000   audio musi
 audio-input              audio          FrameShot   1100,0,500,1000   audio input
 audio-options            audio          FrameShot   1100,0,500,1000   audio options
 audio-usb                audio          FrameShot   1100,0,500,1000   audio usb
+audio-usb-input          audio          FrameShot   1100,0,500,1000   audio usb-input
 audio-muted              audio          FrameShot   1100,0,500,1000   audio muted
 audio-nomic              audio          FrameShot   1100,0,500,1000   audio nomic
+audio-nomic-input        audio          FrameShot   1100,0,500,1000   audio nomic-input
 audio-nooutput           audio          FrameShot   1100,0,500,1000   audio nooutput
 audio-noinput            audio          FrameShot   1100,0,500,1000   audio noinput
+audio-noinput-input      audio          FrameShot   1100,0,500,1000   audio noinput-input
 audio-short              audio          FrameShot   1100,0,500,680    audio short
 osd                      osd            FrameShot   560,760,480,240   osd volume
 osd-brightness           osd            FrameShot   560,760,480,240   osd brightness

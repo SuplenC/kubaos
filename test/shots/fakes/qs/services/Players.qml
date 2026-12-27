@@ -1,9 +1,9 @@
 pragma Singleton
 import QtQuick
 
-// Stand-in for Players: Spotify playing the mockups' song, the active one, and Firefox paused, each
-// named as its desktop entry names it, with the mockups' icon (`@ICONS@` filled in as a tree is
-// staged).
+// Stand-in for Players: Spotify playing the mockups' song, the active one, then Firefox and Discord
+// paused, each named as its desktop entry names it, with the mockups' icon (`@ICONS@` filled in as
+// a tree is staged).
 QtObject {
     id: root
 
@@ -44,7 +44,19 @@ QtObject {
         canGoPrevious: false
     }
 
-    property var players: [root.spotify, root.firefox]
+    readonly property Player discord: Player {
+        identity: "Discord"
+        desktopEntry: "discord"
+        entryName: "Discord"
+        dbusName: "org.mpris.MediaPlayer2.discord"
+        isPlaying: false
+        trackTitle: "Voice channel"
+        trackArtist: "Discord"
+        canGoNext: false
+        canGoPrevious: false
+    }
+
+    property var players: [root.spotify, root.firefox, root.discord]
     property var active: root.spotify
 
     function pick(player: var): void {

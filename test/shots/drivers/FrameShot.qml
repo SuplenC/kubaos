@@ -62,9 +62,11 @@ import qs.modules.frame
 //          headset in Calls), music (the headset in Music), music-input (its
 //          Input tab: no mic in Music), input (the Input tab, Discord recording), options (the
 //          Options tab), usb (the USB headset), muted (the output and the mic muted), nomic (the
-//          screen, which brings no mic, the built-in mic staying live), nooutput (nothing that plays), noinput (nothing that
-//          records), short (a short screen, the body scrolling)
-//   playersmenu: now playing's players menu open under its icon
+//          screen, which brings no mic, the built-in mic staying live), nooutput (nothing that
+//          plays), noinput (nothing that records), short (a short screen, the body scrolling);
+//          usb-input (Discord recording), nomic-input and noinput-input are those on the Input
+//          tab
+//   playersmenu: now playing's players menu open under its icon, the window's title short
 //   notifications: "" (two popups, folded, one with actions and one without), unfolded (the
 //                  one without actions unfolded), held (the stack held as the pointer on it holds
 //                  it, a third notification waiting), over (the panel opened over the popups),
@@ -105,7 +107,9 @@ import qs.modules.frame
 //        borrowed one), hover-ITEM and press-ITEM (the edge light under an item, or the Command
 //        menu's button: command, workspaces, clock, recording, layout, sysmon, bell,
 //        status, mute, playing), muted (both sides of the mute pill muted), recording (an app
-//        recording: the mic's dot), nooutput (no output device), paused (now playing paused),
+//        recording: the mic's dot), nooutput (no output device), playing (the window's title short,
+//        so now playing has its song; hover-playing and paused have it too), paused (now playing
+//        paused),
 //        command (the Command menu open), WIDTH, WIDTH-floating and WIDTH-islands (every
 //        item there is, on a screen that wide), more (the ⋯'s menu open on one 1024 wide),
 //        workspacemenu (workspace 1's menu open), workspacesubmenu (its Move to group open),
@@ -1164,19 +1168,21 @@ QtObject {
     // before the frame exists; the bar's mute pill and now playing read the same.
     function audioSample(): void {
         const state = driver.state;
-        if (["calls", "music", "music-input"].includes(state))
+        // A state's Input tab, `STATE-input`, shows the same devices.
+        const devices = state.endsWith("-input") ? state.slice(0, -6) : state;
+        if (["calls", "music"].includes(devices))
             Audio.pickDefault(Audio.headphones.name);
-        if (state.startsWith("music"))
+        if (devices === "music")
             Audio.headsetMode = "music";
-        if (state === "usb")
+        if (devices === "usb")
             Audio.pickDefault(Audio.usbOut.name);
-        if (state === "nomic")
+        if (devices === "nomic")
             Audio.pickDefault(Audio.screen.name);
-        if (state === "nooutput")
+        if (devices === "nooutput")
             Audio.sinks = [];
-        if (state === "noinput")
+        if (devices === "noinput")
             Audio.sources = [];
-        if (["input", "recording"].includes(state))
+        if (["input", "usb-input", "recording"].includes(state))
             Audio.inputApps = [Audio.discord];
         if (state === "muted") {
             Audio.muted = true;
@@ -1196,11 +1202,7 @@ QtObject {
             view.metering = false;
             view.meterPeak = 0.68;
         }
-        const tab = ({
-                input: 1,
-                "music-input": 1,
-                options: 2
-            })[driver.state] ?? 0;
+        const tab = driver.state === "input" || driver.state.endsWith("-input") ? 1 : driver.state === "options" ? 2 : 0;
         if (tab === 0)
             return;
         const panel = driver.find(root, it => it.playsTo !== undefined && it.tab !== undefined);
@@ -1313,6 +1315,9 @@ QtObject {
         if (["floating", "islands"].includes(layout))
             Settings.barLayout = layout;
         Hypr.fullscreen = driver.panel === "bar" && driver.state.startsWith("fullscreen");
+        // Now playing with its song, as its mockup draws it: a long title would fold its words.
+        if (driver.panel === "playersmenu" || (driver.panel === "bar" && ["playing", "hover-playing", "paused"].includes(driver.state)))
+            Hyprland.activeToplevel.title = "Notes";
         driver.frame = driver.frameComponent.createObject(null);
         driver.window = driver.windowOf(driver.frame);
         if (!driver.window) {
