@@ -77,8 +77,8 @@ Item {
     // Applied by Enter, until `dot-theme` has made it the desktop's: the desktop shows it and the
     // shell keeps its colours till then.
     property string applying: ""
-    // Applied by Enter and sent as the gallery has stepped out; one opened again before then sends
-    // it first, so an Enter is never lost.
+    // Applied by Enter and sent as the gallery has stepped out; one opened again or gone before
+    // then sends it first, so an Enter is never lost.
     property string unsent: ""
     // What this one put in `Wallpapers.preview`, which only it takes back out.
     property string previewed: ""
@@ -180,6 +180,7 @@ Item {
     onViewChanged: Qt.callLater(root.keepKeys)
     // Made again, a screen unplugged: what it held of the shell's colours and the desktop goes.
     Component.onDestruction: {
+        root.sendUnsent();
         root.release();
         if (root.holding !== "")
             Wallpapers.stopSchemes(root.holding);

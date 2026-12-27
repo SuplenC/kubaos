@@ -567,6 +567,22 @@ TestCase {
         compare(Stills.holders, []);
     }
 
+    function test_a_picker_destroyed_inside_its_step_out_still_sends_its_apply() {
+        Wallpapers.holdSets = true;
+        const made = createTemporaryObject(pickerMaker, suite);
+        made.shown = true;
+        tryCompare(made, "busy", false, 5000);
+        tryCompare(made, "lit", 1, 5000);
+        keyClick(Qt.Key_Right);
+        tryCompare(made, "lit", 1, 5000);
+        keyClick(Qt.Key_Return);
+        verify(made.leaving);
+        compare(Wallpapers.sets, []);
+        made.destroy();
+        wait(0);
+        compare(Wallpapers.sets, [suite.five[1]]);
+    }
+
     function test_a_picker_destroyed_while_open_takes_its_room_and_preview_away() {
         const made = createTemporaryObject(pickerMaker, suite);
         made.shown = true;
