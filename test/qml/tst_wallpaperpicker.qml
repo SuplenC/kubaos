@@ -151,7 +151,7 @@ TestCase {
         Wallpapers.cut = [];
         Wallpapers.askers = [];
         // The stand-in answers only the last set, so a set left landing by a test is let go here.
-        picker.landing = "";
+        Wallpapers.landing = "";
         Stills.holders = [];
         Stills.takes = 0;
         Theme.night = false;
@@ -276,6 +276,74 @@ TestCase {
         compare(Wallpapers.sets, [suite.five[1], suite.five[0]]);
         compare(Wallpapers.preview, suite.five[0]);
         compare(picker.applying, suite.five[0]);
+    }
+
+    // Applies the picture after the current one, then shuts and opens again inside its step out,
+    // `between` run while it is shut.
+    function reopenedInsideTheStepOut(between: var): void {
+        Wallpapers.holdSets = true;
+        opened();
+        keyClick(Qt.Key_Right);
+        tryCompare(picker, "lit", 1, 5000);
+        keyClick(Qt.Key_Return);
+        verify(picker.leaving);
+        compare(Wallpapers.sets, []);
+        picker.shown = false;
+        between();
+        picker.shown = true;
+        compare(Wallpapers.sets, [suite.five[1]]);
+        tryCompare(picker, "busy", false, 5000);
+        compare(picker.appliedPath, suite.five[1]);
+        compare(picker.front, suite.five[1]);
+        keyClick(Qt.Key_Escape);
+        tryCompare(picker, "open", false, 5000);
+        compare(Wallpapers.preview, suite.five[1]);
+        Wallpapers.finishSet(true);
+        compare(Wallpapers.preview, "");
+        compare(picker.applying, "");
+        compare(Theme.room, null);
+        compare(Wallpapers.sets, [suite.five[1]]);
+    }
+
+    function test_an_apply_reopened_inside_its_step_out_is_sent_once() {
+        reopenedInsideTheStepOut(() => {});
+    }
+
+    function test_an_apply_reopened_inside_its_step_out_is_sent_once_with_reduced_motion() {
+        K.Motion.reduced = true;
+        reopenedInsideTheStepOut(() => {});
+    }
+
+    // The panel goes to the other screen's gallery and comes back: that one opens on the wallpaper
+    // as it stands, and its Current follows the picture sent as this one opens again.
+    function test_an_apply_reopened_inside_its_step_out_after_another_gallery_is_sent_once() {
+        const other = createTemporaryObject(pickerMaker, suite);
+        reopenedInsideTheStepOut(() => {
+            other.shown = true;
+            compare(other.appliedPath, suite.five[0]);
+            other.shown = false;
+            tryCompare(other, "open", false, 5000);
+        });
+    }
+
+    function test_another_gallery_opened_while_a_picture_lands_calls_it_current() {
+        const other = createTemporaryObject(pickerMaker, suite);
+        Wallpapers.holdSets = true;
+        opened();
+        keyClick(Qt.Key_Right);
+        tryCompare(picker, "lit", 1, 5000);
+        keyClick(Qt.Key_Return);
+        tryCompare(picker, "open", false, 5000);
+        other.shown = true;
+        tryCompare(other, "busy", false, 5000);
+        compare(other.appliedPath, suite.five[1]);
+        compare(other.front, suite.five[1]);
+        keyClick(Qt.Key_Escape);
+        tryCompare(other, "open", false, 5000);
+        compare(Wallpapers.preview, suite.five[1]);
+        Wallpapers.finishSet(true);
+        compare(Wallpapers.preview, "");
+        compare(Wallpapers.sets, [suite.five[1]]);
     }
 
     function test_a_listing_that_lands_while_open_keeps_the_picture_in_front() {

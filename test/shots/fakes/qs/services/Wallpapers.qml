@@ -15,6 +15,7 @@ QtObject {
     property string current: "@WALLPAPERS@/shinjuku/kubaos-neon-sign.jpg"
     property string preview: ""
     readonly property string shown: preview || current
+    property string landing: ""
     property string openOn: ""
     // A picture under the picker's longest name, made when the tree is staged, for the shots.
     readonly property string named: Fixtures.named
@@ -154,6 +155,7 @@ QtObject {
 
     function set(path: string): void {
         root.sets = root.sets.concat([path]);
+        root.landing = path;
         if (!root.holdSets)
             root.finishSet(true);
     }
@@ -163,6 +165,8 @@ QtObject {
         const path = root.sets[root.sets.length - 1];
         if (ok)
             root.current = path;
+        if (path === root.landing)
+            root.landing = "";
         root.applied(path, ok);
     }
 

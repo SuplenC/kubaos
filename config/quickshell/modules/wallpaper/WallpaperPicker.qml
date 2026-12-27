@@ -77,9 +77,9 @@ Item {
     // Applied by Enter, until `dot-theme` has made it the desktop's: the desktop shows it and the
     // shell keeps its colours till then.
     property string applying: ""
-    // A picture `dot-theme set` was still applying as the gallery opened again, until it lands or
-    // fails.
-    property string landing: ""
+    // Applied by Enter and sent as the gallery has stepped out; one opened again before then sends
+    // it first, so an Enter is never lost.
+    property string unsent: ""
     // What this one put in `Wallpapers.preview`, which only it takes back out.
     property string previewed: ""
     // A view asked for from outside (`qs ipc call wallpaper view`) while a move plays.
@@ -277,15 +277,17 @@ Item {
         Stills.take(root.holding);
         walkBack.stop();
         depthFade.stop();
+        // A step out still playing no longer shuts it: this opening takes over from it.
+        stepping.done = null;
         // A picture still being applied as you come back in is the one on the wall's Current.
-        root.landing = root.applying || root.landing;
+        root.sendUnsent();
         root.release();
         Wallpapers.refresh();
         shortcuts.open = false;
         root.leaving = false;
         root.cancelling = false;
         root.askedView = "";
-        root.appliedPath = root.landing || Wallpapers.current;
+        root.appliedPath = Wallpapers.landing || Wallpapers.current;
         root.fronts = ({});
         root.seen = ({});
         root.floorName = "";
@@ -330,9 +332,10 @@ Item {
     // The wall's Current follows the wallpaper while the gallery is open: a picture applied before
     // it opened lands, or fails, after.
     function followApplied(): void {
-        if (!root.open || root.leaving || root.cancelling || root.appliedPath === Wallpapers.current)
+        const applied = Wallpapers.landing || Wallpapers.current;
+        if (!root.open || root.leaving || root.cancelling || root.appliedPath === applied)
             return;
-        root.appliedPath = Wallpapers.current;
+        root.appliedPath = applied;
         root.hung = root.floors.some(f => f.pictures.includes(root.appliedPath));
     }
 
@@ -531,15 +534,21 @@ Item {
         if (!root.open || root.busy || root.cancelling || root.front === "")
             return;
         const path = root.front;
-        const landing = root.landing;
+        const landing = Wallpapers.landing;
         // The picture still landing is held, not sent again; the one it replaces is sent again
         // behind it and held, or the one landing would win.
         root.applying = path === Wallpapers.current && landing === "" ? "" : path;
+        root.unsent = path !== landing ? path : "";
         root.litPath = path;
-        root.leave(() => {
-            if (path !== landing)
-                Wallpapers.set(path);
-        }, path);
+        root.leave(() => root.sendUnsent(), path);
+    }
+
+    function sendUnsent(): void {
+        if (root.unsent === "")
+            return;
+        const path = root.unsent;
+        root.unsent = "";
+        Wallpapers.set(path);
     }
 
     // Esc: the lamp goes off, the wall walks back to the picture you had in the dark, then steps
@@ -576,7 +585,8 @@ Item {
     // Steps out onto the applied picture: one still landing is held as the desktop's picture until
     // it lands or fails, so the desktop never shows the one it replaces in between.
     function leaveApplied(): void {
-        const held = root.landing !== "" && root.landing === root.appliedPath ? root.landing : "";
+        const landing = Wallpapers.landing;
+        const held = landing !== "" && landing === root.appliedPath ? landing : "";
         root.applying = held;
         root.leave(() => {}, held);
     }
@@ -750,20 +760,18 @@ Item {
         target: Wallpapers
 
         function onCurrentChanged(): void {
-            if (Wallpapers.current === root.landing)
-                root.landing = "";
             if (root.applying !== "" && Wallpapers.current === root.applying)
                 root.release();
+            root.followApplied();
+        }
+
+        function onLandingChanged(): void {
             root.followApplied();
         }
 
         // `dot-theme set` has finished: failed, the old wallpaper and its colours come back at
         // once; done, they wait for the state file to say so, a little at most.
         function onApplied(path: string, ok: bool): void {
-            if (path === root.landing)
-                root.landing = "";
-            if (!ok)
-                root.followApplied();
             if (path !== root.applying)
                 return;
             if (!ok || Wallpapers.current === path)

@@ -1,11 +1,12 @@
 import QtQuick
 import QtTest
 import Quickshell.Io
+import KubaOS.Components as K
 import kubaos.shell.services as Shell
 
 // The shell's own Wallpapers service, its commands held by the test (`Held`) and ended as it
 // says, so nothing runs: the schemes' queue, a scheme that failed, two galleries asking at once,
-// and depth turned off and on again.
+// depth turned off and on again, and the picture landing as `dot-theme set` runs.
 TestCase {
     id: suite
 
@@ -48,6 +49,7 @@ TestCase {
         suite.service.schemesChecked = {};
         suite.service.schemes = {};
         suite.service.depthAsked = {};
+        suite.service.landing = "";
         Held.holding = true;
     }
 
@@ -133,5 +135,28 @@ TestCase {
         Held.finish(0, "", 1);
         tryVerify(() => !suite.service.depthOf(path).pending);
         verify(!suite.service.depthOf(path).flat);
+    }
+
+    function test_the_last_picture_sent_is_landing_until_its_set_has_failed() {
+        suite.service.set("/p/a.jpg");
+        compare(suite.service.landing, "/p/a.jpg");
+        suite.service.set("/p/b.jpg");
+        compare(suite.service.landing, "/p/b.jpg", "a set queued behind another");
+        Held.finish(suite.indexOf("dot-theme set /p/a.jpg"), "", 0);
+        compare(suite.service.landing, "/p/b.jpg", "the one before it ending");
+    }
+
+    function test_a_set_that_failed_has_landed_at_once() {
+        suite.service.set("/p/a.jpg");
+        Held.finish(suite.indexOf("dot-theme set /p/a.jpg"), "", 1);
+        compare(suite.service.landing, "");
+    }
+
+    function test_a_picture_set_but_not_read_back_has_landed_a_little_after() {
+        suite.service.set("/p/a.jpg");
+        Held.finish(suite.indexOf("dot-theme set /p/a.jpg"), "", 0);
+        wait(0);
+        compare(suite.service.landing, "/p/a.jpg");
+        tryCompare(suite.service, "landing", "", K.Tokens.duration.slow * 4);
     }
 }

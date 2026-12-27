@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import qs.settings
 import qs.theme
+import KubaOS.Components as K
 import "../modules/lock/depth.js" as Depth
 import "../modules/wallpaper/gallery.js" as Gallery
 import "stills.js" as Owners
@@ -27,6 +28,9 @@ Singleton {
     // (colors only change once a wallpaper is applied). "" = no preview.
     property string preview: ""
     readonly property string shown: preview || current
+    // The picture `set` was last given, until it is `current` or has failed: every screen's
+    // gallery reads it, so each calls it Current and holds it as it leaves.
+    property string landing: ""
     // The view the picker opens on next time, "" for Picture (`qs ipc call wallpaper view`).
     property string openOn: ""
     // The picker's tabs, in order: [{ name, dir }].
@@ -88,6 +92,8 @@ Singleton {
     // Applies `path` (`dot-theme set`); `applied` says when it is done and whether it worked. One
     // asked for while another runs follows it.
     function set(path: string): void {
+        landingLimit.stop();
+        root.landing = path;
         if (setter.running) {
             setter.next = path;
             return;
@@ -204,8 +210,14 @@ Singleton {
     // Posters must be known before the desktop draws a video's first frame.
     Component.onCompleted: refresh()
     // dot-theme just cut a poster for a video that had none: pick it up.
-    onCurrentChanged: if (listed && isVideo(current) && !poster(current))
-        refresh()
+    onCurrentChanged: {
+        if (root.current === root.landing) {
+            landingLimit.stop();
+            root.landing = "";
+        }
+        if (root.listed && root.isVideo(root.current) && !root.poster(root.current))
+            root.refresh();
+    }
 
     FileView {
         id: currentFile
@@ -334,6 +346,13 @@ Singleton {
         }
     }
 
+    Timer {
+        id: landingLimit
+
+        interval: K.Tokens.duration.slow
+        onTriggered: root.landing = ""
+    }
+
     Process {
         id: setter
 
@@ -345,6 +364,12 @@ Singleton {
             const path = setter.path;
             if (code === 0)
                 currentFile.reload();
+            // Failed, it has landed at once; done, it lands as the state file is read back, or
+            // after a little at most.
+            if (path === root.landing && (code !== 0 || root.current === path))
+                root.landing = "";
+            else if (path === root.landing)
+                landingLimit.restart();
             root.applied(path, code === 0);
             if (setter.next !== "") {
                 setter.path = setter.next;
