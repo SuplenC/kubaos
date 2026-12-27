@@ -194,25 +194,45 @@ mockups-build: _mockups-deps
 _mockups-site: _mockups-deps
     cd design/mockups && npm run -s typecheck && node scripts/property-check.ts && npx vite build --logLevel warn
 
-# The mockups' check (docs/DESIGN.md, "The mockups"): the walk that reads a page's boxes and the pass that centres them on device pixels held to small pages first (`scripts/frame-test.ts`, `scripts/centre-test.ts`), and when a move's loop plays it back held to its rule (`scripts/back-test.ts`), then each page laid out in headless Chromium at every scale, light and dark, held to the geometry rules, and each mocked component to its twin on the specimen's pages (`kubaos-specimen mockup`), a part only the shell has to its twin on the QML specimen's "Shell only" page, wherever each page puts it; then every motion player seeked and held to its recipe (`scripts/player-test.ts`). With PAGEs (slugs, as `#/atoms/button`), those pages alone, together: the `identical` rule compares their instances with each other's only. With none, the whole site, which not every page passes yet: the site is drawn ahead of the libraries. The drawing and the player test take `MOCKUPS_JOBS` pages at once, one per CPU unless set (`MOCKUPS_JOBS=1` for one at a time); what they say reads in the pages' order either way.
+# The mockups' check (docs/DESIGN.md, "The mockups"): the walk that reads a page's boxes and the pass that centres them on device pixels held to small pages first (`scripts/frame-test.ts`, `scripts/centre-test.ts`), and when a move's loop plays it back held to its rule (`scripts/back-test.ts`), then each page laid out in headless Chromium at every scale, light and dark, held to the geometry rules, and each mocked component to its twin on the specimen's pages (`kubaos-specimen mockup`), a part only the shell has to its twin on the QML specimen's "Shell only" page, wherever each page puts it; then every motion player seeked and held to its recipe (`scripts/player-test.ts`). With PAGEs (slugs, as `#/atoms/button`), those pages alone, together: the `identical` rule compares their instances with each other's only. With none, the whole site, which not every page passes yet: the site is drawn ahead of the libraries. Its two halves are recipes of their own, `mockups-frames` and `mockups-players`, which CI runs as two jobs. The drawing and the player test take `MOCKUPS_JOBS` pages at once, one per CPU unless set (`MOCKUPS_JOBS=1` for one at a time); what they say reads in the pages' order either way.
 [positional-arguments]
 mockups-check *pages: _mockups-site
+    just _mockups-frames "$@"
+    just _mockups-players "$@"
+
+# The mockups' check's first half (`mockups-check`): the walk and the centring held to their small pages, then each page drawn, held to the rules and its twins. The QML specimen's "Shell only" frames, which only `kubaos-specimen mockup` reads, are laid out beside the rest, as they take minutes.
+[positional-arguments]
+mockups-frames *pages: _mockups-site
+    just _mockups-frames "$@"
+
+# The mockups' check's second half (`mockups-check`): every motion player seeked and held to its recipe.
+[positional-arguments]
+mockups-players *pages: _mockups-site
+    just _mockups-players "$@"
+
+[positional-arguments]
+_mockups-frames *pages:
     #!/usr/bin/env bash
     set -euo pipefail
     frames="$(mktemp -d)"
     shell="$(mktemp -d)"
-    trap 'rm -rf "$frames" "$shell"' EXIT
-    nix run .#checks.{{host}}-linux.qml-specimen -- shell-frames "$shell" >/dev/null
+    trap 'kill $(jobs -p) 2>/dev/null || true; wait; rm -rf "$frames" "$shell"' EXIT
+    nix run .#checks.{{host}}-linux.qml-specimen -- shell-frames "$shell" >/dev/null &
+    shell_frames=$!
     cd design/mockups
     node --disable-warning=ExperimentalWarning scripts/frame-test.ts
     node --disable-warning=ExperimentalWarning scripts/centre-test.ts
     node --disable-warning=ExperimentalWarning scripts/back-test.ts
     node scripts/render.ts "$frames" --frames "$@"
+    wait "$shell_frames"
     cargo run -q -p kubaos-specimen -- mockup "$frames" "$shell"
-    node scripts/player-test.ts "$@"
 
-# The mockup pages the mockups' check holds every change to their inputs to, by `design-check` (CI's `mockups` job, when a pull request changes them): those listed in design/mockups/checked-pages, checked together, `MOCKUPS_JOBS` pages at once (`mockups-check`). A page joins the list once `just mockups-check PAGE` passes it with no finding and no difference.
-mockups-checked:
+[positional-arguments]
+_mockups-players *pages:
+    cd design/mockups && node scripts/player-test.ts "$@"
+
+# The mockup pages the mockups' check holds every change to their inputs to, by `design-check` (CI's `mockups` and `mockups players` jobs, when a pull request changes them): those listed in design/mockups/checked-pages, checked together, `MOCKUPS_JOBS` pages at once (`mockups-check`), or one half of the check on them (`just mockups-checked frames`, `just mockups-checked players`). A page joins the list once `just mockups-check PAGE` passes it with no finding and no difference.
+mockups-checked half="check":
     #!/usr/bin/env bash
     set -euo pipefail
     mapfile -t pages < <(grep -v -e '^#' -e '^$' design/mockups/checked-pages)
@@ -220,7 +240,7 @@ mockups-checked:
       echo "mockups-checked: design/mockups/checked-pages names no page" >&2
       exit 1
     fi
-    just mockups-check "${pages[@]}"
+    just mockups-{{half}} "${pages[@]}"
 
 # One mockup page's states, each drawn alone (solo mode, `?solo=STATE`), captured as PNGs into ~/.cache/kubaos-mockups/shots/ by headless Chromium (design/mockups/scripts/shot.ts): every state with none named, or `just mockup-shot setup-yours go rest --mode light --scale 1.5 --keys Tab,Enter --frames 0,120,240 --at 1920x1080 --sheet --out DIR`. It captures from your own dev server with `--port N` or PORT=N, or starts Vite on a free port from 5188 up for the run; never 5174, the review server's. In `nix develop`.
 [positional-arguments]
