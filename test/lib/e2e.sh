@@ -2477,6 +2477,14 @@ c_wallpaper_sets() {
   [[ -d $own && ! -L $own ]] && echo "ok   ~/Pictures/wallpapers is a real folder" ||
     { echo "FAIL ~/Pictures/wallpapers isn't a real folder"; return 1; }
   folders() { zrun 'dot-theme folders' | cut -f1 | tr '\n' ' '; }
+  # The whole shinjuku set as dot-theme lists it: its pictures and videos, posters left out.
+  local whole=0 f
+  shopt -s nullglob nocaseglob
+  for f in "$sys"/shinjuku/*.{jpg,jpeg,png,webp,mp4,webm,mkv,mov}; do
+    if [[ -f $f && $f != *.poster.* ]]; then whole=$((whole + 1)); fi
+  done
+  shopt -u nullglob nocaseglob
+  ((whole > 2)) || { echo "FAIL shinjuku has $whole wallpapers, too few to tell the whole set from its two picks"; return 1; }
 
   # The switch seeded the file (no install here) with today's sets.
   [[ "$(grep -v '^#' "$sets" 2>/dev/null | tr '\n' ' ')" == "cyberpunk japanese shinjuku " ]] &&
@@ -2553,7 +2561,7 @@ c_wallpaper_sets() {
     { echo "FAIL first boot without the default: current is $(zrun 'dot-theme current')"; bad=1; }
   expect_ok "dot-theme all-sets" zrun 'dot-theme all-sets' || bad=1
   got="$(grep -v '^#' "$sets" | tr '\n' ' ') / $(folders) / $(zrun 'dot-theme wallpapers' | grep -c "^shinjuku")"
-  [[ $got == "cyberpunk japanese shinjuku  / cyberpunk japanese shinjuku yours  / 6" ]] &&
+  [[ $got == "cyberpunk japanese shinjuku  / cyberpunk japanese shinjuku yours  / $whole" ]] &&
     echo "ok   all-sets: every set again, whole ($got)" || { echo "FAIL all-sets: $got"; bad=1; }
 
   # The Command menu's set Items: hide-set and show-set rewrite the sets file, and the last set
@@ -2573,7 +2581,7 @@ c_wallpaper_sets() {
   expect_ok "dot-theme show-set shinjuku" zrun 'dot-theme show-set shinjuku' || bad=1
   expect_ok "dot-theme show-set japanese" zrun 'dot-theme show-set japanese' || bad=1
   got="$(grep -v '^#' "$sets" | tr '\n' ' ') / $(zrun 'dot-theme wallpapers' | grep -c "^shinjuku")"
-  [[ $got == "shinjuku japanese  / 6" ]] && echo "ok   show-set shows the whole set, its picks gone ($got)" ||
+  [[ $got == "shinjuku japanese  / $whole" ]] && echo "ok   show-set shows the whole set, its picks gone ($got)" ||
     { echo "FAIL show-set: $got"; bad=1; }
   zrun 'dot-theme show-set yours' >/dev/null 2>&1 && { echo "FAIL show-set takes yours as a set"; bad=1; }
 
