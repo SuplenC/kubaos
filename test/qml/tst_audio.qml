@@ -323,6 +323,28 @@ TestCase {
         compare(Audio.chosen({}, [], "screen"), null);
     }
 
+    // The saved default away and the output on its own device, the screen: the screen is no
+    // Default, so the Default shown is the machine's own set.
+    function test_with_the_saved_default_away_an_own_output_is_not_the_default() {
+        compare(Audio.chosen({
+            default: "headset",
+            output: "screen"
+        }, [suite.builtIn, suite.screen], "screen"), suite.builtIn);
+    }
+
+    // The screen as the output's own device sleeps: PipeWire falls back to the speakers while it is
+    // gone and comes back to it, and the screen stays the output's own all along.
+    function test_an_own_output_that_goes_and_comes_back_stays_the_outputs_own() {
+        const state = {
+            default: "speakers",
+            output: "screen",
+            input: ""
+        };
+        const away = Audio.followSink(state, suite.defaults, "speakers", ["speakers", "headset"]);
+        compare(away, state);
+        compare(Audio.followSink(away, suite.defaults, "screen", ["speakers", "headset", "screen"]), state);
+    }
+
     function test_picking_a_default_clears_both_sides_own_devices() {
         compare(Audio.pickedDefault(suite.headset, "mic"), {
             default: "headset",

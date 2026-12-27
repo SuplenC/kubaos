@@ -396,7 +396,7 @@ Singleton {
         root.keptBalance = root.ownBalance();
         root.refreshHeadset();
         if (root.sink && root.device(root.sink.name)) {
-            root.keep(Logic.followSink(root.defaultsState, root.defaults, root.sink.name));
+            root.keep(Logic.followSink(root.defaultsState, root.defaults, root.sink.name, root.sinks.map(n => n.name)));
             if (root.source)
                 root.keep(Logic.followSource(root.defaultsState, root.defaults, root.sink.name, root.source.name));
         }
@@ -488,7 +488,7 @@ Singleton {
                     return;
                 root.deviceState = Logic.devicesStatus(text);
                 if (root.sink && root.device(root.sink.name))
-                    root.keep(Logic.followSink(root.defaultsState, root.defaults, root.sink.name));
+                    root.keep(Logic.followSink(root.defaultsState, root.defaults, root.sink.name, root.sinks.map(n => n.name)));
                 if (root.source && root.device(root.source.name))
                     root.keep(Logic.followSource(root.defaultsState, root.defaults, root.sink?.name ?? "", root.source.name));
             }

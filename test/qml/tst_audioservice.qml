@@ -237,6 +237,44 @@ TestCase {
         compare(ShellState.audioInput, "");
     }
 
+    // The screen as the output's own device sleeps: its node goes and PipeWire falls back to the
+    // speakers, then it wakes and PipeWire comes back to it. It stays the output's own, and the
+    // laptop stays the Default.
+    function test_an_own_output_that_sleeps_and_wakes_stays_the_outputs_own() {
+        suite.start([suite.builtIn, suite.screen]);
+        Pipewire.nodes.values = [suite.speakers, suite.mic, suite.screenOut];
+        wait(0);
+        suite.service.setOwnOutput("screen");
+        Pipewire.defaultAudioSink = suite.screenOut;
+        wait(0);
+
+        Pipewire.nodes.values = [suite.speakers, suite.mic];
+        Pipewire.defaultAudioSink = suite.speakers;
+        wait(0);
+        compare(suite.service.ownOutput, "screen");
+        compare(suite.service.chosen.key, "speakers");
+
+        Pipewire.nodes.values = [suite.speakers, suite.mic, suite.screenOut];
+        Pipewire.defaultAudioSink = suite.screenOut;
+        wait(0);
+        compare(suite.service.ownOutput, "screen");
+        compare(suite.service.chosen.key, "speakers");
+        compare(suite.service.ownInput, "");
+    }
+
+    // The saved default is a headset that is away and the output plays on its own device, the
+    // screen: the Default shown is the laptop's set, not the screen.
+    function test_with_the_saved_default_away_an_own_output_leaves_the_laptop_the_default() {
+        suite.start([suite.builtIn, suite.screen]);
+        ShellState.audioDefault = "phones";
+        ShellState.audioOutput = "screen";
+        Pipewire.nodes.values = [suite.speakers, suite.mic, suite.screenOut];
+        Pipewire.defaultAudioSink = suite.screenOut;
+        wait(0);
+
+        compare(suite.service.chosen.key, "speakers");
+    }
+
     // The saved default is a headset not here, so the Default shown is the laptop's, PipeWire's
     // output: an own output moves that output, and the Default stays the laptop's all the same.
     function test_an_own_output_while_the_saved_default_is_away_keeps_the_default_shown() {

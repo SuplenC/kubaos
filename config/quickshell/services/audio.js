@@ -243,9 +243,15 @@ function devicesStatus(text) {
 }
 
 // The default chosen: the one the state names while it is there, else the one whose output is
-// PipeWire's default output, else the first.
+// PipeWire's default output, else the first. An output playing on its own device says nothing of
+// the Default, so then it is the machine's own set.
 function chosen(state, defaults, sinkNode) {
-    return defaults.find(d => d.key === state.default) ?? defaults.find(d => d.output?.node === sinkNode) ?? defaults[0] ?? null;
+    const saved = defaults.find(d => d.key === state.default);
+    if (saved)
+        return saved;
+    if (state.output && state.output === sinkNode)
+        return defaults.find(d => d.set) ?? defaults[0] ?? null;
+    return defaults.find(d => d.output?.node === sinkNode) ?? defaults[0] ?? null;
 }
 
 // The headset switches waiting while `running` runs, once `next` is asked for, each
@@ -270,12 +276,15 @@ function pickedDefault(choice, sourceNode) {
 }
 
 // The state once PipeWire's default output is `sinkNode`, whoever set it: nothing changes while it
-// is the one the state expects; a default's own output makes that default the chosen one, and
-// any other is the output's own device.
-function followSink(state, defaults, sinkNode) {
+// is the one the state expects, or while the output's own device is not among the outputs there
+// are, `liveSinks` (a screen asleep: PipeWire's default falls back and comes back with it); a
+// default's own output makes that default the chosen one, and any other is the output's own device.
+function followSink(state, defaults, sinkNode, liveSinks) {
     const choice = chosen(state, defaults, sinkNode);
     const expected = state.output || choice?.output?.node || "";
     if (!sinkNode || sinkNode === expected)
+        return state;
+    if (state.output && liveSinks && !liveSinks.includes(state.output))
         return state;
     const named = defaults.find(d => d.output?.node === sinkNode);
     if (named)
