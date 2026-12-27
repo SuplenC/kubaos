@@ -17,17 +17,17 @@ import KubaOS.Components as K
 // the gaps: the header with the last two sections under it. The whole components page is about
 // 90,000 pixels tall, more than one render holds in memory or Qt takes down in good time.
 //
-// Once a part's layout has settled, its geometry frame is printed as one line starting `frame `,
-// named `PAGE-PART`, PART `head`, `gaps` or the section's title in lower case with hyphens, as
-// `kubaos-specimen`'s `Part` names the iced one. With BANDS, the window is at most HEIGHT logical
-// pixels tall and the part is then grabbed down it a band at a time, into BANDS-PART-0.png,
-// BANDS-PART-1.png and on, each band with MARGIN of what is round it above and below, for the same
-// room; `shot PART WxH in N bands, still in T ms` then gives the part's size in device pixels,
-// their number and how long the part took to hold still, for `qml-specimen` to cut the margins off
-// and join them. A part shorter than a band is one band of its own height. After the last part,
-// `parts NAME…` lists the parts in the order they were laid out and `parts done N` says how many
-// there were, and the runner ends the process. A part that doesn't compile, settle or hold still
-// prints why and exits non-zero.
+// Once a part's layout has settled, one report of it held for a whole scene, its geometry frame
+// is printed as one line starting `frame `, named `PAGE-PART`, PART `head`, `gaps` or the
+// section's title in lower case with hyphens, as `kubaos-specimen`'s `Part` names the iced one.
+// With BANDS, the window is at most HEIGHT logical pixels tall and the part is then grabbed down
+// it a band at a time, into BANDS-PART-0.png, BANDS-PART-1.png and on, each band with MARGIN of
+// what is round it above and below, for the same room; `shot PART WxH in N bands, still in T ms`
+// then gives the part's size in device pixels, their number and how long the part took to hold
+// still, for `qml-specimen` to cut the margins off and join them. A part shorter than a band is
+// one band of its own height. After the last part, `parts NAME…` lists the parts in the order
+// they were laid out and `parts done N` says how many there were, and the runner ends the
+// process. A part that doesn't compile, settle or hold still prints why and exits non-zero.
 Window {
     id: window
 
@@ -388,13 +388,20 @@ Window {
         onTriggered: window.grabFollowed(following.index)
     }
 
-    // Lays the part out until two reports in a row agree, measures a pass, then lays out until two
-    // reports agree again and reports it.
+    // Lays the part out until two reports in a row agree, measures a pass, then lays out until one
+    // report has held for `quiet` ms and reports it.
     Timer {
         id: settle
 
         property string last: ""
+        // When `last` was first reported.
+        property real since: 0
         property bool measured: false
+        // How long the report it gives must have held: the longest a move made once runs. Two
+        // reports alike a tick apart may be a part between the steps of a move, or before one a
+        // timer starts, as a workspace's landed row is held for a scene, and give another frame
+        // each run.
+        readonly property int quiet: K.Tokens.duration.scene
         // A part whose reports still differ after this many ms of reports never settles, and fails.
         readonly property int longest: 30000
         // When the part's first report was made, or 0 before it.
@@ -431,6 +438,7 @@ Window {
             const report = JSON.stringify(frame);
             if (report !== settle.last) {
                 settle.last = report;
+                settle.since = Date.now();
                 return;
             }
             if (!settle.measured) {
@@ -439,6 +447,8 @@ Window {
                 window.measurePass();
                 return;
             }
+            if (Date.now() - settle.since < settle.quiet)
+                return;
             settle.stop();
             console.log(`frame ${report}`);
             if (window.bands === "") {
