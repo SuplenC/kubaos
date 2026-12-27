@@ -20,8 +20,8 @@ K.Section {
         gap: K.Tokens.space.s24
 
         Repeater {
-            // Each sample's things, the one lifted, whether it is disabled, its room, and the row whose
-            // part has the keyboard: the row, or its switch.
+            // Each sample's things, the one lifted, whether it is disabled, its room, and the row
+            // whose part has the keyboard: the row, or its switch.
             model: [[section.engines, -1, false], [section.engines, 1, false], [section.engines, 0, false], [section.engines, -1, true], [section.engines, -1, false, undefined, [1, "row"]], [section.engines, -1, false, undefined, [1, "switch"]], [[["Google", true], ["DuckDuckGo", true], ["Wikipedia", false]], -1, false]].concat(["Kagi", section.longName, Samples.translated(section.longName)].map(name => [[[name, true]].concat(section.engines), -1, false]), [[section.engines.slice(0, 2), -1, false], [section.engines.concat([["Kagi", false], ["Brave", true]]), -1, false], [section.engines, -1, false, section.roomy]])
 
             Room {

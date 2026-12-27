@@ -45,7 +45,8 @@ Item {
     property var ons: []
     // The thing being dragged, by its place among `things`, or -1.
     property int dragging: -1
-    // Whether rows glide to their places: only while the order changes, never as the list is laid out.
+    // Whether rows glide to their places: only while the order changes, never as the list is
+    // laid out.
     property bool gliding: false
 
     readonly property bool fillWidth: true
