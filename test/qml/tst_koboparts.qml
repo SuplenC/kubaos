@@ -168,6 +168,38 @@ TestCase {
         compare(card.lightness, 1);
     }
 
+    // The glow copies the card holds in its lit parts that draw nothing: those hidden, or with
+    // `parentHidden`, those whose parent is hidden.
+    function unseenCopies(item, parentHidden) {
+        let copies = 0;
+        for (const child of item.children) {
+            const lit = child.kept !== undefined && child.copy !== undefined;
+            if (lit && (parentHidden ? !child.parent.visible : !child.visible))
+                copies += child.children.filter(made => made.ring !== undefined).length;
+            copies += unseenCopies(child, parentHidden);
+        }
+        return copies;
+    }
+
+    function test_a_picked_md_card_holds_no_glow_copies_it_does_not_draw() {
+        const card = createTemporaryObject(cardComponent, suite, {
+            checked: true
+        });
+        waitForRendering(card);
+
+        compare(unseenCopies(card, false), 0);
+    }
+
+    function test_a_picked_lg_card_holds_none_for_its_hidden_md_title_and_mark() {
+        const card = createTemporaryObject(cardComponent, suite, {
+            size: "Lg",
+            checked: true
+        });
+        waitForRendering(card);
+
+        compare(unseenCopies(card, true), 0);
+    }
+
     function test_a_task_made_done_is_lit_from_its_first_frame() {
         const task = createTemporaryObject(taskComponent, suite, {
             done: true
