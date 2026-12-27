@@ -168,6 +168,19 @@ TestCase {
         Panels.current = "";
     }
 
+    // Under the dark of a restart or shut down under way it doesn't open, as its keys would move
+    // windows nobody sees.
+    function test_it_doesnt_open_while_a_restart_or_shut_down_is_under_way() {
+        Session.going = "poweroff";
+        Overview.given = suite.everyday();
+
+        Overview.show();
+        Session.going = "";
+
+        verify(!Overview.arriving);
+        verify(!Overview.open);
+    }
+
     function test_a_window_that_opens_on_a_waiting_workspace_stays_open() {
         suite.open(suite.everyday());
         suite.liftSpace(22);

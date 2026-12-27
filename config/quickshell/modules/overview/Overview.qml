@@ -145,8 +145,9 @@ Singleton {
     }
 
     function show(): void {
-        // Never over the lock; a shot's desk is drawn whatever the session.
-        if (root.open || root.arriving || Session.locked && root.given === null)
+        // Never over the lock, nor under the dark of a restart or shut down under way, where its
+        // keys would move windows unseen; a shot's desk is drawn whatever the session.
+        if (root.open || root.arriving || Session.locked && root.given === null || Session.going !== "")
             return;
         // It takes the keyboard, as a panel does: one open closes first, as opening another would.
         if (Panels.current !== "")
