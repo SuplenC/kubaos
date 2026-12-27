@@ -187,7 +187,8 @@ writeShellApplication {
     ended() {
       local log=$1 pid=$2 started=$SECONDS
       while kill -0 "$pid" 2>/dev/null; do
-        if grep -q 'parts done [0-9]*$' "$log"; then
+        # The render opens LOG in its own shell, so the first look can come before it exists.
+        if grep -qs 'parts done [0-9]*$' "$log"; then
           kill "$pid" 2>/dev/null || true
           break
         fi
