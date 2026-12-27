@@ -262,7 +262,8 @@ Singleton {
     }
 
     function refreshSwitches(): void {
-        switchesStatus.running = true;
+        if (!root.turnRuns)
+            switchesStatus.running = true;
     }
 
     function setHeadsetCodec(codec: string): void {

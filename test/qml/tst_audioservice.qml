@@ -416,6 +416,32 @@ TestCase {
         verify(Commands.asked.indexOf("dot-audio status --json") > Commands.asked.indexOf("dot-audio echo on"));
     }
 
+    // The panel opening while a switch waits reads nothing, so the waiting row keeps its turn.
+    function test_the_panel_opening_while_a_switch_waits_reads_no_switch() {
+        suite.start([suite.builtIn]);
+        Commands.given = Object.assign({}, Commands.given, {
+            "dot-audio status --json": '{"noise": false, "echo": false, "takeover": false}'
+        });
+        Commands.held = ["dot-audio takeover on"];
+        suite.service.switches = {
+            noise: true,
+            echo: false,
+            takeover: true
+        };
+
+        suite.service.setSwitch("takeover", true);
+        wait(0);
+        suite.service.setSwitch("noise", true);
+        suite.service.meter(true);
+        wait(0);
+
+        compare(suite.asked("dot-audio status --json"), 0);
+        verify(suite.service.switches.noise);
+        Commands.held = [];
+        Commands.release("dot-audio takeover on");
+        tryVerify(() => suite.asked("dot-audio status --json") === 1);
+    }
+
     function test_a_switch_is_read_again_a_moment_after_it_ends() {
         suite.start([suite.builtIn], suite.headsetStatus("music"));
 
