@@ -456,10 +456,14 @@ function laidOutIn(picture: HTMLElement, around: readonly HTMLElement[]): Map<El
   }
 }
 
-/** `element`'s inline style put back to `style`, or taken away when it had none. */
+/**
+ * `element`'s inline style put back to `style`, or taken away when it had none. The browser writes
+ * a style set through `element.style` into the attribute only when the attribute is next read, so
+ * it is read first: taken away unread, it would come back empty.
+ */
 function restyle(element: HTMLElement, style: string | null): void {
-  if (style === null) element.removeAttribute("style");
-  else element.setAttribute("style", style);
+  if (style !== null) element.setAttribute("style", style);
+  else if (element.getAttribute("style") !== null) element.removeAttribute("style");
 }
 
 /**
