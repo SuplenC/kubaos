@@ -16,9 +16,11 @@
 # - qml: `just qml-test`.
 # - design: `just shots-test`, `just design-check-ui` (the lint, contrast,
 #   the specimen's geometry and QML's parity).
-# - mockups, gated: `just mockups-checked`, when the mockups' inputs change.
-#   Not on a push to main. It reads the design job's caches and saves none
-#   of its own, so the push to main still saves every cache.
+# - mockups and mockups players, gated: the two halves of `just
+#   mockups-checked` (`just mockups-checked frames`, `just mockups-checked
+#   players`), when the mockups' inputs change. Not on a push to main. They
+#   read the design job's caches and save none of their own, so the push to
+#   main still saves every cache.
 # - apps verify, gated: `just apps-verify` on the apps a pull request changes
 #   (their folders, or their vendor repositories' pins), against the vendors'
 #   servers; every app when the check itself changes, an outage on a pin the
@@ -308,9 +310,9 @@ jobs:
     name: mockups
     needs: changes
     runs-on: ubuntu-latest
-    # Every checked page drawn at each scale in both modes, then every motion
-    # player seeked: more than an hour on a hosted runner.
-    timeout-minutes: 120
+    # Every checked page drawn at each scale in both modes, beside the QML
+    # specimen's "Shell only" frames: about half an hour on a hosted runner.
+    timeout-minutes: 60
     env:
       NEEDED: ${{ needs.changes.outputs.mockups }}
     steps:
@@ -329,7 +331,46 @@ jobs:
 
       - name: Mockup pages
         if: env.NEEDED == 'true'
-        run: nix develop --command just mockups-checked
+        run: nix develop --command just mockups-checked frames
+
+      - name: Not needed
+        if: env.NEEDED != 'true'
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [[ $EVENT == push ]]; then
+            echo "A push to main: its pull request checked the mockups."
+          else
+            echo "No input of the mockups' check changed."
+          fi
+
+  mockups-players:
+    name: mockups players
+    needs: changes
+    runs-on: ubuntu-latest
+    # Every motion player of the checked pages seeked, beside the mockups
+    # job's drawing, which it doesn't need: a quarter of an hour or more on a
+    # hosted runner.
+    timeout-minutes: 60
+    env:
+      NEEDED: ${{ needs.changes.outputs.mockups }}
+    steps:
+      - name: Check out
+        if: env.NEEDED == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The design job's caches: the same devshell, and the crates the
+      # mockups' check builds are a part of the design job's.
+      - name: Set up
+        if: env.NEEDED == 'true'
+        uses: ./.github/actions/setup
+        with:
+          name: design
+          cargo: true
+
+      - name: Motion players
+        if: env.NEEDED == 'true'
+        run: nix develop --command just mockups-checked players
 
       - name: Not needed
         if: env.NEEDED != 'true'
@@ -441,7 +482,7 @@ jobs:
   # one runs on the others' failure or cancellation too, and fails.
   check:
     name: check (x86_64-linux)
-    needs: [changes, flake, lint, nextest, nextest-slow, qml, design, mockups, apps-verify, shellcheck, system-files]
+    needs: [changes, flake, lint, nextest, nextest-slow, qml, design, mockups, mockups-players, apps-verify, shellcheck, system-files]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
