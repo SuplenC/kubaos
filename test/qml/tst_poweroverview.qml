@@ -4,10 +4,12 @@ import KubaOS.Components as K
 import qs.services
 import qs.modules.powermenu
 import qs.modules.overview
+import qs.modules.frame
 
 // The power menu asked for over an open Overview: the Overview closes as its Esc closes it, and the
 // menu opens once it is shut, never both drawn; a second ask meanwhile keeps the one; reduced, the
-// Overview's short closing and then the menu; the menu closed lands on the desktop.
+// Overview's short closing and then the menu; the menu closed lands on the desktop. While it waits,
+// no key reaches the panel used last, held round the frame's panel keys as the frame holds it.
 TestCase {
     id: suite
 
@@ -22,9 +24,12 @@ TestCase {
 
     readonly property PowerMenu menu: frame.item?.menu ?? null
     readonly property PowerRoom room: frame.item?.room ?? null
+    readonly property Item lastPanel: frame.item?.lastPanel ?? null
 
     // Each time the menu was shown: whether the Overview was still drawn then.
     property var opened: []
+    // The keys the panel used last took.
+    property var lastHeard: []
 
     // As the frame holds them, its menu shown as the frame shows it.
     Loader {
@@ -36,6 +41,7 @@ TestCase {
         sourceComponent: Item {
             readonly property alias menu: menu
             readonly property alias room: room
+            readonly property alias lastPanel: lastPanel
 
             PowerRoom {
                 id: room
@@ -49,17 +55,25 @@ TestCase {
 
                 anchors.fill: parent
 
-                FocusScope {
+                PanelKeys {
                     anchors.fill: parent
-                    focus: true
-                    Keys.onEscapePressed: Panels.close()
+
+                    // A panel used last and closed, its control still focused, hidden.
+                    Item {
+                        id: lastPanel
+
+                        Keys.onPressed: event => {
+                            suite.lastHeard = suite.lastHeard.concat([event.key]);
+                            event.accepted = event.key !== Qt.Key_Escape;
+                        }
+                    }
 
                     PowerMenu {
                         id: menu
 
                         desk: desk
                         room: room
-                        shown: Panels.current === "powermenu" && Overview.shut
+                        shown: Overview.powerMenuShown
                         onShownChanged: {
                             if (menu.shown)
                                 suite.opened = suite.opened.concat([Overview.drawn]);
@@ -67,15 +81,6 @@ TestCase {
                     }
                 }
             }
-        }
-    }
-
-    // The stand-in Panels only counts a close; this one closes as Panels does.
-    Connections {
-        target: Panels
-
-        function onClosesChanged(): void {
-            Panels.current = "";
         }
     }
 
@@ -90,6 +95,7 @@ TestCase {
         Session.calls = [];
         Panels.current = "";
         suite.opened = [];
+        suite.lastHeard = [];
         K.Motion.reduced = false;
         Overview.show();
         tryCompare(Overview, "open", true);
@@ -131,7 +137,8 @@ TestCase {
         Overview.togglePowerMenu();
 
         verify(!menu.shown);
-        tryVerify(() => menu.shown, K.Tokens.duration.short * 4);
+        // Shown well before the full closing, a `long`, would have ended.
+        tryVerify(() => menu.shown, K.Tokens.duration.short * 2);
         compare(suite.opened, [false]);
     }
 
@@ -152,5 +159,48 @@ TestCase {
         verify(!Overview.open);
         tryVerify(() => menu.shown, moveEnds);
         compare(suite.opened, [false]);
+    }
+
+    function test_asked_as_it_arrives_it_closes_again_and_the_menu_opens_once() {
+        Overview.hide("", "", null);
+        tryVerify(() => Overview.shut, moveEnds);
+
+        Overview.show();
+        Overview.togglePowerMenu();
+
+        tryVerify(() => menu.shown, moveEnds);
+        verify(Overview.shut, "the Overview shut");
+        wait(K.Tokens.duration.long);
+        compare(suite.opened, [false], "once");
+    }
+
+    function test_while_it_waits_no_key_reaches_the_panel_used_last() {
+        lastPanel.forceActiveFocus();
+        Overview.togglePowerMenu();
+        verify(Overview.powerMenuWaits);
+
+        keyClick(Qt.Key_Return);
+        keyClick(Qt.Key_Space);
+        keyClick(Qt.Key_Right);
+        keyClick(Qt.Key_L);
+
+        compare(suite.lastHeard, [], "nothing reached the hidden panel");
+        compare(Session.calls, [], "nor the menu");
+        tryVerify(() => menu.shown, moveEnds);
+        keyClick(Qt.Key_Right);
+        compare(menu.current, 1, "shown, the menu's own keys work");
+        compare(suite.lastHeard, []);
+    }
+
+    function test_escape_while_it_waits_drops_the_menu() {
+        lastPanel.forceActiveFocus();
+        Overview.togglePowerMenu();
+
+        keyClick(Qt.Key_Escape);
+
+        compare(Panels.current, "", "the menu asked for is dropped");
+        tryVerify(() => Overview.shut, moveEnds);
+        wait(K.Tokens.duration.short);
+        compare(suite.opened, [], "and never shows");
     }
 }
