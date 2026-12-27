@@ -411,7 +411,9 @@ writeShellApplication {
       fi
       # A message from the QML engine fails the run, once every render's are listed: a warning is
       # a fault in its part however the part draws. Each is named with the part being made when Qt
-      # printed it.
+      # printed it: one placed in a QML or JavaScript file, or one Qt can't place. What it prints
+      # after `parts done`, taking the page down, is not read: `ended` ends the render then, sooner
+      # or later.
       mapfile -t parts <<<"$order"
       while IFS=$'\t' read -r index message; do
         if grep -qE -f ${warningsHeld} <<<"$message"; then
@@ -421,7 +423,11 @@ writeShellApplication {
         ((index == 0)) || part=''${parts[index - 1]}
         echo "qml-specimen: $page-$part-$at: $message" >&2
         warned=1
-      done < <(awk '/making part$/ { n++; next } /\.qml:[0-9]+(:[0-9]+)?: / { print n + 0 "\t" $0 }' "$log")
+      done < <(awk '
+        /parts done [0-9]+$/ { exit }
+        /making part$/ { n++; next }
+        /(\.(qml|js|mjs):[0-9]+(:[0-9]+)?|<Unknown File>(:[0-9]+)*): / { print n + 0 "\t" $0 }
+      ' "$log")
       # One pass over a part arranges each layout once; twice is the most a layout may take, when
       # a child learns only as it lays out that it fills.
       measured=0
