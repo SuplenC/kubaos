@@ -311,13 +311,16 @@ jobs:
     needs: changes
     runs-on: ubuntu-latest
     # The QML specimen's "Shell only" frames, then every checked page drawn at
-    # each scale in both modes: about forty minutes on a hosted runner. One
-    # after the other: its 4 CPUs and 16 GB don't hold both at once, and the
-    # runner stops answering.
-    timeout-minutes: 60
+    # each scale in both modes, one after the other and two pages at once: a
+    # hosted runner has 16 GB, and the pages that draw a whole desktop
+    # (`wallpaper`, `overview`, `power-menu`) take 15 GB between them drawn
+    # four at once, 8 GB drawn two at once. The runner is shut down when its
+    # memory runs out.
+    timeout-minutes: 120
     env:
       NEEDED: ${{ needs.changes.outputs.mockups }}
       MOCKUPS_SHELL_FRAMES_FIRST: 1
+      MOCKUPS_JOBS: 2
     steps:
       - name: Check out
         if: env.NEEDED == 'true'

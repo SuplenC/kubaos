@@ -200,7 +200,7 @@ mockups-check *pages: _mockups-site
     just _mockups-frames "$@"
     just _mockups-players "$@"
 
-# The mockups' check's first half (`mockups-check`): the walk and the centring held to their small pages, then each page drawn, held to the rules and its twins. The QML specimen's "Shell only" frames, which only `kubaos-specimen mockup` reads, are laid out beside the rest, as they take minutes, or before it with `MOCKUPS_SHELL_FRAMES_FIRST` set, where the machine has not the cores and the memory for both at once (a hosted runner).
+# The mockups' check's first half (`mockups-check`): the walk and the centring held to their small pages, then each page drawn, held to the rules and its twins. The QML specimen's "Shell only" frames, which only `kubaos-specimen mockup` reads, are laid out beside the rest, as they take minutes, or before it with `MOCKUPS_SHELL_FRAMES_FIRST` set, where the machine has not the memory for both at once (a hosted runner).
 [positional-arguments]
 mockups-frames *pages: _mockups-site
     just _mockups-frames "$@"
