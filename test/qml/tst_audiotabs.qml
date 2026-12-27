@@ -99,6 +99,10 @@ TestCase {
         return suite.find(view, it => it.labelShown !== undefined && it.knob === true);
     }
 
+    function micSlider(view) {
+        return suite.find(view, it => it.labelShown !== undefined && it.toggleLabel === "Mute the mic");
+    }
+
     function pressedOnAfter() {
         keyClick(Qt.Key_Right);
         keyClick(Qt.Key_Home);
@@ -143,5 +147,71 @@ TestCase {
         suite.pressedOnAfter();
         keyClick(Qt.Key_1);
         compare(view.tab, 0);
+    }
+
+    // Music mode turns the mic's slider off under the keyboard: the keyboard waits on the panel,
+    // where 1 to 3 still pick.
+    function test_the_mic_turned_off_under_the_keyboard_leaves_it_on_the_panel() {
+        const view = suite.made();
+        const mic = suite.micSlider(view);
+        mic.forceActiveFocus();
+        verify(mic.activeFocus);
+        view.inputOff = true;
+        view.micGone = true;
+        tryVerify(() => view.activeFocus);
+        keyClick(Qt.Key_3);
+        compare(view.tab, 2);
+    }
+
+    // The Input tab hides while the keyboard is away from the panel, as when its window has none:
+    // the keyboard comes back to the item its scope remembers, and that is not the hidden app's
+    // slider, so Right moves no level.
+    function test_a_tab_hidden_while_the_keyboard_is_away_keeps_no_slider_focused() {
+        const host = createTemporaryObject(awayOf, suite);
+        const view = viewOf.createObject(host.scope, {
+            width: suite.width,
+            tab: 1,
+            recording: [suite.app(12, "Discord", 0.5)]
+        });
+        for (const spy of [appMoves, appMutes, balanceMoves]) {
+            spy.clear();
+            spy.target = view;
+        }
+        const slider = suite.appSlider(view);
+        slider.forceActiveFocus();
+        verify(slider.activeFocus);
+        host.elsewhere.forceActiveFocus();
+        verify(!slider.activeFocus);
+        view.inputOff = true;
+        host.scope.forceActiveFocus();
+        wait(0);
+        verify(!slider.activeFocus);
+        keyClick(Qt.Key_Right);
+        compare(appMoves.count, 0);
+        // The view goes before its host, as a panel goes before its window.
+        view.destroy();
+        wait(0);
+    }
+
+    // A scope for the panel, which remembers its focused item, and somewhere else for the keyboard.
+    Component {
+        id: awayOf
+
+        Item {
+            readonly property alias scope: scope
+            readonly property alias elsewhere: elsewhere
+
+            anchors.fill: parent
+
+            FocusScope {
+                id: scope
+
+                anchors.fill: parent
+            }
+
+            Item {
+                id: elsewhere
+            }
+        }
     }
 }

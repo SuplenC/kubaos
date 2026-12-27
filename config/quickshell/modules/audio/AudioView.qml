@@ -122,9 +122,14 @@ K.PanelPage {
         }
     }
 
+    // While the window has no keyboard there is no focused item to move, and the one Qt remembers
+    // takes the keyboard again as it comes back: a body that hid meanwhile is left then.
+    readonly property Item keyboardOn: root.Window.activeFocusItem
+
     title: qsTr("Audio")
     onTabChanged: arrival.restart()
     onInputOffChanged: root.leaveHidden(tabsRow)
+    onKeyboardOnChanged: Qt.callLater(() => root.leaveHidden(tabsRow))
     Keys.onPressed: event => {
         const steps = [Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down];
         if (root.activeFocus && output.enabled && steps.includes(event.key)) {
@@ -284,6 +289,12 @@ K.PanelPage {
 
             K.Slider {
                 enabled: !root.micGone
+                // Turned off under the keyboard, it hands the keyboard up out of the panel's keys:
+                // it waits on the panel instead, where 1 to 3 and the arrows still work.
+                onActiveFocusChanged: {
+                    if (!activeFocus && !enabled)
+                        Qt.callLater(() => root.forceActiveFocus());
+                }
                 size: "Compact"
                 icon: "mic"
                 value: root.inputLevel
