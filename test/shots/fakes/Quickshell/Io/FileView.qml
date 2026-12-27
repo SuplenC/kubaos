@@ -1,7 +1,8 @@
 import QtQuick
+import "files.js" as Files
 
 // Stand-in for FileView: every file reads as missing, so nothing on the machine reaches a shot;
-// read again, it says so.
+// read again, it says so. A test can give a path a text of its own (`files.js`), which it reads.
 QtObject {
     id: view
 
@@ -19,11 +20,11 @@ QtObject {
     signal saveFailed(var error)
 
     function reload(): void {
-        Qt.callLater(() => view.loadFailed(2));
+        Qt.callLater(() => view.path in Files.texts ? view.loaded() : view.loadFailed(2));
     }
 
     function text(): string {
-        return "";
+        return Files.texts[view.path] ?? "";
     }
 
     function data(): var {

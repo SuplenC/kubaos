@@ -289,6 +289,7 @@ Item {
         })
         picture: depth.picture
         cutout: depth.cutout
+        plate: depth.plate
         pushedIn: depth.pushedIn
         givenTint: depth.tint
         time: Qt.formatDateTime(clock.date, Time.clockFormat)

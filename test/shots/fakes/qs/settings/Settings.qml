@@ -2,10 +2,10 @@ pragma Singleton
 import QtQuick
 
 // Stand-in for Settings: the defaults, with the pinned wallpaper sets (`@WALLPAPERS@`, filled in
-// when a tree is staged).
+// when a tree is staged; a test, where nothing fills it in, names a folder of its own).
 QtObject {
     readonly property string home: "/home/kuba"
-    readonly property string wallpaperSets: "@WALLPAPERS@"
+    property string wallpaperSets: "@WALLPAPERS@"
     readonly property string wallpaperAnimate: "ac"
     readonly property int screenOffAfter: 600
     property string menuMotion: "full"

@@ -2,9 +2,11 @@ import QtQuick
 import QtTest
 import KubaOS.Components as K
 import qs.services
+import qs.settings
 import qs.modules.powermenu
 import qs.modules.overview
 import "../../config/quickshell/modules/powermenu/facts.js" as Facts
+import "../shots/fakes/Quickshell/Io/files.js" as Files
 
 // The power menu driven as it is used, with keys and presses on its tiles and its blocker, over
 // its desktop, as the frame holds them: the action held is the one that runs, once; nothing of the
@@ -164,6 +166,23 @@ TestCase {
         compare(room.n.black, 0, "no black left over the desktop");
         compare(room.n.splash, 0, "no sign left over the desktop");
         compare(room.n.dark, 0, "no dusk left over the desktop");
+    }
+
+    // A shipped wallpaper with its depth (`<name>.depth/depth.toml`) brings its cut-out and its
+    // plate to the room's desktop, as to the lock: a folder of sets of the test's own, whose
+    // pictures are only named.
+    function test_the_desktop_draws_a_shipped_wallpaper_s_plate() {
+        const sets = Settings.wallpaperSets;
+        Settings.wallpaperSets = "/sets";
+        Files.texts["/sets/set/picture.depth/depth.toml"] = 'format = 1\nmethod = "sky"\n';
+        Wallpapers.current = "/sets/set/picture.jpg";
+        const desk = find(room, it => it.givenTint !== undefined && it.pushedIn !== undefined);
+        tryCompare(desk, "plate", "file:///sets/set/picture.depth/plate.png");
+        compare(desk.cutout, "file:///sets/set/picture.depth/cutout.png");
+        Wallpapers.current = "";
+        delete Files.texts["/sets/set/picture.depth/depth.toml"];
+        Settings.wallpaperSets = sets;
+        compare(desk.plate, "");
     }
 
     function test_the_tile_held_runs_not_the_one_looked_at() {
