@@ -9,9 +9,9 @@
 //
 // `--shard K/N` checks the Kth of N slices of the pages in their settings (`shardOf`, every Nth
 // page and setting), so CI shares them out among N jobs, a heavy page's settings in several. Each
-// page's balls and seconds, its settings' in this run together, are printed as it is done, so a
-// run cut short still says how far it got and what each page cost. It names every player that
-// disagrees and fails. The browser is nixpkgs' Playwright Chromium
+// page's balls and seconds, its settings' in this run together, are printed once it and every page
+// before it are done, so a run cut short still says what the pages up to there cost. It names
+// every player that disagrees and fails. The browser is nixpkgs' Playwright Chromium
 // (`PLAYWRIGHT_BROWSERS_PATH`, set by `nix develop`).
 //
 // Each call into the page waits for the renderer, which the players in view keep busy playing; a

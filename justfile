@@ -205,7 +205,7 @@ mockups-check *pages: _mockups-site
 mockups-frames *pages: _mockups-site
     just _mockups-frames "$@"
 
-# The mockups' check's second half (`mockups-check`): every motion player seeked and held to its recipe, each page's balls and seconds printed as it is done. `--shard K/N` checks only the Kth of N slices of the pages.
+# The mockups' check's second half (`mockups-check`): every motion player seeked and held to its recipe, each page's balls and seconds printed in the pages' order as they are done. `--shard K/N` checks only the Kth of N slices of the pages in their settings.
 [positional-arguments]
 mockups-players *pages: _mockups-site
     just _mockups-players "$@"
@@ -231,7 +231,7 @@ _mockups-frames *pages:
 _mockups-players *pages:
     cd design/mockups && node scripts/player-test.ts "$@"
 
-# The mockup pages the mockups' check holds every change to their inputs to, by `design-check` (CI's `mockups` and `mockups players` jobs, when a pull request changes them): those listed in design/mockups/checked-pages, checked together, `MOCKUPS_JOBS` pages at once (`mockups-check`), or one half of the check on them (`just mockups-checked frames`, `just mockups-checked players`), the players' half in shards if asked (`just mockups-checked players --shard 2/4`, the second of four slices of the pages, as CI cuts it). A page joins the list once `just mockups-check PAGE` passes it with no finding and no difference.
+# The mockup pages the mockups' check holds every change to their inputs to, by `design-check` (CI's `mockups` and `mockups players` jobs, when a pull request changes them): those listed in design/mockups/checked-pages, checked together, `MOCKUPS_JOBS` pages at once (`mockups-check`), or one half of the check on them (`just mockups-checked frames`, `just mockups-checked players`), the players' half in shards if asked (`just mockups-checked players --shard 2/4`, the second of four slices of the pages in their settings, as CI cuts it). A page joins the list once `just mockups-check PAGE` passes it with no finding and no difference.
 mockups-checked half="check" *flags:
     #!/usr/bin/env bash
     set -euo pipefail
