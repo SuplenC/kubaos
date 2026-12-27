@@ -128,16 +128,16 @@ let
   # What one render holds at its peak, in MB, measured over a page's parts at 2x: they are laid
   # out one at a time, each taken down before the next. A frame's layout of the components page
   # holds about 0.7 GB and one of the shell-only page up to 1.9 GB; a shot also holds the band it
-  # draws in, and the shell's lock screen, the tallest part, takes one to 3 GB. How many renders run at once comes from these and the free memory, not from the
-  # cores: several agents' runs share one machine, and renders sized by the cores alone can take
-  # all of its memory.
+  # draws in, and the shell's lock screen, the tallest part, takes one to 3 GB. How many renders
+  # run at once comes from these and the free memory, not from the cores: several agents' runs
+  # share one machine, and renders sized by the cores alone can take all of its memory.
+  frameMegabytes = 800;
+  shellFrameMegabytes = 1900;
+  shotMegabytes = 3100;
   # Messages from the QML engine a render may print, as extended regular expressions, while the
   # parts that print them are another piece's to fix. Any other fails the render.
   warningsHeld = writeText "qml-specimen-warnings-held" (lib.concatMapStrings (w: w + "\n") [
   ]);
-  frameMegabytes = 800;
-  shellFrameMegabytes = 1900;
-  shotMegabytes = 3100;
 in
 writeShellApplication {
   name = "qml-specimen";
