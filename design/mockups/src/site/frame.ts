@@ -435,21 +435,25 @@ function laidOutIn(picture: HTMLElement, around: readonly HTMLElement[]): Map<El
   const stack = [...around, picture];
   if (stack.some((each) => each.getAnimations().some((animation) => animation instanceof CSSTransition && animation.playState !== "finished"))) return null;
   const were = stack.map((each) => each.getAttribute("style"));
-  for (const each of stack) {
-    each.style.setProperty("transition", "none", "important");
-    for (const property of TRANSFORMS) each.style.setProperty(property, "none", "important");
-    each.style.setProperty("will-change", "transform", "important");
+  try {
+    for (const each of stack) {
+      each.style.setProperty("transition", "none", "important");
+      for (const property of TRANSFORMS) each.style.setProperty(property, "none", "important");
+      each.style.setProperty("will-change", "transform", "important");
+    }
+    const rects = new Map<Element, DOMRectReadOnly>([[picture, picture.getBoundingClientRect()]]);
+    for (const each of picture.querySelectorAll("*")) rects.set(each, each.getBoundingClientRect());
+    return rects;
+  } finally {
+    // Back as they were with no transition first, its style taken, then their transitions back,
+    // whatever the read did.
+    stack.forEach((each, i) => {
+      restyle(each, were[i] ?? null);
+      each.style.setProperty("transition", "none", "important");
+      void getComputedStyle(each).transform;
+    });
+    stack.forEach((each, i) => restyle(each, were[i] ?? null));
   }
-  const rects = new Map<Element, DOMRectReadOnly>([[picture, picture.getBoundingClientRect()]]);
-  for (const each of picture.querySelectorAll("*")) rects.set(each, each.getBoundingClientRect());
-  // Back as they were with no transition first, its style taken, then their transitions back.
-  stack.forEach((each, i) => {
-    restyle(each, were[i] ?? null);
-    each.style.setProperty("transition", "none", "important");
-    void getComputedStyle(each).transform;
-  });
-  stack.forEach((each, i) => restyle(each, were[i] ?? null));
-  return rects;
 }
 
 /** `element`'s inline style put back to `style`, or taken away when it had none. */
