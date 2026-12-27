@@ -181,12 +181,17 @@ Item {
                     // The desktop's windows on its own glass over its own picture, each fading
                     // in over `slow` as its capture lands; the desktop the gallery opened from has
                     // them from its first frame, as the live desktop stepping back into it did.
-                    WindowStills {
+                    // Made only while the desktop view shows them or is stepped to or from.
+                    Loader {
                         anchors.fill: parent
-                        windows: root.windows
-                        captures: root.captures
-                        behind: pictured.backdrop
-                        arrival: root.applied ? 0 : K.Tokens.duration.slow
+                        active: pictured.n.windows > 0
+
+                        sourceComponent: WindowStills {
+                            windows: root.windows
+                            captures: root.captures
+                            behind: pictured.backdrop
+                            arrival: root.applied ? 0 : K.Tokens.duration.slow
+                        }
                     }
                 }
             }
