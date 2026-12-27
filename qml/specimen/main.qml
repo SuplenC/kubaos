@@ -127,7 +127,14 @@ Window {
 
     // Makes the part at `at` and starts laying it out, the one before it taken down.
     function make(at: int): void {
-        window.reported?.destroy();
+        // Hidden and out of the window first: destroyed where it stands, a big part takes its
+        // items out of the live scene one at a time, every layout and view around them answering
+        // each, and the next part's first report waits minutes for it.
+        if (window.reported) {
+            window.reported.visible = false;
+            window.reported.parent = null;
+            window.reported.destroy();
+        }
         window.at = at;
         // A file of its own beside the page's, so its relative imports resolve as the page's and
         // Qt never mistakes it for the page's file, which its cache of compiled files keys by.
@@ -403,9 +410,9 @@ Window {
         interval: 100
         repeat: true
         onTriggered: {
-            // The clock starts at the first report, not when the part was made: a part as big as
-            // the Control Center's holds the event loop for most of a minute before its first
-            // tick, laying itself out, and its rows are still arriving after it.
+            // The clock starts at the first report, not when the part was made: making a part as
+            // big as the Control Center's holds the event loop for seconds before its first tick,
+            // more on a busy machine, and its rows are still arriving after it.
             if (settle.started === 0)
                 settle.started = Date.now();
             if (Date.now() - settle.started > settle.longest) {
