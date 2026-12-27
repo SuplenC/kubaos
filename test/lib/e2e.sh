@@ -2018,9 +2018,10 @@ menu_latency() {
 # would, and KubaOS's own menu inside Quickshell, driven by the session's
 # keyboard (test/lib/vinput.py). `kotodama toggle` succeeds only when a menu
 # answers it. KubaOS's settings reach the Daemon, which finds nothing wrong
-# with them. The container has no logind and no Hyprland, so what an Extension
-# reports (`extension <name>: ...`) is listed, not fatal, and the Shortcuts View
-# is test/vm/menu-check's.
+# with them and sends the Selected text to KubaOS's Extension. The container
+# has no logind and no Hyprland, so what an Extension reports
+# (`extension <name>: ...`) is listed, not fatal, and the Shortcuts View is
+# test/vm/menu-check's.
 #
 # At 1280x800 the menu has no detail pane and more rows than Kotodama's own
 # menu (seven); at 1920x1080 it has the pane, and every View is walked through
@@ -2044,11 +2045,19 @@ c_menu() {
   menu_up 1920x1080 || { menu_stop "$MENU_DAEMON"; return 1; }
   out="$(in_session 'kotodama check' 2>&1 || true)"
   printf '%s\n' "$out" | sed 's/^/     kotodama check: /'
-  if grep -v -e '^extension ' -e '^No problems\.$' <<<"$out" | grep -q .; then
+  if grep -v -e '^Selected text: ' -e '^extension ' -e '^No problems\.$' <<<"$out" | grep -q .; then
     echo "FAIL the Daemon finds problems with the config"
     bad=1
   else
     echo "ok   no problems with KubaOS's settings"
+  fi
+  local selected sent_to_kubaos='^Selected text: sent to (.+, )?kubaos(, |;|$)'
+  selected="$(grep '^Selected text: ' <<<"$out" || true)"
+  if [[ $selected =~ $sent_to_kubaos && $selected != *'refused:'* ]]; then
+    echo "ok   the Selected text is sent to KubaOS's Extension, and no Extension is refused it"
+  else
+    echo "FAIL the Selected text isn't sent to KubaOS's Extension, or an Extension is refused it: ${selected:-no line}"
+    bad=1
   fi
 
   out="$(in_session 'kotodama config' 2>&1)" || { echo "FAIL kotodama config: $out"; bad=1; }
