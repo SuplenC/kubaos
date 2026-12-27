@@ -5,8 +5,8 @@ import qs.services
 import qs.settings
 import qs.modules.powermenu
 import qs.modules.overview
+import Quickshell.Io
 import "../../config/quickshell/modules/powermenu/facts.js" as Facts
-import "../shots/fakes/Quickshell/Io/files.js" as Files
 
 // The power menu driven as it is used, with keys and presses on its tiles and its blocker, over
 // its desktop, as the frame holds them: the action held is the one that runs, once; nothing of the
