@@ -144,6 +144,20 @@ TestCase {
         tryVerify(() => shown(list).join() === "Bing,Google,DuckDuckGo", 5000, "Alt+Down moves Google");
     }
 
+    function test_the_same_things_reordered_by_the_owner_glide_to_their_places() {
+        if (K.Motion.reduced)
+            skip("rows jump at once with reduce motion");
+        const list = made(engines());
+        const google = row(list, "Google");
+        const top = google.y;
+        const items = engines();
+
+        list.items = [items[1], items[0], items[2]];
+
+        compare(google.y, top, "Google's row sets off from where it stood");
+        tryVerify(() => shown(list).join() === "Bing,Google,DuckDuckGo", 5000, "and lands a place down");
+    }
+
     function test_tab_comes_into_a_moved_list_at_its_ends_by_place() {
         const before = createTemporaryObject(buttonComponent, suite, {
             text: "Before"

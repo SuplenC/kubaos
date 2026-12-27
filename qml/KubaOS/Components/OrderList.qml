@@ -9,16 +9,16 @@ import KubaOS.Components as K
 //
 // A row is dragged by its handle a place at a time as the pointer passes a row's height, lifted
 // meanwhile onto `surface_container_highest` with the raised shadow, over the others; Alt with ↑ or
-// ↓ moves the row the keyboard is on a place, and it keeps the keyboard there. A row moved glides to
-// its new place and the row it passed to its own over `medium` on `standard_decel`, at once with
+// ↓ moves the row the keyboard is on a place, and it keeps the keyboard there. A row moved glides
+// to its new place and the row it passed to its own over `medium` on `standard_decel`, at once with
 // reduce motion. The list keeps the order itself and tells it (`moved`, `toggled`); each row keeps
 // its own delegate, so its switch and its focus go with it. `items` holding the same things, by
-// their names, keep their rows, moved to the places and switches it gives them, so an owner
-// handing back the move it was told keeps the rows as they are; `items` with other things is laid
-// out afresh, in its own order. Disabled, the whole list recedes over `short`
-// to `opacity.disabled_content` and takes no pointer, its rows kept where they are. A row the
-// keyboard is on takes the cold tube round it; Tab goes on to its switch, which lights as a switch
-// does, the row then taking no tube.
+// their names, keep their rows, gliding to the places and taking the switches it gives them, so an
+// owner handing back the move it was told keeps the rows as they are; `items` with other things is
+// laid out afresh, in its own order. Disabled, the whole list recedes over `short` to
+// `opacity.disabled_content` and takes no pointer, its rows kept where they are. A row the keyboard
+// is on takes the cold tube round it; Tab goes on to its switch, which lights as a switch does, the
+// row then taking no tube.
 Item {
     id: root
 
@@ -74,22 +74,26 @@ Item {
         return now;
     }
 
-    // Takes `items`: the same things, by their names, keep their rows, moved to the places and
-    // switches `items` gives them, so the keyboard and a drag stay with their thing; any other
-    // things are laid out afresh, in their own order.
+    // Takes `items`: the things as they stand already change nothing; the same things, by their
+    // names, keep their rows, gliding to the places and taking the switches `items` gives them, so
+    // the keyboard and a drag stay with their thing; any other things are laid out afresh, in their
+    // own order.
     function adopt(): void {
+        const now = root.ordered();
+        if (root.items.length === now.length && root.items.every((item, place) => item.name === now[place].name && item.on === now[place].on))
+            return;
         const at = new Map(root.items.map((item, place) => [item.name, place]));
         const same = at.size === root.items.length && root.items.length === root.things.length && root.things.every(thing => at.has(thing.name));
         if (same) {
             const places = root.things.map(thing => at.get(thing.name));
-            const ons = places.map(place => root.items[place].on);
             const moved = places.some((place, i) => place !== root.places[i]);
-            if (!moved && ons.every((on, i) => on === root.ons[i]))
-                return;
             root.places = places;
-            root.ons = ons;
-            if (moved)
+            root.ons = places.map(place => root.items[place].on);
+            if (moved) {
+                root.gliding = !K.Motion.reduced;
                 root.relayout();
+                root.gliding = false;
+            }
             return;
         }
         root.things = root.items.map(item => ({
