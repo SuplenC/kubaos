@@ -498,12 +498,28 @@ renders_now_are_those_running_and_as_many_more_as_the_free_memory_holds() {
 }
 
 # renders_held DIR N JOBS: runs JOBS stub renders, at most N at once, in a shell holding a base, as
-# `shots` does, and prints the most that ran at once; a hang ends in `timeout`'s failure.
+# `shots` does, and prints the most that ran at once; a hang ends in `timeout`'s failure. Each stub
+# waits, for at most 3 s, until N are running or one has seen N, so the count reads N however
+# slowly they start, and more if more ran.
 renders_held() {
   local dir=$1 n=$2 count=$3 i
   mkdir -p "$T/run"
+  rm -f "$T/full"
+  cat >"$T/stub" <<'STUB'
+run=$1 i=$2 n=$3 full=$4 peaks=$5
+touch "$run/$i"
+for _ in $(seq 30); do
+  (($(ls "$run" | wc -l) >= n)) && break
+  [[ -e $full ]] && break
+  sleep 0.1
+done
+seen=$(ls "$run" | wc -l)
+echo "$seen" >>"$peaks"
+((seen < n)) || touch "$full"
+rm "$run/$i"
+STUB
   for ((i = 0; i < count; i++)); do
-    echo "touch '$T/run/$i'; ls '$T/run' | wc -l >>'$T/peaks'; sleep 0.4; rm '$T/run/$i'"
+    echo "bash '$T/stub' '$T/run' $i $n '$T/full' '$T/peaks'"
   done >"$T/jobs"
   printf 'MemTotal: 64000000 kB\nMemAvailable: 64000000 kB\n' >"$T/meminfo"
   : >"$T/peaks"
