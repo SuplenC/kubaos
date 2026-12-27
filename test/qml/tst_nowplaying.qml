@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import Quickshell
+import KubaOS.Components as K
 import qs.services
 import "../../config/quickshell/modules/bar" as Bar
 
@@ -12,6 +13,11 @@ TestCase {
 
     name: "NowPlaying"
     when: windowShown
+    // design-allow(size): a test's fixture, not a design value.
+    width: 600
+    // design-allow(size): a test's fixture, not a design value.
+    height: 200
+    visible: true
 
     readonly property ShellScreen first: ShellScreen {
         name: "DP-1"
@@ -117,6 +123,22 @@ TestCase {
         verify(words.held);
         view.unseen = false;
         verify(!words.held);
+    }
+
+    // Words too long for their room scroll; folded in a narrow bar, their room goes and so does the
+    // scroll, rather than running on unseen.
+    function test_the_words_stop_scrolling_as_they_fold() {
+        const view = createTemporaryObject(viewOf, suite);
+        const words = suite.find(view, "parts");
+        verify(words.runs);
+        tryVerify(() => words.along > 0, 5000);
+
+        view.compact = true;
+        tryVerify(() => !words.visible, 2000);
+        // Past the hold a pass begins with, so a pass begun again would have moved them.
+        const at = words.along;
+        wait(K.Tokens.duration.marquee_hold + 1000);
+        compare(words.along, at);
     }
 
     function test_the_players_menu_opens_on_its_own_screen_alone() {
