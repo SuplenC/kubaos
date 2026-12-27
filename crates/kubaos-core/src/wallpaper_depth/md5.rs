@@ -75,6 +75,19 @@ mod tests {
     }
 
     #[test]
+    fn it_pads_a_message_at_the_edge_of_a_block_as_md5sum_does() {
+        // 55 bytes leave room for the length in the one block, 56 don't, and 63 and 64 fill it.
+        for (length, digest) in [
+            (55, "ef1772b6dff9a122358552954ad0df65"),
+            (56, "3b0c8ac703f828b04c6c197006d17218"),
+            (63, "b06521f39153d618550606be297466d5"),
+            (64, "014842d480b571495a4a0363793f7367"),
+        ] {
+            assert_eq!(hex(&vec![b'a'; length]), digest, "{length} bytes");
+        }
+    }
+
+    #[test]
     fn it_names_a_picture_s_folder_as_md5sum_does() {
         assert_eq!(
             hex("/home/you/Pictures/wallpapers/harbour.jpg".as_bytes()),
