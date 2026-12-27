@@ -8,11 +8,11 @@ import KubaOS.Components as K
 // given, or, where it `hugs`, as much as its widest choice times their count; it is never
 // narrower, so no words are cut.
 //
-// The owner keeps the state: bind `currentIndex`, -1 for none, and handle `picked()`, sent for a new
-// pick only, as the mockup's are: the tab already picked says nothing. The row is
-// one stop for Tab; Left and Right, or h and l, pick the neighbouring choice, round from either
-// end and over a disabled one, and the focus tube lights the well. Disabled (`enabled: false`),
-// everything dims, the pick still shown, and the row takes no press and is no stop for Tab.
+// The owner keeps the state: bind `currentIndex`, -1 for none, and handle `picked()`, sent for a
+// new pick only, as the mockup's are: the tab already picked says nothing. The row is one stop for
+// Tab; Left and Right, or h and l, pick the neighbouring choice, round from either end and over a
+// disabled one, and the focus tube lights the well. Disabled (`enabled: false`), everything dims,
+// the pick still shown, and the row takes no press and is no stop for Tab.
 //
 // A pick sends the lit stretch from the old choice to the new one: its leading edge goes over
 // `short`, its trailing one a `micro` later over `medium`, and its core flashes as it goes. With

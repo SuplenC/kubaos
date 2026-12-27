@@ -2,13 +2,13 @@ pragma Singleton
 import QtQuick
 import "audio.js" as Logic
 
-// Stand-in for Audio: the mockups' laptop. Its built-in speakers at 62% and its built-in mic at 80%,
-// a Bluetooth headset (WH-1000XM4), a USB headset, the headphone jack and a screen over HDMI. The
-// default is the built-in set until a scene picks another (`pickDefault`), a Bluetooth headset's mode
-// Calls until it sets Music. Spotify and Firefox play, Firefox moved to the speakers; nothing records
-// until a scene adds Discord. The devices are objects, as PipeWire's nodes are, so a row's device is
-// the default one by identity. The apps' icons are the mockups' (`@ICONS@`, filled in as a tree is
-// staged). Nothing here reaches PipeWire.
+// Stand-in for Audio: the mockups' laptop. Its built-in speakers at 62% and its built-in mic at
+// 80%, a Bluetooth headset (WH-1000XM4), a USB headset, the headphone jack and a screen over HDMI.
+// The default is the built-in set until a scene picks another (`pickDefault`), a Bluetooth
+// headset's mode Calls until it sets Music. Spotify and Firefox play, Firefox moved to the
+// speakers; nothing records until a scene adds Discord. The devices are objects, as PipeWire's
+// nodes are, so a row's device is the default one by identity. The apps' icons are the mockups'
+// (`@ICONS@`, filled in as a tree is staged). Nothing here reaches PipeWire.
 QtObject {
     id: root
 

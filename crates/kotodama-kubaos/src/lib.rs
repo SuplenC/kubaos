@@ -1,7 +1,9 @@
 //! The KubaOS Extension of the Command menu. KubaOS's actions come from the
 //! registry in its config table, which the Defaults fill and the user layer
 //! adds to; the system toggles (Wi-Fi, Bluetooth, audio, brightness) talk to
-//! the services and programs directly, so they work with the shell down.
+//! the services and programs directly, so they work with the shell down. The
+//! audio default asks the shell first, so the panel's one default stays the
+//! one picked, and goes to `dot-audio` itself when the shell doesn't answer.
 //!
 //! # Owns
 //!

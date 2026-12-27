@@ -3,14 +3,14 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import KubaOS.Components as K
 
-// The Audio panel's inside, laid out on `PanelPage` with no service behind it: `AudioPanel` feeds it
-// PipeWire's state, and the specimen the mockup's samples. From the top: the output's slider, which
-// boosts to 150% holding at 100%, and the mic's, each one's icon muting it; the mic's live Meter;
-// the Device card, the default device for both sides, a Bluetooth headset's Calls and Music, each
-// saying in its tooltip what it means, and its codec; then Output, Input and Options over the picked
-// tab's cards, where each side, then each app, may take another device. Each picker is a plain
-// `{ options, icons, picks, picked, placeholder, disabled }` (`panel.js`); a pick says the index.
-// 1 to 3 pick a tab from anywhere in the panel.
+// The Audio panel's inside, laid out on `PanelPage` with no service behind it: `AudioPanel` feeds
+// it PipeWire's state, and the specimen the mockup's samples. From the top: the output's slider,
+// which boosts to 150% holding at 100%, and the mic's, each one's icon muting it; the mic's live
+// Meter; the Device card, the default device for both sides, a Bluetooth headset's Calls and Music,
+// each saying in its tooltip what it means, and its codec; then Output, Input and Options over the
+// picked tab's cards, where each side, then each app, may take another device. Each picker is a
+// plain `{ options, icons, picks, picked, placeholder, disabled }` (`panel.js`); a pick says the
+// index. 1 to 3 pick a tab from anywhere in the panel.
 K.PanelPage {
     id: root
 
@@ -37,7 +37,8 @@ K.PanelPage {
     // A Bluetooth default's mode, "calls" or "music", else ""; the mode whose tooltip is shown.
     property string mode: ""
     property string modeTip: ""
-    // The headset's codecs in its mode, best first, each with what it is good for, and the one picked.
+    // The headset's codecs in its mode, best first, each with what it is good for, and the one
+    // picked.
     property var codecs: []
     property var codecWords: []
     property int codec: 0
@@ -182,10 +183,11 @@ K.PanelPage {
         behind: root.glassBehind
     }
 
-    // The Apps card: a row per app, `space.s16` apart, or its empty line. A row lives as long as its
-    // app does, by the app's `key` (its stream; a sample's apps, which have none, by their place),
-    // so a new level or device reaches the row in place: the slider being dragged, an open menu
-    // and the keyboard's focus stay, and an app that goes shifts no other row under the pointer.
+    // The Apps card: a row per app, `space.s16` apart, or its empty line. A row lives as long as
+    // its app does, by the app's `key` (its stream; a sample's apps, which have none, by their
+    // place), so a new level or device reaches the row in place: the slider being dragged, an open
+    // menu and the keyboard's focus stay, and an app that goes shifts no other row under the
+    // pointer.
     component AppsCard: LabelledCard {
         id: apps
 

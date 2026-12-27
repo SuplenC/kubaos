@@ -5,8 +5,9 @@ import KubaOS.Components as K
 // mic's, each a circle that mutes its side, the wheel over it its level, and says where its side
 // stands in a Hint under it. A side muted, or with no device, is crossed in `error`, and a press on
 // one with no device opens the Audio panel instead; the mic carries the microphone's privacy dot
-// while an app records from it, unless it is muted. A right press on the pill opens the Audio panel.
-// In the narrowest bar the mic stands alone (`micOnly`), the output left to its keys and the OSD.
+// while an app records from it, unless it is muted. A right press on the pill opens the Audio
+// panel. In the narrowest bar the mic stands alone (`micOnly`), the output left to its keys and the
+// OSD.
 BarItem {
     id: root
 

@@ -13,7 +13,8 @@ PlayingView {
     required property QsWindow window
     // The bar's screen: the players menu opens on that screen's bar alone.
     required property ShellScreen screen
-    // `Players`' active MprisPlayer, untyped so the screenshots' stand-in players can take its place.
+    // `Players`' active MprisPlayer, untyped so the screenshots' stand-in players can take its
+    // place.
     readonly property var player: Players.active
     readonly property var players: Players.players
     // Where the menu hangs from, in the window's coordinates.

@@ -77,8 +77,8 @@ Item {
     readonly property real beforeCommand: K.Look.snap(K.Tokens.size.bar_start - root.markInset - root.pad, root.dpr)
     readonly property real afterCommand: K.Look.snap(K.Tokens.size.bar_mark_air - root.markInset, root.dpr)
     readonly property real beforeWorkspaces: K.Look.snap(K.Tokens.size.bar_start - workspaces.ink - (root.islands ? root.pad : 0), root.dpr)
-    // After workspaces that end in a borrowed group's own hairline, which stands in the middle of its
-    // room: what follows is `space.s12` from it.
+    // After workspaces that end in a borrowed group's own hairline, which stands in the middle of
+    // its room: what follows is `space.s12` from it.
     readonly property real afterRuled: K.Look.snap(K.Tokens.space.s12 - K.Tokens.space.s20 / 2, root.dpr)
 
     readonly property var halves: Fit.halves(root.width, {
@@ -299,9 +299,9 @@ Item {
 
                 y: K.Look.centre(left.height - height, root.dpr)
                 visible: title.title !== "" && root.shown.title
-                // Up to the clock's clear space, or now playing and `space.s8` either side of it, as
-                // the bar's fit counts it. In islands now playing follows the title, so the room is
-                // measured from the clock, never from now playing, which would only shrink.
+                // Up to the clock's clear space, or now playing and `space.s8` either side of it,
+                // as the bar's fit counts it. In islands now playing follows the title, so the room
+                // is measured from the clock, never from now playing, which would only shrink.
                 room: Fit.titleRoom({
                     clear: root.clear,
                     gap: K.Tokens.space.s8
@@ -311,9 +311,9 @@ Item {
         }
     }
 
-    // Now playing ends the start `space.s8` from the clock, as a pill of the clock's own would stand:
-    // the clear space is for the title, which it keeps from the clock. In islands it follows the
-    // title in the start's island.
+    // Now playing ends the start `space.s8` from the clock, as a pill of the clock's own would
+    // stand: the clear space is for the title, which it keeps from the clock. In islands it follows
+    // the title in the start's island.
     NowPlaying {
         id: playing
 

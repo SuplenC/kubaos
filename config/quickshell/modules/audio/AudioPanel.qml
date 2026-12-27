@@ -7,8 +7,8 @@ import "panel.js" as Panel
 
 // The Audio panel, a card under the mute pill: `AudioView` fed from `Audio`. It is as tall as its
 // content, its body scrolling past the screen's room. While it shows the meter runs, and as it
-// opens `Audio` reads the switches, the headset and the devices again (`metering`); opened by a key it
-// lands on the output's slider, lit, and opened by the pointer it lights nothing.
+// opens `Audio` reads the switches, the headset and the devices again (`metering`); opened by a key
+// it lands on the output's slider, lit, and opened by the pointer it lights nothing.
 K.Sheet {
     id: root
 

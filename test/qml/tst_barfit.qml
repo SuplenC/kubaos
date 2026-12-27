@@ -62,8 +62,8 @@ TestCase {
         verify(shown.fits);
     }
 
-    // The title is no step: it shows wherever it has its least room, so also where the clock has just
-    // given some up.
+    // The title is no step: it shows wherever it has its least room, so also where the clock has
+    // just given some up.
     function test_narrowing_never_brings_a_part_back() {
         let before = [];
         for (let width = 3840; width >= 500; width -= 4) {

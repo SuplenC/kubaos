@@ -3,8 +3,8 @@ import KubaOS.Components as K
 
 // Now playing, with no service behind it (`NowPlaying` feeds it): the active player's icon, which
 // opens the players menu under it, the song and its artist in a `size.now_playing` room, then
-// previous, play or pause in `primary`, and next. Folded in a narrow bar (`compact`), the icon and the
-// controls alone, the words fading as their room closes. Paused, the words hold at their start.
+// previous, play or pause in `primary`, and next. Folded in a narrow bar (`compact`), the icon and
+// the controls alone, the words fading as their room closes. Paused, the words hold at their start.
 BarItem {
     id: root
 

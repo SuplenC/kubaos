@@ -3,11 +3,12 @@ pragma Singleton
 import Quickshell
 
 // Which overlay panel is open (controlcenter, notifications, audio, powermenu, wallpaper, clock,
-// traymenu, playersmenu, sysmon, counters, timekeeping, workspaces, or "") and on which screen. Only one panel is
-// open at a time. One opened by itself (`quiet`: a timer or an alarm ringing) leaves the keyboard
-// with the window in use until it is pressed. One opened by a key (`keyed`: its keybind or the
-// Command menu, through `qs ipc`) lights the control the keyboard lands on; one the pointer opened
-// lights nothing until a key is used.
+// traymenu, playersmenu, sysmon, counters, timekeeping, workspaces, or "") and on which screen.
+// Only one panel is open at a time. One opened by itself (`quiet`: a timer or an alarm ringing)
+// leaves the keyboard with the window in use until it is pressed. One opened by a key (`keyed`,
+// `openByKey`, which the Audio panel's keybind and the Command menu use, through `qs ipc`) lights
+// the control the keyboard lands on; the Audio panel opened by the pointer lights nothing until a
+// key is used.
 Singleton {
     id: root
 

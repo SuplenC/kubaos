@@ -112,9 +112,9 @@ Singleton {
     property var switches: ({})
     // The nodes the device list was last read for, so a stream coming or going reads nothing.
     readonly property string deviceNodes: [...root.sinks, ...root.sources].map(n => n.name).join(" ")
-    // A Bluetooth headset's own nodes. WirePlumber keeps one loopback output and input for a headset
-    // across its profiles, so a new mode or codec changes no default; only the nodes behind them
-    // come anew.
+    // A Bluetooth headset's own nodes. WirePlumber keeps one loopback output and input for a
+    // headset across its profiles, so a new mode or codec changes no default; only the nodes behind
+    // them come anew.
     readonly property string headsetNodes: Pipewire.nodes.values.filter(n => (n.name ?? "").startsWith("bluez_")).map(n => `${n.id} ${n.name}`).join(" ")
 
     // Sets the output's level, up to full, as the volume keys do.
@@ -208,9 +208,9 @@ Singleton {
         return true;
     }
 
-    // Gives the output a device of its own, or with "" back to the default's. The default it is over,
-    // the one shown, is saved with it: with none saved, or one saved that is not listed, the shown
-    // one is PipeWire's, which the new output would move, so the Default stays itself.
+    // Gives the output a device of its own, or with "" back to the default's. The default it is
+    // over, the one shown, is saved with it: with none saved, or one saved that is not listed, the
+    // shown one is PipeWire's, which the new output would move, so the Default stays itself.
     function setOwnOutput(name: string): void {
         const target = root.node(name || (root.chosen?.output?.node ?? ""));
         root.keep(Object.assign({}, root.defaultsState, {
@@ -389,9 +389,9 @@ Singleton {
     }
 
     // A new default may be a headset's, so the headset is read again. Whoever set it (the Command
-    // menu, a headset taking over), the panel's default follows, once the device list holds the node:
-    // a device that has only just come is followed when its list is read. A new output is checked
-    // against the mic in use too, as moving the output alone leaves that mic heard.
+    // menu, a headset taking over), the panel's default follows, once the device list holds the
+    // node: a device that has only just come is followed when its list is read. A new output is
+    // checked against the mic in use too, as moving the output alone leaves that mic heard.
     onSinkChanged: {
         root.keptBalance = root.ownBalance();
         root.refreshHeadset();
