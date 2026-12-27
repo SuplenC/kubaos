@@ -7,8 +7,9 @@
 //
 //   node scripts/player-test.ts [--shard K/N] [PAGE...]
 //
-// `--shard K/N` checks the Kth of N slices of the pages (`shardOf`), so CI shares them out among N
-// jobs. Each page's balls and seconds, its settings' together, are printed as it is done, so a
+// `--shard K/N` checks the Kth of N slices of the pages in their settings (`shardOf`, every Nth
+// page and setting), so CI shares them out among N jobs, a heavy page's settings in several. Each
+// page's balls and seconds, its settings' in this run together, are printed as it is done, so a
 // run cut short still says how far it got and what each page cost. It names every player that
 // disagrees and fails. The browser is nixpkgs' Playwright Chromium
 // (`PLAYWRIGHT_BROWSERS_PATH`, set by `nix develop`).
@@ -343,11 +344,14 @@ async function main(): Promise<void> {
     const first = tabs[0]!.page;
     await first.goto(`${origin}/index.html?${base}&${settings[0][0]}`);
     await first.evaluate(() => window.kubaos.ready);
-    const all = chosen(await first.evaluate(() => window.kubaos.pages), named);
-    const pages = shard === undefined ? all : shardOf(all, shard);
-    if (shard !== undefined) process.stdout.write(`player-test: shard ${shard}, ${pages.length} of ${all.length} pages: ${pages.map((p) => p.slug).join(" ")}\n`);
-    tabs.push(...(await Promise.all(Array.from({ length: Math.min(count, pages.length * settings.length) - 1 }, () => open(browser)))));
-    const items = pages.flatMap(({ level, slug }) => settings.map(([query, set]) => ({ level, slug, query: `${base}&${query}`, set })));
+    const pages = chosen(await first.evaluate(() => window.kubaos.pages), named);
+    const every = pages.flatMap(({ level, slug }) => settings.map(([query, set]) => ({ level, slug, query: `${base}&${query}`, set })));
+    const items = shard === undefined ? every : shardOf(every, shard);
+    if (shard !== undefined) process.stdout.write(`player-test: shard ${shard}, ${items.length} of ${every.length} pages in their settings\n`);
+    // How many of each page's settings this run checks, so its line prints once they are done.
+    const settingsOf = new Map<string, number>();
+    for (const { slug } of items) settingsOf.set(slug, (settingsOf.get(slug) ?? 0) + 1);
+    tabs.push(...(await Promise.all(Array.from({ length: Math.min(count, items.length) - 1 }, () => open(browser)))));
     await inOrder(
       items,
       count,
@@ -370,7 +374,7 @@ async function main(): Promise<void> {
         page.took += took;
         page.settings++;
         spent.set(slug, page);
-        if (page.settings === settings.length) process.stdout.write(`player-test: ${slug}: ${page.balls} balls, ${(page.took / 1000).toFixed(1)} s\n`);
+        if (page.settings === settingsOf.get(slug)) process.stdout.write(`player-test: ${slug}: ${page.balls} balls, ${(page.took / 1000).toFixed(1)} s\n`);
       },
     );
   } finally {

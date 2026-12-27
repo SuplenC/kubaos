@@ -18,7 +18,7 @@
 #   the specimen's geometry and QML's parity).
 # - mockups and mockups players, gated: the two halves of `just
 #   mockups-checked` (`just mockups-checked frames`, `just mockups-checked
-#   players`), when the mockups' inputs change. Not on a push to main. They
+#   players`, the latter in eight shards), when the mockups' inputs change. Not on a push to main. They
 #   read the design job's caches and save none of their own, so the push to
 #   main still saves every cache.
 # - apps verify, gated: `just apps-verify` on the apps a pull request changes
@@ -345,13 +345,20 @@ jobs:
           fi
 
   mockups-players:
-    name: mockups players
+    name: mockups players ${{ matrix.shard }}/8
     needs: changes
     runs-on: ubuntu-latest
     # Every motion player of the checked pages seeked, beside the mockups
-    # job's drawing, which it doesn't need: a quarter of an hour or more on a
-    # hosted runner.
+    # job's drawing, which it doesn't need. Two and a half hours on one hosted
+    # runner, so eight jobs share the pages in their settings out, every
+    # eighth (`--shard K/8`): about twenty minutes each, and the one with the
+    # Overview's heaviest setting about half an hour. Each lets the others
+    # finish when it fails, so every slice says what it found.
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       NEEDED: ${{ needs.changes.outputs.mockups }}
     steps:
@@ -370,7 +377,7 @@ jobs:
 
       - name: Motion players
         if: env.NEEDED == 'true'
-        run: nix develop --command just mockups-checked players
+        run: nix develop --command just mockups-checked players --shard ${{ matrix.shard }}/8
 
       - name: Not needed
         if: env.NEEDED != 'true'
@@ -479,7 +486,9 @@ jobs:
         run: test/credits/check .
 
   # Always runs: a required check that is skipped counts as passed, so this
-  # one runs on the others' failure or cancellation too, and fails.
+  # one runs on the others' failure or cancellation too, and fails. The
+  # players' eight shards are one entry of `needs`, a success only when every
+  # shard is one.
   check:
     name: check (x86_64-linux)
     needs: [changes, flake, lint, nextest, nextest-slow, qml, design, mockups, mockups-players, apps-verify, shellcheck, system-files]
