@@ -1439,10 +1439,12 @@ toast_wait() {
   return 1
 }
 
-# toast_overlaps: every probe line where a stack drawing cards meets an open
-# panel's rectangle (empty when none did).
-toast_overlaps() {
-  grep -o 'toast probe: .*' "$QS_LOG" | awk '{
+# toast_frames WHAT: the probe's settled lines (`motion=settled`) where a stack
+# drawing cards meets an open panel's rectangle (WHAT `overlaps`), or with a
+# panel open and a stack drawing cards (WHAT `beside`). A gliding line is
+# neither: a popup may cross a card while one of them moves.
+toast_frames() {
+  grep -o 'toast probe: .*' "$QS_LOG" | awk -v what="$1" '/ motion=settled$/ {
     np = 0
     for (i = 3; i <= NF; i++) {
       split($i, kv, "="); split(kv[2], v, ",")
@@ -1451,8 +1453,9 @@ toast_overlaps() {
     for (i = 3; i <= NF; i++) {
       split($i, kv, "="); split(kv[2], v, ",")
       if (kv[1] != "stack" || v[2] == 0) continue
+      if (what == "beside" && np > 0) { print; next }
       for (j = 1; j <= np; j++)
-        if (v[3] < px[j] + pw[j] && px[j] < v[3] + v[5] && v[4] < py[j] + ph[j] && py[j] < v[4] + v[6]) { print; next }
+        if (what == "overlaps" && v[3] < px[j] + pw[j] && px[j] < v[3] + v[5] && v[4] < py[j] + ph[j] && py[j] < v[4] + v[6]) { print; next }
     }
   }'
 }
@@ -1462,10 +1465,12 @@ toast_overlaps() {
 # popups' and panels' rectangles as they change. A popup on screen when the
 # system monitor opens stands beside it, or waits while there is no room; one
 # sent while it is open, a critical one too, does the same. Closing it brings
-# all three back under the bell. At no logged frame, the glides included, does
-# the stack drawing popups meet an open panel.
+# all three back under the bell. A popup may cross a card while either moves,
+# the column gliding aside as the card opens; at rest, with the probe's frame
+# settled, the stack drawing popups never meets an open panel, and such a
+# frame with popups beside the open card is logged.
 c_notifications() {
-  local out bad=0 i frames
+  local out bad=0 i frames settled
   session_start sway 1024x1080 1
   if ! qs_start KUBAOS_TOAST_PROBE=1; then
     echo "FAIL Quickshell didn't load its config:"
@@ -1485,16 +1490,11 @@ c_notifications() {
     [[ $out == *'"open":true'* ]] && break
     sleep 0.2
   done
+  TOAST_MARK=$(($(wc -l <"$QS_LOG") + 1))
   in_session "notify-send -t 60000 Held 'Sent while the panel is open'" >/dev/null 2>&1
   in_session "notify-send -u critical Critical 'Stays until it is dismissed'" >/dev/null 2>&1
-  sleep 1.5
-  out="$(grep -o 'toast probe: .*' "$QS_LOG" | tail -1)"
-  if [[ $out == *panel=*' stack=popups,3,'* || $out == *panel=*' stack=popups,0,'* ]]; then
-    echo "ok   with the system monitor open the popups stand beside it or wait: $out"
-  else
-    echo "FAIL the popups with the system monitor open: $out"
-    bad=1
-  fi
+  toast_wait "with the system monitor open the three popups settle beside it, or wait" \
+    'panel=[^ ]+ stack=popups,[30],[^ ]+ motion=settled$' || bad=1
 
   TOAST_MARK=$(($(wc -l <"$QS_LOG") + 1))
   in_session 'qs ipc call sysmon toggle' >/dev/null 2>&1
@@ -1553,17 +1553,21 @@ c_notifications() {
     bad=1
   fi
 
-  out="$(toast_overlaps)"
+  out="$(toast_frames overlaps)"
   frames="$(grep -c 'toast probe: panel=' "$QS_LOG")"
+  settled="$(toast_frames beside | wc -l)"
   if [[ -n $out ]]; then
-    echo "FAIL a popup drew over an open panel:"
+    echo "FAIL a popup at rest drew over an open panel:"
     head -5 <<<"$out" | sed 's/^/     /'
+    bad=1
+  elif ((settled == 0)); then
+    echo "FAIL the probe logged no settled frame with a panel open and popups on screen"
     bad=1
   elif ((frames < 5)); then
     echo "FAIL the probe logged the panels open in $frames frames only"
     bad=1
   else
-    echo "ok   no popup met a panel in any of $frames frames with one on screen"
+    echo "ok   no popup at rest met an open panel in $settled settled frames with both on screen, of $frames with a panel"
   fi
 
   out="$(qs_problems)"
