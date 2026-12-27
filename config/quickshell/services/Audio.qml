@@ -31,7 +31,9 @@ Singleton {
             root.keptBalance = root.ownBalance();
     }
     readonly property var sinks: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream && n.audio)
-    readonly property PwNode source: Pipewire.defaultAudioSource
+    // No mic at all: with no source to pick, WirePlumber makes an output's monitor the default
+    // source and Quickshell hands over that output itself, which the mic's controls would act on.
+    readonly property PwNode source: Pipewire.defaultAudioSource?.isSink ? null : Pipewire.defaultAudioSource
     readonly property var sources: Pipewire.nodes.values.filter(n => !n.isSink && !n.isStream && n.audio)
     readonly property real inputVolume: source?.audio?.volume ?? 0
     readonly property bool inputMuted: source?.audio?.muted ?? false

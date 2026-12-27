@@ -217,6 +217,26 @@ TestCase {
         compare(suite.service.ownInput, "");
     }
 
+    // A machine with no mic: WirePlumber names the speakers as the default source, through their
+    // monitor. That is no mic, so the mic's mute and level leave the speakers alone and nothing is
+    // kept as the input's own.
+    function test_speakers_named_as_the_default_source_are_no_mic() {
+        suite.start([Object.assign({}, suite.builtIn, {
+                input: null
+            })]);
+        Pipewire.nodes.values = [suite.speakers];
+        Pipewire.defaultAudioSource = suite.speakers;
+        wait(0);
+
+        compare(suite.service.source, null);
+        suite.service.toggleInputMute();
+        suite.service.setInputVolume(0.1);
+        verify(!suite.speakers.audio.muted);
+        compare(suite.speakers.audio.volume, 0.5);
+        compare(suite.service.ownInput, "");
+        compare(ShellState.audioInput, "");
+    }
+
     // The saved default is a headset not here, so the Default shown is the laptop's, PipeWire's
     // output: an own output moves that output, and the Default stays the laptop's all the same.
     function test_an_own_output_while_the_saved_default_is_away_keeps_the_default_shown() {
