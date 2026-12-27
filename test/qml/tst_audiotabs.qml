@@ -120,8 +120,8 @@ TestCase {
         compare(view.tab, 2);
         verify(!slider.activeFocus);
         suite.pressedOnAfter();
-        keyClick(Qt.Key_1);
-        compare(view.tab, 0);
+        keyClick(Qt.Key_2);
+        compare(view.tab, 1);
     }
 
     function test_a_tab_picked_by_key_takes_the_keyboard_off_the_balance() {
@@ -131,8 +131,8 @@ TestCase {
         keyClick(Qt.Key_3);
         verify(!knob.activeFocus);
         suite.pressedOnAfter();
-        keyClick(Qt.Key_1);
-        compare(view.tab, 0);
+        keyClick(Qt.Key_2);
+        compare(view.tab, 1);
     }
 
     function test_a_tab_pressed_takes_the_keyboard_off_an_apps_slider() {
