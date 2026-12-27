@@ -135,6 +135,9 @@ Window {
             window.reported.parent = null;
             window.reported.destroy();
         }
+        // What Qt says from here on is said while this part is made and laid out, which
+        // `qml-specimen` names it by.
+        console.log("making part");
         window.at = at;
         // A file of its own beside the page's, so its relative imports resolve as the page's and
         // Qt never mistakes it for the page's file, which its cache of compiled files keys by.

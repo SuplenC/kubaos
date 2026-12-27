@@ -19,7 +19,8 @@
 # last two sections under it, so the gaps between them are held too. A render is one page at one
 # scale and mode, its parts one after another; the renders run side by side, as many as the free
 # memory holds as each starts, and at most QML_SPECIMEN_JOBS. Each fails when a part doesn't
-# compile, two parts share a name, or one pass over a part arranges a layout more than twice.
+# compile, two parts share a name, one pass over a part arranges a layout more than twice, or
+# the QML engine prints a message, a warning included, but those `warningsHeld` lists.
 #
 # The frames are laid out on Qt's offscreen platform, which needs nothing but Qt. Its software
 # renderer draws no shader effects, so the shots are drawn the way the shell's are
@@ -130,6 +131,10 @@ let
   # draws in, and the shell's lock screen, the tallest part, takes one to 3 GB. How many renders run at once comes from these and the free memory, not from the
   # cores: several agents' runs share one machine, and renders sized by the cores alone can take
   # all of its memory.
+  # Messages from the QML engine a render may print, as extended regular expressions, while the
+  # parts that print them are another piece's to fix. Any other fails the render.
+  warningsHeld = writeText "qml-specimen-warnings-held" (lib.concatMapStrings (w: w + "\n") [
+  ]);
   frameMegabytes = 800;
   shellFrameMegabytes = 1900;
   shotMegabytes = 3100;
@@ -375,6 +380,7 @@ writeShellApplication {
     )
 
     written=()
+    warned=0
     slowest=0
     slowest_part=
     for render in "''${renders[@]}"; do
@@ -400,6 +406,19 @@ writeShellApplication {
         echo "qml-specimen: two sections of $page share a name, from their titles: $(paste -sd ' ' <<<"$twice"); each section needs a title of its own" >&2
         exit 1
       fi
+      # A message from the QML engine fails the run, once every render's are listed: a warning is
+      # a fault in its part however the part draws. Each is named with the part being made when Qt
+      # printed it.
+      mapfile -t parts <<<"$order"
+      while IFS=$'\t' read -r index message; do
+        if grep -qE -f ${warningsHeld} <<<"$message"; then
+          continue
+        fi
+        part=start
+        ((index == 0)) || part=''${parts[index - 1]}
+        echo "qml-specimen: $page-$part-$at: $message" >&2
+        warned=1
+      done < <(awk '/making part$/ { n++; next } /\.qml:[0-9]+(:[0-9]+)?: / { print n + 0 "\t" $0 }' "$log")
       # One pass over a part arranges each layout once; twice is the most a layout may take, when
       # a child learns only as it lays out that it fills.
       measured=0
@@ -452,6 +471,10 @@ writeShellApplication {
       done <<<"$shots"
     done
     wait || true
+    if ((warned != 0)); then
+      echo "qml-specimen: the QML engine's messages above fail the run" >&2
+      exit 1
+    fi
     for png in "''${written[@]}"; do
       if [[ ! -s $png ]]; then
         echo "qml-specimen: $png wasn't joined:" >&2
