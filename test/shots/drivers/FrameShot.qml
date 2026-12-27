@@ -66,7 +66,8 @@ import qs.modules.frame
 //          plays), noinput (nothing that records), short (a short screen, the body scrolling);
 //          usb-input (Discord recording), nomic-input and noinput-input are those on the Input
 //          tab
-//   playersmenu: now playing's players menu open under its icon, the window's title short
+//   playersmenu: now playing's players menu open under its icon, the window's title short and
+//                nothing recording
 //   notifications: "" (two popups, folded, one with actions and one without), unfolded (the
 //                  one without actions unfolded), held (the stack held as the pointer on it holds
 //                  it, a third notification waiting), over (the panel opened over the popups),
@@ -107,9 +108,9 @@ import qs.modules.frame
 //        borrowed one), hover-ITEM and press-ITEM (the edge light under an item, or the Command
 //        menu's button: command, workspaces, clock, recording, layout, sysmon, bell,
 //        status, mute, playing), muted (both sides of the mute pill muted), recording (an app
-//        recording: the mic's dot), nooutput (no output device), playing (the window's title short,
-//        so now playing has its song; hover-playing and paused have it too), paused (now playing
-//        paused),
+//        recording: the mic's dot), nooutput (no output device), playing (the window's title short
+//        and nothing recording, so now playing has its song; hover-playing and paused have it
+//        too), paused (now playing paused),
 //        command (the Command menu open), WIDTH, WIDTH-floating and WIDTH-islands (every
 //        item there is, on a screen that wide), more (the ⋯'s menu open on one 1024 wide),
 //        workspacemenu (workspace 1's menu open), workspacesubmenu (its Move to group open),
@@ -1315,9 +1316,12 @@ QtObject {
         if (["floating", "islands"].includes(layout))
             Settings.barLayout = layout;
         Hypr.fullscreen = driver.panel === "bar" && driver.state.startsWith("fullscreen");
-        // Now playing with its song, as its mockup draws it: a long title would fold its words.
-        if (driver.panel === "playersmenu" || (driver.panel === "bar" && ["playing", "hover-playing", "paused"].includes(driver.state)))
+        // Now playing with its song, as its mockup draws it, with no recording: a long title, or
+        // the recording's pill beside it, leaves the title too little room and folds the words.
+        if (driver.panel === "playersmenu" || (driver.panel === "bar" && ["playing", "hover-playing", "paused"].includes(driver.state))) {
             Hyprland.activeToplevel.title = "Notes";
+            Recorder.state = "idle";
+        }
         driver.frame = driver.frameComponent.createObject(null);
         driver.window = driver.windowOf(driver.frame);
         if (!driver.window) {
