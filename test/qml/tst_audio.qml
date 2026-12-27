@@ -345,6 +345,21 @@ TestCase {
         compare(Audio.followSink(away, suite.defaults, "screen", ["speakers", "headset", "screen"]), state);
     }
 
+    // The screen as the output's own device is away, and a headset connects and becomes PipeWire's
+    // default: that is no fallback, so it is followed.
+    function test_a_headset_taking_over_while_the_own_output_is_away_is_followed() {
+        const state = {
+            default: "speakers",
+            output: "screen",
+            input: ""
+        };
+        compare(Audio.followSink(state, suite.defaults, "headset", ["speakers", "headset"]), {
+            default: "headset",
+            output: "",
+            input: ""
+        });
+    }
+
     function test_picking_a_default_clears_both_sides_own_devices() {
         compare(Audio.pickedDefault(suite.headset, "mic"), {
             default: "headset",

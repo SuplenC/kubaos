@@ -276,15 +276,19 @@ function pickedDefault(choice, sourceNode) {
 }
 
 // The state once PipeWire's default output is `sinkNode`, whoever set it: nothing changes while it
-// is the one the state expects, or while the output's own device is not among the outputs there
-// are, `liveSinks` (a screen asleep: PipeWire's default falls back and comes back with it); a
-// default's own output makes that default the chosen one, and any other is the output's own device.
+// is the one the state expects; a default's own output makes that default the chosen one, and any
+// other is the output's own device. While the output's own device is away, its node not among the
+// outputs there are, `liveSinks` (a screen asleep), PipeWire's fallback to the Default's own output
+// changes nothing either, so the device is the output's own again as it comes back. The Default is
+// the saved one, else the machine's own set, and not `chosen`, which with the saved one away is
+// whatever plays. A device that stays with its port unplugged is not away.
 function followSink(state, defaults, sinkNode, liveSinks) {
     const choice = chosen(state, defaults, sinkNode);
     const expected = state.output || choice?.output?.node || "";
     if (!sinkNode || sinkNode === expected)
         return state;
-    if (state.output && liveSinks && !liveSinks.includes(state.output))
+    const base = defaults.find(d => d.key === state.default) ?? defaults.find(d => d.set);
+    if (state.output && liveSinks && !liveSinks.includes(state.output) && sinkNode === base?.output?.node)
         return state;
     const named = defaults.find(d => d.output?.node === sinkNode);
     if (named)
