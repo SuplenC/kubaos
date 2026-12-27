@@ -6,7 +6,10 @@
 # script is diverted (dpkg-divert --local --rename) to
 # /usr/lib/kubaos/grub/10_linux.ubuntu, where grub upgrades keep updating
 # it; this wrapper runs it and renames the entries after os-release's
-# PRETTY_NAME ("KubaOS Shinjuku"). Undo: rm this file, then
+# PRETTY_NAME ("KubaOS Shinjuku"). In Advanced options each kernel is titled
+# by its version alone, its recovery mode after it ("Linux 6.17.0-14",
+# "Linux 6.17.0-14 · Recovery"), and no entry prints "Loading Linux…" between
+# the menu and the splash. Undo: rm this file, then
 #   dpkg-divert --local --rename --remove /etc/grub.d/10_linux
 # Not under /usr/share/kubaos: that's KubaOS's checkout, which the payload
 # build and the updater replace whole.
@@ -25,8 +28,13 @@ out="$(mktemp)"
 trap 'rm -f "$out"' EXIT
 "$real" "$@" >"$out"
 if [ -n "${GRUB_DISTRIBUTOR:-}" ] && [ -n "$pretty" ]; then
-  # sed's | delimiter: neither name has one.
-  sed "s|${GRUB_DISTRIBUTOR} GNU/Linux|${pretty}|g" "$out"
+  # sed's | delimiter: neither name has one. The menuentry ids stay as
+  # Ubuntu writes them, so a saved default still finds its entry.
+  sed -e "s|${GRUB_DISTRIBUTOR} GNU/Linux|${pretty}|g" \
+    -e "s|'${pretty}, with Linux \([^' ]*\) (recovery mode)'|'Linux \1 · Recovery'|" \
+    -e "s|'${pretty}, with Linux \([^' ]*\)'|'Linux \1'|" \
+    -e "s|'Linux \([^' ]*\)-generic\( · Recovery\)\{0,1\}'|'Linux \1\2'|" \
+    -e "/^[[:space:]]*echo[[:space:]]*'Loading /d" "$out"
 else
   cat "$out"
 fi

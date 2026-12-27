@@ -51,10 +51,19 @@ function container(element: HTMLElement): HTMLElement | null {
  */
 function sideways(element: HTMLElement): HTMLElement | null {
   for (let at = element.parentElement; at; at = at.parentElement) {
-    if (getComputedStyle(at).overflowX === "visible") continue;
+    if (getComputedStyle(at).overflowX === "visible" || measuresOnly(at)) continue;
     return at.classList.contains("k-scroll-view") && at.parentElement?.classList.contains("k-scroll") ? at.parentElement : at;
   }
   return null;
+}
+
+/**
+ * Whether `box` scrolls sideways only so the site can measure a sample wider than it: a stage's
+ * pane as every sample is drawn at once (`?all`), which cuts nothing on the site itself, so a bubble
+ * keeps to the box round it instead.
+ */
+function measuresOnly(box: HTMLElement): boolean {
+  return ALL && box.classList.contains("page-pane-fit");
 }
 
 /**

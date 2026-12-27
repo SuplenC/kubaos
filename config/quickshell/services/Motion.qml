@@ -24,8 +24,6 @@ Singleton {
     readonly property bool screensOff: idle.isIdle
     // Desktop: allowed, not under the lock screen, screens on.
     readonly property bool desktop: allowed && !Session.locked && !screensOff
-    // Lock screen: allowed and screens on.
-    readonly property bool lock: allowed && !screensOff
 
     // screen name -> path of the video playing on it (for `wallpaper status`).
     property var playing: ({})

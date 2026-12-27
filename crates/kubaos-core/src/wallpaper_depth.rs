@@ -20,6 +20,9 @@
 //! - The settings, their defaults and bounds, reading the file and changing a value in it.
 //! - Which pictures the wallpaper-depth Suite cuts out ([`Settings::refusal`]), and the current
 //!   wallpaper as the theme records it ([`current_wallpaper`]).
+//! - Where a picture's depth is, beside it for one of KubaOS's sets ([`sets_dir`]) and in
+//!   [`own_folder`] for the user's own, and whether its `depth.toml` kept a cut-out ([`sidecar`]),
+//!   as the lock reads them (`modules/lock/depth.js`).
 //!
 //! # Not here
 //!
@@ -28,17 +31,23 @@
 //!   `user-layer/desktop/wallpapers/depth.toml`. The cut-outs themselves: `crates/kubaos-depth`.
 
 use std::fmt;
+use std::fmt::Write;
 use std::fs;
 use std::io;
+use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::path::PathBuf;
 
 use kubaos_user_layer::App;
+use md5::Digest;
+use md5::Md5;
 use serde::Deserialize;
 use toml_edit::Array;
 use toml_edit::DocumentMut;
 use toml_edit::Item;
 use toml_edit::Value;
+
+use crate::update::record::SystemPaths;
 
 /// Depth is on for the user's own pictures as soon as the Suite is installed: installing it is
 /// the choice.
@@ -58,6 +67,22 @@ pub const FILE: &str = "depth.toml";
 /// The theme's record of the current wallpaper under the home, which `scripts/dot-theme` writes.
 const WALLPAPER_FILE: &str = ".local/state/theme/wallpaper";
 
+/// Where the Suite makes the depth of the user's own pictures under the home, one folder each.
+const OWN_DEPTH_DIR: &str = ".cache/kubaos/wallpapers";
+
+/// What an own picture's folder was made from, which the queue writes as each run ends, one that
+/// kept nothing too: beside no `depth.toml`, the run ended with no cut-out.
+pub const SOURCE_FILE: &str = "source";
+
+/// Where KubaOS's sets are, one folder each, when [`SETS_VAR`] doesn't say.
+pub const SETS_DIR: &str = "/usr/share/kubaos/wallpapers";
+
+/// The variable that moves the sets' folder, which `scripts/dot-theme` reads too.
+pub const SETS_VAR: &str = "KUBAOS_WALLPAPERS";
+
+/// The `depth.toml` format the lock reads.
+const SIDECAR_FORMAT: i64 = 1;
+
 /// The picture formats `scripts/dot-theme` treats as a video (`VIDEO_EXTS`): a cut-out of one
 /// frame doesn't hold over a moving picture.
 const VIDEO_EXTENSIONS: &[&str] = &["mp4", "webm", "mkv", "mov"];
@@ -65,6 +90,70 @@ const VIDEO_EXTENSIONS: &[&str] = &["mp4", "webm", "mkv", "mov"];
 const ENABLED: &str = "enabled";
 const PUSH: &str = "push";
 const SKIP: &str = "skip";
+
+/// The folder of KubaOS's sets: [`SETS_VAR`]'s, else [`SETS_DIR`] under the machine's root
+/// ([`SystemPaths::from_env`]). A picture under it is one of the sets, whose depth ships beside
+/// it ([`shipped_folder`]); any other is the user's own ([`own_folder`]).
+pub fn sets_dir() -> PathBuf {
+    std::env::var_os(SETS_VAR).filter(|dir| !dir.is_empty()).map_or_else(
+        || SystemPaths::from_env().root().join(SETS_DIR.trim_start_matches('/')),
+        PathBuf::from,
+    )
+}
+
+/// The folder of depth files beside `picture`, `<name>.depth/` for `<name>.jpg`, as KubaOS's sets
+/// carry them.
+pub fn shipped_folder(picture: &Path) -> PathBuf {
+    picture.with_extension("depth")
+}
+
+/// The folder under the home `home` that holds the depth of each of the user's own pictures, a
+/// folder each ([`own_folder`]).
+pub fn own_depth_dir(home: &Path) -> PathBuf {
+    home.join(OWN_DEPTH_DIR)
+}
+
+/// The folder the Suite makes `picture`'s depth in, for the home `home`: named by the md5 of the
+/// path, as the queue (`home/suites/wallpaper-depth-queue.sh`) and the lock name it.
+pub fn own_folder(home: &Path, picture: &Path) -> PathBuf {
+    let key = Md5::digest(picture.as_os_str().as_bytes())
+        .iter()
+        .fold(String::new(), |mut key, byte| {
+            let _ = write!(key, "{byte:02x}");
+            key
+        });
+    own_depth_dir(home).join(key)
+}
+
+/// What a depth folder's `depth.toml` says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sidecar {
+    /// There is none, or not yet.
+    Missing,
+    /// It kept a cut-out: format 1, method `sky` or `object`.
+    CutOut,
+    /// It kept none (method `none`), or the lock can't read it.
+    NoCutOut,
+}
+
+/// Reads `folder`'s `depth.toml` as the lock does (`depth.js`, `sidecar`).
+pub fn sidecar(folder: &Path) -> Sidecar {
+    let text = match fs::read_to_string(folder.join(FILE)) {
+        Ok(text) => text,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Sidecar::Missing,
+        Err(_) => return Sidecar::NoCutOut,
+    };
+    let Ok(table) = text.parse::<toml::Table>() else {
+        return Sidecar::NoCutOut;
+    };
+    let format = table.get("format").and_then(toml::Value::as_integer);
+    let method = table.get("method").and_then(toml::Value::as_str);
+    if format == Some(SIDECAR_FORMAT) && matches!(method, Some("sky" | "object")) {
+        Sidecar::CutOut
+    } else {
+        Sidecar::NoCutOut
+    }
+}
 
 /// The settings file for the config home `config_home`, usually `~/.config`.
 pub fn path(config_home: &Path) -> PathBuf {
@@ -185,7 +274,7 @@ impl Settings {
     }
 
     /// Why the Suite doesn't cut `picture` out, `None` when it does. `sets` is the folder of
-    /// KubaOS's sets, `/usr/share/kubaos/wallpapers`.
+    /// KubaOS's sets, [`sets_dir`].
     pub fn refusal(&self, picture: &Path, sets: &Path) -> Option<Refusal> {
         if self.skips(picture) {
             Some(Refusal::Skipped)
@@ -201,7 +290,8 @@ impl Settings {
     }
 }
 
-fn is_video(picture: &Path) -> bool {
+/// Whether `picture` is a video, which the Suite never cuts out.
+pub fn is_video(picture: &Path) -> bool {
     picture
         .extension()
         .and_then(|ext| ext.to_str())

@@ -7,7 +7,9 @@
 
 import "./menu.css";
 import disc from "../../assets/icon-tile/disc.svg?url";
-import plate from "../../assets/icon-tile/plate.svg?url";
+// Files' icon drawn to its file's edge, as the shots' theme draws its folder: the detail pane shows
+// an app's icon bare, margin and all, so the two compare alike.
+import plate from "../../assets/icon-tile/plate-edge.svg?url";
 import star from "../../assets/icon-tile/star.svg?url";
 import wide from "../../assets/icon-tile/wide.svg?url";
 import { button } from "../../lib/button.ts";
@@ -417,7 +419,7 @@ export function actionPanel(actions: Result["actions"], measures: MenuMeasures, 
   const entries: MenuEntry[] = [];
   actions.forEach((action, index) => {
     if (index > 0 && action.group !== actions[index - 1]?.group) entries.push("separator");
-    entries.push({ label: action.title, ...(action.keys ? { keys: action.keys } : {}) });
+    entries.push({ label: action.title, variable: true, ...(action.keys ? { keys: action.keys } : {}) });
   });
   const at = entries.findIndex((entry, index) => entry !== "separator" && entries.slice(0, index + 1).filter((each) => each !== "separator").length === current + 1);
   const most = Math.floor((measures.body - length("space-s4") * 2) / length("size-control_sm"));
@@ -468,12 +470,13 @@ function formField(spec: FieldSpec, lit: boolean): HTMLElement {
 /**
  * A form View: its fields in a column `size.column` wide at most, centred, `space.s16` apart, and
  * the submit button, Filled, at the end `space.s24` under them. Past the body it scrolls, reaching
- * into the gaps round it, under the header fade.
+ * into the gaps round it, under the header fade, and is cut at the footer's hairline.
  */
 export function formView(fields: readonly FieldSpec[], submit: string, lit = 0, down?: number): HTMLElement {
   const column = stack("s24", "start", filling(stack("s16", "start", ...fields.map((each, index) => filling(formField(each, index === lit))))), filling(row(0, "centre", fill(), button({ label: submit, kind: "Filled" }))));
   column.classList.add("m-form");
   const { box } = scroll(column, { height: "100%", above: "s12", below: "s12", fade: "s12", ...(down !== undefined ? { down, fadePinned: down > 0 } : {}) });
+  box.classList.add("m-form-scroll");
   return fillingHeight(box);
 }
 

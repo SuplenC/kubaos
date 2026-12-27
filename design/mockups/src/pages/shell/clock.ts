@@ -73,6 +73,9 @@ export default page<Shown>({
   variants: [
     { name: "Home's weather", for: "the weather view, home's warning", sample: () => shot({ view: "weather", whose: "home" }) },
     { name: "A city's weather", for: "Cairo: no warnings source, one quiet line", sample: () => shot({ view: "weather", whose: 7 }) },
+    { name: "Warnings out of reach", for: "Reykjavik: the warnings can't be read, the same quiet line", sample: () => shot({ view: "weather", whose: 3 }) },
+    { name: "A long warning", for: "Seattle's, cut at a sentence to three lines, credit whole", sample: () => shot({ view: "weather", whose: 5 }) },
+    { name: "The warnings' credit", for: "MeteoAlarm's disclaimer on its card", sample: () => shot({ view: "weather", whose: "home", tip: true }) },
     { name: "Another day", for: "Thursday picked: its banner, hours and tiles", sample: () => shot({ view: "weather", whose: "home", day: 2 }) },
     { name: "A holiday picked", for: "1 November, All Saints' Day", sample: () => shot({ picked: { year: 2026, month: 11, day: 1 } }) },
     { name: "Long city names", for: "cut with an ellipsis, one line", sample: () => shot({ order: [5, 4, 0, 1] }) },
@@ -128,7 +131,7 @@ export default page<Shown>({
   },
   focus: doesntApply("no line of its own; the month, the tabs and Back light theirs."),
   content: {
-    text: doesntApply("a city's long name is cut with an ellipsis: see Long city names."),
+    text: doesntApply("a city's long name is cut with an ellipsis: see Long city names; a long warning to three lines: see A long warning."),
     missingPicture: doesntApply("its skies are drawn; every symbol is fixed."),
     counts: doesntApply("none to eight cities: see Cities."),
   },
@@ -141,7 +144,7 @@ export default page<Shown>({
   measures: {
     samples: nonEmpty([{ name: "The popup", for: "padding, rows, gaps", sample: () => shot() }]),
     measures: [
-      { part: "Above and below the body", token: "space-s20" },
+      { part: "Above and below the body", token: "space-s16" },
       { part: "Its width", token: "size-column" },
       { part: "Between rows", token: "space-s16" },
       { part: "Time to home's card", token: "space-s20" },

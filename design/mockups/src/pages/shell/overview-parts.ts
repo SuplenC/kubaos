@@ -55,7 +55,7 @@ export type Target =
 /** A still state drawn on the overview for a sample: the same moves a hand makes, finished. */
 export type Pin =
   | { readonly kind: "lit"; readonly space: string }
-  | { readonly kind: "window"; readonly window: string; readonly to: Target; readonly crossing?: number }
+  | { readonly kind: "window"; readonly window: string; readonly to: Target; readonly crossing?: "edge" }
   /** A workspace carried by its middle onto the middle of the place `to`: snapped in there. */
   | { readonly kind: "space"; readonly space: string; readonly to: Target }
   /** A window or a workspace carried toward the delete slot: `over`, pulled in with the pointer on
@@ -68,8 +68,6 @@ export type Pin =
   | { readonly kind: "pending"; readonly what: Carried; readonly left: number; readonly next?: Carried; readonly confirmed?: Carried }
   /** A window carried onto `to` and let go there: where it lands. */
   | { readonly kind: "placed"; readonly window: string; readonly to: Target }
-  /** Three fingers on the touchpad, the Overview `progress` of the way open: opening from closed, or closing. */
-  | { readonly kind: "swiping"; readonly opening: boolean; readonly progress: number }
   /** A thing dropped in the slot, then taken back out and carried half way home. */
   | { readonly kind: "picked"; readonly what: Carried }
   /** A thing carried off every place: the pointer in the middle of the screen's bottom margin. */
@@ -135,9 +133,6 @@ export interface Driver {
   /** A point over `side` of `window` on `space`, in world points, and the order a workspace tiles its windows in. */
   readonly sidePoint: (space: string, window: string, side: model.Side) => Point;
   readonly order: (space: string) => string[];
-  /** Three fingers holding the Overview `p` of the way open, and lifting. */
-  readonly swipe: (p: number) => void;
-  readonly lift: () => void;
   /** The drags learned, and whether the tip still shows. */
   readonly learned: () => Learned[];
   readonly tipShown: () => boolean;
@@ -809,10 +804,9 @@ function engine(root: HTMLElement, options: OverviewOptions, redraw: (next: Over
   }
 
   /** Sets how an element arrives or leaves next: its duration, curve and cue. */
-  function arriving(element: HTMLElement, motion: "open" | "close" | "arrive" | "settle" | "none", delay = "0s"): void {
+  function arriving(element: HTMLElement, motion: "open" | "close" | "arrive" | "none", delay = "0s"): void {
     const reduced = settings().reduced;
-    const [duration, curve] =
-      motion === "open" ? ["long", "emphasized_decel"] : motion === "close" ? ["medium", "emphasized_accel"] : motion === "settle" ? ["medium", "standard_decel"] : ["medium", "emphasized_decel"];
+    const [duration, curve] = motion === "open" ? ["long", "emphasized_decel"] : motion === "close" ? ["medium", "emphasized_accel"] : ["medium", "emphasized_decel"];
     element.style.setProperty("--ov-at", motion === "none" ? "0s" : reduced ? "var(--motion-short)" : `var(--motion-${duration})`);
     element.style.setProperty("--ov-ae", reduced ? "var(--easing-standard)" : `var(--easing-${curve})`);
     element.style.setProperty("--ov-ad", reduced ? "0s" : delay);
@@ -956,23 +950,18 @@ function engine(root: HTMLElement, options: OverviewOptions, redraw: (next: Over
   const STAGGER = ["0s", "var(--motion-swap_lag)", "var(--motion-micro)", "calc(var(--motion-micro) + var(--motion-swap_lag))"];
 
   /** Sets every workspace's and screen's open or closed look, gliding as `motion` says. */
-  /**
-   * Sets every workspace's and screen's open or closed look, gliding as `motion` says: `settle` is a
-   * swipe's lift, every part going on from where the fingers left it over `medium`, none staggered.
-   */
-  function setLook(isOpen: boolean, motion: "open" | "close" | "settle" | "none"): void {
-    const settling = motion === "settle";
+  function setLook(isOpen: boolean, motion: "open" | "close" | "none"): void {
     for (const each of views) {
       each.element.toggleAttribute("data-open", isOpen);
       const reduced = settings().reduced;
       for (const part of each.veiled) {
-        part.style.setProperty("--ov-vt", motion === "none" ? "0s" : reduced ? "var(--motion-short)" : settling ? "var(--motion-medium)" : "var(--motion-long)");
-        part.style.setProperty("--ov-ve", settling ? "var(--easing-standard_decel)" : "var(--easing-standard)");
+        part.style.setProperty("--ov-vt", motion === "none" ? "0s" : reduced ? "var(--motion-short)" : "var(--motion-long)");
+        part.style.setProperty("--ov-ve", "var(--easing-standard)");
         part.style.setProperty("--ov-veil", isOpen ? "1" : "0");
       }
       // The bar slides up out of the way as the Overview opens, and back as it closes.
-      each.bar.style.setProperty("--ov-vt", motion === "none" ? "0s" : reduced ? "var(--motion-short)" : isOpen || settling ? "var(--motion-medium)" : "var(--motion-long)");
-      each.bar.style.setProperty("--ov-ve", settling ? "var(--easing-standard_decel)" : isOpen ? "var(--easing-emphasized_accel)" : "var(--easing-emphasized_decel)");
+      each.bar.style.setProperty("--ov-vt", motion === "none" ? "0s" : reduced ? "var(--motion-short)" : isOpen ? "var(--motion-medium)" : "var(--motion-long)");
+      each.bar.style.setProperty("--ov-ve", isOpen ? "var(--easing-emphasized_accel)" : "var(--easing-emphasized_decel)");
       each.bar.style.setProperty("--ov-aside", isOpen ? "1" : "0");
       const shown = desk.shown.get(each.screen.id);
       for (const section of each.layout.sections) {
@@ -985,13 +974,12 @@ function engine(root: HTMLElement, options: OverviewOptions, redraw: (next: Over
           for (const part of parts) {
             part.dataset.rank = home ? "home" : String(rankOf(id));
             // Reduced, the screen's desktop doesn't fly: its miniature fades in where it stands, and out.
-            if (reduced && home && !settling) {
+            if (reduced && home) {
               arriving(part, "none");
               part.style.setProperty("--ov-arrive", isOpen ? "0" : "1");
               commit(part);
             }
             if (motion === "none") arriving(part, "none");
-            else if (settling) arriving(part, "settle");
             else arriving(part, motion === "open" ? "open" : "close", motion === "open" && !home ? STAGGER[rankOf(id)]! : "0s");
             flying(part, motion);
             part.style.setProperty("--ov-arrive", isOpen || (home && !reduced) ? "1" : "0");
@@ -1000,99 +988,38 @@ function engine(root: HTMLElement, options: OverviewOptions, redraw: (next: Over
         }
       }
       for (const element of [...each.layer.querySelectorAll<HTMLElement>(".ov-plus, .ov-label")]) {
-        arriving(element, motion === "none" ? "none" : settling ? "settle" : motion === "open" ? "open" : "close", motion === "open" ? STAGGER[3]! : "0s");
+        arriving(element, motion === "none" ? "none" : motion === "open" ? "open" : "close", motion === "open" ? STAGGER[3]! : "0s");
         element.style.setProperty("--ov-arrive", isOpen ? "1" : "0");
       }
     }
     root.toggleAttribute("data-open", isOpen);
   }
 
-  function flying(element: HTMLElement, motion: "open" | "close" | "settle" | "none"): void {
-    if (motion === "none" || (settings().reduced && motion !== "settle")) {
+  function flying(element: HTMLElement, motion: "open" | "close" | "none"): void {
+    if (motion === "none" || settings().reduced) {
       element.style.setProperty("--ov-ft", "0s");
       return;
     }
-    const settling = motion === "settle";
-    element.style.setProperty("--ov-ft", settling ? "var(--motion-medium)" : "var(--motion-long)");
-    element.style.setProperty("--ov-fe", settling ? "var(--easing-standard_decel)" : "var(--easing-emphasized_decel)");
+    element.style.setProperty("--ov-ft", "var(--motion-long)");
+    element.style.setProperty("--ov-fe", "var(--easing-emphasized_decel)");
   }
 
-  // ── A three-finger swipe: up opens, down closes, following the fingers ──
+  // ── A three-finger swipe: up opens, down closes, whole, as Super+W does ──
 
-  /** How far open the swipe has the Overview, 0 to 1, while fingers are on the touchpad; null otherwise. */
-  let swiping: number | null = null;
-
-  /**
-   * Draws the Overview `p` of the way open, every part where the fingers have it and nothing gliding:
-   * the wallpaper veiled by `p`, the screen's desktop `p` of its way into its
-   * miniature, and every other miniature, slot and name `p` of the way in.
-   */
-  function follow(p: number): void {
-    if (swiping === null && !open) place("none");
-    swiping = Math.max(0, Math.min(1, p));
-    const at = String(swiping);
-    for (const each of views) {
-      for (const part of each.veiled) {
-        part.style.setProperty("--ov-vt", "0s");
-        part.style.setProperty("--ov-veil", at);
-      }
-      each.bar.style.setProperty("--ov-vt", "0s");
-      each.bar.style.setProperty("--ov-aside", at);
-      const shown = desk.shown.get(each.screen.id);
-      for (const section of each.layout.sections) {
-        for (const id of section.items) {
-          if (id === ROOM) continue;
-          const made = spaceEl(id);
-          const home = id === shown;
-          for (const part of [made.root, made.desk]) {
-            part.dataset.rank = home ? "home" : String(rankOf(id));
-            arriving(part, "none");
-            flying(part, "none");
-            part.style.setProperty("--ov-arrive", home ? "1" : at);
-            part.style.setProperty("--ov-fly", home ? String(1 - swiping) : "0");
-          }
-        }
-      }
-      for (const element of [...each.layer.querySelectorAll<HTMLElement>(".ov-plus, .ov-label")]) {
-        arriving(element, "none");
-        element.style.setProperty("--ov-arrive", at);
-      }
-    }
-    root.dataset.swiping = "";
-  }
-
-  /** The fingers lift: past half way it settles open, short of it falls back closed, from where it is. */
-  function fingersLift(): void {
-    if (swiping === null) return;
-    const opens = swiping >= 0.5;
-    swiping = null;
-    delete root.dataset.swiping;
-    const was = open;
-    open = opens;
-    if (opens && !was) {
-      selected = desk.shown.get(desk.focused) ?? null;
-      keyed = false;
-    }
-    setLook(opens, "settle");
-    if (!opens && was) for (const each of views) each.bar.replaceChildren(...barRow(each.screen, each.size.w));
-    if (opens) root.focus({ preventScroll: true });
-  }
-
-  // The mockup's stand-in for the touchpad: the wheel turned while the pointer is on the stage. Up
-  // is the fingers going up; they lift once the wheel has been still for `short`.
-  let wheelAt = 0;
+  // The mockup's stand-in for the touchpad: the wheel turned while the pointer is on the stage. Up is
+  // the fingers going up; one turn of it is one swipe, over once the wheel has been still for `short`.
+  let wheelTurning = false;
   let wheelStill = 0;
   root.addEventListener(
     "wheel",
     (event) => {
       if (carry) return;
       event.preventDefault();
-      const travel = number("scale-swipe") * (views.find((each) => each.screen.id === desk.focused) ?? views[0]!).size.h;
-      if (swiping === null) wheelAt = open ? 1 : 0;
-      wheelAt = Math.max(0, Math.min(1, wheelAt - event.deltaY / settings().scale / travel));
-      follow(wheelAt);
       window.clearTimeout(wheelStill);
-      wheelStill = window.setTimeout(fingersLift, ms("short"));
+      wheelStill = window.setTimeout(() => (wheelTurning = false), ms("short"));
+      if (wheelTurning || event.deltaY === 0) return;
+      wheelTurning = true;
+      setOpen(event.deltaY < 0);
     },
     { passive: false },
   );
@@ -2311,11 +2238,7 @@ function engine(root: HTMLElement, options: OverviewOptions, redraw: (next: Over
       showSelect();
       return;
     }
-    if (pin.kind === "picked" || pin.kind === "binning" || pin.kind === "pending") return;
-    if (pin.kind === "swiping") {
-      follow(pin.progress);
-      return;
-    }
+    if (pin.kind === "picked" || pin.kind === "binning" || pin.kind === "pending" || pin.kind === "window" || pin.kind === "placed") return;
     if (pin.kind === "loose") {
       liftThing(pin.what);
       const on = viewOf(desk.focused) ?? views[0]!;
@@ -2323,6 +2246,18 @@ function engine(root: HTMLElement, options: OverviewOptions, redraw: (next: Over
       settle();
       return;
     }
+    const start = centreOf({ space: pin.space });
+    liftSpace(pin.space, start);
+    // Held by its middle, brought onto the middle of the place it is carried to: it snaps in.
+    moveCarry(pin.to.kind === "between" ? zonePoint(pin.to.group, pin.to.index) : pointOf(pin.to));
+    settle();
+  }
+
+  /**
+   * A window's pin: where it sits in a workspace, and where a floating one lands, is read from the
+   * miniature as drawn, so it is played once the sample is on the page.
+   */
+  function applyWindowPin(pin: Pin): void {
     if (pin.kind === "placed") {
       liftWindow(pin.window, centreOf({ window: pin.window }));
       moveCarry(pointOf(pin.to));
@@ -2331,19 +2266,12 @@ function engine(root: HTMLElement, options: OverviewOptions, redraw: (next: Over
       settle();
       return;
     }
-    if (pin.kind === "window") {
-      const start = centreOf({ window: pin.window });
-      liftWindow(pin.window, start);
-      const goal = pointOf(pin.to);
-      const towards = pin.crossing !== undefined ? crossingPoint(pin.window, goal, pin.crossing) : goal;
-      moveCarry(towards);
-      settle();
-      return;
-    }
-    const start = centreOf({ space: pin.space });
-    liftSpace(pin.space, start);
-    // Held by its middle, brought onto the middle of the place it is carried to: it snaps in.
-    moveCarry(pin.to.kind === "between" ? zonePoint(pin.to.group, pin.to.index) : pointOf(pin.to));
+    if (pin.kind !== "window") return;
+    const start = centreOf({ window: pin.window });
+    liftWindow(pin.window, start);
+    const goal = pointOf(pin.to);
+    const towards = pin.crossing ? crossingPoint(goal) : goal;
+    moveCarry(towards);
     settle();
   }
 
@@ -2424,10 +2352,18 @@ function engine(root: HTMLElement, options: OverviewOptions, redraw: (next: Over
     return binCentre();
   }
 
-  /** On its way from its workspace to `goal`, `share` of the way: crossing a screen's edge. */
-  function crossingPoint(_window: string, goal: Point, share: number): Point {
+  /**
+   * On its way from its workspace to `goal` on another screen: where the line between them meets
+   * the edge the screen it leaves shares with the other, still on the one it leaves.
+   */
+  function crossingPoint(goal: Point): Point {
     const from = carry?.point ?? goal;
-    return { x: from.x + (goal.x - from.x) * share, y: from.y + (goal.y - from.y) * share };
+    const under = (at: Point) => views.find((each) => at.x >= each.at.x && at.x < each.at.x + each.size.w && at.y >= each.at.y && at.y < each.at.y + each.size.h);
+    const leaving = under(from);
+    if (!leaving || goal.x === from.x) return from;
+    const edge = goal.x < from.x ? leaving.at.x : leaving.at.x + leaving.size.w - 1;
+    const share = (edge - from.x) / (goal.x - from.x);
+    return { x: edge, y: from.y + (goal.y - from.y) * share };
   }
 
   /** Every glide finished at once: a still sample's state as it stands once it has moved. */
@@ -2496,10 +2432,8 @@ function engine(root: HTMLElement, options: OverviewOptions, redraw: (next: Over
     thaw: settle,
     redraw: (next) => redraw({ ...options, ...next }),
     bin: () => binPoint(),
-    swipe: (p) => follow(p),
     sidePoint: (space, window, side) => sidePoint(space, { window, side }),
     order: (space) => [...model.layout(model.treeOf(desk.spaces.get(space)!), { x: 0, y: 0, w: 1600, h: 900 }, 0).entries()].sort(([, a], [, b]) => a.y - b.y || a.x - b.x).map(([id]) => id),
-    lift: () => fingersLift(),
     learned: () => [...learned].sort(),
     tipShown: () => !tip.hasAttribute("data-learned"),
     pending: () => pending?.what ?? null,
@@ -2525,16 +2459,23 @@ function engine(root: HTMLElement, options: OverviewOptions, redraw: (next: Over
     },
   };
 
-  // A pin drawn mid-move plays the move once the sample is on the page, held at its moment.
-  const moving = options.pin?.kind === "picked" || options.pin?.kind === "binning" || options.pin?.kind === "pending" ? options.pin : null;
+  // A pin drawn mid-move, or read from what is drawn, plays once the sample is on the page, held
+  // at its moment.
+  const measured = ["picked", "binning", "pending", "window", "placed"];
+  const moving = options.pin && measured.includes(options.pin.kind) ? options.pin : null;
   if (moving) {
     const seen = new ResizeObserver(() => {
       if (!root.isConnected) return;
       seen.disconnect();
+      if (moving.kind === "window" || moving.kind === "placed") {
+        applyWindowPin(moving);
+        return;
+      }
       if (moving.kind === "binning" || moving.kind === "pending") {
         applyZonePin(moving);
         return;
       }
+      if (moving.kind !== "picked") return;
       // Dropped in the slot, then taken back out and carried off, half way to where it was taken.
       dropInBin(moving.what);
       const from = binCentre();

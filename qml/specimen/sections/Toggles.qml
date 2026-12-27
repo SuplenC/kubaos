@@ -1,140 +1,354 @@
 import QtQuick
 import KubaOS.Components as K
+import "samples.js" as Samples
 
-// The components page's "Switches, checkboxes and radio buttons" section, drawn with `KubaOS.Components`: the section
-// `crates/kubaos-specimen/src/pages/components/toggles.rs` draws with `kubaos-ui`, box for box.
+// The components page's "Switches, checkboxes and radio buttons" section, drawn with
+// `KubaOS.Components`: the section `crates/kubaos-specimen/src/pages/components/toggles.rs` draws
+// with `kubaos-ui`, box for box. The Switch, Checkbox and Radio pages' samples
+// (`design/mockups/src/pages/atoms/`), with their words.
 K.Section {
+    id: section
+
+    // The states each is shown in, left to right.
+    readonly property var states: ["Resting", "Focused", "Signs off", "Pressed", "Disabled"]
+    // A table's cells: each row's name, then the row in every state.
+    function cells(rows: var): var {
+        return rows.reduce((cells, row) => cells.concat([-1, 0, 1, 2, 3, 4].map(state => ({
+                            row,
+                            state
+                        }))), []);
+    }
+
     title: "Switches, checkboxes and radio buttons"
+    description: "A switch off and on, a checkbox empty, partial and full, a radio picked and not, each resting, focused, focused with the signs off, pressed and disabled; a switch halfway across; their words long and translated; a form's checkboxes and a group of radios."
+
+    component Label: K.Text {
+        style: K.Tokens.type.label
+        color: K.Tokens.color.on_surface_variant
+    }
+
+    component Title: K.Text {
+        style: K.Tokens.type.subheading
+    }
+
+    // The states' heads over a table, after the rows' names.
+    component Heads: Repeater {
+        model: [""].concat(section.states)
+
+        Label {
+            required property string modelData
+
+            text: modelData
+        }
+    }
 
     K.Stack {
-        gap: K.Tokens.space.s24
+        gap: K.Tokens.space.s32
 
-        K.Row {
-            gap: K.Tokens.space.s32
-            align: "centre"
+        K.Stack {
+            gap: K.Tokens.space.s16
 
-            Repeater {
-                model: [
-                    {
-                        label: "Off",
-                        on: false,
-                        position: 0,
-                        focused: false,
-                        enabled: true
-                    },
-                    {
-                        label: "On",
-                        on: true,
-                        position: 1,
-                        focused: false,
-                        enabled: true
-                    },
-                    {
-                        label: "Halfway",
-                        on: true,
-                        position: 0.5,
-                        focused: false,
-                        enabled: true
-                    },
-                    {
-                        label: "Focused",
-                        on: true,
-                        position: 1,
-                        focused: true,
-                        enabled: true
-                    },
-                    {
-                        label: "Disabled off",
-                        on: false,
-                        position: 0,
-                        focused: false,
-                        enabled: false
-                    },
-                    {
-                        label: "Disabled on",
-                        on: true,
-                        position: 1,
-                        focused: false,
-                        enabled: false
+            Title {
+                text: "Switches"
+            }
+
+            K.Stack {
+                gap: K.Tokens.space.s16
+
+                K.Split {
+                    weights: [1, 1, 1, 1, 1, 1]
+                    gap: K.Tokens.space.s16
+                    centred: true
+
+                    Heads {}
+
+                    Repeater {
+                        model: section.cells([
+                            {
+                                name: "Off",
+                                value: false
+                            },
+                            {
+                                name: "On",
+                                value: true
+                            }
+                        ])
+
+                        Loader {
+                            required property var modelData
+
+                            readonly property var row: modelData.row
+                            readonly property int shownState: modelData.state
+
+                            sourceComponent: shownState < 0 ? switchName : switchSample
+
+                            Component {
+                                id: switchName
+
+                                Label {
+                                    text: row.name
+                                }
+                            }
+
+                            Component {
+                                id: switchSample
+
+                                K.Switch {
+                                    checked: row.value
+                                    focused: shownState === 1 || shownState === 2
+                                    preview: shownState === 3 ? "pressed" : ""
+                                    signs: shownState === 2 ? 0 : K.Look.signs
+                                    enabled: shownState !== 4
+                                }
+                            }
+                        }
                     }
-                ]
+                }
 
                 K.Stack {
-                    id: sample
-
-                    required property var modelData
-
                     gap: K.Tokens.space.s8
 
-                    K.Switch {
-                        checked: sample.modelData.on
-                        position: sample.modelData.position
-                        focused: sample.modelData.focused
-                        enabled: sample.modelData.enabled
+                    Label {
+                        text: "Halfway"
                     }
 
-                    K.Text {
-                        text: sample.modelData.label
-                        style: K.Tokens.type.small
-                        color: K.Tokens.color.on_surface_variant
+                    K.Switch {
+                        checked: true
+                        position: 0.5
                     }
                 }
             }
         }
 
-        K.Row {
-            gap: K.Tokens.space.s32
-            align: "centre"
+        K.Stack {
+            gap: K.Tokens.space.s16
 
-            K.Checkbox {
-                text: "Bluetooth"
+            Title {
+                text: "Checkboxes"
             }
 
-            K.Checkbox {
-                text: "Some wallpapers"
-                tick: "Partial"
-            }
+            K.Stack {
+                gap: K.Tokens.space.s24
 
-            K.Checkbox {
-                text: "Encrypt the disk"
-                tick: "Full"
-            }
+                K.Split {
+                    weights: [1, 1, 1, 1, 1, 1]
+                    gap: K.Tokens.space.s16
+                    centred: true
 
-            K.Checkbox {
-                text: "Focused"
-                tick: "Full"
-                focused: true
-            }
+                    Heads {}
 
-            K.Checkbox {
-                text: "Disabled"
-                tick: "Full"
-                enabled: false
+                    Repeater {
+                        model: section.cells([
+                            {
+                                name: "empty",
+                                tick: "Empty"
+                            },
+                            {
+                                name: "partial",
+                                tick: "Partial"
+                            },
+                            {
+                                name: "full",
+                                tick: "Full"
+                            }
+                        ])
+
+                        Loader {
+                            required property var modelData
+
+                            readonly property var row: modelData.row
+                            readonly property int shownState: modelData.state
+
+                            sourceComponent: shownState < 0 ? checkName : checkSample
+
+                            Component {
+                                id: checkName
+
+                                Label {
+                                    text: row.name
+                                }
+                            }
+
+                            Component {
+                                id: checkSample
+
+                                K.Checkbox {
+                                    text: "Wi-Fi"
+                                    tick: row.tick
+                                    focused: shownState === 1 || shownState === 2
+                                    preview: shownState === 3 ? "pressed" : ""
+                                    signs: shownState === 2 ? 0 : K.Look.signs
+                                    enabled: shownState !== 4
+                                }
+                            }
+                        }
+                    }
+                }
+
+                K.Stack {
+                    gap: K.Tokens.space.s8
+
+                    Label {
+                        text: "Its label"
+                    }
+
+                    K.Stack {
+                        gap: K.Tokens.space.s16
+
+                        Repeater {
+                            model: ["Wi-Fi", "Connect to known networks automatically", Samples.translated("Connect to known networks automatically")]
+
+                            K.Checkbox {
+                                required property string modelData
+
+                                text: modelData
+                                tick: "Full"
+                            }
+                        }
+                    }
+                }
+
+                K.Stack {
+                    gap: K.Tokens.space.s8
+
+                    Label {
+                        text: "A form"
+                    }
+
+                    K.Row {
+                        gap: K.Tokens.space.s32
+
+                        K.Checkbox {
+                            text: "Select all"
+                            tick: "Partial"
+                        }
+
+                        K.Checkbox {
+                            text: "Wi-Fi"
+                            tick: "Full"
+                        }
+
+                        K.Checkbox {
+                            text: "Bluetooth"
+                        }
+
+                        K.Checkbox {
+                            text: "VPN"
+                            tick: "Full"
+                            enabled: false
+                        }
+                    }
+                }
             }
         }
 
-        K.Row {
-            gap: K.Tokens.space.s32
-            align: "centre"
+        K.Stack {
+            gap: K.Tokens.space.s16
 
-            K.Radio {
-                text: "Keep Windows"
+            Title {
+                text: "Radio buttons"
             }
 
-            K.Radio {
-                text: "Erase everything"
-                checked: true
-            }
+            K.Stack {
+                gap: K.Tokens.space.s24
 
-            K.Radio {
-                text: "Focused"
-                focused: true
-            }
+                K.Split {
+                    weights: [1, 1, 1, 1, 1, 1]
+                    gap: K.Tokens.space.s16
+                    centred: true
 
-            K.Radio {
-                text: "Disabled"
-                checked: true
-                enabled: false
+                    Heads {}
+
+                    Repeater {
+                        model: section.cells([
+                            {
+                                name: "Not picked",
+                                picked: false
+                            },
+                            {
+                                name: "Picked",
+                                picked: true
+                            }
+                        ])
+
+                        Loader {
+                            required property var modelData
+
+                            readonly property var row: modelData.row
+                            readonly property int shownState: modelData.state
+
+                            sourceComponent: shownState < 0 ? radioName : radioSample
+
+                            Component {
+                                id: radioName
+
+                                Label {
+                                    text: row.name
+                                }
+                            }
+
+                            Component {
+                                id: radioSample
+
+                                K.Radio {
+                                    text: "Dark"
+                                    checked: row.picked
+                                    focused: shownState === 1 || shownState === 2
+                                    preview: shownState === 3 ? "pressed" : ""
+                                    signs: shownState === 2 ? 0 : K.Look.signs
+                                    enabled: shownState !== 4
+                                }
+                            }
+                        }
+                    }
+                }
+
+                K.Stack {
+                    gap: K.Tokens.space.s8
+
+                    Label {
+                        text: "Its label"
+                    }
+
+                    K.Stack {
+                        gap: K.Tokens.space.s16
+
+                        Repeater {
+                            model: ["Dark", "Follow the time of day, dark after sunset", Samples.translated("Follow the time of day, dark after sunset")]
+
+                            K.Radio {
+                                required property string modelData
+
+                                text: modelData
+                                checked: true
+                            }
+                        }
+                    }
+                }
+
+                K.Stack {
+                    gap: K.Tokens.space.s8
+
+                    Label {
+                        text: "A group"
+                    }
+
+                    K.Row {
+                        gap: K.Tokens.space.s24
+
+                        Repeater {
+                            model: ["Light", "Dark", "Follow the time of day"]
+
+                            K.Radio {
+                                required property int index
+                                required property string modelData
+
+                                text: modelData
+                                checked: index === 1
+                            }
+                        }
+                    }
+                }
             }
         }
     }

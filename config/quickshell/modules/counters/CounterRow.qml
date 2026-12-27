@@ -41,6 +41,8 @@ Item {
         title: root.counter.name
         subtitle: root.counter.detail
         subtitleIcon: root.counter.detail !== "" ? "repeat" : ""
+        // A counter with neither a rule nor a stop keeps a two-line row's height, its name alone.
+        tall: true
         selected: root.lit
         onActivated: root.picked()
 

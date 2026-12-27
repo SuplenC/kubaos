@@ -16,6 +16,7 @@ use kubaos_ui::component::error::error_block;
 use kubaos_ui::component::error::log;
 use kubaos_ui::component::progress::bar;
 use kubaos_ui::component::progress::spinner;
+use kubaos_ui::focus::Tone;
 use kubaos_ui::icon::Icon;
 use kubaos_ui::icon::icon;
 use kubaos_ui::layout::Extent;
@@ -30,7 +31,6 @@ use kubaos_ui::text::text;
 use kubaos_ui::tokens;
 use kubaos_ui::tokens::Easing;
 use kubaos_ui::tokens::IconSize;
-use kubaos_ui::tokens::Size;
 use kubaos_ui::tokens::Space;
 use kubaos_ui::tokens::Type;
 
@@ -111,7 +111,9 @@ fn card_detail<'a>(s: &'a Setup, c: &'a CardStatus, look: &Look) -> El<'a> {
                 .id("setup-detail")
                 .height(Extent::Fill)
                 .room_above(apart)
-                .room_below(apart),
+                .room_below(apart)
+                .head_fade()
+                .foot_fade(),
         )
         .push(actions(s, c, look))
         .into()
@@ -133,7 +135,7 @@ fn run_view<'a>(s: &'a Setup, run: &'a super::Run, look: &Look) -> El<'a> {
         (None, prompt) => {
             let (kind, message, count) = prompt.clone().unwrap_or((PromptKind::Wait, "Starting…".into(), None));
             let lead: El = if kind == PromptKind::Wait {
-                spinner(look, IconSize::S48, seconds, c.primary)
+                spinner(look, IconSize::S48, seconds, Tone::Accent)
             } else {
                 icon(look, prompt_icon(kind), IconSize::S48, c.primary)
             };
@@ -154,7 +156,7 @@ fn run_view<'a>(s: &'a Setup, run: &'a super::Run, look: &Look) -> El<'a> {
                 PromptKind::Wait => "Nothing for you to do. Watch the log if you like that sort of thing.",
             };
             words = words.push(text(sub, Type::Small, c.on_surface_variant));
-            card(look, row(look, Space::S20).center().push(lead).push(words))
+            card(look, row(look, Space::S20).center().push(lead).push(words)).into()
         }
         (Some(Outcome::Done(summary)), _) => card(
             look,
@@ -166,7 +168,8 @@ fn run_view<'a>(s: &'a Setup, run: &'a super::Run, look: &Look) -> El<'a> {
                         .push(text("Done.", Type::Subheading, c.on_surface))
                         .push(text(summary.as_str(), Type::Body, c.on_surface_variant)),
                 ),
-        ),
+        )
+        .into(),
         (Some(Outcome::Failed { error, hint }), _) => error_block(
             look,
             format!("Fuck. {}.", capital(error)),
@@ -202,7 +205,7 @@ fn log_view<'a>(s: &'a Setup, run: &'a super::Run, look: &Look) -> El<'a> {
                 (level, line.as_str())
             })
             .collect();
-        col = col.push(log(look, &shown, Extent::Fixed(Size::Log)));
+        col = col.push(log(look, &shown));
     }
     col.into()
 }

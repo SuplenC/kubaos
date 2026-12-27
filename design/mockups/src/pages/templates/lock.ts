@@ -2,7 +2,7 @@
 // and its clock with the city in front of the digits; awake, the picture blurred and the
 // password's field alone at its bottom; always in the wallpaper's own night scheme.
 
-import { doesntApply, type Move, nonEmpty, page } from "../../site/page.ts";
+import { type Duration, type Easing, doesntApply, type Move, nonEmpty, page, type Track } from "../../site/page.ts";
 import { fromAwake, fromAwakeReduced, locking, lockingReduced, ON, reducedRest, resting, touching, touchingReduced, waking, wakingReduced } from "./lock-moves.ts";
 import type { Moment } from "../../lib/lock.ts";
 import { windowSize } from "../../site/settings.ts";
@@ -90,6 +90,22 @@ const TOUCHES: Move = {
   sample: held("rest"),
 };
 
+/** `tracks` played from `cue` on, each after its own cue as well. */
+function after(cue: Duration, tracks: readonly Track<Easing>[]): Track<Easing>[] {
+  return tracks.map((each) => ({ ...each, cue: [cue, ...(each.cue === undefined ? [] : typeof each.cue === "string" ? [each.cue] : each.cue)] as [Duration, ...Duration[]] }));
+}
+
+// A key `short` into locking: waking plays from where the numbers stand, and locking's own go on
+// round it. With reduce motion the clock has faded in by then, so it stands as it is.
+const WAKES_LOCKING: Move = {
+  name: "A key while it locks",
+  what: "Waking from where locking stands: the field rises with the key in it, the windows and the bar go on.",
+  tracks: nonEmpty([...locking(ON), ...after("short", waking())]),
+  reduced: nonEmpty([...lockingReduced(ON), ...after("short", wakingReduced().filter((each) => each.part !== "the clock's fade"))]),
+  back: "cuts",
+  sample: held("desktop"),
+};
+
 const SHAKE: Move = {
   name: "A wrong password",
   what: "The field shakes its head, empties and turns Invalid; reduced motion keeps it still.",
@@ -101,7 +117,7 @@ const SHAKE: Move = {
   ],
   reduced: [{ part: "the field's shake", on: ON, target: ".k-lock-field", property: "--jolt", from: 0, to: 0, duration: "instant", curve: "standard" }],
   back: "cuts",
-  sample: () => still({ phase: "awake", moment: "error" }),
+  sample: held("awake", PURPLE_HOUR, "error"),
 };
 
 const READER = "the reader's mark";
@@ -152,7 +168,7 @@ export default page({
   slug: "lock",
   title: "Lock",
   lede: "The lock screen: a clock the city stands in front of, then the password's field.",
-  code: { unbuilt: "QML Lock: not built yet" },
+  code: { qml: "Lock" },
   stage: {
     live: () => liveLock(),
     hint: "click it and type, or Esc",
@@ -206,11 +222,11 @@ export default page({
   motion: {
     arrives: [LOCKS, LOCKS_BARE],
     leaves: [UNLOCKS, TOUCHES, KNOWN_AWAKE],
-    between: [WAKES, RESTS, SHAKE, MISSES],
+    between: [WAKES, WAKES_LOCKING, RESTS, SHAKE, MISSES],
   },
   keyboard: {
     keys: [
-      { keys: ["Any key"], does: "at rest: wakes it, typing into the field" },
+      { keys: ["Any key"], does: "at rest or locking: wakes it, typing into the field" },
       { keys: ["Enter"], does: "awake: checks what is typed" },
       { keys: ["Esc"], does: "awake: empties the field, back to rest" },
       { keys: ["Tab", "Shift+Tab"], does: "nowhere: the field is the only stop" },

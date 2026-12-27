@@ -1,4 +1,4 @@
-// The Marquee page: new, in neither library yet. Words in a room a size token wide that scroll when
+// The Marquee page: `docs/design/components/marquee.md`. Words in a room a size token wide that scroll when
 // they run past it, so nothing beside them moves when they change. Now playing's song is its first use.
 
 import { iconButton } from "../../lib/icon-button.ts";
@@ -85,7 +85,7 @@ export default page<"rest">({
   slug: "marquee",
   title: "Marquee",
   lede: "Words in a fixed room that scroll when they run past it, so nothing beside them moves.",
-  code: { unbuilt: "New: in neither library yet" },
+  code: { rust: "marquee::marquee", qml: "Marquee" },
   stage: {
     live: () => stack("s16", "start", playing(), still(SHORT)),
     hint: "⏭ new words, ⏸ holds them",

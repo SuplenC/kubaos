@@ -2,8 +2,9 @@
 //!
 //! # Owns
 //!
-//! - [`Colors`], a palette of iced colours; alpha and mixing; the WCAG 2.1 contrast ratio and the
-//!   minimums every pair of roles is held to ([`Contrast`]).
+//! - [`Colors`], a palette of iced colours; alpha and mixing; the derived roles computed from the
+//!   live palette ([`derived`], [`recipe`]); the WCAG 2.1 contrast ratio and the minimums every
+//!   pair of roles is held to ([`Contrast`]).
 //!
 //! # Not here
 //!
@@ -12,10 +13,17 @@
 use iced::Color;
 
 use crate::tokens;
+use crate::tokens::Base;
+use crate::tokens::Darkened;
 use crate::tokens::Derived;
 use crate::tokens::Mode;
+use crate::tokens::Over;
 use crate::tokens::Palette;
+use crate::tokens::Recipe;
 use crate::tokens::Rgb;
+use crate::tokens::Step;
+
+mod oklch;
 
 /// Every colour role, as iced colours.
 pub type Colors = Palette<Color>;
@@ -41,6 +49,103 @@ pub fn derived(colors: &Colors, role: Derived) -> Color {
     Color::from_rgb(channel(tone.r), channel(tone.g), channel(tone.b))
 }
 
+/// The role `recipe` gives in `mode`, from `colors`: computed on 8-bit channels at each step, as
+/// the tokens compute it from the fallback palettes, so it follows whichever palette is drawn, as
+/// far faded as that palette is ([`faded`]).
+pub fn recipe(colors: &Colors, mode: Mode, recipe: &Recipe) -> Color {
+    let [r, g, b] = step(colors, mode, recipe);
+    Color {
+        a: fade(colors),
+        ..Color::from_rgb8(r, g, b)
+    }
+}
+
+/// How far `colors` is faded ([`faded`]), 0 to 1: every role of a palette is opaque until then.
+pub fn fade(colors: &Colors) -> f32 {
+    colors.on_surface.a
+}
+
+fn step(colors: &Colors, mode: Mode, recipe: &Recipe) -> [u8; 3] {
+    let Step {
+        base,
+        white,
+        black,
+        oklch,
+        at_lightness,
+        lightness,
+        lighter,
+        darker,
+        chroma,
+        over,
+        text_on,
+        minimum,
+    } = match mode {
+        Mode::Dark => recipe.dark,
+        Mode::Light => recipe.light,
+    };
+    let mut rgb = base_bytes(colors, mode, base);
+    if white > 0.0 {
+        rgb = rgb.map(|c| byte(f32::from(c) + (255.0 - f32::from(c)) * white));
+    }
+    if black > 0.0 {
+        rgb = rgb.map(|c| byte(f32::from(c) * (1.0 - black)));
+    }
+    if oklch {
+        let mut lch = oklch::Oklch::of(rgb);
+        if let Some(at) = at_lightness {
+            lch.l = f64::from(at);
+        }
+        lch.l = lch.l * f64::from(lightness) + f64::from(lighter) - f64::from(darker);
+        lch.c *= f64::from(chroma);
+        rgb = lch.to_rgb();
+    }
+    if let Some(Over { under, opacity }) = over {
+        let under = base_bytes(colors, mode, under);
+        rgb = [0, 1, 2].map(|i| {
+            let (top, bottom) = (f32::from(rgb[i]), f32::from(under[i]));
+            byte(bottom + (top - bottom) * opacity)
+        });
+    }
+    if !text_on.is_empty() {
+        let backgrounds: Vec<[u8; 3]> = text_on.iter().map(|&bg| base_bytes(colors, mode, bg)).collect();
+        rgb = oklch::fit_text(rgb, &backgrounds, minimum);
+    }
+    rgb
+}
+
+/// The 8-bit channels a recipe starts from, or reads a tint's ground or a text's background from.
+fn base_bytes(colors: &Colors, mode: Mode, base: Base) -> [u8; 3] {
+    match base {
+        Base::Role(role) => bytes(role.of(colors)),
+        Base::Derived(role) => bytes(derived(colors, role)),
+        Base::Darkened(role) => bytes(darkened(colors, role)),
+        Base::Recipe(inner) => step(colors, mode, inner),
+    }
+}
+
+/// The darkened role `role` in `colors`: its tone there taken `role.black` of the way to black,
+/// each 8-bit channel rounded half up as the tokens compute it.
+pub fn darkened(colors: &Colors, role: Darkened) -> Color {
+    let [r, g, b] = bytes(role.tone.of(colors)).map(|c| byte(f32::from(c) * (1.0 - role.black)));
+    Color::from_rgb8(r, g, b)
+}
+
+/// `c`'s 8-bit channels, each rounded to the nearest.
+fn bytes(c: Color) -> [u8; 3] {
+    [c.r, c.g, c.b].map(|v| byte(v * 255.0))
+}
+
+/// `v`, 0 to 255, rounded half up to a byte.
+fn byte(v: f32) -> u8 {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "Clamped to 0..=255 and rounded first."
+    )]
+    let byte = (v + 0.5).floor().clamp(0.0, 255.0) as u8;
+    byte
+}
+
 /// `c` with its alpha multiplied by `a`.
 pub fn alpha(c: Color, a: f32) -> Color {
     Color { a: c.a * a, ..c }
@@ -56,11 +161,15 @@ pub fn mix(a: Color, b: Color, t: f32) -> Color {
     }
 }
 
-/// `fg` drawn over the opaque `bg`: what the eye sees.
+/// `fg` drawn over `bg`, either of which may let what is under it through.
 pub fn over(fg: Color, bg: Color) -> Color {
+    let a = fg.a + bg.a * (1.0 - fg.a);
+    if a <= 0.0 {
+        return fg;
+    }
     Color {
-        a: 1.0,
-        ..mix(bg, Color { a: 1.0, ..fg }, fg.a)
+        a,
+        ..mix(bg, fg, fg.a / a)
     }
 }
 

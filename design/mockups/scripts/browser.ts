@@ -66,6 +66,32 @@ export async function throughNode(context: BrowserContext, origin: string): Prom
   });
 }
 
+/**
+ * The site's pages the checks are asked for by slug, in the site's order: all of them when none is
+ * named. A name no page has is an error, so a typo or a page renamed under the list of checked
+ * pages fails rather than being checked as nothing.
+ */
+export function chosen<P extends { slug: string }>(pages: readonly P[], named: readonly string[]): P[] {
+  const unknown = named.filter((slug) => !pages.some((p) => p.slug === slug));
+  if (unknown.length > 0) throw new Error(`no page ${unknown.join(", ")}: one of ${pages.map((p) => p.slug).join(", ")}`);
+  return pages.filter((p) => named.length === 0 || named.includes(p.slug));
+}
+
+/**
+ * Shard `spec`, `K/N`, of `items`: every Nth of them in their order, from the Kth, so N runs of one
+ * check, `1/N` to `N/N`, share its items out, each item in one. A shard left with none is an
+ * error, as a run that checks nothing would pass for one that checked them all.
+ */
+export function shardOf<T>(items: readonly T[], spec: string): T[] {
+  const match = /^([1-9][0-9]*)\/([1-9][0-9]*)$/.exec(spec);
+  const k = Number(match?.[1]);
+  const n = Number(match?.[2]);
+  if (!match || k > n) throw new Error(`shard ${spec}: K/N, K from 1 to N`);
+  const mine = items.filter((_, index) => index % n === k - 1);
+  if (mine.length === 0) throw new Error(`shard ${spec} has nothing to check: ${items.length} items for ${n} shards`);
+  return mine;
+}
+
 /** How many pages the checks draw at once: `MOCKUPS_JOBS`, or one per CPU. */
 export function jobs(): number {
   const set = process.env.MOCKUPS_JOBS;

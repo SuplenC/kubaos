@@ -136,10 +136,7 @@ pub(super) fn language<'a>(app: &'a App, look: &Look) -> El<'a> {
         ));
     stack(look, Space::S24)
         .height(Extent::Fill)
-        .push(header(
-            look,
-            jp::LANGUAGE,
-            "Language and keyboard",
+        .push(header(look, jp::LANGUAGE, "Language and keyboard").subtitle(
             "The language you want to read, and the layouts your fingers actually know. Type to search, arrows \
              to move, Space to pick a layout.",
         ))

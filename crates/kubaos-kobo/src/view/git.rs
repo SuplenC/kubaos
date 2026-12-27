@@ -52,12 +52,10 @@ pub(super) fn git<'a>(app: &'a App, look: &Look) -> El<'a> {
             .push(entry("    email", format!(" = {email}"))),
     );
     stack(look, Space::S32)
-        .push(header(
-            look,
-            jp::GIT,
-            "Git identity",
-            "Who your commits say they're from. No email means you deal with it later.",
-        ))
+        .push(
+            header(look, jp::GIT, "Git identity")
+                .subtitle("Who your commits say they're from. No email means you deal with it later."),
+        )
         .push(
             grid(look, 2, Space::S20)
                 .push(labelled(

@@ -67,7 +67,7 @@ export default page({
   slug: "popover",
   title: "Popover",
   lede: "The floating surface a menu sits on, raised to step 2 over the window or panel it is in.",
-  code: { rust: "menu::popover", qml: "Popover" },
+  code: { rust: "menu::popover, anchored::anchored", qml: "Popover" },
   stage: { live: () => row("s32", "start", card(), words()), hint: "point at its menu's items", daylight: true },
   variants: [
     { name: "A menu's", for: "`size.menu` wide: a tray menu, a menu at the pointer", sample: card },
@@ -90,7 +90,7 @@ export default page({
       { name: "Words", cell: () => words() },
     ],
     looks: {
-      rest: "`surface_container`, `…_high` at night; step 2 shadow and rim",
+      rest: "the glass; step 2 shadow and rim",
     },
   },
   focus: doesntApply("a popover isn't neon: no line, no glow; the keyboard goes into what it holds."),

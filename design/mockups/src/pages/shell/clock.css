@@ -64,3 +64,43 @@
 .ck-hour {
   align-items: center;
 }
+
+/* The weather view's credit: at rest the plain line, its words `on_surface_variant`; under the
+   pointer they go to `on_surface` over `short`, as a control lights. Its control reaches past the
+   words by `space.s4` and `space.s8`, out of the layout's way, so the line stands where it was. It
+   gives way to "Updated", which keeps its width. */
+.ck-credit {
+  --words: var(--color-on_surface_variant);
+  position: relative;
+  display: flex;
+  min-width: 0;
+  text-decoration: none;
+  outline: none;
+  cursor: pointer;
+}
+
+.ck-credit-reach {
+  position: absolute;
+  inset: calc(-1 * var(--space-s4)) calc(-1 * var(--space-s8));
+  border-radius: var(--radius-control);
+}
+
+.ck-credit:is(:focus-visible, [data-pinned]:not([data-pinned="hover"])) > .ck-credit-reach > .k-ring {
+  --lit: 1;
+}
+
+.ck-credit[data-pinned] > .ck-credit-reach > .k-ring {
+  transition: none;
+}
+
+.ck-credit > .k-text {
+  transition: color var(--motion-short) var(--easing-standard);
+}
+
+.ck-credit:is(:hover, [data-pinned="hover"]) {
+  --words: var(--color-on_surface);
+}
+
+.ck-updated {
+  flex: none;
+}

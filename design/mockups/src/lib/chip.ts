@@ -19,7 +19,7 @@ import { withHint } from "./hint.ts";
 import { icon } from "./icon.ts";
 import { row } from "./layout.ts";
 import { probe, variant } from "./probe.ts";
-import { text } from "./text.ts";
+import { clamped } from "./text.ts";
 
 export const CHIP_KINDS = ["Neutral", "Selected", "Accent", "Cold", "Warning", "Filled"] as const;
 export type ChipKind = (typeof CHIP_KINDS)[number];
@@ -151,7 +151,8 @@ export function chip(options: ChipOptions): HTMLElement {
   const iconOnly = (options.iconOnly ?? false) && options.icon !== undefined;
   element.toggleAttribute("data-icon-only", iconOnly);
   if (iconOnly) element.setAttribute("aria-label", options.label);
-  const words = text(options.label, "label");
+  // One line; given less room than it, the chip shrinks to it and its label ends in an ellipsis.
+  const words = clamped(options.label, "label");
   words.style.color = "var(--shown)";
   const glyph = options.icon ? icon(options.icon, "var(--type-label-icon)", "var(--shown)") : null;
   const parts: Element[] = [...(glyph ? [glyph] : []), ...(iconOnly ? [] : [words]), ...(options.removable ? [close(kind, disabled, options.pinnedClose)] : [])];

@@ -1,0 +1,107 @@
+#!/bin/sh
+# KubaOS: /usr/lib/kubaos/grub/kubaos-snapshot-titles, installed by install_snapshot_titles
+# (system/lib.sh) and run by kubaos-snapshot-titles.path each time grub-btrfs writes its menu.
+#
+# grub-btrfs titles the snapshots' submenu as a table: a header row of column names, each
+# snapshot "| 2026-11-19 14:00:00 | single | timeline |" with that row again inside it, then its
+# kernels as "vmlinuz-X & initrd.img-X", oldest first, each printing three "Loading…" lines when
+# it boots. The menu says what an entry is in plain words instead: each snapshot by its date, a
+# middle dot and what it is ("19 Nov, 14:00 · Hourly"), its kernels by version, newest first
+# ("Linux 6.17.0-14"), and nothing printed between the menu and the splash.
+#
+# The rewrite runs in place, once: a menu with no header row has been rewritten already and is
+# left alone, so the path unit seeing this script's own write does nothing. It writes the new
+# menu beside the old and moves it over, so GRUB never reads half of one. Undo: systemctl
+# disable --now kubaos-snapshot-titles.path, then update-grub.
+set -eu
+
+cfg=${1:-/boot/grub/grub-btrfs.cfg}
+[ -f "$cfg" ] || exit 0
+grep -q "^menuentry '|" "$cfg" || exit 0
+
+out=$(mktemp "$cfg.XXXXXX")
+trap 'rm -f "$out"' EXIT
+awk '
+  function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+
+  # What a snapshot is, from what snapper calls it: its timeline, apt'"'"'s pair round an
+  # update, kubaos update'"'"'s, a boot'"'"'s, and the ones the install takes. Anything else
+  # keeps the words it was given.
+  function label(type, what) {
+    if (what == "timeline") return "Hourly"
+    if (what == "apt" && type == "pre") return "Before an update"
+    if (what == "apt" && type == "post") return "After an update"
+    if (what ~ /^before kubaos update/) return "Before an update"
+    if (what == "boot") return "At startup"
+    if (what == "factory" || what == "clean base") return "Fresh install"
+    if (what == "hyprland base") return "Desktop installed"
+    if (what == "home-manager base") return "Apps set up"
+    return what
+  }
+
+  # "2026-11-19 14:00:00" as "19 Nov, 14:00".
+  function when(stamp,   m) {
+    m = substr("JanFebMarAprMayJunJulAugSepOctNovDec", (substr(stamp, 6, 2) + 0) * 3 - 2, 3)
+    return substr(stamp, 9, 2) " " m ", " substr(stamp, 12, 5)
+  }
+
+  # The snapshot'"'"'s kernels, newest first.
+  function flush(   i) {
+    for (i = kernels; i > 0; i--) printf "%s%s", kernel[i], (i > 1 ? "\n" : "")
+    kernels = 0
+  }
+
+  # The header row of column names.
+  /^menuentry '"'"'\|/ { next }
+
+  # A snapshot: "| date | type | description |".
+  /^submenu '"'"'\|/ {
+    row = $0
+    sub(/^submenu '"'"'\|/, "", row)
+    sub(/\|'"'"' \{$/, "", row)
+    n = split(row, col, "|")
+    stamp = trim(col[1])
+    type = n >= 3 ? trim(col[2]) : ""
+    what = trim(col[n])
+    print "submenu '"'"'" when(stamp) " \302\267 " label(type, what) "'"'"' {"
+    next
+  }
+
+  # The row again, inside the snapshot, and the blank line after it.
+  /^    submenu '"'"'\|.*\{ echo \}$/ { skip_blank = 1; next }
+  skip_blank && /^$/ { skip_blank = 0; next }
+  { skip_blank = 0 }
+
+  # A kernel: gathered whole, retitled by its version, its "Loading…" lines left out.
+  /^    menuentry '"'"'  vmlinuz-/ {
+    version = $0
+    sub(/^    menuentry '"'"'  vmlinuz-/, "", version)
+    sub(/ &.*/, "", version)
+    sub(/-generic$/, "", version)
+    line = $0
+    sub(/^    menuentry '"'"'[^'"'"']*'"'"'/, "    menuentry '"'"'Linux " version "'"'"'", line)
+    kernel[++kernels] = line "\n"
+    in_kernel = 1
+    next
+  }
+  in_kernel && /^        echo '"'"'Loading / { next }
+  in_kernel {
+    kernel[kernels] = kernel[kernels] $0 "\n"
+    if ($0 == "    }") in_kernel = 0
+    next
+  }
+  # The blank lines between kernels: flush puts them back in the new order.
+  kernels && /^$/ { next }
+
+  # The snapshot ends.
+  /^}$/ { flush(); print; next }
+
+  { print }
+' "$cfg" >"$out"
+
+if cmp -s "$out" "$cfg"; then
+  exit 0
+fi
+chmod --reference="$cfg" "$out"
+mv "$out" "$cfg"
+trap - EXIT

@@ -139,7 +139,7 @@ c_tools() {
   return "$bad"
 }
 
-THEME_FILES=(colors.json wallpaper tmux.conf ghostty nvim.lua hypr.lua hyprlock.colors ohmyposh.toml
+THEME_FILES=(colors.json colors-night.json wallpaper tmux.conf ghostty nvim.lua hypr.lua hyprlock.colors ohmyposh.toml
   gtk.css qt6ct.colors fuzzel.ini foot.ini lazygit.yml lazydocker.yml yazi.toml btop.theme
   delta.gitconfig fzf atuin.toml eza.yml glow.json cursor.toml)
 M3_KEYS=(primary on_primary primary_container on_primary_container secondary on_secondary
@@ -181,6 +181,19 @@ c_theme() {
   after="$(stat -c %Y "$st/.stamp")"
   [[ $before == "$after" ]] || { echo "FAIL dot-theme apply re-ran with nothing changed: $out"; return 1; }
   echo "ok   dot-theme apply is a no-op when nothing changed"
+  local migration=("$REPO"/migrations/user/*-lock-night-scheme.sh)
+  rm -f "$st/colors-night.json"
+  out="$(zrun "KUBAOS_DIR='$REPO' bash -euo pipefail '${migration[0]}'" 2>&1)" ||
+    { echo "FAIL the lock-night-scheme migration"; printf '%s\n' "$out"; return 1; }
+  jq -e '.mode == "dark"' "$st/colors-night.json" >/dev/null ||
+    { echo "FAIL the lock-night-scheme migration left no night scheme"; printf '%s\n' "$out"; return 1; }
+  before="$(stat -c %Y "$st/colors-night.json")"
+  sleep 1
+  out="$(zrun "KUBAOS_DIR='$REPO' bash -euo pipefail '${migration[0]}'" 2>&1)" ||
+    { echo "FAIL the lock-night-scheme migration, run again"; printf '%s\n' "$out"; return 1; }
+  [[ $before == "$(stat -c %Y "$st/colors-night.json")" ]] ||
+    { echo "FAIL the lock-night-scheme migration rendered again with the night scheme there"; return 1; }
+  echo "ok   the lock-night-scheme migration renders a missing colors-night.json, and only then"
   local l
   for l in .config/eza/theme.yml .config/atuin/themes/matugen.toml .config/lazydocker/config.yml \
     .config/qt6ct/colors/matugen.conf .config/yazi/theme.toml .config/btop/themes/matugen.theme; do
@@ -485,21 +498,40 @@ GREETING_MARK='███▀▀▀▀▀▀▀███'
 # greets ENV...: how many greetings an interactive zsh shows with ENV, in a
 # pty, given the commands on stdin.
 greets() { zsh_pty "env $* zsh -i" | grep -c -- "$GREETING_MARK" || true; }
-# An interactive start's median wall time, in ms. The harness measured 51 ms
-# before the init caches and 40 ms after; 100 ms is the issue's target and
-# leaves room for a loaded machine.
+# An interactive start's median wall time, in ms: the issue's target, with
+# room for a loaded machine.
 ZSH_START_BUDGET_MS=100
+# A median over the budget is measured again, after a pause, up to this many
+# rounds in all: a machine busy for one round passes the next, and a slower
+# start is over in every round.
+ZSH_START_ROUNDS=3
 c_zsh_start() {
-  local zcache="$USER_HOME/.cache/kubaos/zsh" times median f before after n bad=0
-  # In a pty, so zle is on and fzf and atuin load as they do in a terminal.
-  times="$(zsh_pty "zsh -fc 'zmodload zsh/datetime; repeat 22 { t=\$EPOCHREALTIME; zsh -i -c exit; print \"ms \$(( (EPOCHREALTIME - t) * 1000 ))\" }'" |
-    sed -n 's/^ms //p' | tail -n 20)"
-  median="$(sort -n <<<"$times" | awk '{ a[NR] = $1 } END { printf "%.1f", (a[int((NR + 1) / 2)] + a[int(NR / 2) + 1]) / 2 }')"
-  echo "     zsh -i -c exit, 20 runs (ms): $(sort -n <<<"$times" | awk '{ printf "%.0f ", $1 }')"
-  if awk -v m="$median" -v b="$ZSH_START_BUDGET_MS" 'BEGIN { exit !(m <= b) }'; then
-    echo "ok   interactive zsh starts in $median ms (median), within the $ZSH_START_BUDGET_MS ms budget"
-  else
-    echo "FAIL interactive zsh starts in $median ms (median), over the $ZSH_START_BUDGET_MS ms budget"
+  local zcache="$USER_HOME/.cache/kubaos/zsh" times measured median round within=0 f before after n bad=0
+  for ((round = 1; round <= ZSH_START_ROUNDS; round++)); do
+    ((round == 1)) || sleep 5
+    # In a pty, so zle is on and fzf and atuin load as they do in a terminal.
+    times="$(zsh_pty "zsh -fc 'zmodload zsh/datetime; repeat 22 { t=\$EPOCHREALTIME; zsh -i -c exit; print \"ms \$(( (EPOCHREALTIME - t) * 1000 ))\" }'" |
+      sed -n 's/^ms //p' | tail -n 20)"
+    # With fewer times than 20, or one that isn't above 0, the median would
+    # pass a start that was never timed.
+    measured="$(awk '$1 > 0' <<<"$times" | wc -l)"
+    if ((measured != 20)); then
+      echo "FAIL round $round timed $measured interactive zsh starts above 0 ms, not 20: $(tr '\n' ' ' <<<"$times")"
+      bad=1
+      break
+    fi
+    median="$(sort -n <<<"$times" | awk '{ a[NR] = $1 } END { printf "%.1f", (a[int((NR + 1) / 2)] + a[int(NR / 2) + 1]) / 2 }')"
+    echo "     round $round, zsh -i -c exit, 20 runs (ms): $(sort -n <<<"$times" | awk '{ printf "%.0f ", $1 }')"
+    echo "     round $round: median $median ms, /proc/loadavg $(</proc/loadavg)"
+    if awk -v m="$median" -v b="$ZSH_START_BUDGET_MS" 'BEGIN { exit !(m <= b) }'; then
+      within=1
+      break
+    fi
+  done
+  if ((within)); then
+    echo "ok   interactive zsh starts in $median ms (median, round $round), within the $ZSH_START_BUDGET_MS ms budget"
+  elif ((!bad)); then
+    echo "FAIL interactive zsh starts over the $ZSH_START_BUDGET_MS ms budget in all $ZSH_START_ROUNDS rounds, the last at $median ms (median)"
     bad=1
   fi
 
@@ -771,13 +803,12 @@ c_workspaces() {
 # the primary's workspace again. A second screen sway adds before Hyprland
 # lists it shows its workspace once Hyprland does, and again after it is taken
 # away and brought back. That screen, without the focus, switches workspace,
-# and only its bar follows. Each bar's indicator sits on its workspace's cell.
+# and only its bar follows.
 workspaces_hotplug_bar() {
-  local signature=kubaos-e2e-hotplug state="$USER_HOME/.local/state" fake swaysock cell kind screen value what last bad=0
+  local signature=kubaos-e2e-hotplug state="$USER_HOME/.local/state" fake swaysock kind screen value what last bad=0
   local screens="$state/kubaos/hypr/workspace-screens"
   session_start sway 1920x1080 1
   swaysock="$(sed -n 's/^SWAYSOCK=//p' "$SESSION_ENV")"
-  cell="$(sed -n 's/^chip = //p' "$REPO/design/tokens.toml")"
   # The stand-in reads the log from before Quickshell starts.
   : >"$QS_LOG"
   chown "$USER_NAME:" "$QS_LOG"
@@ -815,10 +846,8 @@ workspaces_hotplug_bar() {
 workspaces|HEADLESS-1|[[1,2,4,5]]|after a hotplug the primary's bar shows its own group alone, the workspace list read after the moves' events
 active window|HEADLESS-1|""|the focused window's title leaves the primary's bar with its workspace
 active workspace|HEADLESS-1|1|the primary's bar shows its workspace after Hyprland dropped the screen and listed it again, and after another screen switched
-indicator|HEADLESS-1|1 0|the primary's indicator sits on its workspace's cell
 active workspace|HEADLESS-2|12|a screen Wayland announced before Hyprland shows the workspace it switched to without the focus
 workspaces|HEADLESS-2|[[11,12]]|that screen's bar shows its own group
-indicator|HEADLESS-2|12 $cell|that screen's indicator sits on its workspace's cell
 EOF
     [[ -z "$(qs_problems)" ]] || { echo "FAIL QML errors:"; qs_problems | head; bad=1; }
     # Quickshell's warning for a screen's object read after the screen went, which no QML
@@ -1410,10 +1439,12 @@ toast_wait() {
   return 1
 }
 
-# toast_overlaps: every probe line where a stack drawing cards meets an open
-# panel's rectangle (empty when none did).
-toast_overlaps() {
-  grep -o 'toast probe: .*' "$QS_LOG" | awk '{
+# toast_frames WHAT: the probe's settled lines (`motion=settled`) where a stack
+# drawing cards meets an open panel's rectangle (WHAT `overlaps`), or with a
+# panel open and a stack drawing cards (WHAT `beside`). A gliding line is
+# neither: a popup may cross a card while one of them moves.
+toast_frames() {
+  grep -o 'toast probe: .*' "$QS_LOG" | awk -v what="$1" '/ motion=settled$/ {
     np = 0
     for (i = 3; i <= NF; i++) {
       split($i, kv, "="); split(kv[2], v, ",")
@@ -1422,23 +1453,25 @@ toast_overlaps() {
     for (i = 3; i <= NF; i++) {
       split($i, kv, "="); split(kv[2], v, ",")
       if (kv[1] != "stack" || v[2] == 0) continue
+      if (what == "beside" && np > 0) { print; next }
       for (j = 1; j <= np; j++)
-        if (v[3] < px[j] + pw[j] && px[j] < v[3] + v[5] && v[4] < py[j] + ph[j] && py[j] < v[4] + v[6]) { print; next }
+        if (what == "overlaps" && v[3] < px[j] + pw[j] && px[j] < v[3] + v[5] && v[4] < py[j] + ph[j] && py[j] < v[4] + v[6]) { print; next }
     }
   }'
 }
 
-# Notification popups and the panels in their corner, through the toast probe
+# Notification popups and the panels, through the toast probe
 # (config/quickshell/modules/notifications/ToastProbe.qml), which logs the
-# stacks' and panels' rectangles as they change. A toast on screen when the
-# system monitor opens leaves the corner, one sent while it is open waits, and
-# so does a critical one, as the panel reaches the bottom edge; under the power
-# menu, which leaves room below it, the critical one shows. Closing it brings
-# all three back to the corner. At no logged frame, the glides included, does a
-# stack drawing cards meet an open panel.
+# popups' and panels' rectangles as they change. A popup on screen when the
+# system monitor opens stands beside it, or waits while there is no room; one
+# sent while it is open, a critical one too, does the same. Closing it brings
+# all three back under the bell. A popup may cross a card while either moves,
+# the column gliding aside as the card opens; at rest, with the probe's frame
+# settled, the stack drawing popups never meets an open panel, and such a
+# frame with popups beside the open card is logged.
 c_notifications() {
-  local out bad=0 i frames
-  session_start sway 1920x1080 1
+  local out bad=0 i frames settled
+  session_start sway 1024x1080 1
   if ! qs_start KUBAOS_TOAST_PROBE=1; then
     echo "FAIL Quickshell didn't load its config:"
     tail -30 "$QS_LOG"
@@ -1449,54 +1482,26 @@ c_notifications() {
 
   TOAST_MARK=$(($(wc -l <"$QS_LOG") + 1))
   in_session "notify-send -t 60000 Earlier 'On screen before the panel opens'" >/dev/null 2>&1
-  toast_wait "a toast shows in the corner" 'stack=top,1,' || bad=1
+  toast_wait "a popup shows under the bell" 'stack=popups,1,' || bad=1
 
-  TOAST_MARK=$(($(wc -l <"$QS_LOG") + 1))
   in_session 'qs ipc call sysmon toggle' >/dev/null 2>&1
   for i in $(seq 30); do
     out="$(in_session 'qs ipc call sysmon status' 2>&1 || true)"
     [[ $out == *'"open":true'* ]] && break
     sleep 0.2
   done
-  sleep 1
-  out="$(tail -n +"$TOAST_MARK" "$QS_LOG" | grep -o 'toast probe: panel=.*' | head -1)"
-  if [[ $out == *' stack=top,0,'* ]]; then
-    echo "ok   the system monitor opening sends it away at once"
-  else
-    echo "FAIL the toast was still drawn in the panel's first frame: $out"
-    bad=1
-  fi
-
+  TOAST_MARK=$(($(wc -l <"$QS_LOG") + 1))
   in_session "notify-send -t 60000 Held 'Sent while the panel is open'" >/dev/null 2>&1
-  sleep 1.5
-  out="$(grep -o 'toast probe: .*' "$QS_LOG" | tail -1)"
-  if [[ $out == *panel=*' stack=top,0,'*' stack=right,0,'* ]]; then
-    echo "ok   one sent while the panel is open waits"
-  else
-    echo "FAIL a toast showed with the panel open: $out"
-    bad=1
-  fi
-
-  in_session "notify-send -u critical Critical 'Shows under the power menu'" >/dev/null 2>&1
-  sleep 1.5
-  out="$(grep -o 'toast probe: .*' "$QS_LOG" | tail -1)"
-  if [[ $out == *panel=*' stack=top,0,'*' stack=right,0,'* ]]; then
-    echo "ok   a critical one waits too, with no room under the full-height panel"
-  else
-    echo "FAIL a critical toast showed with the full-height panel open: $out"
-    bad=1
-  fi
+  in_session "notify-send -u critical Critical 'Stays until it is dismissed'" >/dev/null 2>&1
+  toast_wait "with the system monitor open the three popups settle beside it, or wait" \
+    'panel=[^ ]+ stack=popups,[30],[^ ]+ motion=settled$' || bad=1
 
   TOAST_MARK=$(($(wc -l <"$QS_LOG") + 1))
-  in_session 'qs ipc call powermenu toggle' >/dev/null 2>&1
-  toast_wait "the critical one shows under the power menu" 'panel=.* stack=top,0,.* stack=right,1,' || bad=1
+  in_session 'qs ipc call sysmon toggle' >/dev/null 2>&1
+  toast_wait "closing it shows all three under the bell" 'stack=popups,3,' || bad=1
 
-  TOAST_MARK=$(($(wc -l <"$QS_LOG") + 1))
-  in_session 'qs ipc call powermenu toggle' >/dev/null 2>&1
-  toast_wait "closing the power menu brings all three back to the corner" 'stack=top,3,.* stack=right,0,' || bad=1
-
-  # The notifications panel: the three are unread until it has shown them, and it covers the
-  # corner as the other panels do.
+  # The notifications panel: the three are unread until it has shown them, and opening it takes
+  # the popups.
   out="$(in_session 'qs ipc call notifications status' 2>&1 || true)"
   if [[ $out == *'"count":3'*'"unread":3'* ]]; then
     echo "ok   the three are unread before the panel shows them"
@@ -1506,7 +1511,7 @@ c_notifications() {
   fi
   TOAST_MARK=$(($(wc -l <"$QS_LOG") + 1))
   in_session 'qs ipc call notifications toggle' >/dev/null 2>&1
-  toast_wait "the notifications panel sends the toasts away" 'panel=.* stack=top,0,' || bad=1
+  toast_wait "the notifications panel takes the popups" 'panel=.* stack=popups,0,' || bad=1
   in_session 'qs ipc call notifications toggle' >/dev/null 2>&1
   sleep 1
   out="$(in_session 'qs ipc call notifications status' 2>&1 || true)"
@@ -1529,7 +1534,7 @@ c_notifications() {
   local dnd_file
   dnd_file="$(in_session 'cat "$XDG_RUNTIME_DIR/kubaos-dnd.json"' 2>&1 || true)"
   if [[ $out == *'"count":1'*'"dnd":true'*'"reason":"manual"'* ]] && [[ $dnd_file == *'"on":true'* ]] \
-    && ! tail -n +"$TOAST_MARK" "$QS_LOG" | grep -q 'stack=top,[1-9]'; then
+    && ! tail -n +"$TOAST_MARK" "$QS_LOG" | grep -q 'stack=popups,[1-9]'; then
     echo "ok   Do not disturb holds the popup back, keeps the notification and writes its state"
   else
     echo "FAIL Do not disturb: $out, state file $dnd_file"
@@ -1537,7 +1542,7 @@ c_notifications() {
   fi
   TOAST_MARK=$(($(wc -l <"$QS_LOG") + 1))
   in_session "notify-send -u critical Urgent 'Breaks through Do not disturb'" >/dev/null 2>&1
-  toast_wait "a critical one pops up through Do not disturb" 'stack=top,1,' || bad=1
+  toast_wait "a critical one pops up through Do not disturb" 'stack=popups,1,' || bad=1
   in_session 'qs ipc call notifications dnd off' >/dev/null 2>&1
   sleep 0.5
   dnd_file="$(in_session 'cat "$XDG_RUNTIME_DIR/kubaos-dnd.json"' 2>&1 || true)"
@@ -1548,17 +1553,21 @@ c_notifications() {
     bad=1
   fi
 
-  out="$(toast_overlaps)"
+  out="$(toast_frames overlaps)"
   frames="$(grep -c 'toast probe: panel=' "$QS_LOG")"
+  settled="$(toast_frames beside | wc -l)"
   if [[ -n $out ]]; then
-    echo "FAIL a toast drew over an open panel:"
+    echo "FAIL a popup at rest drew over an open panel:"
     head -5 <<<"$out" | sed 's/^/     /'
+    bad=1
+  elif ((settled == 0)); then
+    echo "FAIL the probe logged no settled frame with a panel open and popups on screen"
     bad=1
   elif ((frames < 5)); then
     echo "FAIL the probe logged the panels open in $frames frames only"
     bad=1
   else
-    echo "ok   no toast met a panel in any of $frames frames with one on screen"
+    echo "ok   no popup at rest met an open panel in $settled settled frames with both on screen, of $frames with a panel"
   fi
 
   out="$(qs_problems)"
@@ -1814,10 +1823,12 @@ c_session_reload() {
 }
 
 # shell_back OLD N: until one Quickshell other than OLD runs and $QS_LOG has
-# loaded a config N times, for up to 20 s; that Quickshell's pid in the
-# caller's $now.
+# loaded a config N times; that Quickshell's pid in the caller's $now. It
+# waits up to 60 s, as long as a first start may take to load (qs_start): a
+# restart on a busy machine also waits on an IPC call and the old shell's exit
+# before the new one loads.
 shell_back() {
-  for _ in $(seq 100); do
+  for _ in $(seq 300); do
     now="$(qs_pids)"
     [[ -n $now && $now != "$1" && $now != *' '* && $(grep -c 'Configuration Loaded' "$QS_LOG") -ge $2 ]] && return 0
     sleep 0.2
@@ -1825,10 +1836,27 @@ shell_back() {
   return 1
 }
 
+# shell_exits: how many shell exits the supervisor (`dot-session shell`) has
+# logged in $QS_LOG.
+shell_exits() { grep -c 'Quickshell exited with status' "$QS_LOG" || true; }
+
+# one_exit BEFORE WHAT: whether the supervisor logged exactly one exit since it
+# had logged BEFORE, so the shell shell_back found came up at its first start.
+# The 60 s wait alone would also pass a shell that died as it started and came
+# up after the supervisor's backoff.
+one_exit() {
+  local exits
+  exits="$(shell_exits)"
+  ((exits == $1 + 1)) && return 0
+  echo "FAIL the supervisor logged $((exits - $1)) shell exits $2, not one:"
+  grep 'Quickshell exited with status' "$QS_LOG" | tail -5
+  return 1
+}
+
 # A shell that dies comes back under `dot-session shell`, locked again if it
 # was locked; `qs kill` stops it for good.
 c_shell_supervisor() {
-  local pid now rc bad=0
+  local pid now rc exits bad=0
   as_user bash "$REPO/test/dot-session-test" "$REPO" || { echo "FAIL test/dot-session-test"; bad=1; }
   session_start sway 1280x720 1
   : >"$QS_LOG"
@@ -1849,19 +1877,33 @@ c_shell_supervisor() {
   ((rc == 1)) && echo "ok   a second dot-session shell exits 1" ||
     { echo "FAIL a second dot-session shell exited $rc"; bad=1; }
 
+  exits="$(shell_exits)"
   pkill -KILL -u "$USER_NAME" -x .quickshell-wra
-  shell_back "$pid" 2 && echo "ok   a killed Quickshell comes back ($pid -> $now)" ||
-    { echo "FAIL Quickshell is '$now' after a kill, was '$pid'"; tail -20 "$QS_LOG"; bad=1; }
+  if shell_back "$pid" 2; then
+    one_exit "$exits" "after a kill" && echo "ok   a killed Quickshell comes back ($pid -> $now)" || bad=1
+  else
+    echo "FAIL Quickshell is '$now' after a kill, was '$pid'"; tail -20 "$QS_LOG"; bad=1
+  fi
   pid="$now"
 
+  exits="$(shell_exits)"
   in_session "bash '$REPO/scripts/dot-session' restart-shell" >/dev/null 2>&1
-  shell_back "$pid" 3 && echo "ok   restart-shell leaves the supervisor one new shell ($pid -> $now)" ||
-    { echo "FAIL Quickshell is '$now' after restart-shell, was '$pid'"; tail -20 "$QS_LOG"; bad=1; }
+  if shell_back "$pid" 3; then
+    one_exit "$exits" "after restart-shell" &&
+      echo "ok   restart-shell leaves the supervisor one new shell ($pid -> $now)" || bad=1
+  else
+    echo "FAIL Quickshell is '$now' after restart-shell, was '$pid'"; tail -20 "$QS_LOG"; bad=1
+  fi
   pid="$now"
 
   in_session 'qs ipc call session lock' >/dev/null 2>&1
+  exits="$(shell_exits)"
   pkill -KILL -u "$USER_NAME" -x .quickshell-wra
-  shell_back "$pid" 4 || { echo "FAIL Quickshell is '$now' after a kill while locked"; bad=1; }
+  if shell_back "$pid" 4; then
+    one_exit "$exits" "after a kill while locked" || bad=1
+  else
+    echo "FAIL Quickshell is '$now' after a kill while locked"; bad=1
+  fi
   now="$(in_session 'qs ipc call session locked' 2>/dev/null || true)"
   [[ $now == true ]] && echo "ok   a shell killed while locked comes back locked" ||
     { echo "FAIL the shell back from a kill while locked says locked '$now'"; bad=1; }
@@ -1879,11 +1921,17 @@ c_shell_supervisor() {
   shell_back "" 5 || { echo "FAIL a bare qs didn't start"; bad=1; }
   pid="$now"
   in_session "bash '$REPO/scripts/dot-session' restart-shell >>$QS_LOG 2>&1" &
-  shell_back "$pid" 6 || { echo "FAIL Quickshell is '$now' after restart-shell with no supervisor, was '$pid'"; bad=1; }
+  shell_back "$pid" 6 ||
+    { echo "FAIL Quickshell is '$now' after restart-shell with no supervisor, was '$pid'"; tail -20 "$QS_LOG"; bad=1; }
   pid="$now"
+  exits="$(shell_exits)"
   pkill -KILL -u "$USER_NAME" -x .quickshell-wra
-  shell_back "$pid" 7 && echo "ok   restart-shell puts an unsupervised shell under a supervisor ($pid -> $now)" ||
-    { echo "FAIL Quickshell is '$now' after a kill of a shell restart-shell started, was '$pid'"; tail -20 "$QS_LOG"; bad=1; }
+  if shell_back "$pid" 7; then
+    one_exit "$exits" "after a kill of a shell restart-shell started" &&
+      echo "ok   restart-shell puts an unsupervised shell under a supervisor ($pid -> $now)" || bad=1
+  else
+    echo "FAIL Quickshell is '$now' after a kill of a shell restart-shell started, was '$pid'"; tail -20 "$QS_LOG"; bad=1
+  fi
   in_session 'qs kill' >/dev/null 2>&1
   sleep 3
 
@@ -2032,9 +2080,10 @@ menu_latency() {
 # would, and KubaOS's own menu inside Quickshell, driven by the session's
 # keyboard (test/lib/vinput.py). `kotodama toggle` succeeds only when a menu
 # answers it. KubaOS's settings reach the Daemon, which finds nothing wrong
-# with them. The container has no logind and no Hyprland, so what an Extension
-# reports (`extension <name>: ...`) is listed, not fatal, and the Shortcuts View
-# is test/vm/menu-check's.
+# with them and sends the Selected text to KubaOS's Extension. The container
+# has no logind and no Hyprland, so what an Extension reports
+# (`extension <name>: ...`) is listed, not fatal, and the Shortcuts View is
+# test/vm/menu-check's.
 #
 # At 1280x800 the menu has no detail pane and more rows than Kotodama's own
 # menu (seven); at 1920x1080 it has the pane, and every View is walked through
@@ -2058,11 +2107,19 @@ c_menu() {
   menu_up 1920x1080 || { menu_stop "$MENU_DAEMON"; return 1; }
   out="$(in_session 'kotodama check' 2>&1 || true)"
   printf '%s\n' "$out" | sed 's/^/     kotodama check: /'
-  if grep -v -e '^extension ' -e '^No problems\.$' <<<"$out" | grep -q .; then
+  if grep -v -e '^Selected text: ' -e '^extension ' -e '^No problems\.$' <<<"$out" | grep -q .; then
     echo "FAIL the Daemon finds problems with the config"
     bad=1
   else
     echo "ok   no problems with KubaOS's settings"
+  fi
+  local selected sent_to_kubaos='^Selected text: sent to (.+, )?kubaos(, |;|$)'
+  selected="$(grep '^Selected text: ' <<<"$out" || true)"
+  if [[ $selected =~ $sent_to_kubaos && $selected != *'refused:'* ]]; then
+    echo "ok   the Selected text is sent to KubaOS's Extension, and no Extension is refused it"
+  else
+    echo "FAIL the Selected text isn't sent to KubaOS's Extension, or an Extension is refused it: ${selected:-no line}"
+    bad=1
   fi
 
   out="$(in_session 'kotodama config' 2>&1)" || { echo "FAIL kotodama config: $out"; bad=1; }
@@ -2385,7 +2442,7 @@ DESKTOP
   ((bad)) || echo "ok   Yazi, Tidy Downloads and the mounted drive's Eject Item are found"
 
   # The clock popup's Items, and a date query answered in the top row by its
-  # engine (crates/kubaos-clock), which the calculator can't read.
+  # engine (crates/kubaos-clock), above the calculator's answer to it.
   out="$(in_session "$query 'Open calendar' 'Add countdown' 'Add time zone' 'Calendar settings'" 2>&1)" ||
     { echo "FAIL querying the menu: $out"; bad=1; }
   for want in 'Open calendar:clock-open' 'Add countdown:clock-add-countdown' \
@@ -2482,6 +2539,14 @@ c_wallpaper_sets() {
   [[ -d $own && ! -L $own ]] && echo "ok   ~/Pictures/wallpapers is a real folder" ||
     { echo "FAIL ~/Pictures/wallpapers isn't a real folder"; return 1; }
   folders() { zrun 'dot-theme folders' | cut -f1 | tr '\n' ' '; }
+  # The whole shinjuku set as dot-theme lists it: its pictures and videos, posters left out.
+  local whole=0 f
+  shopt -s nullglob nocaseglob
+  for f in "$sys"/shinjuku/*.{jpg,jpeg,png,webp,mp4,webm,mkv,mov}; do
+    if [[ -f $f && $f != *.poster.* ]]; then whole=$((whole + 1)); fi
+  done
+  shopt -u nullglob nocaseglob
+  ((whole > 2)) || { echo "FAIL shinjuku has $whole wallpapers, too few to tell the whole set from its two picks"; return 1; }
 
   # The switch seeded the file (no install here) with today's sets.
   [[ "$(grep -v '^#' "$sets" 2>/dev/null | tr '\n' ' ')" == "cyberpunk japanese shinjuku " ]] &&
@@ -2558,7 +2623,7 @@ c_wallpaper_sets() {
     { echo "FAIL first boot without the default: current is $(zrun 'dot-theme current')"; bad=1; }
   expect_ok "dot-theme all-sets" zrun 'dot-theme all-sets' || bad=1
   got="$(grep -v '^#' "$sets" | tr '\n' ' ') / $(folders) / $(zrun 'dot-theme wallpapers' | grep -c "^shinjuku")"
-  [[ $got == "cyberpunk japanese shinjuku  / cyberpunk japanese shinjuku yours  / 6" ]] &&
+  [[ $got == "cyberpunk japanese shinjuku  / cyberpunk japanese shinjuku yours  / $whole" ]] &&
     echo "ok   all-sets: every set again, whole ($got)" || { echo "FAIL all-sets: $got"; bad=1; }
 
   # The Command menu's set Items: hide-set and show-set rewrite the sets file, and the last set
@@ -2578,7 +2643,7 @@ c_wallpaper_sets() {
   expect_ok "dot-theme show-set shinjuku" zrun 'dot-theme show-set shinjuku' || bad=1
   expect_ok "dot-theme show-set japanese" zrun 'dot-theme show-set japanese' || bad=1
   got="$(grep -v '^#' "$sets" | tr '\n' ' ') / $(zrun 'dot-theme wallpapers' | grep -c "^shinjuku")"
-  [[ $got == "shinjuku japanese  / 6" ]] && echo "ok   show-set shows the whole set, its picks gone ($got)" ||
+  [[ $got == "shinjuku japanese  / $whole" ]] && echo "ok   show-set shows the whole set, its picks gone ($got)" ||
     { echo "FAIL show-set: $got"; bad=1; }
   zrun 'dot-theme show-set yours' >/dev/null 2>&1 && { echo "FAIL show-set takes yours as a set"; bad=1; }
 
@@ -3756,7 +3821,7 @@ c_suite_proto() {
   local frag="$USER_HOME/.config/mise/conf.d/kubaos-proto.toml" pathconf="$USER_HOME/.config/mise/conf.d/kubaos-proto_path.toml"
   local proto_home="$USER_HOME/.local/share/proto" installs="$USER_HOME/.local/share/mise/installs"
   local shims="$USER_HOME/.local/share/mise/shims" migration=("$REPO"/migrations/user/*-proto-on-mise.sh)
-  local out before gen path moon i
+  local out before gen path moon i newest
   install_kubaos || return 1
   user_flake "$u" || return 1
   as_user cp "$REPO/user-flake/home.nix" "$u/home.nix"
@@ -3835,17 +3900,21 @@ c_suite_proto() {
   echo "ok   a folder pinning proto 0.62.3, moon 2.6.3 and Node 22 runs them there in a login and an interactive shell (proto through proto run), the Node Suite's 26 everywhere else"
   expect_ok "kubaos suite remove node" kz 'kubaos suite remove node --foreground' || return 1
 
-  # An upgrade, from a fragment asking for 0.62.
+  # An upgrade, from a fragment asking for 0.62, moves past the catalog's 0.63 to the newest
+  # proto release.
+  newest="$(zrun "cd / && mise ls-remote aqua:moonrepo/proto" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | tail -1)"
+  [[ -n $newest ]] || { echo "FAIL mise lists no proto release"; return 1; }
   as_user sed -i 's/"0\.63"/"0.62"/' "$frag"
   zrun 'cd / && MISE_YES=1 mise install && MISE_YES=1 mise lock --global && MISE_YES=1 mise prune --tools' >"$LOGS/proto-behind.log" 2>&1 &&
     [[ $(zrun 'proto --version') == "proto 0.62."* ]] ||
     { echo "FAIL setting proto back to 0.62"; tail -5 "$LOGS/proto-behind.log"; return 1; }
   out="$(kz 'kubaos suite upgrade proto --no-switch' 2>&1)" ||
     { echo "FAIL kubaos suite upgrade proto"; printf '%s\n' "$out" | tail -20; return 1; }
-  grep -qE '^upgraded proto: aqua:moonrepo/proto 0\.62 → 0\.63 \(0\.63\.[0-9]+\)$' <<<"$out" && grep -qx '"aqua:moonrepo/proto" = "0.63"' "$frag" &&
-    [[ $(zrun 'proto --version') == "proto 0.63."* && -z $(find "$installs/aqua-moonrepo-proto" -mindepth 1 -maxdepth 1 -type d -name '0.62*') ]] ||
-    { echo "FAIL upgrade: not 0.62 → 0.63 in the fragment with 0.62 pruned"; printf '%s\n' "$out"; cat "$frag"; return 1; }
-  echo "ok   kubaos suite upgrade proto: 0.62 → 0.63, the fragment rewritten, 0.62 pruned"
+  grep -qxF "upgraded proto: aqua:moonrepo/proto 0.62 → ${newest%.*} ($newest)" <<<"$out" &&
+    grep -qxF "\"aqua:moonrepo/proto\" = \"${newest%.*}\"" "$frag" &&
+    [[ $(zrun 'proto --version') == "proto $newest" && -z $(find "$installs/aqua-moonrepo-proto" -mindepth 1 -maxdepth 1 -type d -name '0.62*') ]] ||
+    { echo "FAIL upgrade: not 0.62 → ${newest%.*} ($newest) in the fragment with 0.62 pruned"; printf '%s\n' "$out"; cat "$frag"; return 1; }
+  echo "ok   kubaos suite upgrade proto: 0.62 → ${newest%.*} ($newest), the fragment rewritten, 0.62 pruned"
 
   out="$(kz 'kubaos suite remove proto --foreground' 2>&1)" ||
     { echo "FAIL kubaos suite remove proto"; printf '%s\n' "$out" | tail -20; return 1; }
@@ -4131,10 +4200,10 @@ c_bluetooth() {
     [[ -s $state ]] && break
     sleep 0.1
   done
-  if [[ $(cat "$state" 2>/dev/null) == '{"agent":false,"prompt":null,"pairing":[],"errors":{}}' ]]; then
+  if [[ $(cat "$state" 2>/dev/null) == '{"agent":false,"prompt":null,"pairing":[],"errors":{},"rssi":{}}' ]]; then
     echo "ok   the agent writes its state, unregistered with no bluetoothd (${i}00 ms)"
   else
-    echo "FAIL the agent wrote no state to $state:"
+    echo "FAIL the agent's state in $state isn't the unregistered one with no bluetoothd:"
     cat "$state" "$LOGS/bluetooth-agent.log" 2>/dev/null
     bad=1
   fi
@@ -4546,7 +4615,8 @@ c_inotify() {
 }
 
 # `dot-session leave`, with a systemctl and a loginctl that log their
-# arguments: the stop of graphical-session.target comes before the action.
+# arguments and a busctl that answers for logind: the stop of
+# graphical-session.target comes before the action.
 leave_order() {
   local dir action want cmd rc=0
   dir="$(mktemp -d)"
@@ -4554,6 +4624,9 @@ leave_order() {
     printf '#!/bin/sh\necho "%s $*" >>"%s/calls"\n' "$cmd" "$dir" >"$dir/$cmd"
     chmod 0755 "$dir/$cmd"
   done
+  # logind takes the action and no app holds a lock: the harness runs no logind to ask.
+  printf '#!/bin/sh\ncase "$1" in call) echo "s \\"yes\\"" ;; get-property) echo "s \\"\\"" ;; *) exit 1 ;; esac\n' >"$dir/busctl"
+  chmod 0755 "$dir/busctl"
   chown -R "$USER_NAME:" "$dir"
   for action in reboot poweroff logout; do
     rm -f "$dir/calls"
@@ -4690,9 +4763,9 @@ c_updaters() {
 
 # The boot splash under Xvfb (Plymouth's X11 renderer), in each mode the
 # machine runs it in: on boot the sign comes on and stays lit; on shutdown
-# and reboot (the modes plymouth-poweroff and plymouth-reboot use) it starts
-# lit and goes to black within a few seconds. A script Plymouth can't run
-# draws nothing, so this fails on that too.
+# and reboot (the modes plymouth-poweroff and plymouth-reboot use) it draws
+# its dark backdrop and nothing on it. A script Plymouth can't run draws
+# nothing, which is black, so this fails on that too.
 c_splash() {
   local theme=/usr/share/plymouth/themes/kubaos unit mode f
   for unit in poweroff:shutdown reboot:reboot; do
@@ -4715,41 +4788,46 @@ c_splash() {
   for _ in $(seq 50); do [[ -S /tmp/.X11-unix/X93 ]] && break; sleep 0.1; done
   splash_mode boot lit-by 6 || bad=1
   for mode in shutdown reboot; do
-    splash_mode "$mode" lit-at 0.3 lit || bad=1
-    splash_mode "$mode" black-by 6 || bad=1
+    splash_mode "$mode" lit-at 0.3 dark || bad=1
+    splash_mode "$mode" lit-at 3 dark || bad=1
   done
   kill "$xvfb" 2>/dev/null
   return "$bad"
 }
 
-# The shutdown-splash system migration on a machine without its units, then
-# a second run, which changes nothing. Plymouth's shutdown units wait for
-# user.slice, the waiter is wanted by every target that ends the machine, and
-# with no plymouthd running its condition fails, so nothing waits.
+# The shutdown-splash system migration on a machine an older release left: no drop-ins, and
+# the unit that held the poweroff for the sign's switch-off enabled. Plymouth's shutdown units
+# then wait for user.slice, the splash quits with its frame kept, and the old unit is gone. Then
+# a second run, which changes nothing.
 shutdown_splash_migration() {
   local mig out unit
   mig="$(ls "$REPO"/migrations/system/*-shutdown-splash.sh)"
-  systemctl disable kubaos-shutdown-splash.service >/dev/null 2>&1 || true
-  rm -rf /etc/systemd/system/plymouth-{poweroff,reboot,halt,kexec}.service.d \
-    /etc/systemd/system/kubaos-shutdown-splash.service
+  rm -rf /etc/systemd/system/plymouth-{poweroff,reboot,halt,kexec,quit}.service.d
+  printf '[Service]\nType=oneshot\nExecStart=/bin/true\n\n[Install]\nWantedBy=poweroff.target\n' \
+    >/etc/systemd/system/kubaos-shutdown-splash.service
+  systemctl enable kubaos-shutdown-splash.service >/dev/null 2>&1
 
   out="$(KUBAOS_DIR="$REPO" bash -euo pipefail "$mig" 2>&1)" || { echo "FAIL $mig:"; echo "$out" | tail; return 1; }
 
   for unit in poweroff reboot halt kexec; do
     grep -qx 'After=user.slice' "/etc/systemd/system/plymouth-$unit.service.d/kubaos-after-session.conf" 2>/dev/null ||
       { echo "FAIL plymouth-$unit.service isn't ordered after user.slice"; return 1; }
-    [[ -L /etc/systemd/system/$unit.target.wants/kubaos-shutdown-splash.service ]] ||
-      { echo "FAIL $unit.target doesn't want kubaos-shutdown-splash.service"; return 1; }
+    [[ ! -e /etc/systemd/system/$unit.target.wants/kubaos-shutdown-splash.service ]] ||
+      { echo "FAIL $unit.target still wants kubaos-shutdown-splash.service"; return 1; }
   done
-  out="$(systemd-analyze verify /etc/systemd/system/kubaos-shutdown-splash.service 2>&1)" ||
-    { echo "FAIL systemd-analyze verify kubaos-shutdown-splash.service:"; echo "$out"; return 1; }
-  ! plymouth --ping 2>/dev/null || { echo "FAIL plymouth --ping answers with no plymouthd"; return 1; }
+  [[ ! -e /etc/systemd/system/kubaos-shutdown-splash.service ]] ||
+    { echo "FAIL kubaos-shutdown-splash.service is still installed"; return 1; }
+  grep -q '^ExecStart=-/bin/sh -c .*getty@tty1.service.d/autologin.conf.*plymouth quit --retain-splash' \
+    /etc/systemd/system/plymouth-quit.service.d/kubaos-retain-splash.conf 2>/dev/null ||
+    { echo "FAIL plymouth-quit.service doesn't keep the splash's last frame for tty1's autologin"; return 1; }
+  grep -qF '0x4B3A' /etc/profile.d/kubaos-console.sh 2>/dev/null ||
+    { echo "FAIL a bash login on tty1 doesn't get the console back from the splash's frame"; return 1; }
   out="$(KUBAOS_DIR="$REPO" bash -euo pipefail "$mig" 2>&1)" || { echo "FAIL $mig, run again:"; echo "$out" | tail; return 1; }
   if grep -E '^\s+\+ |creating|replacing' <<<"$out"; then
     echo "FAIL the shutdown-splash migration changed something on its second run (above)"
     return 1
   fi
-  echo "ok   the shutdown-splash migration: Plymouth after user.slice, the waiter wanted and skipped with no plymouthd"
+  echo "ok   the shutdown-splash migration: Plymouth after user.slice, the frame kept on quit for the autologin, the console given back, the old waiter gone"
 }
 
 # The boot-theme-tokens system migration on a machine whose themes an older
@@ -4757,10 +4835,16 @@ shutdown_splash_migration() {
 # GRUB's theme with its old fonts. It installs both themes, Geist Mono and the
 # .pf2 fonts theme.txt names, removes the fonts neither uses, and the hook
 # links the monospace font the theme has; in a container it leaves the
-# initramfs and grub.cfg alone. Then a second run, which changes nothing.
+# initramfs and grub.cfg alone. Then a second run, which changes nothing, and
+# a run on a machine with a tall panel, which takes the @2x theme. The
+# container shows the host's screens under /sys/class/drm, so every run is
+# given its own list of screens (KUBAOS_DRM_DIR), first an empty one.
 boot_theme_migration() {
-  local mig out ply=/usr/share/plymouth/themes/kubaos grub=/boot/grub/themes/kubaos spec ttf name dest
+  local mig out drm ply=/usr/share/plymouth/themes/kubaos grub=/boot/grub/themes/kubaos spec ttf name dest
+  local -x KUBAOS_DRM_DIR
   mig="$(ls "$REPO"/migrations/system/*-boot-theme-tokens.sh)"
+  drm="$(mktemp -d)"
+  KUBAOS_DRM_DIR="$drm"
   rm -rf "$ply" "$grub"
   install -d "$ply" "$grub"
   echo '# the theme of an older release' >"$ply/kubaos.script"
@@ -4793,7 +4877,18 @@ boot_theme_migration() {
     echo "FAIL the boot-theme-tokens migration changed something on its second run (above)"
     return 1
   fi
-  echo "ok   the boot-theme-tokens migration: both themes, Geist Mono and GRUB's fonts, nothing on a second run"
+
+  install -d "$drm/card1-eDP-1"
+  echo connected >"$drm/card1-eDP-1/status"
+  echo 2880x1800 >"$drm/card1-eDP-1/modes"
+  out="$(KUBAOS_DIR="$REPO" bash -euo pipefail "$mig" 2>&1)" || { echo "FAIL $mig, with a tall panel:"; echo "$out" | tail; return 1; }
+  cmp -s "$REPO/system/files/grub/kubaos/theme@2x.txt" "$grub/theme.txt" ||
+    { echo "FAIL a 2880x1800 panel didn't get the @2x GRUB theme"; return 1; }
+  while IFS= read -r spec; do
+    IFS='|' read -r ttf _ _ name <<<"$spec"
+    [[ -s $grub/$name.pf2 ]] || { echo "FAIL no $grub/$name.pf2 for $ttf, which theme@2x.txt names"; return 1; }
+  done < <(bash -c 'source "$1/system/lib.sh"; grub_theme_fonts "$1/system/files/grub/kubaos/theme@2x.txt"' _ "$REPO")
+  echo "ok   the boot-theme-tokens migration: both themes, Geist Mono and GRUB's fonts, nothing on a second run, the @2x theme on a tall panel"
   plymouth_hook_fonts || return 1
 }
 

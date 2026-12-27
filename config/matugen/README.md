@@ -77,6 +77,7 @@ written by hand.
 | Template | Output | Notes |
 |---|---|---|
 | `colors.json` | `colors.json` | Flat M3 keys + `wallpaper` + `mode`, for Quickshell |
+| `colors-night.json` | `colors-night.json` | The same keys in the dark scheme whatever the mode, `mode` always `dark`: the lock screen's night scheme |
 | `tmux.conf` | `tmux.conf` | Generated. A `@color_<role>` option per role, hue and `dim` |
 | `ghostty` | `ghostty` | Generated. ANSI 1-6 from the harmonized `[config.custom_colors]` (Tokyo Night's hues as seeds) |
 | `nvim.lua` | `nvim.lua` | Generated. `return { primary = "#...", ... }`: every role of the tokens, `red green yellow blue magenta cyan` for syntax, `dim`, `mode` |

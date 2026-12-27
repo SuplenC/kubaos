@@ -14,6 +14,9 @@
 
 use crate::tokens;
 
+/// How many of its own float steps a summed length may be off what it stands for.
+const FLOAT_STEPS: f32 = 4.0;
+
 /// Device pixels per logical pixel.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Scale(f32);
@@ -60,8 +63,11 @@ impl Scale {
 
     /// `logical` moved up to the next whole device pixel, in logical pixels.
     pub fn snap_up(self, logical: f32) -> f32 {
-        // A hair under a whole pixel is that pixel: float error must not add a row.
-        (logical * self.0 - 1e-3).ceil() / self.0
+        // A hair over a whole pixel is that pixel: float error must not add a row. Far down a long
+        // page the length's own float steps are more than the hair.
+        let device = logical * self.0;
+        let hair = (device.abs() * f32::EPSILON * FLOAT_STEPS).max(1e-3);
+        (device - hair).ceil() / self.0
     }
 
     /// A hairline's width in logical pixels: one device pixel at this scale.

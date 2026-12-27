@@ -6,7 +6,7 @@ import "samples.js" as Samples
 // `crates/kubaos-specimen/src/pages/components/icon_tiles.rs` draws with `kubaos-ui`, box for box.
 K.Section {
     title: "Icon tiles and badges"
-    description: "Every row's icon on one tile, a symbol until a picture loads, so rows read the same size: small, regular and large, an app's icon, a photo, a critical one. Then badges, a count or a dot over an icon's corner, the accent's for something unread. Last, the initial of an app that names no symbol, at each size."
+    description: "Every row's icon on one tile, a symbol until a picture loads, so rows read the same size: small, regular and large, an app's icon, a photo, a critical one. Then badges, a count or a dot over an icon's corner, the accent's for something unread. Then the initial of an app that names no symbol, at each size. Last, app icons on every size: plates, which fill the tile whatever margin their file leaves, and shapes, which sit inside it; and the rows of one list, each tile one size."
 
     K.Stack {
         gap: K.Tokens.space.s16
@@ -89,6 +89,164 @@ K.Section {
                     name: modelData.name
                     size: modelData.size
                 }
+            }
+        }
+
+        // KubaOS's own icon, then one of each kind a theme ships, the mockups' `site/app-icons.ts`:
+        // a plate in a wide margin, a disc, a glyph and a wide logo.
+        K.Row {
+            gap: K.Tokens.space.s48
+            align: "centre"
+
+            Repeater {
+                model: ["branding/png/kubaos-icon-128.png", ...["plate", "disc", "star", "wide"].map(name => `design/mockups/src/assets/icon-tile/${name}.svg`)]
+
+                K.Row {
+                    id: sized
+
+                    required property string modelData
+
+                    gap: K.Tokens.space.s16
+                    align: "centre"
+
+                    Repeater {
+                        model: ["Sm", "Md", "Lg"]
+
+                        K.IconTile {
+                            required property string modelData
+
+                            icon: "terminal"
+                            size: modelData
+                            source: Qt.resolvedUrl(`../../../${sized.modelData}`)
+                        }
+                    }
+                }
+            }
+        }
+
+        K.Row {
+            gap: K.Tokens.space.s48
+
+            K.Stack {
+                gap: K.Tokens.space.s12
+
+                Beside {
+                    title: "KubaOS"
+                    under: "Updates are ready"
+
+                    K.IconTile {
+                        icon: "terminal"
+                        source: Qt.resolvedUrl("../../../branding/png/kubaos-icon-128.png")
+                    }
+                }
+
+                Beside {
+                    title: "Aiko"
+                    under: "Sent a photo"
+
+                    K.IconTile {
+                        photo: Samples.picture(K.Tokens.color.primary, K.Tokens.color.cold)
+                    }
+                }
+
+                Beside {
+                    title: "Shinjuku-5G"
+                    under: "Connected · 5 GHz"
+
+                    K.IconTile {
+                        icon: "wifi"
+                        accent: true
+                    }
+                }
+
+                Beside {
+                    title: "English (US)"
+                    under: "A layout"
+
+                    K.IconTile {
+                        icon: "keyboard"
+                    }
+                }
+
+                Beside {
+                    title: "Battery"
+                    under: "5% left: plug in now"
+
+                    K.IconTile {
+                        icon: "warning"
+                        danger: true
+                    }
+                }
+            }
+
+            K.Row {
+                gap: K.Tokens.space.s16
+                align: "centre"
+
+                Repeater {
+                    model: ["Sm", "Md", "Lg"]
+
+                    K.IconTile {
+                        required property string modelData
+
+                        icon: "wifi"
+                        size: modelData
+                    }
+                }
+            }
+
+            // An app that names no symbol, its icon in its initial's place.
+            K.Row {
+                gap: K.Tokens.space.s16
+                align: "centre"
+
+                Repeater {
+                    model: ["Sm", "Md", "Lg"]
+
+                    K.IconTile {
+                        required property string modelData
+
+                        icon: ""
+                        name: "KubaOS"
+                        size: modelData
+                        source: Qt.resolvedUrl("../../../branding/png/kubaos-icon-128.png")
+                    }
+                }
+            }
+
+            K.IconTile {
+            }
+        }
+    }
+
+    // A tile beside its words, as the row it sits in lays it out.
+    component Beside: K.Row {
+        id: beside
+
+        required property string title
+        required property string under
+        default property alias tile: holder.data
+
+        gap: K.Tokens.space.s12
+        align: "centre"
+
+        Item {
+            id: holder
+
+            implicitWidth: childrenRect.width
+            implicitHeight: childrenRect.height
+        }
+
+        K.Stack {
+            K.Text {
+                text: beside.title
+                style: K.Tokens.type.body_strong
+            }
+
+            K.Text {
+                text: beside.under
+                style: K.Tokens.type.small
+                color: K.Tokens.color.on_surface_variant
             }
         }
     }

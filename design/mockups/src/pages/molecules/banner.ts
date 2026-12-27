@@ -50,6 +50,8 @@ const SECURE_BOOT: BannerOptions = {
 const LIST = "var(--size-column)";
 
 const SPACES = "[Super] [Tab] goes to the next workspace.";
+/** A feed's words, which name no keys: its brackets are words. */
+const FEED: BannerOptions = { tone: "Warning", icon: "warning", title: "Strong wind until 18:00", body: "Gusts of 70 km/h [Bft 8] from the west.", plain: true };
 const RESIZE = "Hold [Super] and drag with the right button to resize a window from anywhere on it; the left button moves it.";
 
 /** How each tone reads, and when it is used. */
@@ -147,6 +149,7 @@ export default page<"rest">({
     { name: "Tip inside a card", for: "a line under its setting, the symbol first", sample: () => within(LIST, tipLine(SPACES, true)) },
     { name: "Tip inside, wrapping", for: "the rail down every line", sample: () => within("var(--size-find)", tipLine(RESIZE, true)) },
     { name: "Tip inside, no symbol", for: "the rail and the words alone", sample: () => within(LIST, tipLine(SPACES, false)) },
+    { name: "Plain words", for: "`plain`: a feed's words, `[…]` and all, never a key", sample: () => plain(FEED) },
   ]),
   sizes: [
     { name: "Regular", for: "a page's: subheading over body, `space.s16` in", sample: () => plain(SAMPLE.Info) },

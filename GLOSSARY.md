@@ -112,6 +112,10 @@ _Avoid_: Slot, monitor index, pairing
 A **Desk position**'s workspaces 1-10, a block of Hyprland ids owned by that position whatever screen stands there; while no screen holds the position its group waits on the primary screen under the same numbers, shown apart in the bar. The user can pin screens to a group by description, in `desktop/workspaces/groups.toml` of the **User layer**, and give it a name: a pinned screen shows its group wherever it is plugged in, the first listed winning when two of a group's screens are; the laptop panel can be pinned too, and holds no group while its lid is closed.
 _Avoid_: Group (Hyprland's tabbed windows), merged workspaces, guests
 
+**Overview**:
+The shell's full-screen view of every workspace of every **Workspace group**, on every screen at once, where windows and workspaces are carried between workspaces, groups and screens.
+_Avoid_: Exposé, Mission Control, workspace switcher
+
 ## Devices
 
 **Phone link**:

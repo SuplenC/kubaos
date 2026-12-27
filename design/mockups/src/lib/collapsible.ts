@@ -20,8 +20,9 @@ import { type Pinned, pin } from "./control.ts";
 import { focusRing } from "./focus.ts";
 import { withHint } from "./hint.ts";
 import { icon } from "./icon.ts";
-import { filling, row } from "./layout.ts";
-import { probe, variant } from "./probe.ts";
+import { filling, row, stack } from "./layout.ts";
+import { declare, probe, variant } from "./probe.ts";
+import { glide } from "./scroll.ts";
 import { clamped } from "./text.ts";
 
 export interface CollapsibleOptions {
@@ -57,11 +58,11 @@ export function collapsible(options: CollapsibleOptions): HTMLElement {
   pin(header, options.pinned);
   const chevron = icon("expand_more", "var(--type-body_strong-icon)", "var(--mark)");
   chevron.classList.add("k-collapsible-chevron");
-  const title = clamped(options.title, "body_strong");
+  const title = declare(clamped(options.title, "body_strong"), { variable: true });
   title.style.color = "var(--title)";
-  const line = row("s12", "centre", chevron, filling(title));
+  const line = row("s12", "centre", chevron, filling(stack(0, "start", title)));
   if (options.summary !== undefined) {
-    const summary = clamped(options.summary, "label");
+    const summary = declare(clamped(options.summary, "label"), { variable: true });
     summary.classList.add("k-collapsible-summary");
     summary.style.color = "var(--mark)";
     line.append(summary);
@@ -120,8 +121,8 @@ export function collapsible(options: CollapsibleOptions): HTMLElement {
     const zoom = view.clientHeight / box.height || 1;
     const by = at.top < box.top ? at.top - box.top : at.bottom > box.bottom ? at.bottom - box.bottom : 0;
     if (by === 0) return;
-    const reduced = part.closest("[data-reduced]") !== null;
-    view.scrollBy({ top: by * zoom, behavior: reduced ? "instant" : "smooth" });
+    if (part.closest("[data-reduced]") !== null) view.scrollTop += by * zoom;
+    else glide(view, view.scrollTop + by * zoom);
   }
 
   // The room eases between nothing and what it holds, which only layout knows: its height in the

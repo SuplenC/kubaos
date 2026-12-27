@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.services
+import qs.modules.overview
 
 // Entry points for `qs ipc call <target> <function>`, bound in Hyprland.
 // The table in docs/CONTRACTS.md is the source of truth; keep them in sync.
@@ -30,6 +31,27 @@ Scope {
     }
 
     IpcHandler {
+        target: "audio"
+
+        // The Audio panel, under the mute pill: opened, or closed if it is open. Its keybind and
+        // the Command menu call it, so it opens as a key opens it.
+        function toggle(): void {
+            Panels.toggleByKey("audio");
+        }
+
+        // The Command menu's Audio device: the panel's one default picked by its key, as the
+        // panel picks it, answering the key, or "" for one the shell's device list doesn't hold;
+        // and the key of the one in use.
+        function device(key: string): string {
+            return Audio.pickDefault(key) ? key : "";
+        }
+
+        function chosen(): string {
+            return Audio.chosen?.key ?? "";
+        }
+    }
+
+    IpcHandler {
         target: "bluetooth"
 
         // Whether Nearby lists the devices that send no name: show or hide. Remembered.
@@ -41,11 +63,28 @@ Scope {
         }
     }
 
+    // The Overview, on every screen at once.
+    IpcHandler {
+        target: "overview"
+
+        function toggle(): void {
+            Overview.toggle();
+        }
+
+        function open(): void {
+            Overview.show();
+        }
+
+        function close(): void {
+            Overview.hide("", "", null);
+        }
+    }
+
     IpcHandler {
         target: "powermenu"
 
         function toggle(): void {
-            Panels.toggle("powermenu");
+            Overview.togglePowerMenu();
         }
     }
 
@@ -56,10 +95,18 @@ Scope {
             Panels.toggle("wallpaper");
         }
 
-        // The picker on its settings tab.
-        function settings(): void {
-            Wallpapers.openSettings = true;
+        // The picker opened on a view: picture, desktop or lock; already open, it goes to that
+        // view. Locked, nothing opens.
+        function view(name: string): string {
+            if (!["picture", "desktop", "lock"].includes(name))
+                return `unknown view '${name}': picture, desktop or lock`;
+            if (Session.locked)
+                return "locked: the wallpaper picker opens once the session is unlocked";
+            // Open first: the panel moving to the focused screen shuts the other screen's gallery
+            // before the view is asked for, so the one opening takes it.
             Panels.open("wallpaper");
+            Wallpapers.openOn = name;
+            return name;
         }
 
         // Wallpaper motion: always, ac or never. Remembered.
@@ -111,51 +158,65 @@ Scope {
         target: "clock"
 
         function toggle(): void {
-            Panels.toggle("clock");
+            if (Panels.current === "clock")
+                Panels.close();
+            else
+                Time.openOn("clock", "home");
         }
 
-        function settings(): void {
-            Time.show("settings", "");
+        // The card on home's weather.
+        function weather(): void {
+            Time.openOn("weather", "home");
         }
 
-        // The popup with `text` in its date search.
+        // The card with the day `text` lands on picked: `next friday`, `days until christmas`.
         function search(text: string): void {
-            Time.show("", text);
+            Time.search(text);
         }
 
-        // Starts a timer (25m, 1h30m, 90 seconds); a notification says
-        // when it rings, or why it didn't start.
+        // Starts a timer (25m, 1h30m, 90 seconds, pasta 10 min); a notification says why it
+        // didn't. The time-keeping pill shows it.
         function timer(duration: string): void {
-            Time.startTimer(duration, error => {
+            Time.make(duration, "timer", error => {
                 if (error !== "")
                     Time.notify("No timer", error);
-                else
-                    Time.notify("Timer", `${Time.left(Time.timerTotal)}, rings at ${Qt.formatDateTime(new Date(Time.timerEnd), Time.timeFormat)}`);
             });
         }
 
-        // Sets an alarm (7:30, 6pm, friday 17:00), and says when.
+        // Sets an alarm (7:30, 6pm, friday 17:00, 7:30 weekdays); a notification says why it
+        // didn't.
         function alarm(time: string): void {
-            Time.addAlarm(time, error => {
+            Time.make(time, "alarm", error => {
                 if (error !== "")
                     Time.notify("No alarm", error);
-                else
-                    Time.notify("Alarm", Time.alarms.map(a => a.label).join(", "));
             });
         }
 
-        // Starts or stops the stopwatch, with the popup open on it.
+        // Starts the stopwatch, or stops it and runs it on; the pill shows it.
         function stopwatch(): void {
-            Time.toggleStopwatch();
-            Time.show("stopwatch", "");
+            Time.keep("toggle", "stopwatch", "");
         }
 
-        // JSON: whether the engine runs, today, the zones, countdowns,
-        // timer, stopwatch and alarms, and whether the popup is open.
+        // JSON: whether the engine runs, today, the zones, the countdowns' names,
+        // the time-keeping things, what rings and when the next is due, and
+        // whether the popup is open.
         function status(): string {
             return JSON.stringify(Object.assign(Time.status(), {
                 open: Panels.current === "clock"
             }));
+        }
+    }
+
+    IpcHandler {
+        target: "timekeeping"
+
+        // The time-keeping sheet, under its pill: opened, or closed if it is open.
+        function toggle(): void {
+            Panels.toggle("timekeeping");
+        }
+
+        function open(): void {
+            Panels.open("timekeeping");
         }
     }
 

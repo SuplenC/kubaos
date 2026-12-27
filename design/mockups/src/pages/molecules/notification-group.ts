@@ -77,7 +77,7 @@ export default page<Shown>({
   slug: "notification-group",
   title: "NotificationGroup",
   lede: "One app's notifications as one thing: a stack, a preview under the pointer, opened in place.",
-  code: { qml: "NotificationGroup", unbuilt: "QML: still the shell's CardGroup" },
+  code: { qml: "NotificationGroup" },
   stage: {
     live: () => held(SLACK, { live: true, fan: 0 }),
     hint: "rest the pointer on it; click opens",

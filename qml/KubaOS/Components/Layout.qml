@@ -36,6 +36,12 @@ Item {
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
 
+    // How a pass put off, or asked for from outside, lays the layout out. A layout being torn down
+    // can still be waiting in `Qt.callLater`, in `FrameQueue` or in its parent's pass with its
+    // functions gone, and even asking whether `relayout` is there makes Qt warn, while a signal's
+    // handler in a cleared context does nothing.
+    signal relayoutDue()
+
     // What the layout last arranged, to skip arranging again when nothing it reads has changed.
     // HAZARD: keep these in this object. Declared on the layout itself, they make Qt 6.11 evaluate
     // the bindings of the grids in the specimen's Repeater delegates with no context (`root` and
@@ -74,7 +80,7 @@ Item {
     function managed(): list<Item> {
         const kids = [];
         for (const kid of root.children) {
-            if (kid.visible && typeof kid.itemAt !== "function")
+            if (kid.visible && kid.hung !== true && typeof kid.itemAt !== "function")
                 kids.push(kid);
         }
         return kids;
@@ -103,7 +109,9 @@ Item {
 
     // Lays `kid` out at once when it is laid out at all, so its size is read fresh.
     function settle(kid: Item): void {
-        if (typeof kid.relayout === "function")
+        if (typeof kid.relayoutDue === "function")
+            kid.relayoutDue();
+        else if (typeof kid.relayout === "function")
             kid.relayout();
     }
 
@@ -111,6 +119,10 @@ Item {
     // reads has changed since it last did. Its width counts only when it fills: otherwise its
     // children are measured in `room` alone.
     function relayout(): void {
+        // A pass put off to the next frame can reach a layout whose context a closing Loader has
+        // cleared, where its functions are gone and no global resolves.
+        if (typeof Math === "undefined")
+            return;
         if (!root.visible)
             return;
         const sameWidth = !root.fillWidth || root.width === root.laid.width;
@@ -144,7 +156,7 @@ Item {
         if (!root)
             return;
         root.laid.dirty = true;
-        Qt.callLater(root.relayout);
+        Qt.callLater(root.relayoutDue);
         K.FrameQueue.add(root, root.Window.window);
     }
 
@@ -189,6 +201,7 @@ Item {
         root.schedule();
     }
 
+    onRelayoutDue: root.relayout()
     onChildrenChanged: {
         if (root.laid.completed)
             root.track();

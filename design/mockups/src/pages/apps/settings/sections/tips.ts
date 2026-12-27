@@ -30,8 +30,8 @@ export const TIPS: readonly SectionTips[] = [
       "night-wallpaper": "[Super] [Ctrl] [Space] opens the wallpaper picker from anywhere.",
       // config/kotodama/kubaos.toml: "Animate wallpaper always" / "on AC" / "Never animate wallpaper".
       "wallpaper-motion": "Press [Super] [Space] and type “animate wallpaper” to change it from anywhere.",
-      // crates/kotodama-kubaos/src/shell.rs: "Focus stutter: on/off".
-      flicker: "Press [Super] [Space] and type “focus stutter” to turn it on or off from anywhere.",
+      // crates/kotodama-kubaos/src/shell.rs: "Neon flicker: on/off".
+      flicker: "Press [Super] [Space] and type “neon flicker” to turn it on or off from anywhere.",
       // config/kotodama/kubaos.toml: "Dark cursor", "Accent cursor", "Classic cursor", "Set cursor size".
       "cursor-style": "Press [Super] [Space] and type “cursor” to change its look or size from anywhere.",
     },

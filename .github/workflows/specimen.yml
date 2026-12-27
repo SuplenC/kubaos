@@ -1,10 +1,13 @@
 # The specimen's pictures, which docs/DESIGN.md shows. The repo doesn't keep
 # them: on each push to main, `kubaos-specimen shots` and `qml-specimen shots`
 # render every page, and the iced pages at 1×, light and dark, and the QML
-# components page at 1× and 1.5×, dark, are pushed to the image-only branch
-# chore/shots-specimen as one commit with no history. A pull request's own
-# pictures come from `just shots specimen` (docs/agents/design-pr-loop.md),
-# and its design checks run in check.yml.
+# components page and "Shell only" page at 1× and 1.5×, dark, are pushed to the
+# image-only branch chore/shots-specimen as one commit with no history: the QML
+# ones as qml/components-MODE-SCALEx.png and qml/shell-only-MODE-SCALEx.png.
+# Both sides draw those pages a part at a time (the head, then each section
+# alone), and each page's parts are joined one under another into one picture. A pull
+# request's own pictures come from `just shots specimen`
+# (docs/agents/design-pr-loop.md), and its design checks run in check.yml.
 #
 # Two jobs, so the one whose token can push runs none of the repo's code:
 # `render` only reads, and `publish` pushes the pictures `render` uploaded.
@@ -88,11 +91,28 @@ jobs:
       # release build would compile iced afresh.
       - name: Render
         run: |
-          nix develop --command cargo run -q -p kubaos-specimen -- shots out/iced
-          nix run .#checks.x86_64-linux.qml-specimen -- shots out/qml
+          nix develop --command cargo run -q -p kubaos-specimen -- shots out/iced >out/iced.txt
+          nix run .#checks.x86_64-linux.qml-specimen -- shots out/qml >out/qml.txt
           mkdir -p shots/qml
-          cp out/iced/*-1x.png shots/
-          cp out/qml/components-dark-1x.png out/qml/components-dark-1.5x.png shots/qml/
+          for picture in out/iced/*-1x.png; do
+            [[ $(basename "$picture") == components-* ]] || cp "$picture" shots/
+          done
+          # join LIST PAGE MODE SCALE: PAGE's parts at MODE and SCALE, in the order LIST, the
+          # renderer's output, wrote them, one under another into PAGE-MODE-SCALEx.png in the
+          # folder of LIST's pictures in shots/.
+          join() {
+            local out=shots/$2-$3-$4x.png
+            if [[ $1 == out/qml.txt ]]; then out=shots/qml/$2-$3-$4x.png; fi
+            mapfile -t parts < <(grep -oE "^[^ :]*/$2-[a-z0-9-]+-$3-${4//./\\.}x\.png" "$1")
+            nix shell --inputs-from . nixpkgs#imagemagick --command \
+              magick -limit height 400KP "${parts[@]}" -append "$out"
+          }
+          join out/iced.txt components dark 1
+          join out/iced.txt components light 1
+          join out/qml.txt components dark 1
+          join out/qml.txt components dark 1.5
+          join out/qml.txt shell-only dark 1
+          join out/qml.txt shell-only dark 1.5
 
       - name: Upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

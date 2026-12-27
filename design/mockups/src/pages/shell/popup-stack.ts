@@ -1,6 +1,5 @@
-// The PopupStack page: `docs/design/components/popup-stack.md`, the shell's `Popups.qml`,
-// `ToastList.qml`, `PopupHold.qml` and `PopupsBelow.qml` today. New notifications as toasts under the
-// bell, each a two-line NotificationPopup on its own glass with its own time, one per app; a critical
+// The PopupStack page: `docs/design/components/popup-stack.md`, the shell's `Toasts.qml` on the
+// library's `PopupStack`. New notifications as toasts under the bell, each a two-line NotificationPopup on its own glass with its own time, one per app; a critical
 // one as today's full card. With a card open at the bell's end they stand beside it toward the
 // middle; the Notifications card opening takes them in.
 
@@ -97,7 +96,7 @@ export default page<Shown>({
   slug: "popup-stack",
   title: "PopupStack",
   lede: "Toasts under the bell, each on its own glass, leaving when its time is up.",
-  code: { qml: "PopupStack", unbuilt: "QML: still Popups and ToastList" },
+  code: { qml: "PopupStack" },
   stage: {
     live: () => popupStackOnScreen({ schedule: BURST }),
     hint: "point to hold; click opens; the bell takes them in",

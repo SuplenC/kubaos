@@ -20,7 +20,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Browser, chromium, type Page } from "playwright-core";
-import { chromiumPath, inOrder, jobs, serve } from "./browser.ts";
+import { chosen, chromiumPath, inOrder, jobs, serve } from "./browser.ts";
 
 const WIDTH = 1280;
 const SCALES = ["1", "1.25", "1.5", "2"];
@@ -75,37 +75,16 @@ async function main(): Promise<void> {
     };
     const first = await tab(0, settings[0]!.mode, settings[0]!.scale);
     const pages = await first.page.evaluate(() => window.kubaos.pages);
-    const unknown = named.filter((slug) => !pages.some((p) => p.slug === slug));
-    if (unknown.length > 0) throw new Error(`no page ${unknown.join(", ")}: one of ${pages.map((p) => p.slug).join(", ")}`);
-    const chosen = pages.filter((p) => named.length === 0 || named.includes(p.slug));
-    const items = settings.flatMap(({ mode, scale }) => chosen.map(({ level, slug }) => ({ mode, scale, level, slug })));
+    const items = settings.flatMap(({ mode, scale }) => chosen(pages, named).map(({ level, slug }) => ({ mode, scale, level, slug })));
     await inOrder(
       items,
       jobs(),
       async ({ mode, scale, level, slug }, worker) => {
-        const { page, query, errors } = await tab(worker, mode, scale);
-        const printed: string[] = [];
-        // A new hash draws the page again without loading it, so the wait is for that draw.
-        await page.goto(`${origin}/index.html?${query}#/${level}/${slug}`);
-        await page.evaluate(() => window.kubaos.ready);
-        await page.waitForFunction((want) => document.getElementById("page")?.dataset.page === want, slug);
-        await pictures(page);
-        failOnErrors(errors);
-        const name = `${slug}-${mode}-${scale}x`;
-        if (shots) {
-          await page.locator("#page").screenshot({ path: path.join(out, `${name}.png`), animations: "disabled" });
-          printed.push(path.join(out, `${name}.png`));
+        try {
+          return await draw(await tab(worker, mode, scale), origin, out, { shots, frames, motion }, level, slug);
+        } catch (error) {
+          throw new Error(`${level}/${slug}, ${mode} at ${scale}x: ${error instanceof Error ? error.message : String(error)}`);
         }
-        if (frames) {
-          const frame = await page.evaluate(() => window.kubaos.frame());
-          writeFileSync(path.join(out, `${name}.json`), JSON.stringify(frame));
-        }
-        if (motion) {
-          const recipes = await page.evaluate(() => window.kubaos.motion());
-          writeFileSync(path.join(out, `${slug}.json`), `${JSON.stringify(recipes, null, 2)}\n`);
-          printed.push(path.join(out, `${slug}.json`));
-        }
-        return printed;
       },
       (printed) => {
         for (const line of printed) process.stdout.write(`${line}\n`);
@@ -118,6 +97,41 @@ async function main(): Promise<void> {
   }
 }
 
+/** Draws one page in `tab` and writes what `asked` asks of it into `out`; the lines to print. */
+async function draw(
+  { page, query, errors, failed, mode, scale }: Tab,
+  origin: string,
+  out: string,
+  asked: { shots: boolean; frames: boolean; motion: boolean },
+  level: string,
+  slug: string,
+): Promise<string[]> {
+  const printed: string[] = [];
+  // A new hash draws the page again without loading it, so the wait is for that draw. A page
+  // that throws instead is never drawn, so its error ends the wait.
+  await page.goto(`${origin}/index.html?${query}#/${level}/${slug}`);
+  await Promise.race([page.evaluate(() => window.kubaos.ready), failed]);
+  await Promise.race([page.waitForFunction((want) => document.getElementById("page")?.dataset.page === want, slug), failed]);
+  await Promise.race([pictures(page), failed]);
+  await Promise.race([page.evaluate(() => window.kubaos.settled()), failed]);
+  failOnErrors(errors);
+  const name = `${slug}-${mode}-${scale}x`;
+  if (asked.shots) {
+    await page.locator("#page").screenshot({ path: path.join(out, `${name}.png`), animations: "disabled" });
+    printed.push(path.join(out, `${name}.png`));
+  }
+  if (asked.frames) {
+    const frame = await page.evaluate(() => window.kubaos.frame());
+    writeFileSync(path.join(out, `${name}.json`), JSON.stringify(frame));
+  }
+  if (asked.motion) {
+    const recipes = await page.evaluate(() => window.kubaos.motion());
+    writeFileSync(path.join(out, `${slug}.json`), `${JSON.stringify(recipes, null, 2)}\n`);
+    printed.push(path.join(out, `${slug}.json`));
+  }
+  return printed;
+}
+
 /** A worker's page, with the errors it has thrown or logged since its last item. */
 interface Tab {
   readonly mode: string;
@@ -125,6 +139,8 @@ interface Tab {
   readonly query: string;
   readonly page: Page;
   readonly errors: string[];
+  /** Rejects at the first error the page throws or logs, so a wait on a page that failed ends. */
+  readonly failed: Promise<never>;
 }
 
 /** Opens a page of its own context at `mode` and `scale`, loaded and ready. */
@@ -136,16 +152,24 @@ async function open(browser: Browser, origin: string, mode: string, scale: strin
   });
   const page = await context.newPage();
   const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  let fail: (error: Error) => void = () => {};
+  const failed = new Promise<never>((_, reject) => (fail = reject));
+  // Nothing may be waiting on it when the page fails; the error is still in `errors`.
+  failed.catch(() => {});
+  const failing = (message: string) => {
+    errors.push(message);
+    fail(new Error(`the page failed: ${message}`));
+  };
+  page.on("pageerror", (error) => failing(error.message));
   page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
+    if (message.type() === "error") failing(message.text());
   });
   // `all` draws every sample a stage or a motion list shows one at a time.
   const query = `chrome=off&all&mode=${mode}&scale=${scale}&text=short&reduced=off&speed=1&flicker=on&window=Default`;
   await page.goto(`${origin}/index.html?${query}`);
-  await page.evaluate(() => window.kubaos.ready);
+  await Promise.race([page.evaluate(() => window.kubaos.ready), failed]);
   failOnErrors(errors);
-  return { mode, scale, query, page, errors };
+  return { mode, scale, query, page, errors, failed };
 }
 
 /**

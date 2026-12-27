@@ -8,7 +8,10 @@ import qs.modules.polkit
 //
 //   qml PolkitShot.qml -- MODE OUT [STATE]
 //
-// STATE: "" (asking), failed (the password was wrong).
+// STATE: "" (asking), code (PAM asks for something else), checking (PAM has the answer), failed (the
+// password was wrong); and with a security key's fingerprint reader: touch (it waits for a finger),
+// reader (PAM asks for the password, the miss read), unknown (a finger it doesn't know), pin (its
+// PIN typed, it waits for a touch), again (the password was wrong, and it waits for a finger again).
 QtObject {
     id: driver
 
@@ -43,11 +46,61 @@ QtObject {
                 Qt.exit(1);
                 return;
             }
-            if (driver.args[2] === "failed")
-                driver.agent.flow.failed = true;
+            driver.play(driver.agent.flow, driver.args[2] ?? "");
             driver.wallpaper.createObject(window.contentItem);
             driver.capture.window = window;
             driver.capture.start();
+        }
+    }
+
+    // Brings `flow` to `state` by what PAM says on the way there.
+    function play(flow: QtObject, state: string): void {
+        const cue = words => {
+            flow.isResponseRequired = false;
+            flow.inputPrompt = "";
+            flow.supplementaryMessage = words;
+        };
+        const ask = prompt => {
+            flow.inputPrompt = prompt;
+            flow.isResponseRequired = true;
+        };
+        switch (state) {
+        case "code":
+            ask("Verification code: ");
+            break;
+        case "checking":
+            cue("");
+            break;
+        case "failed":
+            flow.failed = true;
+            break;
+        case "again":
+            cue("Touch the fingerprint sensor");
+            ask("Password: ");
+            driver.agent.respond();
+            flow.isResponseRequired = false;
+            flow.failed = true;
+            flow.authenticationFailed();
+            break;
+        case "touch":
+            cue("Touch the fingerprint sensor");
+            break;
+        case "reader":
+            cue("Touch the fingerprint sensor");
+            ask("Password: ");
+            driver.agent.respond();
+            ask("Password: ");
+            break;
+        case "unknown":
+            cue("Touch the fingerprint sensor");
+            ask("Password: ");
+            break;
+        case "pin":
+            cue("Touch the fingerprint sensor");
+            ask("Please enter the PIN: ");
+            driver.agent.respond();
+            cue("Touch the key to confirm the PIN");
+            break;
         }
     }
 

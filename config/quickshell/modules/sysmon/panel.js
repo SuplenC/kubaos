@@ -19,14 +19,6 @@ function slots(room, row, least, most) {
     return Math.min(most, Math.max(least, Math.floor(room / row)));
 }
 
-// What row `index` shows: `process` once the list has one for it, `placeholder` while the
-// processes are still being counted, and `empty` past the end of a list that came in shorter.
-function slot(index, counted, count) {
-    if (!counted)
-        return "placeholder";
-    return index < count ? "process" : "empty";
-}
-
 // How much of a card's headline a placeholder for its reading takes: about as much as two rates,
 // "R 1.2 MB/s  W 340 KB/s", in `mono_large` in a panel's width.
 function headline() {

@@ -31,6 +31,8 @@ interface Case {
   readonly scale?: number;
   /** What is wrong with the frame's root, or null. */
   readonly check: (root: Node) => string | null;
+  /** Walked twice: the second frame is the first, and every box's inline style is as it was. */
+  readonly twice?: boolean;
 }
 
 /** A probe's attribute. */
@@ -61,6 +63,33 @@ function boxIs(node: Node, x: number, y: number, width: number, height: number):
   return near(b.x, x) && near(b.y, y) && near(b.width, width) && near(b.height, height)
     ? null
     : `${node.name ?? node.role} is ${b.width}×${b.height} at (${b.x}, ${b.y}), not ${width}×${height} at (${x}, ${y})`;
+}
+
+/**
+ * A window's row stepped back as the power menu's are, `top` CSS pixels down a page walked at 2: a
+ * symbol's box `icon` high, a title `title` high in a 40 px line, a part of fixed height `fixed`.
+ */
+function windowsAt(top: number, icon: number, title: number, fixed: number): string {
+  return `<div style="padding-top: ${top}px; --scale: 2">
+    <div style="scale: 0.96; transform-origin: 0 0; width: 800px; height: 400px">
+      <span ${probe({ role: "icon", name: "symbol" })} style="display: block; width: 32px; height: ${icon}px"></span>
+      <span ${TEXT} style="display: block; --natural: 30; width: 80px; height: ${title}px; line-height: 40px">Title</span>
+      <span ${probe({ role: "component", name: "Fixed", variant: "", fixed: { width: false, height: true } })} style="display: block; width: 80px; height: ${fixed}px"></span>
+    </div>
+  </div>`;
+}
+
+/** A length in logical pixels at 2 as the browser lays it out, in whole 64ths of a CSS pixel. */
+function laidOut(logical: number): number {
+  return Math.floor(logical * 2 * 64) / 64 / 2;
+}
+
+/** What differs between `windowsAt`'s boxes and the heights expected, `y` down, or null. */
+function sizesAre(root: Node, y: number, icon: number, title: number, fixed: number): string | null {
+  const text = one(root, "text");
+  const needs = (text.natural as { height: number }).height;
+  if (needs !== 20) return `the title needs ${needs}, not 20`;
+  return boxIs(one(root, "symbol"), 0, y, 16, icon) ?? boxIs(text, 0, y + icon, 40, title) ?? boxIs(one(root, "Fixed"), 0, y + icon + title, 40, fixed);
 }
 
 const CASES: Case[] = [
@@ -98,12 +127,61 @@ const CASES: Case[] = [
     check: (root) => boxIs(one(root, "Box"), 52, 0, 40, 40),
   },
   {
+    name: "a picture drawn small far down the page is reported at the size it is laid out at",
+    html: `<div style="padding-top: 75000px">
+      <div style="scale: 0.0458; transform-origin: 0 0; width: 2552px; height: 1396px"></div>
+    </div>`,
+    check: (root) => boxIs(root.children[0]!, 0, 75000, 2552, 1396),
+  },
+  {
+    name: "a picture's boxes off their sizes keep the fraction they are laid out with",
+    scale: 2,
+    html: windowsAt(0, 32.032, 39.96, 47.98),
+    check: (root) => sizesAre(root, 0, laidOut(16.016), laidOut(19.98), laidOut(23.99)),
+  },
+  {
+    name: "a picture's boxes far down the page are read as exactly as they are laid out",
+    scale: 2,
+    html: windowsAt(420000, 32, 40, 48),
+    check: (root) => sizesAre(root, 210000, 16, 20, 24),
+  },
+  {
+    name: "a box moved or scaled inside a picture far down the page is read where it is laid out in it",
+    scale: 2,
+    html: `<div style="padding-top: 420000px; --scale: 2">
+      <div style="scale: 0.5; transform-origin: 0 0; width: 800px; height: 400px">
+        <div style="translate: 10px 4px; width: 80px">
+          <span ${BOX} style="display: block; width: 32px; height: 32px"></span>
+        </div>
+        <div style="scale: 0.96; margin-left: 100px; width: 200px; height: 100px">
+          <span ${probe({ role: "component", name: "Inner", variant: "", fixed: { width: false, height: true } })} style="display: block; margin-left: 8px; width: 48px; height: 48px"></span>
+        </div>
+      </div>
+    </div>`,
+    check: (root) => boxIs(one(root, "Box"), 5, 210002, 16, 16) ?? boxIs(one(root, "Inner"), 54, 210016, 24, 24),
+  },
+  {
     name: "a picture's layout off the device grid stays off it",
     scale: 2,
     html: `<div style="scale: 0.3; transform-origin: 0 0; width: 400px; height: 200px">
       <span ${BOX} style="display: block; margin-left: 9.5px; width: 40px; height: 40px"></span>
     </div>`,
     check: (root) => boxIs(one(root, "Box"), 4.75, 0, 20, 20),
+  },
+  {
+    name: "a page walked twice gives one frame, and its pictures' styles are as they were, scaled inline or by a class",
+    twice: true,
+    html: `<style>.small { scale: 0.5; transform-origin: 0 0; transition: scale 1s; }</style>
+    <div style="scale: 0.96; width: 400px; height: 100px">
+      <span ${BOX} style="display: block; width: 40px; height: 40px"></span>
+    </div>
+    <div class="small" style="width: 400px; height: 100px">
+      <span ${BOX} style="display: block; width: 40px; height: 40px"></span>
+    </div>
+    <div class="small" style="width: 400px; height: 100px">
+      <div class="small"><span ${BOX}></span></div>
+    </div>`,
+    check: () => null,
   },
   {
     name: "a picture laid out between device pixels is measured from its own corner, on a whole pixel",
@@ -113,6 +191,24 @@ const CASES: Case[] = [
       </div>
     </div>`,
     check: (root) => boxIs(one(root, "Box"), 22, 0, 40, 40),
+  },
+  {
+    name: "a pressed bar item's content is reported as it is laid out, with no box of its own, and past a cut too",
+    html: `<div style="overflow: hidden; width: 100px; height: 40px">
+      <div class="k-bar-dip" style="scale: 0.92; margin-left: 120px; width: 80px; height: 40px">
+        <span ${BOX} style="display: block; width: 40px; height: 40px"></span>
+      </div>
+    </div>`,
+    check: (root) => (root.children[0]?.picture !== undefined ? "the content is a picture" : boxIs(one(root, "Box"), 120, 0, 40, 40)),
+  },
+  {
+    name: "a bubble moved aside into the box that cuts its control is reported where it is held",
+    html: `<div style="position: relative; width: 40px; height: 40px">
+      <span ${probe({ role: "component", name: "Box", variant: "", fixed: { width: false, height: false }, floats: true })} style="position: absolute; --shift: 12px; left: calc(-20px + var(--shift)); width: 80px; height: 24px">
+        <span ${TEXT} style="display: block; margin-left: 8px; width: 50px; height: 20px">Hi</span>
+      </span>
+    </div>`,
+    check: (root) => boxIs(one(root, "Box"), -20, 0, 80, 24) ?? boxIs(one(root, "text"), -12, 0, 50, 20),
   },
   {
     name: "a box moved without scaling is reported where it is drawn, with no mark",
@@ -133,6 +229,29 @@ const CASES: Case[] = [
       const row = one(root, "layout");
       const kinds = row.children.map((c) => `${c.role}${c.unseen ? `(${String(c.unseen)})` : ""}`).join(" ");
       return kinds === "box(opacity) box(hidden) component" ? null : `the row holds ${kinds}`;
+    },
+  },
+  {
+    name: "a component is left out once all it holds has faded, however deep, and kept while a part hasn't",
+    html: `<span ${BOX} style="display: block"><span style="opacity: 0"></span><span><span style="opacity: 0"></span></span></span>
+    <span ${BOX} style="display: block"><span style="opacity: 0"></span><span><span></span></span></span>`,
+    check: (root) => {
+      const boxes = all(root, "Box");
+      return boxes.length === 1 ? null : `${boxes.length} boxes are reported`;
+    },
+  },
+  {
+    name: "a component a cut leaves only the empty edge of is left out, and one it leaves more of is kept",
+    html: `<div style="position: relative; overflow: hidden; width: 200px; height: 80px">
+      <div style="position: absolute; width: 400px">
+        <span ${BOX} style="display: block; margin-left: 190px; width: 60px; height: 20px"><span style="display: block; padding-left: 12px"><span ${TEXT} style="display: block; width: 40px">Past</span></span></span>
+        <span ${BOX} style="display: block; margin-left: 190px; width: 60px; height: 20px"><span style="display: block; padding-left: 4px"><span ${TEXT} style="display: block; width: 40px">Cut</span></span></span>
+      </div>
+    </div>`,
+    check: (root) => {
+      const boxes = all(root, "Box");
+      const texts = all(root, "text").length;
+      return boxes.length === 1 && boxes[0]!.children.length === 1 ? null : `${boxes.length} boxes are reported, ${texts} texts`;
     },
   },
   {
@@ -161,6 +280,16 @@ const CASES: Case[] = [
     check: (root) => (all(root, "text").length === 1 ? null : "the pushed text is left out"),
   },
   {
+    name: "what is placed in a box a layout pushed past the cut is reported with it",
+    html: `<div style="overflow: hidden; width: 200px; height: 40px">
+      <span ${BOX} style="display: block; width: 40px; height: 60px"></span>
+      <span ${BOX} style="display: block; position: relative; width: 40px; height: 20px">
+        <span ${TEXT} style="position: absolute; top: 2px; width: 20px; height: 16px">Along</span>
+      </span>
+    </div>`,
+    check: (root) => (all(root, "text").length === 1 ? null : "the text placed in the pushed box is left out"),
+  },
+  {
     name: "content in a part shut to nothing is left out",
     html: `<span ${BOX} style="display: block; overflow: hidden; width: 200px; height: 0">
       <span ${TEXT} style="display: block; width: 40px; height: 20px">Shut</span>
@@ -181,6 +310,26 @@ const CASES: Case[] = [
       <span ${TEXT} style="display: block; position: relative; top: 10px; width: 40px; height: 20px">Below</span>
     </div>`,
     check: (root) => (all(root, "text").length === 1 ? null : "the scrolled text is left out"),
+  },
+  {
+    name: "content placed out of the flow and scrolled out of view is still reported",
+    html: `<div style="overflow-y: auto; width: 200px; height: 40px">
+      <div style="position: relative; height: 100px">
+        <span ${BOX} style="position: absolute; top: 60px; width: 40px; height: 40px"></span>
+      </div>
+    </div>`,
+    check: (root) => (all(root, "Box").length === 1 ? null : "the scrolled box is left out"),
+  },
+  {
+    name: "a part slid part way past the box of a part that cuts it off floats, and one pushed past doesn't",
+    html: `<span ${probe({ role: "component", name: "Card", variant: "", fixed: { width: false, height: false } })} style="display: block; overflow: hidden; width: 200px; height: 80px">
+      <span ${BOX} style="display: block; translate: -24px 0; width: 200px; height: 40px"></span>
+      <span ${BOX} style="display: block; width: 240px; height: 40px"></span>
+    </span>`,
+    check: (root) => {
+      const marks = all(root, "Box").map((node) => String(node.floats ?? false)).join(" ");
+      return marks === "true false" ? null : `the boxes float ${marks}`;
+    },
   },
   {
     name: "a box placed outside a cut whose box it is placed in is outside the cut is still reported",
@@ -296,6 +445,15 @@ const CASES: Case[] = [
     },
   },
   {
+    name: "wrapped words that are centred need their widest line alone, not the room before it",
+    html: `<span ${TEXT} data-wrapped style="display: block; width: 120px; font: 16px/20px monospace; text-align: center">one two</span>
+    <span ${TEXT} data-wrapped style="display: block; width: 60px; font: 16px/20px monospace; text-align: center">one two</span>`,
+    check: (root) => {
+      const [line, lines] = all(root, "text").map((node) => (node.natural as { width: number }).width);
+      return line! < 80 && lines! < 40 ? null : `the words need ${line} and ${lines} across`;
+    },
+  },
+  {
     name: "wrapped words cut short by their box, or with a word wider than it, still need more room",
     html: `<span ${TEXT} data-wrapped style="display: block; overflow: hidden; width: 120px; height: 20px; font: 16px/20px sans-serif">one two three four five six</span>
     <span ${TEXT} data-wrapped style="display: block; width: 60px; font: 16px/20px sans-serif">unbreakablewordhere</span>`,
@@ -316,6 +474,24 @@ const CASES: Case[] = [
   },
 ];
 
+/**
+ * Walks the page twice, in the browser, before anything else walks it: what differs between the
+ * two frames, or in a box's `style` attribute from before the walks to after them, or null.
+ */
+function walkedTwice(scale: number): string | null {
+  const page = document.getElementById("page")!;
+  const walk = () => JSON.stringify((globalThis as unknown as { frame: (...a: unknown[]) => { root: unknown } }).frame(page, "case", "dark", scale).root);
+  const boxes = [...page.querySelectorAll("*")];
+  const were = boxes.map((box) => box.getAttribute("style"));
+  const first = walk();
+  const second = walk();
+  if (first !== second) return "the second walk's frame isn't the first's";
+  const changed = boxes.findIndex((box, i) => box.getAttribute("style") !== were[i]);
+  if (changed < 0) return null;
+  const box = boxes[changed]!;
+  return `${box.outerHTML.slice(0, box.outerHTML.indexOf(">") + 1)} has the style ${String(box.getAttribute("style"))}, not ${String(were[changed])}`;
+}
+
 async function main(): Promise<void> {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const source = readFileSync(path.join(here, "../src/site/frame.ts"), "utf8");
@@ -329,10 +505,11 @@ async function main(): Promise<void> {
       await page.setContent(`<!doctype html><body style="margin: 0"><div id="page" style="width: 400px">${each.html}</div></body>`);
       await page.addScriptTag({ content: walk });
       const scale = each.scale ?? 1;
+      const again = each.twice ? await page.evaluate(walkedTwice, scale) : null;
       const root = (await page.evaluate((at) => (globalThis as unknown as { frame: (...a: unknown[]) => { root: unknown } }).frame(document.getElementById("page"), "case", "dark", at).root, scale)) as Node;
       let wrong: string | null;
       try {
-        wrong = each.check(root);
+        wrong = again ?? each.check(root);
       } catch (error) {
         wrong = error instanceof Error ? error.message : String(error);
       }

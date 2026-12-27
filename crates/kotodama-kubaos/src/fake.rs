@@ -86,6 +86,11 @@ pub struct FakeRunner {
     pub outputs: BTreeMap<String, String>,
     /// Every program fails, saying this.
     pub failing: Option<String>,
+    /// These command lines fail, as a program that isn't there or won't answer does.
+    pub refusing: Vec<String>,
+    /// These command lines answer only past any time limit (`Runner::output_within`), and are
+    /// otherwise answered as usual.
+    pub late: Vec<String>,
 }
 
 impl FakeRunner {
@@ -107,7 +112,24 @@ impl Runner for FakeRunner {
                 stderr: stderr.clone(),
             });
         }
+        if self.refusing.contains(&argv.join(" ")) {
+            return Err(RunError::Failed {
+                program: argv[0].clone(),
+                stderr: "refused".to_owned(),
+            });
+        }
         Ok(self.outputs.get(&argv.join(" ")).cloned().unwrap_or_default())
+    }
+
+    fn output_within(&self, argv: &[String], limit: Duration) -> Result<String, RunError> {
+        if self.late.contains(&argv.join(" ")) {
+            self.ran.borrow_mut().push(argv.to_vec());
+            return Err(RunError::Late {
+                program: argv[0].clone(),
+                limit,
+            });
+        }
+        self.output(argv)
     }
 
     fn launch(&self, argv: &[String], delay: Duration) -> Result<(), RunError> {

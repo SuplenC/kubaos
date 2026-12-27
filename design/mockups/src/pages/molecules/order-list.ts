@@ -42,7 +42,7 @@ export default page<"rest" | "selected" | "disabled">({
   slug: "order-list",
   title: "OrderList",
   lede: "Things in an order that matters, each offered or not: drag a row, or Alt and an arrow.",
-  code: { unbuilt: "neither library has it yet" },
+  code: { rust: "order_list::order_list(items)", qml: "OrderList" },
   stage: { live: () => sample(), hint: "drag a handle, or focus a row and press Alt ↑ ↓", daylight: true },
   variants: [
     { name: "Ordered", for: "the web search's engines", sample: () => sample() },

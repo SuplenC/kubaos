@@ -17,6 +17,10 @@ shopt -s inherit_errexit
 REPO="$(cd "${1:?usage: test/warm-target-test REPO}" && pwd)"
 WARM="$REPO/test/warm-target"
 HOOK="$REPO/.claude/hooks/worktree"
+# A missing hook or script fails every call to it, which the refusal tests would take for a refusal.
+for script in "$WARM" "$HOOK"; do
+  [[ -f $script ]] || { echo "test/warm-target-test: no ${script#"$REPO"/} in $REPO" >&2; exit 1; }
+done
 REAL_CP="$(command -v cp)"
 failed=0
 

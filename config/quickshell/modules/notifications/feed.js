@@ -131,12 +131,59 @@ function behind(top, bottom, coverTop, coverBottom, spread, amount) {
     return 1 - (covered ? 1 : amount) * spread;
 }
 
-// The popups' groups, one per app, keyed by it, newest first.
-function groups(list) {
-    return stacks(list).map(stack => ({
-                key: stack.app,
-                items: stack.items
-            }));
+// The popups, newest first: one per app, keyed by it, and each one `critical` says is critical
+// alone, as its full card, keyed by its id.
+function groups(list, critical) {
+    const urgent = critical ?? (() => false);
+    const out = [];
+    const byApp = new Map();
+    for (const notification of list) {
+        if (urgent(notification)) {
+            out.push({
+                key: `!${notification.id}`,
+                items: [notification],
+                critical: true
+            });
+            continue;
+        }
+        const app = appOf(notification);
+        const group = byApp.get(app);
+        if (group) {
+            group.items.push(notification);
+            continue;
+        }
+        const made = {
+            key: app,
+            items: [notification],
+            critical: false
+        };
+        byApp.set(app, made);
+        out.push(made);
+    }
+    return out;
+}
+
+// `body` as plain words. A notification's body may carry the spec's small set of markup (bold,
+// italics, links, line breaks, entities), which a type style draws as written. A number keeps its
+// unit on its line ("41 s", "20 %"), so a line never ends in a lone number.
+// https://specifications.freedesktop.org/notification-spec/latest/markup.html
+function plain(body) {
+    return body.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&apos;|&#39;/g, "'").replace(/&amp;/g, "&").replace(/(\d) (?=[A-Za-z%°]{1,3}\b)/g, "$1\u00a0");
+}
+
+// When `at` came, against `now`: the time alone today, "Yesterday" before it, the date before it
+// otherwise, in the given Qt formats.
+function when(at, now, timeFormat, dateFormat) {
+    if (!at)
+        return "";
+    const day = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const days = Math.round((day(now) - day(at)) / 86400000);
+    const time = Qt.formatDateTime(at, timeFormat);
+    if (days === 0)
+        return time;
+    if (days === 1)
+        return `Yesterday ${time}`;
+    return `${Qt.formatDateTime(at, dateFormat)} ${time}`;
 }
 
 // A card's buttons for a notification's `list` of actions: the main one, filled (its default

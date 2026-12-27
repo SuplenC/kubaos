@@ -48,10 +48,14 @@ function live(): HTMLElement {
   return within(COLUMN, stack("s16", "start", loaded, again));
 }
 
-/** Three pictures side by side in a room that doesn't divide by three: one height, feet in line. */
+/**
+ * Three pictures side by side, the first a device pixel narrower, as a room that doesn't divide by
+ * three leaves one: one height, feet in line.
+ */
 function three(): HTMLElement {
-  const each = "calc((var(--size-column) - 2 * var(--space-s16) - 1px) / 3)";
-  return within(COLUMN, row("s16", "start", ...[photo, wallpaper, NOWHERE].map((source) => within(each, media({ source, corner: CONTROL })))));
+  const third = "calc((var(--size-column) - 2 * var(--space-s16)) / 3)";
+  const widths = [`calc(${third} - 1px)`, third, third];
+  return within(COLUMN, row("s16", "start", ...[photo, wallpaper, NOWHERE].map((source, i) => within(widths[i]!, media({ source, corner: CONTROL })))));
 }
 
 type MatrixState = "rest" | "loading" | "error" | "disabled";
@@ -71,7 +75,7 @@ export default page({
   slug: "media",
   title: "Media",
   lede: "A picture in a box of a fixed aspect, held before it loads, so nothing around it moves.",
-  code: { rust: "media::media(look, picture, aspect, corner)", qml: "Media", unbuilt: "caption: not built yet" },
+  code: { rust: "media::media(look, picture, aspect, corner)", qml: "Media" },
   stage: { live, hint: "press Load again", daylight: true },
   variants: [
     { name: "A picture", for: "the box and its picture", sample: () => picture() },

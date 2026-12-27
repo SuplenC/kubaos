@@ -70,12 +70,19 @@ export function backdrop(options: BackdropOptions): HTMLElement {
   const thing = options.scrim === "glass" ? glass(document.createElement("span")) : document.createElement("span");
   thing.classList.add("k-backdrop-thing");
   thing.append(options.content);
-  element.append(...(options.under ? [options.under] : []), layers, thing);
+  // What it lies over is none of its parts: the backdrop is then a box of its own over it.
+  const own = options.under ? document.createElement("span") : element;
+  own.append(layers, thing);
+  if (options.under) {
+    own.className = "k-backdrop-over";
+    element.append(options.under, own);
+  }
 
   places.set(element, { thing });
   placer.observe(element);
   placer.observe(options.content);
-  return probe(element, { role: "component", name: "Backdrop", variant: options.scrim, fixed: { width: false, height: false, holds: true } });
+  probe(own, { role: "component", name: "Backdrop", variant: options.scrim, fixed: { width: false, height: false, holds: true } });
+  return element;
 }
 
 /** Each backdrop's thing, which placing centres. */

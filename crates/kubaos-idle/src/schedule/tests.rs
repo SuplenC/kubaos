@@ -72,6 +72,20 @@ fn each_action_runs_through_the_sessions_own_path() {
 }
 
 #[test]
+fn a_refused_shut_down_or_reboot_says_so() {
+    assert_eq!(
+        Action::Shutdown.session_line(),
+        "dot-session leave poweroff || kubaos-idle schedule refused shutdown"
+    );
+    assert_eq!(
+        Action::Reboot.session_line(),
+        "dot-session leave reboot || kubaos-idle schedule refused reboot"
+    );
+    assert_eq!(Action::Lock.session_line(), "loginctl lock-session");
+    assert_eq!(Action::Suspend.session_line(), "systemctl suspend");
+}
+
+#[test]
 fn actions_are_named_and_found_by_name() {
     for action in Action::ALL {
         assert_eq!(Action::from_name(action.name()), Some(action));

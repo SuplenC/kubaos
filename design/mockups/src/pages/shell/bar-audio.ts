@@ -245,7 +245,7 @@ export default page<State>({
   slug: "bar-audio",
   title: "Bar audio",
   lede: "The mute pill, the output and the mic a press from muted, and now playing beside the clock with its players Menu.",
-  code: { qml: "MutePill, NowPlaying", unbuilt: "QML: not built yet" },
+  code: { qml: "MutePill, NowPlaying" },
   from: ["pill", "badged-icon", "menu", "popover", "marquee"],
   stage: { live, hint: "click, wheel, right-click; ⏮ ⏭ change the song", daylight: true },
   variants: [

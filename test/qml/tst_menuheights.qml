@@ -71,21 +71,26 @@ TestCase {
     // key reaches it.
     function show(list) {
         actions.actions = list;
-        waitForRendering(actions);
+        // Its rows, and under one row more for what is round and between them.
+        const rows = K.Tokens.size.control_sm * list.length;
+        tryVerify(() => actions.fullHeight > rows && actions.fullHeight < rows + K.Tokens.size.control_sm, 2000, "its Actions are laid out");
+        // Its popover is hidden until its fade's first frame, and takes no pointer before that.
+        tryVerify(() => actions.childAt(20, 20) !== null, 2000, "it shows");
     }
 
     function test_an_action_panel_with_room_to_spare_is_as_tall_as_its_actions() {
         show(suite.fewActions);
 
         verify(actions.fullHeight < suite.room);
-        compare(actions.height, actions.fullHeight);
+        tryCompare(actions, "height", actions.fullHeight);
     }
 
     function test_an_action_panel_is_never_taller_than_its_room() {
         show(suite.manyActions);
 
         verify(actions.fullHeight > suite.room);
-        compare(actions.height, suite.room);
+        verify(actions.height <= suite.room);
+        verify(actions.height > suite.room - K.Tokens.size.control_sm, "as many Actions as fit whole");
     }
 
     function test_the_keys_keep_the_last_action_in_view() {
@@ -93,15 +98,19 @@ TestCase {
 
         actions.current = suite.manyActions.length - 1;
 
-        compare(actions.contentY, actions.fullHeight - suite.room);
+        compare(actions.contentY, actions.fullHeight - actions.height);
     }
 
     function test_the_pointer_never_scrolls_the_action_panel() {
         show(suite.manyActions);
 
-        actions.point(suite.manyActions.length - 1);
+        // Part of the way down an Action, so the ones at both ends are cut.
+        actions.contentY = K.Tokens.space.s16;
+        for (let x = 20; x < 60; x += 4)
+            mouseMove(actions, x, actions.height - 12);
 
-        compare(actions.contentY, 0);
+        tryVerify(() => actions.current > 0, 2000, "the pointer moves the Action Enter runs");
+        compare(actions.contentY, K.Tokens.space.s16);
     }
 
     function test_a_form_taller_than_its_room_scrolls_and_keeps_its_height() {

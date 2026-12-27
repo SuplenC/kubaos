@@ -53,9 +53,14 @@ in
   # list's rows coming and going, the scan schedule, how the radio tabs order what is in range.
   # The screenshots' stand-ins (test/shots/fakes) take Quickshell's, Kotodama's and the services'
   # place, so a module of the shell can be tested on its own: the Command menu's Action panel and
-  # forms, a notification's menu, the system monitor's readings. The shell's own components are
-  # `qs.components`, with a qmldir made as `test/shots/stage.py` makes it, since Quickshell names
-  # them and Qt's runner doesn't. Offscreen, as the sandbox has no display.
+  # forms, a notification's menu, the system monitor's readings, the power menu's holds, the
+  # Overview, the keys round the frame's panels and the wallpaper picker. The shell's own
+  # components, theme and modules are `qs.components`, `qs.theme` and `qs.modules.<name>`, each
+  # with a qmldir made as `test/shots/stage.py` makes it, since Quickshell names them and Qt's
+  # runner doesn't; a module's `WlrLayershell` bindings are dropped as the harness drops them; the
+  # services' scripts sit beside the stand-ins that read them, as the stage puts them. The audio
+  # service itself is `AudioService`'s `Audio`, a type a test makes anew, on the stand-ins for
+  # PipeWire, its commands and ShellState. Offscreen, as the sandbox has no display.
   qml-logic =
     pkgs.runCommand "kubaos-qml-logic"
       {
@@ -72,21 +77,87 @@ in
       ''
         export HOME=$(mktemp -d)
         export XDG_RUNTIME_DIR=$HOME
-        components=$PWD/imports/qs/components
-        mkdir -p $components
-        cp ${src}/config/quickshell/components/*.qml $components
-        {
-          echo "module qs.components"
-          for file in $components/*.qml; do
-            name=$(basename "$file" .qml)
-            if grep -q "pragma Singleton" "$file"; then
-              echo "singleton $name 1.0 $name.qml"
-            else
-              echo "$name 1.0 $name.qml"
-            fi
+        cp -r ${src}/test/shots/fakes fakes
+        chmod -R u+w fakes
+        cp ${src}/config/quickshell/services/*.js fakes/qs/services
+        service=$PWD/imports/AudioService
+        mkdir -p $service
+        sed '/^pragma Singleton$/d' ${src}/config/quickshell/services/Audio.qml > $service/Audio.qml
+        cp ${src}/config/quickshell/services/audio.js ${src}/test/qml/stand-ins/ShellState.qml $service
+        printf '%s\n' "module AudioService" "Audio 1.0 Audio.qml" "singleton ShellState 1.0 ShellState.qml" > $service/qmldir
+        # The files of the shell's folder $1 as the module $2.
+        module() {
+          local dest=$PWD/imports/$(echo "$2" | tr . /)
+          mkdir -p "$dest"
+          for file in ${src}/config/quickshell/$1/*.qml ${src}/config/quickshell/$1/*.js; do
+            [ -e "$file" ] || continue
+            grep -v -E '^[[:space:]]*WlrLayershell\.[[:alnum:]_]+[[:space:]]*:' "$file" > "$dest/$(basename "$file")" || true
           done
-        } > $components/qmldir
-        ${pkgs.qt6.qtdeclarative}/bin/qmltestrunner -import ${kubaos-components}/lib/qt-6/qml -import ${src}/test/shots/fakes -import $PWD/imports -input ${src}/test/qml 2>&1 | tee log
+          {
+            echo "module $2"
+            for file in "$dest"/*.qml; do
+              [ -e "$file" ] || continue
+              name=$(basename "$file" .qml)
+              if grep -q "pragma Singleton" "$file"; then
+                echo "singleton $name 1.0 $name.qml"
+              else
+                echo "$name 1.0 $name.qml"
+              fi
+            done
+          } > "$dest/qmldir"
+        }
+        module components qs.components
+        # The shell's theme, which the wallpaper picker sets its room's colours on.
+        module theme qs.theme
+        # The real Session service, beside UnderWay and the stand-in Panels it closes, as the module
+        # RealSession: its lock and its power actions, against the stand-in Quickshell.
+        real=$PWD/imports/RealSession
+        mkdir -p "$real"
+        grep -v '^pragma Singleton' ${src}/config/quickshell/services/Session.qml > "$real/Session.qml"
+        cp ${src}/config/quickshell/services/UnderWay.qml ${src}/config/quickshell/services/session.js "$real"
+        cp ${src}/test/shots/fakes/qs/services/Panels.qml "$real"
+        printf 'module RealSession\nSession 1.0 Session.qml\nUnderWay 1.0 UnderWay.qml\nsingleton Panels 1.0 Panels.qml\n' > "$real/qmldir"
+        for dir in ${src}/config/quickshell/modules/*/; do
+          name=$(basename "$dir")
+          module "modules/$name" "qs.modules.$name"
+        done
+        # The shell's own Wallpapers and Stills services, run on the stand-ins: their folder
+        # beside the shell's others, so its scripts import as Quickshell imports them, and a
+        # qmldir naming it a singleton, which Qt's runner reads only from a module.
+        shell=$PWD/imports/kubaos/shell
+        mkdir -p $shell
+        cp -r ${src}/config/quickshell/services ${src}/config/quickshell/modules $shell
+        chmod -R u+w $shell
+        {
+          echo "module kubaos.shell.services"
+          echo "singleton Wallpapers 1.0 Wallpapers.qml"
+          echo "singleton Stills 1.0 Stills.qml"
+          echo "singleton Hypr 1.0 Hypr.qml"
+        } > $shell/services/qmldir
+        # The ratio a run draws at, `QmlRun.Run.ratio`, so a test drawn at another can tell it isn't.
+        ratio() {
+          mkdir -p "$PWD/ratio-$1/QmlRun"
+          printf 'module QmlRun\nsingleton Run 1.0 Run.qml\n' > "$PWD/ratio-$1/QmlRun/qmldir"
+          printf 'pragma Singleton\nimport QtQml\n\nQtObject {\n    readonly property real ratio: %s\n}\n' "$1" > "$PWD/ratio-$1/QmlRun/Run.qml"
+        }
+        ratio 1
+        ratio 1.5
+        runner() {
+          ${pkgs.qt6.qtdeclarative}/bin/qmltestrunner -import ${kubaos-components}/lib/qt-6/qml -import $PWD/fakes -import $PWD/imports "$@"
+        }
+        runner -import $PWD/ratio-1 -input ${src}/test/qml 2>&1 | tee log
+        # The power menu's sign again on a screen scaled by 1.5, with the environment shell.qml's
+        # own pragmas give the shell: without the one that stops Qt swapping a picture for its
+        # `@2x` file, the sign is drawn twice its size.
+        (
+          while read -r pragma; do
+            export "$pragma"
+          done < <(sed -n 's|^//@ pragma Env ||p' ${src}/config/quickshell/shell.qml)
+          export QT_SCALE_FACTOR=1.5
+          runner -import $PWD/ratio-1.5 -input ${src}/test/qml/tst_powersplash.qml 2>&1 | tee -a log
+        )
+        # Tabs made on a pick at 1.5, where Qt reports a binding run again while they are made.
+        QT_SCALE_FACTOR=1.5 runner -import $PWD/ratio-1.5 -input ${src}/test/qml/tst_tabs.qml 2>&1 | tee -a log
         # A message from the QML engine fails the check, as it fails the e2e checks: some, as a
         # row whose making outlives its list, are info lines no TestCase can catch.
         if grep -E '^(QINFO|QWARN|QCRITICAL|QSYSTEM) *:.*\.qml(:[0-9]+)*: ' log; then

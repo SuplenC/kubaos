@@ -54,6 +54,20 @@ export function filling<E extends HTMLElement>(element: E): E {
 }
 
 /**
+ * `part` of a surface, filling its room; words keep their own width and wrap in that room, so
+ * their box is the words', as the libraries report it.
+ */
+export function fillingPart(part: Element): Element {
+  return part instanceof HTMLElement && !part.classList.contains("k-text") ? filling(part) : part;
+}
+
+/** `words` along a row, as wide as they need up to the room left, where they wrap. */
+export function yielding<E extends HTMLElement>(words: E): E {
+  words.dataset.yields = "";
+  return words;
+}
+
+/**
  * `element` taking the height its page or stack has left, shared with the others that do: iced's
  * `height(Extent::Fill)`. A column of lists that runs to the page's foot.
  */
@@ -157,11 +171,15 @@ function weighted(weights: readonly number[], gap: string, children: readonly El
   const arrange = () => {
     const scale = scaleIn(box);
     const apart = Math.round(length(`space-${gap}`) * scale);
-    box.style.setProperty("--columns", split(Math.floor(box.clientWidth + 1e-3), apart, weights).map((each) => `${each}px`).join(" "));
+    // The columns share the room inside its padding.
+    const style = getComputedStyle(box);
+    const across = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const down = box.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    box.style.setProperty("--columns", split(Math.floor(across + 1e-3), apart, weights).map((each) => `${each}px`).join(" "));
     const rows = Math.ceil(box.children.length / count);
     if (options.fillHeight && rows > 0) {
       // Each row's share of the height, on a whole device pixel, as iced's `Scale::snap` puts it.
-      const share = Math.max(0, Math.round((box.clientHeight - apart * (rows - 1)) / rows));
+      const share = Math.max(0, Math.round((down - apart * (rows - 1)) / rows));
       box.style.setProperty("--rows", `${share}px`);
     }
     if (options.centred) centreRows(box, count);
@@ -215,10 +233,12 @@ function centreRows(box: HTMLElement, count: number): void {
 /**
  * Children side by side, `gap` apart both ways, a new line started where the next doesn't fit:
  * chips, tags, checkboxes. Each child is no wider than the room. Its lines tell the geometry check
- * nothing, as iced's wrapping row's don't; each child still says what it is.
+ * nothing, as iced's wrapping row's don't; each child still says what it is. It is a box that
+ * claims nothing, so its children aren't read as the layout's round it, side by side in a stack;
+ * parity passes over a box, as over iced's row, which reports none.
  */
 export function flow(gap: string, ...children: Element[]): HTMLElement {
-  const box = document.createElement("span");
+  const box = probe(document.createElement("span"), { role: "box" });
   box.className = "k-flow";
   box.style.setProperty("--gap", spaceOf(gap));
   box.append(...children);

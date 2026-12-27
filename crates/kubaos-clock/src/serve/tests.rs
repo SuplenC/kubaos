@@ -121,8 +121,11 @@ fn changes_land_in_the_file_and_the_state_comes_back() {
     );
     assert_eq!(state["countdowns"][0]["at"], "2026-12-19");
 
-    let state = ask(&mut server, r#"{"id":3,"op":"set","key":"analog","value":"on"}"#);
-    assert_eq!(state["settings"]["analog"], true);
+    let state = ask(
+        &mut server,
+        r#"{"id":3,"op":"set","key":"date-order","value":"month-day"}"#,
+    );
+    assert_eq!(state["settings"]["dateOrder"], "month-day");
 
     let state = ask(&mut server, r#"{"id":5,"op":"set","key":"time-format","value":"24h"}"#);
     assert_eq!(state["settings"]["timeFormat"], "24h");
@@ -162,11 +165,11 @@ fn a_refused_change_is_an_error_with_its_reason() {
 
 #[test]
 fn an_edit_by_hand_is_read_at_the_next_request() {
-    let (dir, mut server) = server("analog = false\n");
+    let (dir, mut server) = server("time_format = \"12h\"\n");
 
     fs::write(
         dir.path().join(settings::FILE),
-        "analog = true\nfirst_weekday = \"sunday\"\n",
+        "time_format = \"24h\"\nfirst_weekday = \"sunday\"\n",
     )
     .expect("edit");
     // The file's time may not move within the filesystem's resolution; a change of size is
@@ -180,7 +183,7 @@ fn an_edit_by_hand_is_read_at_the_next_request() {
 
     let state = ask(&mut server, r#"{"id":1,"op":"state"}"#);
 
-    assert_eq!(state["settings"]["analog"], true);
+    assert_eq!(state["settings"]["timeFormat"], "24h");
     assert_eq!(state["settings"]["firstWeekday"], 7);
 }
 
@@ -200,4 +203,84 @@ fn serve_answers_each_line_and_skips_blank_ones() {
     assert_eq!(lines.len(), 2);
     assert_eq!(lines[0]["ms"], 300_000);
     assert!(lines[1]["error"].as_str().is_some());
+}
+
+fn keeping_server(settings: &str) -> (tempfile::TempDir, Server) {
+    let (dir, server) = server(settings);
+    let path = dir.path().join("state").join(crate::keeping::FILE);
+    (dir, server.keeping_at(Some(path)))
+}
+
+#[test]
+fn plain_words_are_read_and_made() {
+    let (_dir, mut server) = keeping_server("");
+
+    let read = ask(&mut server, r#"{"id":1,"op":"read","text":"pasta 10 min"}"#);
+    let made = ask(&mut server, r#"{"id":2,"op":"make","text":"pasta 10 min"}"#);
+    let unread = ask(&mut server, r#"{"id":3,"op":"make","text":"lunch"}"#);
+
+    assert_eq!(read["reading"]["kind"], "timer");
+    assert_eq!(read["reading"]["words"], "Timer “Pasta”, 10 min. Rings at 10:10");
+    assert_eq!(made["made"], "timer:1");
+    assert_eq!(made["keeping"]["things"][0]["name"], "Pasta");
+    assert_eq!(made["keeping"]["things"][0]["state"], "running");
+    assert_eq!(made["keeping"]["snooze"], 10);
+    assert!(
+        unread["error"]
+            .as_str()
+            .expect("an error")
+            .starts_with("can't read \"lunch\". Try “10 min”")
+    );
+}
+
+#[test]
+fn a_countdown_made_from_words_goes_to_the_settings() {
+    let (_dir, mut server) = keeping_server("");
+
+    let made = ask(&mut server, r#"{"id":1,"op":"make","text":"vacation 30 jan"}"#);
+    let pinned = ask(
+        &mut server,
+        r#"{"id":2,"op":"keep","do":"pin","key":"countdown:Vacation"}"#,
+    );
+
+    assert_eq!(made["made"], "countdown:Vacation");
+    assert_eq!(made["countdowns"][0]["at"], "2027-01-30");
+    assert_eq!(pinned["settings"]["barCountdown"], "Vacation");
+    assert_eq!(pinned["keeping"]["things"][0]["pinned"], true);
+    assert_eq!(pinned["keeping"]["things"][0]["timed"], false);
+}
+
+#[test]
+fn a_kind_holds_the_words_to_it_and_a_timer_takes_minutes_alone() {
+    let (_dir, mut server) = keeping_server("");
+
+    let timer = ask(&mut server, r#"{"id":1,"op":"make","text":"25","kind":"timer"}"#);
+    let not_an_alarm = ask(&mut server, r#"{"id":2,"op":"make","text":"10 min","kind":"alarm"}"#);
+
+    assert_eq!(timer["keeping"]["things"][0]["name"], "25 min timer");
+    assert!(not_an_alarm["error"].is_string());
+}
+
+#[test]
+fn a_change_to_the_things_is_kept_in_their_file() {
+    let (dir, mut server) = keeping_server("");
+    ask(&mut server, r#"{"id":1,"op":"make","text":"10 min"}"#);
+
+    ask(&mut server, r#"{"id":2,"op":"keep","do":"pause","key":"timer:1"}"#);
+    let again = Server::new(Some(dir.path().to_path_buf()))
+        .keeping_at(Some(dir.path().join("state").join(crate::keeping::FILE)));
+
+    assert_eq!(again.keeping_state(&now())["things"][0]["state"], "paused");
+}
+
+#[test]
+fn something_to_do_it_does_not_know_is_an_error() {
+    let (_dir, mut server) = keeping_server("");
+    ask(&mut server, r#"{"id":1,"op":"make","text":"10 min"}"#);
+
+    let reply = ask(&mut server, r#"{"id":2,"op":"keep","do":"juggle","key":"timer:1"}"#);
+    let missing = ask(&mut server, r#"{"id":3,"op":"keep","do":"pause","key":"timer:9"}"#);
+
+    assert!(reply["error"].is_string());
+    assert!(missing["error"].is_string());
 }

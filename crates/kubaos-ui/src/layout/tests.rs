@@ -5,16 +5,19 @@ use iced::widget;
 use iced_test::selector;
 use iced_test::simulator::Simulator;
 
+use super::ButtonSize;
 use super::Extent;
 use super::Gap;
 use super::Inset;
 use super::row;
 use super::stack;
+use super::text_padding;
 use crate::look::Look;
 use crate::scale::Scale;
 use crate::tokens::Mode;
 use crate::tokens::Size as SizeToken;
 use crate::tokens::Space;
+use crate::tokens::Type;
 
 fn settings() -> iced::Settings {
     iced::Settings {
@@ -96,5 +99,59 @@ fn a_centred_row_puts_each_child_on_a_whole_device_pixel() {
     let short = ui.find(selector::id("short")).expect("short").bounds();
 
     assert!(Scale::X1_25.is_whole(short.y), "{short:?}");
-    assert!((short.y - 11.2).abs() < 1e-4, "{short:?}");
+    // The spare 21.6 is 27 device pixels: 13.5 each side, the tie toward the start.
+    assert!((short.y - 10.4).abs() < 1e-4, "{short:?}");
+}
+
+/// A header's box in a room 400 wide, its buttons `block("button")` where it has them.
+fn header_box(subtitle: Option<&str>, actions: bool) -> (f32, Option<iced::Rectangle>) {
+    let look = &Look::new(Mode::Dark, Scale::X1);
+    let mut header = super::header(look, "外観", "Appearance");
+    if let Some(words) = subtitle {
+        header = header.subtitle(words);
+    }
+    if actions {
+        header = header.actions([block("button")]);
+    }
+    let view = row(look, Gap::NONE).push(widget::container(Element::from(header)).id("header"));
+    let mut ui = Simulator::with_size(settings(), Size::new(400.0, 300.0), view);
+    let button = ui.find(selector::id("button")).ok().map(|found| found.bounds());
+    (ui.find(selector::id("header")).expect("header").bounds().height, button)
+}
+
+#[test]
+fn a_header_keeps_an_empty_subtitles_line_and_has_no_room_for_none() {
+    let line = f32::from(Type::Body.line()) + f32::from(Space::S8.px());
+
+    let (none, _) = header_box(None, false);
+    let (empty, _) = header_box(Some(""), false);
+    let (said, _) = header_box(Some("Make it yours."), false);
+
+    assert!((said - none - line).abs() < 1e-3, "{none} {said}");
+    assert!((said - empty).abs() < 1e-3, "{empty} {said}");
+}
+
+#[test]
+fn a_headers_buttons_sit_at_its_end_centred_under_the_accent() {
+    let (height, button) = header_box(Some("Make it yours."), true);
+    let button = button.expect("the button");
+    let accent = f32::from(Type::Accent.line());
+
+    assert!((button.x - 360.0).abs() < 1e-3, "{button:?}");
+    assert!(
+        (button.center_y() - f32::midpoint(accent, height)).abs() <= 0.5,
+        "{button:?}"
+    );
+}
+
+#[test]
+fn a_hanging_rows_text_button_starts_its_label_on_the_rows_edge() {
+    let look = &Look::new(Mode::Dark, Scale::X1);
+    let by = f32::from(text_padding(ButtonSize::Md).px());
+    let view = row(look, Space::S8).hangs().push(block("a"));
+    let mut ui = Simulator::with_size(settings(), Size::new(400.0, 100.0), widget::container(view).padding(50));
+
+    let a = ui.find(selector::id("a")).expect("a").bounds();
+
+    assert!((a.x + by - 50.0).abs() < 1e-4, "{a:?}");
 }

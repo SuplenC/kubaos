@@ -97,7 +97,7 @@ export default page<"rest" | "lit" | "pressed" | "selected" | "error">({
   slug: "step",
   title: "Step",
   lede: "One step of a flow: to do, current, done, waiting on an action, or failed, each its own look.",
-  code: { rust: "step::step(title)", qml: "Step", unbuilt: "neon, rail bead: not built yet" },
+  code: { rust: "step::step(title)", qml: "Step" },
   stage: { live: () => {
       const both = row("s32", "start", rail(SCREENS), checklist(CARDS));
       // Side by side where the pane holds both, one over the other where it doesn't, never scaled.

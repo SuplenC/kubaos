@@ -28,6 +28,10 @@ function corner(options: Partial<OverviewOptions>, side: "left" | "right", width
     cut.className = "ov-detail";
     cut.style.setProperty("--detail-w", `calc(${width} * var(--px))`);
     cut.style.setProperty("--detail-h", `calc(${height} * var(--px))`);
+    // The corner is the screen solo mode and the full screen lay out, at 1:1: the overview inside
+    // it keeps its own screen's size, never fitted into the corner.
+    cut.style.setProperty("--screen-width", `calc(${width} * var(--px))`);
+    cut.style.setProperty("--screen-height", `calc(${height} * var(--px))`);
     cut.style.setProperty("--detail-x", side === "left" ? "0px" : `calc(${width - whole.width} * var(--px))`);
     cut.style.setProperty("--detail-y", `calc(${height - whole.height} * var(--px))`);
     cut.append(still(options));
@@ -130,35 +134,6 @@ const ARRIVES: Move = {
   what: "Dropped between two or on the slot: it grows in from `scale.behind` over `medium`.",
   tracks: [{ part: "the miniature", on: "the centre's 4", target: parts('.ov-ws[data-space="s9"]'), property: "--ov-arrive", from: 0, to: 1, duration: "medium", curve: "emphasized_decel" }],
   reduced: [{ part: "the miniature", on: "a fade", target: parts('.ov-ws[data-space="s9"]'), property: "--ov-arrive", from: 0, to: 1, duration: "short", curve: "standard" }],
-  back: "cuts",
-  sample: () => still(),
-};
-
-/** Every part a swipe moves, each straight with the fingers: `long` stands in for the fingers' time. */
-function swiped(opening: boolean): [Track<"linear">, ...Track<"linear">[]] {
-  const [from, to] = opening ? [0, 1] : [1, 0];
-  return [
-    { part: "the wallpaper's blur and dim", on: "every screen", target: ".ov-screen > .k-screen-wallpaper", property: "--ov-veil", from, to, duration: "long", curve: "linear" },
-    { part: "the bar", on: "every screen", target: ".k-bar", property: "--ov-aside", from, to, duration: "long", curve: "linear" },
-    { part: "the shown workspace", on: "its screen", target: parts('.ov-ws[data-rank="home"]'), property: "--ov-fly", from: to, to: from, duration: "long", curve: "linear" },
-    { part: "every other miniature", on: "slots and names too", target: `${parts('.ov-ws:not([data-rank="home"])')}, .ov-plus, .ov-label`, property: "--ov-arrive", from, to, duration: "long", curve: "linear" },
-  ];
-}
-
-const SWIPE_OPENS: Move = {
-  name: "Three fingers up",
-  what: "Every part as far as the fingers have gone, unstaggered; lifted past half, it settles over `medium`.",
-  tracks: swiped(true),
-  reduced: [{ part: "every miniature", on: "a fade", target: `${parts(".ov-ws")}, .ov-plus, .ov-label`, property: "--ov-arrive", from: 0, to: 1, duration: "long", curve: "linear" }],
-  back: "cuts",
-  sample: () => still({ closed: true }),
-};
-
-const SWIPE_CLOSES: Move = {
-  name: "Three fingers down",
-  what: "The mirror: it closes as far as the fingers go; short of half when they lift, it falls back open.",
-  tracks: swiped(false),
-  reduced: [{ part: "every miniature", on: "a fade", target: `${parts('.ov-ws:not([data-rank="home"])')}, .ov-plus, .ov-label`, property: "--ov-arrive", from: 1, to: 0, duration: "long", curve: "linear" }],
   back: "cuts",
   sample: () => still(),
 };
@@ -296,7 +271,7 @@ export default page<Shown>({
   slug: "overview",
   title: "Overview",
   lede: "Every workspace at once, full screen on every screen: carry windows and workspaces between them and across screens.",
-  code: { unbuilt: "a draft: not built" },
+  code: { qml: "Overview" },
   from: ["icon-tile", "icon-button", "hint", "text", "workspaces"],
   stage: {
     live: screen(() => live()),
@@ -315,7 +290,7 @@ export default page<Shown>({
     { name: "Laptop alone", for: "its group, three waiting under it", sample: at({ desk: "laptop" }) },
     { name: "Ultrawide alone", for: "its group, three waiting", sample: at({ desk: "ultrawide" }) },
     { name: "The portrait screen", for: "External 1's group, upright", sample: at({ focus: "portrait" }) },
-    { name: "Crossing to another screen", for: "the terminal over the screens' edge", sample: at({ view: "desk", pin: { kind: "window", window: "w-term", to: { kind: "space", space: "s4" }, crossing: 0.55 } }) },
+    { name: "Crossing to another screen", for: "the terminal over the screens' edge", sample: at({ view: "desk", pin: { kind: "window", window: "w-term", to: { kind: "space", space: "s4" }, crossing: "edge" } }) },
     { name: "On another screen's slot", for: "a lone window in the laptop's new slot, lit", sample: at({ view: "desk", pin: { kind: "window", window: "w-term", to: { kind: "plus", group: "g-laptop" } } }) },
     { name: "Between two workspaces", for: "a window: a new workspace there", sample: at({ pin: { kind: "window", window: "w-term", to: { kind: "between", group: "g-ext2", index: 2 } } }) },
     { name: "A workspace to another screen", for: "the centre's 4 in the room the portrait's group opens", sample: at({ view: "desk", pin: { kind: "space", space: "s9", to: { kind: "between", group: "g-ext1", index: 1 } } }) },
@@ -339,8 +314,6 @@ export default page<Shown>({
     { name: "Dropped beside nvim", for: "the terminal where nvim's left half was", sample: at({ pin: { kind: "placed", window: "w-term", to: NVIM_LEFT } }) },
     { name: "Over an empty workspace", for: "no window there: it sits in the whole", sample: at({ fill: "gap", pin: { kind: "window", window: "w-term", to: { kind: "space", space: "s8" } } }) },
     { name: "Dropped on the empty one", for: "the terminal fills the empty 3", sample: at({ fill: "gap", pin: { kind: "placed", window: "w-term", to: { kind: "space", space: "s8" } } }) },
-    { name: "Three fingers up, half way", for: "arriving as far as the swipe has gone", sample: at({ closed: true, pin: { kind: "swiping", opening: true, progress: 0.5 } }) },
-    { name: "Three fingers down, half way", for: "closing as far as the swipe has gone", sample: at({ pin: { kind: "swiping", opening: false, progress: 0.5 } }) },
     { name: "1, 2, empty 3, 4", for: "a gap: 3 holds its place, empty", sample: at({ fill: "gap" }) },
     { name: "The empty 3, deleted", for: "right-dragged into the slot", sample: at({ fill: "gap", pin: { kind: "binning", what: { space: "s8" }, over: true } }) },
     { name: "After it: 1, 2, 3", for: "the 4 took the 3's place; dragged back out, the gap returns", sample: at({ fill: "gap", pin: { kind: "pending", what: { space: "s8" }, left: 0.9 } }) },
@@ -383,7 +356,7 @@ export default page<Shown>({
       { name: "A workspace, by the keyboard", tone: "accent", filled: false, content: false },
       { name: "A carry's target", tone: "accent", filled: false, content: false },
       { name: "What is carried", tone: "accent", filled: false, content: false },
-      { name: "The delete slot, held in", tone: "burn_error", filled: true, content: false },
+      { name: "The delete slot, held in", tone: "burn_error", filled: false, content: false },
     ],
     looks: { lit: "the tube round the miniature, its glow outside", signsOff: "the tube as glass, no glow" },
     signsOff: () => still({ pin: { kind: "lit", space: "s7" } }),
@@ -398,15 +371,16 @@ export default page<Shown>({
     ],
   },
   motion: {
-    arrives: [OPENING, SWIPE_OPENS],
-    leaves: [CLOSING, SWIPE_CLOSES],
+    arrives: [OPENING],
+    leaves: [CLOSING],
     between: [LIFT, STICKS, SPACE_SNAPS, SLOT_LIGHTS, DROP_SETTLES, ARRIVES, GAP_CLOSES, TIP_LEAVES, SLOT_ARRIVES, PULLED, SLOT_REDDENS, TIMER, COVERS, TIMES_OUT],
   },
   keyboard: {
     keys: [
       { keys: ["Super+W"], does: "opens it; again, or Esc, closes" },
-      { keys: ["Three fingers up"], does: "opens it as far as they go; past half it stays" },
-      { keys: ["Three fingers down"], does: "closes it the same way: past half it goes" },
+      { keys: ["Three fingers up"], does: "opens it, as Super+W does" },
+      { keys: ["Three fingers down"], does: "closes it, as Esc does" },
+      { keys: ["Super+Escape"], does: "closes it as Esc does; the power menu opens once shut" },
       { keys: ["Pointer over one"], does: "the open hand: a window or workspace can be carried" },
       { keys: ["Pointer, carrying"], does: "the closed hand, until it is let go" },
       { keys: ["Left button"], does: "on a window, dragged: carries the window" },

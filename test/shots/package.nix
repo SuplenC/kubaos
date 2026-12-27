@@ -103,8 +103,8 @@ let
     }
   ];
   # HAZARD: only these directories. nixpkgs' `makeFontsConf` adds the system's and the user's
-  # fonts and /etc/fonts/conf.d, and a shot would then depend on the machine. kubaos-ui's M PLUS 1
-  # is a subset for iced; the full family is listed first, so fontconfig prefers it.
+  # fonts and /etc/fonts/conf.d, and a shot would then depend on the machine. kubaos-ui's fonts
+  # hold M PLUS 1 Accents, the accents' family; the whole M PLUS 1 is the initials'.
   fonts = writeText "kubaos-shots-fonts.conf" ''
     <?xml version="1.0"?>
     <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
@@ -135,10 +135,13 @@ let
     vimPlugins.lualine-nvim
   ];
   # The tray's icons: Adwaita's symbolic one as it ships (no fill), the same kind filled #2e3436
-  # (as apps draw them for a light theme), and colour ones, for the tray and the menu's Results.
+  # (as apps draw them for a light theme), and colour ones, for the tray and the menu's Results;
+  # and the apps the stand-ins play and record with, as the mockups draw them.
+  apps = ../../design/mockups/src/assets/apps;
   icons = runCommand "kubaos-shots-icons" { } ''
     a=${adwaita-icon-theme}/share/icons/Adwaita
     mkdir -p $out
+    cp ${apps}/spotify.svg ${apps}/firefox.svg ${apps}/discord.svg $out/
     cp $a/symbolic/status/audio-volume-high-symbolic.svg $out/
     sed -e 's|<svg \([^>]*\)>|<svg \1><g fill="#2e3436">|' -e 's|</svg>|</g></svg>|' \
       $a/symbolic/status/network-wireless-signal-good-symbolic.svg >$out/network-wireless-dark-symbolic.svg
@@ -156,6 +159,8 @@ let
   python = python3.withPackages (p: [ p.pillow ]);
   tools = [
     qt6.qtdeclarative
+    # qsb, which bakes KubaOS.Components' shaders in the staged trees (qml/bake-shaders).
+    qt6.qtshadertools
     sway-unwrapped
     imagemagick
     python

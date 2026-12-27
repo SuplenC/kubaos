@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# bake-shaders DIR: bakes every shader under DIR (`*.frag`, `*.vert`) into the `.qsb` beside it,
+# which a ShaderEffect loads: Qt draws through its RHI, which takes no GLSL source, only a shader
+# baked for each backend. SPIR-V for Vulkan, and GLSL for the GL versions Qt Quick runs on.
+# Needs Qt's `qsb` on PATH (qt6.qtshadertools).
+set -euo pipefail
+[[ $# -eq 1 && -d $1 ]] || {
+  echo "usage: bake-shaders DIR" >&2
+  exit 2
+}
+find "$1" -type f \( -name '*.frag' -o -name '*.vert' \) -print0 |
+  while IFS= read -r -d '' shader; do
+    qsb --glsl '100 es,120,150' -o "$shader.qsb" "$shader"
+  done

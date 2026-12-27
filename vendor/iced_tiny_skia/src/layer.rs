@@ -3,6 +3,7 @@ use crate::core::renderer::Quad;
 use crate::core::{
     self, Background, Color, Point, Rectangle, Svg, Transformation,
 };
+use crate::fade::Fade;
 use crate::graphics::damage;
 use crate::graphics::layer;
 use crate::graphics::text::{Editor, Paragraph, Text};
@@ -19,6 +20,10 @@ pub struct Layer {
     pub primitives: Vec<Item<Primitive>>,
     pub images: Vec<Image>,
     pub text: Vec<Item<Text>>,
+    /// KubaOS: the fade it opens, when it is the first of a faded run.
+    pub fade: Option<Fade>,
+    /// KubaOS: whether it is in a faded run, which nothing outside it merges with.
+    pub faded: bool,
 }
 
 impl Layer {
@@ -210,7 +215,9 @@ impl Layer {
     }
 
     pub fn damage(previous: &Self, current: &Self) -> Vec<Rectangle> {
-        if previous.bounds != current.bounds {
+        // KubaOS: a fade whose strength changes changes all it covers. Where it ends is compared
+        // too: a layer that comes into it or leaves it is drawn at another strength.
+        if previous.bounds != current.bounds || previous.fade != current.fade {
             return vec![previous.bounds, current.bounds];
         }
 
@@ -307,6 +314,8 @@ impl Default for Layer {
             primitives: Vec::new(),
             text: Vec::new(),
             images: Vec::new(),
+            fade: None,
+            faded: false,
         }
     }
 }
@@ -336,9 +345,17 @@ impl graphics::Layer for Layer {
         self.primitives.clear();
         self.text.clear();
         self.images.clear();
+        self.fade = None;
+        self.faded = false;
     }
 
     fn start(&self) -> usize {
+        // KubaOS: the levels of a layer in a faded run cover every other's, so the stack never
+        // merges it with another.
+        if self.faded {
+            return 0;
+        }
+
         if !self.quads.is_empty() {
             return 1;
         }
@@ -359,6 +376,10 @@ impl graphics::Layer for Layer {
     }
 
     fn end(&self) -> usize {
+        if self.faded {
+            return usize::MAX;
+        }
+
         if !self.text.is_empty() {
             return 4;
         }

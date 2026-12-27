@@ -82,6 +82,10 @@ impl Pipeline {
     /// logical drawing rectangle, through `transform`. The image is a pattern placed in floats,
     /// so it lands where `bounds` says; `draw` moves it by up to a whole scaled pixel, since it
     /// truncates the offset to whole image pixels. The shape clips and rounds it.
+    ///
+    /// HAZARD: the image is dimmed before it is drawn, never by the pattern's own opacity.
+    /// tiny-skia keeps that where it puts how much of a pixel the shape covers, so a pixel on a
+    /// rounded corner was drawn at full strength: bright dots round a dimmed picture.
     #[allow(clippy::too_many_arguments)]
     pub fn fill(
         &mut self,
@@ -100,6 +104,15 @@ impl Pipeline {
             return;
         };
 
+        let dimmed = (opacity < 1.0).then(|| {
+            let mut dimmed = image.to_owned();
+            for channel in dimmed.data_mut() {
+                *channel = (f32::from(*channel) * opacity.max(0.0)).round() as u8;
+            }
+            dimmed
+        });
+        let image = dimmed.as_ref().map_or(image, |dimmed| dimmed.as_ref());
+
         let quality = match filter_method {
             raster::FilterMethod::Linear => tiny_skia::FilterQuality::Bilinear,
             raster::FilterMethod::Nearest => tiny_skia::FilterQuality::Nearest,
@@ -115,7 +128,7 @@ impl Pipeline {
                 image,
                 tiny_skia::SpreadMode::Pad,
                 quality,
-                opacity,
+                1.0,
                 placed,
             ),
             anti_alias: true,

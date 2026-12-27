@@ -6,7 +6,8 @@ import Quickshell.Services.Notifications
 // whose preview leaves one out, and the build, unread; two from Signal about lunch, a pair, and the
 // battery, read. The popups are empty unless a driver shows them: the build, with an image and
 // actions, and the battery, a plain one, both longer than a card's two lines (`showPopups`), or a
-// burst from Slack and the build (`showBurst`); `arrive` pops up the update too. Opening the panel
+// burst from Slack and the build (`showBurst`), or the build and the battery critical
+// (`showCritical`); `arrive` pops up the update too, which joins the battery's popup. Opening the panel
 // takes the popups away, as the service's does. A driver sets `dndReason` for Do not disturb.
 QtObject {
     id: root
@@ -128,6 +129,11 @@ QtObject {
     }
 
     function showPopups(): void {
+        root.popups = [root.build, root.battery];
+    }
+
+    function showCritical(): void {
+        root.battery.urgency = NotificationUrgency.Critical;
         root.popups = [root.build, root.battery];
     }
 

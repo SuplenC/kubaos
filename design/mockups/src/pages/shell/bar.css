@@ -33,8 +33,10 @@
   justify-self: start;
 }
 
+/* The clock's island hugs the clock, its margins putting the capsule on the screen's middle. */
 .shell-bar-row > .k-bar-island:has(> .k-clock-pill) {
   justify-self: center;
+  margin-inline: var(--capsule-before, 0) var(--capsule-after, 0);
 }
 
 .shell-bar-row > .k-bar-island:has(> .shell-bar-right) {

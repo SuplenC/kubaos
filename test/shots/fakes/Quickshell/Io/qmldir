@@ -4,3 +4,8 @@ StdioCollector 1.0 StdioCollector.qml
 SplitParser 1.0 SplitParser.qml
 FileView 1.0 FileView.qml
 IpcHandler 1.0 IpcHandler.qml
+singleton Commands 1.0 Commands.qml
+singleton Held 1.0 Held.qml
+# The texts a test gives the stand-in FileView, reached through the module, so a test and the
+# stand-ins it imports share one copy wherever the stand-ins are put.
+Files 1.0 files.js

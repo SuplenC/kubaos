@@ -88,7 +88,7 @@ const ANSWERS: Move = {
 };
 
 /** Try it's keys, `+` between them, as the key prompt lays them out. */
-const PART = (at: number) => `.setup-kotodama-keys > :nth-child(${at})`;
+const PART = (at: number) => `.setup-kotodama-keys > .k-row > :nth-child(${at})`;
 
 /**
  * Try it arriving with its turn: the caps rise `space.s8` and fade in over `long`, a `micro` apart
@@ -115,8 +115,8 @@ const KEYS_PRESS: Move = {
   name: "The keys press",
   what: "Pressed, each cap lifts its fill and swells its glow over `micro`, and settles over `short`.",
   tracks: [
-    { part: "pressed", on: "the keys", target: ".setup-kotodama-keys > .k-key-prompt-cap", property: "--press", from: 0, to: 1, duration: "micro", curve: "standard" },
-    { part: "let go", on: "the keys", target: ".setup-kotodama-keys > .k-key-prompt-cap", property: "--press", from: 1, to: 0, duration: "short", cue: "micro", curve: "standard" },
+    { part: "pressed", on: "the keys", target: ".setup-kotodama-keys > .k-row > .k-key-prompt-cap", property: "--press", from: 0, to: 1, duration: "micro", curve: "standard" },
+    { part: "let go", on: "the keys", target: ".setup-kotodama-keys > .k-row > .k-key-prompt-cap", property: "--press", from: 1, to: 0, duration: "short", cue: "micro", curve: "standard" },
   ],
   reduced: "same",
   back: "cuts",

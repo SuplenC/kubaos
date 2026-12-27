@@ -54,15 +54,13 @@ pub(super) fn wifi<'a>(app: &'a App, look: &Look) -> El<'a> {
                 .view(look),
         );
     }
-    let mut page = stack(look, Space::S24)
-        .height(Extent::Fill)
-        .push(header(
-            look,
-            jp::NETWORK,
-            "Wi-Fi",
-            "Optional. I don't need the internet to install; this only saves a network for your first boot.",
-        ))
-        .push(choices(ids::WIFI_LIST, rows, app.is_focused(F::WifiList), look));
+    let mut page =
+        stack(look, Space::S24)
+            .height(Extent::Fill)
+            .push(header(look, jp::NETWORK, "Wi-Fi").subtitle(
+                "Optional. I don't need the internet to install; this only saves a network for your first boot.",
+            ))
+            .push(choices(ids::WIFI_LIST, rows, app.is_focused(F::WifiList), look));
     if app.wifi_secured(app.form.wifi_ssid.as_deref()) {
         page = page.push(secret_field(app, "Wi-Fi password", F::WifiPsk, look));
     }

@@ -99,7 +99,7 @@ export function menuItem(spec: MenuItemSpec, current = false, pinned?: ItemPinne
   item.append(own);
   if (spec.description) {
     // The description wraps or not by the width it is given, so the row's height follows it.
-    const line = own.querySelector<HTMLElement>(".k-menu-words [data-clamped]")!;
+    const line = own.querySelector<HTMLElement>(`[data-clamped="lines"]`)!;
     new ResizeObserver(() => {
       item.dataset.lines = line.offsetHeight > Number.parseFloat(getComputedStyle(line).lineHeight) ? "three" : "two";
     }).observe(line);

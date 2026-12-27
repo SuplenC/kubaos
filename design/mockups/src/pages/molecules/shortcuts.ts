@@ -21,19 +21,22 @@ const LONG: readonly ShortcutGroup[] = [
   { name: "Apply and leave", keys: [["Ctrl+Shift+Enter", "Apply to every screen, and keep the old one for the lock"], ["Esc", "Cancel"]] },
 ];
 
-/** The button with its popover open or shut, with room above for the popover. */
+/**
+ * The button with its popover open or shut, with room above for the popover, a whole number of
+ * device pixels tall so nothing under it falls between them.
+ */
 function opened(open = true, groups = PICKER_KEYS): HTMLElement {
   const made = shortcutsButton(groups, { shown: open });
   const room = stack("s8", "start", made.element);
-  room.style.paddingTop = open ? "calc(var(--size-panel) * 1.4)" : "0";
+  room.style.paddingTop = open ? "round(up, calc(var(--size-panel) * 1.4), 1px)" : "0";
   return room;
 }
 
-/** Live: press the button or `?` in the box, Esc or a press outside closes it. */
+/** Live: press the button or `?` in the box, Esc or a press outside closes it; the box is a whole number of device pixels tall. */
 function live(): HTMLElement {
   const made = shortcutsButton(PICKER_KEYS);
   const room = row("s8", "end", made.element);
-  room.style.minHeight = "calc(var(--size-panel) * 1.6)";
+  room.style.minHeight = "round(up, calc(var(--size-panel) * 1.6), 1px)";
   room.tabIndex = 0;
   takeShortcutKeys(room, made);
   return room;

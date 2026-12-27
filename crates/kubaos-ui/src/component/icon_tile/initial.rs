@@ -32,12 +32,13 @@ use iced::alignment;
 use kubaos_geometry::Role;
 use unicode_segmentation::UnicodeSegmentation as _;
 
+use super::half_up;
 use crate::scale::Scale;
-use crate::text::family_font;
 use crate::text::font;
 use crate::text::ink;
 use crate::text::line_height;
-use crate::tokens::Family;
+use crate::text::names_font;
+use crate::text::reshape;
 use crate::tokens::Type;
 
 type Paragraph = <Renderer as text::Renderer>::Paragraph;
@@ -56,16 +57,43 @@ pub(super) fn letter<'a, M: 'a>(letter: String, style: Type, color: Color, scale
     Element::new(Initial {
         letter,
         style,
-        color,
+        color: Some(color),
         scale,
+        reported: true,
+    })
+}
+
+/// [`letter`] as paint inside a box that is reported in its place: a symbol's.
+pub(super) fn painted<'a, M: 'a>(letter: String, style: Type, color: Color, scale: Scale) -> Element<'a, M> {
+    Element::new(Initial {
+        letter,
+        style,
+        color: Some(color),
+        scale,
+        reported: false,
+    })
+}
+
+/// [`painted`], in the text colour the widget round it draws with: a stepper's number, which fades
+/// with its bead.
+pub(crate) fn painted_inked<'a, M: 'a>(letter: String, style: Type, scale: Scale) -> Element<'a, M> {
+    Element::new(Initial {
+        letter,
+        style,
+        color: None,
+        scale,
+        reported: false,
     })
 }
 
 struct Initial {
     letter: String,
     style: Type,
-    color: Color,
+    /// Its colour; `None` takes the text colour it is drawn with.
+    color: Option<Color>,
     scale: Scale,
+    /// Whether the geometry check reads the letter's own box.
+    reported: bool,
 }
 
 /// The letter shaped, and the middle of its ink, kept while the letter stays.
@@ -82,34 +110,26 @@ fn device(scale: Scale, logical: f32) -> f32 {
     scale.to_device(logical).round()
 }
 
-/// Whether `letter` is a kana or a kanji, which M PLUS 1 draws and Geist doesn't: CJK's
-/// ideographs through Extension G (U+3134F), its compatibility ones, and full- and half-width kana.
-pub(super) fn japanese(letter: &str) -> bool {
-    letter.chars().next().is_some_and(|c| {
-        matches!(c,
-            '\u{3040}'..='\u{30ff}'
-            | '\u{3400}'..='\u{4dbf}'
-            | '\u{4e00}'..='\u{9fff}'
-            | '\u{f900}'..='\u{faff}'
-            | '\u{ff66}'..='\u{ff9f}'
-            | '\u{20000}'..='\u{3134f}')
-    })
+/// The font `letter` is drawn in, in `style`: the style's, or for a kana or a kanji the whole
+/// M PLUS 1 the system installs at the style's weight, named rather than left to the fallback,
+/// which on a machine with another CJK font draws it there. The bundled accents are cut to the
+/// words KubaOS writes itself, and an app's name can start with any character.
+pub(super) fn letter_font(letter: &str, style: Type) -> iced::Font {
+    if japanese(letter) {
+        names_font(style.weight())
+    } else {
+        font(style)
+    }
 }
 
-/// Half of `spare` device pixels, a tie going up, as CSS's `round(nearest)` does in the mockup.
-fn half_up(spare: f32) -> f32 {
-    (spare / 2.0 + 0.5).floor()
+/// Whether `letter` starts with a kana or a kanji.
+pub(super) fn japanese(letter: &str) -> bool {
+    letter.chars().next().is_some_and(crate::text::japanese)
 }
 
 impl Initial {
-    /// The font the letter is drawn in: its style's, or M PLUS 1 for a kana or a kanji, named
-    /// rather than left to the fallback, which on a machine with another CJK font draws it there.
     fn font(&self) -> iced::Font {
-        if japanese(&self.letter) {
-            family_font(Family::Jp, self.style.weight())
-        } else {
-            font(self.style)
-        }
+        letter_font(&self.letter, self.style)
     }
 
     fn shaped(&self) -> text::Text<&str, iced::Font> {
@@ -147,7 +167,7 @@ impl<M> Widget<M, Theme, Renderer> for Initial {
     fn layout(&mut self, tree: &mut Tree, _renderer: &Renderer, limits: &layout::Limits) -> layout::Node {
         let state = tree.state.downcast_mut::<InitialState>();
         if state.letter != self.letter {
-            state.shown.update(self.shaped());
+            reshape(&mut state.shown, self.shaped());
             state.middle = ink::middle(self.font(), &self.letter);
             state.letter.clone_from(&self.letter);
         }
@@ -167,7 +187,7 @@ impl<M> Widget<M, Theme, Renderer> for Initial {
         let Some(letter) = layout.children().next() else {
             return;
         };
-        if self.letter.is_empty() {
+        if self.letter.is_empty() || !self.reported {
             return;
         }
         let bounds = letter.bounds();
@@ -190,7 +210,7 @@ impl<M> Widget<M, Theme, Renderer> for Initial {
         tree: &Tree,
         renderer: &mut Renderer,
         _theme: &Theme,
-        _style: &renderer::Style,
+        style: &renderer::Style,
         layout: Layout<'_>,
         _cursor: mouse::Cursor,
         viewport: &Rectangle,
@@ -216,6 +236,11 @@ impl<M> Widget<M, Theme, Renderer> for Initial {
         // baseline, rounded, after. A top a hair under the whole pixel the baseline needs drops
         // the letter a row; half a pixel down keeps it on that pixel.
         let top = (baseline - laid + 0.5) / scale.factor();
-        renderer.fill_paragraph(paragraph, Point::new(bounds.x, top), self.color, *viewport);
+        renderer.fill_paragraph(
+            paragraph,
+            Point::new(bounds.x, top),
+            self.color.unwrap_or(style.text_color),
+            *viewport,
+        );
     }
 }

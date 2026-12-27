@@ -1,0 +1,364 @@
+{
+    "@context": [
+        "https://geojson.org/geojson-ld/geojson-context.jsonld",
+        {
+            "@version": "1.1",
+            "wx": "https://api.weather.gov/ontology#",
+            "@vocab": "https://api.weather.gov/ontology#"
+        }
+    ],
+    "type": "FeatureCollection",
+    "features": [
+        {
+            "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.c85fab84f6d28d908ae1faadea88a03ec097f6d8.003.4",
+            "type": "Feature",
+            "geometry": null,
+            "properties": {
+                "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.c85fab84f6d28d908ae1faadea88a03ec097f6d8.003.4",
+                "@type": "wx:Alert",
+                "id": "urn:oid:2.49.0.1.840.0.c85fab84f6d28d908ae1faadea88a03ec097f6d8.003.4",
+                "areaDesc": "Lowlands of Western Skagit and Northwestern Snohomish Counties; Downtown Everett / Marysville Area; Shoreline / Lynnwood / South Everett Area; City of Seattle; Lowlands of Pierce and Southern King Counties; Olympia and Southern Puget Sound; Southern Hood Canal; Northern Hood Canal; Eastern Kitsap County; Island County",
+                "geocode": {
+                    "SAME": [
+                        "053057",
+                        "053061",
+                        "053033",
+                        "053053",
+                        "053067",
+                        "053045",
+                        "053031",
+                        "053035",
+                        "053029"
+                    ],
+                    "UGC": [
+                        "WAZ311",
+                        "WAZ312",
+                        "WAZ313",
+                        "WAZ315",
+                        "WAZ316",
+                        "WAZ317",
+                        "WAZ321",
+                        "WAZ322",
+                        "WAZ323",
+                        "WAZ333"
+                    ]
+                },
+                "affectedZones": [
+                    "https://api.weather.gov/zones/forecast/WAZ311",
+                    "https://api.weather.gov/zones/forecast/WAZ312",
+                    "https://api.weather.gov/zones/forecast/WAZ313",
+                    "https://api.weather.gov/zones/forecast/WAZ315",
+                    "https://api.weather.gov/zones/forecast/WAZ316",
+                    "https://api.weather.gov/zones/forecast/WAZ317",
+                    "https://api.weather.gov/zones/forecast/WAZ321",
+                    "https://api.weather.gov/zones/forecast/WAZ322",
+                    "https://api.weather.gov/zones/forecast/WAZ323",
+                    "https://api.weather.gov/zones/forecast/WAZ333"
+                ],
+                "references": [],
+                "sent": "2026-12-25T10:12:00-08:00",
+                "effective": "2026-12-25T10:12:00-08:00",
+                "onset": "2026-12-25T10:12:00-08:00",
+                "expires": "2026-12-25T18:15:00-08:00",
+                "ends": "2026-12-25T15:00:00-08:00",
+                "status": "Actual",
+                "messageType": "Alert",
+                "category": "Met",
+                "severity": "Minor",
+                "certainty": "Likely",
+                "urgency": "Expected",
+                "event": "Coastal Flood Advisory",
+                "sender": "w-nws.webmaster@noaa.gov",
+                "senderName": "NWS Seattle WA",
+                "headline": "Coastal Flood Advisory issued December 25 at 10:12AM PST until December 25 at 3:00PM PST by NWS Seattle WA",
+                "description": "* WHAT...For the Coastal Flood Advisory, minor coastal flooding.\nInundation of around 2.5 feet above ground level is possible\nalong shorelines and low-lying coastal areas. For the Coastal\nFlood Warning, significant coastal flooding expected. Inundation\nof 3 to 3.25 feet above ground level is possible along\nshorelines and low- lying coastal areas.\n\n* WHERE...Lowlands of Western Skagit and Northwestern Snohomish\nCounties, Downtown Everett / Marysville Area, Shoreline /\nLynnwood / South Everett Area, City of Seattle, Lowlands of\nPierce and Southern King Counties, Olympia and Southern Puget\nSound, Southern Hood Canal, Northern Hood Canal, Eastern\nKitsap County and Island County zones.\n\n* WHEN...For the Coastal Flood Advisory, until 3 PM PST this\nafternoon. For the Coastal Flood Warning, from 4 AM to 10 AM\nPST Saturday.\n\n* IMPACTS...Significant coastal flooding due to high tides and\nstorm surge is expected. This is expected to lead to numerous\nroad closures. Low lying property including homes, businesses,\nand some critical infrastructure may be inundated. Shoreline\nerosion or damage may occur.",
+                "instruction": "Take the necessary actions to protect flood-prone property. If\ntravel is required, do not drive around barricades or through\nwater of unknown depth.\n\nInundation above ground level refers to the height above the Mean\nHigher High Water (MHHW) level.",
+                "response": "Monitor",
+                "note": null,
+                "parameters": {
+                    "AWIPSidentifier": [
+                        "CFWSEW"
+                    ],
+                    "WMOidentifier": [
+                        "WHUS46 KSEW 251812"
+                    ],
+                    "NWSheadline": [
+                        "COASTAL FLOOD ADVISORY IN EFFECT UNTIL 3 PM PST THIS AFTERNOON... ...COASTAL FLOOD WARNING IN EFFECT FROM 4 AM TO 10 AM PST SATURDAY"
+                    ],
+                    "BLOCKCHANNEL": [
+                        "EAS",
+                        "NWEM",
+                        "CMAS"
+                    ],
+                    "VTEC": [
+                        "/O.NEW.KSEW.CF.Y.0037.261225T1812Z-261225T2300Z/"
+                    ],
+                    "eventEndingTime": [
+                        "2026-12-25T15:00:00-08:00"
+                    ]
+                },
+                "scope": "Public",
+                "code": "IPAWSv1.0",
+                "language": "en-US",
+                "web": "http://www.weather.gov",
+                "eventCode": {
+                    "SAME": [
+                        "NWS"
+                    ],
+                    "NationalWeatherService": [
+                        "CFY"
+                    ]
+                }
+            }
+        },
+        {
+            "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.c85fab84f6d28d908ae1faadea88a03ec097f6d8.003.3",
+            "type": "Feature",
+            "geometry": null,
+            "properties": {
+                "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.c85fab84f6d28d908ae1faadea88a03ec097f6d8.003.3",
+                "@type": "wx:Alert",
+                "id": "urn:oid:2.49.0.1.840.0.c85fab84f6d28d908ae1faadea88a03ec097f6d8.003.3",
+                "areaDesc": "Lowlands of Western Skagit and Northwestern Snohomish Counties; Downtown Everett / Marysville Area; Shoreline / Lynnwood / South Everett Area; City of Seattle; Lowlands of Pierce and Southern King Counties; Olympia and Southern Puget Sound; Southern Hood Canal; Northern Hood Canal; Eastern Kitsap County; Island County",
+                "geocode": {
+                    "SAME": [
+                        "053057",
+                        "053061",
+                        "053033",
+                        "053053",
+                        "053067",
+                        "053045",
+                        "053031",
+                        "053035",
+                        "053029"
+                    ],
+                    "UGC": [
+                        "WAZ311",
+                        "WAZ312",
+                        "WAZ313",
+                        "WAZ315",
+                        "WAZ316",
+                        "WAZ317",
+                        "WAZ321",
+                        "WAZ322",
+                        "WAZ323",
+                        "WAZ333"
+                    ]
+                },
+                "affectedZones": [
+                    "https://api.weather.gov/zones/forecast/WAZ311",
+                    "https://api.weather.gov/zones/forecast/WAZ312",
+                    "https://api.weather.gov/zones/forecast/WAZ313",
+                    "https://api.weather.gov/zones/forecast/WAZ315",
+                    "https://api.weather.gov/zones/forecast/WAZ316",
+                    "https://api.weather.gov/zones/forecast/WAZ317",
+                    "https://api.weather.gov/zones/forecast/WAZ321",
+                    "https://api.weather.gov/zones/forecast/WAZ322",
+                    "https://api.weather.gov/zones/forecast/WAZ323",
+                    "https://api.weather.gov/zones/forecast/WAZ333"
+                ],
+                "references": [],
+                "sent": "2026-12-25T10:12:00-08:00",
+                "effective": "2026-12-25T10:12:00-08:00",
+                "onset": "2026-12-26T04:00:00-08:00",
+                "expires": "2026-12-25T18:15:00-08:00",
+                "ends": "2026-12-26T10:00:00-08:00",
+                "status": "Actual",
+                "messageType": "Alert",
+                "category": "Met",
+                "severity": "Severe",
+                "certainty": "Likely",
+                "urgency": "Expected",
+                "event": "Coastal Flood Warning",
+                "sender": "w-nws.webmaster@noaa.gov",
+                "senderName": "NWS Seattle WA",
+                "headline": "Coastal Flood Warning issued December 25 at 10:12AM PST until December 26 at 10:00AM PST by NWS Seattle WA",
+                "description": "* WHAT...For the Coastal Flood Advisory, minor coastal flooding.\nInundation of around 2.5 feet above ground level is possible\nalong shorelines and low-lying coastal areas. For the Coastal\nFlood Warning, significant coastal flooding expected. Inundation\nof 3 to 3.25 feet above ground level is possible along\nshorelines and low- lying coastal areas.\n\n* WHERE...Lowlands of Western Skagit and Northwestern Snohomish\nCounties, Downtown Everett / Marysville Area, Shoreline /\nLynnwood / South Everett Area, City of Seattle, Lowlands of\nPierce and Southern King Counties, Olympia and Southern Puget\nSound, Southern Hood Canal, Northern Hood Canal, Eastern\nKitsap County and Island County zones.\n\n* WHEN...For the Coastal Flood Advisory, until 3 PM PST this\nafternoon. For the Coastal Flood Warning, from 4 AM to 10 AM\nPST Saturday.\n\n* IMPACTS...Significant coastal flooding due to high tides and\nstorm surge is expected. This is expected to lead to numerous\nroad closures. Low lying property including homes, businesses,\nand some critical infrastructure may be inundated. Shoreline\nerosion or damage may occur.",
+                "instruction": "Take the necessary actions to protect flood-prone property. If\ntravel is required, do not drive around barricades or through\nwater of unknown depth.\n\nInundation above ground level refers to the height above the Mean\nHigher High Water (MHHW) level.",
+                "response": "Avoid",
+                "note": null,
+                "parameters": {
+                    "AWIPSidentifier": [
+                        "CFWSEW"
+                    ],
+                    "WMOidentifier": [
+                        "WHUS46 KSEW 251812"
+                    ],
+                    "NWSheadline": [
+                        "COASTAL FLOOD ADVISORY IN EFFECT UNTIL 3 PM PST THIS AFTERNOON... ...COASTAL FLOOD WARNING IN EFFECT FROM 4 AM TO 10 AM PST SATURDAY"
+                    ],
+                    "BLOCKCHANNEL": [
+                        "EAS",
+                        "NWEM",
+                        "CMAS"
+                    ],
+                    "EAS-ORG": [
+                        "WXR"
+                    ],
+                    "VTEC": [
+                        "/O.NEW.KSEW.CF.W.0015.261226T1200Z-261226T1800Z/"
+                    ],
+                    "eventEndingTime": [
+                        "2026-12-26T10:00:00-08:00"
+                    ]
+                },
+                "scope": "Public",
+                "code": "IPAWSv1.0",
+                "language": "en-US",
+                "web": "http://www.weather.gov",
+                "eventCode": {
+                    "SAME": [
+                        "CFW"
+                    ],
+                    "NationalWeatherService": [
+                        "CFW"
+                    ]
+                }
+            }
+        },
+        {
+            "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.aa95f750431d73187cbb933e2c6ab31025b8f9fb.001.1",
+            "type": "Feature",
+            "geometry": null,
+            "properties": {
+                "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.aa95f750431d73187cbb933e2c6ab31025b8f9fb.001.1",
+                "@type": "wx:Alert",
+                "id": "urn:oid:2.49.0.1.840.0.aa95f750431d73187cbb933e2c6ab31025b8f9fb.001.1",
+                "areaDesc": "San Juan County; Foothills and Valleys of the North Cascades; Foothills and Valleys of Snohomish and Northern King Counties; Foothills and Valleys of Central King County; Foothills and Valleys of Pierce and Southern King Counties; Foothills and Valleys of Thurston and Lewis Counties; Lowlands of Western Whatcom County; Lowlands of Western Skagit and Northwestern Snohomish Counties; Downtown Everett / Marysville Area; Shoreline / Lynnwood / South Everett Area; Eastside; City of Seattle; Lowlands of Pierce and Southern King Counties; Olympia and Southern Puget Sound; Lowlands of Lewis and Southern Thurston Counties; Middle Chehalis River Valley; Willapa and Black Hills; Southern Hood Canal; Northern Hood Canal; Eastern Kitsap County; Port Townsend Area; Eastern Strait of Juan de Fuca; Western Strait of Juan de Fuca; Lake Crescent Area Including US 101; Foothills of the Western and Southern Olympic Peninsula; Northern Washington Coast; Grays Harbor County Coast; Lower Chehalis River Valley; Island County",
+                "geocode": {
+                    "SAME": [
+                        "053055",
+                        "053073",
+                        "053057",
+                        "053061",
+                        "053033",
+                        "053053",
+                        "053067",
+                        "053041",
+                        "053045",
+                        "053027",
+                        "053031",
+                        "053035",
+                        "053009",
+                        "053029"
+                    ],
+                    "UGC": [
+                        "WAZ001",
+                        "WAZ305",
+                        "WAZ306",
+                        "WAZ307",
+                        "WAZ308",
+                        "WAZ309",
+                        "WAZ310",
+                        "WAZ311",
+                        "WAZ312",
+                        "WAZ313",
+                        "WAZ314",
+                        "WAZ315",
+                        "WAZ316",
+                        "WAZ317",
+                        "WAZ318",
+                        "WAZ319",
+                        "WAZ320",
+                        "WAZ321",
+                        "WAZ322",
+                        "WAZ323",
+                        "WAZ324",
+                        "WAZ325",
+                        "WAZ326",
+                        "WAZ327",
+                        "WAZ329",
+                        "WAZ330",
+                        "WAZ331",
+                        "WAZ332",
+                        "WAZ333"
+                    ]
+                },
+                "affectedZones": [
+                    "https://api.weather.gov/zones/forecast/WAZ001",
+                    "https://api.weather.gov/zones/forecast/WAZ305",
+                    "https://api.weather.gov/zones/forecast/WAZ306",
+                    "https://api.weather.gov/zones/forecast/WAZ307",
+                    "https://api.weather.gov/zones/forecast/WAZ308",
+                    "https://api.weather.gov/zones/forecast/WAZ309",
+                    "https://api.weather.gov/zones/forecast/WAZ310",
+                    "https://api.weather.gov/zones/forecast/WAZ311",
+                    "https://api.weather.gov/zones/forecast/WAZ312",
+                    "https://api.weather.gov/zones/forecast/WAZ313",
+                    "https://api.weather.gov/zones/forecast/WAZ314",
+                    "https://api.weather.gov/zones/forecast/WAZ315",
+                    "https://api.weather.gov/zones/forecast/WAZ316",
+                    "https://api.weather.gov/zones/forecast/WAZ317",
+                    "https://api.weather.gov/zones/forecast/WAZ318",
+                    "https://api.weather.gov/zones/forecast/WAZ319",
+                    "https://api.weather.gov/zones/forecast/WAZ320",
+                    "https://api.weather.gov/zones/forecast/WAZ321",
+                    "https://api.weather.gov/zones/forecast/WAZ322",
+                    "https://api.weather.gov/zones/forecast/WAZ323",
+                    "https://api.weather.gov/zones/forecast/WAZ324",
+                    "https://api.weather.gov/zones/forecast/WAZ325",
+                    "https://api.weather.gov/zones/forecast/WAZ326",
+                    "https://api.weather.gov/zones/forecast/WAZ327",
+                    "https://api.weather.gov/zones/forecast/WAZ329",
+                    "https://api.weather.gov/zones/forecast/WAZ330",
+                    "https://api.weather.gov/zones/forecast/WAZ331",
+                    "https://api.weather.gov/zones/forecast/WAZ332",
+                    "https://api.weather.gov/zones/forecast/WAZ333"
+                ],
+                "references": [],
+                "sent": "2026-12-24T11:55:00-08:00",
+                "effective": "2026-12-24T11:55:00-08:00",
+                "onset": "2026-12-24T11:55:00-08:00",
+                "expires": "2026-12-25T16:00:00-08:00",
+                "ends": null,
+                "status": "Actual",
+                "messageType": "Alert",
+                "category": "Met",
+                "severity": "Moderate",
+                "certainty": "Observed",
+                "urgency": "Expected",
+                "event": "Special Weather Statement",
+                "sender": "w-nws.webmaster@noaa.gov",
+                "senderName": "NWS Seattle WA",
+                "headline": "Special Weather Statement issued December 24 at 11:55AM PST by NWS Seattle WA",
+                "description": "Heavy rainfall over the past week, combined with areas of snow melt,\nhas increased soil moisture to high levels across western Washington.\n\nThe combination of rain and snow melt will put extra pressure on\nsoil instability, leading to an increased threat of landslides and\ndebris flows, especially from recent burned areas.\n\nAreas most susceptible to landslides under these conditions are\nsteep coastal bluffs, other steep hillsides or road cuts, and recent\nburned areas. Additional rainfall at times through the weekend will\nkeep the landslide threat elevated.\n\nFor more information about current conditions, visit\nwww.weather.gov/seattle, select Hydrology, and then scroll down\nfor the links to the landslide information pages.\n\nFor more information on landslides, visit the website for the\nWashington State Department of Natural Resources landslide\ngeologic hazards at: http://bit.ly/2mtA3wn",
+                "instruction": null,
+                "response": "Execute",
+                "note": null,
+                "parameters": {
+                    "AWIPSidentifier": [
+                        "SPSSEW"
+                    ],
+                    "WMOidentifier": [
+                        "WWUS86 KSEW 241955"
+                    ],
+                    "NWSheadline": [
+                        "HEAVY RAINFALL WILL LEAD TO AN INCREASED THREAT OF LANDSLIDES IN WESTERN WASHINGTON"
+                    ],
+                    "BLOCKCHANNEL": [
+                        "EAS",
+                        "NWEM",
+                        "CMAS"
+                    ],
+                    "EAS-ORG": [
+                        "WXR"
+                    ]
+                },
+                "scope": "Public",
+                "code": "IPAWSv1.0",
+                "language": "en-US",
+                "web": "http://www.weather.gov",
+                "eventCode": {
+                    "SAME": [
+                        "SPS"
+                    ],
+                    "NationalWeatherService": [
+                        "SPS"
+                    ]
+                }
+            }
+        }
+    ],
+    "title": "Current watches, warnings, and advisories for 47.6062 N, 122.3321 W",
+    "updated": "2026-12-25T22:33:04+00:00"
+}

@@ -43,8 +43,8 @@
     --ws-extras-shown var(--motion-long) var(--easing-standard);
 }
 
-.shell-ws:is(:hover, [data-pinned="hover"], [data-pinned="pressed"], [data-carrying]),
-.shell-ws-room:has(> .shell-ws-menu) > .shell-ws {
+.shell-ws:is(:hover, [data-pinned="hover"], [data-pinned="pressed"], [data-carrying], [data-renaming]),
+.shell-ws-room:has(> .shell-ws-menu) .shell-ws {
   --ws-extras: 1;
   --ws-extras-shown: 1;
 }
@@ -276,13 +276,18 @@
 
 /* The disc a carried workspace rides on, a popover in the top layer, so nothing it is drawn over
    cuts it: its middle at the point the script works out from the pointer (`--ws-x`, `--ws-y`, in
-   the viewport's CSS pixels), plus what is still easing out: the offset it started from
-   (`--ws-ox`, `--ws-oy`, its pixels) times how much of it is left (`--ws-glide`, 1 to 0). */
+   the viewport's CSS pixels), plus what is still easing out, slid as a translation: the offset it
+   started from (`--ws-ox`, `--ws-oy`, its pixels) times how much of it is left (`--ws-glide`, 1
+   to 0). It says it slides (`data-slides`), so a picture of it reports where it settles. */
 .shell-ws-disc {
   --fill: var(--color-surface_container_high);
   --fill-night: var(--color-surface_container_highest);
   position: fixed;
-  inset: 0 auto auto 0;
+  inset:
+    round(nearest, calc(var(--ws-y) * 1px - var(--size-ws_cell) / 2), 1px)
+    auto
+    auto
+    round(nearest, calc(var(--ws-x) * 1px - var(--size-ws_cell) / 2), 1px);
   margin: 0;
   padding: 0;
   border: 0;
@@ -292,10 +297,14 @@
   width: var(--size-ws_cell);
   height: var(--size-ws_cell);
   border-radius: var(--radius-full);
-  translate:
-    round(nearest, calc((var(--ws-x) + var(--ws-ox, 0) * var(--ws-glide)) * 1px - var(--size-ws_cell) / 2), 1px)
-    round(nearest, calc((var(--ws-y) + var(--ws-oy, 0) * var(--ws-glide)) * 1px - var(--size-ws_cell) / 2), 1px);
+  translate: calc(var(--ws-ox, 0) * var(--ws-glide) * 1px) calc(var(--ws-oy, 0) * var(--ws-glide) * 1px);
   pointer-events: none;
+}
+
+/* A still's disc, in its pill: the same place, at the pill's own pixels. */
+.shell-ws-disc[data-still] {
+  position: absolute;
+  z-index: 1;
 }
 
 .shell-ws[data-carrying],
@@ -310,9 +319,12 @@
   align-items: flex-start;
 }
 
+/* The menu under what holds the pill, `space.s12` below it less the menu's inset, its start at the
+   slot it opened on: the pill's own start, plus the glass's padding when it stands on a piece of
+   glass (`--ws-menu-inset`). */
 .shell-ws-menu {
   margin-top: calc(var(--space-s12) - var(--space-s4));
-  margin-left: var(--menu-x, 0px);
+  margin-left: calc(var(--menu-x, 0px) + var(--ws-menu-inset, 0px));
 }
 
 /* A group's name while it is typed over: the one thing in the pill that can be selected. */
@@ -320,6 +332,21 @@
   outline: none;
   cursor: text;
   user-select: text;
+}
+
+/* Its text selected, in a field's light: `primary` at `opacity.selection`, at the small radius,
+   while all of it is; the page's own selection once a key or a press moves it. */
+.shell-ws-name[data-selected] {
+  border-radius: var(--radius-small);
+  background: rgb(from var(--color-primary) r g b / var(--opacity-selection));
+}
+
+.shell-ws-name[data-selected]::selection {
+  background: transparent;
+}
+
+.shell-ws-name[contenteditable]::selection {
+  background: rgb(from var(--color-primary) r g b / var(--opacity-selection));
 }
 
 /* A workspace's mark, lit as far as `--ws-lit` (the shown workspace, and one asking for attention)

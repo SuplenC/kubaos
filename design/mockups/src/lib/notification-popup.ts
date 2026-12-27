@@ -5,7 +5,7 @@
 //
 // Under the pointer it stays two lines and only its dismiss appears, over the app and the time. A
 // click or Enter opens it in place into the NotificationCard it stands for, one at a time; a second
-// click on its words, Esc or a click outside folds it. Delete dismisses it. Its time left is a hairline
+// click on its words, Esc or a click outside folds it, and its chevron unfolds text that is cut off. Delete dismisses it. Its time left is a hairline
 // at its foot, which its stack runs and holds.
 
 import "./notification.css";
@@ -13,7 +13,7 @@ import { focusRing } from "./focus.ts";
 import { glass } from "./glass.ts";
 import { iconButton } from "./icon-button.ts";
 import { iconTile } from "./icon-tile.ts";
-import { card, CORNER, type Note } from "./notification-card.ts";
+import { card, type CardElement, CORNER, type Note } from "./notification-card.ts";
 import { declare, probe } from "./probe.ts";
 import { clamped, text } from "./text.ts";
 
@@ -46,6 +46,8 @@ export interface PopupElement extends HTMLElement {
   isOpen: () => boolean;
   /** Shows `note` instead: another from the same app joined it. */
   update: (note: PopupNote) => void;
+  /** Runs its time left down from full to none over `duration` ms, as a live popup's timer. */
+  runDown: (duration: number) => Animation;
 }
 
 /** The two lines: the tile, the title over one line of the body, and the app and time or the dismiss. */
@@ -91,6 +93,9 @@ export function notificationPopup(note: PopupNote, options: PopupOptions = {}): 
   ring.style.setProperty("--corner", CORNER.css);
 
   const dismissed = () => options.onDismiss?.();
+  /** `element` reported as the popup of `shown`: one notification, or several (`count`). */
+  const reported = (shown: PopupNote) =>
+    probe(element, { role: "component", name: "NotificationPopup", variant: (shown.count ?? 1) > 1 ? "count" : "", fixed: { width: false, height: false, holds: true } });
   const fill = (shown: PopupNote) => {
     const dismiss = iconButton({ icon: "close", label: (shown.count ?? 1) > 1 ? `Dismiss all ${shown.count}` : "Dismiss", kind: "Text", size: "Sm" });
     dismiss.classList.add("k-notif-pop-dismiss");
@@ -100,7 +105,7 @@ export function notificationPopup(note: PopupNote, options: PopupOptions = {}): 
       dismissed();
     });
     faceRoom.replaceChildren(face(shown, dismiss));
-    const full = card(shown, { count: shown.count ?? 1, dot: false, onDismiss: dismissed });
+    const full = card(shown, { count: shown.count ?? 1, dot: false, chevron: true, onDismiss: dismissed });
     for (const each of full.querySelectorAll<HTMLElement>(".k-notif-buttons .k-button")) {
       each.addEventListener("click", (event) => {
         event.stopPropagation();
@@ -135,7 +140,10 @@ export function notificationPopup(note: PopupNote, options: PopupOptions = {}): 
     element.toggleAttribute("data-open", open);
     element.style.setProperty("--open", open ? "1" : "0");
     if (open) document.addEventListener("pointerdown", outside, true);
-    else document.removeEventListener("pointerdown", outside, true);
+    else {
+      document.removeEventListener("pointerdown", outside, true);
+      (fullRoom.firstElementChild as CardElement).fold();
+    }
     options.onToggle?.(open);
   }
 
@@ -166,7 +174,14 @@ export function notificationPopup(note: PopupNote, options: PopupOptions = {}): 
   Object.assign(element, {
     setOpen,
     isOpen: () => open,
-    update: (next: PopupNote) => fill(next),
+    // A newer note from its app changes its count, and with it the variant it reports.
+    update: (next: PopupNote) => {
+      fill(next);
+      reported(next);
+    },
+    // On the line alone: `--remaining` inherits, and animated on the popup it restyles every box
+    // in it each frame, which on a page of popups is most of the renderer's time.
+    runDown: (duration: number) => left.animate([{ "--remaining": "1" }, { "--remaining": "0" }], { duration, fill: "forwards" }),
   });
-  return probe(element, { role: "component", name: "NotificationPopup", variant: (note.count ?? 1) > 1 ? "count" : "", fixed: { width: false, height: false, holds: true } }) as PopupElement;
+  return reported(note) as PopupElement;
 }

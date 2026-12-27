@@ -15,6 +15,8 @@ use kubaos_ui::layout::stack;
 use kubaos_ui::tokens::Space;
 
 use super::Section;
+use super::fields::shelf;
+use super::samples::translated;
 use crate::specimen::Message;
 
 pub const SECTION: Section = Section {
@@ -23,9 +25,20 @@ pub const SECTION: Section = Section {
     view,
 };
 
+/// A note's words on the Field page, long: a rule's and an error's.
+pub(super) const LONG: [&str; 2] = [
+    "Letters, digits and dashes, up to 63 characters: it names this computer to every device on your network.",
+    "That's not an email address: it needs an @ and a domain after it, like kuba@example.com. Typo?",
+];
+
 fn view<'a>(look: &Look) -> Element<'a, Message> {
-    stack(look, Space::S8)
-        .push(note(look, "Letters, digits and dashes.", false))
-        .push(note(look, "That's not an email. Typo?", true))
+    let notes = |short: &'static str, long: &'static str, invalid: bool| {
+        [short, long, translated(long)]
+            .map(|words| note(look, words, invalid))
+            .into()
+    };
+    stack(look, Space::S16)
+        .push(shelf(look, "A note", notes("Optional.", LONG[0], false)))
+        .push(shelf(look, "An error note", notes("Required.", LONG[1], true)))
         .into()
 }

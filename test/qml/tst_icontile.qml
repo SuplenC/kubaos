@@ -33,6 +33,11 @@ TestCase {
         name: "Blender"
     }
 
+    // Icons in the mockup's drawings, by what each is: a plate in a wide margin, a disc, a bar.
+    function drawn(name: string): url {
+        return Qt.resolvedUrl(`../../design/mockups/src/assets/icon-tile/${name}.svg`);
+    }
+
     function cleanup() {
         tile.photo = "";
         app.name = "Blender";
@@ -108,6 +113,52 @@ TestCase {
         tryVerify(() => app.pictured, 5000, "the icon takes the tile once it has loaded");
         tryVerify(() => findChild(app, "initial") === null, 1000, "and the initial is gone");
         compare(app.letter, "B", "to come back when the icon goes");
+    }
+
+    function test_a_plate_fills_the_tile_and_a_shape_sits_inside_it_whatever_its_margin() {
+        for (const dpr of [1, 1.25, 1.5, 2]) {
+            app.dpr = dpr;
+            for (const [name, plate] of [["plate", true], ["disc", false], ["star", false], ["wide", false]]) {
+                app.source = suite.drawn(name);
+                tryVerify(() => app.pictured, 5000, name);
+                const {x, y, width, height} = app.drawing;
+                const place = findChild(app, "placed").place;
+                const side = Math.round(app.side * dpr);
+                const room = plate ? side : side - 2 * K.Tokens.space.s4 * dpr;
+
+                compare(app.drawing.plate, plate, name);
+                fuzzyCompare(Math.max(width, height) * place.width, room, 1e-3, `${name} at ${dpr}`);
+                for (const [start, length, at] of [[x, width, place.x], [y, height, place.y]]) {
+                    const before = at + start * place.width;
+                    const after = side - before - Math.round(length * place.width);
+                    fuzzyCompare(before, Math.round(before), 1e-3, `${name} at ${dpr} on a whole pixel`);
+                    verify(before === after || Math.abs(before - after) < 1 + 1e-3, `${name} at ${dpr} centred: ${before} ${after}`);
+                }
+            }
+        }
+    }
+
+    function test_an_icon_is_measured_once() {
+        app.source = suite.drawn("disc");
+        tryVerify(() => app.pictured, 5000);
+        const measured = app.measured;
+
+        app.source = suite.drawn("star");
+        tryVerify(() => app.pictured, 5000);
+        app.source = suite.drawn("disc");
+        tryVerify(() => app.pictured, 5000);
+
+        verify(app.measured <= measured + 1, "the disc isn't measured again");
+    }
+
+    function test_an_icon_that_can_t_be_read_keeps_the_initial() {
+        // A file that is there and is no picture, so it fails.
+        ignoreWarning(/Error decoding/);
+        app.source = Qt.resolvedUrl("tst_icontile.qml");
+        wait(200);
+
+        verify(!app.pictured);
+        verify(findChild(app, "initial") !== null);
     }
 
     function test_an_initial_sits_on_whole_device_pixels_inside_its_tile_at_every_scale() {

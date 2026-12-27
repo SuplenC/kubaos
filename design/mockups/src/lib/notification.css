@@ -78,11 +78,6 @@
 .k-notif-who > .k-notif-app {
   flex: 0 1 auto;
   min-width: 0;
-  color: var(--fg);
-}
-
-.k-notif-who > .k-notif-when {
-  color: var(--fg-muted);
 }
 
 .k-notif-tile {
@@ -170,14 +165,6 @@
   from {
     opacity: 0;
   }
-}
-
-.k-notif-summary {
-  color: var(--fg);
-}
-
-.k-notif-body {
-  color: var(--fg-muted);
 }
 
 .k-notif-buttons {

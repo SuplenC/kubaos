@@ -16,7 +16,7 @@
 import "./lists.css";
 import { split } from "./layout.ts";
 import { scaleOf } from "./list.ts";
-import { probe } from "./probe.ts";
+import { declare, probe } from "./probe.ts";
 import { clamped, wrapped } from "./text.ts";
 import { length } from "./tokens.ts";
 
@@ -38,8 +38,12 @@ export function descriptionList(facts: readonly Fact[]): HTMLElement {
     const value = document.createElement("span");
     value.className = "k-fact-value";
     value.append(wrapped(fact.value, "body"));
-    if (fact.detail !== undefined) value.append(clamped(fact.detail, "mono", "on_surface_variant"));
+    if (fact.detail !== undefined) value.append(declare(clamped(fact.detail, "mono", "on_surface_variant"), { variable: true }));
     const label = wrapped(fact.label, "small", "on_surface_variant");
+    label.classList.add("k-fact-label");
+    const ink = document.createElement("span");
+    ink.textContent = fact.label;
+    label.replaceChildren(ink);
     if (!acting) {
       box.append(label, value);
       continue;
@@ -57,9 +61,44 @@ export function descriptionList(facts: readonly Fact[]): HTMLElement {
     const scale = scaleOf(box);
     const widths = split(box.clientWidth, length("space-s8") * scale, [1, 3]);
     // A label never narrower than its longest word, so a narrow list wraps it between words.
+    settle(box, scale);
     box.style.setProperty("--columns", `minmax(min-content, ${widths[0]}px) minmax(0, 1fr)${acting ? " var(--size-control_sm)" : ""}`);
   }).observe(box);
   return probe(box, { role: "component", name: "DescriptionList", variant: acting ? "actions" : "", fixed: { width: false, height: false } });
+}
+
+/** How far down a line of `style` the builds draw its baseline, in device pixels: Geist's ascent and descent, each rounded, in the middle of the line, the odd pixel under them. */
+function drawnBaseline(style: "body" | "small", scale: number): number {
+  const size = length(`type-${style}-size`) * scale;
+  const ascent = Math.round(1.005 * size);
+  const descent = Math.round(0.295 * size);
+  return Math.floor((Math.round(length(`type-${style}-line`) * scale) - ascent - descent) / 2) + ascent;
+}
+
+/** Where `words`' first line's baseline is on the page. */
+function baselineOf(words: Element): number {
+  const mark = document.createElement("span");
+  mark.style.display = "inline-block";
+  words.prepend(mark);
+  const { bottom } = mark.getBoundingClientRect();
+  mark.remove();
+  return bottom;
+}
+
+/**
+ * Sets each label's box where the builds lay it out, its baseline on its value's, and its ink on
+ * the baseline the browser draws the value on: at 1× it draws `body` a pixel higher in its line.
+ */
+function settle(box: HTMLElement, scale: number): void {
+  const drop = drawnBaseline("body", scale) - drawnBaseline("small", scale);
+  box.style.setProperty("--label-drop", `${drop}px`);
+  for (const label of box.querySelectorAll<HTMLElement>(".k-fact-label")) {
+    const ink = label.firstElementChild as HTMLElement;
+    const value = label.nextElementSibling?.firstElementChild;
+    if (!value) continue;
+    ink.style.top = "0";
+    ink.style.top = `${Math.round(baselineOf(value) - baselineOf(ink))}px`;
+  }
 }
 
 /** The action cell of `value`'s line, where a line's action goes once it has one (a fact shown late). */

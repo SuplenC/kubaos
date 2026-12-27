@@ -192,6 +192,18 @@ TestCase {
         compare(groups[0].items.map(n => n.id), [4, 2]);
     }
 
+    function test_a_critical_popup_stands_alone_in_its_place() {
+        const groups = Feed.groups([note(4, "A"), note(3, "A"), note(2, "A")], n => n.id === 3);
+
+        compare(groups.map(g => g.key), ["A", "!3"]);
+        compare(groups[0].items.map(n => n.id), [4, 2]);
+        verify(groups[1].critical);
+    }
+
+    function test_plain_words_keep_a_unit_on_its_number_s_line() {
+        compare(Feed.plain("<b>Done</b> in 41 s &amp; more"), "Done in 41\u00a0s & more");
+    }
+
     function test_the_status_line_says_how_many_are_new() {
         compare(Feed.status(2, 5, ""), "2 new");
         compare(Feed.status(0, 5, ""), "All read");

@@ -3,6 +3,7 @@
 //! and glide there instead of jumping. A control that's already in view
 //! doesn't move the page at all.
 
+use std::any::Any;
 use std::time::Duration;
 use std::time::Instant;
 
@@ -12,12 +13,13 @@ use iced::advanced::widget::Id;
 use iced::advanced::widget::Operation;
 use iced::advanced::widget::operation;
 use kubaos_ui::motion::ease;
+use kubaos_ui::scroll::Clear;
 use kubaos_ui::tokens;
 use kubaos_ui::tokens::Easing;
 
 /// How long the glide takes: focus moving.
 pub const DURATION: Duration = Duration::from_millis(tokens::Duration::Short.ms() as u64);
-/// Space kept between the control and the viewport's edge.
+/// Space kept between the control and the viewport's edge, where no fade runs in from it.
 pub const MARGIN: f32 = tokens::Space::S24.px() as f32;
 
 /// Where the scrollable is and where the control sits in its content.
@@ -32,13 +34,15 @@ pub struct Found {
     /// The control's top and bottom, relative to the content's top.
     pub top: f32,
     pub bottom: f32,
+    /// Space kept above and below it.
+    pub margin: (f32, f32),
 }
 
-/// The offset that shows `top..bottom` with `MARGIN` around it, scrolling
+/// The offset that shows `top..bottom` with its margin around it, scrolling
 /// as little as possible. `None` when it's already in view.
 pub fn target(f: Found) -> Option<f32> {
     let max = (f.content - f.viewport).max(0.0);
-    let (top, bottom) = ((f.top - MARGIN).max(0.0), (f.bottom + MARGIN).min(f.content));
+    let (top, bottom) = ((f.top - f.margin.0).max(0.0), (f.bottom + f.margin.1).min(f.content));
     let y = if top < f.offset {
         top
     } else if bottom > f.offset + f.viewport {
@@ -75,6 +79,7 @@ pub struct Find {
     item: Id,
     view: Option<(Rectangle, Rectangle, Vector)>,
     found: Option<Rectangle>,
+    margin: (f32, f32),
 }
 
 impl Find {
@@ -84,6 +89,7 @@ impl Find {
             item,
             view: None,
             found: None,
+            margin: (MARGIN, MARGIN),
         }
     }
 }
@@ -112,6 +118,14 @@ impl Operation<Found> for Find {
         }
     }
 
+    fn custom(&mut self, _id: Option<&Id>, _bounds: Rectangle, state: &mut dyn Any) {
+        if let Some(clear) = state.downcast_ref::<Clear>()
+            && clear.id.as_ref() == Some(&self.scroll)
+        {
+            self.margin = (clear.above, clear.below);
+        }
+    }
+
     fn finish(&self) -> operation::Outcome<Found> {
         match (self.view, self.found) {
             // Layout bounds inside a scrollable aren't translated: the
@@ -122,6 +136,7 @@ impl Operation<Found> for Find {
                 content: c.height,
                 top: r.y - c.y,
                 bottom: r.y + r.height - c.y,
+                margin: self.margin,
             }),
             _ => operation::Outcome::None,
         }
@@ -139,6 +154,7 @@ mod tests {
             content: 1000.0,
             top,
             bottom,
+            margin: (MARGIN, MARGIN),
         }
     }
 
@@ -157,6 +173,16 @@ mod tests {
     #[test]
     fn above_scrolls_just_enough() {
         assert_eq!(target(f(300.0, 200.0, 250.0)), Some(176.0));
+    }
+
+    #[test]
+    fn it_stops_clear_of_the_scrolls_fades() {
+        let faded = Found {
+            margin: (48.0, 36.0),
+            ..f(300.0, 200.0, 250.0)
+        };
+
+        assert_eq!(target(faded), Some(152.0));
     }
 
     #[test]

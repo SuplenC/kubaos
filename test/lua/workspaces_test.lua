@@ -24,13 +24,28 @@ local function test(name, fn)
   end
 end
 
+-- A value as text, a table's places in order up to its last, a hole as nil, then its named keys
+-- sorted, so two tables read the same only when every key holds the same.
 local function show(value)
   if type(value) ~= "table" then
     return tostring(value)
   end
+  local last = 0
+  local names = {}
+  for k in pairs(value) do
+    if math.type(k) == "integer" and k >= 1 then
+      last = math.max(last, k)
+    else
+      names[#names + 1] = k
+    end
+  end
+  table.sort(names, function(a, b) return tostring(a) < tostring(b) end)
   local parts = {}
-  for _, v in ipairs(value) do
-    parts[#parts + 1] = show(v)
+  for index = 1, last do
+    parts[#parts + 1] = show(value[index])
+  end
+  for _, name in ipairs(names) do
+    parts[#parts + 1] = tostring(name) .. " = " .. show(value[name])
   end
   return "{" .. table.concat(parts, ", ") .. "}"
 end
@@ -330,7 +345,7 @@ test("the seed pins nothing, and its example, uncommented, reads", function()
 end)
 
 -- The groups files in test/fixtures/workspace-groups/`kind`, which the menu's
--- reader (crates/kotodama-kubaos/src/desk/groups/tests.rs) holds to the same
+-- reader (crates/kubaos-core/src/workspace_groups/tests.rs) holds to the same
 -- verdicts, as { name, text }.
 local function group_fixtures(kind)
   local dir = repo .. "/test/fixtures/workspace-groups/" .. kind
@@ -2213,11 +2228,360 @@ test("SUPER + SHIFT + CTRL + Right moves the window to a new workspace", functio
   same(found[key("SUPER + SHIFT + CTRL + Right")].description, "Move window to a new workspace", "description")
 end)
 
+test("SUPER + SHIFT + Page_Down and Page_Up move the window to the next and the previous workspace", function()
+  local found = binds()
+  same(found[key("SUPER + SHIFT + Page_Down")].description, "Move window to the next workspace", "next")
+  same(found[key("SUPER + SHIFT + Page_Up")].description, "Move window to the previous workspace", "previous")
+end)
+
+test("SUPER + W and three fingers up open the Overview, three fingers down close it", function()
+  local found, _, _, gestures = binds()
+  local ran = {}
+  hl.dispatch = function(action) ran[#ran + 1] = action.args end
+  local overview = found[key("SUPER + W")]
+  same({ overview.description, overview.action.dsp, overview.action.args }, { "Overview", "exec_cmd", "qs ipc call overview toggle" }, "the bind")
+  gestures.up.action()
+  gestures.down.action()
+  same({ gestures.up.fingers, gestures.down.fingers, ran }, { 3, 3, { "qs ipc call overview open", "qs ipc call overview close" } }, "the swipes")
+end)
+
 test("SUPER + SHIFT + Space switches to the next keyboard layout", function()
   local found = binds()
   local switch = found[key("SUPER + SHIFT + Space")]
   same(switch.description, "Next keyboard layout", "description")
   same({ switch.action.dsp, switch.action.args }, { "exec_cmd", "hyprctl switchxkblayout all next" }, "action")
+end)
+
+-- Carrying a workspace on the bar, and its menu's actions.
+
+test("a group's cells leave out the kept empty last unless it is shown", function()
+  same(blocks.cells({ 1, 2, 3 }, 1, set({ 1, 2 })), { 1, 2 }, "the + left out")
+  same(blocks.cells({ 1, 2, 3 }, 3, set({ 1, 2 })), { 1, 2, 3 }, "shown, it is a cell")
+  same(blocks.cells({ 1 }, 2, {}), { 1 }, "a group's first stays")
+end)
+
+-- `moves` as "from>to", sorted.
+local function arrows(moves)
+  local list = {}
+  for from, to in pairs(moves) do
+    list[#list + 1] = from .. ">" .. to
+  end
+  table.sort(list)
+  return list
+end
+
+test("carrying a workspace in its group moves the windows between a place over", function()
+  local groups = { { block = 0, cells = { 1, 2, 3, 4 } } }
+
+  same(arrows(blocks.carry(groups, 4, 0, 2)), { "2>3", "3>4", "4>2" }, "4 onto 2")
+  same(arrows(blocks.carry(groups, 1, 0, 3)), { "1>3", "2>1", "3>2" }, "1 onto 3")
+  same(arrows(blocks.carry(groups, 2, 0, 2)), {}, "home")
+end)
+
+test("carrying a workspace into another group grows that group and closes up its own", function()
+  local groups = { { block = 0, cells = { 1, 2, 3 } }, { block = 1, cells = { 11, 12 } } }
+
+  same(arrows(blocks.carry(groups, 2, 1, 2)), { "12>13", "2>12", "3>2" }, "2 onto Desk's second")
+  same(arrows(blocks.carry(groups, 3, 1, math.huge)), { "3>13" }, "3 after Desk's last")
+end)
+
+test("a group holding ten refuses a workspace from another", function()
+  local full = {}
+  for id = 11, 20 do
+    full[#full + 1] = id
+  end
+
+  same(blocks.carry({ { block = 0, cells = { 1, 2 } }, { block = 1, cells = full } }, 2, 1, 1), nil, "refused")
+  same(blocks.carry({ { block = 0, cells = { 1 } } }, 1, 3, 1), nil, "no such group")
+end)
+
+test("deleting a workspace shifts the later ones in its group down", function()
+  same(arrows(blocks.close_up({ { block = 0, cells = { 1, 2, 3, 4 } } }, 2)), { "3>2", "4>3" }, "after 2")
+end)
+
+-- A window each on the laptop's 1 to 3, 1 shown.
+local function three()
+  local world, module = two_screens()
+  local windows = fill(world, module, "eDP-1", 3)
+  run(module.focus(1))
+  return world, module, windows
+end
+
+test("a drop on the bar moves the windows and keeps the numbers", function()
+  local world, module, windows = three()
+
+  run(module.carry(3, 0, 1, "eDP-1"))
+
+  same({ windows[1].workspace.id, windows[2].workspace.id, windows[3].workspace.id }, { 2, 3, 1 }, "windows")
+  same(world:shown_on("eDP-1"), 2, "the shown workspace's windows are still shown")
+end)
+
+test("moving a workspace to another screen's group closes up its own", function()
+  local world, module, windows = three()
+  run(module.focus(2))
+
+  run(module.move_to_group(1))
+
+  same({ windows[1].workspace.id, windows[2].workspace.id, windows[3].workspace.id }, { 1, 12, 2 }, "windows")
+  same(world:ids_on("DP-1"), { 11, 12, 13 }, "on the external, after its first")
+  same(world:shown_on("eDP-1"), 2, "what shifted into its place shown")
+end)
+
+test("deleting a workspace closes its windows and shifts the later ones down", function()
+  local world, module, windows = three()
+
+  run(module.delete_workspace(2, "eDP-1"))
+
+  same(windows[2].workspace.id, 2, "the closed window was on 2")
+  same(world:window_record(windows[2].address), nil, "closed")
+  same(windows[3].workspace.id, 2, "3 shifted down")
+end)
+
+test("closing a workspace's windows leaves it in its place", function()
+  local world, module, windows = three()
+
+  run(module.close_windows(2))
+
+  same(world:window_record(windows[2].address), nil, "closed")
+  same(world:window_record(windows[1].address) ~= nil, true, "1 kept")
+end)
+
+test("deleting a group closes every window in it and shows its first", function()
+  local world, module, windows = three()
+  run(module.focus(3))
+
+  run(module.delete_group(0, "eDP-1"))
+
+  for slot = 1, 3 do
+    same(world:window_record(windows[slot].address), nil, "closed " .. slot)
+  end
+  same(world:shown_on("eDP-1"), 1, "its first")
+end)
+
+test("moving a group to another screen joins each of its workspaces to that screen's", function()
+  local world, module, windows = three()
+
+  run(module.move_group_to_monitor(0, "DP-1"))
+
+  same({ windows[1].workspace.id, windows[2].workspace.id, windows[3].workspace.id }, { 12, 13, 14 }, "joined after its first")
+  same(world:shown_on("DP-1"), 12, "the first that moved shown")
+end)
+
+test("moving a group to the screen whose own group it is moves nothing", function()
+  local world, module, windows = three()
+  run(module.focus(2))
+
+  run(module.move_group_to_monitor(0, "eDP-1"))
+
+  same({ windows[1].workspace.id, windows[2].workspace.id, windows[3].workspace.id }, { 1, 2, 3 }, "where they were")
+  same(world:shown_on("eDP-1"), 2, "still shown")
+end)
+
+test("a new workspace opening between two shifts the later places up a place", function()
+  local groups = { { block = 2, cells = { 21, 22, 23, 24 } } }
+
+  local moves, id = blocks.open_at(groups, 2, 3)
+  same({ arrows(moves), id }, { { "23>24", "24>25" }, 23 }, "at the third")
+  moves, id = blocks.open_at(groups, 2, math.huge)
+  same({ arrows(moves), id }, { {}, 25 }, "after the last")
+  local full = {}
+  for each = 21, 30 do
+    full[#full + 1] = each
+  end
+  same(blocks.open_at({ { block = 2, cells = full } }, 2, 1), nil, "refused")
+end)
+
+test("the Overview moves a window between two workspaces, the later ones shifting up", function()
+  local world, module = two_screens()
+  local windows = fill(world, module, "eDP-1", 3)
+  run(module.focus(1))
+
+  run(module.move_window_between(windows[1].address, 0, 2))
+
+  same({ windows[1].workspace.id, windows[2].workspace.id, windows[3].workspace.id }, { 2, 3, 4 }, "placed")
+  same(world:shown_on("eDP-1"), 1, "the view stays")
+end)
+
+test("the Overview moves a window beside another, preselecting its side", function()
+  local world, module = two_screens()
+  local windows = fill(world, module, "eDP-1", 2)
+
+  run(module.move_window_to(windows[1].address, 2, windows[2].address, "left"))
+
+  same(windows[1].workspace.id, 2, "moved")
+  same(world.layout_messages, { "preselect l" }, "preselected")
+end)
+
+test("the Overview tiles a window again beside another on its own workspace", function()
+  local world, module = two_screens()
+  world:focus_monitor("eDP-1")
+  run(module.focus(1))
+  local left = world:open_window()
+  local right = world:open_window()
+
+  run(module.move_window_to(left.address, 1, right.address, "right"))
+
+  same({ left.workspace.id, world.passed or 0, world.layout_messages }, { 1, 1, { "preselect r" } }, "passed through and back")
+end)
+
+test("the Overview sends nothing for a window let go where it is", function()
+  local world, module = two_screens()
+  world:focus_monitor("eDP-1")
+  run(module.focus(1))
+  local window = world:open_window()
+
+  run(module.move_window_to(window.address, 1))
+
+  same({ window.workspace.id, world.passed or 0, world.layout_messages }, { 1, 0, {} }, "nothing")
+end)
+
+test("the Overview preselects only beside a window still there", function()
+  local world, module = two_screens()
+  local windows = fill(world, module, "eDP-1", 1)
+  run(module.focus(2))
+  local gone = world:open_window()
+  world:close_window(gone)
+
+  run(module.move_window_to(windows[1].address, 2, gone.address, "left"))
+  same({ windows[1].workspace.id, world.layout_messages }, { 2, {} }, "moved, no preselect")
+end)
+
+test("the Overview moves nothing for a window that has closed", function()
+  local world, module = two_screens()
+  fill(world, module, "eDP-1", 2)
+  local gone = world:open_window()
+  world:close_window(gone)
+  world.events = {}
+  local before = snapshot(world)
+
+  run(module.move_window_to(gone.address, 3))
+
+  same(snapshot(world), before, "nothing moved, no workspace made")
+  same(world.layout_messages, {}, "no preselect")
+end)
+
+test("the Overview's move beside a window closes a special workspace open there for it", function()
+  local world, module = two_screens()
+  local windows = fill(world, module, "eDP-1", 2)
+  world:monitor_record("eDP-1").special = "special:scratchpad"
+
+  run(module.move_window_to(windows[1].address, 2, windows[2].address, "left"))
+
+  same(world.layout_targets, { "shown" }, "the preselect goes to the workspace the window moves to")
+  same(world:monitor_record("eDP-1").special, "special:scratchpad", "and the scratchpad is open again after")
+  same(windows[1].workspace.id, 2, "moved")
+end)
+
+test("the Overview's move beside a window splits the one under the pointer, not the focused one", function()
+  local world, module = two_screens()
+  local windows = fill(world, module, "eDP-1", 2)
+
+  run(module.move_window_to(windows[1].address, 2, windows[2].address, "left"))
+
+  same(world.splits_by_active, { false }, "the focused window left out of the split")
+  same(world.config.dwindle.use_active_for_splits, true, "and the option back after")
+end)
+
+test("the Overview's drops leave the pointer where it let go", function()
+  local world, module = two_screens()
+  local theirs = fill(world, module, "DP-1", 2)
+  local mine = fill(world, module, "eDP-1", 2)
+
+  world.cursor = { x = 700, y = 400 }
+  run(module.move_window_to(mine[1].address, 2, mine[2].address, "left"))
+  same(world.cursor, { x = 700, y = 400 }, "beside a window")
+
+  world.cursor = { x = 2400, y = 300 }
+  run(module.carry(2, 1, 1, "eDP-1"))
+  same({ world.cursor, mine[1].workspace.id, theirs[1].workspace.id }, { { x = 2400, y = 300 }, 11, 12 }, "a workspace carried to another screen's group")
+end)
+
+test("a carry that shifts the shown workspace leaves the pointer on the other screen", function()
+  local world, module = two_screens()
+  local theirs = fill(world, module, "DP-1", 2)
+  local mine = fill(world, module, "eDP-1", 3)
+  run(module.focus(2))
+
+  world.cursor = { x = 2400, y = 300 }
+  run(module.carry(1, 1, 1, "eDP-1"))
+
+  same(world.cursor, { x = 2400, y = 300 }, "the pointer where it let go")
+  same({ mine[1].workspace.id, mine[2].workspace.id, theirs[1].workspace.id }, { 11, 1, 12 }, "carried, and the rest shifted down")
+  same(world:monitor_record("eDP-1").active.id, 1, "the laptop shows what shifted into its place")
+end)
+
+test("the Overview's move beside a window reopens a scratchpad that holds windows", function()
+  local world, module = two_screens()
+  local windows = fill(world, module, "eDP-1", 2)
+  local scratch = world:open_window()
+  run(hl.dsp.window.move({ workspace = "special:scratchpad", follow = false, window = "address:" .. scratch.address }))
+  world:monitor_record("eDP-1").special = "special:scratchpad"
+
+  run(module.move_window_to(windows[1].address, 2, windows[2].address, "left"))
+
+  same(world:monitor_record("eDP-1").special, "special:scratchpad", "open again after")
+  same(windows[1].workspace.id, 2, "moved")
+end)
+
+test("the Overview puts back what the neighbour's screen showed", function()
+  local world, module = two_screens()
+  local windows = fill(world, module, "eDP-1", 2)
+  run(module.focus(1))
+  local third = world:open_window()
+
+  run(module.move_window_to(third.address, 2, windows[2].address, "left"))
+
+  same({ third.workspace.id, world:shown_on("eDP-1") }, { 2, 1 }, "moved, the view kept")
+end)
+
+test("the Overview floats a window where it is let go", function()
+  local world, module = two_screens()
+  local windows = fill(world, module, "eDP-1", 2)
+
+  run(module.move_window_to(windows[1].address, 2, nil, nil, 300, 200))
+
+  same({ windows[1].workspace.id, windows[1].at }, { 2, { 300, 200 } }, "moved and placed")
+end)
+
+test("the Overview carries a workspace into another screen's group", function()
+  local world, module = two_screens()
+  local theirs = fill(world, module, "DP-1", 2)
+  local mine = fill(world, module, "eDP-1", 1)
+
+  run(module.carry(1, 1, 1, "eDP-1"))
+
+  same({ mine[1].workspace.id, theirs[1].workspace.id, theirs[2].workspace.id }, { 11, 12, 13 }, "joined at its place")
+end)
+
+test("the Overview moves a window after its group's last, onto another screen's", function()
+  local world, module = two_screens()
+  local windows = fill(world, module, "DP-1", 2)
+  world:focus_monitor("eDP-1")
+
+  run(module.move_window_after(windows[1].address, 1))
+
+  same(windows[1].workspace.id, 13, "after the last")
+end)
+
+test("a window moves to the next and the previous workspace, and the view follows", function()
+  local world, module = two_screens()
+  fill(world, module, "eDP-1", 3)
+  run(module.focus(2))
+  local window = world:open_window()
+
+  run(module.move_window_step(1))
+  same({ window.workspace.id, world:shown_on("eDP-1") }, { 3, 3 }, "next")
+  run(module.move_window_step(-1))
+  same({ window.workspace.id, world:shown_on("eDP-1") }, { 2, 2 }, "previous")
+end)
+
+test("the Overview closes a window it deleted", function()
+  local world, module = two_screens()
+  local windows = fill(world, module, "eDP-1", 2)
+
+  run(module.close_window(windows[2].address))
+
+  same(world:window_record(windows[2].address), nil, "closed")
 end)
 
 os.exit(failed == 0 and 0 or 1, true)

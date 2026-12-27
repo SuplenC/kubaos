@@ -191,7 +191,7 @@ const GROUPS: readonly { readonly name: string; readonly binds: readonly Bind[] 
   {
     name: "Shell",
     binds: [
-      b("Super+Ctrl+A", "Control center (audio)"),
+      b("Super+Ctrl+A", "Audio panel"),
       b("Super+Ctrl+B", "Control center (Bluetooth)"),
       b("Super+Ctrl+W", "Control center (Wi-Fi)"),
       b("Super+N", "Notifications"),

@@ -163,9 +163,13 @@ fn rail<'a>(app: &'a App, look: &Look) -> El<'a> {
         };
         steps = steps.push(
             step(s.rail_label())
-                .icon(if failed { Icon::Error } else { step_icon(*s) })
+                .icon(step_icon(*s))
+                .failed(failed)
+                // A failed install's work has stopped.
+                .running(current && *s == Screen::Installing && !failed)
                 .state(state)
                 .mark()
+                .rail()
                 .on_press_maybe(clickable.then_some(Message::Click(F::Step(target))))
                 .view(look),
         );

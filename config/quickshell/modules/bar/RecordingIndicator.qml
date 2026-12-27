@@ -5,16 +5,16 @@ import qs.services
 // Red dot and elapsed time while dot-hypr-record runs. Click stops it.
 // In replay mode the dot is hollow and the label says how much is kept.
 // No blinking: a looping animation would repaint the frame layer (and its
-// shadow) every frame for as long as the recording runs.
-K.Pill {
+// shadow) every frame for as long as the recording runs. On a narrow bar the clock takes it in.
+BarItem {
     id: root
 
-    visible: Recorder.active
-    interactive: true
-    color: K.Tokens.color.error_container
-    ink: K.Tokens.color.on_error_container
+    wanted: Recorder.active
+    tone: "recording"
     tooltip: Recorder.replay ? "Replay buffer on: SUPER+SHIFT+P saves the last 30 s. Click to turn off" : "Recording. Click to stop"
     onClicked: Recorder.stop()
+
+    spacing: K.Tokens.space.s4
 
     // The radio button's dot: the same mark of something on.
     Rectangle {
@@ -29,6 +29,6 @@ K.Pill {
     K.Text {
         text: Recorder.replay ? "Replay 30 s" : Recorder.elapsedText
         style: K.Tokens.type.mono
-        color: K.Tokens.color.on_error_container
+        color: root.ink
     }
 }

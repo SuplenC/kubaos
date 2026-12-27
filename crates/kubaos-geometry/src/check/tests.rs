@@ -119,6 +119,64 @@ fn a_whole_device_pixel_at_one_and_a_quarter_is_on_the_device_grid() {
 }
 
 #[test]
+fn a_float_step_or_two_far_down_a_page_is_on_the_device_grid() {
+    let edge = 33_585.6_f32.next_up().next_up();
+    let root = Node::new(Role::Box, rect(0.0, edge, 16.0, 16.0));
+
+    assert_eq!(rules_broken(&[frame("dark", 1.25, root)]), [] as [Rule; 0]);
+}
+
+#[test]
+fn a_tenth_of_a_device_pixel_far_down_a_page_is_off_the_device_grid() {
+    let root = Node::new(Role::Box, rect(0.0, 33_585.68, 16.0, 16.0));
+
+    assert_eq!(rules_broken(&[frame("dark", 1.25, root)]), [Rule::DeviceGrid]);
+}
+
+/// Two boxes a gap of 8 apart far down a page at 1.5×, the second starting at `next`.
+fn far_down(next: f32) -> Vec<Rule> {
+    let boxes = [70_000.0, next].map(|y| Node::new(Role::Box, rect(0.0, y, 16.0, 40.0)));
+    let root = stack(8.0, Align::Start, rect(0.0, 70_000.0, 16.0, 88.0), boxes.to_vec());
+    rules_broken(&[frame("dark", 1.5, root)])
+}
+
+#[test]
+fn a_gap_a_float_step_off_far_down_a_page_is_the_gap() {
+    assert_eq!(far_down(70_048.0_f32.next_up()), [] as [Rule; 0]);
+}
+
+#[test]
+fn a_gap_a_tenth_of_a_device_pixel_off_far_down_a_page_is_reported() {
+    assert!(far_down(70_048.07).contains(&Rule::SiblingGap));
+}
+
+/// The last words of a box that ends at 65 584 down a page at 1.5×, themselves ending at `end`.
+fn words_far_down(end: f32) -> Vec<Rule> {
+    let words = Node::new(
+        Role::Text {
+            content: "To do".to_owned(),
+            natural: Size {
+                width: 40.0,
+                height: 20.0,
+            },
+        },
+        rect(0.0, end - 20.0, 40.0, 20.0),
+    );
+    let root = with(Node::new(Role::Box, rect(0.0, 65_532.0, 200.0, 52.0)), vec![words]);
+    rules_broken(&[frame("dark", 1.5, root)])
+}
+
+#[test]
+fn words_that_end_a_float_step_past_their_box_far_down_a_page_fit_it() {
+    assert_eq!(words_far_down(65_584.0_f32.next_up()), [] as [Rule; 0]);
+}
+
+#[test]
+fn words_that_end_past_their_box_far_down_a_page_are_reported() {
+    assert!(words_far_down(65_584.1).contains(&Rule::ClippedText));
+}
+
+#[test]
 fn a_gap_off_the_spacing_scale_is_reported() {
     let root = stack(6.0, Align::Start, rect(0.0, 0.0, 100.0, 40.0), Vec::new());
 
@@ -196,8 +254,44 @@ fn two_buttons_of_one_variant_at_different_heights_are_not_identical() {
 }
 
 #[test]
+fn a_button_inside_a_picture_is_held_to_no_other_instance() {
+    let pictured = |picture| {
+        let mut drawn = with(
+            Node::new(Role::Box, rect(0.0, 48.0, 400.0, 200.0)),
+            vec![button("Filled Md", rect(0.0, 48.0, 96.0, 44.0))],
+        );
+        drawn.marks.picture = picture;
+        let root = with(
+            Node::new(Role::Box, rect(0.0, 0.0, 400.0, 248.0)),
+            vec![button("Filled Md", rect(0.0, 0.0, 120.0, 40.0)), drawn],
+        );
+        rules_broken(&[frame("dark", 1.0, root)])
+    };
+
+    assert_eq!(pictured(Some(0.25)), [] as [Rule; 0]);
+    assert_eq!(pictured(None), [Rule::Identical]);
+}
+
+#[test]
+fn a_button_that_is_itself_a_picture_is_still_held_to_its_other_instances() {
+    let mut drawn = button("Filled Md", rect(0.0, 48.0, 96.0, 44.0));
+    drawn.marks.picture = Some(0.25);
+    let root = with(
+        Node::new(Role::Box, rect(0.0, 0.0, 400.0, 92.0)),
+        vec![button("Filled Md", rect(0.0, 0.0, 120.0, 40.0)), drawn],
+    );
+
+    assert_eq!(rules_broken(&[frame("dark", 1.0, root)]), [Rule::Identical]);
+}
+
+#[test]
 fn cards_holding_different_content_are_still_identical() {
     assert_eq!(two_holding("Card", Fixed::HOLDS), [] as [Rule; 0]);
+}
+
+#[test]
+fn two_notes_whose_words_wrap_onto_more_lines_are_still_identical() {
+    assert_eq!(holding_lines("Note", Fixed::NONE, 32.0, 16.0), [] as [Rule; 0]);
 }
 
 #[test]
@@ -207,6 +301,11 @@ fn two_toasts_with_their_text_set_differently_are_not_identical() {
 
 /// The rules broken by two `name`s fixing `fixed`, one with a 24 tall line in it and one with 16.
 fn two_holding(name: &str, fixed: Fixed) -> Vec<Rule> {
+    holding_lines(name, fixed, 24.0, 16.0)
+}
+
+/// Two components called `name` fixing `fixed`, each with a text: one `first` tall, one `second`.
+fn holding_lines(name: &str, fixed: Fixed, first: f32, second: f32) -> Vec<Rule> {
     let holder = |y: f32, content: Node| {
         with(
             Node::new(
@@ -221,7 +320,7 @@ fn two_holding(name: &str, fixed: Fixed) -> Vec<Rule> {
         )
     };
     let line = |height: f32, y: f32| text("Disk", Size { width: 40.0, height }, rect(16.0, y, 40.0, height));
-    let (big, small) = (line(24.0, 16.0), line(16.0, 84.0));
+    let (big, small) = (line(first, 16.0), line(second, 84.0));
     let root = stack(
         8.0,
         Align::Start,
@@ -285,6 +384,13 @@ fn two_labelled(name: &str, variant: &str, labels: [(&str, f32, f32); 2]) -> Vec
 #[test]
 fn letters_of_two_widths_centred_on_one_tile_are_identical() {
     let broken = two_labelled("IconTile", "Sm initials", [("B", 11.0, 10.0), ("L", 12.0, 9.0)]);
+
+    assert_eq!(broken, [] as [Rule; 0]);
+}
+
+#[test]
+fn counts_of_two_widths_centred_on_one_tile_are_identical() {
+    let broken = two_labelled("IconTile", "Sm count", [("3", 11.0, 10.0), ("99+", 2.0, 28.0)]);
 
     assert_eq!(broken, [] as [Rule; 0]);
 }
@@ -493,7 +599,7 @@ fn a_pictures_text_is_held_to_the_picture_not_the_room_it_is_drawn_in() {
 }
 
 #[test]
-fn a_pictures_own_layout_is_still_held_to_every_rule() {
+fn a_pictures_own_layout_is_still_held_to_the_clipping_rule() {
     let natural = Size {
         width: 60.0,
         height: 20.0,
@@ -502,19 +608,49 @@ fn a_pictures_own_layout_is_still_held_to_every_rule() {
         Node::new(Role::Box, rect(300.0, 160.0, 40.0, 20.0)),
         vec![text("Unlock", natural, rect(300.0, 160.0, 60.0, 20.0))],
     );
-    let off_grid = with(
-        Node::new(Role::Box, rect(8.0, 8.0, 40.0, 20.0)),
-        vec![icon(rect(10.5, 10.0, 16.0, 16.0)), icon(rect(30.0, 10.0, 16.0, 16.0))],
-    );
 
     assert_eq!(
         rules_broken(&[room_with_picture(Some(0.25), vec![cut])]),
         [Rule::ClippedText]
     );
+}
+
+#[test]
+fn a_box_inside_a_picture_is_off_the_device_grid_rule() {
+    let off_grid = || Node::new(Role::Box, rect(8.5, 8.0, 40.0, 20.0));
+
     assert_eq!(
-        rules_broken(&[room_with_picture(Some(0.25), vec![off_grid])]),
+        rules_broken(&[room_with_picture(Some(0.25), vec![off_grid()])]),
+        [] as [Rule; 0]
+    );
+    assert_eq!(
+        rules_broken(&[room_with_picture(None, vec![off_grid()])]),
         [Rule::DeviceGrid]
     );
+}
+
+#[test]
+fn a_pictures_own_box_and_what_lies_outside_it_keep_the_device_grid_rule() {
+    let mut drawn = Node::new(Role::Box, rect(0.5, 0.0, 400.0, 200.0));
+    drawn.marks.picture = Some(0.25);
+    let own = frame(
+        "dark",
+        1.0,
+        with(Node::new(Role::Box, rect(0.0, 0.0, 100.0, 50.0)), vec![drawn]),
+    );
+    let mut kept = Node::new(Role::Box, rect(0.0, 0.0, 400.0, 200.0));
+    kept.marks.picture = Some(0.25);
+    let beside = frame(
+        "dark",
+        1.0,
+        with(
+            Node::new(Role::Box, rect(0.0, 0.0, 100.0, 50.0)),
+            vec![kept, Node::new(Role::Box, rect(8.5, 8.0, 40.0, 20.0))],
+        ),
+    );
+
+    assert_eq!(rules_broken(&[own]), [Rule::DeviceGrid]);
+    assert_eq!(rules_broken(&[beside]), [Rule::DeviceGrid]);
 }
 
 /// A row of two 40 px buttons 8 apart, and a third box placed `over` it or not, at -56.

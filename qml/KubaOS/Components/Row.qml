@@ -16,6 +16,12 @@ K.Layout {
     property string align: "start"
     // A height of its own, a size token, or 0 for its children's.
     property real fixedHeight: 0
+    // The least height it takes, a size token, its children centred in it when they are shorter:
+    // a row of words that may wrap, a compact row tall at least.
+    property real leastHeight: 0
+    // The child that gives way, measured after the others in the room they leave: a toast's words
+    // beside the key that undoes them.
+    property Item yields: null
 
     probe: ({
             role: "layout",
@@ -31,7 +37,8 @@ K.Layout {
         let available = (fills ? root.width : root.room) - root.leftPadding - root.rightPadding - root.gap * Math.max(kids.length - 1, 0);
         let cross = 0;
         let filling = 0;
-        for (const kid of kids) {
+        const measured = kids.includes(root.yields) ? [...kids.filter(kid => kid !== root.yields), root.yields] : kids;
+        for (const kid of measured) {
             if (fills && kid.fillWidth === true) {
                 filling += 1;
                 continue;
@@ -51,10 +58,12 @@ K.Layout {
         }
         if (root.fixedHeight > 0)
             cross = root.fixedHeight - root.topPadding - root.bottomPadding;
+        else
+            cross = Math.max(cross, root.leastHeight - root.topPadding - root.bottomPadding);
         let x = root.leftPadding;
         for (const kid of kids) {
             const spare = cross - kid.height;
-            const down = root.align === "centre" ? K.Look.snap(spare / 2, dpr) : root.align === "end" ? spare : 0;
+            const down = root.align === "centre" ? K.Look.centre(spare, dpr) : root.align === "end" ? spare : 0;
             kid.x = x;
             kid.y = root.topPadding + down;
             x += kid.width + root.gap;

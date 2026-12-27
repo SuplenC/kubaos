@@ -247,8 +247,9 @@
 
 /* The content's box cuts to the card's corners while it opens and while twins swap their
    content, so nothing sliding shows past it. Once it is open its clip lets go, reaching the whole
-   screen past its edge, so what its content draws outside it shows whole: a lit control's glow, a
-   hint or a tooltip over a button in its top row. A clip path, not `overflow: clip` with an
+   screen past its edge, so what its content draws past its top and sides shows whole: a lit control's
+   glow, a hint or a tooltip over a button in its top row. A scrolling body ends at the card's foot
+   by itself (`endsCard`, `lib/scroll.ts`). A clip path, not `overflow: clip` with an
    `overflow-clip-margin`: Chromium drops that margin to 0 for any `calc()`. */
 .k-sheet {
   clip-path: inset(calc(-1 * max(var(--focus-far), var(--screen-width, 0px) + var(--screen-height, 0px)) * clamp(0, (var(--reveal) - 0.999) * 1000, 1)) round var(--radius-surface));

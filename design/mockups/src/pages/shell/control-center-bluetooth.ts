@@ -12,7 +12,13 @@ type Shown = "rest" | "lit" | "pressed" | "selected" | "open" | "loading" | "emp
 
 const list = (rows = btRows(), current?: number, pinned?: "lit" | "pressed", down = 0) => {
   const made = alone(radioWell(rows, { ...(current !== undefined ? { current, focused: true } : {}), ...(pinned ? { pinned } : {}) }));
-  if (down > 0) requestAnimationFrame(() => made.querySelector<HTMLElement>(".k-list-pane")?.scrollTo({ top: 1e6 * down }));
+  // Scrolled as far as `down` says once the rows are laid out, and again whenever they change size.
+  const pane = made.querySelector<HTMLElement>(".k-list-pane");
+  if (down > 0 && pane?.firstElementChild) {
+    const follow = new ResizeObserver(() => pane.scrollTo({ top: 1e6 * down }));
+    follow.observe(pane);
+    follow.observe(pane.firstElementChild);
+  }
   return made;
 };
 const form = (patch: Partial<Form> = {}) => alone(wellOf(connectForm({ ...BT_FORM, ...patch })));

@@ -1,0 +1,12 @@
+# KubaOS: installed to /etc/systemd/system by install_snapshot_titles (system/lib.sh), started by
+# kubaos-snapshot-titles.path.
+#
+# Titles the snapshots in GRUB's menu by date and what each is, its kernels by version, newest
+# first (/usr/lib/kubaos/grub/kubaos-snapshot-titles says how). Its own write changes the file it
+# watches; the script finds the menu titled already and leaves it alone.
+[Unit]
+Description=Title the snapshots in GRUB's menu
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/kubaos/grub/kubaos-snapshot-titles

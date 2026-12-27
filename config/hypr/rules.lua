@@ -117,17 +117,25 @@ hl.layer_rule({ match = { namespace = "^launcher$" }, blur = true, animation = "
 hl.layer_rule({ match = { namespace = "^(hyprpicker|selection)$" }, no_anim = true })
 
 -- Quickshell (config/quickshell). The shell animates its own surfaces, so
--- Hyprland must not animate them too. The frame (bar, border and panels) is
--- glass (`opacity.frame`): blur what shows through it, but not through its
--- scrim or its soft shadow (`opacity.frame_blur` says why that cut-off).
+-- Hyprland must not animate them too. The bar and the cards are glass, in one
+-- layer a screen: blur what shows through them, but not through their soft
+-- shadows (`opacity.frame_blur` says why that cut-off).
 hl.layer_rule({
   match = { namespace = "^qs-frame$" },
   blur = true,
   ignore_alpha = tokens.opacity.frame_blur,
   no_anim = true,
 })
-hl.layer_rule({ match = { namespace = "^qs-(wallpaper|exclusion)$" }, no_anim = true })
-hl.layer_rule({ match = { namespace = "^qs-polkit$" }, animation = "fade" })
--- The Command menu (config/quickshell/modules/menu/Menu.qml), translucent like the frame.
--- It animates its own opening and closing.
-hl.layer_rule({ match = { namespace = "^kotodama$" }, blur = true, ignore_alpha = 0.5, no_anim = true })
+hl.layer_rule({ match = { namespace = "^qs-(wallpaper|exclusion|edge)$" }, no_anim = true })
+-- Polkit's prompt dims the whole screen: blur what shows through its dialog's glass, but not the
+-- rest of the dim nor the dialog's shadows on it (`opacity.dim_blur`). It fades itself in and out.
+hl.layer_rule({
+  match = { namespace = "^qs-polkit$" },
+  blur = true,
+  ignore_alpha = tokens.opacity.dim_blur,
+  no_anim = true,
+})
+-- The Command menu (config/quickshell/modules/menu/Menu.qml) is the same glass with the same two
+-- shadows, so the bar's cut-off holds for it too: blur its glass, not its shadows. It animates its
+-- own opening and closing.
+hl.layer_rule({ match = { namespace = "^kotodama$" }, blur = true, ignore_alpha = tokens.opacity.frame_blur, no_anim = true })

@@ -16,21 +16,25 @@ use std::io::Read;
 use std::io::Write;
 use std::os::unix::process::CommandExt;
 use std::process::Command;
+use std::process::ExitStatus;
 use std::process::Stdio;
 use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
+use std::time::Instant;
 
 use kotodama_extension::Chain;
 use kotodama_extension::launch;
 use kotodama_extension::log;
 
 /// The delaying thread only sleeps, then starts a program; a background program's threads only
-/// wait for it, or read its lines.
+/// wait for it, or read its lines, and a program's with a time limit only read its output.
 const DELAY_STACK: usize = 64 * 1024;
 /// The longest line of a background program's that is passed on whole, in bytes; the rest of a
 /// longer one is dropped. Far above an update event's JSON, which stays under a few KiB.
 const LINE_CAP: usize = 64 * 1024;
+/// How often a program given a time limit is looked at: a small part of any limit it is given.
+const POLL: Duration = Duration::from_millis(5);
 /// What follows a background program's own output once it exits: its own line, as the newline
 /// before it ends a last line the program left open, and a NUL no line of text or JSON starts
 /// with.
@@ -49,6 +53,13 @@ pub trait Runner {
     ///
     /// When it can't start, or exits with a failure.
     fn output(&self, argv: &[String]) -> Result<String, RunError>;
+
+    /// [`Runner::output`], given `limit` to answer in; past it, the program is stopped.
+    ///
+    /// # Errors
+    ///
+    /// When it can't start, exits with a failure, or hasn't exited within `limit`.
+    fn output_within(&self, argv: &[String], limit: Duration) -> Result<String, RunError>;
 
     /// Starts `argv` once `delay` has passed, and leaves it running.
     ///
@@ -79,6 +90,9 @@ pub enum RunError {
     /// It ran and exited with a failure, saying this on stderr.
     #[error("{program} failed: {stderr}")]
     Failed { program: String, stderr: String },
+    /// It hadn't answered within its time limit, and was stopped.
+    #[error("{program} didn't answer within {} ms", limit.as_millis())]
+    Late { program: String, limit: Duration },
     /// Launching failed, as `kotodama_extension::launch` says in words for the user.
     #[error(transparent)]
     Launch(io::Error),
@@ -100,6 +114,10 @@ pub struct Programs;
 impl Runner for Programs {
     fn output(&self, argv: &[String]) -> Result<String, RunError> {
         output(argv, |_| {})
+    }
+
+    fn output_within(&self, argv: &[String], limit: Duration) -> Result<String, RunError> {
+        output_within(argv, limit, |_| {})
     }
 
     fn launch(&self, argv: &[String], delay: Duration) -> Result<(), RunError> {
@@ -128,15 +146,89 @@ fn output(argv: &[String], prepare: impl FnOnce(&mut Command)) -> Result<String,
         .stdin(Stdio::null())
         .output()
         .map_err(RunError::start(program))?;
-    if output.status.success() {
-        return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
+    answered(program, output.status, &output.stdout, &output.stderr)
+}
+
+/// What a program that exited with `status` answered: its stdout, or its last line on stderr.
+fn answered(program: &str, status: ExitStatus, stdout: &[u8], stderr: &[u8]) -> Result<String, RunError> {
+    if status.success() {
+        return Ok(String::from_utf8_lossy(stdout).into_owned());
     }
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stderr = String::from_utf8_lossy(stderr);
     let said = stderr.lines().rev().find(|line| !line.trim().is_empty());
     Err(RunError::Failed {
-        program: program.clone(),
-        stderr: said.map_or_else(|| output.status.to_string(), |line| line.trim().to_owned()),
+        program: program.to_owned(),
+        stderr: said.map_or_else(|| status.to_string(), |line| line.trim().to_owned()),
     })
+}
+
+/// Runs `argv`, as `prepare` leaves its command, until it exits or `limit` has passed:
+/// [`Runner::output_within`]. Its output is read on threads of its own, so a program it leaves
+/// behind holding the pipes keeps one of those, never the caller, past the limit.
+fn output_within(argv: &[String], limit: Duration, prepare: impl FnOnce(&mut Command)) -> Result<String, RunError> {
+    let Some((program, rest)) = argv.split_first() else {
+        return Err(RunError::start("")(io::Error::from(io::ErrorKind::InvalidInput)));
+    };
+    let mut command = Command::new(program);
+    kubaos_git::clear(&mut command);
+    prepare(&mut command);
+    let began = Instant::now();
+    let mut child = command
+        .args(rest)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(RunError::start(program))?;
+    let stdout = read_all(child.stdout.take(), program)?;
+    let stderr = read_all(child.stderr.take(), program)?;
+    let status = loop {
+        if let Some(status) = child.try_wait().map_err(RunError::start(program))? {
+            break status;
+        }
+        if began.elapsed() >= limit {
+            // Stopped and reaped, so it leaves no zombie; it may have exited meanwhile.
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(RunError::Late {
+                program: program.clone(),
+                limit,
+            });
+        }
+        thread::sleep(POLL);
+    };
+    // A program it left behind may hold the pipes open past the limit.
+    let late = || RunError::Late {
+        program: program.clone(),
+        limit,
+    };
+    let stdout = stdout
+        .recv_timeout(limit.saturating_sub(began.elapsed()))
+        .map_err(|_| late())?;
+    let stderr = stderr
+        .recv_timeout(limit.saturating_sub(began.elapsed()))
+        .map_err(|_| late())?;
+    answered(program, status, &stdout, &stderr)
+}
+
+/// Reads all of `pipe` on a thread of its own, and sends it once the pipe closes.
+fn read_all(pipe: Option<impl Read + Send + 'static>, program: &str) -> Result<mpsc::Receiver<Vec<u8>>, RunError> {
+    let (sender, received) = mpsc::channel();
+    let Some(mut pipe) = pipe else {
+        drop(sender.send(Vec::new()));
+        return Ok(received);
+    };
+    thread::Builder::new()
+        .name("output".into())
+        .stack_size(DELAY_STACK)
+        .spawn(move || {
+            let mut bytes = Vec::new();
+            drop(pipe.read_to_end(&mut bytes));
+            drop(sender.send(bytes));
+        })
+        .map(drop)
+        .map_err(RunError::start(program))?;
+    Ok(received)
 }
 
 /// Starts `argv` with `start` once `delay` has passed, on a thread of its own: [`Runner::launch`]

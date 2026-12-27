@@ -91,12 +91,14 @@
   color: var(--color-on_surface);
   outline: none;
   user-select: none;
-  /* The wall's shares of the screen (`[scale]`), in its pixels. */
+  /* The wall's shares of the screen (`[scale]`), in its pixels, each down to a whole device pixel
+     (the page's CSS pixels are device pixels), so the placard and the switch under a frame stand on
+     whole pixels as the builds place them; the picture drawn in a frame keeps its exact share. */
   --share: var(--scale-gallery_picture);
-  --pic-width: calc(var(--screen-width) * var(--share));
-  --pic-height: calc(var(--screen-height) * var(--share));
-  --pic-top: calc(var(--screen-height) * var(--scale-gallery_top));
-  --pitch: calc(var(--pic-width) + var(--screen-width) * var(--scale-gallery_gap));
+  --pic-width: round(down, calc(var(--screen-width) * var(--share)), 1px);
+  --pic-height: round(down, calc(var(--screen-height) * var(--share)), 1px);
+  --pic-top: round(down, calc(var(--screen-height) * var(--scale-gallery_top)), 1px);
+  --pitch: round(down, calc(var(--pic-width) + var(--screen-width) * var(--scale-gallery_gap)), 1px);
 }
 
 /* The boxes that read how far the gallery has stepped out and how lit the room is, and those
@@ -185,7 +187,7 @@
    by one instead (`--gl-shown`). */
 .gl-art {
   position: absolute;
-  left: calc((var(--screen-width) - var(--pic-width)) / 2 + var(--index) * var(--pitch));
+  left: calc(round(down, (var(--screen-width) - var(--pic-width)) / 2, 1px) + var(--index) * var(--pitch));
   top: var(--pic-top);
   width: var(--pic-width);
   cursor: pointer;
@@ -332,12 +334,18 @@
   transition: --aside var(--motion-long) var(--easing-spring);
 }
 
-/* An empty folder's frame: the sunken edge round an EmptyState. */
-.gl-frame[data-empty] {
+/* An empty folder's frame: the sunken edge round an EmptyState, centred in it, with no shadow
+   even in front of you, which is why it names the art as the shadow in front does. */
+.gl-art .gl-frame[data-empty] {
   display: grid;
   place-items: center;
   background: none;
   box-shadow: inset 0 0 0 var(--stroke-hairline_device_px) rgb(from var(--color-outline_variant) r g b / var(--opacity-outline_soft));
+}
+
+/* The EmptyState stretches down its room, which would set its words at the frame's top. */
+.gl-frame[data-empty] > .k-empty-state {
+  align-self: center;
 }
 
 /* The placard under the picture in front of you: what it is on the left, its depth on the right. */
@@ -359,8 +367,10 @@
 .gl-floors-panel {
   position: absolute;
   left: var(--space-s32);
-  top: 50%;
-  translate: 0 -50%;
+  /* Centred down the screen on whole device pixels, as the builds centre (the page's CSS pixels
+     are device pixels): the odd one goes below. */
+  top: round(down, 50%, 1px);
+  translate: 0 round(down, -50%, 1px);
   width: calc(var(--size-panel) / 2);
   opacity: calc(1 - var(--ce-dim));
 }
@@ -397,12 +407,15 @@
   );
 }
 
-/* The bar along the foot: glass, a pill, `space.s8` round its small controls. */
+/* The bar along the foot: the shell's glass (`glass()`), a pill, `space.s8` round its small
+   controls. */
 .gl-bar {
   position: absolute;
-  left: 50%;
+  /* Centred across the screen on whole device pixels, as the builds centre: the odd one goes
+     after it. */
+  left: round(down, 50%, 1px);
   bottom: var(--space-s24);
-  translate: -50% 0;
+  translate: round(down, -50%, 1px) 0;
   /* Its own width: placed from the screen's middle, it would otherwise get half the screen at
      most and squeeze the full screen's cells. */
   width: max-content;
@@ -411,8 +424,6 @@
   gap: var(--space-s16);
   padding: var(--space-s8);
   border-radius: var(--radius-full);
-  background: rgb(from var(--color-surface) r g b / var(--opacity-glass));
-  backdrop-filter: blur(var(--size-lock_blur));
   white-space: nowrap;
   transition: translate var(--motion-long) var(--easing-emphasized_decel);
 }
@@ -462,7 +473,12 @@
   display: flex;
   align-items: center;
   gap: var(--space-s16);
-  padding-right: var(--space-s16);
+}
+
+/* The room after the lead's rule, inside the cell that shrinks: as the cell's own padding it would
+   keep it open by that much, shut. */
+.gl-bar-lead .gl-bar-rule {
+  margin-right: var(--space-s16);
 }
 
 /* The step's two buttons each ease their own width, from nothing to their own. As two tracks of one
@@ -474,6 +490,9 @@
 }
 
 .gl-step-pair > * {
+  /* A box of its own, not a line: a line box round the button would stand it taller than the bar's
+     tokens and off their middle. */
+  display: flex;
   flex: none;
   width: 0;
   transition:
@@ -507,7 +526,7 @@
 
 /* The password's sheet rises under it while the lock is awake on the full screen. */
 .gl-bar[data-lifted] {
-  translate: -50% calc(-1 * (var(--size-control_md) + 3 * var(--space-s16)));
+  translate: round(down, -50%, 1px) calc(-1 * (var(--size-control_md) + 3 * var(--space-s16)));
 }
 
 .gl-bar-now {

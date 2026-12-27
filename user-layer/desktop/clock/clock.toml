@@ -2,7 +2,8 @@
 # every change. The Command menu's clock Items and the popup's settings page edit the lines
 # below, comments kept; a hand edit shows the next time the popup asks.
 #
-# Extra clocks in the popup, up to four, by city or IANA name (default: none).
+# Extra clocks in the popup, up to eight, by city or IANA name (default: none). Each shows its
+# city's weather too, while the weather is on.
 # zones = ["Tokyo", "America/New_York"]
 #
 # Whose public holidays the calendar marks: a country code (pl, de, gb, us, ...), or
@@ -13,9 +14,6 @@
 # The day each calendar week starts on (default "monday").
 # first_weekday = "monday"
 #
-# An analog face beside the big clock (default false).
-# analog = false
-#
 # How the bar, the lock screen, the control center and the popup write the time: "24h"
 # (14:05) or "12h" (2:05 PM). Without the line, your locale's (LC_TIME).
 # time_format = "24h"
@@ -24,8 +22,40 @@
 # "month-day" (Monday, October 26). Without the line, your locale's.
 # date_order = "day-month"
 #
-# A countdown shown next to the bar's clock, by its name (default: none).
+# The countdown pinned to the bar's time-keeping pill, by its name (default: none).
 # bar_countdown = "Vacation"
+#
+# The weather in the bar's clock and the popup, from Open-Meteo (default true). Off, nothing
+# is fetched. Only the cities' coordinates, and the words typed into the city search, leave
+# the machine.
+# weather = true
+#
+# Home's temperature and its symbol in the bar's clock (default true).
+# bar_weather = true
+#
+# The official weather warnings in a city's weather, from MeteoAlarm in its countries and the
+# US National Weather Service in the United States (default true). Off, none is fetched. Only
+# the city's coordinates, or its country's feed, are asked for, and only while its weather
+# shows.
+# warnings = true
+#
+# The units the weather is written in: temperature "c" or "f", wind speed "km/h", "m/s" or
+# "mph". Without the lines, your locale's region's.
+# temperature = "c"
+# wind_speed = "km/h"
+#
+# How long an alarm waits to ring again after Snooze, in minutes, 1 to 60 (default 10).
+# snooze = 10
+#
+# Whose weather leads. Without it, your time zone's city. The Command menu's "Home city…"
+# writes it from the city search.
+# [home_city]
+# name = "Berlin"
+# region = "State of Berlin"
+# country = "Germany"
+# latitude = 52.52437
+# longitude = 13.41053
+# zone = "Europe/Berlin"
 #
 # Countdowns, each a name and a date or an RFC 3339 time.
 # [[countdowns]]

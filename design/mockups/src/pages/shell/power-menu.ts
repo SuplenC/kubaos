@@ -177,7 +177,7 @@ export default page<Shown>({
   slug: "power-menu",
   title: "Power menu",
   lede: "Leaving the room: five tiles on a card at the bottom, each action played on the desktop first.",
-  code: { unbuilt: "QML PowerMenu: old design" },
+  code: { qml: "PowerMenu, PowerRoom, PowerSplash, PowerBlocker", unbuilt: "QML: the bar's blur not built" },
   from: ["lock", "panel-page", "tooltip", "chip", "banner"],
   stage: { live: () => room({ live: true }), hint: "click to open; arrows move; hold Enter", daylight: true },
   variants: [
@@ -249,6 +249,7 @@ export default page<Shown>({
   keyboard: {
     keys: [
       { keys: ["Super+Escape", "XF86PowerOff"], does: "opens it; Esc closes it" },
+      { keys: ["Super+Escape"], does: "over the Overview: the Overview closes, then it opens" },
       { keys: ["←", "→"], does: "the last or next tile, round; it plays" },
       { keys: ["Tab", "Shift+Tab"], does: "the same, the next or the last" },
       { keys: ["L", "S"], does: "Lock, Suspend: at once" },

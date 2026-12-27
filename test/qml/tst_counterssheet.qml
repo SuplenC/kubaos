@@ -17,19 +17,16 @@ TestCase {
     height: 900
     visible: true
 
-    QtObject {
-        id: frame
+    K.Desk {
+        id: desk
 
-        readonly property real l: 0
-        readonly property real t: 0
-        readonly property real r: suite.width
-        readonly property real b: suite.height
-    }
+        anchors.fill: parent
 
-    CountersSheet {
-        id: sheet
+        CountersSheet {
+            id: sheet
 
-        frame: frame
+            desk: desk
+        }
     }
 
     function find(item, test) {

@@ -2,10 +2,12 @@
 //! config the Daemon sends makes the Items over, sending only the ones that changed, and so does
 //! each change the update check writes, each change to the keyboard layouts, to the wallpaper sets
 //! file, to Hyprland's screens file, to the drives file and to a file a state of the actions is
-//! read from, and to the counters' file; each config also reads the user folders and the states
-//! again; each run is answered with its outcome, after the View it pushes or pops. Each keystroke
-//! in a View that filters itself is answered with the View again, and each Live query at once, with
-//! a monitor answer, processes to stop, a date answer, or nothing. Each Selected text is answered
+//! read from, to the counters' file and to the time-keeping file; each config also reads the user
+//! folders, the states and the clock's things again; each run is answered with its outcome, after
+//! the View it pushes or pops. Each keystroke in a View that filters itself is answered with the
+//! View again, and the home city list again when the city search answers. Each Live query is
+//! answered at once, with a monitor answer, processes to stop, a timer, alarm or countdown read
+//! from it, a date answer, or nothing. Each Selected text is answered
 //! with "Show in Files" once the disk shows its path is there, or with nothing. The apps the
 //! startup Actions are offered on are sent at the start, at each config and at each change to an
 //! autostart entry or an app's desktop file. An app Job is sent as it starts, at each step and at
@@ -15,10 +17,10 @@
 //! # Owns
 //!
 //! - The loop, logging the config's problems, and turning what a run came to into messages.
-//! - Watching the update check's file, the counters' file, the keyboard settings and
-//!   `/etc/default/keyboard`, the wallpaper sets file, Hyprland's screens file, the drives file and
-//!   the states' files, the autostart folders and the apps' folders, and dpkg's database, the picks
-//!   and `packages.toml` for the Apps catalog.
+//! - Watching the update check's file, the counters' file, the time-keeping file, the keyboard
+//!   settings and `/etc/default/keyboard`, the wallpaper sets file, Hyprland's screens file, the
+//!   drives file and the states' files, the autostart folders and the apps' folders, and dpkg's
+//!   database, the picks and `packages.toml` for the Apps catalog.
 //!
 //! # Not here
 //!
@@ -27,6 +29,7 @@
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
@@ -65,12 +68,18 @@ use kotodama_kubaos::states::Places;
 use kotodama_kubaos::states::States;
 use kotodama_kubaos::sysmon;
 use kotodama_kubaos::sysmon::Monitor;
+use kotodama_kubaos::time_keeping;
+use kotodama_kubaos::time_keeping::Readings;
+use kotodama_kubaos::time_keeping::Things;
 use kotodama_kubaos::toggles::Ran;
 use kotodama_kubaos::updates;
 use kotodama_kubaos::updates::Pending;
 use kotodama_kubaos::wallpapers;
 use kotodama_kubaos::wallpapers::WallpaperSets;
 use kotodama_kubaos::watched;
+use kotodama_kubaos::weather::Answer;
+use kotodama_kubaos::weather::HomeCities;
+use kotodama_kubaos::weather::Searcher;
 use kotodama_protocol::Clipboard;
 use kotodama_protocol::Error;
 use kotodama_protocol::FromExtension;
@@ -83,8 +92,11 @@ use kubaos_clock::settings as clock_settings;
 use kubaos_core::autostart::Dirs as AutostartDirs;
 use kubaos_core::keyboard;
 use kubaos_core::keyboard::settings as keyboard_settings;
+use kubaos_core::wallpaper_depth;
 use kubaos_sysmon::processes;
 use kubaos_sysmon::serve;
+use kubaos_weather::fetch::Curl;
+use kubaos_weather::fetch::Fetch;
 
 /// How long the update check's folder stays quiet before its file is read:
 /// the check writes it through a temporary file and a rename.
@@ -109,6 +121,8 @@ enum Own {
     States(States),
     /// The counters' file changed.
     Counters(CounterList),
+    /// The time-keeping file or the clock's settings changed.
+    Things(Things),
     /// An autostart entry or an app's desktop file changed.
     Startup(StartupApps),
     /// dpkg's database, the picks or `packages.toml` changed: the apps of the Apps catalog.
@@ -117,20 +131,26 @@ enum Own {
     AppJob(Heard),
     /// What the disk showed of the Selected text of this id: the Reading, if anything was there.
     Reading(u64, Option<Reading>),
+    /// What the city search found for these words.
+    Cities(String, Answer),
 }
 
-/// What answers Live queries: the system monitor, then the dates.
+/// What answers Live queries: the system monitor, then a time-keeping reading, then the dates.
 struct Answers {
     dates: Dates,
+    readings: Readings,
     monitor: Monitor,
 }
 
 impl Answers {
     /// The kinds of the Items they answer with, whose Actions they run.
-    const KINDS: [&str; 3] = [clock::KIND, sysmon::KIND, sysmon::PROCESS_KIND];
+    const KINDS: [&str; 4] = [clock::KIND, time_keeping::KIND, sysmon::KIND, sysmon::PROCESS_KIND];
 
     fn live(&mut self, query: &str) -> Vec<LiveResult> {
         let mut results = self.monitor.live(query, serve::now_ms());
+        if results.is_empty() {
+            results.extend(self.readings.live(query, &Zoned::now()));
+        }
         if results.is_empty() {
             results.extend(self.dates.live(query, &Zoned::now()));
         }
@@ -140,6 +160,8 @@ impl Answers {
     fn run(&mut self, kind: &str, action: &str, id: &str) -> Outcome {
         let ran = if kind == clock::KIND {
             self.dates.run(action, id, &Zoned::now(), &Programs)
+        } else if kind == time_keeping::KIND {
+            self.readings.run(action, id, &Programs).map(|()| None)
         } else {
             self.monitor.run(kind, action, id, &Programs, processes::signal)
         };
@@ -211,6 +233,22 @@ fn run_layouts() -> Result<(), Error> {
     Ok(())
 }
 
+/// Takes in what a watcher read again, which changes the Items.
+fn take(extension: &mut Extension<SystemBus, Programs>, own: Own) {
+    match own {
+        Own::Pending(pending) => extension.set_pending(pending),
+        Own::Keyboards(keyboards) => extension.set_keyboards(keyboards),
+        Own::WallpaperSets(sets) => extension.set_wallpaper_sets(sets),
+        Own::Drives(drives) => extension.set_drives(drives),
+        Own::Desk(desk) => extension.set_desk(desk),
+        Own::States(states) => extension.set_states(states),
+        Own::Counters(counters) => extension.set_counters(counters),
+        Own::Things(things) => extension.set_things(things),
+        Own::Apps(apps) => extension.set_apps(apps),
+        Own::Startup(_) | Own::AppJob(_) | Own::Reading(..) | Own::Cities(..) => {}
+    }
+}
+
 fn run() -> Result<(), Error> {
     let Connection {
         mut writer,
@@ -220,6 +258,7 @@ fn run() -> Result<(), Error> {
     let mut extension = Extension::new(SystemBus, Programs);
     let mut answers = Answers {
         dates: Dates::new(clock_settings::dir()),
+        readings: Readings::new(clock_settings::dir(), kubaos_clock::keeping::path()),
         monitor: Monitor::new("/", serve::stream_file()),
     };
     let mut sent = SentItems::default();
@@ -254,19 +293,14 @@ fn run() -> Result<(), Error> {
             Event::Own(Own::Startup(apps)) => startup.send(&mut writer, apps)?,
             Event::Own(Own::AppJob(heard)) => job_heard(&mut extension, &mut writer, heard, unwatched_apps.as_ref())?,
             Event::Own(Own::Reading(id, reading)) => answer(&mut writer, id, reading)?,
+            Event::Own(Own::Cities(words, found)) => {
+                if let Some(view) = extension.found_cities(&words, found) {
+                    writer.send(&FromExtension::UpdateView(view))?;
+                }
+            }
             Event::Message(ToExtension::SelectedText { id, text }) => selected.read(&mut writer, id, text)?,
             Event::Own(own) => {
-                match own {
-                    Own::Pending(pending) => extension.set_pending(pending),
-                    Own::Keyboards(keyboards) => extension.set_keyboards(keyboards),
-                    Own::WallpaperSets(sets) => extension.set_wallpaper_sets(sets),
-                    Own::Drives(drives) => extension.set_drives(drives),
-                    Own::Desk(desk) => extension.set_desk(desk),
-                    Own::States(states) => extension.set_states(states),
-                    Own::Counters(counters) => extension.set_counters(counters),
-                    Own::Apps(apps) => extension.set_apps(apps),
-                    Own::Startup(_) | Own::AppJob(_) | Own::Reading(..) => {}
-                }
+                take(&mut extension, own);
                 if configured {
                     sent.publish(&mut writer, extension.items())?;
                 }
@@ -388,7 +422,7 @@ fn read_sources(
     let keyboard_watcher = keyboard_files.and_then(|files| watch_keyboards(files, events.clone()));
     let sets_file = wallpapers::sets_file();
     if let Some(file) = &sets_file {
-        extension.set_wallpaper_sets(WallpaperSets::read(&wallpapers::sets_dir(), file));
+        extension.set_wallpaper_sets(WallpaperSets::read(&wallpaper_depth::sets_dir(), file));
     }
     let sets_watcher = sets_file.and_then(|file| watch_wallpaper_sets(file, events.clone()));
     let drives_file = drives::file();
@@ -398,7 +432,18 @@ fn read_sources(
     let drives_watcher = drives_file.and_then(|file| watch_drives(file, events.clone()));
     let desk_watcher = read_desk(extension, events.clone());
     let (places, states_watcher) = read_states(extension, events.clone());
+    let depth_watcher = watch_own_depth(places.clone(), events.clone());
     extension.set_counters(CounterList::read());
+    let searching = events.clone();
+    let fetch: Arc<dyn Fetch> = Arc::new(Curl::system());
+    extension.set_home_cities(HomeCities::new(
+        clock_settings::dir().map(|dir| dir.join(clock_settings::FILE)),
+        HomeCities::system_zone(),
+        Some(Searcher::start(fetch, move |words, found| {
+            let _ = searching.send(Event::Own(Own::Cities(words, found)));
+        })),
+    ));
+    extension.set_things(Things::read());
     let app_files = AppFiles::from_env();
     let apps = app_files.clone().and_then(|files| read_apps(files, events.clone()));
     let apps_watcher = app_files
@@ -416,6 +461,7 @@ fn read_sources(
         drives_watcher,
         desk_watcher,
         states_watcher,
+        depth_watcher,
         startup_watcher,
         apps_watcher,
         update_watcher,
@@ -530,16 +576,21 @@ fn watch_startup(dirs: AutostartDirs, events: Sender<Event<Own>>) -> Option<Watc
     Some(watcher)
 }
 
-/// Watches KubaOS's state folder `dir` for the update check's file and the counters' file, sending
-/// what both say on each change to either. Without a watch the update actions keep what the file
-/// said at start, and the counters' Items the counters of the start.
+/// Watches KubaOS's state folder `dir` for the update check's file, the counters' file and the
+/// time-keeping file, sending what each says on each change to any. Without a watch the update
+/// actions keep what the file said at start, and the counters' and the clock's things' Items those
+/// of the start.
 fn watch(dir: PathBuf, events: Sender<Event<Own>>) -> Option<Watcher> {
     // `kubaos-counters` makes the folder with its first counter; made here, it waits for that.
     let _ = std::fs::create_dir_all(&dir);
     // The events name the real path, behind any symlink on the way.
     let dir = dir.canonicalize().unwrap_or(dir);
     let file = dir.join(updates::FILE);
-    let changed = [file.clone(), dir.join(counters::FILE_NAME)];
+    let changed = [
+        file.clone(),
+        dir.join(counters::FILE_NAME),
+        dir.join(kubaos_clock::keeping::FILE),
+    ];
     let watcher = Watcher::start(
         "watch",
         RecursiveMode::NonRecursive,
@@ -549,6 +600,7 @@ fn watch(dir: PathBuf, events: Sender<Event<Own>>) -> Option<Watcher> {
         move |_| {
             let _ = events.send(Event::Own(Own::Pending(Pending::read(&file))));
             let _ = events.send(Event::Own(Own::Counters(CounterList::read())));
+            let _ = events.send(Event::Own(Own::Things(Things::read())));
         },
     )
     .map_err(|err| kotodama_extension::log!("not watching the state folder: {}", watched::why(&err)))
@@ -625,7 +677,7 @@ fn watch_wallpaper_sets(file: PathBuf, events: Sender<Event<Own>>) -> Option<Wat
         // `dot-theme` writes the file through a temporary one and a rename.
         move |event, _| watched::changes(event, &changed),
         move |_| {
-            let sets = WallpaperSets::read(&wallpapers::sets_dir(), &file);
+            let sets = WallpaperSets::read(&wallpaper_depth::sets_dir(), &file);
             let _ = events.send(Event::Own(Own::WallpaperSets(sets)));
         },
     )
@@ -661,7 +713,7 @@ fn watch_drives(file: PathBuf, events: Sender<Event<Own>>) -> Option<Watcher> {
 fn read_desk(extension: &mut Extension<SystemBus, Programs>, events: Sender<Event<Own>>) -> Option<Watcher> {
     let files = DeskFiles {
         screens: desk::file()?,
-        groups: desk::groups::path(),
+        groups: kubaos_core::workspace_groups::path(),
     };
     extension.set_desk(files.read());
     watch_desk(files, events)
@@ -722,6 +774,7 @@ fn watch_desk(files: DeskFiles, events: Sender<Event<Own>>) -> Option<Watcher> {
 fn read_again(extension: &mut Extension<SystemBus, Programs>, places: &Places, apps: Option<&AppsReader>) {
     extension.set_user_folders(UserFolders::from_env());
     extension.set_states(States::read(places));
+    extension.set_things(Things::read());
     if let Some(apps) = apps {
         apps.read();
     }
@@ -823,5 +876,29 @@ fn watch_states(places: Places, events: Sender<Event<Own>>) -> Option<Watcher> {
     .map_err(|err| kotodama_extension::log!("not watching the states of the actions: {}", watched::why(&err)))
     .ok()?;
     watcher.watch(dirs);
+    Some(watcher)
+}
+
+/// Watches the folders the wallpaper-depth Suite makes the depth of the user's own pictures in,
+/// sending the states as a run ends or a redo empties one, so `wallpapers.has-depth` follows the
+/// cut-out it waits for. A watch of its own, as it looks into every picture's folder, the whole
+/// folder made only once the Suite runs.
+fn watch_own_depth(places: Places, events: Sender<Event<Own>>) -> Option<Watcher> {
+    let dir = places.own_depth()?;
+    // The events name the real path, behind any symlink on the way.
+    let dir = dir.canonicalize().unwrap_or(dir);
+    let below = dir.clone();
+    let watcher = Watcher::start(
+        "depth",
+        RecursiveMode::Recursive,
+        SETTLE,
+        move |event, _| watched::changes_below(event, &below, &[wallpaper_depth::FILE, wallpaper_depth::SOURCE_FILE]),
+        move |_| {
+            let _ = events.send(Event::Own(Own::States(States::read(&places))));
+        },
+    )
+    .map_err(|err| kotodama_extension::log!("not watching the wallpapers' depth: {}", watched::why(&err)))
+    .ok()?;
+    watcher.watch(vec![dir]);
     Some(watcher)
 }

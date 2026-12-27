@@ -3,9 +3,9 @@ import KubaOS.Components as K
 import qs.components
 import qs.services
 
-// Volume, the microphone's level, screen brightness and the power stops, compact pills the panel's
-// width. Volume's and the microphone's icons mute and unmute, keeping the level to come back to;
-// the power slider's icon steps from high to low and back.
+// Volume, screen brightness and the power stops, compact pills the panel's width. Volume's icon
+// mutes and unmutes, keeping the level to come back to; the power slider's icon steps from high to
+// low and back. The mic's level is the Audio panel's.
 K.Stack {
     id: root
 
@@ -15,26 +15,15 @@ K.Stack {
     K.Slider {
         size: "Compact"
         icon: Audio.icon
-        value: Audio.muted ? 0 : Audio.volume
-        words: Audio.muted ? "Muted" : ""
-        iconButton: true
-        iconLabel: Audio.muted ? "Unmute" : "Mute"
+        value: Audio.volume
+        toggled: Audio.muted
+        toggledIcon: "volume_off"
+        toggledWords: qsTr("Muted")
+        toggleLabel: qsTr("Mute")
+        toggledLabel: qsTr("Unmute")
         Accessible.name: "Volume"
         onMoved: v => Audio.setVolume(v)
         onIconActivated: Audio.toggleMute()
-    }
-
-    K.Slider {
-        visible: Audio.source !== null
-        size: "Compact"
-        icon: Audio.inputIcon
-        value: Audio.inputMuted ? 0 : Audio.inputVolume
-        words: Audio.inputMuted ? "Muted" : ""
-        iconButton: true
-        iconLabel: Audio.inputMuted ? "Unmute microphone" : "Mute microphone"
-        Accessible.name: "Microphone"
-        onMoved: v => Audio.setInputVolume(v)
-        onIconActivated: Audio.toggleInputMute()
     }
 
     K.Slider {

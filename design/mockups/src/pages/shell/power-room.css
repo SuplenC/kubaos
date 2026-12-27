@@ -66,6 +66,7 @@
   position: absolute;
   top: var(--space-s12);
   right: var(--space-s12);
+  max-width: calc(100% - 2 * var(--space-s12));
   opacity: var(--power-refuse);
 }
 
@@ -88,6 +89,16 @@
 
 .power-say {
   padding: 0 var(--space-s4);
+}
+
+/* The facts keep to the card: the apps' chip, whose names are theirs, gives way to the others. */
+.power-facts {
+  max-width: 100%;
+}
+
+.power-facts > .k-chip[data-kind="Warning"] {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 /* Once open, the card follows its content's size as the blocker comes and goes, as a live

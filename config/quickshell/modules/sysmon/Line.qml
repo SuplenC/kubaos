@@ -19,6 +19,9 @@ Item {
     property int place: 0
     // The widest the line may be, offered by its layout.
     property real room: Infinity
+    // Whether it takes its layout's width, as a line of a card that waits does: its placeholder
+    // is a share of that width.
+    property bool fillWidth: false
 
     readonly property real dpr: Window.window ? Window.window.devicePixelRatio : 1
     readonly property int fade: K.Motion.reduced ? K.Tokens.duration.short : K.Tokens.duration.slow

@@ -657,6 +657,16 @@ local function on_monitor(monitor_name, fn)
   end
 end
 
+-- Runs `fn`, then puts the pointer back where it was: each focus warps it to the window or the
+-- screen focused, and a drop leaves it where it let go, the next press on what is under it there.
+local function pointer_kept(fn)
+  local at = hl.get_cursor_pos()
+  fn()
+  if at then
+    hl.dispatch(hl.dsp.cursor.move({ x = at.x, y = at.y }))
+  end
+end
+
 -- Go to a slot of the group a screen shows, the focused screen unless named.
 function M.focus(slot, monitor_name)
   return on_monitor(monitor_name, function(monitor)
@@ -747,12 +757,16 @@ function M.previous_group(monitor_name)
   return scroll_group(-1, monitor_name)
 end
 
+local function move_window_at(address, id, follow)
+  hl.dispatch(hl.dsp.window.move({ workspace = tostring(id), follow = follow ~= false, window = "address:" .. address }))
+end
+
 local function move_active_window(id, follow)
   local window = hl.get_active_window()
   if not window then
     return
   end
-  hl.dispatch(hl.dsp.window.move({ workspace = tostring(id), follow = follow ~= false, window = "address:" .. window.address }))
+  move_window_at(window.address, id, follow)
 end
 
 -- Move the active window to a slot on the focused screen, following it unless
@@ -796,10 +810,40 @@ function M.move_window_to_new()
   end
 end
 
+-- Send `workspace` to screen `target`, where it joins that screen's block,
+-- under the same number when it is free, else the block's first free one.
+-- With all ten taken, or no block for that screen yet, it does nothing. The
+-- moved workspace, or nil.
+local function send_to(workspace, target)
+  local id = workspace.id
+  -- A screen that arrived within the wait has no block yet; by the time a
+  -- key reaches it, Hyprland has arranged it, so the wait ends here. Should
+  -- the layout still look mid-change, it has none after the wait either.
+  if not current[target.name] then
+    M.flush()
+  end
+  local _, by_connector = mapping()
+  local block = by_connector[target.name]
+  if not block then
+    return nil
+  end
+  -- Renumbered before it moves, so the move names the new id: the bar's
+  -- Quickshell keys a workspace by the first id an event names for it, and
+  -- a move naming the old id would leave it there for good.
+  if block_of(id) ~= block then
+    local wanted = blocks_lib.adopt_id(block, id, taken_ids())
+    if not wanted then
+      return nil
+    end
+    renumber(workspace, wanted)
+    id = wanted
+  end
+  hl.dispatch(hl.dsp.workspace.move({ workspace = tostring(id), monitor = target.name }))
+  return hl.get_workspace(id)
+end
+
 -- Move the active workspace to the screen in a direction, where it joins that
--- screen's block, under the same number when it is free, else the block's
--- first free one. With all ten taken, or no block for that screen yet, it
--- does nothing.
+-- screen's block (`send_to`).
 function M.move_to_monitor(direction)
   return function()
     local workspace = hl.get_active_workspace()
@@ -812,44 +856,426 @@ function M.move_to_monitor(direction)
       return
     end
 
-    local id = workspace.id
     local from = hl.get_active_monitor()
-    -- A screen that arrived within the wait has no block yet; by the time a
-    -- key reaches it, Hyprland has arranged it, so the wait ends here. Should
-    -- the layout still look mid-change, it has none after the wait either.
-    if not current[target.name] then
-      M.flush()
-    end
-    local monitors, by_connector = mapping()
-    local block = by_connector[target.name]
-    if not block then
-      return
-    end
-    -- Renumbered before it moves, so the move names the new id: the bar's
-    -- Quickshell keys a workspace by the first id an event names for it, and
-    -- a move naming the old id would leave it there for good.
-    if block_of(id) ~= block then
-      local wanted = blocks_lib.adopt_id(block, id, taken_ids())
-      if not wanted then
-        return
-      end
-      renumber(workspace, wanted)
-      id = wanted
-    end
-    hl.dispatch(hl.dsp.workspace.move({ workspace = tostring(id), monitor = target.name }))
-
-    local moved = hl.get_workspace(id)
+    local moved = send_to(workspace, target)
     if not moved or not moved.monitor or (from and moved.monitor.name == from.name) then
       return
     end
     if from then
-      settle(from, monitors, by_connector)
+      settle(from, mapping())
     end
     -- Settling the screen it left can take focus; it belongs with the
     -- workspace that moved.
     hl.dispatch(hl.dsp.focus({ workspace = tostring(moved.id) }))
     sync_kept()
   end
+end
+
+-- The groups a screen's bar draws, each its block and its cells
+-- (`workspace_blocks.cells`): the numbers a drag or the bar's menu counts in.
+-- With `block`, that group too when the bar doesn't draw it: its workspaces
+-- wherever they are.
+local function drawn_groups(monitor, block)
+  local occupied = occupied_ids(pinned_counts())
+  local shown = regular(monitor.active_workspace) and monitor.active_workspace.id
+  local result = {}
+  for _, group in ipairs(groups_on(monitor)) do
+    result[#result + 1] = { block = group.block, cells = blocks_lib.cells(group.ids, shown, occupied) }
+    if group.block == block then
+      block = nil
+    end
+  end
+  if block then
+    local ids, last_shown = {}, nil
+    for _, workspace in ipairs(hl.get_workspaces()) do
+      if regular(workspace) and block_of(workspace.id) == block then
+        ids[#ids + 1] = workspace.id
+        if workspace.monitor and workspace.monitor.active_workspace
+          and workspace.monitor.active_workspace.id == workspace.id then
+          last_shown = workspace.id
+        end
+      end
+    end
+    table.sort(ids)
+    result[#result + 1] = { block = block, cells = blocks_lib.cells(ids, last_shown, occupied) }
+  end
+  return result
+end
+
+-- The screen a workspace `id` that doesn't exist yet belongs on: the one
+-- holding its block's other workspaces, else the one its position stands at,
+-- else `monitor`. Hyprland creates a workspace a window moves to on the
+-- focused screen.
+local function home_screen(id, monitor)
+  for _, workspace in ipairs(hl.get_workspaces()) do
+    if regular(workspace) and block_of(workspace.id) == block_of(id) and workspace.monitor then
+      return workspace.monitor
+    end
+  end
+  return owner(id, mapping()) or monitor
+end
+
+-- Moves the windows of each workspace in `moves` (id -> id) to the workspace
+-- it maps to, all read before any moves, so a workspace whose windows leave as
+-- others arrive hands on only its own. A pinned window stays: it follows its
+-- screen, not a workspace. Focus ends on `monitor`.
+local function move_windows(monitor, moves)
+  local carried = {}
+  for _, window in ipairs(hl.get_windows()) do
+    local workspace = window.workspace
+    if not window.pinned and regular(workspace) and moves[workspace.id] then
+      carried[#carried + 1] = { address = window.address, to = moves[workspace.id] }
+    end
+  end
+  for _, window in ipairs(carried) do
+    if not hl.get_workspace(window.to) then
+      hl.dispatch(hl.dsp.focus({ monitor = home_screen(window.to, monitor).name }))
+    end
+    hl.dispatch(hl.dsp.window.move({ workspace = tostring(window.to), follow = false, window = "address:" .. window.address }))
+  end
+  hl.dispatch(hl.dsp.focus({ monitor = monitor.name }))
+end
+
+-- The workspace `id`, else the one `monitor` shows; nil when that is none of
+-- ours (a special one).
+local function workspace_or_shown(id, monitor)
+  if id then
+    return id
+  end
+  local shown = monitor.active_workspace
+  return regular(shown) and shown.id or nil
+end
+
+-- Whether a screen's bar draws the group of `block`.
+local function draws(monitor, block)
+  for _, group in ipairs(groups_on(monitor)) do
+    if group.block == block then
+      return true
+    end
+  end
+  return false
+end
+
+-- Moves the windows in `moves` on `monitor`; what the screen shows goes with
+-- its windows while they stay in a group its bar draws. The pointer ends where
+-- it was, after the screen's view has followed too: that focus would warp it.
+local function rearrange(monitor, moves)
+  if not next(moves) then
+    return
+  end
+  pointer_kept(function()
+    local shown = workspace_or_shown(nil, monitor)
+    local follow = shown and moves[shown] and draws(monitor, block_of(moves[shown]))
+    move_windows(monitor, moves)
+    if follow then
+      go(monitor, moves[shown])
+    end
+    sync_kept()
+  end)
+end
+
+-- Carry workspace `id` to place `index` (1 the first; past the last, the last)
+-- of the group of `block`, `id` among the groups a screen's bar draws, the
+-- focused screen unless named, and the group of `block` wherever it is: the
+-- numbers stay and the windows move (`workspace_blocks.carry`). A drop on the
+-- bar runs it, and the Overview's, from one screen's group to another's.
+function M.carry(id, block, index, monitor_name)
+  return on_monitor(monitor_name, function(monitor)
+    local moves = blocks_lib.carry(drawn_groups(monitor, block), id, block, index or math.huge)
+    if moves then
+      rearrange(monitor, moves)
+    end
+  end)
+end
+
+-- Move workspace `id`, a screen's shown one unless given, after the last of
+-- the group of `block`, the focused screen unless named: the bar menu's and the
+-- Command menu's "Move to group".
+function M.move_to_group(block, id, monitor_name)
+  return on_monitor(monitor_name, function(monitor)
+    local from = workspace_or_shown(id, monitor)
+    local moves = from and blocks_lib.carry(drawn_groups(monitor, block), from, block, math.huge)
+    if moves then
+      rearrange(monitor, moves)
+    end
+  end)
+end
+
+-- The side of a window dwindle puts the next one on, as `preselect` names it.
+local PRESELECT = { left = "l", right = "r", top = "u", bottom = "d" }
+
+-- The window of `address` Hyprland holds now, or nil once it has closed.
+local function window_of(address)
+  for _, window in ipairs(hl.get_windows()) do
+    if window.address == address then
+      return window
+    end
+  end
+  return nil
+end
+
+-- A special workspace the Overview passes a window through to tile it again where it already is:
+-- Hyprland does nothing for a move onto the workspace a window is on.
+local PASSING = "special:kubaos-overview"
+
+-- Opens or closes the special workspace named `name` (no `special:`) on `screen`, as Super+S does
+-- on the focused one.
+local function toggle_special(screen, name)
+  hl.dispatch(hl.dsp.focus({ monitor = screen.name }))
+  hl.dispatch(hl.dsp.workspace.toggle_special(name))
+end
+
+-- `move_window_to`'s moves, from `monitor`.
+local function move_window_on(monitor, address, id, beside, side, x, y)
+  local window = window_of(address)
+  if not window then
+    return
+  end
+  local here = window.workspace and window.workspace.id == id
+  local neighbour = beside and PRESELECT[side] and window_of(beside)
+  if neighbour and not (neighbour.workspace and neighbour.workspace.id == id) then
+    neighbour = nil
+  end
+  if here and not neighbour and not x then
+    return
+  end
+  if not hl.get_workspace(id) then
+    hl.dispatch(hl.dsp.focus({ monitor = home_screen(id, monitor).name }))
+  end
+  if neighbour then
+    if here then
+      hl.dispatch(hl.dsp.window.move({ workspace = PASSING, follow = false, window = "address:" .. address }))
+    end
+    local screen = neighbour.workspace.monitor
+    local shown = screen and screen.active_workspace and screen.active_workspace.id
+    -- Its name is read before it closes: Hyprland destroys an empty special workspace as it
+    -- closes, and nothing of it can be read after.
+    local open = screen and screen.active_special_workspace
+    local special = open and open.name and (open.name:gsub("^special:", ""))
+    if special then
+      toggle_special(screen, special)
+    end
+    local by_active = hl.get_config("dwindle.use_active_for_splits")
+    if by_active ~= nil then
+      hl.config({ dwindle = { use_active_for_splits = false } })
+    end
+    hl.dispatch(hl.dsp.focus({ window = "address:" .. beside }))
+    hl.dispatch(hl.dsp.layout("preselect " .. PRESELECT[side]))
+    move_window_at(address, id, false)
+    if by_active ~= nil then
+      hl.config({ dwindle = { use_active_for_splits = by_active } })
+    end
+    if screen and shown and shown ~= id then
+      show(screen, shown)
+    end
+    if special then
+      toggle_special(screen, special)
+    end
+  elseif not here then
+    move_window_at(address, id, false)
+  end
+  if x and y then
+    hl.dispatch(hl.dsp.window.move({ x = x, y = y, window = "address:" .. address }))
+  end
+  hl.dispatch(hl.dsp.focus({ monitor = monitor.name }))
+  sync_kept()
+end
+
+-- Move window `address` to workspace `id`, the focus staying on its screen, as the binds move the
+-- active one; a workspace that doesn't exist yet is made on the screen its block is on. Beside
+-- `beside`, a window's address there, it tiles on `side` of it ("left", "right", "top" or
+-- "bottom"): dwindle splits toward its preselected side, so the preselect is sent only with the
+-- move that takes it, both windows still there, and a window already on `id` passes through a
+-- special workspace first to be tiled again. Focusing `beside` shows its workspace on its screen;
+-- what that screen showed is shown again after. Dwindle splits the window under the pointer, which
+-- that focus warps to `beside`, not the focused one: under the Overview's layer, which holds the
+-- keyboard, Hyprland refuses the focus. A special workspace open on that screen is closed for the
+-- move, as a preselect goes to it first, then opened again. Given `x` and `y`, the window floats
+-- there, in the layout's pixels. The pointer ends where it was. Nothing for a move that changes
+-- nothing, nor for a window that has closed. The Overview's drop.
+function M.move_window_to(address, id, beside, side, x, y)
+  return on_monitor(nil, function(monitor)
+    pointer_kept(function()
+      move_window_on(monitor, address, id, beside, side, x, y)
+    end)
+  end)
+end
+
+-- Move window `address` onto a new workspace at place `index` (1 the first) of the group of
+-- `block`, a screen's (the focused one unless named): the windows of that place and those after it
+-- shift up a place, the group growing one after its last (`workspace_blocks.open_at`), as a carry
+-- into the group shifts them. Nothing when the group holds ten.
+function M.move_window_between(address, block, index, monitor_name)
+  return on_monitor(monitor_name, function(monitor)
+    local moves, id = blocks_lib.open_at(drawn_groups(monitor, block), block, index)
+    if not moves then
+      return
+    end
+    rearrange(monitor, moves)
+    M.move_window_to(address, id)()
+  end)
+end
+
+-- Move window `address` onto a new workspace after the last of the group of `block`, a screen's
+-- (the focused one unless named): the empty one the group keeps there, or the next free place.
+function M.move_window_after(address, block, monitor_name)
+  return on_monitor(monitor_name, function(monitor)
+    local _, id = blocks_lib.open_at(drawn_groups(monitor, block), block, math.huge)
+    if id then
+      M.move_window_to(address, id)()
+    end
+  end)
+end
+
+-- Move the active window to the next (`direction` 1) or previous (-1) workspace of the focused
+-- screen, as next and previous walk them, and follow it.
+function M.move_window_step(direction)
+  return function()
+    local monitor = hl.get_active_monitor()
+    local window = hl.get_active_window()
+    if not monitor or not window or not regular(window.workspace) then
+      return
+    end
+    local id = blocks_lib.step(groups_on(monitor), window.workspace.id, direction)
+    if id then
+      reclaim(monitor, id)
+      move_window_at(window.address, id, true)
+    end
+  end
+end
+
+-- Focus window `address`, showing its workspace on its screen: a press on a window in the Overview.
+function M.focus_window(address)
+  return function()
+    hl.dispatch(hl.dsp.focus({ window = "address:" .. address }))
+  end
+end
+
+-- Close window `address`: one let go in the Overview's delete slot, once its time is up.
+function M.close_window(address)
+  return function()
+    hl.dispatch(hl.dsp.window.close({ window = "address:" .. address }))
+  end
+end
+
+-- The windows of workspace `id`, pinned ones aside.
+local function windows_on(id)
+  local result = {}
+  for _, window in ipairs(hl.get_windows()) do
+    if not window.pinned and window.workspace and window.workspace.id == id then
+      result[#result + 1] = window
+    end
+  end
+  return result
+end
+
+local function close(windows)
+  for _, window in ipairs(windows) do
+    hl.dispatch(hl.dsp.window.close({ window = "address:" .. window.address }))
+  end
+end
+
+-- Close every window on workspace `id`, the focused screen's shown one unless
+-- given. The workspace stays, empty.
+function M.close_windows(id)
+  return on_monitor(nil, function(monitor)
+    local which = workspace_or_shown(id, monitor)
+    if which then
+      close(windows_on(which))
+    end
+  end)
+end
+
+-- Delete workspace `id`, the shown one of a screen unless given, the focused
+-- screen unless named: its windows close and the workspaces after it in its
+-- group shift down a place. A group's only workspace is emptied and stays.
+-- Shown, the screen shows what shifts into its place.
+function M.delete_workspace(id, monitor_name)
+  return on_monitor(monitor_name, function(monitor)
+    local which = workspace_or_shown(id, monitor)
+    if not which then
+      return
+    end
+    local moves = blocks_lib.close_up(drawn_groups(monitor), which)
+    close(windows_on(which))
+    rearrange(monitor, moves)
+  end)
+end
+
+-- The block of the group a screen shows: the group of `block` when given.
+local function group_or_shown(block, monitor)
+  if block then
+    return block
+  end
+  local shown = workspace_or_shown(nil, monitor)
+  return shown and block_of(shown)
+end
+
+-- Delete the group of `block` on a screen, the group of the workspace it shows
+-- unless given, the focused screen unless named: every window in it closes.
+-- The screen's own group keeps its first workspace, empty; a borrowed one,
+-- with no window left, goes until its own screen is plugged in again
+-- (`workspace_blocks.kept`). Showing one of its workspaces, the screen shows
+-- its own group's first.
+function M.delete_group(block, monitor_name)
+  return on_monitor(monitor_name, function(monitor)
+    local which = group_or_shown(block, monitor)
+    if not which then
+      return
+    end
+    for _, window in ipairs(hl.get_windows()) do
+      if not window.pinned and regular(window.workspace) and block_of(window.workspace.id) == which then
+        close({ window })
+      end
+    end
+    local shown = workspace_or_shown(nil, monitor)
+    local own = current[monitor.name]
+    if shown and block_of(shown) == which then
+      go(monitor, blocks_lib.id_of(own or which, 1))
+    end
+  end)
+end
+
+-- Move the group of `block` on a screen, the group of the workspace the
+-- focused screen shows unless given, to screen `target`: each of its
+-- workspaces joins that screen's block as `move_to_monitor` moves one
+-- (`send_to`), and that screen shows the first that moved.
+-- The group of `target` itself, already its own, stays as it is.
+function M.move_group_to_monitor(block, target_name)
+  return on_monitor(nil, function(monitor)
+    local which = group_or_shown(block, monitor)
+    local target = hl.get_monitor(target_name)
+    if not which or not target then
+      return
+    end
+    -- Already that screen's own group: nothing moves and nothing is focused.
+    local _, by_connector = mapping()
+    if by_connector[target.name] == which then
+      return
+    end
+    local pinned, leaving = pinned_counts(), {}
+    for _, workspace in ipairs(hl.get_workspaces()) do
+      if regular(workspace) and block_of(workspace.id) == which and windows_of(workspace, pinned) > 0 then
+        leaving[#leaving + 1] = workspace
+      end
+    end
+    table.sort(leaving, function(a, b) return a.id < b.id end)
+    local first = nil
+    for _, workspace in ipairs(leaving) do
+      local moved = send_to(workspace, target)
+      first = first or moved
+    end
+    if not first then
+      return
+    end
+    for _, screen in ipairs(connected()) do
+      if screen.name ~= target.name then
+        settle(screen, mapping())
+      end
+    end
+    hl.dispatch(hl.dsp.focus({ workspace = tostring(first.id) }))
+    sync_kept()
+  end)
 end
 
 -- Put every workspace whose screen is plugged in back on it, and every screen
@@ -1214,7 +1640,6 @@ end
 
 dot.workspaces = M
 
--- No wider gaps for a lone window: corners are concentric with the shell's
--- frame only at gaps_out 8 (looks.lua), so one window keeps the same 8 px.
+-- No wider gaps for a lone window: it keeps `size.gap` (looks.lua) as any other does.
 
 return M

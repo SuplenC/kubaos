@@ -1,7 +1,6 @@
 import QtQuick
 import QtTest
 import KubaOS.Components as K
-import "../../config/quickshell/modules/notifications"
 
 // A notification card's face: cut-off text unfolds on a click, Enter or Space and folds again on
 // another or Esc, the chevron shows only when there is more to see, and a click never runs an
@@ -19,7 +18,7 @@ TestCase {
 
     readonly property string long: "The nightly backup of the home folder finished, but three folders were skipped because they changed while they were being read; run it again tonight or open the log to see which ones and why."
 
-    CardFace {
+    K.NotificationCard {
         id: card
 
         // design-allow(size): a test's fixture, not a design value.
@@ -64,9 +63,20 @@ TestCase {
         signalName: "markReadPicked"
     }
 
+    function test_a_popup_carries_no_unread_dot() {
+        const dot = findChild(card, "dot");
+        card.unread = true;
+        verify(dot.visible);
+
+        card.popup = true;
+
+        verify(!dot.visible);
+    }
+
     function init() {
         K.Motion.reduced = true;
         card.body = "";
+        card.popup = false;
         card.unfolded = false;
         card.count = 1;
         card.opens = false;

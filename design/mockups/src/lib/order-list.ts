@@ -88,6 +88,8 @@ export function orderList(options: OrderListOptions): OrderList {
     );
     const line = row("s12", "centre", handle, filling(wrapped(item.name, "body")), control);
     line.classList.add("k-order-row");
+    // A row moved glides to its place, so a frame reads it where it settles.
+    line.dataset.slides = "";
     line.setAttribute("role", "listitem");
     line.tabIndex = 0;
     if (options.lifted === index) line.dataset.lifted = "";

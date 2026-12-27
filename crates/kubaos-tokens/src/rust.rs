@@ -14,7 +14,11 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 
+use crate::contrast::Mode;
+use crate::model::Colors;
+use crate::model::Derived;
 use crate::model::Family;
+use crate::model::Layer;
 use crate::model::Rgb;
 use crate::model::Tokens;
 use crate::model::Toward;
@@ -164,10 +168,30 @@ fn rules(out: &mut Writer, tokens: &Tokens) {
     out.line(format!("pub const FOCUS_FAR: u16 = {};", focus.far));
     out.line(format!("pub const FOCUS_FAR_OPACITY: f32 = {:?};", focus.far_opacity));
     out.blank();
+    out.line("/// Content drawn in its tone, lit (a Text button's label and symbol): a faint near glow round its");
+    out.line("/// letters and strokes, its reach in logical pixels and its opacity at the content.");
+    out.line(format!("pub const FOCUS_CONTENT_NEAR: u16 = {};", focus.content_near));
+    out.line(format!("pub const FOCUS_CONTENT_GLOW: f32 = {:?};", focus.content_glow));
+    out.blank();
+    out.line("/// A lit label on a fill (a Filled button's, at night): a tiny glow round its letters, its reach in");
+    out.line("/// logical pixels and its opacity at the letters.");
+    out.line(format!("pub const FOCUS_LABEL_NEAR: u16 = {};", focus.label_near));
+    out.line(format!("pub const FOCUS_LABEL_GLOW: f32 = {:?};", focus.label_glow));
+    out.blank();
+    out.line("/// A focused control pressed by a key, at night: the lit glow this many times brighter.");
+    out.line(format!("pub const FOCUS_PRESSED_GLOW: f32 = {:?};", focus.pressed_glow));
+    out.blank();
     out.line("/// The band a picture keeps round itself inside its own box where its neighbours leave no more");
     out.line("/// room (a wallpaper thumbnail in its grid cell), in logical pixels. A scroll is not held to it:");
     out.line("/// it reaches past its box as far as the far glow.");
     out.line(format!("pub const FOCUS_OFFSET: u16 = {};", focus.offset));
+    let spinner = &tokens.spinner;
+    out.blank();
+    out.line("/// The spinner: one turn of its lit arc in milliseconds, at a steady pace, and the arc's share of");
+    out.line("/// the ring. It never breathes: a tube is lit or not.");
+    out.line(format!("pub const SPINNER_TURN: u16 = {};", spinner.turn));
+    out.line(format!("pub const SPINNER_ARC: f32 = {:?};", spinner.arc));
+    lines_of_light(out, tokens);
     let icon_tile = &tokens.icon_tile;
     out.blank();
     out.line("/// An icon tile's app icon, measured once when it loads: its drawing's box is its pixels more");
@@ -191,6 +215,30 @@ fn rules(out: &mut Writer, tokens: &Tokens) {
             .collect::<Vec<_>>()
             .join(", ")
     ));
+}
+
+/// The field's caret and the rails, each a line of neon.
+fn lines_of_light(out: &mut Writer, tokens: &Tokens) {
+    let caret = &tokens.caret;
+    out.blank();
+    out.line("/// A field's caret: its height in logical pixels, centred down the field.");
+    out.line(format!("pub const CARET_HEIGHT: u16 = {};", caret.height));
+    out.blank();
+    out.line("/// The glow round a field's caret while you type: its reach in logical pixels and its opacity at");
+    out.line("/// the caret's edge.");
+    out.line(format!("pub const CARET_NEAR: u16 = {};", caret.near));
+    out.line(format!("pub const CARET_GLOW: f32 = {:?};", caret.glow));
+    let tabs = &tokens.tabs;
+    out.blank();
+    out.line("/// The rail of neon along the tabs' well, at night and by day, in logical pixels, drawn rounded");
+    out.line("/// half up to whole device pixels.");
+    out.line(format!("pub const TABS_RAIL: u16 = {};", tabs.rail));
+    out.line(format!("pub const TABS_RAIL_DAY: u16 = {};", tabs.rail_day));
+    let banner = &tokens.banner;
+    out.blank();
+    out.line("/// A banner's rail of neon, as the tabs' is given.");
+    out.line(format!("pub const BANNER_RAIL: u16 = {};", banner.rail));
+    out.line(format!("pub const BANNER_RAIL_DAY: u16 = {};", banner.rail_day));
 }
 
 fn join(values: &[u16]) -> String {
@@ -528,6 +576,10 @@ fn contrast(out: &mut Writer, tokens: &Tokens) {
 
 fn types(out: &mut Writer, tokens: &Tokens) {
     let families = &tokens.font.family;
+    out.line("/// The family a kana or kanji KubaOS can't know draws in, an app's name's initial: the whole");
+    out.line("/// family the system installs, where [`Family::Jp`] is cut to the words KubaOS writes itself.");
+    out.line(format!("pub const JP_NAMES: &str = {:?};", families.jp_names));
+    out.blank();
     scale(
         out,
         &Scale {
@@ -592,7 +644,7 @@ fn types(out: &mut Writer, tokens: &Tokens) {
         out.line(format!("        Type::{},", variant(name)));
     }
     out.line("    ];");
-    let getters: [(&str, &str, &str); 5] = [
+    let getters: [(&str, &str, &str); 6] = [
         ("The font size in logical pixels.", "size", "u16"),
         ("The line height in logical pixels.", "line", "u16"),
         (
@@ -602,6 +654,7 @@ fn types(out: &mut Writer, tokens: &Tokens) {
         ),
         ("The weight.", "weight", "Weight"),
         ("The family.", "family", "Family"),
+        ("The style's name, as the tokens spell it.", "name", "&'static str"),
     ];
     for (doc, getter, ty) in getters {
         out.blank();
@@ -614,7 +667,8 @@ fn types(out: &mut Writer, tokens: &Tokens) {
                 "line" => style.line.to_string(),
                 "icon" => format!("IconSize::S{}", style.icon),
                 "weight" => format!("Weight::{}", weight_variant(style.weight)),
-                _ => format!("Family::{}", family_variant(style.family)),
+                "family" => format!("Family::{}", family_variant(style.family)),
+                _ => format!("{name:?}"),
             };
             out.line(format!("            Type::{} => {value},", variant(name)));
         }
@@ -630,9 +684,8 @@ fn tabular(out: &mut Writer, styles: &[(&String, &TypeStyle)]) {
     out.blank();
     out.doc(
         "    ",
-        "Whether its figures are tabular (OpenType `tnum`), all one width. iced's text has no font features, so iced \
-         draws them proportional, and a component showing a changing number holds it in a box as wide as its widest \
-         value.",
+        "Whether its figures are tabular (OpenType `tnum`), all one width. iced's own text has no font features and \
+         draws them proportional; a component showing a number that changes in place shapes it itself.",
     );
     out.line("    pub const fn tabular(self) -> bool {");
     let tabular: Vec<String> = styles
@@ -789,6 +842,91 @@ fn surfaces(out: &mut Writer, tokens: &Tokens) {
         out.line("    }");
     }
     out.line("}");
+    elevation(out, tokens);
+}
+
+/// A getter of [`ElevationLayer`]: its doc, its signature, its type and its value for a layer.
+type Getter = (&'static str, &'static str, &'static str, fn(&Layer) -> String);
+
+/// `base` plus `per` for every step, as Rust, without the terms that add or multiply nothing,
+/// which clippy refuses.
+fn grown(base: u16, per: u16) -> String {
+    match (base, per) {
+        (base, 0) => base.to_string(),
+        (0, 1) => "step".to_string(),
+        (0, per) => format!("step * {per}"),
+        (base, 1) => format!("{base} + step"),
+        (base, per) => format!("{base} + step * {per}"),
+    }
+}
+
+/// The ladder: its steps, the night's lift, the rim and the two layers each step casts.
+fn elevation(out: &mut Writer, tokens: &Tokens) {
+    let elevation = &tokens.elevation;
+    out.blank();
+    out.line("/// The steps a part rises to over its plane's surface, step 0.");
+    out.line(format!("pub const ELEVATION_STEPS: u16 = {};", elevation.steps));
+    out.blank();
+    out.line("/// How many container roles above its day one a raised part sits at night.");
+    out.line(format!(
+        "pub const ELEVATION_LIGHTER_AT_NIGHT: u16 = {};",
+        elevation.lighter_at_night
+    ));
+    out.blank();
+    out.line("/// The rim's opacity of the colour of a raised part's words, at night.");
+    out.line(format!("pub const ELEVATION_RIM: f32 = {:?};", elevation.rim));
+    out.blank();
+    out.line("/// The rim's opacity by day.");
+    out.line(format!(
+        "pub const ELEVATION_LIGHT_RIM: f32 = {:?};",
+        elevation.light_rim
+    ));
+    out.blank();
+    out.line("/// One of the two layers of the `shadow` role every step of the ladder casts.");
+    out.line("#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]");
+    out.line("pub enum ElevationLayer {");
+    out.line("    /// Tight, the same at every step: it keeps the edge crisp.");
+    out.line("    Contact,");
+    out.line("    /// Falling further and softer with each step.");
+    out.line("    Ambient,");
+    out.line("}");
+    out.blank();
+    out.line("impl ElevationLayer {");
+    let layers = [("Contact", &elevation.contact), ("Ambient", &elevation.ambient)];
+    let getters: [Getter; 4] = [
+        (
+            "How far down the layer falls at `step`, in logical pixels.",
+            "y(self, step: u16)",
+            "u16",
+            |layer| grown(layer.y, layer.y_step),
+        ),
+        (
+            "The layer's blur radius at `step`, in logical pixels.",
+            "blur(self, step: u16)",
+            "u16",
+            |layer| grown(layer.blur, layer.blur_step),
+        ),
+        ("The opacity at night, 0 to 1.", "opacity(self)", "f32", |layer| {
+            format!("{:?}", layer.opacity)
+        }),
+        ("The opacity by day, 0 to 1.", "light_opacity(self)", "f32", |layer| {
+            format!("{:?}", layer.light_opacity)
+        }),
+    ];
+    for (i, (doc, signature, ty, value)) in getters.into_iter().enumerate() {
+        if i > 0 {
+            out.blank();
+        }
+        out.line(format!("    /// {doc}"));
+        out.line(format!("    pub const fn {signature} -> {ty} {{"));
+        out.line("        match self {");
+        for (name, layer) in layers {
+            out.line(format!("            ElevationLayer::{name} => {},", value(layer)));
+        }
+        out.line("        }");
+        out.line("    }");
+    }
+    out.line("}");
 }
 
 fn colors(out: &mut Writer, tokens: &Tokens) {
@@ -860,8 +998,6 @@ fn colors(out: &mut Writer, tokens: &Tokens) {
     out.line("    pub black: f32,");
     out.line("}");
     out.blank();
-    out.line("// The state model's derived roles (OKLCH lightness and chroma, gamut and contrast fitting, a");
-    out.line("// recipe for each mode) aren't built here yet: only the mockups' CSS computes them.");
     for (role, derived) in &colors.derived {
         let Some((toward, t)) = derived.toward() else { continue };
         let (kind, field) = match toward {
@@ -875,6 +1011,144 @@ fn colors(out: &mut Writer, tokens: &Tokens) {
             role.to_uppercase(),
             camel(derived.tone()),
         ));
+    }
+    recipes(out, tokens);
+}
+
+/// The derived roles each toolkit computes from the live palette by their recipes
+/// ([`crate::model::Colors::is_live_recipe`]), as `Recipe` constants.
+fn recipes(out: &mut Writer, tokens: &Tokens) {
+    let colors = &tokens.color;
+    recipe_types(out);
+    out.blank();
+    out.line("/// Every role given by a [`Recipe`], by its name in `design/tokens.toml`.");
+    out.line("pub const RECIPES: &[(&str, &Recipe)] = &[");
+    for role in colors.derived.keys().filter(|role| colors.is_live_recipe(role)) {
+        out.line(format!("    ({role:?}, &{}),", role.to_uppercase()));
+    }
+    out.line("];");
+    for (role, derived) in &colors.derived {
+        if !colors.is_live_recipe(role) {
+            continue;
+        }
+        out.blank();
+        out.line(format!("/// `{role}` by its recipe in each mode."));
+        out.line(format!("pub const {}: Recipe = Recipe {{", role.to_uppercase()));
+        for mode in [Mode::Dark, Mode::Light] {
+            let recipe = derived.in_mode(mode);
+            let (name, white, black) = match (&recipe.mix, recipe.way()) {
+                (Some(mix), Some((Toward::White, t))) => (mix, t, 0.0),
+                (Some(mix), Some((Toward::Black, t))) => (mix, 0.0, t),
+                _ => (recipe.from.as_ref().unwrap_or(role), 0.0, 0.0),
+            };
+            let base = base_of(colors, name);
+            let at = recipe
+                .at_lightness
+                .map_or_else(|| "None".to_owned(), |at| format!("Some({at:?})"));
+            out.line(format!(
+                "    {}: Step {{",
+                if mode == Mode::Dark { "dark" } else { "light" }
+            ));
+            out.line(format!("        base: {base},"));
+            out.line(format!("        white: {white:?},"));
+            out.line(format!("        black: {black:?},"));
+            out.line(format!("        oklch: {},", recipe.moves_oklch()));
+            out.line(format!("        at_lightness: {at},"));
+            out.line(format!("        lightness: {:?},", recipe.lightness.unwrap_or(1.0)));
+            out.line(format!("        lighter: {:?},", recipe.lighter.unwrap_or(0.0)));
+            out.line(format!("        darker: {:?},", recipe.darker.unwrap_or(0.0)));
+            out.line(format!("        chroma: {:?},", recipe.chroma.unwrap_or(1.0)));
+            let over = match (&recipe.over, &recipe.opacity) {
+                (Some(under), Some(opacity)) => format!(
+                    "Some(Over {{ under: {}, opacity: {:?} }})",
+                    base_of(colors, under),
+                    colors.opacities.get(opacity).copied().unwrap_or(1.0)
+                ),
+                _ => "None".to_owned(),
+            };
+            out.line(format!("        over: {over},"));
+            match &recipe.text_on {
+                Some(on) => {
+                    out.line("        text_on: &[");
+                    for bg in on {
+                        out.line(format!("            {},", base_of(colors, bg)));
+                    }
+                    out.line("        ],");
+                }
+                None => out.line("        text_on: &[],"),
+            }
+            out.line(format!("        minimum: {:?},", colors.fit_minimum(role, mode)));
+            out.line("    },");
+        }
+        out.line("};");
+    }
+}
+
+/// The types the recipes are written in: `Base`, `Over`, `Step` and `Recipe`.
+fn recipe_types(out: &mut Writer) {
+    out.blank();
+    out.line("/// Where a [`Step`] starts.");
+    out.line("#[derive(Debug, Clone, Copy, PartialEq)]");
+    out.line("pub enum Base {");
+    out.line("    /// A palette role.");
+    out.line("    Role(Role),");
+    out.line("    /// A role taken toward white.");
+    out.line("    Derived(Derived),");
+    out.line("    /// A role taken toward black.");
+    out.line("    Darkened(Darkened),");
+    out.line("    /// Another recipe's role.");
+    out.line("    Recipe(&'static Recipe),");
+    out.line("}");
+    out.blank();
+    out.line("/// A role a recipe lays its colour over, and the opacity it lays it at.");
+    out.line("#[derive(Debug, Clone, Copy, PartialEq)]");
+    out.line("pub struct Over {");
+    out.line("    pub under: Base,");
+    out.line("    pub opacity: f32,");
+    out.line("}");
+    out.blank();
+    out.line("/// A derived role's recipe in one mode: its base taken `white` of the way to white and `black`");
+    out.line("/// of the way to black in sRGB; then, when `oklch`, its OKLCH lightness set to `at_lightness`,");
+    out.line("/// multiplied by `lightness`, raised by `lighter` and lowered by `darker`, and its chroma");
+    out.line("/// multiplied by `chroma`, fitted back into sRGB by lowering the chroma alone; then laid `over`");
+    out.line("/// another role as it is seen there; last, its lightness moved only as far as it takes to hold");
+    out.line("/// `minimum` as text on every role of `text_on`.");
+    out.line("#[derive(Debug, Clone, Copy, PartialEq)]");
+    out.line("pub struct Step {");
+    out.line("    pub base: Base,");
+    out.line("    pub white: f32,");
+    out.line("    pub black: f32,");
+    out.line("    pub oklch: bool,");
+    out.line("    pub at_lightness: Option<f32>,");
+    out.line("    pub lightness: f32,");
+    out.line("    pub lighter: f32,");
+    out.line("    pub darker: f32,");
+    out.line("    pub chroma: f32,");
+    out.line("    pub over: Option<Over>,");
+    out.line("    pub text_on: &'static [Base],");
+    out.line("    pub minimum: f32,");
+    out.line("}");
+    out.blank();
+    out.line("/// A role computed from whichever palette is drawn by its recipe in each mode, so it follows the");
+    out.line("/// wallpaper.");
+    out.line("#[derive(Debug, Clone, Copy, PartialEq)]");
+    out.line("pub struct Recipe {");
+    out.line("    pub dark: Step,");
+    out.line("    pub light: Step,");
+    out.line("}");
+}
+
+/// Where a recipe reads `name` from, as a `Base`: the palette, another recipe, or a mix.
+fn base_of(colors: &Colors, name: &str) -> String {
+    if colors.source.contains_key(name) {
+        format!("Base::Role(Role::{})", camel(name))
+    } else if colors.is_live_recipe(name) {
+        format!("Base::Recipe(&{})", name.to_uppercase())
+    } else {
+        match colors.derived.get(name).and_then(Derived::toward) {
+            Some((Toward::Black, _)) => format!("Base::Darkened({})", name.to_uppercase()),
+            _ => format!("Base::Derived({})", name.to_uppercase()),
+        }
     }
 }
 

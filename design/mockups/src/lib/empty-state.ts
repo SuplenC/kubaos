@@ -7,7 +7,7 @@
 import "./feedback.css";
 import { icon } from "./icon.ts";
 import { stack } from "./layout.ts";
-import { probe } from "./probe.ts";
+import { declare, probe } from "./probe.ts";
 import { wrapped } from "./text.ts";
 
 export interface EmptyStateOptions {
@@ -20,7 +20,8 @@ export interface EmptyStateOptions {
 
 export function emptyState(options: EmptyStateOptions): HTMLElement {
   const title = wrapped(options.title, "subheading");
-  const body = wrapped(options.body, "body", "on_surface_variant");
+  // Its line may hold a path, so its words vary.
+  const body = declare(wrapped(options.body, "body", "on_surface_variant"), { variable: true });
   for (const each of [title, body]) each.classList.add("k-empty-words");
   const words = stack("s4", "centre", title, body);
   const said = stack("s12", "centre", icon(options.icon, "var(--icon-s32)", "var(--color-on_surface_variant)"), words);

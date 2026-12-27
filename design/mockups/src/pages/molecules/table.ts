@@ -2,7 +2,7 @@
 // row each, numbers lined up at their column's end: the system monitor's processes.
 
 import type { Words } from "../../lib/content.ts";
-import { stack, within } from "../../lib/layout.ts";
+import { within } from "../../lib/layout.ts";
 import { type Column, type TablePinned, type TableRowSpec, table } from "../../lib/table.ts";
 import { lights, powerMoves, press } from "../../site/moves.ts";
 import { doesntApply, nonEmpty, page } from "../../site/page.ts";
@@ -63,7 +63,7 @@ export default page({
   slug: "table",
   title: "Table and TableRow",
   lede: "Readings in columns: a header, then a compact row per entry, numbers lined up at their column's end.",
-  code: { rust: "table::table, table::table_row", qml: "Table, TableRow", unbuilt: "tube and keys: not built yet" },
+  code: { rust: "table::table, table::table_row", qml: "Table, TableRow" },
   stage: { live: () => picking("var(--size-column)"), hint: "press a row, or Tab, ↑ ↓ and Enter", daylight: true },
   variants: [
     { name: "Processes", for: "many to a panel: name, CPU and memory", sample: () => within(WELL_ROOM, table(COLUMNS, PROCESSES)) },
@@ -136,8 +136,8 @@ export default page({
       { part: "Row corners", token: "radius-row" },
     ],
     reflow: {
-      note: "It fills its place, columns by share: narrow, names end in an ellipsis and numbers keep their place.",
-      sample: () => stack("s16", "start", within("100%", table(COLUMNS, PROCESSES.slice(0, 3))), within("calc(var(--size-panel) / 2)", table(COLUMNS, PROCESSES.slice(0, 3)))),
+      note: "Fills its place, columns by share, names ending in an ellipsis; never narrower than its widest numbers need.",
+      sample: () => within("100%", table(COLUMNS, PROCESSES.slice(0, 3))),
     },
   },
 });

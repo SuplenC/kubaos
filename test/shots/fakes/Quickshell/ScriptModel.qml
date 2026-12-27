@@ -7,6 +7,10 @@ import QtQuick
 ListModel {
     id: model
 
+    // A value's type may change from one to the next (a panel's rows are labels and groups), which
+    // a ListModel with static roles refuses.
+    dynamicRoles: true
+
     property var values: []
     // The property a value is kept by as it changes.
     property string objectProp: ""

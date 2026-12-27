@@ -1,4 +1,4 @@
-// Counters (#394), as the shell is to draw them: the bar's pill, the sheet that grows down out of the
+// Counters, as the shell draws them: the bar's pill, the sheet that grows down out of the
 // bar's corner as the bell's peek does, a counter's row, its right-click menu with Auto reset in
 // place, and the history page inside the sheet. This file is no page. The data is the shots' day:
 // Thursday 12 November 2026, 14:32.
@@ -12,6 +12,7 @@ import { divider, filling, row, stack } from "../../lib/layout.ts";
 import { flush, listRow, listRows, scrolled, well } from "../../lib/list.ts";
 import { isItem, type MenuEntry, menu, menuSeparator } from "../../lib/menu.ts";
 import { pill } from "../../lib/pill.ts";
+import { declare } from "../../lib/probe.ts";
 import { floatUnder, type PromptHeld, prompt } from "../../lib/prompt.ts";
 import { rollingNumber } from "../../lib/rolling-number.ts";
 import { hang, screen, sheet } from "../../lib/sheet.ts";
@@ -69,7 +70,7 @@ function logOf(count: number, value: number, cap?: number): Change[] {
 export const COUNTERS: readonly Counter[] = [
   { name: "Coffee", value: 3, rule: "every day at 9:00", log: logOf(64, 3) },
   { name: "Glasses of water", value: 7, cap: 8, log: logOf(40, 7, 8) },
-  { name: "Push-ups", value: 120, rule: "every Monday at 0:00", log: logOf(80, 120) },
+  { name: "Push-ups", value: 120, rule: "every Monday at 0:00", log: logOf(90, 120) },
   { name: "Counter", value: 0, log: [] },
 ];
 
@@ -158,7 +159,7 @@ export function counterRow(counter: Counter, options: RowOptions): CounterRow {
   const nameBox = document.createElement("span");
   nameBox.className = "ct-name";
   const nameOf = (words: string) => {
-    const made = clamped(words, "body_strong");
+    const made = declare(clamped(words, "body_strong"), { variable: true });
     made.classList.add("k-list-title");
     made.style.color = "var(--title)";
     requestAnimationFrame(() => {
@@ -278,11 +279,21 @@ export function askFor(what: Editing, counter: Counter, options: AskOptions = {}
   }).element;
 }
 
-/** The prompt for a new counter's name: "Counter" typed in it, all of it selected. */
-export function askNew(options: AskOptions = {}): HTMLElement {
+/** The name a new counter is offered: "Counter", or the first "Counter N" none of `counters` has. */
+export function nextName(counters: readonly Counter[]): string {
+  const taken = new Set(counters.map((each) => each.name));
+  if (!taken.has("Counter")) return "Counter";
+  let n = 2;
+  while (taken.has(`Counter ${n}`)) n += 1;
+  return `Counter ${n}`;
+}
+
+/** The prompt for a new counter's name among `counters`: its next name typed in it, all of it
+ *  selected. */
+export function askNew(counters: readonly Counter[], options: AskOptions = {}): HTMLElement {
   return prompt({
     label: "New counter",
-    value: options.typed ?? "Counter",
+    value: options.typed ?? nextName(counters),
     check: checkName,
     ...(options.pinned ? { pinned: options.pinned } : {}),
     ...(options.invalid ? { invalid: true } : {}),
@@ -345,7 +356,7 @@ export function countersList(counters: readonly Counter[], options: ListOptions 
     if (options.down !== undefined) {
       const down = options.down;
       requestAnimationFrame(() => {
-        pane!.scrollTop = Math.round((pane!.scrollHeight - pane!.clientHeight) * down);
+        pane!.scrollTop = Math.round((column.offsetHeight - pane!.clientHeight) * down);
         made.thumb();
       });
     }
@@ -677,8 +688,6 @@ export function historyPage(counter: Counter, options: HistoryOptions = {}): HTM
   if (options.onBack) backButton.addEventListener("click", options.onBack);
   const head = row("s8", "centre", backButton, filling(clamped(counter.name, "body_strong")), text(`${log.length} ${log.length === 1 ? "change" : "changes"}`, "small", "on_surface_variant"));
   head.classList.add("ct-head");
-  const page = document.createElement("span");
-  page.className = "ct-history";
   const body = document.createElement("span");
   body.className = "ct-history-body";
 
@@ -710,7 +719,7 @@ export function historyPage(counter: Counter, options: HistoryOptions = {}): HTM
       return;
     }
     const lines = historyLines(log, group, sort);
-    const widest = "0".repeat(Math.max(...lines.map((each) => each.value.replace(/\D/g, "").length)) + (group === "change" ? 0 : 1));
+    const widest = (group === "change" ? "" : "+") + "0".repeat(Math.max(...lines.map((each) => each.value.replace(/\D/g, "").length)));
     const rows = lines.map((line) => {
       const made = listRow({ title: line.title });
       made.classList.add("ct-line");
@@ -736,16 +745,17 @@ export function historyPage(counter: Counter, options: HistoryOptions = {}): HTM
   }
   draw();
   const controls = stack("s8", "start", filling(groupWell), filling(sortWell));
-  page.append(filling(head), filling(controls), filling(body));
+  const page = stack("s8", "start", filling(head), filling(controls), filling(body));
+  page.classList.add("ct-history");
   return page;
 }
 
-/** A value or a group's sum still, in a box as wide as `widest`: "+12" in "+00". */
+/** A value or a group's sum still, in a box as wide as `widest`: "+12" in "+00", the sign a mark in
+ *  the box beside the figures, so "+5" among two-figure sums reads "+5", held to the box's end. */
 function rollingStill(words: string, widest: string): HTMLElement {
-  const sign = words.startsWith("+") ? "+" : "";
-  const shown = rollingNumber({ value: Number(words.replace(/\D/g, "")), widest: widest.slice(sign ? 1 : 0) || "0" });
-  if (!sign) return shown.element;
-  return row(0, "centre", text("+", "mono_large"), shown.element);
+  const value = Number(words.replace(/\D/g, ""));
+  if (!words.startsWith("+")) return rollingNumber({ value, widest }).element;
+  return rollingNumber({ value, widest, format: (each) => `+${each}` }).element;
 }
 
 /** The list page's foot: a divider, then New counter, a row of its own, flush as the counters' are,
@@ -788,6 +798,8 @@ export function sheetBox(...content: Element[]): HTMLElement {
 /** The screen's corner the sheet is drawn in, and its height. */
 export const CORNER = "calc(var(--size-panel) + var(--space-s64) * 3)";
 export const TALL = "calc(var(--size-app_min_height) + var(--space-s64))";
+/** A screen tall enough for the history, or for eight rows and the foot under them. */
+export const TALLER = "calc(var(--size-app_min_height) + var(--space-s64) * 3)";
 
 export interface ScreenOptions {
   readonly content?: HTMLElement | null;
@@ -923,7 +935,7 @@ export function liveCounters(start: readonly Counter[] = COUNTERS): HTMLElement 
     box.replaceChildren(listPage(drawn.element, (create) => {
       closeMenu();
       ask(
-        askNew({
+        askNew(counters, {
           onCancel: () => {
             closeAsk();
             create.focus({ preventScroll: true });

@@ -1,17 +1,20 @@
-//! The shell's settings the Command menu changes: the focus stutter and "Always show the bell",
-//! keys of the user layer's `desktop/quickshell/settings.json`. The Extension writes the file
-//! itself, keeping the user's comments and other keys, so the Items work with the shell down; the
-//! shell reads the file again as soon as it changes (`config/quickshell/settings/Settings.qml`).
+//! The shell's settings the Command menu changes: the neon flicker, "Always show the bell", the
+//! bar's layout and its workspaces' marks, keys of the user layer's
+//! `desktop/quickshell/settings.json`. The Extension writes
+//! the file itself, keeping the user's comments and other keys, so the Items work with the shell
+//! down; the shell reads the file again as soon as it changes
+//! (`config/quickshell/settings/Settings.qml`).
 //!
 //! # Owns
 //!
-//! - The "Focus stutter" and "Always show the bell" Items and their Actions.
+//! - The "Neon flicker", "Always show the bell", "Bar layout", "Workspace marks" and "Only the
+//!   current workspace's number" Items and their Actions.
 //! - Reading and setting one key of the file, in place.
 //!
 //! # Not here
 //!
-//! - What the stutter does: the focus tube in `KubaOS.Components`' `FocusRing` and `kubaos-ui`'s
-//!   `focus`. The bell: `config/quickshell/modules/bar/Bell.qml`.
+//! - What the flicker does: the power change's stutter in `KubaOS.Components`' `Motion` and
+//!   `kubaos-ui`'s `motion`. The bell, the layouts and the marks: `config/quickshell/modules/bar`.
 
 use std::fs;
 use std::io;
@@ -29,18 +32,18 @@ use crate::toggles::Ran;
 
 /// The Item kind of every shell setting.
 pub const KIND: &str = "kubaos.shell-setting";
-/// The focus stutter's Item.
-pub const STUTTER: &str = "focus-stutter";
-/// The focus stutter's key in the file.
-pub const STUTTER_KEY: &str = "focusStutter";
+/// The neon flicker's Item.
+pub const FLICKER: &str = "neon-flicker";
+/// The neon flicker's key in the file.
+pub const FLICKER_KEY: &str = "neonFlicker";
 
 /// The primary Action: on if off, off if on.
 pub const TOGGLE: &str = "toggle";
 pub const ON: &str = "on";
 pub const OFF: &str = "off";
 
-/// The stutter when the file doesn't set it: on, as `Settings.qml` has it.
-const DEFAULT_STUTTER: bool = true;
+/// The flicker when the file doesn't set it: on, as `Settings.qml` has it.
+const DEFAULT_FLICKER: bool = true;
 
 /// "Always show the bell"'s Item.
 pub const BELL: &str = "always-show-bell";
@@ -49,6 +52,40 @@ pub const BELL_KEY: &str = "alwaysShowBell";
 /// The bell when the file doesn't set it: only while there is a notification, as `Settings.qml`
 /// has it, so the bar shows nothing that has nothing to say.
 const DEFAULT_BELL: bool = false;
+
+/// The bar's layout's Item.
+pub const BAR: &str = "bar-layout";
+/// The bar's layout's key in the file.
+pub const BAR_KEY: &str = "barLayout";
+/// The primary Action of a setting with more than two values: the one after today's.
+pub const NEXT: &str = "next";
+/// The bar's layouts, the default first, as `Settings.qml` has them: each one's value in the file,
+/// which is its Action's id too, and the Action's words.
+const BAR_LAYOUTS: &[(&str, &str)] = &[
+    ("bar", "Bar: a band along the top edge"),
+    ("floating", "Floating: one strip off the edges"),
+    ("islands", "Islands: a strip for each group"),
+];
+
+/// The workspaces' marks' Item.
+pub const MARKS: &str = "workspace-marks";
+/// The workspaces' marks' key in the file.
+pub const MARKS_KEY: &str = "workspaceMarks";
+/// The workspaces' marks, the default first, as `Settings.qml` has them.
+const WORKSPACE_MARKS: &[(&str, &str)] = &[
+    ("dotdash", "Dot and dash: the current one a dash"),
+    ("numbers", "Numbers: 1 2 3"),
+    ("kanji", "Kanji: 一 二 三"),
+    ("dots", "Dots"),
+    ("dashes", "Dashes"),
+];
+
+/// "Only the current workspace's number"'s Item.
+pub const ONLY_CURRENT: &str = "workspace-only-current";
+/// "Only the current workspace's number"'s key in the file.
+pub const ONLY_CURRENT_KEY: &str = "workspaceOnlyCurrent";
+/// Every workspace's number shows when the file doesn't say, as `Settings.qml` has it.
+const DEFAULT_ONLY_CURRENT: bool = false;
 
 /// Why the settings file couldn't be changed.
 #[derive(Debug, thiserror::Error)]
@@ -68,40 +105,122 @@ pub fn path() -> Option<PathBuf> {
     kubaos_user_layer::config_home().map(|home| kubaos_user_layer::dir(&home, App::Quickshell).join("settings.json"))
 }
 
-/// A setting the file turns on or off, and its Item.
+/// What a setting may be.
+enum Values {
+    /// On or off.
+    Switch {
+        /// What the shell does while the file doesn't set it, as `Settings.qml` has it.
+        default: bool,
+    },
+    /// One of these words, each with its Action's words; the first while the file sets none.
+    Choice(&'static [(&'static str, &'static str)]),
+}
+
+impl Values {
+    /// Every Action after the primary one: its id and its words.
+    fn actions(&self) -> &'static [(&'static str, &'static str)] {
+        match self {
+            Values::Switch { .. } => &[(ON, "Turn on"), (OFF, "Turn off")],
+            Values::Choice(choices) => choices,
+        }
+    }
+
+    fn primary(&self) -> &'static str {
+        match self {
+            Values::Switch { .. } => TOGGLE,
+            Values::Choice(_) => NEXT,
+        }
+    }
+
+    /// What `action` sets `key` to over `text`, or `None` for an Action there isn't.
+    fn set(&self, action: &str, text: &str, key: &str) -> Option<serde_json::Value> {
+        match self {
+            Values::Switch { default } => match action {
+                ON => Some(true.into()),
+                OFF => Some(false.into()),
+                TOGGLE => Some((!value(text, key).unwrap_or(*default)).into()),
+                _ => None,
+            },
+            Values::Choice(choices) => {
+                let at = |word: &str| choices.iter().position(|(choice, _)| *choice == word);
+                let to = if action == NEXT {
+                    (word(text, key).and_then(|now| at(&now)).unwrap_or(0) + 1) % choices.len()
+                } else {
+                    at(action)?
+                };
+                Some(choices.get(to)?.0.into())
+            }
+        }
+    }
+}
+
+/// A setting the file holds, and its Item.
 struct Setting {
     id: &'static str,
     key: &'static str,
-    /// What the shell does while the file doesn't set it, as `Settings.qml` has it.
-    default: bool,
+    values: Values,
     title: &'static str,
     subtitle: &'static str,
     icon: &'static str,
     keywords: &'static [&'static str],
     /// The primary Action's words.
-    toggle: &'static str,
+    primary: &'static str,
 }
 
-const SETTINGS: [Setting; 2] = [
+const SETTINGS: [Setting; 5] = [
     Setting {
-        id: STUTTER,
-        key: STUTTER_KEY,
-        default: DEFAULT_STUTTER,
-        title: "Focus stutter: on/off",
-        subtitle: "A control's focus tube strikes on like a neon sign, or simply fades in",
+        id: FLICKER,
+        key: FLICKER_KEY,
+        values: Values::Switch {
+            default: DEFAULT_FLICKER,
+        },
+        title: "Neon flicker: on/off",
+        subtitle: "The lights flicker on and off like a neon sign as the power changes, or simply fade",
         icon: "preferences-desktop-accessibility",
-        keywords: &["focus ring", "neon", "flicker", "flash", "animation", "motion", "glow"],
-        toggle: "Turn the focus stutter on or off",
+        keywords: &["stutter", "flash", "lights", "animation", "motion", "glow"],
+        primary: "Turn the neon flicker on or off",
     },
     Setting {
         id: BELL,
         key: BELL_KEY,
-        default: DEFAULT_BELL,
+        values: Values::Switch { default: DEFAULT_BELL },
         title: "Always show the bell: on/off",
         subtitle: "The bar's bell all the time, or only while there's a notification",
         icon: "preferences-system-notifications",
         keywords: &["notifications", "bell", "bar", "indicator"],
-        toggle: "Always show the bell, or only with notifications",
+        primary: "Always show the bell, or only with notifications",
+    },
+    Setting {
+        id: BAR,
+        key: BAR_KEY,
+        values: Values::Choice(BAR_LAYOUTS),
+        title: "Bar layout",
+        subtitle: "A band along the top edge, one floating strip, or an island for each group",
+        icon: "preferences-desktop",
+        keywords: &["bar", "top bar", "panel", "layout", "floating", "islands", "desktop"],
+        primary: "Next layout",
+    },
+    Setting {
+        id: MARKS,
+        key: MARKS_KEY,
+        values: Values::Choice(WORKSPACE_MARKS),
+        title: "Workspace marks",
+        subtitle: "How the bar marks each workspace: numbers, kanji, dots or dashes",
+        icon: "preferences-desktop",
+        keywords: &["workspaces", "bar", "numbers", "digits", "kanji", "dots", "dashes"],
+        primary: "Next marks",
+    },
+    Setting {
+        id: ONLY_CURRENT,
+        key: ONLY_CURRENT_KEY,
+        values: Values::Switch {
+            default: DEFAULT_ONLY_CURRENT,
+        },
+        title: "Only the current workspace's number: on/off",
+        subtitle: "With numbers or kanji, the others show while the pointer is on them",
+        icon: "preferences-desktop",
+        keywords: &["workspaces", "bar", "numbers", "kanji", "marks", "hide"],
+        primary: "Show only the current number, or all of them",
     },
 ];
 
@@ -122,17 +241,16 @@ pub fn items() -> Vec<Item> {
             app_only: false,
             weak_keywords: Vec::new(),
             yields: false,
-            actions: vec![
-                Action::new(TOGGLE, setting.toggle),
-                Action::new(ON, "Turn on"),
-                Action::new(OFF, "Turn off"),
-            ],
+            actions: std::iter::once((setting.values.primary(), setting.primary))
+                .chain(setting.values.actions().iter().copied())
+                .map(|(id, title)| Action::new(id, title))
+                .collect(),
         })
         .collect()
 }
 
 /// Every id of an Item this module sends, which no action of the registry may take.
-pub fn ids() -> [&'static str; 2] {
+pub fn ids() -> [&'static str; 5] {
     SETTINGS.map(|setting| setting.id)
 }
 
@@ -151,13 +269,10 @@ pub fn run(id: &str, action: &str, file: &Path) -> Result<Ran, String> {
         Err(err) if err.kind() == io::ErrorKind::NotFound => String::new(),
         Err(err) => return Err(Chain(&SettingsError::Read(err)).to_string()),
     };
-    let on = match action {
-        ON => true,
-        OFF => false,
-        TOGGLE => !value(&text, setting.key).unwrap_or(setting.default),
-        _ => return Err(format!("`{id}` has no Action `{action}`")),
+    let Some(value) = setting.values.set(action, &text, setting.key) else {
+        return Err(format!("`{id}` has no Action `{action}`"));
     };
-    let set = with(&text, setting.key, on).map_err(|err| Chain(&err).to_string())?;
+    let set = with(&text, setting.key, value).map_err(|err| Chain(&err).to_string())?;
     write(file, &set).map_err(|err| Chain(&err).to_string())?;
     Ok(Ran::Close)
 }
@@ -171,9 +286,9 @@ fn write(file: &Path, text: &str) -> Result<(), SettingsError> {
     fs::write(file, text).map_err(SettingsError::Write)
 }
 
-/// The focus stutter as `text` sets it, or `None` where it doesn't, or doesn't read.
-pub fn stutter(text: &str) -> Option<bool> {
-    value(text, STUTTER_KEY)
+/// The neon flicker as `text` sets it, or `None` where it doesn't, or doesn't read.
+pub fn flicker(text: &str) -> Option<bool> {
+    value(text, FLICKER_KEY)
 }
 
 /// The boolean `key` as `text` sets it, or `None` where it doesn't, or doesn't read.
@@ -182,14 +297,21 @@ pub fn value(text: &str, key: &str) -> Option<bool> {
     json.get(key)?.as_bool()
 }
 
-/// `text` with the boolean `key` set to `value`: the key's line changed in place when it is set,
+/// The word `key` as `text` sets it, or `None` where it doesn't, or doesn't read.
+pub fn word(text: &str, key: &str) -> Option<String> {
+    let json: serde_json::Value = serde_json::from_str(&uncommented(text)).ok()?;
+    Some(json.get(key)?.as_str()?.to_owned())
+}
+
+/// `text` with `key` set to `value`: the key's line changed in place when it is set,
 /// else a line of its own after the opening brace. Every comment and other key stays.
 ///
 /// # Errors
 ///
 /// When `text`, or what it would become, isn't JSON with whole-line comments, or the edit would
 /// change another key: the key shares a line with another.
-pub fn with(text: &str, key: &str, value: bool) -> Result<String, SettingsError> {
+pub fn with(text: &str, key: &str, value: impl Into<serde_json::Value>) -> Result<String, SettingsError> {
+    let value = value.into();
     let mut wanted = if text.trim().is_empty() {
         serde_json::Map::new()
     } else {
@@ -198,7 +320,7 @@ pub fn with(text: &str, key: &str, value: bool) -> Result<String, SettingsError>
             _ => return Err(SettingsError::Crowded),
         }
     };
-    wanted.insert(key.to_owned(), serde_json::Value::Bool(value));
+    wanted.insert(key.to_owned(), value.clone());
     let quoted = format!("\"{key}\"");
     let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
     let open = lines.iter().enumerate().find_map(|(at, line)| {

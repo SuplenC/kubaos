@@ -45,13 +45,6 @@
   flex: none;
 }
 
-/* The history page: its head, Group and Sort, then the changes, `space.s8` apart. */
-.ct-history {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-s8);
-}
-
 .ct-head {
   height: var(--size-control_md);
   padding: 0 var(--space-s4);

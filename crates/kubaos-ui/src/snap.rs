@@ -48,17 +48,31 @@ pub fn snap<'a, M: 'a>(scale: Scale, content: impl Into<Element<'a, M>>) -> Elem
         content: content.into(),
         scale,
         place: false,
+        slot: true,
+    })
+}
+
+/// [`snap`], reporting no slot of its own to the geometry check: the box of a part its probe
+/// reports, as a hint's words, which the probe around them names.
+pub(crate) fn whole<'a, M: 'a>(scale: Scale, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
+    Element::new(Snap {
+        content: content.into(),
+        scale,
+        place: false,
+        slot: false,
     })
 }
 
 /// `content`, a row or another box of children, with its box rounded up to whole device pixels
-/// and each child moved to the nearest one: iced centres a row's children down it by half the
-/// difference in height, which is half a device pixel whenever that is odd.
+/// and each child moved to the nearest one, a tie toward the start: iced centres a row's children
+/// down it by half the difference in height, which is half a device pixel whenever that is odd, and
+/// the odd pixel goes after the child, as [`Scale::centre`] puts it.
 pub fn placed<'a, M: 'a>(scale: Scale, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
     Element::new(Snap {
         content: content.into(),
         scale,
         place: true,
+        slot: true,
     })
 }
 
@@ -75,6 +89,18 @@ pub fn centre<'a, M: 'a>(scale: Scale, content: impl Into<Element<'a, M>>) -> El
         content: content.into(),
         scale,
         vertical: true,
+        ties_down: false,
+    })
+}
+
+/// `content`, a row across all the width there is, in the middle of the height: an odd device pixel
+/// goes after it, as a row centres its children.
+pub(crate) fn middle<'a, M: 'a>(scale: Scale, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
+    Element::new(Centre {
+        content: content.into(),
+        scale,
+        vertical: true,
+        ties_down: true,
     })
 }
 
@@ -84,6 +110,7 @@ pub fn centre_x<'a, M: 'a>(scale: Scale, content: impl Into<Element<'a, M>>) -> 
         content: content.into(),
         scale,
         vertical: false,
+        ties_down: false,
     })
 }
 
@@ -92,6 +119,8 @@ struct Snap<'a, M> {
     scale: Scale,
     /// The children moved to the nearest device pixel, too.
     place: bool,
+    /// Whether it reports its box as a slot.
+    slot: bool,
 }
 
 impl<M> Widget<M, Theme, Renderer> for Snap<'_, M> {
@@ -132,7 +161,7 @@ impl<M> Widget<M, Theme, Renderer> for Snap<'_, M> {
                 let at = child.bounds().position();
                 child
                     .clone()
-                    .move_to(iced::Point::new(scale.snap(at.x), scale.snap(at.y)))
+                    .move_to(iced::Point::new(scale.centre(2.0 * at.x), scale.centre(2.0 * at.y)))
             })
             .collect();
         let placed = layout::Node::with_children(node.size(), children).move_to(node.bounds().position());
@@ -140,10 +169,14 @@ impl<M> Widget<M, Theme, Renderer> for Snap<'_, M> {
     }
 
     fn operate(&mut self, tree: &mut Tree, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
+        let content = &mut self.content;
+        if !self.slot {
+            content.as_widget_mut().operate(tree, layout, renderer, operation);
+            return;
+        }
         // The slot is reported even when its content reports nothing (a canvas, an image), so the
         // geometry check sees every child of a row or stack.
         operation.container(None, layout.bounds());
-        let content = &mut self.content;
         operation.traverse(&mut |operation| {
             content.as_widget_mut().operate(tree, layout, renderer, operation);
         });
@@ -212,6 +245,8 @@ struct Centre<'a, M> {
     scale: Scale,
     /// Centred down as well as across.
     vertical: bool,
+    /// Down the height, an odd device pixel goes after it.
+    ties_down: bool,
 }
 
 impl<M> Widget<M, Theme, Renderer> for Centre<'_, M> {
@@ -249,7 +284,15 @@ impl<M> Widget<M, Theme, Renderer> for Centre<'_, M> {
         }
         .max(0.0);
         let y = if self.vertical {
-            self.scale.snap((room.height - size.height) / 2.0).max(0.0)
+            let spare = room.height - size.height;
+            if self.ties_down {
+                self.scale.centre(spare)
+            } else {
+                // A hair over the half, so a tie lands on one side whatever float error the room
+                // came with.
+                self.scale.snap(spare / 2.0 + 1e-3)
+            }
+            .max(0.0)
         } else {
             0.0
         };

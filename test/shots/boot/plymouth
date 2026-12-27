@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # plymouth TREE OUT: the Plymouth theme of the checkout TREE, drawn by plymouthd's X11 renderer in
-# a private Xvfb, into OUT as plymouth{,-prompt,-busy,-error}-dark-{1,2}x.png: the lit sign, the
-# passphrase field with a passphrase typed, the field while cryptsetup works, and a wrong
-# passphrase. 1x is a 1920x1080 screen, 2x the laptop's 2880x1800, where the theme takes its @2x
-# pictures.
+# a private Xvfb, into OUT as plymouth{,-empty,-caps,-prompt,-busy,-error}-dark-{1,2}x.png: the
+# lit sign, the empty passphrase field, Caps Lock on, a passphrase typed, the field while
+# cryptsetup works, and a wrong passphrase. 1x is a 1920x1080 screen, 2x the laptop's 2880x1800,
+# where the theme takes its @2x pictures. plymouth-two-dark-1x.png is the empty field on the
+# renderer's two fake screens of different sizes, plymouth-portrait-dark-1x.png the empty field
+# on a portrait 1080x1920, tall enough for @2x but narrower than the @2x sign, so it stays at 1x,
+# and plymouth-shutdown-dark-1x.png the splash on the way down.
 #
 # It stands in for the initramfs: only the script and label-freetype plugins and the X11
 # renderer, the theme at its installed path, Geist as /usr/share/fonts/Plymouth.ttf, and no
@@ -31,36 +34,58 @@ printf '[Daemon]\nTheme=kubaos\nDeviceScale=1\nShowDelay=0\n' >"$work/plymouthd.
 # script's calls, the keys typed into the renderer's window, and a shot after each.
 cat >"$work/states" <<'EOF'
 set -euo pipefail
-size=$1 scale=$2
+size=$1 scale=$2 run=${3:-states}
 ply=$KUBAOS_SHOTS_PLYMOUTH/bin
 export DISPLAY=:7
 shot() { "$KUBAOS_SHOTS_XWD" -root -silent >"/out/$1-dark-${scale}x.xwd"; }
-"$KUBAOS_SHOTS_XVFB" :7 -screen 0 "${size}x24" -nolisten tcp >/out/xvfb-$scale.log 2>&1 &
+"$KUBAOS_SHOTS_XVFB" :7 -screen 0 "${size}x24" -nolisten tcp >"/out/xvfb-$run-$scale.log" 2>&1 &
 for _ in $(seq 100); do [[ -S /tmp/.X11-unix/X7 ]] && break; sleep 0.05; done
-"$ply/plymouthd" --no-daemon --debug --debug-file="/out/plymouthd-$scale.log" \
-  --kernel-command-line="quiet splash" --mode=boot --graphical-boot --no-boot-log &
+mode=boot
+[[ $run == shutdown ]] && mode=shutdown
+"$ply/plymouthd" --no-daemon --debug --debug-file="/out/plymouthd-$run-$scale.log" \
+  --kernel-command-line="quiet splash" --mode=$mode --graphical-boot --no-boot-log &
 for _ in $(seq 100); do "$ply/plymouth" --ping && break; sleep 0.05; done
 "$ply/plymouth" --show-splash
+if [[ $run == shutdown ]]; then
+  sleep 1
+  shot plymouth-shutdown
+  "$ply/plymouth" quit
+  exit
+fi
+if [[ $run == two || $run == portrait ]]; then
+  sleep 3
+  "$ply/plymouth" ask-for-password --prompt="Please unlock disk cryptroot: " >/dev/null &
+  sleep 0.8
+  shot "plymouth-$run"
+  "$ply/plymouth" quit
+  exit
+fi
 # The sign has struck and hums.
 sleep 3
 shot plymouth
 "$ply/plymouth" ask-for-password --prompt="Please unlock disk cryptroot: " >/dev/null &
 sleep 0.8
+shot plymouth-empty
+"$KUBAOS_SHOTS_XDOTOOL" key Caps_Lock
+sleep 0.3
+shot plymouth-caps
+"$KUBAOS_SHOTS_XDOTOOL" key Caps_Lock
 "$KUBAOS_SHOTS_XDOTOOL" type --delay 20 correct-horse-battery
-# Inside the caret's first blink, so it shows.
-sleep 0.25
+sleep 0.3
 shot plymouth-prompt
 "$KUBAOS_SHOTS_XDOTOOL" key Return
 sleep 0.4
 shot plymouth-busy
 "$ply/plymouth" display-message --text="cryptsetup: ERROR: cryptroot: cryptsetup failed, bad password or options?"
-# Past the shake, inside the caret's second blink.
-sleep 1.2
+# Past the shake.
+sleep 1
 shot plymouth-error
 "$ply/plymouth" quit
 EOF
 
-for screen in 1920x1080:1 2880x1800:2; do
+# Each run: the screen's size, its scale, the steps, and whether the renderer fakes two screens.
+for run in 1920x1080:1:states: 2880x1800:2:states: 1920x1080:1:shutdown: 1920x1080:1:two:1 1080x1920:1:portrait:; do
+  IFS=: read -r size scale steps fake <<<"$run"
   "$KUBAOS_SHOTS_BWRAP" --unshare-all --die-with-parent --new-session --uid 0 --gid 0 \
     --tmpfs / --ro-bind /nix /nix --symlink "$KUBAOS_SHOTS_SH" /bin/sh \
     --proc /proc --dev /dev --tmpfs /tmp --tmpfs /run --tmpfs /var \
@@ -74,8 +99,9 @@ for screen in 1920x1080:1 2880x1800:2; do
     --clearenv --setenv PATH "$KUBAOS_SHOTS_SANDBOX_PATH" --setenv HOME /tmp \
     --setenv KUBAOS_SHOTS_PLYMOUTH "$KUBAOS_SHOTS_PLYMOUTH" --setenv KUBAOS_SHOTS_XVFB "$KUBAOS_SHOTS_XVFB" \
     --setenv KUBAOS_SHOTS_XDOTOOL "$KUBAOS_SHOTS_XDOTOOL" --setenv KUBAOS_SHOTS_XWD "$KUBAOS_SHOTS_XWD" \
-    "$KUBAOS_SHOTS_SH" /states "${screen%:*}" "${screen#*:}" >"$work/states-${screen#*:}.log" 2>&1 ||
-    echo "shots: plymouth at ${screen%:*} failed: see its log in $out/boot-logs" >&2
+    ${fake:+--setenv PLY_CREATE_FAKE_MULTI_HEAD_SETUP 1} \
+    "$KUBAOS_SHOTS_SH" /states "$size" "$scale" "$steps" >"$work/states-$steps-$scale.log" 2>&1 ||
+    echo "shots: plymouth's $steps at $size failed: see its log in $out/boot-logs" >&2
 done
 
 mkdir -p "$out/boot-logs"

@@ -3,9 +3,9 @@ import QtTest
 import KubaOS.Components as K
 
 // Sheets in one place, as the system monitor, the notifications panel and the control center are,
-// their buttons in that order along the bar: switching straight from one to another keeps the
-// surface and swaps the content, each coming from its button's side; opening from nothing and
-// closing slide the surface.
+// their buttons in that order along the bar: switching straight from one to another keeps the card,
+// which moves and resizes to its place under the new one's button, and swaps the content, each
+// coming from its button's side; opening from nothing and closing fade the card as it settles.
 TestCase {
     id: suite
 
@@ -17,54 +17,81 @@ TestCase {
     // design-allow(size): a test's fixture, not a design value.
     height: 600
 
-    QtObject {
-        id: frame
-
-        readonly property real l: K.Tokens.space.s8
-        readonly property real t: K.Tokens.size.bar
-        readonly property real r: suite.width - K.Tokens.space.s8
-        readonly property real b: suite.height - K.Tokens.space.s8
+    // The bar's items the sheets open under, in their buttons' order.
+    component Item: Rectangle {
+        // design-allow(size): a test's fixture, not a design value.
+        width: 40
     }
 
-    K.Sheet {
-        id: left
+    K.Desk {
+        id: desk
 
-        frame: frame
-        edge: "right"
-        flushStart: true
-        flushEnd: true
-        contentWidth: K.Tokens.size.panel
-        twins: [right, far]
-        side: -1
+        anchors.fill: parent
+
+        bar: [
+            Item {
+                id: leftItem
+
+                // design-allow(size): a test's fixture, not a design value.
+                x: 300
+            },
+            Item {
+                id: rightItem
+
+                // design-allow(size): a test's fixture, not a design value.
+                x: 400
+            },
+            Item {
+                id: farItem
+
+                // design-allow(size): a test's fixture, not a design value.
+                x: 500
+            }
+        ]
+
+        K.Sheet {
+            id: left
+
+            desk: desk
+            under: leftItem
+            contentWidth: K.Tokens.size.panel
+            contentHeight: left.room
+            twins: [right, far]
+            side: -1
+        }
+
+        // Half as tall as its twins.
+        K.Sheet {
+            id: right
+
+            desk: desk
+            under: rightItem
+            contentWidth: K.Tokens.size.panel
+            contentHeight: right.room / 2
+            twins: [left, far]
+            side: 1
+        }
+
+        // A third, its button right of both.
+        K.Sheet {
+            id: far
+
+            desk: desk
+            under: farItem
+            contentWidth: K.Tokens.size.panel
+            contentHeight: far.room
+            twins: [left, right]
+            side: 2
+        }
     }
 
-    K.Sheet {
-        id: right
+    // The longest a swap may take: `swap_lag` + `short`, and a few frames.
+    readonly property int swapTime: K.Tokens.duration.swap_lag + K.Tokens.duration.short + K.Tokens.duration.micro
 
-        frame: frame
-        edge: "right"
-        flushStart: true
-        flushEnd: true
-        contentWidth: K.Tokens.size.panel
-        twins: [left, far]
-        side: 1
+    // Whether `sheet` draws the card: its glass, in the desk's layer, shows.
+    function drawsCard(sheet) {
+        return sheet.active && !sheet.leaving;
     }
-
-    // A third, its button right of both.
-    K.Sheet {
-        id: far
-
-        frame: frame
-        edge: "right"
-        flushStart: true
-        flushEnd: true
-        contentWidth: K.Tokens.size.panel
-        twins: [left, right]
-        side: 2
-    }
-
-    // The longest a swap may take: `micro` / 2 + `short`, and a few frames.
-    readonly property int swapTime: K.Tokens.duration.micro / 2 + K.Tokens.duration.short + K.Tokens.duration.micro
 
     function init() {
         K.Motion.reduced = false;
@@ -113,8 +140,9 @@ TestCase {
                 fromWrongWay++;
             if (Math.sign(to.shift) === -toward)
                 toWrongWay++;
-            compare(to.progress, 1, "the surface stays open");
-            compare(from.path, "", "only one surface is drawn");
+            compare(to.progress, 1, "the card stays open");
+            verify(!drawsCard(from), "only one card is drawn");
+            verify(to.moving || to.shift === 0, "sliding content is cut at the card's edge");
             wait(4);
         }
         compare(both, 0, "the two contents are never drawn together");
@@ -126,18 +154,18 @@ TestCase {
         verify(!from.leaving, "the old sheet settled");
     }
 
-    function test_opening_from_nothing_slides_the_surface_out() {
+    function test_opening_from_nothing_settles_the_card_into_place() {
         right.shown = true;
         wait(K.Tokens.duration.micro);
 
-        verify(right.progress > 0 && right.progress < 1, `half-way out: ${right.progress}`);
+        verify(right.progress > 0 && right.progress < 1, `half-way in: ${right.progress}`);
         compare(right.shift, 0);
         compare(right.presence, 1);
-        verify(right.path !== "");
+        verify(drawsCard(right));
         tryCompare(right, "progress", 1, K.Tokens.duration.long * 4);
     }
 
-    function test_closing_slides_the_surface_back_in() {
+    function test_closing_takes_the_card_out() {
         openFully(right);
 
         right.shown = false;
@@ -145,18 +173,20 @@ TestCase {
 
         verify(right.progress > 0 && right.progress < 1, `half-way in: ${right.progress}`);
         verify(!right.leaving);
-        verify(right.path !== "");
+        verify(drawsCard(right));
         tryCompare(right, "active", false, K.Tokens.duration.medium * 4);
     }
 
-    function test_switching_keeps_the_surface_and_starts_the_new_content_at_its_buttons_side() {
+    function test_switching_keeps_the_card_and_starts_the_new_content_at_its_buttons_side() {
         openFully(left);
 
         switchTo(left, right, false);
 
-        compare(right.progress, 1, "the surface where it was");
-        verify(right.path !== "", "the new sheet draws the surface");
-        compare(left.path, "", "the old one draws none");
+        compare(right.progress, 1, "the card where it was");
+        verify(drawsCard(right), "the new sheet draws the card");
+        verify(!drawsCard(left), "the old one draws none");
+        compare(right.x, left.x, "the card where it was");
+        compare(right.height, left.height, "as tall as it was");
         verify(left.leaving);
         compare(right.presence, 0, "the new content not shown yet");
         compare(right.shift, right.travel, "the new content to the right, by the status pill");
@@ -223,7 +253,10 @@ TestCase {
     function test_asked_for_again_before_the_new_content_shows_the_old_one_turns_back() {
         openFully(left);
         switchTo(left, right, false);
-        wait(K.Tokens.duration.micro / 4);
+        // Its first frame comes late on a busy machine, so the fade is waited for, not a time.
+        const late = Date.now() + suite.swapTime * 4;
+        while (Date.now() < late && left.presence === 1)
+            wait(1);
         const part = left.presence;
         verify(part > 0 && part < 1, `part-way out: ${part}`);
 
@@ -231,11 +264,12 @@ TestCase {
 
         verify(left.presence >= part, `no blink: ${left.presence} after ${part}`);
         verify(!right.active, "the other content never showed");
-        compare(left.path !== "", true, "the surface stays drawn");
+        verify(drawsCard(left), "the card stays drawn");
         let last = left.presence;
         const ends = Date.now() + suite.swapTime * 4;
         while (Date.now() < ends && !(left.presence === 1 && left.shift === 0)) {
             verify(left.presence >= last, "it only comes back");
+            verify(left.moving || left.shift === 0, "sliding content is cut at the card's edge");
             last = left.presence;
             wait(4);
         }
@@ -256,7 +290,7 @@ TestCase {
         compare(right.presence, 1);
     }
 
-    function test_closing_mid_swap_closes_the_surface() {
+    function test_closing_mid_swap_closes_the_card() {
         openFully(left);
         switchTo(left, right, false);
         wait(K.Tokens.duration.micro / 2);
@@ -304,7 +338,7 @@ TestCase {
 
         switchTo(from, to, false);
 
-        compare(to.progress, 1, "the surface where it was");
+        compare(to.progress, 1, "the card where it was");
         compare(to.shift, Math.sign(to.side - from.side) * to.travel, "the new content starts on its button's side");
         watchSwap(from, to);
     }
@@ -330,8 +364,8 @@ TestCase {
             if (right.active && right.presence > 0 && far.presence > 0)
                 both++;
             last = right.shift;
-            compare(far.progress, 1, "the surface stays open");
-            compare(right.path, "", "only one surface is drawn");
+            compare(far.progress, 1, "the card stays open");
+            verify(!drawsCard(right), "only one card is drawn");
             wait(4);
         }
         compare(backwards, 0, "the middle one's content only moves left, away from the third's button");
@@ -339,5 +373,89 @@ TestCase {
         compare(far.shift, 0);
         compare(far.presence, 1);
         verify(!right.active, "the middle one gone");
+    }
+
+    // Where `sheet` stands under its item at rest: centred on it, `size.gap` from the sides at least.
+    function placeUnder(sheet, item) {
+        const gap = K.Tokens.size.gap;
+        return Math.max(gap, Math.min(suite.width - gap - sheet.contentWidth, item.x + item.width / 2 - sheet.contentWidth / 2));
+    }
+
+    function test_a_card_hangs_a_gap_under_the_bar_centred_under_its_item() {
+        openFully(left);
+
+        compare(left.x, placeUnder(left, leftItem));
+        compare(left.y, K.Tokens.size.bar + K.Tokens.size.gap);
+        compare(left.y + left.height, suite.height - K.Tokens.size.gap);
+    }
+
+    function test_a_card_near_the_screens_side_stops_a_gap_from_it() {
+        farItem.x = suite.width - farItem.width;
+        openFully(far);
+
+        compare(far.x + far.width, suite.width - K.Tokens.size.gap);
+
+        farItem.x = 500;
+    }
+
+    function test_a_card_with_no_item_stands_at_the_right() {
+        farItem.visible = false;
+        openFully(far);
+
+        compare(far.x + far.width, suite.width - K.Tokens.size.gap);
+        compare(far.lamp, 0, "no light with nothing to lie under");
+
+        farItem.visible = true;
+    }
+
+    function test_the_card_and_its_light_travel_to_the_new_item() {
+        openFully(left);
+
+        switchTo(left, right, false);
+
+        compare(right.startNow, leftItem.x, "the light where it was");
+        wait(K.Tokens.duration.micro);
+        verify(right.x > placeUnder(left, leftItem) && right.x < placeUnder(right, rightItem), `on its way: ${right.x}`);
+        verify(right.height < left.room && right.height > right.contentHeight, `changing height: ${right.height}`);
+        verify(right.endNow - rightItem.x - rightItem.width > right.startNow - rightItem.x, "the light's leading edge is ahead");
+        // Not tryCompare, whose match is loose enough to pass a hair before the end.
+        tryVerify(() => right.moved === 1, K.Tokens.duration.long * 4);
+        compare(right.x, placeUnder(right, rightItem));
+        compare(right.height, right.contentHeight);
+        compare(right.startNow, rightItem.x);
+        compare(right.endNow, rightItem.x + rightItem.width);
+    }
+
+    function test_what_leaves_rides_in_the_new_ones_card() {
+        openFully(left);
+        switchTo(left, right, false);
+        wait(K.Tokens.duration.micro / 2);
+
+        compare(left.x, right.x);
+        compare(left.width, right.width);
+        compare(left.height, right.height);
+    }
+
+    function test_with_reduce_motion_the_card_is_under_the_new_item_at_once() {
+        openFully(left);
+        K.Motion.reduced = true;
+
+        switchTo(left, right, false);
+
+        compare(right.x, placeUnder(right, rightItem));
+        compare(right.height, right.contentHeight);
+        compare(right.startNow, rightItem.x);
+    }
+
+    function test_an_item_gone_while_its_card_closes_leaves_the_card_where_it_is() {
+        openFully(left);
+        const at = left.x;
+
+        left.shown = false;
+        leftItem.visible = false;
+        wait(K.Tokens.duration.micro);
+
+        compare(left.x, at);
+        leftItem.visible = true;
     }
 }

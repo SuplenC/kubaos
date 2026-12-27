@@ -26,7 +26,8 @@ FocusScope {
     property string action: "Connect"
     // Whether the action can be taken: not while it is already under way.
     property bool ready: true
-    readonly property string value: field.text
+    // What is typed in the field.
+    property alias value: field.text
 
     // The action, with what was typed.
     signal submitted(string value)
@@ -59,7 +60,7 @@ FocusScope {
     K.Stack {
         id: form
 
-        y: K.Look.snap(Math.max(0, (root.height - height) / 2), dpr)
+        y: K.Look.centre(Math.max(0, root.height - height), dpr)
         width: root.width
         room: width
         centred: true
@@ -140,15 +141,18 @@ FocusScope {
             implicitWidth: form.width
             implicitHeight: Math.max(K.Tokens.type.small.line, note.implicitHeight)
 
+            // As wide as its words and centred under the name; a long failure, as the pairing
+            // agent's own words, wraps onto lines centred under one another.
             K.Text {
                 id: note
 
-                width: parent.width
+                x: K.Look.centre(parent.width - width, form.dpr)
+                width: Math.min(implicitWidth, parent.width)
                 room: parent.width
+                horizontalAlignment: Text.AlignHCenter
                 text: root.status
                 style: K.Tokens.type.small
                 color: root.failed ? K.Tokens.color.error : K.Tokens.color.on_surface_variant
-                horizontalAlignment: Text.AlignHCenter
             }
         }
 

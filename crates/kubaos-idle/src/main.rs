@@ -103,6 +103,7 @@ enum Toast {
     Idle,
     KeepAwake,
     Scheduled(Action),
+    PowerMenu(Action),
 }
 
 impl Toast {
@@ -114,16 +115,17 @@ impl Toast {
             Toast::Scheduled(Action::Suspend) => "Scheduled suspend",
             Toast::Scheduled(Action::Shutdown) => "Scheduled shut down",
             Toast::Scheduled(Action::Reboot) => "Scheduled reboot",
+            Toast::PowerMenu(_) => "Power menu",
         }
     }
 
     fn icon(self) -> &'static str {
         match self {
             Toast::Idle | Toast::KeepAwake => "preferences-desktop-screensaver",
-            Toast::Scheduled(Action::Lock) => "system-lock-screen",
-            Toast::Scheduled(Action::Suspend) => "system-suspend",
-            Toast::Scheduled(Action::Shutdown) => "system-shutdown",
-            Toast::Scheduled(Action::Reboot) => "system-reboot",
+            Toast::Scheduled(Action::Lock) | Toast::PowerMenu(Action::Lock) => "system-lock-screen",
+            Toast::Scheduled(Action::Suspend) | Toast::PowerMenu(Action::Suspend) => "system-suspend",
+            Toast::Scheduled(Action::Shutdown) | Toast::PowerMenu(Action::Shutdown) => "system-shutdown",
+            Toast::Scheduled(Action::Reboot) | Toast::PowerMenu(Action::Reboot) => "system-reboot",
         }
     }
 }
@@ -154,6 +156,8 @@ fn main() -> ExitCode {
         ["schedule" | "lock", "cancel"] => report(Toast::Scheduled(Action::Lock), schedule_cancel()),
         ["schedule", "fire", action, at] => report(Toast::Idle, schedule_fire(action, at)),
         ["schedule", "warn", secs, action, at] => report(Toast::Idle, schedule_warn(secs, action, at)),
+        ["schedule", "refused", action] => report(Toast::Idle, refused(Toast::Scheduled, action)),
+        ["refused", action] => report(Toast::Idle, refused(Toast::PowerMenu, action)),
         ["schedule", action, when, rest @ ..] | [action @ "lock", when, rest @ ..] if !rest.is_empty() => {
             let Some(action) = Action::from_name(action) else {
                 eprintln!("{USAGE}");
@@ -221,17 +225,26 @@ fn say(from: Toast, body: &str) {
 }
 
 fn notify(from: Toast, body: &str, critical: bool) {
-    let mut command = Command::new("notify-send");
-    command.args(["-a", from.app(), "-i", from.icon()]);
-    if critical {
-        command.args(["-u", "critical"]);
-    }
-    let _ = command
-        .args([from.app(), body])
+    notify_send(&notify_args(from, body, critical));
+}
+
+fn notify_send(args: &[String]) {
+    let _ = Command::new("notify-send")
+        .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status();
+}
+
+/// `notify-send`'s arguments for `body` from `from`.
+fn notify_args(from: Toast, body: &str, critical: bool) -> Vec<String> {
+    let mut args = vec!["-a", from.app(), "-i", from.icon()];
+    if critical {
+        args.extend(["-u", "critical"]);
+    }
+    args.extend([from.app(), body]);
+    args.into_iter().map(str::to_owned).collect()
 }
 
 fn settings_path() -> Result<PathBuf, String> {
@@ -894,8 +907,29 @@ fn schedule_fire(action: &str, at: &str) -> Result<(), String> {
             _ => run(Command::new(action.command()[0]).args(&action.command()[1..])),
         };
     };
-    let exec = format!("hl.dsp.exec_cmd([[{}]])", action.command().join(" "));
+    // Hyprland runs it through a shell, so a refused shut down or reboot still says so: the
+    // schedule is cleared already, and nothing tries again.
+    let exec = format!("hl.dsp.exec_cmd([[{}]])", action.session_line());
     run(Command::new("hyprctl").args(["-i", &signature, "dispatch", &exec]))
+}
+
+/// A shut down or reboot that `dot-session` refused, scheduled or from the power menu (`from`): an
+/// app holds a lock, or logind wouldn't take it. Nothing was stopped, and nothing tries again.
+fn refused(from: fn(Action) -> Toast, action: &str) -> Result<(), String> {
+    let Some(action @ (Action::Shutdown | Action::Reboot)) = Action::from_name(action) else {
+        return Err(format!("`{action}` isn't a shut down or a reboot"));
+    };
+    notify_send(&refused_toast(from(action), action));
+    Ok(())
+}
+
+/// `notify-send`'s arguments for a refused `action`, from `from`: critical, so it stays until seen.
+fn refused_toast(from: Toast, action: Action) -> Vec<String> {
+    let body = format!(
+        "Couldn't {}: an app is holding it back, or the system refused.",
+        action.noun()
+    );
+    notify_args(from, &body, true)
 }
 
 /// A heads-up `secs` before `action` at `at`, with a Cancel button. It waits for the toast, so a
@@ -937,4 +971,45 @@ fn timer_words(action: &str, at: &str) -> Result<(Action, i64), String> {
     let action = Action::from_name(action).ok_or_else(|| format!("`{action}` isn't a scheduled action"))?;
     let at = at.parse().map_err(|_| format!("`{at}` isn't a time in seconds"))?;
     Ok((action, at))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_refused_shut_down_or_reboot_is_a_critical_toast_saying_so() {
+        assert_eq!(
+            refused_toast(Toast::Scheduled(Action::Shutdown), Action::Shutdown),
+            [
+                "-a",
+                "Scheduled shut down",
+                "-i",
+                "system-shutdown",
+                "-u",
+                "critical",
+                "Scheduled shut down",
+                "Couldn't shut down: an app is holding it back, or the system refused.",
+            ]
+        );
+        assert_eq!(
+            refused_toast(Toast::PowerMenu(Action::Reboot), Action::Reboot),
+            [
+                "-a",
+                "Power menu",
+                "-i",
+                "system-reboot",
+                "-u",
+                "critical",
+                "Power menu",
+                "Couldn't reboot: an app is holding it back, or the system refused.",
+            ]
+        );
+    }
+
+    #[test]
+    fn only_a_shut_down_or_a_reboot_is_refused() {
+        assert!(refused(Toast::PowerMenu, "lock").is_err());
+        assert!(refused(Toast::Scheduled, "suspend").is_err());
+    }
 }

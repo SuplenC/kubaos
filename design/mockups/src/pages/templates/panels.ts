@@ -171,7 +171,8 @@ export function notifications(choice: PanelChoice = {}): PanelPage {
   const dnd = dndButton(false, choice.lit ?? false);
   if (choice.lit) dnd.button.dataset.pinned = "lit";
   const page = panelPage({
-    ...options(choice, "notifications", [dnd.anchor, clearButton()], notificationsBody(choice.state, choice.count)),
+    // With nothing to clear, Clear all goes.
+    ...options(choice, "notifications", [dnd.anchor, ...(choice.state === "empty" ? [] : [clearButton()])], notificationsBody(choice.state, choice.count)),
     subtitle: choice.subtitle ?? status(5, 7),
   });
   page.element.classList.add("k-notif-panel");

@@ -5,7 +5,7 @@
 // - The clock view: the time large and the date under it beside home's weather card; the other
 //   cities' cards; the month, and beside it the picked day.
 // - The weather view: Back and the city's name, its banner, its warning, twelve hours, six tiles,
-//   the week, and where the forecast comes from.
+//   the week, and where the forecast comes from, and its warnings where MeteoAlarm's are read.
 //
 // A press on a weather card turns the panel to that city's weather: the views change as a side
 // panel's content changes view (the clock view slides and fades out to the left, the weather view
@@ -23,17 +23,19 @@ import { calendar, type Day } from "../../lib/calendar.ts";
 import { card } from "../../lib/card.ts";
 import { descriptionList } from "../../lib/description.ts";
 import { icon } from "../../lib/icon.ts";
-import { container, equalShares, fill, filling, grid, row, stack } from "../../lib/layout.ts";
+import { container, equalShares, fill, filling, gap, grid, row, stack } from "../../lib/layout.ts";
 import { hang, sheet, swapViews } from "../../lib/sheet.ts";
 import { dayStrip } from "../../lib/day-strip.ts";
-import { clamped, text } from "../../lib/text.ts";
+import { focusRing } from "../../lib/focus.ts";
+import { advance, clamped, text, wrapped } from "../../lib/text.ts";
+import { floatingTooltip, tooltip } from "../../lib/tooltip.ts";
 import { cubic, durationMs } from "../../lib/tokens.ts";
 import { type CardSky, carry, cityCard, cityRow, type HomeState, homeWeatherCard, MOST_CITIES, type WeatherCard, weatherBanner, type WeatherBannerOptions } from "../../lib/weather-card.ts";
 import { settings } from "../../site/settings.ts";
 import { setClockOpen } from "../../lib/clock-pill.ts";
 import { barScreen, EVERYDAY } from "./bar-parts.ts";
 import { TALL } from "./control-center-parts.ts";
-import { type City, CITIES, CONDITIONS, clockOf, dayName, dayRange, degrees, HOME, hourOf, hoursOf, offsetOf, readingsOf, symbolOf, tilesOf, UPDATED } from "./weather-data.ts";
+import { type City, CITIES, CONDITIONS, clockOf, dayName, dayRange, degrees, HOME, hourOf, hoursOf, offsetOf, readingsOf, symbolOf, tilesOf, UNREACHABLE, UPDATED, type Warning } from "./weather-data.ts";
 
 export { TALL };
 
@@ -70,6 +72,8 @@ export interface ClockOptions {
   readonly day?: number;
   /** Takes presses: the cards open the weather, Back goes back, the week and the month pick. */
   readonly live?: boolean;
+  /** The warnings' credit's card shown, as the pointer on it shows it. */
+  readonly tip?: boolean;
 }
 
 /** A duration token in milliseconds under the speed setting; none with reduced motion. */
@@ -142,8 +146,11 @@ function homeState(shown: HomeShown, home: City): HomeState {
   };
 }
 
-/** The picked day beside the month: its date, its week, its day of the year, the working days left, its holiday, its forecast. */
-function pickedDay(day: Day): HTMLElement {
+/**
+ * The picked day beside the month: its date, its week, its day of the year, the working days left,
+ * its holiday, and home's forecast for it, which there is none of with no home city.
+ */
+function pickedDay(day: Day, homed: boolean): HTMLElement {
   const today = utc(day) === utc(TODAY);
   const title = text(today ? `Today, ${DAY_TITLE.format(utc(day))}` : DAY_TITLE.format(utc(day)), "body_strong");
   const holiday = holidayOf(day);
@@ -158,7 +165,7 @@ function pickedDay(day: Day): HTMLElement {
   ]);
   const ahead = Math.round((utc(day) - utc(TODAY)) / DAY_MS);
   const parts: HTMLElement[] = [filling(title), filling(facts)];
-  if (ahead >= 0 && ahead < 7) {
+  if (homed && ahead >= 0 && ahead < 7) {
     const weather = HOME.week[ahead]!;
     const [high, low] = dayRange(HOME, ahead);
     parts.push(row("s8", "centre", icon(symbolOf(weather), "var(--type-body-icon)", "var(--color-on_surface_variant)"), text(`${degrees(high)} / ${degrees(low)} · ${CONDITIONS[weather]}`, "body", "on_surface_variant")));
@@ -211,7 +218,7 @@ function clockView(options: ClockOptions, open: (whose: Whose, from: WeatherCard
     rows.push(cityRow(made));
   }
   let picked = options.picked ?? TODAY;
-  let details = pickedDay(picked);
+  let details = pickedDay(picked, shown !== "no city");
   const month = calendar({
     shown: { year: picked.year, month: picked.month },
     today: TODAY,
@@ -222,7 +229,7 @@ function clockView(options: ClockOptions, open: (whose: Whose, from: WeatherCard
     weekLine: true,
     onPick: (day) => {
       picked = day;
-      const fresh = pickedDay(day);
+      const fresh = pickedDay(day, shown !== "no city");
       details.replaceWith(fresh);
       details = fresh;
     },
@@ -261,6 +268,128 @@ function bannerOf(place: City, day: number): WeatherBannerOptions {
   return { sky: skyOf(place, day, 7), temperature: degrees(day === 0 ? place.temperature : high), condition: CONDITIONS[place.week[day]!], feels: degrees(r.feels), high: degrees(high), low: degrees(low) };
 }
 
+/** How many lines of the banner's width a warning's words are kept to. */
+const WARNING_LINES = 3;
+
+/**
+ * A warning's banner: its words as its feed gives them, plain, cut to `WARNING_LINES` lines of the
+ * room its words have (`cutToLines`), then its credit whole; cut again whenever that room changes.
+ */
+function warningBanner(warning: Warning): HTMLElement {
+  const said = warning.words.replace(/\s+/g, " ").trim();
+  const words = said === "" || /[.!?…]( ?[»›]|["'”“’‘»›«‹)\]])*$/.test(said) ? said : `${said}.`;
+  const bodyOf = (room: number) => [cutToLines(words, (some) => linesOf(some, room) <= WARNING_LINES), warning.credit].filter((part) => part !== "").join(" ");
+  const box = banner({ tone: "Warning", icon: "warning", title: warning.title, body: bodyOf(Infinity), plain: true });
+  let body = box.querySelectorAll<HTMLElement>(".k-text")[1];
+  const room = body?.parentElement;
+  if (!body || !room) return box;
+  let width = -1;
+  new ResizeObserver(() => {
+    if (!body || room.clientWidth === width || room.clientWidth === 0) return;
+    width = room.clientWidth;
+    const scale = Number.parseFloat(getComputedStyle(room).getPropertyValue("--scale")) || 1;
+    const fresh = wrapped(bodyOf(width / scale), "body", "on_surface_variant");
+    body.replaceWith(fresh);
+    body = fresh;
+  }).observe(room);
+  return box;
+}
+
+/**
+ * `words` cut to what `fits` takes: all of them, or up to the end of the last whole sentence that
+ * fits, or, where the first sentence alone doesn't, up to the last whole word that fits with an
+ * ellipsis after it, a comma, a colon, a full stop or an ellipsis left at the cut going with it; a
+ * first word that doesn't fit alone is cut at its last character that does. `words.js`'s
+ * `cutToLines`.
+ */
+function cutToLines(words: string, fits: (some: string) => boolean): string {
+  if (words === "" || fits(words)) return words;
+  const ends = sentenceEnds(words);
+  const sentences = longestFitting(ends.length, (count) => fits(words.slice(0, ends[count - 1])));
+  if (sentences > 0) return words.slice(0, ends[sentences - 1]);
+  const all = words.split(" ");
+  const cut = (count: number) => `${all.slice(0, count).join(" ").replace(/[.,;:…]+$/, "")}…`;
+  const whole = longestFitting(all.length - 1, (count) => fits(cut(count)));
+  if (whole > 0) return cut(whole);
+  const letters = Array.from(all[0]!);
+  const part = (count: number) => `${letters.slice(0, count).join("")}…`;
+  return part(Math.max(1, longestFitting(letters.length - 1, (count) => fits(part(count)))));
+}
+
+/**
+ * Where each sentence in `words` ends: after its stop and any quote or bracket closing on it
+ * (French's guillemet after a space), with a space after them and neither a small letter nor a
+ * figure after that; a capital or a letter of a script with no capitals starts one. A full stop
+ * ends one only after a word of more than three letters and no figure that isn't a shortening, so
+ * "ca. 10 cm", "St. Gallen" and "evtl. Gewitter" go on. `words.js`'s `sentenceEnds`.
+ */
+function sentenceEnds(words: string): number[] {
+  const ends: number[] = [];
+  for (let at = 0; at < words.length - 1; at++) {
+    if (!/[.!?…]/.test(words[at]!)) continue;
+    let end = at + 1;
+    // French sets its closing guillemet off by a space; one with a word after it opens a quote.
+    if (words[end] === " " && /[»›]/.test(words[end + 1] ?? "") && (words[end + 2] ?? " ") === " ") end += 2;
+    while (CLOSING.test(words[end] ?? "")) end++;
+    if (words[end] !== " ") continue;
+    const next = words[end + 1] ?? "";
+    if (/[0-9]/.test(next) || next !== next.toUpperCase()) continue;
+    if (words[at] === "." && !endsSentence(words.slice(words.lastIndexOf(" ", at) + 1, at))) continue;
+    ends.push(end);
+  }
+  return ends;
+}
+
+/** A quote or a bracket that closes on a sentence's stop: German and Danish close theirs with « and ‹. */
+const CLOSING = /["'”“’‘»›«‹)\]]/;
+
+/** Whether `word`, standing before a full stop, can end a sentence: more than three letters, no figure, and none of the longer shortenings a warning uses. `words.js`'s `endsSentence`. */
+function endsSentence(word: string): boolean {
+  const letters = word.replace(NOT_LETTERS, "");
+  return !/[0-9]/.test(word) && letters.length > 3 && !SHORTENINGS.includes(letters.toLowerCase());
+}
+
+/** Shortenings of more than three letters that a full stop follows mid-sentence. */
+const SHORTENINGS = ["approx", "bzgl", "evtl", "excl", "exkl", "incl", "inkl", "mind", "teilw", "vorr", "zzgl"];
+
+/** What isn't a letter, for `endsSentence`: a figure, a space, a mark or a symbol, so every script's letters count. */
+const NOT_LETTERS = /[\s0-9.,;:!?…()[\]{}"'«»„“”‘’‹›\/\\\-‐–—%°*+=<>&#@_|~^`$€£]/g;
+
+/** The most of `count` things that `fits` takes, the fewest first: it takes every number up to some and none past it. */
+function longestFitting(count: number, fits: (count: number) => boolean): number {
+  let low = 0;
+  let high = count;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (fits(middle)) low = middle;
+    else high = middle - 1;
+  }
+  return low;
+}
+
+/** How many lines `words` in `body` take across `room`, broken between words as a wrapped text breaks them, and a word wider than a line run on over as many as it takes. */
+function linesOf(words: string, room: number): number {
+  const width = (some: string) => advance("body", some);
+  let lines = 0;
+  let line = "";
+  for (const word of words.split(" ")) {
+    const longer = line === "" ? word : `${line} ${word}`;
+    if (width(longer) <= room) {
+      line = longer;
+      continue;
+    }
+    if (line !== "") lines += 1;
+    let rest = Array.from(word);
+    while (rest.length > 1 && width(rest.join("")) > room) {
+      const taken = Math.max(1, longestFitting(rest.length - 1, (count) => width(rest.slice(0, count).join("")) <= room));
+      lines += 1;
+      rest = rest.slice(taken);
+    }
+    line = rest.join("");
+  }
+  return line === "" ? lines : lines + 1;
+}
+
 function weatherView(options: ClockOptions, back: () => void): View & { readonly banner: WeatherCard } {
   const place = placeOf(options.whose ?? "home");
   let day = options.day ?? 0;
@@ -268,8 +397,9 @@ function weatherView(options: ClockOptions, back: () => void): View & { readonly
   head.querySelector("button")?.addEventListener("click", () => options.live && back());
   const big = weatherBanner(bannerOf(place, day));
   const rows: HTMLElement[] = [head];
-  if (typeof place.warning === "object" && "title" in place.warning) rows.push(banner({ tone: "Warning", icon: "warning", title: place.warning.title, body: place.warning.body }));
+  if (typeof place.warning === "object" && "title" in place.warning) rows.push(warningBanner(place.warning));
   else if (typeof place.warning === "object") rows.push(filling(clamped(place.warning.noSource, "small", "on_surface_variant")));
+  else if (place.warning === "unreachable") rows.push(filling(clamped(UNREACHABLE, "small", "on_surface_variant")));
   let hours = hoursRow(place, day);
   let tiles = tilesRow(place, day);
   const week = dayStrip({
@@ -289,12 +419,83 @@ function weatherView(options: ClockOptions, back: () => void): View & { readonly
       tiles = freshTiles;
     },
   });
-  const foot = row(0, "centre", text("Weather from Open-Meteo", "small", "on_surface_variant"), fill(), text(`Updated ${UPDATED}`, "small", "on_surface_variant"));
+  const updated = text(`Updated ${UPDATED}`, "small", "on_surface_variant");
+  updated.classList.add("ck-updated");
+  const credits = place.warningsFrom ? [credit(FORECAST_CREDIT), gap("s16"), warningsCredit(options.tip ?? false)] : [credit(FORECAST_CREDIT)];
+  const foot = row(0, "centre", ...credits, fill(), updated);
   rows.push(hours, tiles, week, filling(foot));
   const element = document.createElement("div");
   element.className = "ck-view";
   element.append(head, big.element, ...rows.slice(1));
   return { element, cards: [big], cardOf: () => null, rows, banner: big };
+}
+
+/** A source the weather view credits: its words, what a screen reader says of it, and its site. */
+interface Credit {
+  readonly words: string;
+  readonly label: string;
+  readonly site: string;
+}
+
+/** Where the weather's data comes from, which its licence asks the line to link to. */
+const FORECAST_CREDIT: Credit = {
+  words: "Weather from Open-Meteo, air from CAMS",
+  label: "Weather from Open-Meteo, air from CAMS: opens Open-Meteo's site",
+  site: "https://open-meteo.com",
+};
+
+/** Where the warnings come from, which MeteoAlarm's terms ask every application to link. */
+const WARNINGS_CREDIT: Credit = {
+  words: "Warnings from MeteoAlarm",
+  label: "Warnings from MeteoAlarm: opens MeteoAlarm's site",
+  site: "https://meteoalarm.org",
+};
+
+/** The disclaimer MeteoAlarm's terms ask every redistributor to publish, word for word, in its two sentences. */
+const DISCLAIMER = [
+  "Time delays between this website and the www.meteoalarm.org website are possible.",
+  "For the most up-to-date awareness information as published by the participating National Meteorological and Hydrological Services, please refer to www.meteoalarm.org.",
+] as const;
+
+/**
+ * The warnings' credit, a line as the forecast's is, `space.s16` after it, with MeteoAlarm's
+ * disclaimer on its card while the pointer or the keyboard is on it, its end on the line's end.
+ * It keeps its width: the forecast's credit gives way first.
+ */
+function warningsCredit(shown: boolean): HTMLElement {
+  return floatingTooltip(credit(WARNINGS_CREDIT), tooltip(DISCLAIMER[0], DISCLAIMER[1]), { side: "above", held: "end", shown });
+}
+
+/**
+ * The weather view's credit to a source, which its licence asks for beside the data: at rest
+ * the plain line it was, `small` in `on_surface_variant`, with no shape, symbol or underline.
+ * Under the pointer its words go to `on_surface`; with the keyboard it takes the focus ring, and
+ * Enter or Space opens the source's site, as a press does; the last credit is the view's last
+ * stop. Where the forecast's and "Updated" don't both fit, it ends in an ellipsis and "Updated"
+ * keeps its width.
+ */
+function credit(source: Credit): HTMLElement {
+  const link = document.createElement("a");
+  link.className = "ck-credit";
+  link.href = source.site;
+  link.target = "_blank";
+  link.rel = "noopener";
+  link.setAttribute("aria-label", source.label);
+  const words = clamped(source.words, "small", "on_surface_variant");
+  words.style.color = "var(--words)";
+  // The control reaches past the words by a control's padding, out of the layout's way, so the
+  // line stands where it was and the ring stands off its words.
+  const reach = document.createElement("span");
+  reach.className = "ck-credit-reach";
+  link.append(words, reach);
+  focusRing(reach, "control", "accent", false).dataset.pressable = "";
+  // A link opens on Enter alone; the line is pressed as a control is, so Space opens it too.
+  link.addEventListener("keydown", (event) => {
+    if (event.key !== " ") return;
+    event.preventDefault();
+    link.click();
+  });
+  return link;
 }
 
 /** The popup, and how its owner turns it. */

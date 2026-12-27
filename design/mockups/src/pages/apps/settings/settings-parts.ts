@@ -40,6 +40,7 @@ import { type RegionHost, settingsWell, type Section, type SubSection } from "..
 import { select } from "../../../lib/select.ts";
 import { setSlider, slider } from "../../../lib/slider.ts";
 import { tabs } from "../../../lib/tabs.ts";
+import { recut, uncut } from "../../../lib/text.ts";
 import { durationMs, length } from "../../../lib/tokens.ts";
 import { settings } from "../../../site/settings.ts";
 
@@ -968,12 +969,14 @@ export function settingsRegion(spec: SettingsSection, defaults: Defaults, shared
       for (const line of lines) {
         delete line.dataset.wrapped;
         line.dataset.clamped = "line";
+        uncut(line);
       }
       const cut = lines.filter((line) => line.scrollWidth > line.clientWidth + 0.5);
       for (const line of cut) {
         delete line.dataset.clamped;
         line.dataset.wrapped = "";
       }
+      for (const line of lines) recut(line);
       for (const row of root.querySelectorAll<HTMLElement>(".k-list-row[data-setting]")) described(row);
     };
     let fitted = 0;

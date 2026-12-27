@@ -87,10 +87,7 @@ pub(super) fn wallpapers<'a>(app: &'a App, look: &Look) -> El<'a> {
     let apart = Space::S20;
     stack(look, apart)
         .height(Extent::Fill)
-        .push(header(
-            look,
-            jp::WALLPAPERS,
-            "Wallpapers",
+        .push(header(look, jp::WALLPAPERS, "Wallpapers").subtitle(
             "Pick the ones the wallpaper picker shows; a set's name takes all of it. Every one gets installed \
              either way (later: ~/.config/kubaos/desktop/wallpapers/sets). Your own images go in \
              ~/Pictures/wallpapers.",
@@ -100,7 +97,9 @@ pub(super) fn wallpapers<'a>(app: &'a App, look: &Look) -> El<'a> {
                 .id(ids::WALLPAPER_SCROLL)
                 .height(Extent::Fill)
                 .room_above(apart)
-                .room_below(FOOTER_GAP),
+                .room_below(FOOTER_GAP)
+                .head_fade()
+                .foot_fade(),
         )
         .into()
 }
@@ -124,13 +123,12 @@ fn wallpaper_set_header<'a>(app: &'a App, s: usize, set: &'a kubaos_core::probe:
     widget::container(
         row(look, Space::S12)
             .center()
-            .push(checkbox(
-                look,
-                set_name(&set.id),
-                tick,
-                Some(Message::Click(f)),
-                app.is_focused(f),
-            ))
+            .push(
+                checkbox(set_name(&set.id), tick)
+                    .on_press(Message::Click(f))
+                    .focused(app.is_focused(f))
+                    .view(look),
+            )
             .push(chip(kind, count).view(look)),
     )
     .id(wallpaper_item(f).unwrap_or_default())

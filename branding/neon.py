@@ -9,7 +9,8 @@ fastfetch) keep the vector mark from make.py. Writes:
   branding/png/kubaos-hero.jpg               the README banner, from its own photo
   branding/png/kubaos-splash-1920x1080.png   the sign on the dark, as the boot splash shows it
   system/files/plymouth/kubaos/sign-*.png    the switch-on layers, 1x and @2x
-  system/files/grub/kubaos/logo.png          the lit sign over the boot menu
+  system/files/grub/kubaos/sign-base*.png    the dead glass under the boot menu: the splash's
+                                             own, in truecolour, 1x and @2x
 
 Needs python3 with Pillow and numpy:
 
@@ -85,10 +86,6 @@ DEAD_GLASS = 0.2
 # Display sizes, as the width of the lit glass in pixels.
 PLYMOUTH_TUBES = 720
 SPLASH_TUBES = 860
-# GRUB's at its scale (design/tokens.toml, `boot.grub_scale`), smaller than
-# the splash's, so the menu fits under it on a 1080p screen.
-with open(REPO / "design/tokens.toml", "rb") as f:
-    GRUB_TUBES = 440 * tomllib.load(f)["boot"]["grub_scale"]
 
 
 def load(path: Path) -> np.ndarray:
@@ -297,15 +294,15 @@ def save(img: Image.Image, path: Path) -> None:
     img.save(path, optimize=True)
 
 
-def save_indexed(img: Image.Image, path: Path) -> None:
+def save_indexed(img: Image.Image, path: Path) -> Image.Image:
     """Saved as a 256-colour palette with alpha, dithered. The Plymouth layers
     go into the initramfs, and this keeps all of them under 2 MB.
     libimagequant (pngquant's) picks the palette for colour and alpha
     together, so the glow's long fade stays smooth where an octree's palette
-    steps it. Plymouth's PNG loader expands palettes and tRNS; GRUB's doesn't,
-    so GRUB's logo stays truecolour."""
+    steps it. Returns the picture as saved."""
     q = img.quantize(256, method=Image.Quantize.LIBIMAGEQUANT, dither=Image.Dither.FLOYDSTEINBERG)
     save(q, path)
+    return q
 
 
 def branding(sign: Sign, lit: np.ndarray) -> None:
@@ -346,12 +343,13 @@ def plymouth(sign: Sign, layers: dict[str, np.ndarray], lit: np.ndarray) -> None
     for scale, suffix in ((1, ""), (2, "@2x")):
         f = PLYMOUTH_TUBES * scale / sign.tubes_width()
         for name, img in layers.items():
-            save_indexed(resized(img, f), PLY / f"sign-{name}{suffix}.png")
+            saved = save_indexed(resized(img, f), PLY / f"sign-{name}{suffix}.png")
+            # GRUB draws the splash's dead glass in the same place, so the sign never moves
+            # between them: the same pixels, in truecolour, since GRUB's PNG loader expands no
+            # palette and no tRNS.
+            if name == "base":
+                save(saved.convert("RGBA"), GRUB / f"sign-base{suffix}.png")
         save_indexed(resized(lit, f), PLY / f"sign-lit{suffix}.png")
-
-
-def grub(sign: Sign, lit: np.ndarray) -> None:
-    save(resized(lit, GRUB_TUBES / sign.tubes_width()), GRUB / "logo.png")
 
 
 if __name__ == "__main__":
@@ -359,5 +357,4 @@ if __name__ == "__main__":
     layers = sign.layers()
     branding(sign, sign.lit())
     plymouth(sign, layers, sign.lit())
-    grub(sign, sign.lit())
     print(f"wrote {PNG.relative_to(REPO)}, {PLY.relative_to(REPO)} and {GRUB.relative_to(REPO)}")

@@ -5,7 +5,7 @@ import KubaOS.Components as K
 // `crates/kubaos-specimen/src/pages/components/skeletons.rs` draws with `kubaos-ui`, box for box.
 K.Section {
     title: "Skeletons"
-    description: "The shape of what is loading, in the placeholder colour, so what arrives moves nothing: a row being scanned, a thumbnail being decoded."
+    description: "The shape of what is loading, in faint glass of the accent that breathes, so what arrives moves nothing: a row being scanned, a thumbnail being decoded."
 
     K.Grid {
         columns: 2

@@ -384,7 +384,7 @@
   initial-value: 0;
 }
 
-.setup-kotodama-keys > * {
+.setup-kotodama-keys > .k-row > * {
   translate: 0 round(nearest, calc(var(--kotodama-rise) * var(--space-s8)), 1px);
 }
 

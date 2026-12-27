@@ -93,7 +93,7 @@ a_shell_modules_file_renders_its_surface_alone() {
 
 the_frame_renders_every_surface_that_opens_in_it() {
   expect "the frame" "$(touched config/quickshell/modules/frame/Frame.qml)" \
-    "bar clock controlcenter counters notifications osd powermenu sysmon wallpaper "
+    "audio bar clock controlcenter counters notifications osd overview powermenu sysmon timekeeping wallpaper "
 }
 
 a_specimen_pages_own_file_renders_that_page_alone() {
@@ -422,15 +422,14 @@ prune_trims_no_base_a_run_holds() {
 }
 
 prune_never_touches_anything_but_the_bases_and_scratch() {
-  mkdir -p "$CACHE/target/release" "$CACHE/xdg/fontconfig" "$CACHE/notes" "$T/cache/kubaos/other"
-  touch -d '9 days ago' "$CACHE/target/release/libx.rlib" "$CACHE/xdg/fontconfig/cache" \
-    "$CACHE/notes" "$T/cache/kubaos/other" "$CACHE/target/release" "$CACHE/target"
+  mkdir -p "$CACHE/xdg/fontconfig" "$CACHE/notes" "$T/cache/kubaos/other"
+  touch -d '9 days ago' "$CACHE/xdg/fontconfig/cache" "$CACHE/notes" "$T/cache/kubaos/other"
   base 0123456789abcdef0123456789abcdef01234567 '9 days'
 
   run_prune >/dev/null
 
-  [[ -e $CACHE/target/release/libx.rlib && -e $CACHE/xdg/fontconfig/cache && -d $CACHE/notes &&
-    -d $T/cache/kubaos/other ]] || { echo "something else went"; return 1; }
+  [[ -e $CACHE/xdg/fontconfig/cache && -d $CACHE/notes && -d $T/cache/kubaos/other ]] ||
+    { echo "something else went"; return 1; }
   expect "the bases" "$(bases)" ""
 }
 
@@ -455,6 +454,19 @@ scratch_older_than_a_day_goes_and_newer_stays() {
   expect "its tmp" "$(ls -A "$CACHE/tmp")" "tmp.new"
 }
 
+the_shared_cargo_target_goes_once_unwritten_for_a_day() {
+  mkdir -p "$CACHE/target/release/deps"
+  touch -d '2 days ago' "$CACHE/target/release/deps/old" "$CACHE/target/release/deps" "$CACHE/target/release" "$CACHE/target"
+  touch -d '2 hours ago' "$CACHE/target/release/deps/new"
+
+  run_prune >/dev/null
+  [[ -e $CACHE/target/release/deps/old ]] || { echo "the target went while written an hour ago"; return 1; }
+
+  touch -d '2 days ago' "$CACHE/target/release/deps/new" "$CACHE/target/release/deps"
+  run_prune >/dev/null
+  [[ ! -e $CACHE/target ]] || { echo "the target stayed"; return 1; }
+}
+
 compiled_qml_older_than_an_hour_goes_and_newer_stays() {
   local qmlc="$CACHE/xdg/QtProject/Qml Runtime/qmlcache"
   mkdir -p "$qmlc" "$CACHE/xdg/fontconfig"
@@ -466,6 +478,84 @@ compiled_qml_older_than_an_hour_goes_and_newer_stays() {
 
   expect "the compiled QML" "$(ls "$qmlc")" "new.qmlc"
   [[ -e $CACHE/xdg/fontconfig/old-cache ]] || { echo "fontconfig's cache went"; return 1; }
+}
+
+renders_beside_are_as_many_as_the_free_memory_holds() {
+  printf 'MemTotal: 64000000 kB\nMemAvailable: 6144000 kB\n' >"$T/meminfo"
+
+  expect "renders of 2000 MB in 6000 MB" "$(renders_beside 2000 "$T/meminfo")" "$(( $(nproc) < 3 ? $(nproc) : 3 ))"
+  expect "renders of 8000 MB in 6000 MB" "$(renders_beside 8000 "$T/meminfo")" 1
+  expect "renders of 1 MB" "$(renders_beside 1 "$T/meminfo")" "$(nproc)"
+}
+
+renders_now_are_those_running_and_as_many_more_as_the_free_memory_holds() {
+  printf 'MemTotal: 64000000 kB\nMemAvailable: 6144000 kB\n' >"$T/meminfo"
+
+  expect "two running, room for three more, at most six" "$(renders_now 2000 6 2 "$T/meminfo")" 5
+  expect "two running, room for three more, at most four" "$(renders_now 2000 4 2 "$T/meminfo")" 4
+  expect "five running, room for none" "$(renders_now 8000 6 5 "$T/meminfo")" 5
+  expect "none running, room for none" "$(renders_now 8000 6 0 "$T/meminfo")" 1
+}
+
+# renders_held DIR N JOBS: runs JOBS stub renders, at most N at once, in a shell holding a base, as
+# `shots` does, and prints the most that ran at once; a hang ends in `timeout`'s failure. Each stub
+# waits, for at most 3 s, until N are running or one has seen N, so the count reads N however
+# slowly they start. It then stays a moment and counts again, so one started over the N is seen.
+renders_held() {
+  local dir=$1 n=$2 count=$3 i
+  mkdir -p "$T/run"
+  rm -f "$T/full"
+  cat >"$T/stub" <<'STUB'
+run=$1 i=$2 n=$3 full=$4 peaks=$5
+touch "$run/$i"
+for _ in $(seq 30); do
+  (($(ls "$run" | wc -l) >= n)) && break
+  [[ -e $full ]] && break
+  sleep 0.1
+done
+seen=$(ls "$run" | wc -l)
+echo "$seen" >>"$peaks"
+((seen < n)) || touch "$full"
+sleep 0.3
+ls "$run" | wc -l >>"$peaks"
+rm "$run/$i"
+STUB
+  for ((i = 0; i < count; i++)); do
+    echo "bash '$T/stub' '$T/run' $i $n '$T/full' '$T/peaks'"
+  done >"$T/jobs"
+  printf 'MemTotal: 64000000 kB\nMemAvailable: 64000000 kB\n' >"$T/meminfo"
+  : >"$T/peaks"
+  # shellcheck disable=SC2016 # Expanded by the inner bash.
+  timeout 30 bash -c 'source "$1"; hold_base "$2"; run_renders "$3" 1 "$4" "$5"; release_base' _ \
+    "$REPO/test/shots/lib.sh" "$dir" "$T/jobs" "$n" "$T/meminfo"
+  sort -n "$T/peaks" | tail -1
+}
+
+renders_in_a_shell_holding_its_base_end_and_keep_to_their_number() {
+  local dir=$CACHE/0123456789abcdef0123456789abcdef01234567
+  base "${dir##*/}" '2 hours'
+
+  expect "one at a time" "$(renders_held "$dir" 1 3)" 1
+  expect "four at a time" "$(renders_held "$dir" 4 6)" 4
+}
+
+a_shot_is_of_the_pages_its_name_starts_with() {
+  of_pages specimen-components-buttons-dark-1x.png type components || { echo "components"; return 1; }
+  of_pages qml-specimen-shell-only-lock-light-2x.png qml || { echo "qml"; return 1; }
+  ! of_pages specimen-components-buttons-dark-1x.png type qml || { echo "type and qml"; return 1; }
+  ! of_pages qml-specimen-components-tabs-dark-1x.png components || { echo "components, not qml"; return 1; }
+  ! of_pages specimen-colours-dark-1x.png colour || { echo "colour"; return 1; }
+}
+
+a_bases_cargo_target_stays_with_its_trees_and_goes_with_them() {
+  mkdir -p "$CACHE/$C6/target/release" "$CACHE/0123456789abcdef0123456789abcdef01234567/target/release"
+  base "$C6" '2 hours' aaaaaaaaaaaa
+  base 0123456789abcdef0123456789abcdef01234567 '9 days'
+
+  run_prune >/dev/null
+
+  [[ -d $CACHE/$C6/target/release ]] || { echo "the kept base's target went"; return 1; }
+  expect "the bases" "$(bases)" "$C6"
 }
 
 for t in a_shell_modules_file_renders_its_surface_alone the_frame_renders_every_surface_that_opens_in_it \
@@ -486,7 +576,12 @@ for t in a_shell_modules_file_renders_its_surface_alone the_frame_renders_every_
   a_run_that_dies_holding_its_base_lets_it_go a_run_holding_its_base_marks_it_used a_run_finding_its_base_dropped_under_it_starts_a_fresh_one \
   prune_keeps_the_last_harness_versions_of_a_base prune_trims_no_base_a_run_holds \
   prune_never_touches_anything_but_the_bases_and_scratch prune_refuses_a_folder_that_isnt_the_shots_cache \
-  scratch_older_than_a_day_goes_and_newer_stays compiled_qml_older_than_an_hour_goes_and_newer_stays; do
+  scratch_older_than_a_day_goes_and_newer_stays the_shared_cargo_target_goes_once_unwritten_for_a_day \
+  compiled_qml_older_than_an_hour_goes_and_newer_stays \
+  renders_beside_are_as_many_as_the_free_memory_holds \
+  renders_now_are_those_running_and_as_many_more_as_the_free_memory_holds \
+  renders_in_a_shell_holding_its_base_end_and_keep_to_their_number a_shot_is_of_the_pages_its_name_starts_with \
+  a_bases_cargo_target_stays_with_its_trees_and_goes_with_them; do
   test_case "${t//_/ }" "$t"
 done
 exit "$failed"

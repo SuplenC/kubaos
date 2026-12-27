@@ -11,7 +11,7 @@ import { chip } from "./chip.ts";
 import { pin, type Pinned } from "./control.ts";
 import { focusRing } from "./focus.ts";
 import { media } from "./media.ts";
-import { probe } from "./probe.ts";
+import { declare, probe } from "./probe.ts";
 import { role } from "./radius.ts";
 import { clamped } from "./text.ts";
 
@@ -78,7 +78,7 @@ export function pictureChoice(options: PictureChoiceOptions): HTMLElement {
   if (place === "over") {
     const scrim = document.createElement("span");
     scrim.className = "k-picture-scrim";
-    const name = clamped(options.name, "small");
+    const name = declare(clamped(options.name, "small"), { variable: true });
     name.classList.add("k-picture-name-over");
     // Over a photo the name is light whatever the mode: the night's colours, on the dark foot.
     name.dataset.mode = "dark";
@@ -91,7 +91,7 @@ export function pictureChoice(options: PictureChoiceOptions): HTMLElement {
   focusRing(tile, "control", "cold", false).dataset.pressable = "";
   whole.append(tile);
   if (place === "under") {
-    const name = clamped(options.name, "small");
+    const name = declare(clamped(options.name, "small"), { variable: true });
     name.style.color = "var(--name-colour)";
     whole.append(name);
   }

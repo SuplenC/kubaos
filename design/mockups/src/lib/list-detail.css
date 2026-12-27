@@ -86,6 +86,16 @@
   min-height: 0;
 }
 
+/* The pane's Actions: as tall as they are, down to the room left over the keys, where those that
+   don't fit whole are left out (`keepActionsToRoom`). */
+.k-menu-pane-actions {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: clip;
+}
+
 /* An app's own picture, the pane's mark: the whole file at the symbol's size, as `IconImage` draws it. */
 .k-menu-pane-picture {
   display: block;

@@ -10,6 +10,7 @@ import { chip } from "../../lib/chip.ts";
 import { type Shown, stateOptions } from "../../lib/control.ts";
 import { emptyState } from "../../lib/empty-state.ts";
 import { field, note, setInvalid, setValue } from "../../lib/field.ts";
+import { figure } from "../../lib/figure.ts";
 import { iconButton } from "../../lib/icon-button.ts";
 import { iconTile } from "../../lib/icon-tile.ts";
 import { divider, fill, filling, row, stack } from "../../lib/layout.ts";
@@ -434,13 +435,6 @@ export function noteFor(typed: string, now = NOW): string {
 
 // ---------------------------------------------------------------- the pill --
 
-/** A time that ticks, in tabular figures, so the pill keeps its width as it turns. */
-function figures(words: string, style: "button_small" | "mono_large" | "hero_number", color: string): HTMLElement {
-  const made = text(words, style, color);
-  made.classList.add("tk-figures");
-  return made;
-}
-
 /** A thing's symbol. */
 export function symbolOf(thing: Thing): string {
   return thing.kind === "timer" ? "timer" : thing.kind === "alarm" ? "alarm" : thing.kind === "countdown" ? "hourglass_top" : "stopwatch";
@@ -465,12 +459,12 @@ function full(thing: Thing, now: number): Element {
       const left = timerLeft(thing, now);
       const made = ring({ size: "pill", left: left / thing.total });
       made.element.classList.add("tk-ring");
-      return paired(made.element, figures(leftWords(left), "button_small", "on_surface"));
+      return paired(made.element, figure(leftWords(left), "button_small", "on_surface"));
     }
     case "stopwatch":
-      return paired(glyph("stopwatch", "on_surface"), figures(watchWords(watchTime(thing, now), true), "button_small", "on_surface"));
+      return paired(glyph("stopwatch", "on_surface"), figure(watchWords(watchTime(thing, now), true), "button_small", "on_surface"));
     case "alarm":
-      return paired(glyph("alarm", "on_surface"), figures(clockWords(nextRing(thing, now)?.at ?? thing.at), "button_small", "on_surface"));
+      return paired(glyph("alarm", "on_surface"), figure(clockWords(nextRing(thing, now)?.at ?? thing.at), "button_small", "on_surface"));
     case "countdown":
       return paired(barName(thing.name, "cold"), text(countdownWords(thing, now), "button_small", "cold"));
   }
@@ -479,7 +473,7 @@ function full(thing: Thing, now: number): Element {
 /** The ringing one in the capsule: its symbol and the time since; an alarm its time first. */
 function ringingFull(thing: Thing, since: number): Element {
   const words = thing.kind === "alarm" ? `${clockWords(thing.snoozed ?? thing.at)} ${sinceWords(since)}` : sinceWords(since);
-  return capsule("ringing", glyph(symbolOf(thing), "on_primary"), figures(words, "button_small", "on_primary"));
+  return capsule("ringing", glyph(symbolOf(thing), "on_primary"), figure(words, "button_small", "on_primary"));
 }
 
 /** The pill's content: the first in full, the rest by their symbols; the ringing one first, in its capsule. */
@@ -539,7 +533,7 @@ function own(made: HTMLButtonElement, does: (() => void) | undefined): HTMLButto
 
 /** The value at a row's end, in `mono_large`'s tabular figures. */
 function value(words: string, color = "on_surface"): HTMLElement {
-  const made = figures(words, "mono_large", color);
+  const made = figure(words, "mono_large", color);
   made.classList.add("tk-value");
   return made;
 }
@@ -616,7 +610,7 @@ export function lapsBlock(laps: readonly number[]): HTMLElement | null {
   const lines = laps
     .map((lap, index) => {
       const mark = lap === fastest ? "Fastest" : lap === slowest ? "Slowest" : "";
-      const line = row("s12", "centre", text(`Lap ${index + 1}`, "small", "on_surface_variant"), fill(), ...(mark ? [text(mark, "small", "on_surface_variant")] : []), figures(watchWords(lap), "mono_large", "on_surface"));
+      const line = row("s12", "centre", text(`Lap ${index + 1}`, "small", "on_surface_variant"), fill(), ...(mark ? [text(mark, "small", "on_surface_variant")] : []), figure(watchWords(lap), "mono_large", "on_surface"));
       line.classList.add("tk-lap");
       return line;
     })
@@ -624,9 +618,8 @@ export function lapsBlock(laps: readonly number[]): HTMLElement | null {
   const column = stack(0, "start", ...lines.map((each) => filling(each)));
   column.classList.add("tk-laps");
   if (laps.length <= LAPS_SHOWN) return column;
-  const made = scrolled("Laps", column, { height: `calc(${LAPS_SHOWN} * var(--size-row_compact))` });
-  made.box.classList.add("tk-laps-scroll");
-  return made.box;
+  const made = scrolled("ScrollingList", column, { height: `calc(${LAPS_SHOWN} * var(--size-row_compact))` });
+  return flush(made.box);
 }
 
 // ---------------------------------------------------------------- the list --
@@ -762,7 +755,7 @@ export function typeBox(options: BoxOptions = {}): HTMLElement {
   let line: HTMLElement | null = null;
   let chips: HTMLElement | null = null;
   function say(): void {
-    const fresh = note(invalid ? `Can't read that. ${TRY}` : noteFor(typed, now), invalid);
+    const fresh = filling(note(invalid ? `Can't read that. ${TRY}` : noteFor(typed, now), invalid));
     if (line) line.replaceWith(fresh);
     else holder.append(fresh);
     line = fresh;
@@ -819,7 +812,7 @@ export function ringBlock(thing: Thing, since: number, options: { locked?: boole
   const rang = thing.kind === "timer" ? (thing.rang ?? NOW) : thing.kind === "alarm" ? (thing.snoozed ?? thing.at) : NOW;
   const subtitle = thing.kind === "alarm" ? (repeatWords(thing.days) ?? `Rang at ${clockWords(rang)}`) : `Rang at ${clockWords(rang)}`;
   const head = row("s12", "centre", iconTile({ glyph: symbolOf(thing), size: "Md", accent: true }), filling(stack("s4", "start", clamped(title, "body_strong"), text(subtitle, "small", "on_surface_variant"))));
-  const time = figures(sinceWords(since), "hero_number", "primary");
+  const time = figure(sinceWords(since), "hero_number", "primary");
   time.classList.add("tk-since");
   const press = (made: HTMLButtonElement, does: (() => void) | undefined) => {
     made.addEventListener("click", (event) => {
@@ -837,10 +830,12 @@ export function ringBlock(thing: Thing, since: number, options: { locked?: boole
   }
   const stop = press(button({ label: "Stop", icon: "stop", kind: "Filled", size: "Sm" }), actions.onStop);
   const buttons = row("s8", "centre", ...quiet, fill(), stop);
-  const block = stack("s12", "start", filling(head), time, filling(buttons));
-  block.classList.add("tk-ringing");
-  block.dataset.thing = String(thing.id);
-  return block;
+  // The block's stack `space.s8` in from the sheet's edges, its room no part of its own.
+  const room = document.createElement("span");
+  room.className = "k-block tk-ringing";
+  room.dataset.thing = String(thing.id);
+  room.append(filling(stack("s12", "start", filling(head), time, filling(buttons))));
+  return room;
 }
 
 // ---------------------------------------------------------------- the sheet --

@@ -4,9 +4,9 @@
 // its name in `label`, a hint's type and no larger than a small button's label, the body in `small`
 // and `on_surface_variant` `space.s4` under it, and what it holds `space.s8` below (its keys, as
 // `KeyHints`). The name's own key stands on the name's line. The card is a popover as wide as its
-// words, `size.tooltip` at most: the shell's glass at the control radius, `space.s8` inside above
-// and below and `space.s12` at the sides, on the ladder's top step, a tooltip's
-// (`lib/elevation.ts`).
+// words, their longest line where they wrap, and `size.tooltip` at most: the shell's glass at the
+// control radius, `space.s8` inside above and below and `space.s12` at the sides, on the ladder's
+// top step, a tooltip's (`lib/elevation.ts`).
 //
 // It isn't neon: no line, no glow and no states of its own. It floats `space.s8` above its control,
 // starting where the control starts, or below where there is no room above, and fades in and out
@@ -29,9 +29,6 @@ import { milliseconds } from "../site/recipe.ts";
 import { length } from "./tokens.ts";
 import { settings } from "../site/settings.ts";
 
-/** Why a menu's popover is drawn ahead of `kubaos-ui`'s, which pads it 12 and draws its items' symbols 20, 12 from their words. */
-const MENU_AHEAD = "menu.md: a menu's popover is 4 inside, its items' symbols 16, 8 from their words";
-
 /**
  * `content` on a popover `size.menu` wide, on the shell's glass at the control radius: `space.s4`
  * inside round a menu, `space.s12` round anything else. `step` is where it stands on the ladder,
@@ -43,10 +40,7 @@ export function popover(step: Step, ...content: Element[]): HTMLElement {
   card.classList.add("k-popover");
   card.dataset.step = String(step);
   card.append(...content);
-  // A menu's popover and its items are drawn as `docs/design/components/menu.md` has them, which
-  // `kubaos-ui`'s haven't caught up with yet.
-  const ahead = content.some((each) => each.matches(".k-menu")) ? { ahead: MENU_AHEAD } : {};
-  return probe(card, { role: "component", name: "Popover", variant: "", fixed: { width: false, height: false, holds: true } }, ahead);
+  return probe(card, { role: "component", name: "Popover", variant: "", fixed: { width: false, height: false, holds: true } });
 }
 
 /** Where a popover stands by its anchor, and how far inside its room it is held. */
@@ -85,11 +79,58 @@ export function anchorPopover(card: HTMLElement, anchor: HTMLElement, room: HTML
 /** The body's line: quieter than the name, and a short sentence of it on one line. */
 const quiet = (body: string): HTMLElement[] => (body === "" ? [] : [wrapped(body, "small", "on_surface_variant")]);
 
+/** Each wrapped text's size once it hugs its longest line, so the change that made is not measured again. */
+const hugged = new WeakMap<HTMLElement, { readonly width: number; readonly height: number }>();
+
+/**
+ * Makes each of `texts` that breaks onto lines as wide as its longest, which CSS can't: a box whose
+ * words wrap keeps all the room it broke them in. Clears, reads, then writes, so all of them lay
+ * the page out once.
+ */
+function hug(texts: Iterable<HTMLElement>): void {
+  const all = [...texts];
+  for (const each of all) each.style.width = "";
+  const measured = all.map((each) => {
+    const drawn = each.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(each);
+    const right = Math.max(drawn.left, ...[...range.getClientRects()].map((rect) => rect.right));
+    // In the text's own pixels: its box is scaled by the page's zoom like everything in it.
+    const ratio = drawn.width > 0 ? each.offsetWidth / drawn.width : 0;
+    const wraps = each.offsetHeight > 1.5 * Number.parseFloat(getComputedStyle(each).lineHeight);
+    return { width: wraps ? Math.ceil((right - drawn.left) * ratio - 0.001) : 0, height: each.offsetHeight };
+  });
+  all.forEach((each, at) => {
+    const size = measured[at]!;
+    if (size.width === 0) return;
+    hugged.set(each, size);
+    each.style.width = `${size.width}px`;
+  });
+}
+
+/** The texts laid out anew this frame, measured together on the next. */
+const unfitted = new Set<HTMLElement>();
+
+const fitter = new ResizeObserver((entries) => {
+  for (const { target } of entries) {
+    if (!(target instanceof HTMLElement)) continue;
+    const size = hugged.get(target);
+    if (target.style.width !== "" && size?.width === target.offsetWidth && size.height === target.offsetHeight) continue;
+    if (unfitted.size === 0)
+      requestAnimationFrame(() => {
+        hug(unfitted);
+        unfitted.clear();
+      });
+    unfitted.add(target);
+  }
+});
+
 /** The card round `words`, raised and floating as every tooltip's. */
 function card(words: Element, variant: string): HTMLElement {
   const made = document.createElement("span");
   made.className = "k-tooltip";
   made.append(popover(4, words));
+  for (const each of made.querySelectorAll<HTMLElement>(".k-text[data-wrapped]")) fitter.observe(each);
   return probe(made, { role: "component", name: "Tooltip", variant, fixed: { width: false, height: false } }, { floats: true });
 }
 
@@ -148,6 +189,12 @@ export interface FloatOptions {
   /** Shown whatever the pointer and the keyboard do: a sample of the card over its control. */
   readonly shown?: boolean;
   readonly shows?: TipShows;
+  /**
+   * The box the card keeps inside, by a selector its control is in (`.k-panel-page`): a card too
+   * wide to hang from either end of its control slides over until it fits, as the QML `Tooltip`'s
+   * `within` keeps it.
+   */
+  readonly within?: string;
 }
 
 /**
@@ -155,7 +202,8 @@ export interface FloatOptions {
  * (or its end, for a control at a panel's end, so the card stays on the panel), taking no room in the
  * layout: the toolbar or header around the control never moves. It shows while the control is
  * hovered, focused from the keyboard or pinned lit, and fades over `short`. Returns the anchor that
- * holds both, which goes where the control would.
+ * holds both, which goes where the control would. Under the card, while it shows, lies the surface
+ * of the glass its control is on (`tipUnder`), so its own glass blurs that too.
  */
 export function floatingTooltip(control: HTMLElement, tip: HTMLElement, options: FloatOptions = {}): HTMLElement {
   const anchor = document.createElement("span");
@@ -163,7 +211,8 @@ export function floatingTooltip(control: HTMLElement, tip: HTMLElement, options:
   tip.dataset.side = options.side ?? "below";
   tip.dataset.held = options.held ?? "start";
   tip.toggleAttribute("data-shown", options.shown ?? false);
-  anchor.append(control, tip);
+  anchor.append(control, tip, tipUnder(tip));
+  if (options.within) keepWithin(anchor, tip, options.within);
   if (options.shows === "pressed") {
     anchor.dataset.shows = "pressed";
     let gone = 0;
@@ -177,6 +226,51 @@ export function floatingTooltip(control: HTMLElement, tip: HTMLElement, options:
   return anchor;
 }
 
+/** How many cards have a surface laid under them: each one is named for its place, for that layer. */
+let tips = 0;
+
+/**
+ * What the glass of the card `tip` sees under it (`k-tip-under`): the surface its control's words
+ * lie on, laid under them over the card's box exactly, shown as the card is. A backdrop filter sees
+ * only what is drawn inside its backdrop root, the nearest box with a clip path, a mask, a filter or
+ * an opacity (a card's content box clips), and a card's glass lies in a layer of its own: without
+ * it, what lies bare under the card would read through it sharp, between its own blurred copies.
+ * The shell's glass does the same (`under` in QML's `Glass`). Returns the layer, which goes beside
+ * the card, after it.
+ */
+export function tipUnder(tip: HTMLElement): HTMLElement {
+  const under = document.createElement("span");
+  under.className = "k-tip-under";
+  const name = `--k-tip-${++tips}`;
+  tip.style.setProperty("anchor-name", name);
+  under.style.setProperty("position-anchor", name);
+  return under;
+}
+
+/** Slides `tip` along until it is inside the box `within` names, each time it or that box resizes. */
+function keepWithin(anchor: HTMLElement, tip: HTMLElement, within: string): void {
+  let watched: Element | null = null;
+  const keep = new ResizeObserver(() => {
+    const room = anchor.closest(within);
+    if (!room) return;
+    if (room !== watched) {
+      watched = room;
+      keep.observe(room);
+    }
+    tip.style.removeProperty("left");
+    tip.style.removeProperty("right");
+    const bounds = room.getBoundingClientRect();
+    const card = tip.getBoundingClientRect();
+    const shift = card.left < bounds.left ? bounds.left - card.left : card.right > bounds.right ? bounds.right - card.right : 0;
+    if (shift === 0) return;
+    // In the anchor's own pixels, which a screen drawn scaled makes differ from the page's.
+    const ratio = anchor.offsetWidth / (anchor.getBoundingClientRect().width || 1);
+    tip.style.left = `${(card.left + shift - anchor.getBoundingClientRect().left) * ratio}px`;
+    tip.style.right = "auto";
+  });
+  keep.observe(tip);
+}
+
 /** How many terms are on the page: each one's anchor is named for its place. */
 let terms = 0;
 
@@ -184,7 +278,8 @@ let terms = 0;
  * `sentence`, a text, with `term` (one of its words, as `term()` makes it) explained on `tip`: the
  * card floats `space.s8` above the word, from its start, over whatever is there, and shows while the
  * word is hovered or focused from the keyboard. Returns the room that holds both, which goes where
- * the sentence would.
+ * the sentence would. Under the card, while it shows, lies the surface the sentence is on
+ * (`tipUnder`).
  */
 export function termed(sentence: HTMLElement, term: HTMLElement, tip: HTMLElement, options: { readonly shown?: boolean } = {}): HTMLElement {
   const name = `--k-term-${++terms}`;
@@ -193,7 +288,7 @@ export function termed(sentence: HTMLElement, term: HTMLElement, tip: HTMLElemen
   tip.toggleAttribute("data-shown", options.shown ?? false);
   const room = document.createElement("span");
   room.className = "k-term-room";
-  room.append(sentence, tip);
+  room.append(sentence, tip, tipUnder(tip));
   return room;
 }
 

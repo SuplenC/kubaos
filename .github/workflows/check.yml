@@ -16,9 +16,11 @@
 # - qml: `just qml-test`.
 # - design: `just shots-test`, `just design-check-ui` (the lint, contrast,
 #   the specimen's geometry and QML's parity).
-# - mockups, gated: `just mockups-checked`, when the mockups' inputs change.
-#   Not on a push to main. It reads the design job's caches and saves none
-#   of its own, so the push to main still saves every cache.
+# - mockups and mockups players, gated: the two halves of `just
+#   mockups-checked` (`just mockups-checked frames`, `just mockups-checked
+#   players`, the latter in eight shards), when the mockups' inputs change. Not on a push to main. They
+#   read the design job's caches and save none of their own, so the push to
+#   main still saves every cache.
 # - apps verify, gated: `just apps-verify` on the apps a pull request changes
 #   (their folders, or their vendor repositories' pins), against the vendors'
 #   servers; every app when the check itself changes, an outage on a pin the
@@ -90,7 +92,8 @@ jobs:
           fetch-depth: 0
 
       # The mockups' inputs: the site and the tokens (design/), the shell
-      # whose surfaces it mocks, the crates its check builds and compares
+      # whose surfaces it mocks and the QML library whose parts it holds the
+      # mockups to, the crates its check builds and compares
       # with, the pictures it reads (branding/, Kōbō's assets, the boot
       # splash and GRUB theme), the workspace's manifests and toolchain, the
       # recipes, the flake that pins Node and Chromium, the setup action and
@@ -109,7 +112,7 @@ jobs:
           printf '%s\n' "$changed"
           any() { grep -qE "$1" <<<"$changed" && echo true || echo false; }
           {
-            echo "mockups=$(any '^(design/|config/quickshell/|crates/kubaos-(ui|tokens|specimen|geometry)/|crates/kubaos-kobo/assets/|branding/|system/files/(plymouth|grub)/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|justfile$|flake\.(nix|lock)$|\.github/actions/|\.github/workflows/check\.yml$)')"
+            echo "mockups=$(any '^(design/|qml/|config/quickshell/|crates/kubaos-(ui|tokens|specimen|geometry)/|crates/kubaos-kobo/assets/|branding/|system/files/(plymouth|grub)/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|justfile$|flake\.(nix|lock)$|\.github/actions/|\.github/workflows/check\.yml$)')"
             echo "apps=$(any '^(apps/|system/packages\.toml$|system/files/apt/sources\.list\.d/)')"
             echo "apps-all=$(any '^crates/kubaos-apps-verify/')"
           } >>"$GITHUB_OUTPUT"
@@ -307,9 +310,17 @@ jobs:
     name: mockups
     needs: changes
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # The QML specimen's "Shell only" frames, then every checked page drawn at
+    # each scale in both modes, one after the other and two pages at once: a
+    # hosted runner has 16 GB, and the pages that draw a whole desktop
+    # (`wallpaper`, `overview`, `power-menu`) take 15 GB between them drawn
+    # four at once, 8 GB drawn two at once. The runner is shut down when its
+    # memory runs out.
+    timeout-minutes: 120
     env:
       NEEDED: ${{ needs.changes.outputs.mockups }}
+      MOCKUPS_SHELL_FRAMES_FIRST: 1
+      MOCKUPS_JOBS: 2
     steps:
       - name: Check out
         if: env.NEEDED == 'true'
@@ -326,7 +337,55 @@ jobs:
 
       - name: Mockup pages
         if: env.NEEDED == 'true'
-        run: nix develop --command just mockups-checked
+        run: nix develop --command just mockups-checked frames
+
+      - name: Not needed
+        if: env.NEEDED != 'true'
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [[ $EVENT == push ]]; then
+            echo "A push to main: its pull request checked the mockups."
+          else
+            echo "No input of the mockups' check changed."
+          fi
+
+  mockups-players:
+    name: mockups players ${{ matrix.shard }}/8
+    needs: changes
+    runs-on: ubuntu-latest
+    # Every motion player of the checked pages seeked, beside the mockups
+    # job's drawing, which it doesn't need. Two and a half hours on one hosted
+    # runner, so eight jobs share the pages in their settings out, every
+    # eighth (`--shard K/8`): twenty to fifty-five minutes each. The pages
+    # that draw a whole desktop (`wallpaper`, `power-menu`, `overview`) take
+    # up to forty minutes a setting, and a slice that holds several of their
+    # heaviest runs past an hour. Each lets the others finish when it fails,
+    # so every slice says what it found.
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      NEEDED: ${{ needs.changes.outputs.mockups }}
+    steps:
+      - name: Check out
+        if: env.NEEDED == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The design job's caches: the same devshell, and the crates the
+      # mockups' check builds are a part of the design job's.
+      - name: Set up
+        if: env.NEEDED == 'true'
+        uses: ./.github/actions/setup
+        with:
+          name: design
+          cargo: true
+
+      - name: Motion players
+        if: env.NEEDED == 'true'
+        run: nix develop --command just mockups-checked players --shard ${{ matrix.shard }}/8
 
       - name: Not needed
         if: env.NEEDED != 'true'
@@ -435,10 +494,12 @@ jobs:
         run: test/credits/check .
 
   # Always runs: a required check that is skipped counts as passed, so this
-  # one runs on the others' failure or cancellation too, and fails.
+  # one runs on the others' failure or cancellation too, and fails. The
+  # players' eight shards are one entry of `needs`, a success only when every
+  # shard is one.
   check:
     name: check (x86_64-linux)
-    needs: [changes, flake, lint, nextest, nextest-slow, qml, design, mockups, apps-verify, shellcheck, system-files]
+    needs: [changes, flake, lint, nextest, nextest-slow, qml, design, mockups, mockups-players, apps-verify, shellcheck, system-files]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

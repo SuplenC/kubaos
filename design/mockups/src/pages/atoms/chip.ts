@@ -184,6 +184,6 @@ export default page({
       { part: "Near glow", token: "focus-near" },
       { part: "Far glow", token: "focus-far" },
     ],
-    reflow: doesntApply("as wide as its content: it never stretches or wraps."),
+    reflow: doesntApply("as wide as its content, at most its room: it never stretches or wraps, and past its room its label ends in an ellipsis."),
   },
 });

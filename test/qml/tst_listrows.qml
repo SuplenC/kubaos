@@ -46,6 +46,9 @@ TestCase {
         keys.vimKeys = true;
         keys.fieldKeys = false;
         keys.orientation = ListView.Vertical;
+        keys.highlightFollowsCurrentItem = true;
+        keys.topMargin = 0;
+        keys.bottomMargin = 0;
         keys.currentIndex = 0;
         suite.activated = [];
         keys.forceActiveFocus();
@@ -96,6 +99,42 @@ TestCase {
         keys.jump(3);
 
         compare(keys.currentIndex, 4);
+    }
+
+    function test_the_row_the_keys_reach_stops_clear_of_the_edges_data(): var {
+        return [
+            {
+                tag: "the view follows it",
+                follows: true
+            },
+            {
+                tag: "the view scrolls for the keys alone",
+                follows: false
+            }
+        ];
+    }
+
+    function test_the_row_the_keys_reach_stops_clear_of_the_edges(data) {
+        const inset = K.Tokens.space.s12;
+        keys.highlightFollowsCurrentItem = data.follows;
+        keys.topMargin = inset;
+        keys.bottomMargin = inset;
+        const below = () => keys.contentY + keys.height - keys.currentItem.y - keys.currentItem.height;
+        const above = () => keys.currentItem.y - keys.contentY;
+
+        for (let i = 0; i < 12; i++)
+            keyClick(Qt.Key_Down);
+        tryVerify(() => Math.abs(below() - inset) < 1, 5000, "a row under the fold");
+
+        keyClick(Qt.Key_End);
+        tryVerify(() => Math.abs(below() - inset) < 1, 5000, "the last row");
+
+        for (let i = 0; i < 12; i++)
+            keyClick(Qt.Key_Up);
+        tryVerify(() => Math.abs(above() - inset) < 1, 5000, "a row over the fold");
+
+        keyClick(Qt.Key_Home);
+        tryVerify(() => Math.abs(above() - inset) < 1, 5000, "the first row");
     }
 
     function test_enter_presses_the_current_row_once() {

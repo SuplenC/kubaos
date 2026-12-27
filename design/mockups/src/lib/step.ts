@@ -9,8 +9,8 @@
 // To do is a Neutral chip, done an Accent chip with a check (a Neutral one on the selected row,
 // where the accent's tint leaves its label under 4.5:1), an action a Filled chip with its symbol;
 // the current step is the selected row, on `secondary_container`. In a rail the symbol is lit in
-// `primary` once its step is reached, glowing at night, the current one humming while it runs, and
-// the current row is a quiet fill. A pressable step is a
+// `primary` once its step is reached, glowing at night, humming while its step's work runs,
+// whichever step it is, and the current row is a quiet fill. A pressable step is a
 // control: focused from the keyboard, the accent's tube inside its edge with the glow outside at
 // night; hovered and pressed, the state layer over its fill, quiet, with no line and no glow.
 //
@@ -53,7 +53,7 @@ export interface StepOptions {
   readonly selected?: boolean;
   /** It takes a press. */
   readonly pressable?: boolean;
-  /** The current step's work is running (the install): in a rail, its symbol hums. */
+  /** Its step's work is running (the install), whichever step it is: in a rail, its symbol hums. */
   readonly running?: boolean;
   readonly box?: StepBox;
   readonly pinned?: Pinned;
@@ -101,6 +101,14 @@ function bead(symbol: Element): HTMLElement {
   return box;
 }
 
+/** Puts a step's chip under its words, the last line of their stack, or back at the row's end. */
+function placeChip(element: Element, under: boolean): void {
+  const line = element.firstElementChild;
+  const chip = line?.querySelector(":scope > .k-chip, :scope > .k-stack > .k-chip");
+  const place = under ? line?.querySelector(":scope > .k-stack") : line;
+  if (chip && place && chip.parentElement !== place) place.append(chip);
+}
+
 /**
  * Puts `end` under the words while the room beside it would leave the title less than its first
  * word. The room is the row's less the symbol, the chip and the gaps, read from layout, which the
@@ -117,8 +125,9 @@ function chipGivesWay(element: HTMLElement, line: HTMLElement, end: HTMLElement,
     const room = line.clientWidth - symbol - between - end.offsetWidth;
     element.toggleAttribute("data-chip-under", room < Math.ceil(advance("body_strong", first) * scale));
     // Steps side by side in a list keep their chips in one column: one under puts them all under.
-    const list = element.parentElement;
-    list?.toggleAttribute("data-chips-under", [...list.children].some((each) => each.hasAttribute("data-chip-under")));
+    const steps = [...(element.parentElement?.children ?? [element])].filter((each) => each.matches(".k-step"));
+    const under = steps.some((each) => each.hasAttribute("data-chip-under"));
+    for (const each of steps) placeChip(each, under);
   }).observe(line);
 }
 
@@ -158,7 +167,7 @@ export function step(options: StepOptions): HTMLElement {
     pressable(element, true);
     pin(element, options.pinned);
   }
-  const named = variant(state.is, options.icon ? "icon" : "", options.mark ? "mark" : "", options.failed ? "failed" : "", options.running ? "running" : "");
+  const named = variant(state.is, options.icon ? "icon" : "", two ? "two-line" : "", options.mark ? "mark" : "", options.failed ? "failed" : "", options.running ? "running" : "");
   return probe(element, { role: "component", name: "Step", variant: named, fixed: { width: false, height: false } });
 }
 

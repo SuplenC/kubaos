@@ -15,8 +15,16 @@ const SCREENS: &str = "0\teDP-1\tpanel\tBOE 0x0BCA\n\
                        3\tDP-8\t2\tDell Inc. DELL U2724D 1A2B3C4\n\
                        4\tDP-9\t1\tDell Inc. DELL U2724D 5D6E7F8\n";
 
+/// The positions' Items, which go to each group.
+fn positions(desk: &Desk) -> Vec<Item> {
+    desk.items()
+        .into_iter()
+        .filter(|item| item.id.starts_with(PREFIX))
+        .collect()
+}
+
 fn titles(desk: &Desk) -> Vec<String> {
-    desk.items().into_iter().map(|item| item.title).collect()
+    positions(desk).into_iter().map(|item| item.title).collect()
 }
 
 #[test]
@@ -83,7 +91,7 @@ fn reading_the_file_gives_its_positions() {
     let file = dir.path().join("workspace-screens");
     fs::write(&file, SCREENS).unwrap();
 
-    assert_eq!(Desk::read(&file).items().len(), 4);
+    assert_eq!(titles(&Desk::read(&file)).len(), 4);
 }
 
 #[test]
@@ -151,7 +159,9 @@ fn a_screen_waiting_at_two_positions_gets_one_item_the_first_from_the_left() {
 
 #[test]
 fn a_position_named_twice_keeps_its_first_line() {
-    let items = Desk::parse("0\teDP-1\tpanel\tBOE 0x0BCA\n3\tDP-1\t1\tA\n5\tDP-2\t1\tB\n").items();
+    let items = positions(&Desk::parse(
+        "0\teDP-1\tpanel\tBOE 0x0BCA\n3\tDP-1\t1\tA\n5\tDP-2\t1\tB\n",
+    ));
 
     assert_eq!(items.len(), 2);
     assert_eq!(items[1].subtitle.as_deref(), Some("Workspaces 31-40, on A (DP-1)"));
@@ -159,7 +169,7 @@ fn a_position_named_twice_keeps_its_first_line() {
 
 #[test]
 fn a_position_named_twice_apart_keeps_its_first_line() {
-    let items = Desk::parse("3\tDP-1\t1\tA\n1\t\t2\tB\n5\tDP-2\t1\tC\n").items();
+    let items = positions(&Desk::parse("3\tDP-1\t1\tA\n1\t\t2\tB\n5\tDP-2\t1\tC\n"));
 
     assert_eq!(items.len(), 2);
     assert_eq!(items[0].subtitle.as_deref(), Some("Workspaces 31-40, on A (DP-1)"));
@@ -359,7 +369,11 @@ fn a_groups_file_that_doesnt_read_gives_no_pin_or_name_items() {
 
     let desk = Desk::parse(HOME).with_groups_file(file);
 
-    assert_eq!(ids(&desk), ["desk:panel", "desk:1", "desk:2"]);
+    assert!(ids(&desk).iter().all(|id| {
+        !["desk-pin:", "desk-unpin:", "desk-name:"]
+            .iter()
+            .any(|edit| id.starts_with(edit))
+    }));
 }
 
 #[test]
@@ -376,4 +390,52 @@ fn an_action_that_isnt_the_items_is_refused() {
             .is_err()
     );
     assert_eq!(fs::read_to_string(&file).unwrap(), HOME_GROUPS);
+}
+
+#[test]
+fn the_shown_workspace_can_be_moved_to_each_group() {
+    let desk = Desk::parse(HOME);
+    let runner = FakeRunner::default();
+
+    let ran = desk.run("desk-move:1", MOVE, &no_arguments(), &runner);
+
+    assert_eq!(find(&desk, "desk-move:1").title, "Move this workspace to group 1: Left");
+    assert_eq!(
+        find(&desk, "desk-move:panel").title,
+        "Move this workspace to the laptop panel's group"
+    );
+    assert!(matches!(ran, Ok(Ran::Close)));
+    assert_eq!(
+        launched(&runner),
+        [["hyprctl", "dispatch", "dot.workspaces.move_to_group(4)"]]
+    );
+}
+
+#[test]
+fn the_shown_workspaces_group_can_be_moved_to_each_screen_plugged_in() {
+    let desk = Desk::parse(SCREENS);
+    let runner = FakeRunner::default();
+
+    let ran = desk.run("desk-group-to:2", MOVE, &no_arguments(), &runner);
+
+    assert_eq!(
+        ids(&desk)
+            .into_iter()
+            .filter(|id| id.starts_with("desk-group-to:"))
+            .collect::<Vec<_>>(),
+        ["desk-group-to:panel", "desk-group-to:1", "desk-group-to:2"]
+    );
+    assert_eq!(
+        find(&desk, "desk-group-to:2").title,
+        "Move this workspace group to Dell Inc. DELL U2724D 1A2B3C4"
+    );
+    assert!(matches!(ran, Ok(Ran::Close)));
+    assert_eq!(
+        launched(&runner),
+        [[
+            "hyprctl",
+            "dispatch",
+            "dot.workspaces.move_group_to_monitor(nil, \"DP-8\")"
+        ]]
+    );
 }

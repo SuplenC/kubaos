@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # test/dot-session-test: `scripts/dot-session shell` with `qs` and
 # `systemd-cat` stubbed and a runtime dir of the test's own, so nothing
-# reaches the live session.
+# reaches the live session; and `leave` with a PATH of stubs alone, so no
+# systemctl, loginctl or busctl but the stubs can be reached.
 #
 #   test/dot-session-test REPO
 #
@@ -45,3 +46,84 @@ if ((runs != 2)); then
   exit 1
 fi
 echo "ok   a shell that dies comes back though the log stream broke"
+
+# leave: logind's answer from a stub busctl, every systemctl and loginctl a stub that only writes
+# down how it was called. The PATH holds the stubs and the few tools the script needs, nothing
+# else: a call the stubs miss fails rather than reaching the machine.
+LEAVE="$SCRATCH/leave"
+mkdir -p "$LEAVE/bin"
+for tool in readlink id timeout; do
+  ln -s "$(command -v "$tool")" "$LEAVE/bin/$tool"
+done
+for tool in systemctl loginctl; do
+  cat >"$LEAVE/bin/$tool" <<STUB
+#!$(command -v bash)
+echo "$tool \$*" >>"$LEAVE/calls"
+STUB
+done
+# Answers the Can* call from $LEAVE/answer and BlockInhibited from $LEAVE/blocked, failing as
+# a bus that won't answer does where there is no such file. Builtins only: the PATH holds no cat.
+cat >"$LEAVE/bin/busctl" <<STUB
+#!$(command -v bash)
+case "\$1" in
+  call) [[ -e "$LEAVE/answer" ]] || exit 1; echo "s \"\$(<"$LEAVE/answer")\"" ;;
+  get-property) [[ -e "$LEAVE/blocked" ]] || exit 1; echo "s \"\$(<"$LEAVE/blocked")\"" ;;
+  *) exit 1 ;;
+esac
+STUB
+chmod +x "$LEAVE/bin/systemctl" "$LEAVE/bin/loginctl" "$LEAVE/bin/busctl"
+
+# leave ANSWER BLOCKED ARGS...: runs `dot-session leave ARGS...` with logind answering ANSWER to
+# Can* and BLOCKED to BlockInhibited, `-` for a read that fails, and no session id whatever the
+# session running the test has; prints its exit code, the calls in $LEAVE/calls.
+leave() {
+  rm -f "$LEAVE/answer" "$LEAVE/blocked"
+  [[ $1 == - ]] || printf '%s' "$1" >"$LEAVE/answer"
+  [[ $2 == - ]] || printf '%s' "$2" >"$LEAVE/blocked"
+  shift 2
+  : >"$LEAVE/calls"
+  local code=0
+  PATH="$LEAVE/bin" XDG_RUNTIME_DIR="$SCRATCH/run" XDG_SESSION_ID='' "$(command -v bash)" "$REPO/scripts/dot-session" leave "$@" >/dev/null 2>&1 || code=$?
+  echo "$code"
+}
+
+bad=0
+check() {
+  if [[ $2 == "$3" ]]; then
+    echo "ok   $1"
+  else
+    echo "FAIL $1: got [$2], wanted [$3]"
+    bad=1
+  fi
+}
+
+calls() { tr '\n' ';' <"$LEAVE/calls"; }
+stops='systemctl --user stop graphical-session.target;'
+
+# systemd 259: "yes" while an app's block lock is listed, where polkit lets the user skip locks.
+code=$(leave yes shutdown poweroff)
+check "a power off an app's lock holds stops nothing, though logind says yes" "$code $(calls)" "75 "
+code=$(leave yes sleep:shutdown:idle reboot)
+check "a reboot a lock among others holds stops nothing" "$code $(calls)" "75 "
+code=$(leave yes shutdown poweroff --anyway)
+check "a power off past the locks stops the session, then skips them" "$code $(calls)" \
+  "0 ${stops}systemctl --check-inhibitors=no poweroff;"
+code=$(leave inhibited - reboot --anyway)
+check "a newer systemd's inhibited goes past the locks too" "$code $(calls)" \
+  "0 ${stops}systemctl --check-inhibitors=no reboot;"
+code=$(leave inhibited "" poweroff)
+check "an inhibited answer stops nothing without --anyway" "$code $(calls)" "75 "
+code=$(leave challenge "" reboot --anyway)
+check "a reboot polkit would ask for stops nothing, even past the locks" "$code $(calls)" "75 "
+code=$(leave yes - reboot)
+check "a reboot whose locks can't be read stops nothing" "$code $(calls)" "75 "
+code=$(leave - "" poweroff)
+check "a power off logind doesn't answer stops nothing" "$code $(calls)" "75 "
+code=$(leave yes sleep:handle-lid-switch reboot)
+check "a lock on sleep alone lets a reboot on" "$code $(calls)" "0 ${stops}systemctl reboot;"
+code=$(leave yes "" reboot)
+check "a reboot logind takes stops the session, then reboots" "$code $(calls)" "0 ${stops}systemctl reboot;"
+code=$(leave - - logout)
+check "a log out asks logind nothing" "$code $(calls)" "0 ${stops}loginctl terminate-session ;"
+exit "$bad"
+

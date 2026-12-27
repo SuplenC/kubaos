@@ -157,6 +157,10 @@ step "System keyboard layout changeable by an admin at the machine (polkit, pkex
 install_keyboard_writer
 
 # --------------------------------------------------------------------------
+step "The power menu's Quit anyway past the apps' locks (polkit)"
+install_leave_rule
+
+# --------------------------------------------------------------------------
 step "Snapshot"
 snap_create "hyprland base"
 

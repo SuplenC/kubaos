@@ -92,6 +92,7 @@
 
 /* A caption longer than the line breaks between words before it pushes past the bar's end. */
 .k-progress-caption > .k-row {
+  flex: 0 1 auto;
   min-width: 0;
 }
 
@@ -125,7 +126,6 @@
   align-self: stretch;
   justify-content: center;
   align-items: center;
-  min-height: var(--room-height, auto);
 }
 
 .k-progress-panel-column {
@@ -270,8 +270,10 @@
   transition: --log-open var(--motion-medium) var(--easing-emphasized_decel);
 }
 
+/* Shut, the log isn't drawn at all. */
 .k-log-room > .k-log {
   margin-top: var(--log-gap);
+  opacity: clamp(0, calc(var(--log-open) * 1000000), 1);
 }
 
 [data-sequence] .k-log-room,
@@ -422,31 +424,6 @@
 .k-step > .k-row {
   flex: 1 1 0;
   min-width: 0;
-}
-
-/* Too narrow for the chip beside the title's first word: the chip goes under the words, at their
-   start, a line of the words' own pitch below them; the symbol stays centred down the whole. In a
-   list, one step's chip going under takes every step's, so the chips keep one column. */
-:is(.k-step[data-chip-under], [data-chips-under] > .k-step) > .k-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--space-s4) var(--space-s12);
-}
-
-:is(.k-step[data-chip-under], [data-chips-under] > .k-step) > .k-row:has(> .k-stack:first-child) {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-:is(.k-step[data-chip-under], [data-chips-under] > .k-step) > .k-row > :is(.k-stack, .k-chip) {
-  grid-column: -2 / -1;
-}
-
-:is(.k-step[data-chip-under], [data-chips-under] > .k-step) > .k-row > .k-chip {
-  justify-self: start;
-}
-
-:is(.k-step[data-chip-under], [data-chips-under] > .k-step) > .k-row > :first-child:not(.k-stack) {
-  grid-row: 1 / span 2;
 }
 
 .k-step[data-box="rail"] {

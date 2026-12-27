@@ -9,8 +9,17 @@ import { doesntApply, type Easing, type Move, type NonEmpty, nonEmpty, page, typ
 import { onGlass } from "./bar-parts.ts";
 import { type Group, type Marks, SHOTS_GROUPS, workspaces as part, type WorkspacesOptions } from "./workspaces.ts";
 
-/** The workspaces on a piece of the bar's glass, as the bar holds them. */
-const workspaces = (options: WorkspacesOptions = {}) => onGlass(part(options));
+/**
+ * The workspaces on a piece of the bar's glass, as the bar holds them. A menu hangs under the
+ * glass, as it does under the bar, its start at the slot it opened on.
+ */
+function workspaces(options: WorkspacesOptions = {}): HTMLElement {
+  const made = part(options);
+  if (!made.classList.contains("shell-ws-room")) return onGlass(made);
+  made.prepend(onGlass(made.firstElementChild!));
+  made.style.setProperty("--ws-menu-inset", "var(--space-s12)");
+  return made;
+}
 
 /** The marks' choices, as the setting names them, and what each draws. */
 const FORMS: readonly { readonly name: string; readonly options: WorkspacesOptions }[] = [
@@ -62,14 +71,14 @@ const LIFTS = discMove("Lifted onto its disc", "Pressed and moved `space.s8`: th
 const SNAPS = discMove("Snapped onto a place", "Its magnet reached: the disc eases from the hand onto the place over `medium` on `standard_decel`.", "workspace 4", "medium", "standard_decel", () => workspaces({ groups: LIVE, drag: { id: 4, to: { block: 0, index: 1 } } }));
 const DROPS = discMove("Dropped", "Let go: the disc flies from the hand into its place over `medium` on `emphasized_decel`.", "workspace 4", "medium", "emphasized_decel", () => workspaces({ groups: LIVE, drag: { id: 4, to: { block: 0, index: 1 } } }));
 
-const SLIDE: Tracks = [{ part: "its content", on: "the windows of 3, now 2", target: '.shell-ws-slot[data-key="w3@0"]', property: "--ws-slide", from: 1, to: 0, duration: "medium", curve: "standard_decel" }];
+const SLIDE: Tracks = [{ part: "its content", on: "the windows of 3, now 4", target: '.shell-ws-slot[data-key="w3@0"]', property: "--ws-slide", from: -1, to: 0, duration: "medium", curve: "standard_decel" }];
 const SLIDES: Move = {
   name: "The cells between sliding over",
   what: "Its place moved: each cell between slides a place over `medium` on `standard_decel`.",
   tracks: SLIDE,
   reduced: atOnce(SLIDE),
   back: "plays",
-  sample: () => workspaces({ groups: LIVE, drag: { id: 2, to: { block: 0, index: 3 } } }),
+  sample: () => workspaces({ groups: LIVE, drag: { id: 4, to: { block: 0, index: 1 } } }),
 };
 
 const CROSSING: Tracks = [{ part: "its place", on: "Desk's new place", target: '.shell-ws-slot[data-kind="hole"]', property: "--present", from: 0, to: 1, duration: "medium", curve: "standard_decel" }];
@@ -216,6 +225,11 @@ export default page<State>({
         { name: "Delete held", for: "`error` sweeps across; acts when full", sample: () => workspaces({ groups: LIVE, menu: { workspace: 3, holding: 0.6 } }) },
         { name: "Delete group, borrowed", for: "Desk's windows close and the whole group goes", sample: () => workspaces({ groups: LIVE, menu: { group: 1, holding: 0.6 } }) },
         { name: "Delete group, the screen's own", for: "its windows close; one empty workspace stays", sample: () => workspaces({ groups: LIVE, menu: { group: 0, holding: 0.6 } }) },
+        { name: "Move to group, open", for: "the other groups, Back first", sample: () => workspaces({ groups: LIVE, menu: { workspace: 3, list: "group" } }) },
+        { name: "Move to screen, the screen's own", for: "every other screen", sample: () => workspaces({ groups: LIVE, menu: { group: 0, list: "screen" } }) },
+        { name: "Move to screen, borrowed", for: "every screen, this one too: it joins its group", sample: () => workspaces({ groups: LIVE, menu: { group: 1, list: "screen" } }) },
+        { name: "Move to screen, one screen", for: "the screen's own group has nowhere to go: off", sample: () => workspaces({ groups: LIVE, screens: ["Laptop"], menu: { group: 0 } }) },
+        { name: "Renaming", for: "Rename: Desk's name typed over in place, all of it selected", sample: () => workspaces({ groups: LIVE, renaming: 1 }) },
       ],
     },
   ],

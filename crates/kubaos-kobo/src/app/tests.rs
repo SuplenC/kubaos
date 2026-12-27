@@ -1,3 +1,5 @@
+use kubaos_core::config::DiskTarget;
+
 use super::*;
 use crate::battery::Supply;
 
@@ -219,7 +221,7 @@ fn every_screen_opens_the_power_menu_from_the_keyboard() {
         open_menu_with_keys(&mut app);
 
         assert!(app.power.is_some(), "no power menu on {screen:?}");
-        assert_eq!(app.focus, Some(F::PowerCancel), "{screen:?}");
+        assert_eq!(app.focus, Some(F::PowerOff), "{screen:?}");
         assert_eq!(app.screen, screen, "opening the menu left {screen:?}");
         assert_eq!(
             app.hold, None,
@@ -260,12 +262,18 @@ fn every_screen_draws_a_clickable_power_button() {
     }
 }
 
+/// The window as the menu's glass is handed it, with nothing in it.
+fn window_picture() -> kubaos_ui::elevation::Snapshot {
+    iced::window::Screenshot::new(vec![0; 1280 * 800 * 4], Size::new(1280, 800), 1.0).into()
+}
+
 #[test]
 fn the_open_menu_draws_its_choices_and_keeps_clicks_from_the_screen_behind() {
     use iced_test::simulator::Simulator;
     let (mut app, _) = recorded(Recorder::default());
     let _ = app.go(Screen::Language);
     let _ = app.update_inner(Message::Click(F::Power));
+    let _ = app.update_inner(Message::PowerBehind(window_picture()));
     let mut ui = Simulator::with_size(
         iced::Settings::default(),
         Size::new(1280.0, 800.0),
@@ -284,8 +292,34 @@ fn the_open_menu_draws_its_choices_and_keeps_clicks_from_the_screen_behind() {
             _ => None,
         })
         .collect();
-    // The last click lands on the scrim over Continue, which closes the menu.
-    assert_eq!(clicks, [F::PowerOff, F::PowerRestart, F::PowerCancel, F::PowerCancel]);
+    // The last click lands on the scrim over Continue, and does nothing.
+    assert_eq!(clicks, [F::PowerOff, F::PowerRestart, F::PowerCancel]);
+}
+
+#[test]
+fn a_menu_whose_window_is_never_taken_opens_anyway() {
+    use iced_test::simulator::Simulator;
+    let (mut app, _) = recorded(Recorder::default());
+    let _ = app.update_inner(Message::Click(F::Power));
+    let look = app.look();
+    let opacity = |app: &App| crate::view::power_shown(app).map(|shown| shown.opacity(&look));
+    assert_eq!(opacity(&app), Some(0.0), "the window is taken before the menu shows");
+
+    let arrived = app.now + BEHIND_WAIT + look.motion.duration(tokens::Duration::Long);
+    let _ = app.update_inner(Message::Tick(arrived));
+    assert_eq!(opacity(&app), Some(1.0));
+
+    // It comes late: the menu is in it.
+    let _ = app.update_inner(Message::PowerBehind(window_picture()));
+    assert!(app.power_behind.is_none());
+
+    let mut ui = Simulator::with_size(
+        iced::Settings::default(),
+        Size::new(1280.0, 800.0),
+        crate::view::view(&app),
+    );
+    ui.click("Cancel").expect("a Cancel button");
+    assert!(ui.into_messages().any(|m| matches!(m, Message::Click(F::PowerCancel))));
 }
 
 #[test]
@@ -313,7 +347,7 @@ fn cancel_and_esc_close_the_menu_and_touch_nothing() {
     let _ = app.go(Screen::Timezone);
     app.focus = Some(F::Power);
 
-    press(&mut app, &[Key::Enter, Key::Enter]);
+    press(&mut app, &[Key::Enter, Key::Tab { shift: false }, Key::Enter]);
 
     assert!(app.power.is_none(), "Enter on Cancel closes the menu");
     assert_eq!(app.focus, Some(F::Power), "focus goes back where it was");
@@ -338,7 +372,7 @@ fn tab_and_arrows_stay_inside_the_menu() {
     let _ = app.update_inner(Message::Click(F::Power));
 
     press(&mut app, &[Key::Tab { shift: false }]);
-    assert_eq!(app.focus, Some(F::PowerRestart));
+    assert_eq!(app.focus, Some(F::PowerCancel), "Tab wraps inside the menu");
     press(
         &mut app,
         &[Key::Right {
@@ -346,9 +380,9 @@ fn tab_and_arrows_stay_inside_the_menu() {
             shift: false,
         }],
     );
-    assert_eq!(app.focus, Some(F::PowerOff));
+    assert_eq!(app.focus, Some(F::PowerRestart));
     press(&mut app, &[Key::Tab { shift: false }]);
-    assert_eq!(app.focus, Some(F::PowerCancel), "Tab wraps inside the menu");
+    assert_eq!(app.focus, Some(F::PowerOff));
     press(
         &mut app,
         &[Key::Left {
@@ -356,7 +390,7 @@ fn tab_and_arrows_stay_inside_the_menu() {
             shift: false,
         }],
     );
-    assert_eq!(app.focus, Some(F::PowerOff));
+    assert_eq!(app.focus, Some(F::PowerRestart));
 }
 
 #[test]
@@ -379,7 +413,7 @@ fn restart_before_the_install_restarts_at_once() {
     let _ = app.go(Screen::Welcome);
     let _ = app.update_inner(Message::Click(F::Power));
 
-    press(&mut app, &[Key::Tab { shift: false }, Key::Enter]);
+    press(&mut app, &[Key::Tab { shift: true }, Key::Enter]);
 
     wait_for(&recorder, "reboot");
     assert_eq!(recorder.calls(), ["reboot"]);
@@ -417,6 +451,8 @@ fn the_menu_while_installing_warns_the_disk_is_left_unbootable() {
     let disk = app.form.disk.clone().expect("a disk is picked");
 
     let copy = crate::view::power_copy(&app);
+
+    assert_eq!(app.focus, Some(F::PowerCancel), "a Danger dialog starts on Cancel");
 
     assert_eq!(copy.title, "Stop the install?");
     assert!(copy.danger);
@@ -491,7 +527,7 @@ fn a_refused_power_off_closes_the_menu_and_says_so() {
     assert!(app.power.is_none());
     assert!(app.shutting_down.is_none());
     assert_eq!(app.focus, Some(F::Power));
-    let (toast, _) = app.toast.as_ref().expect("a toast");
+    let toast = app.toasts.said().expect("a toast");
     assert!(toast.starts_with("Power off refused: no."), "{toast}");
 }
 
@@ -978,7 +1014,7 @@ fn the_last_layout_stays_and_a_toast_says_why() {
     press(&mut app, &[Key::Space]);
 
     assert_eq!(app.form.keymaps, ["us"]);
-    let toast = app.toast.as_ref().map(|(msg, _)| msg.as_str());
+    let toast = app.toasts.said();
     assert_eq!(toast, Some("Keep one layout at least."));
 }
 
@@ -990,4 +1026,159 @@ fn last_chance_lists_every_layout_the_default_first() {
     let _ = app.go(Screen::Summary);
 
     assert!(draws(&app, "English (US), Italian"));
+}
+
+/// The Disk screen on `disk`, as the user finds it.
+fn disk_screen(disk: &str) -> App {
+    let (mut app, _) = recorded(Recorder::default());
+    let _ = app.go(Screen::Disk);
+    app.set_selected(List::Disk, disk.to_string());
+    app
+}
+
+/// Where a click lands on a disk-mode card: on its title, or on its mark at that line's end.
+#[derive(Clone, Copy)]
+enum On {
+    Words,
+    Mark,
+}
+
+/// Clicks the disk-mode card titled `title` `on` its words or its mark, and hands the app what
+/// the click sends.
+fn click_mode_card(app: &mut App, title: &str, on: On) {
+    use iced_test::simulator::Simulator;
+    let messages: Vec<Message> = {
+        let mut ui = Simulator::with_size(
+            iced::Settings::default(),
+            Size::new(1280.0, 1600.0),
+            crate::view::view(app),
+        );
+        let words = ui
+            .find(title)
+            .unwrap_or_else(|e| panic!("no card titled {title}: {e}"))
+            .bounds();
+        // A card's title fills its line up to the mark, `space.s8` before it.
+        let at = match on {
+            On::Words => words.center(),
+            On::Mark => iced::Point::new(
+                words.x + words.width + f32::from(tokens::Space::S8.px()) + f32::from(tokens::Size::Check.px()) / 2.0,
+                words.y + f32::from(tokens::Type::Subheading.line()) / 2.0,
+            ),
+        };
+        ui.point_at(at);
+        let _ = ui.simulate([
+            iced::Event::Mouse(iced::mouse::Event::CursorMoved { position: at }),
+            iced::Event::Mouse(iced::mouse::Event::ButtonPressed(iced::mouse::Button::Left)),
+            iced::Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left)),
+        ]);
+        ui.into_messages().collect()
+    };
+    for message in messages {
+        let _ = app.update_inner(message);
+    }
+}
+
+/// What the install would do to the disk.
+fn target(app: &App) -> DiskTarget {
+    let probe = app.ready_probe().expect("the probe is in");
+    app.form.to_config(probe).disk.target
+}
+
+#[test]
+fn a_click_on_either_disk_mode_card_picks_it_and_the_install_follows() {
+    for on in [On::Words, On::Mark] {
+        let mut app = disk_screen("/dev/nvme0n1");
+
+        click_mode_card(&mut app, "Install alongside", on);
+
+        assert_eq!(app.form.disk_mode, Some(DiskMode::FreeSpace));
+        assert!(
+            matches!(target(&app), DiskTarget::FreeSpace { .. }),
+            "{:?}",
+            target(&app)
+        );
+
+        click_mode_card(&mut app, "Erase the whole disk", on);
+
+        assert_eq!(app.form.disk_mode, Some(DiskMode::Whole));
+        assert_eq!(target(&app), DiskTarget::Whole);
+    }
+}
+
+#[test]
+fn a_click_on_an_unavailable_install_alongside_leaves_the_disk_whole() {
+    for on in [On::Words, On::Mark] {
+        let mut app = disk_screen("/dev/sda");
+
+        click_mode_card(&mut app, "Install alongside", on);
+
+        assert_ne!(app.form.disk_mode, Some(DiskMode::FreeSpace));
+        assert_eq!(target(&app), DiskTarget::Whole);
+    }
+}
+
+#[test]
+fn space_on_the_picked_disk_mode_keeps_it() {
+    let mut app = disk_screen("/dev/nvme0n1");
+    let _ = app.update_inner(Message::DiskModePick(DiskMode::FreeSpace));
+
+    press(&mut app, &[Key::Space]);
+
+    assert_eq!(app.form.disk_mode, Some(DiskMode::FreeSpace));
+}
+
+#[test]
+fn up_and_down_leave_the_disk_mode_alone() {
+    let mut app = disk_screen("/dev/nvme0n1");
+    let _ = app.update_inner(Message::DiskModePick(DiskMode::FreeSpace));
+
+    press(&mut app, &[Key::Up, Key::Down, Key::PageUp, Key::PageDown]);
+
+    assert_eq!(app.form.disk_mode, Some(DiskMode::FreeSpace));
+    assert_eq!(app.focus, Some(F::DiskMode));
+}
+
+#[test]
+fn home_and_end_pick_the_disk_modes_at_the_ends() {
+    let mut app = disk_screen("/dev/nvme0n1");
+    let _ = app.update_inner(Message::DiskModePick(DiskMode::Whole));
+
+    press(&mut app, &[Key::Home { shift: false }]);
+    assert_eq!(app.form.disk_mode, Some(DiskMode::FreeSpace));
+
+    press(&mut app, &[Key::End { shift: false }]);
+    assert_eq!(app.form.disk_mode, Some(DiskMode::Whole));
+}
+
+#[test]
+fn home_on_an_unavailable_install_alongside_keeps_the_disk_whole() {
+    let mut app = disk_screen("/dev/sda");
+    let _ = app.update_inner(Message::DiskModePick(DiskMode::Whole));
+
+    press(&mut app, &[Key::Home { shift: false }]);
+
+    assert_eq!(app.form.disk_mode, Some(DiskMode::Whole));
+}
+
+#[test]
+fn the_disk_already_selected_keeps_its_picked_mode() {
+    // The top row's disk has another system on it, so its own default is to install alongside.
+    let mut app = disk_screen("/dev/nvme0n1");
+    let _ = app.update_inner(Message::DiskModePick(DiskMode::Whole));
+    app.set_focus(Some(F::DiskList));
+
+    press(&mut app, &[Key::Up, Key::Home { shift: false }]);
+    assert_eq!(app.form.disk.as_deref(), Some("/dev/nvme0n1"));
+    assert_eq!(app.form.disk_mode, Some(DiskMode::Whole), "the keys at the top row");
+
+    let _ = app.update_inner(Message::Pick(List::Disk, "/dev/nvme0n1".into()));
+    assert_eq!(app.form.disk_mode, Some(DiskMode::Whole), "a click on the selected row");
+
+    let _ = app.update_inner(Message::Pick(List::Disk, "/dev/sda".into()));
+    let _ = app.update_inner(Message::Pick(List::Disk, "/dev/nvme0n1".into()));
+    assert_eq!(
+        app.form.disk_mode,
+        Some(DiskMode::FreeSpace),
+        "another disk and back takes the default"
+    );
 }

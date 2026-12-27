@@ -3,8 +3,8 @@
 //!   kubaos depth on               depth for your own pictures; queues the current wallpaper
 //!   kubaos depth off              no depth for them; stops every waiting or running run
 //!   kubaos depth redo [PICTURE]   make the cut-out again, even when it is up to date
-//!   kubaos depth skip [PICTURE]   no cut-out on the picture; stops its run, removes its results
-//!   kubaos depth unskip [PICTURE] cut the picture out again; queues it
+//!   kubaos depth skip [PICTURE]   no cut-out on the picture; stops its run, keeps what it made
+//!   kubaos depth unskip [PICTURE] its cut-out again; queues it when it isn't made yet
 //!   kubaos depth push <0-0.05>    how far the wallpaper comes toward you in the lock motion
 //!   kubaos depth show             print the settings, then the skipped pictures, one a line
 //!
@@ -45,9 +45,6 @@ use crate::usage_error;
 
 /// The Suite's queue command, on PATH while the Suite is installed.
 const QUEUE: &str = "kubaos-depth-queue";
-
-/// KubaOS's wallpaper sets, as `scripts/dot-theme` finds them (`SETS_DIR`).
-const SETS_DIR: &str = "/usr/share/kubaos/wallpapers";
 
 #[derive(Subcommand)]
 pub enum DepthCmd {
@@ -113,9 +110,7 @@ impl Paths {
         Ok(Paths {
             settings: wallpaper_depth::path(&config),
             wallpaper: wallpaper_depth::wallpaper_file(&home),
-            sets: env::var_os("KUBAOS_WALLPAPERS")
-                .filter(|dir| !dir.is_empty())
-                .map_or_else(|| PathBuf::from(SETS_DIR), PathBuf::from),
+            sets: wallpaper_depth::sets_dir(),
         })
     }
 }
@@ -195,7 +190,7 @@ fn skip(paths: &Paths, picture: &Path) -> ExitCode {
     if let Err(e) = wallpaper_depth::skip(&paths.settings, picture) {
         return failed(&e);
     }
-    queue_quietly(&["forget".as_ref(), picture.as_os_str()])
+    queue_quietly(&["halt".as_ref(), picture.as_os_str()])
 }
 
 fn unskip(paths: &Paths, picture: &Path) -> ExitCode {

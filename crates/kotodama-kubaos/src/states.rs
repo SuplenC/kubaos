@@ -28,12 +28,16 @@
 //! | `bluetooth.unnamed` | on: Bluetooth lists the devices that send no name | `S/quickshell/kubaos.json` |
 //! | `wallpapers.depth` | on: the wallpaper-depth Suite cuts out the user's own pictures | `U/desktop/wallpapers/depth.toml` |
 //! | `wallpapers.depth-skipped` | on: the current wallpaper is in depth's skip list | the same, and `~/.local/state/theme/wallpaper` |
+//! | `wallpapers.has-depth` | on: the current wallpaper has a cut-out to turn off or on, as the lock decides it: one of KubaOS's sets whose `<name>.depth/` kept one, or a still of the user's own while the wallpaper-depth Suite is installed and depth is on, unless its run ended keeping none | `~/.local/state/theme/wallpaper`, `<name>.depth/depth.toml` beside a set's picture, the Suite's file, `U/desktop/wallpapers/depth.toml`, `depth.toml` and `source` in `~/.cache/kubaos/wallpapers/<md5 of the path>/` |
 //! | `update.firmware` | on: `kubaos update` updates firmware | `U/desktop/update/no-firmware` doesn't exist |
 //! | `update.bitwarden` | on: `kubaos update` moves Bitwarden desktop on within its series | `U/desktop/update/no-bitwarden` doesn't exist |
 //! | `update.nix` | on: `kubaos update` moves Nix on within its minor | `U/desktop/update/no-nix` doesn't exist |
 //! | `audio.noise-suppression` | on: noise suppression on the microphone | `U/desktop/audio/noise-suppression` exists |
 //! | `audio.echo-cancellation` | on: echo cancellation | `U/desktop/audio/echo-cancellation` exists |
 //! | `audio.takeover` | on: a headset you connect becomes the default | `U/desktop/audio/takeover` exists |
+//! | `clock.weather` | on: the clock card and the bar show the weather | `U/desktop/clock/clock.toml` |
+//! | `clock.bar-weather` | on: the bar's clock shows it | the same |
+//! | `clock.warnings` | on: a city's weather shows its official warnings | the same |
 //! | `menu.selected-text` | on: the menu offers the text highlighted in any window | the Daemon's config files merged, `U/menu/kotodama/user.toml` last; on without them |
 //!
 //! `U` is the user layer, `~/.config/kubaos`; `S` is `XDG_STATE_HOME`, `~/.local/state`. A state
@@ -77,6 +81,7 @@ use kubaos_core::update::programs::Part;
 use kubaos_core::update::programs::Switches;
 use kubaos_core::update::record::SystemPaths;
 use kubaos_core::wallpaper_depth;
+use kubaos_core::wallpaper_depth::Sidecar;
 use kubaos_user_layer::App;
 
 use crate::selected_text;
@@ -125,10 +130,16 @@ pub const PREVIEW: &str = "kubaos.preview";
 pub const HELD: &str = "kubaos.held";
 /// Whether the control center's Bluetooth tab lists the devices in range that send no name.
 pub const BLUETOOTH_UNNAMED: &str = "bluetooth.unnamed";
+/// The Suite that cuts out the user's own pictures.
+const DEPTH_SUITE: &str = "wallpaper-depth";
 /// Whether the wallpaper-depth Suite cuts out the user's own pictures.
 pub const DEPTH: &str = "wallpapers.depth";
 /// Whether the current wallpaper is in wallpaper depth's skip list.
 pub const DEPTH_SKIPPED: &str = "wallpapers.depth-skipped";
+/// Whether the current wallpaper has a cut-out to turn off or on, as the lock decides it: one of
+/// KubaOS's sets whose depth files beside it kept one, or a still of the user's own while the
+/// wallpaper-depth Suite is installed and depth is on, unless the Suite's run ended keeping none.
+pub const HAS_DEPTH: &str = "wallpapers.has-depth";
 /// Whether `kubaos update` updates firmware through fwupd.
 pub const FIRMWARE: &str = "update.firmware";
 /// Whether `kubaos update` moves Bitwarden desktop to the newest release of its series.
@@ -142,6 +153,13 @@ pub const NOISE_SUPPRESSION: &str = "audio.noise-suppression";
 pub const ECHO_CANCELLATION: &str = "audio.echo-cancellation";
 /// Whether a headset you connect becomes the default output and input.
 pub const TAKEOVER: &str = "audio.takeover";
+
+/// Whether the clock card and the bar show the weather.
+pub const WEATHER: &str = "clock.weather";
+/// Whether the bar's clock shows home's weather beside the time.
+pub const BAR_WEATHER: &str = "clock.bar-weather";
+/// Whether a city's weather shows its official weather warnings.
+pub const WARNINGS: &str = "clock.warnings";
 
 /// Whether the Command menu offers the text highlighted in any window as it opens.
 pub const SELECTED_TEXT: &str = "menu.selected-text";
@@ -220,7 +238,7 @@ impl States {
         states.read_packages(places);
         if let Some(config) = &places.config_home {
             states.read_user_layer(config);
-            states.read_depth(&wallpaper_depth::path(config), places.wallpaper.as_deref());
+            states.read_depth(&wallpaper_depth::path(config), places);
         }
         if let Some(active) = places.keep_awake.as_deref().and_then(kept_awake) {
             states.set(KEEP_AWAKE, Reading::Bool(active));
@@ -286,18 +304,43 @@ impl States {
         self.suites = suites;
     }
 
-    /// Depth's switch from its settings, and whether they skip the current wallpaper, as the
-    /// theme records it in `wallpaper`. Neither reads while the settings don't, and the second
-    /// not while the record doesn't.
-    fn read_depth(&mut self, settings: &Path, wallpaper: Option<&Path>) {
+    /// Depth's switch from its `settings`, and whether they skip the current wallpaper, as the
+    /// theme records it, and whether it has a cut-out at all. None reads while the settings don't,
+    /// and the last two not while the record doesn't.
+    fn read_depth(&mut self, settings: &Path, places: &Places) {
         let Ok(depth) = wallpaper_depth::Settings::load(settings) else {
             return;
         };
         self.set(DEPTH, Reading::Bool(depth.enabled));
-        if let Some(Ok(current)) = wallpaper.map(wallpaper_depth::current_wallpaper) {
-            let skipped = current.is_some_and(|picture| depth.skips(&picture));
+        if let Some(Ok(current)) = places.wallpaper.as_deref().map(wallpaper_depth::current_wallpaper) {
+            let skipped = current.as_deref().is_some_and(|picture| depth.skips(picture));
             self.set(DEPTH_SKIPPED, Reading::Bool(skipped));
+            let has = current
+                .as_deref()
+                .is_some_and(|picture| self.has_depth(picture, &depth, places));
+            self.set(HAS_DEPTH, Reading::Bool(has));
         }
+    }
+
+    /// Whether `picture` has a cut-out to turn off or on, as `HAS_DEPTH` says and the lock decides
+    /// it (`depth.js`, `layers`). One of KubaOS's sets has only the depth files beside it, and one
+    /// of the user's own only the Suite's folder: a run not ended yet counts, its cut-out on its
+    /// way, and one that ended with no `depth.toml`, its `source` alone, kept nothing.
+    fn has_depth(&self, picture: &Path, depth: &wallpaper_depth::Settings, places: &Places) -> bool {
+        if picture.starts_with(&places.wallpaper_sets) {
+            return wallpaper_depth::sidecar(&wallpaper_depth::shipped_folder(picture)) == Sidecar::CutOut;
+        }
+        self.suites.is_installed(DEPTH_SUITE) == Some(true)
+            && depth.enabled
+            && !wallpaper_depth::is_video(picture)
+            && places.home.as_deref().is_none_or(|home| {
+                let own = wallpaper_depth::own_folder(home, picture);
+                match wallpaper_depth::sidecar(&own) {
+                    Sidecar::CutOut => true,
+                    Sidecar::NoCutOut => false,
+                    Sidecar::Missing => !own.join(wallpaper_depth::SOURCE_FILE).exists(),
+                }
+            })
     }
 
     /// Each optional group the manifest lists, on or off by the user's choice or its default, and
@@ -339,6 +382,11 @@ impl States {
         if let Ok(keyboard) = keyboard_settings::Settings::load(&files.keyboard) {
             self.set(MAC_ACCENTS, Reading::Bool(keyboard.mac_accents));
         }
+        if let Ok(clock) = kubaos_clock::settings::Settings::load(&files.clock) {
+            self.set(WEATHER, Reading::Bool(clock.weather));
+            self.set(BAR_WEATHER, Reading::Bool(clock.bar_weather));
+            self.set(WARNINGS, Reading::Bool(clock.warnings));
+        }
         if let Ok(power) = kubaos_power::settings::Settings::load(&files.power) {
             self.set(PANEL_POWER_SAVING, Reading::Bool(power.panel_power_saving));
             self.set(BATTERY_NOTES, Reading::Bool(power.battery_notes));
@@ -368,10 +416,9 @@ pub fn values(name: &str) -> Option<Values> {
         LOW_BATTERY => Some(Values::Words(LOW_BATTERY_STOPS)),
         TIDY_DAILY | AUTOMOUNT | FOLDER_SIZES | OPEN_WHERE_LAUNCHED | GREETING | MAC_ACCENTS | KEEP_AWAKE
         | PHONE_LINK | PROXY | PROXY_LOCAL_NETWORK | DND | PANEL_POWER_SAVING | CRITICAL_WARNING | BATTERY_NOTES
-        | BACKGROUND_YIELDS | UNFREE | PREVIEW | HELD | BLUETOOTH_UNNAMED | DEPTH | DEPTH_SKIPPED | FIRMWARE
-        | UPDATE_BITWARDEN | UPDATE_NIX | NOISE_SUPPRESSION | ECHO_CANCELLATION | TAKEOVER | SELECTED_TEXT => {
-            Some(Values::Bool)
-        }
+        | BACKGROUND_YIELDS | UNFREE | PREVIEW | HELD | BLUETOOTH_UNNAMED | DEPTH | DEPTH_SKIPPED | HAS_DEPTH
+        | FIRMWARE | UPDATE_BITWARDEN | UPDATE_NIX | NOISE_SUPPRESSION | ECHO_CANCELLATION | TAKEOVER
+        | SELECTED_TEXT | WEATHER | BAR_WEATHER | WARNINGS => Some(Values::Bool),
         _ if name.strip_prefix(PACKAGES).is_some_and(|group| !group.is_empty()) => Some(Values::Bool),
         _ if name.strip_prefix(SUITES).and_then(catalog::find).is_some() => Some(Values::Bool),
         _ => None,
@@ -399,6 +446,10 @@ pub struct Places {
     pub shell_state: Option<PathBuf>,
     /// The theme's record of the current wallpaper, `~/.local/state/theme/wallpaper`.
     pub wallpaper: Option<PathBuf>,
+    /// The home, under which the wallpaper-depth Suite makes the depth of the user's own pictures.
+    pub home: Option<PathBuf>,
+    /// The folder of KubaOS's sets, whose pictures carry their depth beside them.
+    pub wallpaper_sets: PathBuf,
     /// The Command menu Daemon's config folders, least important first, whose files merge into
     /// what the menu does with the Selected text; the user layer's `user.toml` is linked into the
     /// last.
@@ -409,6 +460,9 @@ impl Places {
     /// The places of this machine and session.
     pub fn from_env() -> Places {
         let machine = SystemPaths::from_env();
+        let home = std::env::var_os("HOME")
+            .filter(|home| !home.is_empty())
+            .map(PathBuf::from);
         Places {
             apt_choices: machine.apt_choices(),
             apt_manifest: machine.manifest(),
@@ -418,9 +472,9 @@ impl Places {
             dnd: kubaos_idle::runtime_dir().map(|runtime| runtime.join(DND_FILE)),
             preview: Paths::from_env().ok().map(|paths| paths.preview()),
             shell_state: Paths::from_env().ok().map(|paths| paths.shell_state()),
-            wallpaper: std::env::var_os("HOME")
-                .filter(|home| !home.is_empty())
-                .map(|home| wallpaper_depth::wallpaper_file(Path::new(&home))),
+            wallpaper: home.as_deref().map(wallpaper_depth::wallpaper_file),
+            home,
+            wallpaper_sets: wallpaper_depth::sets_dir(),
             menu_config: selected_text::setting::daemon_dirs(),
         }
     }
@@ -429,6 +483,13 @@ impl Places {
     /// watch starts reads the states again too: the Daemon's config folders.
     pub fn folders(&self) -> Vec<PathBuf> {
         self.menu_config.clone()
+    }
+
+    /// The folder of the depth the wallpaper-depth Suite makes, a folder for each of the user's
+    /// own pictures, whose `depth.toml` and `source` say whether the current one has a cut-out:
+    /// none without a home.
+    pub fn own_depth(&self) -> Option<PathBuf> {
+        self.home.as_deref().map(wallpaper_depth::own_depth_dir)
     }
 
     /// Every file a state is read from, so a change to any of them reads the states again.
@@ -447,6 +508,7 @@ impl Places {
                 user_layer.updates.path(Part::Bitwarden),
                 user_layer.updates.path(Part::Nix),
                 user_layer.keyboard,
+                user_layer.clock,
                 user_layer.power,
                 user_layer.state_dir.join(NIXPKGS_FILE),
                 user_layer.state_dir.join(HELD_FILE),
@@ -483,6 +545,8 @@ struct Files {
     /// The switches of the update's parts: Bitwarden, Nix and firmware, `U/desktop/update`.
     updates: Switches,
     keyboard: PathBuf,
+    /// The clock's settings, with the weather's.
+    clock: PathBuf,
     power: PathBuf,
     /// The user flake's state directory, `U/home/kubaos.d`.
     state_dir: PathBuf,
@@ -505,6 +569,7 @@ impl Files {
             phone: kubaos_phone::setting::Setting::new(config),
             updates: Switches::new(config),
             keyboard: keyboard_settings::path(config),
+            clock: kubaos_user_layer::dir(config, App::Clock).join(kubaos_clock::settings::FILE),
             power: kubaos_user_layer::dir(config, App::Power).join(kubaos_power::settings::FILE),
             state_dir: user_flake(config).join(STATE_DIR),
             network: kubaos_user_layer::dir(config, App::Network),

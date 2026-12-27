@@ -1,4 +1,7 @@
 //@ pragma UseQApplication
+// Qt swaps a picture for an `@2x` file beside it on a scaled screen; the shell picks its pictures'
+// sizes itself (the power menu's sign, at the size the splash draws it).
+//@ pragma Env QT_HIGHDPI_DISABLE_2X_IMAGE_LOADING=1
 
 import QtQuick
 import Quickshell
@@ -19,7 +22,7 @@ ShellRoot {
     Binding {
         target: K.Motion
         property: "stutter"
-        value: Settings.focusStutter
+        value: Settings.neonFlicker
     }
 
     Variants {

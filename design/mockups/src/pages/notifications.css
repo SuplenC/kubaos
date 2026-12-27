@@ -28,6 +28,11 @@
   flex: 1 1 auto;
 }
 
+/* Clear all goes once there is nothing to clear: a button's own display would keep it. */
+.k-notif-panel .k-button[hidden] {
+  display: none;
+}
+
 .k-tip-anchor.k-notif-keys {
   position: absolute;
   z-index: 2;

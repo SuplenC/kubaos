@@ -7,13 +7,12 @@ use kubaos_core::InstallConfig;
 use kubaos_core::probe::DiskInfo;
 use kubaos_core::probe::Probe;
 use kubaos_ui::Look;
-use kubaos_ui::color;
 use kubaos_ui::component::banner::BannerTone;
 use kubaos_ui::component::banner::banner;
 use kubaos_ui::component::button::ButtonSize;
 use kubaos_ui::component::button::Kind;
 use kubaos_ui::component::button::button;
-use kubaos_ui::component::card::card_sized;
+use kubaos_ui::component::card::card;
 use kubaos_ui::component::description::Fact;
 use kubaos_ui::component::description::description_list;
 use kubaos_ui::component::keycap::keycap;
@@ -23,6 +22,7 @@ use kubaos_ui::icon::Icon;
 use kubaos_ui::icon::icon;
 use kubaos_ui::layout::Extent;
 use kubaos_ui::layout::Inset;
+use kubaos_ui::layout::fill;
 use kubaos_ui::layout::grid;
 use kubaos_ui::layout::header;
 use kubaos_ui::layout::row;
@@ -30,7 +30,6 @@ use kubaos_ui::layout::scroll;
 use kubaos_ui::layout::stack;
 use kubaos_ui::text::text;
 use kubaos_ui::tokens::IconSize;
-use kubaos_ui::tokens::Opacity;
 use kubaos_ui::tokens::Space;
 use kubaos_ui::tokens::Type;
 
@@ -51,20 +50,22 @@ use crate::theme::jp;
 use crate::ui::El;
 
 /// A card on Last chance, as tall as the one beside it.
-fn block<'a>(id: &'static str, glyph: Icon, title: &'a str, facts: Vec<Fact<'a>>, look: &Look) -> El<'a> {
+fn block<'a>(id: &'static str, glyph: Icon, title: &'a str, facts: Vec<Fact<'a, Message>>, look: &Look) -> El<'a> {
     let c = look.colors;
-    widget::container(card_sized(
-        look,
-        stack(look, Space::S12)
-            .push(
-                row(look, Space::S8)
-                    .center()
-                    .push(icon(look, glyph, IconSize::S20, c.primary))
-                    .push(text(title, Type::Subheading, c.on_surface)),
-            )
-            .push(description_list(look, facts)),
-        Extent::Fill,
-    ))
+    widget::container(
+        card(
+            look,
+            stack(look, Space::S12)
+                .push(
+                    row(look, Space::S8)
+                        .center()
+                        .push(icon(look, glyph, IconSize::S20, c.primary))
+                        .push(text(title, Type::Subheading, c.on_surface)),
+                )
+                .push(description_list(look, facts)),
+        )
+        .height(Extent::Fill),
+    )
     .id(id)
     .height(Length::Fill)
     .into()
@@ -84,17 +85,15 @@ pub(super) fn summary<'a>(app: &'a App, look: &Look) -> El<'a> {
     let disk_block = summary_disk(app, probe, disk, whole, look);
     let sys = summary_system(app, probe, &cfg, look);
 
-    let mut top = stack(look, Space::S12).push(header(
-        look,
-        jp::SUMMARY,
-        "Last chance",
-        "Nothing's been written yet. Check it over, then hold the button.",
-    ));
+    let mut top = stack(look, Space::S12).push(
+        header(look, jp::SUMMARY, "Last chance")
+            .subtitle("Nothing's been written yet. Check it over, then hold the button."),
+    );
     // One line, so the warning takes no more of the cards' room than it needs, ending where the
     // cards do, short of their scrollbar's gutter.
     if let Some(note) = low_battery_note(app) {
         top = top.push(
-            widget::container(banner(BannerTone::Warning, Icon::Warning, note, "").view(look))
+            widget::container(banner(BannerTone::Warning, Icon::Battery1Bar, note, "").view(look))
                 .padding(Inset::NONE.right(Space::S16).padding()),
         );
     }
@@ -119,7 +118,9 @@ pub(super) fn summary<'a>(app: &'a App, look: &Look) -> El<'a> {
             .id(ids::SUMMARY_SCROLL)
             .height(Extent::Fill)
             .room_above(apart)
-            .room_below(apart),
+            .room_below(apart)
+            .head_fade()
+            .foot_fade(),
         )
         // The cards keep a gutter for their scrollbar; the banner ends where they do.
         .push(widget::container(confirm(app, disk, whole, look)).padding(Inset::NONE.right(Space::S16).padding()))
@@ -240,12 +241,20 @@ fn summary_system<'a>(app: &'a App, probe: &Probe, cfg: &InstallConfig, look: &L
     )
 }
 
+/// What the hold's button says while it is held.
+const KEEP_HOLDING: &str = "Keep holding…";
+
+/// The words the hold's button changes between, erasing the disk and going into free space: it
+/// keeps the widest one's width, so it stays put as it changes.
+const ERASE_WORDS: [&str; 2] = ["Hold to erase and install", KEEP_HOLDING];
+const INSTALL_WORDS: [&str; 2] = ["Hold to install", KEEP_HOLDING];
+
 /// What the install does to the disk, as a banner holding Back and the button to hold, the hold's
-/// bar along its foot. Erasing is a danger banner, really red, naming the disk, with no jokes in
-/// that sentence (docs/BRAND.md, voice rule 4); going into free space is an info banner.
+/// bar along its foot. Erasing is a danger banner naming the disk, with no jokes in that sentence
+/// (docs/BRAND.md, voice rule 4); going into free space is an info banner.
 fn confirm<'a>(app: &'a App, disk: Option<&'a DiskInfo>, whole: bool, look: &Look) -> El<'a> {
     let c = look.colors;
-    let held = app
+    let progress = app
         .hold
         .map_or(0.0, |s| ((app.now - s).as_secs_f32() / HOLD.as_secs_f32()).min(1.0));
     let disk_name = disk
@@ -258,7 +267,7 @@ fn confirm<'a>(app: &'a App, disk: Option<&'a DiskInfo>, whole: bool, look: &Loo
             )
         })
         .unwrap_or_default();
-    let (tone, glyph, kind, message, sub, cta, ink) = if whole {
+    let (tone, glyph, kind, message, sub, cta) = if whole {
         let n = disk.map_or(0, |d| d.partitions.len());
         let others = disk
             .and_then(|d| d.other_os())
@@ -277,8 +286,7 @@ fn confirm<'a>(app: &'a App, disk: Option<&'a DiskInfo>, whole: bool, look: &Loo
                     if n == 1 { "" } else { "s" }
                 )
             },
-            "Hold to erase and install",
-            color::alpha(c.on_error_container, Opacity::SubduedText.value()),
+            ERASE_WORDS[0],
         )
     } else {
         (
@@ -290,40 +298,41 @@ fn confirm<'a>(app: &'a App, disk: Option<&'a DiskInfo>, whole: bool, look: &Loo
                 "{} stays where it is.",
                 disk.and_then(|d| d.other_os()).unwrap_or("Everything else")
             ),
-            "Hold to install",
-            c.on_surface_variant,
+            INSTALL_WORDS[0],
         )
     };
-    let label = if app.hold.is_some() { "Keep holding…" } else { cta };
-    let on_banner = kubaos_ui::component::banner::inside(look, tone);
+    let label = if app.hold.is_some() { KEEP_HOLDING } else { cta };
     let back = button("Back")
         .kind(Kind::Text)
         .icon(Icon::ArrowBack)
         .on_press(Message::Click(F::Back))
         .focused(app.is_focused(F::Back))
-        .view(&on_banner);
-    let hold_button = stack(look, Space::S8)
-        .push(
-            button(label)
-                .kind(kind)
-                .size(ButtonSize::Lg)
-                .icon(Icon::Download)
-                .on_hold(Message::HoldStart, Message::HoldEnd)
-                .focused(app.is_focused(F::Hold))
-                .view(look),
-        )
-        .push(
-            row(look, Space::S4)
-                .center()
-                .push(text("or hold", Type::Caption, ink))
-                .push(keycap(look, "Enter")),
-        );
+        .view(look);
+    let or_hold = row(look, Space::S4)
+        .center()
+        .push(text("or hold", Type::Caption, c.on_surface_variant))
+        .push(keycap(look, "Enter"));
+    let hold = button(label)
+        .kind(kind)
+        .size(ButtonSize::Lg)
+        .icon(Icon::Download)
+        .alternatives(if whole { &ERASE_WORDS } else { &INSTALL_WORDS })
+        .on_press_down(Message::HoldStart, Message::HoldEnd)
+        .focused(app.is_focused(F::Hold))
+        .view(look);
+    let actions = row(look, Space::S16)
+        .center()
+        .width(Extent::Fill)
+        .push(back)
+        .push(fill())
+        .push(or_hold)
+        .push(hold);
     banner(tone, glyph, message, sub)
-        .actions([back, hold_button.into()])
+        .actions_row(actions)
         .foot(if tone == BannerTone::Danger {
-            danger_timed_bar(look, held)
+            danger_timed_bar(look, progress)
         } else {
-            timed_bar(look, held)
+            timed_bar(look, progress)
         })
         .view(look)
 }

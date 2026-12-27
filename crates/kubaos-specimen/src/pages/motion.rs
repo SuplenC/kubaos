@@ -23,6 +23,7 @@ use kubaos_ui::component::keycap::keycap;
 use kubaos_ui::component::progress::timed_bar;
 use kubaos_ui::component::switch::switch;
 use kubaos_ui::component::toast::DEFAULT_STAY;
+use kubaos_ui::component::toast::toast;
 use kubaos_ui::component::toast::toast_at;
 use kubaos_ui::icon::Icon;
 use kubaos_ui::layout::grid;
@@ -40,6 +41,7 @@ use kubaos_ui::tokens::Opacity;
 use kubaos_ui::tokens::Space;
 use kubaos_ui::tokens::Type;
 
+use crate::pages::components::scrolling_lists;
 use crate::specimen::Message;
 
 const DURATIONS: [Duration; 8] = [
@@ -138,6 +140,12 @@ pub fn view<'a>(look: &Look, seconds: f32, live: bool) -> Element<'a, Message> {
             Some("A button held instead of clicked, Kōbō's Install: the bar beside it fills as the hold goes on, here at its nine frames."),
             held(look),
         ))
+        .push(section(
+            look,
+            "Live lists",
+            Some("A live list the moment a scan changes it: rows that change place glide from where they were, and one that arrives opens its room and fades in."),
+            scrolling_lists::changes(look),
+        ))
         .into()
 }
 
@@ -217,13 +225,12 @@ fn frames<'a>(look: &Look) -> Element<'a, Message> {
     let switches = grid(look, 9, Space::S16).extend(times.clone().map(|t| {
         stack(look, Space::S8)
             .center()
-            .push(switch(
-                look,
-                true,
-                ease(Easing::Standard, t),
-                Some(Message::Sample),
-                false,
-            ))
+            .push(
+                switch(true)
+                    .progress(ease(Easing::Standard, t))
+                    .on_toggle(Message::Sample)
+                    .view(look),
+            )
             .push(text(
                 format!("{:.0} ms", t * Duration::Short.ms() as f32),
                 Type::Mono,
@@ -235,7 +242,7 @@ fn frames<'a>(look: &Look) -> Element<'a, Message> {
     let toasts = grid(look, 9, Space::S16).extend(times.map(|t| {
         centre_x(
             look.scale,
-            toast_at(look, "Copied.", None, arriving.mul_f32(t), DEFAULT_STAY),
+            toast_at(look, &toast("Copied."), arriving.mul_f32(t), DEFAULT_STAY),
         )
     }));
     stack(look, Space::S24).push(switches).push(toasts).into()
@@ -252,7 +259,7 @@ fn held<'a>(look: &Look) -> Element<'a, Message> {
                         .kind(Kind::Danger)
                         .size(ButtonSize::Lg)
                         .icon(Icon::Download)
-                        .on_hold(Message::Sample, Message::Sample)
+                        .on_press_down(Message::Sample, Message::Sample)
                         .view(look),
                 )
                 .push(

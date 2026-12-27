@@ -1,17 +1,7 @@
-use std::borrow::Cow;
-
-use iced::advanced::graphics::text::font_system;
 use kubaos_ui::Mode;
 use kubaos_ui::Scale;
 
 use super::*;
-
-fn load_fonts() {
-    let mut system = font_system().write().expect("font system lock poisoned");
-    for font in kubaos_ui::text::FONTS {
-        system.load_font(Cow::Borrowed(font));
-    }
-}
 
 fn whole(x: f32) -> bool {
     (x - x.round()).abs() < 1e-3
@@ -40,7 +30,7 @@ fn a_glow_is_brightest_on_its_tube_and_gone_three_blurs_out() {
 
 #[test]
 fn the_landed_hanko_sits_on_whole_device_pixels_at_every_scale() {
-    load_fonts();
+    kubaos_ui::text::load_fonts();
     for scale in Scale::SUPPORTED {
         let look = Look::new(Mode::Dark, scale);
 
@@ -56,7 +46,7 @@ fn the_landed_hanko_sits_on_whole_device_pixels_at_every_scale() {
 
 #[test]
 fn the_hanko_holds_its_box_with_room_for_its_rough_edge() {
-    load_fonts();
+    kubaos_ui::text::load_fonts();
     let art = art(&Look::new(Mode::Dark, Scale::X1), true).expect("baked");
     let rest = hanko_box();
 
@@ -68,7 +58,7 @@ fn the_hanko_holds_its_box_with_room_for_its_rough_edge() {
 
 #[test]
 fn each_stroke_has_a_glow() {
-    load_fonts();
+    kubaos_ui::text::load_fonts();
     let art = art(&Look::new(Mode::Light, Scale::X1_5), true).expect("baked");
 
     assert_eq!(art.glows.len(), mark::COUNT);

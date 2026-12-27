@@ -4,7 +4,8 @@
 #
 # - Which surfaces a change renders: `surfaces_touched`, from the table in `test/shots/surfaces`.
 # - The cache, `~/.cache/kubaos/shots/<base>/`: a run holds its base's trees (`hold_base`) and
-#   `prune` drops the trees no run holds, past the last few bases. The shared `target/` stays.
+#   `prune` drops the trees no run holds, past the last few bases, each base's cargo target with
+#   its trees.
 
 # The surfaces drawn by renderers of their own, not by a line in `scenarios`. The specimen's
 # pages are the table's `specimen/PAGE` lines, and the mockups' its `mockups/PAGE` lines.
@@ -19,6 +20,60 @@ keep_bases=4
 # and that of a branch changing the harness.
 keep_harnesses=2
 
+# One render of a shell surface, its Qt and its sway, holds up to about 1.9 GB.
+# shellcheck disable=SC2034 # read by `shots`, which sources this file
+render_mb=1900
+
+# renders_beside MB [MEMINFO]: how many renders holding MB each the memory free now holds
+# (MEMINFO's MemAvailable, /proc/meminfo's by default), at most one a core and at least one. The
+# cores alone are no measure: several agents' runs share the machine, and renders started by the
+# cores can take all of its memory.
+renders_beside() {
+  local per=$1 meminfo=${2:-/proc/meminfo} free n cores
+  free=$(awk '$1 == "MemAvailable:" { print int($2 / 1024) }' "$meminfo")
+  cores=$(nproc)
+  n=$((${free:-0} / per))
+  ((n <= cores)) || n=$cores
+  ((n >= 1)) || n=1
+  echo "$n"
+}
+
+# renders_now MB FIRST RUNNING [MEMINFO]: how many renders holding MB each may run now, RUNNING of
+# them already started: those and as many more as the memory free now holds, never more than
+# FIRST, what it held when they began (a render just started has yet to take its memory), and at
+# least one.
+renders_now() {
+  local per=$1 first=$2 running=$3 meminfo=${4:-/proc/meminfo} free n
+  free=$(awk '$1 == "MemAvailable:" { print int($2 / 1024) }' "$meminfo")
+  n=$((running + ${free:-0} / per))
+  ((n <= first)) || n=$first
+  ((n >= 1)) || n=1
+  echo "$n"
+}
+
+# run_renders FILE MB FIRST [MEMINFO]: each line of FILE run by bash in the background, as many at
+# once as `renders_now` lets for renders holding MB each, and waits for them all. A line that fails
+# is no error here. Only its own renders are counted and waited for: the shell has other children
+# (`hold_base`'s holder lives as long as the shell), and waiting for those would never end.
+run_renders() {
+  local file=$1 mb=$2 first=$3 meminfo=${4:-/proc/meminfo} line pid
+  local -a mine=() running
+  while IFS= read -r line; do
+    while :; do
+      running=()
+      for pid in $(jobs -rp); do
+        [[ " ${mine[*]} " == *" $pid "* ]] && running+=("$pid")
+      done
+      ((${#running[@]} >= $(renders_now "$mb" "$first" "${#running[@]}" "$meminfo"))) || break
+      wait -n "${running[@]}" || true
+    done
+    # shellcheck disable=SC2016 # $1 is the line, expanded by the inner bash.
+    bash -c 'eval "$1"' _ "$line" </dev/null &
+    mine+=("$!")
+  done <"$file"
+  ((${#mine[@]} == 0)) || wait "${mine[@]}" 2>/dev/null || true
+}
+
 # scenario_surfaces SCENARIOS: the shell's surfaces, one per line.
 scenario_surfaces() {
   awk '$1 !~ /^#/ && NF >= 4 { print $2 }' "$1" | sort -u
@@ -27,6 +82,21 @@ scenario_surfaces() {
 # specimen_pages TABLE: the specimen's pages, as `specimen/PAGE` lines.
 specimen_pages() {
   awk '$1 ~ /^specimen\// { print $1 }' "$1" | sort -u
+}
+
+# of_pages FILE PAGE...: whether shot FILE is one of the specimen's PAGEs: specimen-PAGE-*.png,
+# or qml-specimen-*.png for qml.
+of_pages() {
+  local file=$1 page
+  shift
+  for page in "$@"; do
+    if [[ $page == qml ]]; then
+      [[ $file == qml-specimen-*.png ]] && return 0
+    else
+      [[ $file == specimen-"$page"-*.png ]] && return 0
+    fi
+  done
+  return 1
 }
 
 # mockup_pages TABLE: the mockup site's pages, as `mockups/PAGE` lines.
@@ -226,8 +296,8 @@ trim() {
 # prune CACHE REPO [OWN]: drops from CACHE the trees of base commits no longer on main,
 # origin/main or a local branch of REPO, then those of all but the `keep_bases` bases last used,
 # then trims the rest. The base OWN, the run's own, counts as on a branch. Trees a run holds or
-# wrote to lately stay, outside the `keep_bases`. Then `sweep`. Nothing else in CACHE is touched,
-# `target/` included. Prints how many bases it dropped and kept.
+# wrote to lately stay, outside the `keep_bases`. Then `sweep`. Nothing else in CACHE is touched.
+# Prints how many bases it dropped and kept.
 prune() {
   local cache=$1 repo=$2 own=${3:-} dir sha kept=0 busy=0 dropped=0
   local -a bases=()
@@ -259,9 +329,14 @@ prune() {
 # sweep CACHE: CACHE's scratch. A killed run's in `tmp/` and a killed prune's `.trash.*` go after
 # a day, past any run still using them. Qt's compiled QML goes after an hour: Qt keys it by the
 # file's path, and each run stages the shell at a path of its own, so only the renders of one run
-# read it, and a file one misses is compiled again.
+# read it, and a file one misses is compiled again. The cargo target the bases once shared,
+# `target/`, goes once nothing in it was written for a day: each base builds in its own now, and a
+# run of an older harness may still be building in it.
 sweep() {
   local cache=$1
+  if [[ -d $cache/target ]] && [[ -z $(find "$cache/target" -mmin -1440 -print -quit 2>/dev/null) ]]; then
+    rm -rf "$cache/target"
+  fi
   find "$cache/tmp" -mindepth 1 -maxdepth 1 -mmin +1440 -exec rm -rf {} + 2>/dev/null || true
   find "$cache" -mindepth 1 -maxdepth 1 -name '.trash.*' -mmin +1440 -exec rm -rf {} + 2>/dev/null || true
   find "$cache/xdg/QtProject" -path '*/qmlcache/*' -type f -mmin +60 -delete 2>/dev/null || true

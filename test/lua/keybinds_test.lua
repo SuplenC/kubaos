@@ -9,6 +9,8 @@
 
 local repo = assert(arg[1], "usage: lua5.5 test/lua/keybinds_test.lua REPO")
 package.path = repo .. "/test/lua/?.lua;" .. package.path
+-- The generated tokens, which a checkout need not have: the gaps' toggle reads one.
+package.loaded.tokens = { size = { gap = 4 } }
 
 local failed = 0
 

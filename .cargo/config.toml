@@ -1,0 +1,6 @@
+# iced's test simulator makes a renderer for every view it lays out, and with no backend named it
+# starts the GPU one: a Vulkan instance per view, on every test thread at once. That is most of a
+# run's time, and the instances starting beside each other can crash inside the Vulkan loader. The
+# tests measure layout, which the software renderer lays out the same way.
+[env]
+ICED_TEST_BACKEND = "tiny-skia"

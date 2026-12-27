@@ -6,7 +6,9 @@ import Quickshell.Io
 
 // What the daily update check found, from the file `kubaos update --check`
 // writes (~/.local/state/kubaos/update-available, `key=value` lines, empty
-// when there is nothing to install). Watched, never polled.
+// when there is nothing to install). Watched, never polled. And whether an
+// update installed already waits for a restart, read when asked (the power
+// menu, as it opens).
 Singleton {
     id: root
 
@@ -20,6 +22,16 @@ Singleton {
     // How many apt packages from a security pocket kubaos update would upgrade.
     readonly property int aptSecurity: Number(info["apt-security"] ?? 0)
     readonly property bool available: update !== "" || upgrade !== "" || aptSecurity > 0
+    // An installed update waits for a restart to finish: Ubuntu's
+    // /run/reboot-required, which a package that needs one leaves (a kernel,
+    // firmware), as `kubaos update` reports it. It names no release: any
+    // package may leave it.
+    property bool restartWaits: false
+
+    // Reads again whether a restart waits.
+    function readWaiting(): void {
+        rebootFile.reload();
+    }
 
     // In a terminal, so sudo's prompt and apt's output stay visible.
     function run(command: string): void {
@@ -50,6 +62,15 @@ Singleton {
             root.info = {};
             creator.running = true;
         }
+    }
+
+    FileView {
+        id: rebootFile
+
+        path: "/run/reboot-required"
+        printErrors: false
+        onLoaded: root.restartWaits = true
+        onLoadFailed: root.restartWaits = false
     }
 
     Process {

@@ -1,4 +1,4 @@
-// The WeatherSky, a DRAFT part: a live sky for an hour and a weather, drawn behind a weather card's
+// The WeatherSky: a live sky for an hour and a weather, drawn behind a weather card's
 // text, with the rain, snow or hail the forecast gives falling across the card and landing on the
 // tops of its figures and words. The sky is our shader (`weather-sky-gl.ts`); what falls is
 // `atmos-fx` (MIT), loaded only once something falls.
@@ -6,6 +6,9 @@
 // The hour and every reading change what is drawn (`target`), and the sky eases every value toward
 // its new target, so a change of weather is a blend. How much falls is the forecast's own amount,
 // on curves Kuba approved by eye: millimetres of rain, centimetres of snow, hail slight or heavy.
+//
+// What falls is in logical pixels, so a drop is as big beside the words on every display. The library
+// draws in the pixels of its elements' rectangles, so its own (`falls`) say theirs in logical ones.
 //
 // A live sky draws only while it is on screen and the page is shown. Still (a small city card),
 // or with reduced motion, it is one frame: nothing falls, no lightning, nothing moves.
@@ -234,6 +237,8 @@ class Sky implements WeatherSky {
   readonly element = document.createElement("div");
   readonly content = document.createElement("div");
   private readonly canvas = document.createElement("canvas");
+  /** The library's root: its two layers and, between them, the boxes what falls lands on. */
+  private readonly falls = document.createElement("div");
   private readonly hits = document.createElement("div");
   private readonly painter: PainterHold = holdPainter();
   private readonly into: CanvasRenderingContext2D | null;
@@ -256,6 +261,8 @@ class Sky implements WeatherSky {
   private paused = false;
   private disposed = false;
   private targets: readonly Element[] = [];
+  /** The named words' lines, in its canvas's pixels from its top left, which the cloud dims behind. */
+  private words: DOMRect[] = [];
   private atmos: AtmosphereController | null = null;
   private atmosKey = "";
   private loading = 0;
@@ -276,7 +283,13 @@ class Sky implements WeatherSky {
     this.canvas.className = "k-weather-sky-picture";
     this.content.className = "k-weather-sky-content";
     this.hits.className = "k-weather-sky-hits";
-    this.element.append(this.canvas, this.content, this.hits);
+    this.falls.className = "k-weather-sky-falls";
+    this.falls.getBoundingClientRect = () => {
+      const scale = scaleOf(this.element);
+      return new DOMRect(0, 0, this.element.offsetWidth / scale, this.element.offsetHeight / scale);
+    };
+    this.falls.append(this.hits);
+    this.element.append(this.canvas, this.content, this.falls);
     this.into = this.canvas.getContext("2d", { alpha: false });
     probe(this.element, { role: "component", name: "WeatherSky", variant: variant(this.still && "still"), fixed: { width: false, height: false } });
 
@@ -445,7 +458,7 @@ class Sky implements WeatherSky {
     if (this.disposed || !this.into || this.canvas.width < 2) return;
     const shown = this.move?.visible();
     const view = shown ? { width: Math.min(this.canvas.width, Math.round(shown.width * this.ratio)), height: Math.min(this.canvas.height, Math.round(shown.height * this.ratio)) } : undefined;
-    this.painter.paint(this.into, this.now, this.time, this.drift, this.flash * this.now.thunder, this.canvas.width, this.canvas.height, view);
+    this.painter.paint(this.into, this.now, this.time, this.drift, this.flash * this.now.thunder, this.canvas.width, this.canvas.height, view, this.move ? [] : this.words);
   }
 
   /** Device pixels to a CSS pixel of its own box, at most two: the page's box is zoomed. */
@@ -506,7 +519,7 @@ class Sky implements WeatherSky {
     const ticket = ++this.loading;
     void atmosFx().then(({ createAtmosphere }) => {
       if (ticket !== this.loading || this.disposed || this.atmos) return;
-      this.atmos = createAtmosphere(this.element, options);
+      this.atmos = createAtmosphere(this.falls, options);
       this.atmosKey = key;
       this.atmos.start();
       this.fall();
@@ -529,6 +542,38 @@ class Sky implements WeatherSky {
   }
 
   /**
+   * The box of each line of the named words' ink, in its canvas's pixels, drawn again at once: its
+   * left edge and baseline from the layout, its ink's extent from the font's own metrics.
+   */
+  private lines(): void {
+    const words: DOMRect[] = [];
+    const base = this.element.getBoundingClientRect();
+    // The page's box is zoomed to the display's ratio: rectangles are in the viewport's pixels.
+    const zoom = base.width / Math.max(1, this.element.offsetWidth) || 1;
+    for (const element of ink ? this.targets : []) {
+      const walk = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walk.nextNode() as Text | null; node; node = walk.nextNode() as Text | null) {
+        const holder = node.parentElement;
+        if (!holder || !node.data.trim()) continue;
+        const style = getComputedStyle(holder);
+        ink!.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const r = range.getBoundingClientRect();
+        if (r.width === 0) continue;
+        const m = ink!.measureText(node.data);
+        const left = (r.left - base.left) / zoom - m.actualBoundingBoxLeft;
+        const top = (r.top - base.top) / zoom + m.fontBoundingBoxAscent - m.actualBoundingBoxAscent;
+        const width = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+        const height = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+        words.push(new DOMRect(left * this.ratio, top * this.ratio, width * this.ratio, height * this.ratio));
+      }
+    }
+    this.words = words;
+    this.draw();
+  }
+
+  /**
    * One invisible box per big figure, and per smaller word, sized to its ink, for what falls to
    * land on. The library collides with an element's whole box, and a text box reaches well above
    * the ink: so each box takes its left edge and line from the layout (a Range over the
@@ -536,6 +581,7 @@ class Sky implements WeatherSky {
    * never nested, and none is wider than one word.
    */
   private fit(): void {
+    this.lines();
     this.hits.replaceChildren();
     if (!ink || this.still) return;
     const base = this.element.getBoundingClientRect();
@@ -566,10 +612,12 @@ class Sky implements WeatherSky {
           box.setAttribute("data-atmos-collision", "");
           box.setAttribute("data-atmos-solid", "");
           box.setAttribute("data-atmos-liquid-dripping", "false");
-          box.style.left = `${(r.left - base.left) / zoom - m.actualBoundingBoxLeft}px`;
-          box.style.top = `${baseline - m.actualBoundingBoxAscent}px`;
-          box.style.width = `${m.actualBoundingBoxLeft + m.actualBoundingBoxRight}px`;
-          box.style.height = `${m.actualBoundingBoxAscent + m.actualBoundingBoxDescent}px`;
+          const bounds = new DOMRect((r.left - base.left) / zoom - m.actualBoundingBoxLeft, baseline - m.actualBoundingBoxAscent, m.actualBoundingBoxLeft + m.actualBoundingBoxRight, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent);
+          box.style.left = `${bounds.x}px`;
+          box.style.top = `${bounds.y}px`;
+          box.style.width = `${bounds.width}px`;
+          box.style.height = `${bounds.height}px`;
+          box.getBoundingClientRect = () => new DOMRect(bounds.x / scale, bounds.y / scale, bounds.width / scale, bounds.height / scale);
           this.hits.append(box);
         }
       }

@@ -25,8 +25,9 @@
     kubaosPkgs.quickshell
 
     # Fonts for the shell, whose type styles are `design/tokens.toml`'s
-    # `[font.family]`: Geist and Geist Mono for the interface, M PLUS 1 for
-    # the Japanese accents. Its icons are KubaOS Symbols, SVGs in
+    # `[font.family]`: Geist and Geist Mono for the interface, M PLUS 1
+    # Accents for the Japanese accents, and the whole M PLUS 1 for a kana or
+    # kanji initial of an app's name. Its icons are KubaOS Symbols, SVGs in
     # `KubaOS.Components`, so no icon font. Geist and Geist Mono are curated,
     # at the release the iced apps embed. Geist Mono is the terminals' font
     # and GTK's and Qt's monospace one (`home/theme.nix`); its Nerd Font is
@@ -34,6 +35,7 @@
     # (`[terminal] glyphs`). JetBrains Mono's and Cascadia Code's Nerd Fonts
     # are there for a terminal font set in the user layer.
     kubaosPkgs.geist-font
+    kubaosPkgs.kubaos-accents-font
     pkgs.nerd-fonts.geist-mono
     pkgs.mplus-outline-fonts.githubRelease
     pkgs.nerd-fonts.jetbrains-mono

@@ -1,13 +1,18 @@
 pragma Singleton
 import QtQuick
+import "stand-in.js" as StandIn
 
 // Stand-in for the clock engine: a frozen evening, Tuesday 27 October 2026 21:47:32, a holiday on
-// 1 November, an extra clock, two countdowns, a running timer and two alarms. A question typed
+// 1 November, the extra clocks, and the timers, alarms, stopwatch and countdowns it keeps. A question typed
 // into the search gets one answer.
 QtObject {
     id: root
 
-    readonly property date now: new Date(2026, 9, 27, 21, 47, 32)
+    readonly property date now: StandIn.now
+    // The extra clocks the shots show: the first four of the mockups' cities, unless a shot takes
+    // others.
+    property var clocks: root.zones.slice(0, 4)
+    readonly property var zones: StandIn.zones
     property var state: ({
             today: {
                 date: "2026-10-27",
@@ -17,7 +22,6 @@ QtObject {
             settings: {
                 holidays: "pl",
                 firstWeekday: 1,
-                analog: false,
                 barCountdown: "Vacation"
             },
             country: "Poland",
@@ -39,15 +43,7 @@ QtObject {
                 // design-allow(size): Warsaw's UTC offset in seconds, not a length.
                 offset: 3600
             },
-            clocks: [
-                {
-                    label: "Tokyo",
-                    name: "Asia/Tokyo",
-                    // design-allow(size): Tokyo's UTC offset in seconds, not a length.
-                    offset: 32400,
-                    relative: "+8 h"
-                }
-            ],
+            clocks: root.clocks,
             countdowns: [
                 {
                     name: "Vacation",
@@ -75,78 +71,131 @@ QtObject {
     readonly property string shortDateFormat: "ddd d MMM"
     readonly property string dateFormat: "dddd, d MMMM"
     readonly property string fullDateFormat: "dddd, d MMMM yyyy"
-    readonly property var barCountdown: state.countdowns[0]
-    property real timerEnd: now.getTime() + 12 * 60000 + 8000
-    property real timerTotal: 25 * 60000
-    property real timerLeft: 0
-    readonly property bool timerSet: timerEnd > 0 || timerLeft > 0
-    property real stopwatchBase: 0
-    property real stopwatchStart: 0
-    readonly property bool stopwatchRunning: stopwatchStart > 0
-    property var laps: []
-    property var alarms: [
+    readonly property string dayTitleFormat: "dddd d MMMM"
+    // What `kubaos-clock` keeps, as `keeping` lists it: a running timer, a paused one, an alarm
+    // tomorrow on weekdays, one that is off, the stopped stopwatch and its laps, the countdowns,
+    // Vacation pinned. A shot changes `things` and `ringing`.
+    readonly property real at: now.getTime()
+    property var things: [
         {
-            label: "Tomorrow 07:30"
+            key: "timer:1",
+            kind: "timer",
+            name: "Pasta",
+            total: 25 * 60000,
+            state: "running",
+            ends: root.at + 12 * 60000 + 8000
         },
         {
-            label: "Friday 17:00"
+            key: "timer:2",
+            kind: "timer",
+            name: "Tea",
+            total: 4 * 60000,
+            state: "paused",
+            left: 2 * 60000 + 30000
+        },
+        {
+            key: "alarm:3",
+            kind: "alarm",
+            name: "",
+            at: 7 * 60 + 30,
+            days: [1, 2, 3, 4, 5],
+            repeat: "Weekdays",
+            day: "",
+            on: true,
+            next: new Date(2026, 9, 28, 7, 30).getTime(),
+            snoozed: null,
+            missed: null
+        },
+        {
+            key: "alarm:4",
+            kind: "alarm",
+            name: "Gym",
+            at: 18 * 60,
+            days: [],
+            repeat: "",
+            day: "2026-10-30",
+            on: false,
+            next: null,
+            snoozed: null,
+            missed: null
+        },
+        {
+            key: "countdown:Vacation",
+            kind: "countdown",
+            name: "Vacation",
+            end: new Date(2026, 11, 19).getTime(),
+            date: "2026-12-19",
+            timed: false,
+            pinned: true
+        },
+        {
+            key: "countdown:Release",
+            kind: "countdown",
+            name: "Release",
+            end: new Date(2026, 10, 3).getTime(),
+            date: "2026-11-03",
+            timed: false,
+            pinned: false
+        },
+        {
+            key: "stopwatch",
+            kind: "stopwatch",
+            running: false,
+            from: null,
+            elapsed: 4 * 60000 + 12360,
+            laps: [61200, 58940, 63410, 60020, 68790]
         }
     ]
-    property var rung: []
-    property bool seconds: false
-    property string pendingPage: ""
+    property var ringing: null
+    readonly property var keeping: ({
+            things: root.things,
+            ringing: root.ringing,
+            next: null,
+            snooze: 10,
+            problem: ""
+        })
+    readonly property var formats: ({
+            time: "H:mm",
+            date: root.shortDateFormat
+        })
+    property string view: "clock"
+    property string whose: "home"
     property string pendingSearch: ""
 
-    signal ringing(string title, string body)
     signal showRequested
 
     function pad(n: int): string {
         return String(n).padStart(2, "0");
     }
 
-    function iso(d: date): string {
-        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    function holiday(date: string): string {
+        return StandIn.holidays[date] ?? "";
+    }
+
+    function day(date: string): var {
+        return StandIn.day(date);
     }
 
     function month(year: int, month: int): var {
-        const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-        const first = new Date(year, month - 1, 1);
-        const start = new Date(year, month - 1, 1 - (first.getDay() + 6) % 7);
-        const weeks = [];
-        for (let w = 0; w < 6; w++) {
-            const days = [];
-            let number = 0;
-            for (let i = 0; i < 7; i++) {
-                const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7 + i);
-                const date = iso(d);
-                if (i === 3)
-                    number = Math.ceil(((d - new Date(d.getFullYear(), 0, 1)) / 86400000 + 1) / 7);
-                days.push({
-                    date: date,
-                    day: d.getDate(),
-                    today: date === "2026-10-27",
-                    holiday: date === "2026-11-01" ? "All Saints' Day" : date === "2026-11-11" ? "Independence Day" : "",
-                    weekend: i >= 5,
-                    inMonth: d.getMonth() === month - 1
-                });
-            }
-            weeks.push({
-                number: number,
-                days: days
-            });
-        }
-        return {
-            year: year,
-            month: month,
-            title: `${names[month - 1]} ${year}`,
-            weekdays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-            weeks: weeks
-        };
+        return StandIn.month(year, month);
     }
 
-    function show(page: string, search: string): void {
-        root.pendingPage = page;
-        root.pendingSearch = search;
+    function openOn(view: string, whose: string): void {
+        root.view = view;
+        root.whose = whose;
+        Panels.open("clock");
+    }
+
+    function press(view: string): void {
+        if (Panels.current === "clock" && root.view === view && (view === "clock" || root.whose === "home"))
+            Panels.close();
+        else
+            root.openOn(view, "home");
+    }
+
+    function search(text: string): void {
+        root.pendingSearch = text;
+        root.openOn("clock", "home");
         root.showRequested();
     }
 
@@ -160,17 +209,7 @@ QtObject {
             });
         else if (op === "day")
             done({
-                day: {
-                    title: "Today, Tuesday 27 October",
-                    detail: "Week 44 · day 300 · 3 working days to Friday",
-                    holiday: "",
-                    zones: [
-                        {
-                            label: "Tokyo",
-                            time: "05:47"
-                        }
-                    ]
-                }
+                day: root.day(fields.date)
             });
         else if (op === "query")
             done({
@@ -207,56 +246,29 @@ QtObject {
         return true;
     }
 
-    function left(ms: real): string {
-        const s = Math.max(0, Math.round(ms / 1000));
-        const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-        if (d > 0)
-            return `${d} d ${h} h`;
-        if (h > 0)
-            return `${h} h ${m} min`;
-        return m > 0 ? `${m} min ${s % 60} s` : `${s % 60} s`;
+    function watch(who: string, on: bool): void {
     }
 
-    function face(ms: real, tenths: bool): string {
-        const s = Math.floor(Math.max(0, ms) / 1000);
-        const h = Math.floor(s / 3600);
-        return h > 0 ? `${h}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}` : `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
+    // What the type box reads: a timer for anything with a number in it, else nothing.
+    function read(text: string, done: var): void {
+        const tryWords = "Try “10 min”, “7:30 weekdays”, “vacation 30 jan” or “stopwatch”";
+        done?.(/\d/.test(text) ? {
+            kind: "timer",
+            words: "Timer, 10 min. Rings at 21:57"
+        } : null, tryWords);
     }
 
-    function startTimer(text: string, done: var): void {
+    function make(text: string, kind: string, done: var): void {
         done?.("");
     }
 
-    function pauseTimer(): void {
+    function keep(what: string, key: string, value: string): void {
     }
 
-    function cancelTimer(): void {
+    function stop(): void {
     }
 
-    function stopwatchElapsed(at: real): real {
-        return 754000;
-    }
-
-    function toggleStopwatch(): void {
-    }
-
-    function lap(): void {
-    }
-
-    function resetStopwatch(): void {
-    }
-
-    function addAlarm(text: string, done: var): void {
-        done?.("");
-    }
-
-    function removeAlarm(index: int): void {
-    }
-
-    function ring(title: string, body: string): void {
-    }
-
-    function check(): void {
+    function tick(): void {
     }
 
     function status(): var {

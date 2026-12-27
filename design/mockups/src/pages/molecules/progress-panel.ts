@@ -33,12 +33,10 @@ function inRoom(job: Job): HTMLElement {
 function live(): HTMLElement {
   const lives: readonly Job[] = [STARTING, { ...FETCHING, progress: 0.12 }, FETCHING, { ...FETCHING, progress: 0.8, message: "Building the system" }, DONE, FAILED];
   let at = 1;
-  const room = within(ROOM, progressPanel(lives[at]!));
-  const draw = () => {
-    const panel = progressPanel(lives[at]!);
-    panel.style.setProperty("--room-height", TALL);
-    room.replaceChildren(panel);
-  };
+  const room = within(ROOM);
+  room.style.minHeight = TALL;
+  room.style.justifyContent = "center";
+  const draw = () => room.replaceChildren(progressPanel(lives[at]!));
   draw();
   const next = button({ label: "Next", kind: "Tonal", size: "Sm", icon: "arrow_forward" });
   next.addEventListener("click", () => {
@@ -64,7 +62,7 @@ export default page<"loading" | "error">({
   slug: "progress-panel",
   title: "ProgressPanel",
   lede: "A job followed to its end: its state as one big symbol, its title, a bar, and its last words.",
-  code: { qml: "ProgressPanel", unbuilt: "QML only; Rust not built yet" },
+  code: { rust: "progress::progress_panel", qml: "ProgressPanel" },
   stage: { live, hint: "press Next to move the job on", daylight: true },
   variants: [
     { name: "Can't tell yet", for: "no progress yet: the spinner and its line", sample: () => inRoom(STARTING) },

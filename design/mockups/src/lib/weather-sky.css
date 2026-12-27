@@ -1,6 +1,7 @@
 /* The WeatherSky's layers, back to front: the sky, what falls behind the text (the library's
    background layer, z-index 0), the owner's text and the boxes it gives what falls to land on (2),
-   then what falls in front (the library's foreground layer, 3). */
+   then what falls in front (the library's foreground layer, 3). The library's layers and the boxes
+   are in an element of their own, which stacks nothing itself, so they go round the text. */
 .k-weather-sky {
   position: relative;
   overflow: hidden;
@@ -27,8 +28,25 @@
   pointer-events: none;
 }
 
-/* Unlayered, so it wins over the library's own rule for a collision surface, which would put the
-   box back in the flow. */
+/* Unlayered, as the rules below it, so it wins over the library's own for its root, which would
+   make it a stack of its own, and for a collision surface, which would put the box back in the
+   flow. */
+.k-weather-sky-falls {
+  position: absolute;
+  inset: 0;
+  isolation: auto;
+  pointer-events: none;
+}
+
+/* The library's own blurs, at the display's scale. */
+.k-weather-sky-falls > [data-atmos-layer="weather-background"] {
+  filter: blur(calc(0.8px * var(--scale)));
+}
+
+.k-weather-sky-falls > [data-atmos-layer="weather-foreground"] {
+  filter: blur(calc(0.6px * var(--scale)));
+}
+
 .k-weather-sky-hit {
   position: absolute;
   pointer-events: none;

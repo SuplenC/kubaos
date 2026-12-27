@@ -68,7 +68,7 @@ export default page<Shown>({
   slug: "notification-popup",
   title: "NotificationPopup",
   lede: "A new notification, two lines and quiet; a click opens it in place into its card.",
-  code: { qml: "NotificationPopup", unbuilt: "QML: not built yet" },
+  code: { qml: "NotificationPopup" },
   stage: {
     live: () => sample(BUILD, { live: true, remaining: 0.6 }),
     hint: "point at it; click or Enter opens, Esc folds",
@@ -136,7 +136,7 @@ export default page<Shown>({
       { keys: ["Delete"], does: "dismisses it" },
       { keys: ["Esc"], does: "folds it" },
     ],
-    order: "Each popup is a stop, newest first; its card's buttons take the pointer.",
+    order: "Each popup is a stop, newest first; its card's buttons and chevron take the pointer.",
     lands: "It never takes the keyboard by itself arriving.",
   },
   measures: {

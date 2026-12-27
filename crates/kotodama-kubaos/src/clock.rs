@@ -123,7 +123,11 @@ fn live_result(query: &str, answer: &Answer) -> LiveResult {
             subtitle: Some(answer.detail.clone()),
             icon: Some("x-office-calendar".into()),
             names: Vec::new(),
-            keywords: vec![],
+            // The Daemon ranks an answer by how well one of its texts matches the whole query,
+            // and neither this answer's title nor its subtitle has all of the query's words. As a
+            // keyword the query matches as a word start, above the calculator's answer to the
+            // same date, whose subtitle repeats the query and matches only as inside a word.
+            keywords: vec![query.to_owned()],
             hidden: false,
             app_only: false,
             weak_keywords: Vec::new(),

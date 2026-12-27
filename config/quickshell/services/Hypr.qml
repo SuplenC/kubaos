@@ -71,6 +71,15 @@ Singleton {
             })))
     readonly property bool fullscreen: root.fullscreenWindows > 0
 
+    // Whether a window on the workspace `screen` shows is really fullscreen, and so covers the bar.
+    function fullscreenOn(screen: ShellScreen): bool {
+        const shown = root.monitorOf(screen)?.activeWorkspace ?? null;
+        return shown !== null && shown.hasFullscreen && Dnd.fullscreenWindows(Hyprland.toplevels.values.map(t => ({
+                    shown: t.workspace === shown,
+                    mode: t.lastIpcObject?.fullscreen ?? 0
+                }))) > 0;
+    }
+
     function blockOf(id: int): int {
         return Math.floor((id - 1) / slots);
     }
@@ -127,6 +136,83 @@ Singleton {
             Hyprland.dispatch(`dot.workspaces.${direction > 0 ? "next" : "previous"}("${monitor.name}")`);
         else
             focusWorkspace(fallback);
+    }
+
+    // A bar's actions on its workspaces, through config/hypr/workspaces.lua; with no Lua config
+    // they do nothing. The numbers are places and stay: each moves windows.
+    function workspaces(call: string): void {
+        if (Hyprland.usingLua)
+            Hyprland.dispatch(`dot.workspaces.${call}`);
+    }
+
+    // Carries workspace `id` to place `index` (1 the first) of the group of `block` on `monitor`.
+    function carry(monitor: HyprlandMonitor, id: int, block: int, index: int): void {
+        if (monitor)
+            root.workspaces(`carry(${id}, ${block}, ${index}, "${monitor.name}")`);
+    }
+
+    // Moves workspace `id` after the last of the group of `block`.
+    function moveToGroup(monitor: HyprlandMonitor, id: int, block: int): void {
+        if (monitor)
+            root.workspaces(`move_to_group(${block}, ${id}, "${monitor.name}")`);
+    }
+
+    // A window's address as Hyprland's selectors take it: Quickshell gives it without its "0x".
+    function windowAddress(address: string): string {
+        return address.startsWith("0x") ? address : `0x${address}`;
+    }
+
+    // The Overview's drops, through config/hypr/workspaces.lua: window `address` onto workspace
+    // `id`, beside window `beside` there on its `side` ("" for no window), or floating at `place`
+    // in the layout (null for where it is); onto a new workspace at place `index` (1 the first) of
+    // the group of `block`; after that group's last.
+    function moveWindowTo(address: string, id: int, beside: string, side: string, place: var): void {
+        const by = beside !== "" ? `"${root.windowAddress(beside)}", "${side}"` : "nil, nil";
+        const at = place ? `, ${Math.round(place.x)}, ${Math.round(place.y)}` : "";
+        root.workspaces(`move_window_to("${root.windowAddress(address)}", ${id}, ${by}${at})`);
+    }
+
+    function moveWindowBetween(monitor: HyprlandMonitor, address: string, block: int, index: int): void {
+        if (monitor)
+            root.workspaces(`move_window_between("${root.windowAddress(address)}", ${block}, ${index}, "${monitor.name}")`);
+    }
+
+    function moveWindowAfter(monitor: HyprlandMonitor, address: string, block: int): void {
+        if (monitor)
+            root.workspaces(`move_window_after("${root.windowAddress(address)}", ${block}, "${monitor.name}")`);
+    }
+
+    function focusWindow(address: string): void {
+        root.workspaces(`focus_window("${root.windowAddress(address)}")`);
+    }
+
+    function closeWindow(address: string): void {
+        root.workspaces(`close_window("${root.windowAddress(address)}")`);
+    }
+
+    function closeWindows(id: int): void {
+        root.workspaces(`close_windows(${id})`);
+    }
+
+    function deleteWorkspace(monitor: HyprlandMonitor, id: int): void {
+        if (monitor)
+            root.workspaces(`delete_workspace(${id}, "${monitor.name}")`);
+    }
+
+    function deleteGroup(monitor: HyprlandMonitor, block: int): void {
+        if (monitor)
+            root.workspaces(`delete_group(${block}, "${monitor.name}")`);
+    }
+
+    // Moves the group of `block` to the screen on connector `target`.
+    function moveGroupTo(block: int, target: string): void {
+        root.workspaces(`move_group_to_monitor(${block}, "${target}")`);
+    }
+
+    // The desk position of the group of `block`: "panel", "1", "2" and on, "" when the screens file
+    // names none.
+    function positionOf(block: int): string {
+        return root.screenLines.find(fields => parseInt(fields[0], 10) === block)?.[2] ?? "";
     }
 
     FileView {

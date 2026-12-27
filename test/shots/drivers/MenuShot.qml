@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import KubaOS.Components as K
 import qs.services
+import qs.settings
 import qs.modules.menu
 
 // The Command menu on a 1920×1080 screen over a plain backdrop, put in a state through its own
@@ -15,18 +16,28 @@ import qs.modules.menu
 // starts, at full opacity), form-long (a form View with more fields than the body has room for),
 // actions-end (the same, the keys on its last Action), form-scrolled (the long form, the keys on
 // its last field), initial ("krita" typed: an app with no icon, shown by its initial on its row's
-// tile and the pane's).
+// tile and the pane's), unavailable ("suspend" typed: a Result that can't run), empty (nothing
+// matches), narrow (on a 1280×800 screen, with no pane), jobs (two jobs running under the field),
+// intro (in an app, its intro card over its Items), form, detail and progress (those Views),
+// confirm (an Action asking first in the footer), failed (why one failed, beside the problems),
+// toast (what Forget just did).
 QtObject {
     id: driver
 
     readonly property var args: Qt.application.arguments.slice(Qt.application.arguments.indexOf("--") + 1)
     readonly property string state: driver.args[2] ?? "typed"
+    readonly property bool narrow: driver.state === "narrow"
     readonly property ShellScreen screen: ShellScreen {
-        // design-allow(size): a Full HD screen's resolution, the screen the menu is laid out on.
-        width: 1920
-        // design-allow(size): a Full HD screen's resolution, the screen the menu is laid out on.
-        height: 1080
+        // design-allow(size): a Full HD screen's resolution, or a small laptop's.
+        width: driver.narrow ? 1280 : 1920
+        // design-allow(size): a Full HD screen's resolution, or a small laptop's.
+        height: driver.narrow ? 800 : 1080
     }
+    readonly property var queries: ({
+            initial: "krita",
+            unavailable: "suspend",
+            empty: "fiq"
+        })
     property var menu: null
 
     property Component menuComponent: Component {
@@ -68,13 +79,128 @@ QtObject {
                 value: ""
             })
 
+    // A form's fields as a View sends them: a name, where it goes, a choice and an option.
+    readonly property var fields: [
+        {
+            label: "Name",
+            kind: "text",
+            placeholder: "Type here",
+            value: ""
+        },
+        {
+            label: "Folder",
+            kind: "text",
+            placeholder: "~/Projects",
+            value: "~/Projects/kubaos"
+        },
+        {
+            label: "Kind",
+            kind: "select",
+            options: ["Rust", "QML", "Nix", "Shell", "Lua"].map(name => ({
+                        label: name,
+                        value: name
+                    })),
+            value: "Rust"
+        },
+        {
+            label: "Open it when done",
+            kind: "checkbox",
+            value: true
+        },
+        {
+            label: "Token",
+            kind: "text",
+            placeholder: "Pasted from the site",
+            secret: true,
+            value: "hunter22"
+        }
+    ]
+
+    // What the Daemon would say in the state, as `KotodamaSearch` holds it.
+    function say(search: var): void {
+        if (driver.state === "jobs") {
+            // A spinner turning would hold the shot open.
+            Settings.menuMotion = "fades";
+            search.jobs = [
+                {
+                    title: "Update",
+                    state: "running",
+                    progress: 0.42,
+                    message: "Fetching 12 of 28"
+                },
+                {
+                    title: "Index the disk",
+                    state: "running",
+                    progress: -1,
+                    message: "~/Projects"
+                }
+            ];
+        } else if (driver.state === "intro") {
+            driver.menu.show("");
+            search.introAbout = "Adds a keyboard layout to the ones you switch between.";
+            search.introExamples = [
+                {
+                    query: "german",
+                    result: "German, and its variants"
+                },
+                {
+                    query: "pl",
+                    result: "Polish"
+                }
+            ];
+            search.scope = "layout";
+        } else if (driver.state === "form") {
+            search.push({
+                kind: "form",
+                title: "New project",
+                fields: driver.fields,
+                submit: "Create"
+            });
+        } else if (driver.state === "detail") {
+            search.push({
+                kind: "detail",
+                title: "Firefox",
+                markdown: "# Firefox 148.0\n\nA fast, private browser from Mozilla.\n\nInstalled from the Ubuntu archive. Updates come with the system's.",
+                metadata: [
+                    {
+                        label: "Version",
+                        value: "148.0"
+                    },
+                    {
+                        label: "Size",
+                        value: "312 MB"
+                    }
+                ]
+            });
+        } else if (driver.state === "progress") {
+            search.push({
+                kind: "progress",
+                title: "Update",
+                job: {
+                    title: "Update",
+                    state: "running",
+                    progress: 0.42,
+                    message: "Fetching 12 of 28"
+                }
+            });
+        } else if (driver.state === "confirm") {
+            search.confirming = "Power off? ↵ Confirm · Esc Cancel";
+        } else if (driver.state === "failed") {
+            driver.menu.failure = "Firefox: it exited with code 1";
+            search.problems = 2;
+        } else if (driver.state === "toast") {
+            search.toast = "Forgot Files";
+        }
+    }
+
     property Timer typed: Timer {
         interval: 300
         onTriggered: {
+            driver.say(driver.menu.engine);
+            if (driver.state === "actions-long" || driver.state === "actions-end")
+                driver.menu.engine.rowActions = driver.manyActions;
             if (driver.state.startsWith("actions"))
                 driver.menu.openActions();
-            if (driver.state === "actions-long" || driver.state === "actions-end")
-                driver.menu.actions = driver.manyActions;
             if (driver.state === "pushed") {
                 driver.menu.engine.push({
                     kind: "list",
@@ -148,7 +274,7 @@ QtObject {
         driver.menu = driver.menuComponent.createObject(null);
         driver.backdrop.createObject(driver.menu.contentItem);
         driver.capture.window = driver.menu;
-        driver.menu.show(driver.state === "initial" ? "krita" : "fi");
+        driver.menu.show(driver.queries[driver.state] ?? "fi");
         driver.typed.start();
     }
 }

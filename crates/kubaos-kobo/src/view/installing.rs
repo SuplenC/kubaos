@@ -12,6 +12,7 @@ use kubaos_ui::component::error::error_block;
 use kubaos_ui::component::error::log;
 use kubaos_ui::component::progress::spinner;
 use kubaos_ui::component::progress::timed_bar;
+use kubaos_ui::focus::Tone;
 use kubaos_ui::icon::Icon;
 use kubaos_ui::icon::icon;
 use kubaos_ui::layout::Extent;
@@ -53,7 +54,7 @@ fn step_lead<'a>(state: StepState, seconds: f32, look: &Look) -> El<'a> {
     let c = look.colors;
     match state {
         StepState::Done => icon(look, Icon::CheckCircle, IconSize::S20, c.primary),
-        StepState::Running => spinner(look, IconSize::S20, seconds, c.primary),
+        StepState::Running => spinner(look, IconSize::S20, seconds, Tone::Accent),
         StepState::Failed => icon(look, Icon::Error, IconSize::S20, c.error),
         StepState::Pending => icon(look, Icon::Circle, IconSize::S20, c.outline_variant),
     }
@@ -124,7 +125,7 @@ fn log_view<'a>(app: &'a App, look: &Look, height: Extent) -> El<'a> {
             (level, l.text.as_str())
         })
         .collect();
-    log(look, &lines, height)
+    log(look, &lines).height(height).first(skip).into()
 }
 
 /// How far the log is open, 0 to 1: it opens over medium as things arrive, and closes the same way.
@@ -163,13 +164,10 @@ pub(super) fn installing<'a>(app: &'a App, look: &Look) -> El<'a> {
         .push(
             row(look, Space::S16)
                 .bottom()
-                .push(header(
-                    look,
-                    jp::INSTALLING,
-                    "Installing",
-                    "Go stare at a wall, it'll be done before you get bored.",
-                ))
-                .push(fill())
+                .push(
+                    header(look, jp::INSTALLING, "Installing")
+                        .subtitle("Go stare at a wall, it'll be done before you get bored."),
+                )
                 .push(text(
                     format!("{:.0}%", inst.shown * 100.0),
                     Type::HeroNumber,
@@ -240,7 +238,7 @@ pub(super) fn failed<'a>(app: &'a App, look: &Look) -> El<'a> {
     let open = log_openness(app);
     let mut page = stack(look, Gap::NONE)
         .height(Extent::Fill)
-        .push(header(look, jp::FAILED, "Fuck.", at))
+        .push(header(look, jp::FAILED, "Fuck.").subtitle(at))
         .push(gap(Space::S20))
         .push(error_block(look, error, hint))
         .push(gap(Space::S16));

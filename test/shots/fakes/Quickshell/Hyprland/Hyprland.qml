@@ -44,8 +44,10 @@ QtObject {
     readonly property var toplevels: ({
             values: Array.from(hyprland.windows)
         })
+    // Screens a test plugs in beside the stand-in's own.
+    property var others: []
     readonly property var monitors: ({
-            values: [hyprland.monitor]
+            values: [hyprland.monitor, ...hyprland.others]
         })
     readonly property HyprlandToplevel activeToplevel: hyprland.windows[0]
 

@@ -13,9 +13,9 @@
 //! # Owns
 //!
 //! - The tokens as Rust ([`tokens`], generated), display scales ([`scale`]), colours and contrast
-//!   ([`color`]), motion ([`motion`]), type ([`text`]) and icons ([`icon`]).
-//! - Layout on the grid ([`layout`], [`grid`], [`scroll`]), the focus tube ([`focus`]) and the
-//!   components ([`component`]).
+//!   ([`color`]), motion ([`motion`]), fades ([`fade`]), type ([`text`]) and icons ([`icon`]).
+//! - Layout on the grid ([`layout`], [`grid`], [`scroll`]), the focus tube ([`focus`]), the
+//!   components ([`component`]) and the templates ([`template`]).
 //! - What each box is, for the geometry check ([`probe`]).
 //!
 //! # Not here
@@ -25,6 +25,9 @@
 
 pub mod color;
 pub mod component;
+pub mod control;
+pub mod elevation;
+pub mod fade;
 pub mod focus;
 pub mod grid;
 pub mod icon;
@@ -35,6 +38,7 @@ pub mod probe;
 pub mod scale;
 pub mod scroll;
 pub mod snap;
+pub mod template;
 pub mod text;
 #[rustfmt::skip]
 #[expect(

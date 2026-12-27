@@ -198,3 +198,16 @@ fn the_current_wallpaper_is_the_first_line_of_the_themes_record() {
     fs::write(&file, "").unwrap();
     assert_eq!(current_wallpaper(&file).unwrap(), None);
 }
+
+#[test]
+fn an_own_pictures_folder_is_named_as_md5sum_names_its_path() {
+    let folder = own_folder(
+        Path::new("/home/you"),
+        Path::new("/home/you/Pictures/wallpapers/harbour.jpg"),
+    );
+
+    assert_eq!(
+        folder,
+        Path::new("/home/you/.cache/kubaos/wallpapers/5c209f787a1fd6d777e96e9662a891d7")
+    );
+}

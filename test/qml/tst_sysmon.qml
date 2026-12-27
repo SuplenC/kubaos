@@ -142,18 +142,6 @@ TestCase {
         compare(Panel.slots(-200, 28, 5, 40), 5);
     }
 
-    function test_while_the_list_is_counted_every_row_is_a_placeholder() {
-        for (let i = 0; i < 8; i++)
-            compare(Panel.slot(i, false, 0), "placeholder", `row ${i}`);
-    }
-
-    function test_once_counted_the_rows_show_processes_and_any_left_over_stay_empty() {
-        compare(Panel.slot(0, true, 3), "process");
-        compare(Panel.slot(2, true, 3), "process");
-        compare(Panel.slot(3, true, 3), "empty");
-        compare(Panel.slot(7, true, 3), "empty");
-    }
-
     function test_neighbouring_placeholders_differ_in_width_and_stay_in_their_column() {
         for (let i = 0; i < 10; i++) {
             verify(Panel.share(i, false) !== Panel.share(i + 1, false), `rows ${i} and ${i + 1}`);

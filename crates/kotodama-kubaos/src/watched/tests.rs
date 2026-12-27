@@ -143,6 +143,84 @@ fn a_toml_file_made_in_a_folder_that_appears_after_the_watch_starts_is_seen() {
     assert!(seen.recv_timeout(Duration::from_secs(5)).is_ok());
 }
 
+const DEPTH: &str = "/home/tester/.cache/kubaos/wallpapers";
+const DEPTH_FILES: &[&str] = &["depth.toml", "source"];
+
+#[test]
+fn a_named_file_made_written_or_removed_in_one_of_the_folders_changes_them() {
+    let dir = Path::new(DEPTH);
+
+    for (kind, path) in [
+        (
+            EventKind::Create(CreateKind::File),
+            "/home/tester/.cache/kubaos/wallpapers/5c20/depth.toml",
+        ),
+        (
+            EventKind::Modify(ModifyKind::Any),
+            "/home/tester/.cache/kubaos/wallpapers/5c20/depth.toml",
+        ),
+        (
+            EventKind::Modify(ModifyKind::Name(RenameMode::To)),
+            "/home/tester/.cache/kubaos/wallpapers/5c20/source",
+        ),
+        (
+            EventKind::Remove(RemoveKind::File),
+            "/home/tester/.cache/kubaos/wallpapers/5c20/source",
+        ),
+    ] {
+        assert!(changes_below(&event(kind, path), dir, DEPTH_FILES), "{kind:?} {path}");
+    }
+}
+
+#[test]
+fn reading_a_named_file_or_changing_another_or_one_elsewhere_doesnt_change_the_folders() {
+    let dir = Path::new(DEPTH);
+    let write = EventKind::Modify(ModifyKind::Any);
+
+    for (kind, path) in [
+        (
+            EventKind::Access(AccessKind::Open(AccessMode::Read)),
+            "/home/tester/.cache/kubaos/wallpapers/5c20/depth.toml",
+        ),
+        (write, "/home/tester/.cache/kubaos/wallpapers/5c20/cutout.png"),
+        (write, "/home/tester/.cache/kubaos/wallpapers/5c20/.source.partial"),
+        (write, "/home/tester/.cache/kubaos/wallpapers/depth.toml"),
+        (write, "/home/tester/.cache/kubaos/wallpapers/5c20/deeper/depth.toml"),
+        (write, "/home/tester/.cache/other/5c20/depth.toml"),
+    ] {
+        assert!(!changes_below(&event(kind, path), dir, DEPTH_FILES), "{kind:?} {path}");
+    }
+}
+
+#[test]
+fn a_named_file_made_in_a_folder_of_a_folder_that_appears_after_the_watch_starts_is_seen() {
+    let root = TempDir::new().unwrap();
+    let dir = root.path().canonicalize().unwrap().join("wallpapers");
+    let (settled, seen) = mpsc::channel();
+    let below = dir.clone();
+    let watcher = Watcher::start(
+        "watch",
+        RecursiveMode::Recursive,
+        Duration::from_millis(50),
+        move |event, _| changes_below(event, &below, DEPTH_FILES),
+        move |_| {
+            let _ = settled.send(());
+        },
+    )
+    .unwrap_or_else(|err| panic!("starting the watcher: {}", why(&err)));
+    watcher.watch(vec![dir.clone()]);
+
+    fs::create_dir(&dir).unwrap();
+    // Its appearing is a change of its own, once the watcher watches it.
+    assert!(seen.recv_timeout(Duration::from_secs(5)).is_ok());
+    fs::create_dir(dir.join("5c20")).unwrap();
+    fs::write(dir.join("5c20/cutout.png"), "").unwrap();
+    assert!(seen.recv_timeout(Duration::from_millis(500)).is_err(), "another file");
+    fs::write(dir.join("5c20/depth.toml"), "format = 1\nmethod = \"object\"\n").unwrap();
+
+    assert!(seen.recv_timeout(Duration::from_secs(5)).is_ok());
+}
+
 #[test]
 fn a_watcher_that_cant_start_names_the_limit_that_ran_out() {
     let other = notify::Error::generic("no such folder");

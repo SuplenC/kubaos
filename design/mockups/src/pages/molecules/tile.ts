@@ -75,7 +75,7 @@ export default page({
   slug: "tile",
   title: "Tile",
   lede: "A quick toggle: a symbol, a title and a status line, filled with the accent while on.",
-  code: { rust: "tile::tile", qml: "Tile", unbuilt: "primary_fill look: not built yet" },
+  code: { rust: "tile::tile", qml: "Tile" },
   stage: { live: toggles, hint: "press a tile or its arrow; Enter, Space, →", daylight: true },
   variants: [
     { name: "Off", for: "something switched off: Bluetooth", sample: () => boxed(BLUETOOTH) },

@@ -31,6 +31,7 @@
     ./terminal.nix
     ./theme.nix
     ./updates.nix
+    ./weather.nix
   ];
 
   home = {

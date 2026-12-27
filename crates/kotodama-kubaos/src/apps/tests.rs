@@ -718,6 +718,10 @@ impl Runner for Answers {
         })
     }
 
+    fn output_within(&self, argv: &[String], _limit: Duration) -> Result<String, RunError> {
+        self.output(argv)
+    }
+
     fn launch(&self, _argv: &[String], _delay: Duration) -> Result<(), RunError> {
         Ok(())
     }

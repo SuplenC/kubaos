@@ -18,7 +18,7 @@
 
 import "./panel-page.css";
 import { container, fill, filling, row, stack } from "./layout.ts";
-import { probe } from "./probe.ts";
+import { declare, probe } from "./probe.ts";
 import { scroll } from "./scroll.ts";
 import { type TabsOptions, tabs } from "./tabs.ts";
 import { clamped } from "./text.ts";
@@ -27,6 +27,9 @@ export interface PanelPageOptions {
   readonly title: string;
   /** The line under the title: the panel's pun. Never empty, so the header never shifts. */
   readonly subtitle: string;
+  /** The subtitle line's colour role, for a pun that warns in its state's colour, as the system
+   *  monitor's mood line does; `on_surface_variant` unless given. */
+  readonly subtitleColor?: string;
   /** The panel's icon buttons, at the end of the header band. */
   readonly actions?: readonly HTMLElement[];
   /** Tabs right under the header, which don't scroll. */
@@ -54,15 +57,15 @@ export interface PanelPage {
 }
 
 /** The subtitle line: one line, cut with an ellipsis where its words run past the band. */
-function subtitleLine(words: string): HTMLElement {
-  const line = clamped(words, "small", "on_surface_variant");
+function subtitleLine(words: string, color = "on_surface_variant"): HTMLElement {
+  const line = declare(clamped(words, "small", color), { variable: true });
   line.classList.add("k-panel-subtitle");
   return line;
 }
 
 /** The header band: the title over its pun, and the panel's buttons at its end, centred on the two. */
 function headerBand(options: PanelPageOptions): HTMLElement {
-  const lines = stack(0, "start", clamped(options.title, "heading"), subtitleLine(options.subtitle));
+  const lines = stack(0, "start", declare(clamped(options.title, "heading"), { variable: true }), subtitleLine(options.subtitle, options.subtitleColor));
   const band = row("s8", "centre", filling(lines), ...(options.actions?.length ? options.actions : []));
   const box = container(band);
   box.classList.add("k-panel-band", "k-panel-header");
@@ -88,19 +91,26 @@ export function panelPage(options: PanelPageOptions): PanelPage {
     height: "var(--natural)",
     above: "s16",
     below: "s16",
+    endsCard: !options.footer?.length,
     noGutter: true,
     fade: "s16",
     ...(options.down !== undefined ? { down: options.down } : {}),
     ...(options.fadePinned ? { fadePinned: true } : {}),
   });
+  if (options.sized) options.body.style.width = "max-content";
   const body = container(scroller);
   body.classList.add("k-panel-body");
   // The body is as tall as what it holds until the panel reaches its room: the content's height is
   // what only layout knows, and the panel's flex column shrinks the body below it.
-  new ResizeObserver(() => scroller.style.setProperty("--natural", `${options.body.offsetHeight}px`)).observe(options.body);
+  new ResizeObserver(() => {
+    scroller.style.setProperty("--natural", `${options.body.offsetHeight}px`);
+    if (options.down !== undefined) requestAnimationFrame(() => (view.scrollTop = Math.round((view.scrollHeight - view.clientHeight) * options.down!)));
+    // The scroll's content is out of the flow, so a panel sized to it is told how wide that is.
+    if (options.sized) scroller.style.minWidth = `${options.body.offsetWidth}px`;
+  }).observe(options.body);
 
   element.append(header, ...(tabsBand ? [tabsBand] : []), body, ...(options.footer?.length ? [footerBand(options.footer)] : []));
   probe(element, { role: "component", name: "PanelPage", variant: [options.tabs ? "tabs" : "", options.footer ? "footer" : "", options.sized ? "sized" : ""].filter(Boolean).join(" "), fixed: { width: !(options.sized ?? false), height: false, holds: true } });
-  const subtitle = (words: string) => header.querySelector(".k-panel-subtitle")?.replaceWith(subtitleLine(words));
+  const subtitle = (words: string) => header.querySelector(".k-panel-subtitle")?.replaceWith(subtitleLine(words, options.subtitleColor));
   return { element, view, tabs: well, subtitle };
 }

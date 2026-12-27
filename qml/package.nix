@@ -5,10 +5,12 @@
 # `QML_IMPORT_PATH`, so trying a clone's library in the shell is a home switch
 # onto the clone (config/quickshell/README.md, "Theme"). Its `Tokens` and
 # `Symbols` singletons come from the Nix build of the token outputs
-# (design/package.nix): the repo doesn't keep them.
+# (design/package.nix): the repo doesn't keep them. Its shaders are baked here
+# (bake-shaders), into the `.qsb` files Qt loads.
 {
   lib,
   stdenvNoCC,
+  qt6,
   kubaos-token-outputs,
 }:
 stdenvNoCC.mkDerivation {
@@ -16,8 +18,19 @@ stdenvNoCC.mkDerivation {
   version = "0.1.0";
   src = lib.fileset.toSource {
     root = ./.;
-    fileset = ./KubaOS;
+    fileset = lib.fileset.unions [
+      ./KubaOS
+      ./bake-shaders
+    ];
   };
+  nativeBuildInputs = [ qt6.qtshadertools ];
+  # A QML module, nothing to wrap.
+  dontWrapQtApps = true;
+  buildPhase = ''
+    runHook preBuild
+    bash bake-shaders KubaOS
+    runHook postBuild
+  '';
   installPhase = ''
     runHook preInstall
     mkdir -p $out/lib/qt-6/qml

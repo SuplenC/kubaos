@@ -4,7 +4,7 @@
 // as what it holds.
 
 import { button } from "../../lib/button.ts";
-import { container, divider, header, inset, page, row, stack, within } from "../../lib/layout.ts";
+import { container, divider, filling, header, inset, page, row, stack, within } from "../../lib/layout.ts";
 import { text } from "../../lib/text.ts";
 import { powerMoves } from "../../site/moves.ts";
 import { doesntApply, nonEmpty, page as mockPage } from "../../site/page.ts";
@@ -22,7 +22,7 @@ function room(box: HTMLElement, clear = false): HTMLElement {
 
 /** A page `width` wide (a length's CSS) and `height` tall, holding a header and a line under it. */
 function pageAt(width: string, height = "calc(var(--size-app_min_height) / 2)", clear = false): HTMLElement {
-  const box = within(width, page(stack("s24", "start", appearanceHeader(), text("The page's body, where its sections go.", "body", "on_surface_variant")), { clear }));
+  const box = within(width, page(stack("s24", "start", filling(appearanceHeader()), text("The page's body, where its sections go.", "body", "on_surface_variant")), { clear }));
   box.style.height = height;
   return room(box, clear);
 }
@@ -91,8 +91,8 @@ export default mockPage({
         name: "A header in a page",
         words: { short: "Appearance", long: "Appearance, wallpapers and the colours they bring" },
         sample: (words: string) => {
-          const box = within("var(--size-panel)", page(stack("s24", "start", header({ accent: "外観", title: words, subtitle: "Make it yours." }))));
-          box.style.height = "calc(var(--size-app_min_height) / 2)";
+          const box = within("var(--size-panel)", page(stack("s24", "start", filling(header({ accent: "外観", title: words, subtitle: "Make it yours." })))));
+          box.classList.add("l-tall");
           return box;
         },
       },

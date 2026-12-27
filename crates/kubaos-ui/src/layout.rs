@@ -6,13 +6,24 @@
 //!
 //! - [`Gap`], [`Inset`] and [`Extent`], the only spacing and sizes the primitives take, and the
 //!   primitives: [`page`], [`container`], [`header`], [`section`], [`row`], [`stack`] and [`grid`].
+//! - The full-screen template: [`backdrop()`], and [`gives_way()`], which marks what it drops
+//!   first.
 //!
 //! # Not here
 //!
 //! - The grid's cell arithmetic and widget: [`crate::grid`]. Components: [`crate::component`].
 
+mod backdrop;
+mod gives_way;
+mod told;
+
 use std::fmt;
 
+pub use backdrop::Backdrop;
+pub use backdrop::Scrim;
+pub use backdrop::backdrop;
+pub use backdrop::card;
+pub use gives_way::gives_way;
 use iced::Alignment;
 use iced::Background;
 use iced::Element;
@@ -21,8 +32,10 @@ use iced::Padding;
 use iced::advanced;
 use iced::advanced::widget::Tree;
 use iced::widget;
-use iced::widget::text::IntoFragment;
+pub(crate) use told::told;
 
+use crate::component::button::ButtonSize;
+use crate::component::button::text_padding;
 use crate::grid::Grid;
 use crate::look::Look;
 use crate::probe;
@@ -38,6 +51,7 @@ use crate::snap::centre_x;
 use crate::snap::placed;
 use crate::snap::snap;
 use crate::text::text;
+use crate::text::wrapped::filling;
 use crate::tokens;
 use crate::tokens::Size;
 use crate::tokens::Space;
@@ -269,6 +283,28 @@ impl<'a, M: 'a> Row<'a, M> {
             ..self
         }
     }
+
+    /// Its first child, a regular Text button, past the row's start by its own padding, so its
+    /// label is on the edge of what is above the row: a footer that holds more than a button
+    /// bar does.
+    #[must_use]
+    pub fn hangs(self) -> Self {
+        let by = f32::from(text_padding(ButtonSize::Md).px());
+        Row {
+            inner: self.inner.padding(Padding::ZERO.left(-by)),
+            ..self
+        }
+    }
+
+    /// The last child past the row's end by `by`, the row's own box as wide as before: a Text
+    /// button whose label is to end on the row's edge.
+    #[must_use]
+    pub(crate) fn hang_end(self, by: Space) -> Self {
+        Row {
+            inner: self.inner.padding(Padding::ZERO.right(-f32::from(by.px()))),
+            ..self
+        }
+    }
 }
 
 impl<'a, M: 'a> From<Row<'a, M>> for Element<'a, M> {
@@ -451,11 +487,21 @@ fn page_over<'a, M: 'a>(content: impl Into<Element<'a, M>>, surface: Option<iced
 /// A panel's body or a toolbar band: `content` the container padding in at the sides, as wide as
 /// the room and as tall as the content. Above and below, the content keeps its own spacing.
 pub fn container<'a, M: 'a>(content: impl Into<Element<'a, M>>) -> Element<'a, M> {
+    container_between(content, Gap::NONE, Gap::NONE)
+}
+
+/// [`container`], `top` above its content and `bottom` under it: a part of a template that stands
+/// for a page's head or foot.
+pub(crate) fn container_between<'a, M: 'a>(
+    content: impl Into<Element<'a, M>>,
+    top: impl Into<Gap>,
+    bottom: impl Into<Gap>,
+) -> Element<'a, M> {
     let view = Element::new(Container {
         content: content.into(),
         height: Length::Shrink,
-        top: Gap::NONE,
-        bottom: Gap::NONE,
+        top: top.into(),
+        bottom: bottom.into(),
         surface: None,
     });
     probe::component("Container", ["", "", ""], Fixed::HOLDS, view)
@@ -631,24 +677,122 @@ pub fn flow<'a, M: 'a>(look: &Look, gap: Space, children: impl IntoIterator<Item
         .into()
 }
 
-/// A page's header: the Japanese accent, the title, and one line of explanation under it.
-pub fn header<'a, M: 'a>(
-    look: &Look,
-    accent: impl IntoFragment<'a>,
-    title: impl IntoFragment<'a>,
-    lede: impl IntoFragment<'a>,
-) -> Element<'a, M> {
-    let c = &look.colors;
-    let view: Element<'a, M> = stack(look, Gap::NONE)
-        .push(text(accent, Type::Accent, c.primary))
-        .push(text(title, Type::Title, c.on_surface))
-        .push(gap(Space::S8))
-        .push(text(lede, Type::Body, c.on_surface_variant))
-        .into();
-    probe::component("Header", ["", "", ""], Fixed::NONE, view)
+/// A page's header, as wide as its room: the Japanese accent over the title, with
+/// [`Header::subtitle`] and [`Header::actions`] where the surface has them.
+pub fn header<'a, M: 'a>(look: &Look, accent: impl Into<String>, title: impl Into<String>) -> Header<'a, M> {
+    Header {
+        look: *look,
+        accent: accent.into(),
+        title: title.into(),
+        subtitle: None,
+        actions: Vec::new(),
+        trailing: None,
+    }
 }
 
-/// A titled part of a page: the title, an optional line under it, then `content` below.
+/// See [`header`].
+#[must_use]
+pub struct Header<'a, M> {
+    look: Look,
+    accent: String,
+    title: String,
+    subtitle: Option<String>,
+    actions: Vec<Element<'a, M>>,
+    trailing: Option<Element<'a, M>>,
+}
+
+impl<M> fmt::Debug for Header<'_, M> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Header")
+            .field("accent", &self.accent)
+            .field("title", &self.title)
+            .field("subtitle", &self.subtitle)
+            .field("actions", &self.actions.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl<'a, M: 'a> Header<'a, M> {
+    /// The line 8 under the title. A surface's headers have one always or never: given, even
+    /// empty, the line keeps its height, so nothing moves when its words change.
+    pub fn subtitle(self, words: impl Into<String>) -> Self {
+        Header {
+            subtitle: Some(words.into()),
+            ..self
+        }
+    }
+
+    /// Buttons at the header's end, 8 apart, centred on the title and the subtitle rather than on
+    /// the accent.
+    pub fn actions(self, actions: impl IntoIterator<Item = Element<'a, M>>) -> Self {
+        Header {
+            actions: actions.into_iter().collect(),
+            ..self
+        }
+    }
+
+    /// One small button at the end of the title's own line, centred on it: a Settings page's hold
+    /// to reset it all.
+    pub fn trailing(self, button: impl Into<Element<'a, M>>) -> Self {
+        Header {
+            trailing: Some(button.into()),
+            ..self
+        }
+    }
+}
+
+impl<'a, M: 'a> From<Header<'a, M>> for Element<'a, M> {
+    fn from(header: Header<'a, M>) -> Self {
+        let Header {
+            look,
+            accent,
+            title,
+            subtitle,
+            actions,
+            trailing,
+        } = header;
+        let c = look.colors;
+        let title: Element<'a, M> = match trailing {
+            Some(button) => row(&look, Space::S16)
+                .center()
+                .width(Extent::Fill)
+                .push(filling(title, Type::Title, c.on_surface))
+                .push(button)
+                .into(),
+            None => text(title, Type::Title, c.on_surface),
+        };
+        let titled = |block: Stack<'a, M>| {
+            let block = block.push(title);
+            match subtitle {
+                Some(words) => block
+                    .push(gap(Space::S8))
+                    .push(text(words, Type::Body, c.on_surface_variant)),
+                None => block,
+            }
+        };
+        let view = stack(&look, Gap::NONE)
+            .width(Extent::Fill)
+            .push(text(accent, Type::Accent, c.primary));
+        let view: Element<'a, M> = if actions.is_empty() {
+            titled(view).into()
+        } else {
+            let block = titled(stack(&look, Gap::NONE).width(Extent::Fill));
+            let buttons = row(&look, Space::S8).center().extend(actions);
+            view.push(
+                row(&look, Space::S16)
+                    .center()
+                    .width(Extent::Fill)
+                    .push(block)
+                    .push(buttons),
+            )
+            .into()
+        };
+        probe::component("Header", ["", "", ""], Fixed::NONE, view)
+    }
+}
+
+/// A titled part of a page, as wide as its room: the title, an optional line under it, then
+/// `content` below.
 pub fn section<'a, M: 'a>(
     look: &Look,
     title: &'a str,
@@ -656,7 +800,9 @@ pub fn section<'a, M: 'a>(
     content: impl Into<Element<'a, M>>,
 ) -> Element<'a, M> {
     let c = &look.colors;
-    let mut head = stack(look, Space::S4).push(text(title, Type::Heading, c.on_surface));
+    let mut head = stack(look, Space::S4)
+        .width(Extent::Fill)
+        .push(text(title, Type::Heading, c.on_surface));
     if let Some(description) = description {
         head = head.push(text(description, Type::Body, c.on_surface_variant));
     }

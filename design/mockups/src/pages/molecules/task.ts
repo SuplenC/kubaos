@@ -42,7 +42,7 @@ export default page<"rest" | "selected">({
   slug: "task",
   title: "Task",
   lede: "One thing to try, ticked once it is done.",
-  code: { unbuilt: "neither library has it yet" },
+  code: { rust: "task::task(before, line)", qml: "Task" },
   stage: { live, hint: "press it to tick it", daylight: true },
   variants: [
     { name: "Words alone", for: "something to do", sample: () => one(OPEN) },

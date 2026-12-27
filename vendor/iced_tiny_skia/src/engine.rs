@@ -116,8 +116,21 @@ impl Engine {
                                     shadow_distance,
                                 );
 
+                            // KubaOS: the shadow is left out under the quad itself, as the
+                            // wgpu renderer leaves it out, so a fill short of opaque doesn't
+                            // show its own shadow through it.
+                            let inside = rounded_box_sdf(
+                                Vector::new(
+                                    x + 0.5 - physical_bounds.position().x - half_width,
+                                    y + 0.5 - physical_bounds.position().y - half_height,
+                                ),
+                                size,
+                                &radii,
+                            );
+                            let covered = (0.5 - inside).clamp(0.0, 1.0);
+
                             let mut color = into_color(shadow.color);
-                            color.apply_opacity(shadow_alpha);
+                            color.apply_opacity(shadow_alpha * (1.0 - covered));
 
                             color.to_color_u8().premultiply()
                         },

@@ -1,0 +1,22 @@
+// Lets an admin at the machine reboot or power off past the apps' blocking
+// locks without a password: the power menu's Quit anyway, after it has named
+// the apps that won't quit and the person has held Quit anyway to the end,
+// runs `dot-session leave reboot|poweroff --anyway`, which asks logind to skip
+// the locks (`systemctl --check-inhibitors=no`). Since systemd 257 a `block`
+// lock holds its own user too, and Ubuntu asks an admin's password for
+// skipping one; by then the session's polkit agent has stopped and the screen
+// is dark, so nothing could ask. Only the two ignore-inhibit actions, and
+// only for a local, active session. Ubuntu's policy already lets that session
+// reboot or power off while another user is logged in, and this rule then
+// passes that user's locks too.
+// Installed as /etc/polkit-1/rules.d/50-kubaos-leave.rules by
+// install_leave_rule (system/lib.sh).
+// https://www.freedesktop.org/software/systemd/man/latest/org.freedesktop.login1.html#Security
+polkit.addRule(function (action, subject) {
+  if ((action.id == "org.freedesktop.login1.power-off-ignore-inhibit" ||
+       action.id == "org.freedesktop.login1.reboot-ignore-inhibit") &&
+      subject.local && subject.active &&
+      (subject.isInGroup("sudo") || subject.isInGroup("admin"))) {
+    return polkit.Result.YES;
+  }
+});

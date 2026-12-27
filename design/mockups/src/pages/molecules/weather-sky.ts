@@ -1,4 +1,4 @@
-// The WeatherSky page, a DRAFT: the sky behind the clock popup's weather, and the three cards that
+// The WeatherSky page: the sky behind the clock popup's weather, and the three cards that
 // lie on it (`lib/weather-card.ts`): home's card and the weather view's banner live, a city's card
 // still, live with a control for the hour, the weather and every reading; the nine weathers by
 // day, at dusk and by night; home's card with no city and offline; one to eight cities.
@@ -193,7 +193,7 @@ export default page({
   slug: "weather-sky",
   title: "WeatherSky",
   lede: "A live sky for an hour and a weather, and the cards that lie on it, what falls landing on their words.",
-  code: { unbuilt: "Rust and QML: not built yet" },
+  code: { qml: "WeatherSky" },
   stage: { live, hint: "pick a weather, drag the readings", daylight: true },
   variants: [
     { name: "HomeWeatherCard", for: "home's weather, live; a press opens it", sample: () => home({ hour: DAY, weather: "rain", readings: { rain: 7.5 }, seed: 3 }) },

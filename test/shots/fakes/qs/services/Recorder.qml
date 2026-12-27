@@ -1,12 +1,12 @@
 pragma Singleton
 import QtQuick
 
-// Stand-in for Recorder: recording the screen, 1:23 in.
+// Stand-in for Recorder: recording the screen, 1:23 in, unless a driver sets `state` to "idle".
 QtObject {
-    readonly property string state: "recording"
-    readonly property bool recording: true
-    readonly property bool replay: false
-    readonly property bool active: true
+    property string state: "recording"
+    readonly property bool recording: state === "recording"
+    readonly property bool replay: state === "replay"
+    readonly property bool active: recording || replay
     readonly property string mode: "screen"
     readonly property int started: 0
     readonly property int elapsed: 83

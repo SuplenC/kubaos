@@ -1,4 +1,4 @@
-// A notification card: `KubaOS.Components`' `NotificationCard`, QML's `CardFace` in the shell today
+// A notification card: `KubaOS.Components`' `NotificationCard`
 // (`docs/design/components/notification-card.md`). One notification: a header band with who it is
 // from and when (the app's icon or the notification's image on a small icon tile, an accent dot
 // while unread, the app's name, a stack's count, the time), the dismiss button and a chevron while
@@ -54,11 +54,13 @@ export interface CardOptions {
   readonly remaining?: number;
   /** A click asks a stack to open rather than unfolding. */
   readonly opens?: boolean;
+  /** Its chevron alone unfolds and folds it, as in the popup that opened into it, whose the other clicks are. */
+  readonly chevron?: boolean;
   /** Answers the pointer and Enter: unfolds and folds itself. */
   readonly live?: boolean;
   /**
    * The unread dot on its tile, while it is unread: where read and unread sit side by side, as in the
-   * panel and the peek. A popup is new by being one, so the card it opens into has none.
+   * panel and the peek. A popup is new by being one, so it has none, nor has the card it opens into.
    */
   readonly dot?: boolean;
   /** Takes Tab itself, as a card alone on a page does; in a list the list has the keyboard. */
@@ -79,12 +81,14 @@ function words(note: Note): HTMLElement {
   if (note.summary !== "") {
     const summary = declare(clamped(note.summary, "body_strong", "on_surface", 2), { variable: true });
     summary.classList.add("k-notif-summary");
+    summary.style.color = "var(--fg)";
     summary.dataset.wrapped = "";
     parts.push(summary);
   }
   if (note.body !== "") {
     const body = declare(clamped(note.body, "body", "on_surface_variant", 2), { variable: true });
     body.classList.add("k-notif-body");
+    body.style.color = "var(--fg-muted)";
     body.dataset.wrapped = "";
     parts.push(body);
   }
@@ -125,9 +129,10 @@ export function card(note: Note, options: CardOptions = {}): HTMLElement {
   const tile = document.createElement("span");
   tile.className = "k-notif-tile";
   tile.append(iconTile({ glyph: note.critical ? "warning" : "notifications", size: "Sm", danger: note.critical ?? false, ...(note.photo ? { photo: note.photo } : {}) }));
-  if (note.unread && (options.dot ?? true)) tile.append(badge({ accent: true }));
+  if (note.unread && (options.dot ?? !options.popup)) tile.append(badge({ accent: true }));
   const app = declare(clamped(note.app || "Notification", "label"), { variable: true });
   app.classList.add("k-notif-app");
+  app.style.color = "var(--fg)";
   const who = document.createElement("span");
   who.className = "k-notif-who";
   who.append(tile, app);
@@ -135,6 +140,7 @@ export function card(note: Note, options: CardOptions = {}): HTMLElement {
   if (note.when !== "") {
     const when = text(note.when, "small");
     when.classList.add("k-notif-when");
+    when.style.color = "var(--fg-muted)";
     who.append(when);
   }
   const chevron = document.createElement("span");
@@ -183,7 +189,8 @@ export function card(note: Note, options: CardOptions = {}): HTMLElement {
     said.style.removeProperty("height");
     face.style.setProperty("--folded", `${folded}px`);
     face.style.setProperty("--full", `${full}px`);
-    face.style.removeProperty("--unfold");
+    // Back to its own state: a card made unfolded stays so.
+    face.style.setProperty("--unfold", unfolded ? "1" : "0");
     face.toggleAttribute("data-open", was);
     refit(said);
     const foldable = full > folded + 0.5;
@@ -236,6 +243,12 @@ export function card(note: Note, options: CardOptions = {}): HTMLElement {
     unfold(false);
     return was;
   };
+  if (options.chevron) {
+    chevron.addEventListener("click", (event) => {
+      event.stopPropagation();
+      unfold(!unfolded);
+    });
+  }
   if (options.live) {
     face.addEventListener("click", (event) => {
       if ((event.target as Element).closest(".k-notif-buttons, .k-notif-dismiss")) return;
