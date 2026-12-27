@@ -727,7 +727,7 @@ function halves(width: number, layout: BarLayout): { left: number; right: number
   const half = layout === "bar" ? width / 2 - gap : width / 2 - gap - pad;
   if (layout !== "islands") return { left: half, right: half };
   const parted = 2 * pad + gap;
-  return { left: half - parted - (length("size-bar_strip") - pad + gap), right: half - parted };
+  return { left: half - parted - (length("size-bar_strip") + gap), right: half - parted };
 }
 
 function measure(width: number, content: BarContent, state: BarState, layout: BarLayout): Measured {

@@ -105,6 +105,24 @@ function measure(bar, state) {
     };
 }
 
+// Each side's room, from the middle of a bar `width` wide to where its row starts: past the
+// glass's edge `out` and its end `pad`; in Islands also past the Command menu button's round
+// island, `strip` wide, and `gap` after it on the left, and on both sides an island's end, the gap
+// between islands and the next island's end.
+function halves(width, edges) {
+    const half = width / 2 - edges.out - edges.pad;
+    if (!edges.islands)
+        return {
+            left: half,
+            right: half
+        };
+    const parted = 2 * edges.pad + edges.gap;
+    return {
+        left: half - parted - (edges.strip + edges.gap),
+        right: half - parted
+    };
+}
+
 // The window title's room, given `span`, from where it starts to the clock: the clock's clear space
 // off it, or with now playing after it, `playing` wide, now playing off it and `gap` either side,
 // as `measure` counts it.

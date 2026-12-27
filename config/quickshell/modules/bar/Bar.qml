@@ -81,10 +81,17 @@ Item {
     // room: what follows is `space.s12` from it.
     readonly property real afterRuled: K.Look.snap(K.Tokens.space.s12 - K.Tokens.space.s20 / 2, root.dpr)
 
+    readonly property var halves: Fit.halves(root.width, {
+        out: root.out,
+        pad: root.pad,
+        gap: root.gap,
+        strip: K.Tokens.size.bar_strip,
+        islands: root.islands
+    })
     // What the bar shows at this width.
     readonly property var shown: Fit.fit({
-        left: root.width / 2 - root.out - root.pad - (root.islands ? 2 * root.pad + root.gap + K.Tokens.size.bar_strip - root.pad + root.gap : 0),
-        right: root.width / 2 - root.out - root.pad - (root.islands ? 2 * root.pad + root.gap : 0),
+        left: root.halves.left,
+        right: root.halves.right,
         clear: root.clear,
         titleLeast: 2 * K.Tokens.space.s48,
         gap: K.Tokens.space.s8,

@@ -175,24 +175,63 @@ TestCase {
         verify(folded > gone && gone > 0, `folded at ${folded}, gone at ${gone}`);
     }
 
-    // The title's room as the bar lays it out is the one the fit counted: from the title's start to
-    // the clock, the clear space off it, or now playing and a gap either side.
+    // The title's room as the bar lays it out is the one the fit counted, in each layout: the span
+    // from where the row starts to the clock, less the islands' ends, taken from the bar's
+    // geometry, gives the fit's title room, with the clock's clear space off it or now playing and
+    // a gap either side.
     function test_the_titles_room_is_the_fits() {
-        const plain = suite.bar(1920, {
-            doing: []
-        });
-        const playing = suite.bar(1920, {
-            doing: [],
-            playing: {
-                wide: 300,
-                folded: 128
-            }
-        });
-        const clock = plain.clock(true, "full", true, false);
-        const span = plain.left - clock.before - plain.start - plain.startRule(false);
+        const width = 1920;
+        const gap = K.Tokens.size.gap;
+        const pad = K.Tokens.space.s4;
+        const strip = K.Tokens.size.bar_strip;
+        const layouts = [{
+                name: "bar",
+                out: 0,
+                pad: gap,
+                islands: false
+            }, {
+                name: "floating",
+                out: gap,
+                pad: pad,
+                islands: false
+            }, {
+                name: "islands",
+                out: gap,
+                pad: pad,
+                islands: true
+            }];
+        for (const layout of layouts) {
+            const halves = Fit.halves(width, {
+                out: layout.out,
+                pad: layout.pad,
+                gap: gap,
+                strip: strip,
+                islands: layout.islands
+            });
+            const plain = suite.bar(width, {
+                left: halves.left,
+                right: halves.right,
+                doing: []
+            });
+            const playing = suite.bar(width, {
+                left: halves.left,
+                right: halves.right,
+                doing: [],
+                playing: {
+                    wide: 300,
+                    folded: 128
+                }
+            });
+            // Where the row starts: past the glass's edge and end, and in Islands the Command menu
+            // button's island and the gap after it; and where it must stop before the clock.
+            const rowStart = layout.out + layout.pad + (layout.islands ? strip + gap : 0);
+            const ends = layout.islands ? 2 * layout.pad + gap : 0;
+            const clock = plain.clock(true, "full", true, false);
+            const span = width / 2 - clock.before - ends - rowStart - plain.start - plain.startRule(false);
 
-        compare(Fit.titleRoom(plain, span, 0), Fit.measure(plain, Fit.FULL).title);
-        compare(Fit.titleRoom(playing, span, 300), Fit.measure(playing, Fit.FULL).title);
+            compare(Fit.titleRoom(plain, span, 0), Fit.measure(plain, Fit.FULL).title, layout.name);
+            compare(Fit.titleRoom(playing, span, 300), Fit.measure(playing, Fit.FULL).title, layout.name);
+        }
     }
 
     function test_now_playing_keeps_its_words_while_the_title_has_its_room() {
