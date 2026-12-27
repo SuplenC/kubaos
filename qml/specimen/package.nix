@@ -348,8 +348,8 @@ writeShellApplication {
     # PX in device pixels, as PNG: a part in one band is that band, cut. The picture is made in the
     # work directory and moved to PNG whole, so a join that fails leaves no PNG, half-written or
     # from an earlier run, and its log says why.
-    join() {
-      local png=$1 px=$2 width step cut band_png joined
+    join() (
+      local png=$1 px=$2 width step cut band_png joined magick
       shift 2
       joined=$work/joined/''${png##*/}
       local -a pieces=()
@@ -363,9 +363,14 @@ writeShellApplication {
       # the work directory rather than in memory.
       MAGICK_TEMPORARY_PATH=$work ${lib.getExe' imagemagick "magick"} -limit memory 512MiB -limit map 512MiB \
         -limit height 400KP "''${pieces[@]}" -append -crop "$px+0+0" \
-        +repage -alpha off -define png:exclude-chunks=date,time "$joined" 2>"$joined.log" &&
-        mv "$joined" "$png"
-    }
+        +repage -alpha off -define png:exclude-chunks=date,time "$joined" 2>"$joined.log" &
+      # A join is a background job: the runner's kill on its way out ends the subshell alone, so
+      # it passes the kill on to ImageMagick, which would go on writing into the work directory.
+      magick=$!
+      trap 'kill "$magick" 2>/dev/null || true; wait "$magick" 2>/dev/null || true' EXIT
+      trap 'exit 130' INT TERM
+      wait "$magick" && mv "$joined" "$png"
+    )
 
     written=()
     slowest=0
