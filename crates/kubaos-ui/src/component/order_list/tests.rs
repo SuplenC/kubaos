@@ -130,14 +130,23 @@ fn step(
     sent
 }
 
-/// The first row's handle dragged a row down, the owner answering with `answer`, then a row
-/// further: what each step sends.
-fn answered(answer: &[&'static str]) -> (Moves, Moves) {
-    const FIRST: [&str; 4] = ["Google", "Bing", "DuckDuckGo", "Brave"];
+/// A step of a drag of the first row's handle: the pointer moved this many rows down from where
+/// it pressed, or the list drawn again in this order, as the owner hands it back.
+enum Do {
+    Pointer(f32),
+    View(&'static [&'static str]),
+}
+
+const FIRST: &[&str] = &["Google", "Bing", "DuckDuckGo", "Brave"];
+const TAKEN: &[&str] = &["Bing", "Google", "DuckDuckGo", "Brave"];
+
+/// What the list sends at each of the `script`'s pointer moves, the first row's handle pressed
+/// first.
+fn scripted(script: &[Do]) -> Vec<Moves> {
     let look = Look::new(Mode::Dark, Scale::X1);
     let size = Size::new(400.0, 400.0);
     let (on, pitch) = {
-        let mut ui = Simulator::with_size(iced::Settings::default(), size, engines(&look, &FIRST));
+        let mut ui = Simulator::with_size(iced::Settings::default(), size, engines(&look, FIRST));
         let first = ui.find("Google").expect("the first row").bounds();
         let second = ui.find("Bing").expect("the second row").bounds();
         let handle = f32::from(Type::Body.icon().px());
@@ -151,7 +160,7 @@ fn answered(answer: &[&'static str]) -> (Moves, Moves) {
     ))
     .expect("a tiny-skia renderer");
     let moved = |at: Point| iced::Event::Mouse(iced::mouse::Event::CursorMoved { position: at });
-    let mut ui = UserInterface::build(engines(&look, &FIRST), size, Cache::default(), &mut renderer);
+    let mut ui = UserInterface::build(engines(&look, FIRST), size, Cache::default(), &mut renderer);
     let _ = step(
         &mut ui,
         &mut renderer,
@@ -161,27 +170,49 @@ fn answered(answer: &[&'static str]) -> (Moves, Moves) {
             iced::Event::Mouse(iced::mouse::Event::ButtonPressed(iced::mouse::Button::Left)),
         ],
     );
-    let down = Point::new(on.x, on.y + pitch);
-    let first = step(&mut ui, &mut renderer, down, &[moved(down)]);
-    let cache = ui.into_cache();
-    let mut ui = UserInterface::build(engines(&look, answer), size, cache, &mut renderer);
-    let further = Point::new(on.x, on.y + pitch * 2.0);
-    let second = step(&mut ui, &mut renderer, further, &[moved(further)]);
-    (first, second)
+    let mut sent = Vec::new();
+    for each in script {
+        match each {
+            Do::Pointer(rows) => {
+                let at = Point::new(on.x, on.y + pitch * rows);
+                sent.push(step(&mut ui, &mut renderer, at, &[moved(at)]));
+            }
+            Do::View(order) => {
+                let cache = ui.into_cache();
+                ui = UserInterface::build(engines(&look, order), size, cache, &mut renderer);
+            }
+        }
+    }
+    sent
 }
 
 #[test]
 fn a_move_taken_measures_the_next_from_the_rows_new_place() {
-    assert_eq!(
-        answered(&["Bing", "Google", "DuckDuckGo", "Brave"]),
-        (vec![(0, 1)], vec![(1, 2)])
-    );
+    let sent = scripted(&[Do::Pointer(1.0), Do::View(TAKEN), Do::Pointer(2.0)]);
+    assert_eq!(sent, [vec![(0, 1)], vec![(1, 2)]]);
 }
 
 #[test]
 fn a_move_refused_leaves_the_drag_alive_from_where_the_row_still_is() {
-    assert_eq!(
-        answered(&["Google", "Bing", "DuckDuckGo", "Brave"]),
-        (vec![(0, 1)], vec![(0, 2)])
-    );
+    let sent = scripted(&[Do::Pointer(1.0), Do::View(FIRST), Do::Pointer(2.0)]);
+    assert_eq!(sent, [vec![(0, 1)], vec![(0, 2)]]);
+}
+
+#[test]
+fn a_move_refused_is_not_asked_again_while_the_pointer_stays_on_its_row() {
+    let sent = scripted(&[Do::Pointer(1.0), Do::View(FIRST), Do::Pointer(1.1), Do::Pointer(1.2)]);
+    assert_eq!(sent, [vec![(0, 1)], vec![], vec![]]);
+}
+
+#[test]
+fn a_view_before_a_slow_owners_answer_asks_nothing_more_and_the_row_lands_once() {
+    let sent = scripted(&[
+        Do::Pointer(1.0),
+        Do::View(FIRST),
+        Do::Pointer(1.1),
+        Do::View(TAKEN),
+        Do::Pointer(1.2),
+        Do::Pointer(2.0),
+    ]);
+    assert_eq!(sent, [vec![(0, 1)], vec![], vec![], vec![(1, 2)]]);
 }

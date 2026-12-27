@@ -247,10 +247,18 @@ struct Drag {
     key: String,
     /// Where the pointer was, down the list, when the row was last where it is.
     from: f32,
-    /// How far down the pointer a move sent and not yet answered takes the row. Until the owner
-    /// answers, the row's place is the old one and a second move would be sent from it; taken,
-    /// `from` goes on by it, and refused, the row is where it was and `from` stays.
-    sent: Option<f32>,
+    /// The move last asked of the owner. It is asked once: a place asked for is not asked for
+    /// again while the pointer stays on it, whether the owner is slow to answer or refuses.
+    /// Taken (the row stands at the place asked), `from` goes on by its distance; refused, the
+    /// row is where it was and `from` stays.
+    asked: Option<Asked>,
+}
+
+/// A move asked of the owner: the place the row was asked to go to, and how far down that is.
+#[derive(Debug, Clone, Copy)]
+struct Asked {
+    to: usize,
+    by: f32,
 }
 
 /// A row gliding to its place: how far from it it started, and when.
@@ -352,13 +360,13 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Rows<'_, M> {
             tree.children = reordered;
             state.keys.clone_from(&self.keys);
             state.reordered = true;
-            if let Some(drag) = &mut state.drag {
-                drag.from += drag.sent.unwrap_or(0.0);
+            if let Some(drag) = &mut state.drag
+                && let Some(asked) = drag.asked
+                && self.keys.get(asked.to) == Some(&drag.key)
+            {
+                drag.from += asked.by;
+                drag.asked = None;
             }
-        }
-        // By the next view the owner has answered a move sent, taking it or not.
-        if let Some(drag) = &mut state.drag {
-            drag.sent = None;
         }
         tree.diff_children(&self.lines);
     }
@@ -448,7 +456,7 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Rows<'_, M> {
                     state.drag = Some(Drag {
                         key: key.clone(),
                         from: at.y,
-                        sent: None,
+                        asked: None,
                     });
                     shell.capture_event();
                     shell.request_redraw();
@@ -457,7 +465,6 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Rows<'_, M> {
             }
             Event::Mouse(mouse::Event::CursorMoved { .. }) if state.drag.is_some() => {
                 if let (Some(drag), Some(on_move)) = (&mut state.drag, &self.on_move)
-                    && drag.sent.is_none()
                     // The cursor, not the event's position: a scrollable round the list hands it
                     // on scrolled, as the press read it, and levitated once it leaves.
                     && let Some(position) = cursor.land().position()
@@ -471,10 +478,12 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Rows<'_, M> {
                     )]
                     let by = ((position.y - drag.from) / pitch).round() as isize;
                     let to = at.saturating_add_signed(by).min(self.keys.len().saturating_sub(1));
-                    if to != at {
+                    if to == at {
+                        drag.asked = None;
+                    } else if drag.asked.is_none_or(|asked| asked.to != to) {
                         #[expect(clippy::cast_precision_loss, reason = "a few rows")]
-                        let moved = (to as f32 - at as f32) * pitch;
-                        drag.sent = Some(moved);
+                        let by = (to as f32 - at as f32) * pitch;
+                        drag.asked = Some(Asked { to, by });
                         shell.publish(on_move(at, to));
                     }
                 }
