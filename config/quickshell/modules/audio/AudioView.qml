@@ -97,8 +97,33 @@ K.PanelPage {
             root.forceActiveFocus();
     }
 
+    // Whether a tab's body shows: Output, Input, Input in Music mode or Options.
+    function shows(body: Item): bool {
+        if (body === outputBody)
+            return root.tab === 0;
+        if (body === inputBody)
+            return root.tab === 1 && !root.inputOff;
+        if (body === musicBody)
+            return root.tab === 1 && root.inputOff;
+        return root.tab === 2;
+    }
+
+    // A body hidden only goes invisible, and an invisible item keeps the keyboard: an app's slider
+    // or the balance left focused would still take a key, unseen, and change a real level. So the
+    // keyboard leaves a body as it hides, for `to`.
+    function leaveHidden(to: Item): void {
+        for (let item = root.Window.activeFocusItem; item && item !== root; item = item.parent) {
+            if ([outputBody, inputBody, musicBody, optionsBody].includes(item)) {
+                if (!root.shows(item))
+                    to.forceActiveFocus();
+                return;
+            }
+        }
+    }
+
     title: qsTr("Audio")
     onTabChanged: arrival.restart()
+    onInputOffChanged: root.leaveHidden(tabsRow)
     Keys.onPressed: event => {
         const steps = [Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down];
         if (root.activeFocus && output.enabled && steps.includes(event.key)) {
@@ -109,6 +134,7 @@ K.PanelPage {
         const n = event.key - Qt.Key_1;
         if (n >= 0 && n < 3 && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && !(n === 1 && root.inputOff)) {
             root.tabPicked(n);
+            root.leaveHidden(tabsRow);
             event.accepted = true;
         }
     }
@@ -346,15 +372,23 @@ K.PanelPage {
             gap: K.Tokens.space.s12
 
             K.Tabs {
+                id: tabsRow
+
                 labels: [qsTr("Output"), qsTr("Input"), qsTr("Options")]
                 off: root.inputOff ? [1] : []
                 currentIndex: root.tab
-                onPicked: index => root.tabPicked(index)
+                // A pointer's pick leaves nothing lit: the keyboard waits on the panel.
+                onPicked: index => {
+                    root.tabPicked(index);
+                    root.leaveHidden(root);
+                }
             }
 
             // Output: the output's own device and balance, then the apps playing.
             K.Stack {
-                visible: root.tab === 0
+                id: outputBody
+
+                visible: root.shows(outputBody)
                 opacity: root.tabArriving ? 0 : root.cardsShown
                 fill: true
                 gap: K.Tokens.space.s12
@@ -390,7 +424,9 @@ K.PanelPage {
 
             // Input: the mic's own device, then the apps recording.
             K.Stack {
-                visible: root.tab === 1 && !root.inputOff
+                id: inputBody
+
+                visible: root.shows(inputBody)
                 opacity: root.tabArriving ? 0 : root.cardsShown
                 fill: true
                 gap: K.Tokens.space.s12
@@ -412,7 +448,9 @@ K.PanelPage {
 
             // Input in Music mode: why, and the way back to Calls.
             K.Card {
-                visible: root.tab === 1 && root.inputOff
+                id: musicBody
+
+                visible: root.shows(musicBody)
                 opacity: root.tabArriving ? 0 : root.cardsShown
 
                 K.Stack {
@@ -436,7 +474,9 @@ K.PanelPage {
             }
 
             K.List {
-                visible: root.tab === 2
+                id: optionsBody
+
+                visible: root.shows(optionsBody)
                 opacity: root.tabArriving ? 0 : root.cardsShown
 
                 K.ListRow {
