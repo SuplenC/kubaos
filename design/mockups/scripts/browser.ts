@@ -77,6 +77,21 @@ export function chosen<P extends { slug: string }>(pages: readonly P[], named: r
   return pages.filter((p) => named.length === 0 || named.includes(p.slug));
 }
 
+/**
+ * Shard `spec`, `K/N`, of `pages`: every Nth of them in their order, from the Kth, so N runs of
+ * one check, `1/N` to `N/N`, share its pages out, each page in one. A shard left with no page is an
+ * error, as a run that checks nothing would pass for one that checked them all.
+ */
+export function shardOf<P extends { slug: string }>(pages: readonly P[], spec: string): P[] {
+  const match = /^([1-9][0-9]*)\/([1-9][0-9]*)$/.exec(spec);
+  const k = Number(match?.[1]);
+  const n = Number(match?.[2]);
+  if (!match || k > n) throw new Error(`shard ${spec}: K/N, K from 1 to N`);
+  const mine = pages.filter((_, index) => index % n === k - 1);
+  if (mine.length === 0) throw new Error(`shard ${spec} has no page: ${pages.length} for ${n} shards`);
+  return mine;
+}
+
 /** How many pages the checks draw at once: `MOCKUPS_JOBS`, or one per CPU. */
 export function jobs(): number {
   const set = process.env.MOCKUPS_JOBS;

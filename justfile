@@ -205,7 +205,7 @@ mockups-check *pages: _mockups-site
 mockups-frames *pages: _mockups-site
     just _mockups-frames "$@"
 
-# The mockups' check's second half (`mockups-check`): every motion player seeked and held to its recipe.
+# The mockups' check's second half (`mockups-check`): every motion player seeked and held to its recipe, each page's balls and seconds printed as it is done. `--shard K/N` checks only the Kth of N slices of the pages.
 [positional-arguments]
 mockups-players *pages: _mockups-site
     just _mockups-players "$@"
@@ -231,8 +231,8 @@ _mockups-frames *pages:
 _mockups-players *pages:
     cd design/mockups && node scripts/player-test.ts "$@"
 
-# The mockup pages the mockups' check holds every change to their inputs to, by `design-check` (CI's `mockups` and `mockups players` jobs, when a pull request changes them): those listed in design/mockups/checked-pages, checked together, `MOCKUPS_JOBS` pages at once (`mockups-check`), or one half of the check on them (`just mockups-checked frames`, `just mockups-checked players`). A page joins the list once `just mockups-check PAGE` passes it with no finding and no difference.
-mockups-checked half="check":
+# The mockup pages the mockups' check holds every change to their inputs to, by `design-check` (CI's `mockups` and `mockups players` jobs, when a pull request changes them): those listed in design/mockups/checked-pages, checked together, `MOCKUPS_JOBS` pages at once (`mockups-check`), or one half of the check on them (`just mockups-checked frames`, `just mockups-checked players`), the players' half in shards if asked (`just mockups-checked players --shard 2/4`, the second of four slices of the pages, as CI cuts it). A page joins the list once `just mockups-check PAGE` passes it with no finding and no difference.
+mockups-checked half="check" *flags:
     #!/usr/bin/env bash
     set -euo pipefail
     mapfile -t pages < <(grep -v -e '^#' -e '^$' design/mockups/checked-pages)
@@ -240,7 +240,7 @@ mockups-checked half="check":
       echo "mockups-checked: design/mockups/checked-pages names no page" >&2
       exit 1
     fi
-    just mockups-{{half}} "${pages[@]}"
+    just mockups-{{half}} {{flags}} "${pages[@]}"
 
 # One mockup page's states, each drawn alone (solo mode, `?solo=STATE`), captured as PNGs into ~/.cache/kubaos-mockups/shots/ by headless Chromium (design/mockups/scripts/shot.ts): every state with none named, or `just mockup-shot setup-yours go rest --mode light --scale 1.5 --keys Tab,Enter --frames 0,120,240 --at 1920x1080 --sheet --out DIR`. It captures from your own dev server with `--port N` or PORT=N, or starts Vite on a free port from 5188 up for the run; never 5174, the review server's. In `nix develop`.
 [positional-arguments]

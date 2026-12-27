@@ -5,9 +5,12 @@
 // part alone moves with the whole, or with its own ball where a later track on its property wins
 // the whole, a mark seeks to its moment, and the arrow keys step a 60 Hz frame.
 //
-//   node scripts/player-test.ts [PAGE...]
+//   node scripts/player-test.ts [--shard K/N] [PAGE...]
 //
-// It names every player that disagrees and fails. The browser is nixpkgs' Playwright Chromium
+// `--shard K/N` checks the Kth of N slices of the pages (`shardOf`), so CI shares them out among N
+// jobs. Each page's balls and seconds, its settings' together, are printed as it is done, so a
+// run cut short still says how far it got and what each page cost. It names every player that
+// disagrees and fails. The browser is nixpkgs' Playwright Chromium
 // (`PLAYWRIGHT_BROWSERS_PATH`, set by `nix develop`).
 //
 // Each call into the page waits for the renderer, which the players in view keep busy playing; a
@@ -21,7 +24,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Browser, chromium, type Page } from "playwright-core";
-import { chosen, chromiumPath, inOrder, jobs, serve } from "./browser.ts";
+import { chosen, chromiumPath, inOrder, jobs, serve, shardOf } from "./browser.ts";
 
 const FRAME = 1000 / 60;
 
@@ -306,7 +309,11 @@ async function testPage(page: Page, origin: string, level: string, slug: string,
 }
 
 async function main(): Promise<void> {
-  const named = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const at = args.indexOf("--shard");
+  const shard = at < 0 ? undefined : args[at + 1];
+  if (at >= 0 && shard === undefined) throw new Error("--shard needs K/N");
+  const named = at < 0 ? args : args.filter((_, index) => index !== at && index !== at + 1);
   const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../dist");
   if (!existsSync(path.join(dist, "index.html"))) throw new Error(`no built site in ${dist}: run \`just mockups-build\``);
   const origin = await serve(dist);
@@ -314,6 +321,8 @@ async function main(): Promise<void> {
   const tabs: Tab[] = [];
   let failures = 0;
   let balls = 0;
+  // Each page's balls and the seconds its settings took, one after another, as they are done.
+  const spent = new Map<string, { balls: number; took: number; settings: number }>();
   const errors: string[] = [];
   const report = (what: string) => {
     failures++;
@@ -334,7 +343,9 @@ async function main(): Promise<void> {
     const first = tabs[0]!.page;
     await first.goto(`${origin}/index.html?${base}&${settings[0][0]}`);
     await first.evaluate(() => window.kubaos.ready);
-    const pages = chosen(await first.evaluate(() => window.kubaos.pages), named);
+    const all = chosen(await first.evaluate(() => window.kubaos.pages), named);
+    const pages = shard === undefined ? all : shardOf(all, shard);
+    if (shard !== undefined) process.stdout.write(`player-test: shard ${shard}, ${pages.length} of ${all.length} pages: ${pages.map((p) => p.slug).join(" ")}\n`);
     tabs.push(...(await Promise.all(Array.from({ length: Math.min(count, pages.length * settings.length) - 1 }, () => open(browser)))));
     const items = pages.flatMap(({ level, slug }) => settings.map(([query, set]) => ({ level, slug, query: `${base}&${query}`, set })));
     await inOrder(
@@ -343,16 +354,23 @@ async function main(): Promise<void> {
       async ({ level, slug, query, set }, worker) => {
         const tab = tabs[worker]!;
         const found = new Findings();
+        const start = Date.now();
         // A throw names its page and settings, as the pages run side by side.
         await testPage(tab.page, origin, level, slug, query, set, found).catch((error: unknown) => {
           throw new Error(`${slug} (${query}): ${error instanceof Error ? error.message : String(error)}`);
         });
-        return { found, errors: tab.errors.splice(0) };
+        return { found, errors: tab.errors.splice(0), took: Date.now() - start };
       },
-      ({ found, errors: thrown }) => {
+      ({ found, errors: thrown, took }, { slug }) => {
         for (const what of found.failed) report(what);
         balls += found.balls;
         errors.push(...thrown);
+        const page = spent.get(slug) ?? { balls: 0, took: 0, settings: 0 };
+        page.balls += found.balls;
+        page.took += took;
+        page.settings++;
+        spent.set(slug, page);
+        if (page.settings === settings.length) process.stdout.write(`player-test: ${slug}: ${page.balls} balls, ${(page.took / 1000).toFixed(1)} s\n`);
       },
     );
   } finally {
