@@ -255,7 +255,7 @@ pub fn hints(app: &App) -> Vec<(&'static str, &'static str)> {
         Screen::Disk => v.extend([
             ("↑ ↓", "pick a disk"),
             ("← →", "keep or erase"),
-            ("Space", "pick"),
+            ("Space", "switch"),
             ("Tab", "next field"),
         ]),
         Screen::Summary => v.push(("Enter", "hold to install")),
