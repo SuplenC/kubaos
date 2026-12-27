@@ -90,6 +90,9 @@ Item {
 
     // The choice the stretch is on or on its way to, and where it left from.
     property int landing: -1
+    // Whether it is made. A pick it is made on is no flight: its handler would run before the
+    // bindings are all set, and the stretch it reads would make them again while they are made.
+    property bool made: false
     property var from: ({
             left: 0,
             right: 0
@@ -180,10 +183,11 @@ Item {
     activeFocusOnTab: root.enabled
     Component.onCompleted: {
         root.landing = root.currentIndex;
+        root.made = true;
         root.measure();
     }
     onCurrentIndexChanged: {
-        if (root.landing !== root.currentIndex)
+        if (root.made && root.landing !== root.currentIndex)
             root.fly();
     }
 

@@ -156,6 +156,8 @@ in
           export QT_SCALE_FACTOR=1.5
           runner -import $PWD/ratio-1.5 -input ${src}/test/qml/tst_powersplash.qml 2>&1 | tee -a log
         )
+        # Tabs made on a pick at 1.5, where Qt reports a binding run again while they are made.
+        QT_SCALE_FACTOR=1.5 runner -import $PWD/ratio-1.5 -input ${src}/test/qml/tst_tabs.qml 2>&1 | tee -a log
         # A message from the QML engine fails the check, as it fails the e2e checks: some, as a
         # row whose making outlives its list, are info lines no TestCase can catch.
         if grep -E '^(QINFO|QWARN|QCRITICAL|QSYSTEM) *:.*\.qml(:[0-9]+)*: ' log; then
