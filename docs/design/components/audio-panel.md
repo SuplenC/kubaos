@@ -1,6 +1,6 @@
 # Audio panel
 
-The shell's Audio panel: QML `AudioPanel` in `config/quickshell/modules/audio/`, a `Sheet` holding a `PanelPage` (`AudioView`) that comes down from under the mute pill. A right-click on the mute pill opens it, as do a press on a side with no device, `SUPER+CTRL+A`, "Audio" in the Command menu and `qs ipc call audio toggle`. Its mockup page is the source of truth: Shell surfaces, Audio panel, in `design/mockups/`. It is built from the library: `Sheet`, `PanelPage`, `Slider`, `Meter`, `Card`, `Select`, `Tabs`, `Tooltip`, `IconTile`, `EmptyState` and `List`.
+The shell's Audio panel: QML `AudioPanel` in `config/quickshell/modules/audio/`, a `Sheet` holding a `PanelPage` (`AudioView`) that comes down from under the mute pill. A right-click on the mute pill opens it, as do a press on a side with no device, `SUPER+CTRL+A`, "Audio" in the Command menu and `qs ipc call audio toggle`. Opened by a key (`SUPER+CTRL+A`, the Command menu, `qs ipc`) the keyboard lands on the output's slider, lit, its number showing; opened by the pointer nothing is lit, and the first Tab or arrow lands on that slider. Its mockup page is the source of truth: Shell surfaces, Audio panel, in `design/mockups/`. It is built from the library: `Sheet`, `PanelPage`, `Slider`, `Meter`, `Card`, `Select`, `Tabs`, `Tooltip`, `IconTile`, `EmptyState` and `List`.
 
 ## What it holds
 

@@ -11,6 +11,8 @@ QtObject {
     // Opened by itself, leaving the keyboard where it was.
     property bool quiet: false
     property int closes: 0
+    // Opened by a key, lighting where the keyboard lands; the drivers open by the pointer.
+    property bool keyed: false
 
     signal closed
 

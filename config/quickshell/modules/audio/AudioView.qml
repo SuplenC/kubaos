@@ -87,14 +87,25 @@ K.PanelPage {
     signal appMuteToggled(bool input, int app)
     signal switchToggled(string name, bool on)
 
-    // Where the keyboard lands as the panel opens.
-    function land(): void {
-        output.forceActiveFocus();
+    // Where the keyboard lands as the panel opens: on the output's slider, lit, when a key opened
+    // it; on the panel itself when the pointer did, so nothing is lit until the first Tab or arrow
+    // takes it to the slider.
+    function land(byKey: bool): void {
+        if (byKey)
+            output.forceActiveFocus();
+        else
+            root.forceActiveFocus();
     }
 
     title: qsTr("Audio")
     onTabChanged: arrival.restart()
     Keys.onPressed: event => {
+        const steps = [Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down];
+        if (root.activeFocus && output.enabled && steps.includes(event.key)) {
+            output.forceActiveFocus(Qt.TabFocusReason);
+            event.accepted = true;
+            return;
+        }
         const n = event.key - Qt.Key_1;
         if (n >= 0 && n < 3 && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && !(n === 1 && root.inputOff)) {
             root.tabPicked(n);

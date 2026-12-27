@@ -235,7 +235,7 @@ export default page<Shown>({
     rows: nonEmpty(ROWS.map(({ name, options }) => ({ name, cell: cell(options) }))),
     looks: {
       rest: "the card on the glass; nothing lit",
-      lit: "opened from the keyboard: the output's slider lit",
+      lit: "opened by key: the output's slider lit",
       selected: "Input picked: its cards in place",
       disabled: "Music mode: Input dimmed, the mic disabled",
       empty: "nothing playing: the Apps card's line",
@@ -279,7 +279,7 @@ export default page<Shown>({
       { keys: ["Esc"], does: "an open menu shuts; else the panel closes" },
     ],
     order: "Output's slider, the mic's, the device, Calls/Music, the codec, the tabs, then the picked tab's controls in reading order.",
-    lands: "Opening, on the output's slider; closing, back where the keyboard was.",
+    lands: "Opened by key, the output's slider, lit; by the pointer, nothing until the first Tab or arrow; closing, back where the keyboard was.",
   },
   measures: {
     samples: nonEmpty([

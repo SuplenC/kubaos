@@ -5,12 +5,15 @@ import Quickshell
 // Which overlay panel is open (controlcenter, notifications, audio, powermenu, wallpaper, clock,
 // traymenu, playersmenu, sysmon, counters, timekeeping, workspaces, or "") and on which screen. Only one panel is
 // open at a time. One opened by itself (`quiet`: a timer or an alarm ringing) leaves the keyboard
-// with the window in use until it is pressed.
+// with the window in use until it is pressed. One opened by a key (`keyed`: its keybind or the
+// Command menu, through `qs ipc`) lights the control the keyboard lands on; one the pointer opened
+// lights nothing until a key is used.
 Singleton {
     id: root
 
     property string current: ""
     property bool quiet: false
+    property bool keyed: false
     property ShellScreen screen: Hypr.focusedScreen
 
     // A screen unplugged takes its open panel with it: Quickshell deletes the screen's object,
@@ -26,6 +29,17 @@ Singleton {
             return;
         root.screen = Hypr.focusedScreen;
         root.quiet = false;
+        root.keyed = false;
+        root.current = name;
+    }
+
+    // Opens `name` as a key asked for it; set before `current`, so the panel opening reads it.
+    function openByKey(name: string): void {
+        if (Session.locked)
+            return;
+        root.screen = Hypr.focusedScreen;
+        root.quiet = false;
+        root.keyed = true;
         root.current = name;
     }
 
@@ -35,12 +49,14 @@ Singleton {
             return;
         root.screen = Hypr.focusedScreen;
         root.quiet = true;
+        root.keyed = false;
         root.current = name;
     }
 
     function close(): void {
         root.current = "";
         root.quiet = false;
+        root.keyed = false;
     }
 
     function toggle(name: string): void {
@@ -48,5 +64,12 @@ Singleton {
             close();
         else
             open(name);
+    }
+
+    function toggleByKey(name: string): void {
+        if (root.current === name)
+            close();
+        else
+            openByKey(name);
     }
 }

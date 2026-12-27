@@ -33,9 +33,10 @@ Scope {
     IpcHandler {
         target: "audio"
 
-        // The Audio panel, under the mute pill: opened, or closed if it is open.
+        // The Audio panel, under the mute pill: opened, or closed if it is open. Its keybind and
+        // the Command menu call it, so it opens as a key opens it.
         function toggle(): void {
-            Panels.toggle("audio");
+            Panels.toggleByKey("audio");
         }
 
         // The Command menu's Audio device: the panel's one default picked by its key, as the
