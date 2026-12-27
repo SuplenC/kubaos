@@ -94,8 +94,9 @@ kind = "scripts"
 # `audio.takeover`, `menu.selected-text` (the menu offers what you highlight),
 # `wallpapers.depth` (the wallpaper-depth Suite cuts out your own
 # pictures), `wallpapers.depth-skipped` (the current wallpaper is in its skip
-# list) and `wallpapers.has-depth` (the current wallpaper has depth files of
-# its own, or is a still the Suite cuts out), true or false;
+# list) and `wallpapers.has-depth` (the current wallpaper has a cut-out: one
+# its own depth files kept, or it is a still the Suite cuts out while depth is
+# on and its run kept one or hasn't ended), true or false;
 # `power.scheduler` ("kernel", "lavd") and `power.low-battery` ("power-saver",
 # "super-saver", "off"). While a state can't be read, the action shows.
 #
@@ -437,7 +438,7 @@ run = ["qs", "ipc", "call", "wallpaper", "animate", "never"]
 # Wallpaper depth, the lock's clock behind the city (kubaos depth), listed
 # only while the wallpaper-depth Suite is installed, but for one wallpaper's
 # depth off and on, which KubaOS's own sets have without it: those show only
-# for a wallpaper with depth to turn (`wallpapers.has-depth`). Each applies at
+# for a wallpaper with a cut-out to turn (`wallpapers.has-depth`). Each applies at
 # once and is kept in ~/.config/kubaos/desktop/wallpapers/depth.toml.
 
 [extensions.kubaos.actions.wallpaper-depth-on]

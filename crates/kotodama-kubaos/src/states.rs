@@ -28,7 +28,7 @@
 //! | `bluetooth.unnamed` | on: Bluetooth lists the devices that send no name | `S/quickshell/kubaos.json` |
 //! | `wallpapers.depth` | on: the wallpaper-depth Suite cuts out the user's own pictures | `U/desktop/wallpapers/depth.toml` |
 //! | `wallpapers.depth-skipped` | on: the current wallpaper is in depth's skip list | the same, and `~/.local/state/theme/wallpaper` |
-//! | `wallpapers.has-depth` | on: the current wallpaper has depth to turn off or on: its own depth files beside it, or a still while the wallpaper-depth Suite is installed | `~/.local/state/theme/wallpaper`, `<name>.depth/depth.toml` beside the picture, the Suite's file |
+//! | `wallpapers.has-depth` | on: the current wallpaper has a cut-out to turn off or on, as the lock decides it: one its own depth files beside it kept, or a still while the wallpaper-depth Suite is installed and depth is on, unless its run kept none | `~/.local/state/theme/wallpaper`, `<name>.depth/depth.toml` beside the picture, the Suite's file, `U/desktop/wallpapers/depth.toml`, `~/.cache/kubaos/wallpapers/<md5 of the path>/depth.toml` |
 //! | `update.firmware` | on: `kubaos update` updates firmware | `U/desktop/update/no-firmware` doesn't exist |
 //! | `update.bitwarden` | on: `kubaos update` moves Bitwarden desktop on within its series | `U/desktop/update/no-bitwarden` doesn't exist |
 //! | `update.nix` | on: `kubaos update` moves Nix on within its minor | `U/desktop/update/no-nix` doesn't exist |
@@ -81,6 +81,7 @@ use kubaos_core::update::programs::Part;
 use kubaos_core::update::programs::Switches;
 use kubaos_core::update::record::SystemPaths;
 use kubaos_core::wallpaper_depth;
+use kubaos_core::wallpaper_depth::Sidecar;
 use kubaos_user_layer::App;
 
 use crate::selected_text;
@@ -135,9 +136,9 @@ const DEPTH_SUITE: &str = "wallpaper-depth";
 pub const DEPTH: &str = "wallpapers.depth";
 /// Whether the current wallpaper is in wallpaper depth's skip list.
 pub const DEPTH_SKIPPED: &str = "wallpapers.depth-skipped";
-/// Whether the current wallpaper has depth to turn off or on: depth files of its own beside it, as
-/// KubaOS's sets carry them, or a still of the user's own while the wallpaper-depth Suite is
-/// installed to cut it out.
+/// Whether the current wallpaper has a cut-out to turn off or on, as the lock decides it: one its
+/// own depth files beside it kept, as KubaOS's sets carry them, or a still of the user's own while
+/// the wallpaper-depth Suite is installed and depth is on, unless the Suite's run kept none.
 pub const HAS_DEPTH: &str = "wallpapers.has-depth";
 /// Whether `kubaos update` updates firmware through fwupd.
 pub const FIRMWARE: &str = "update.firmware";
@@ -237,7 +238,11 @@ impl States {
         states.read_packages(places);
         if let Some(config) = &places.config_home {
             states.read_user_layer(config);
-            states.read_depth(&wallpaper_depth::path(config), places.wallpaper.as_deref());
+            states.read_depth(
+                &wallpaper_depth::path(config),
+                places.wallpaper.as_deref(),
+                places.home.as_deref(),
+            );
         }
         if let Some(active) = places.keep_awake.as_deref().and_then(kept_awake) {
             states.set(KEEP_AWAKE, Reading::Bool(active));
@@ -304,9 +309,9 @@ impl States {
     }
 
     /// Depth's switch from its settings, and whether they skip the current wallpaper, as the
-    /// theme records it in `wallpaper`, and whether it has depth at all. None reads while the
-    /// settings don't, and the last two not while the record doesn't.
-    fn read_depth(&mut self, settings: &Path, wallpaper: Option<&Path>) {
+    /// theme records it in `wallpaper`, and whether it has a cut-out at all, the Suite's made under
+    /// `home`. None reads while the settings don't, and the last two not while the record doesn't.
+    fn read_depth(&mut self, settings: &Path, wallpaper: Option<&Path>, home: Option<&Path>) {
         let Ok(depth) = wallpaper_depth::Settings::load(settings) else {
             return;
         };
@@ -314,15 +319,27 @@ impl States {
         if let Some(Ok(current)) = wallpaper.map(wallpaper_depth::current_wallpaper) {
             let skipped = current.as_deref().is_some_and(|picture| depth.skips(picture));
             self.set(DEPTH_SKIPPED, Reading::Bool(skipped));
-            let has = current.as_deref().is_some_and(|picture| self.has_depth(picture));
+            let has = current
+                .as_deref()
+                .is_some_and(|picture| self.has_depth(picture, &depth, home));
             self.set(HAS_DEPTH, Reading::Bool(has));
         }
     }
 
-    /// Whether `picture` has depth to turn off or on, as `HAS_DEPTH` says.
-    fn has_depth(&self, picture: &Path) -> bool {
-        wallpaper_depth::has_shipped_depth(picture)
-            || (self.suites.is_installed(DEPTH_SUITE) == Some(true) && !wallpaper_depth::is_video(picture))
+    /// Whether `picture` has a cut-out to turn off or on, as `HAS_DEPTH` says (`depth.js`,
+    /// `layers`): one of the user's own whose run hasn't ended yet counts, its cut-out on its way.
+    fn has_depth(&self, picture: &Path, depth: &wallpaper_depth::Settings, home: Option<&Path>) -> bool {
+        match wallpaper_depth::sidecar(&wallpaper_depth::shipped_folder(picture)) {
+            Sidecar::CutOut => return true,
+            Sidecar::NoCutOut => return false,
+            Sidecar::Missing => {}
+        }
+        self.suites.is_installed(DEPTH_SUITE) == Some(true)
+            && depth.enabled
+            && !wallpaper_depth::is_video(picture)
+            && home.is_none_or(|home| {
+                wallpaper_depth::sidecar(&wallpaper_depth::own_folder(home, picture)) != Sidecar::NoCutOut
+            })
     }
 
     /// Each optional group the manifest lists, on or off by the user's choice or its default, and
@@ -428,6 +445,8 @@ pub struct Places {
     pub shell_state: Option<PathBuf>,
     /// The theme's record of the current wallpaper, `~/.local/state/theme/wallpaper`.
     pub wallpaper: Option<PathBuf>,
+    /// The home, under which the wallpaper-depth Suite makes the depth of the user's own pictures.
+    pub home: Option<PathBuf>,
     /// The Command menu Daemon's config folders, least important first, whose files merge into
     /// what the menu does with the Selected text; the user layer's `user.toml` is linked into the
     /// last.
@@ -438,6 +457,9 @@ impl Places {
     /// The places of this machine and session.
     pub fn from_env() -> Places {
         let machine = SystemPaths::from_env();
+        let home = std::env::var_os("HOME")
+            .filter(|home| !home.is_empty())
+            .map(PathBuf::from);
         Places {
             apt_choices: machine.apt_choices(),
             apt_manifest: machine.manifest(),
@@ -447,9 +469,8 @@ impl Places {
             dnd: kubaos_idle::runtime_dir().map(|runtime| runtime.join(DND_FILE)),
             preview: Paths::from_env().ok().map(|paths| paths.preview()),
             shell_state: Paths::from_env().ok().map(|paths| paths.shell_state()),
-            wallpaper: std::env::var_os("HOME")
-                .filter(|home| !home.is_empty())
-                .map(|home| wallpaper_depth::wallpaper_file(Path::new(&home))),
+            wallpaper: home.as_deref().map(wallpaper_depth::wallpaper_file),
+            home,
             menu_config: selected_text::setting::daemon_dirs(),
         }
     }

@@ -20,6 +20,8 @@
 //! - The settings, their defaults and bounds, reading the file and changing a value in it.
 //! - Which pictures the wallpaper-depth Suite cuts out ([`Settings::refusal`]), and the current
 //!   wallpaper as the theme records it ([`current_wallpaper`]).
+//! - Where a picture's depth is ([`own_folder`] for the user's own) and whether its `depth.toml`
+//!   kept a cut-out ([`sidecar`]), as the lock reads them (`modules/lock/depth.js`).
 //!
 //! # Not here
 //!
@@ -30,6 +32,7 @@
 use std::fmt;
 use std::fs;
 use std::io;
+use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -58,6 +61,12 @@ pub const FILE: &str = "depth.toml";
 /// The theme's record of the current wallpaper under the home, which `scripts/dot-theme` writes.
 const WALLPAPER_FILE: &str = ".local/state/theme/wallpaper";
 
+/// Where the Suite makes the depth of the user's own pictures under the home, one folder each.
+const OWN_DEPTH_DIR: &str = ".cache/kubaos/wallpapers";
+
+/// The `depth.toml` format the lock reads.
+const SIDECAR_FORMAT: i64 = 1;
+
 /// The picture formats `scripts/dot-theme` treats as a video (`VIDEO_EXTS`): a cut-out of one
 /// frame doesn't hold over a moving picture.
 const VIDEO_EXTENSIONS: &[&str] = &["mp4", "webm", "mkv", "mov"];
@@ -66,10 +75,46 @@ const ENABLED: &str = "enabled";
 const PUSH: &str = "push";
 const SKIP: &str = "skip";
 
-/// Whether `picture` has depth files of its own beside it, `<name>.depth/depth.toml` for
-/// `<name>.jpg`, as KubaOS's sets carry them.
-pub fn has_shipped_depth(picture: &Path) -> bool {
-    picture.with_extension("depth").join(FILE).is_file()
+/// The folder of depth files beside `picture`, `<name>.depth/` for `<name>.jpg`, as KubaOS's sets
+/// carry them.
+pub fn shipped_folder(picture: &Path) -> PathBuf {
+    picture.with_extension("depth")
+}
+
+/// The folder the Suite makes `picture`'s depth in, for the home `home`: named by the md5 of the
+/// path, as the queue (`home/suites/wallpaper-depth-queue.sh`) and the lock name it.
+pub fn own_folder(home: &Path, picture: &Path) -> PathBuf {
+    home.join(OWN_DEPTH_DIR).join(md5::hex(picture.as_os_str().as_bytes()))
+}
+
+/// What a depth folder's `depth.toml` says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sidecar {
+    /// There is none, or not yet.
+    Missing,
+    /// It kept a cut-out: format 1, method `sky` or `object`.
+    CutOut,
+    /// It kept none (method `none`), or the lock can't read it.
+    NoCutOut,
+}
+
+/// Reads `folder`'s `depth.toml` as the lock does (`depth.js`, `sidecar`).
+pub fn sidecar(folder: &Path) -> Sidecar {
+    let text = match fs::read_to_string(folder.join(FILE)) {
+        Ok(text) => text,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Sidecar::Missing,
+        Err(_) => return Sidecar::NoCutOut,
+    };
+    let Ok(table) = text.parse::<toml::Table>() else {
+        return Sidecar::NoCutOut;
+    };
+    let format = table.get("format").and_then(toml::Value::as_integer);
+    let method = table.get("method").and_then(toml::Value::as_str);
+    if format == Some(SIDECAR_FORMAT) && matches!(method, Some("sky" | "object")) {
+        Sidecar::CutOut
+    } else {
+        Sidecar::NoCutOut
+    }
 }
 
 /// The settings file for the config home `config_home`, usually `~/.config`.
@@ -353,6 +398,8 @@ fn edit(path: &Path, change: impl FnOnce(&mut DocumentMut) -> bool) -> Result<bo
     fs::rename(&tmp, path).map_err(SettingsError::Write)?;
     Ok(true)
 }
+
+mod md5;
 
 #[cfg(test)]
 mod tests;
