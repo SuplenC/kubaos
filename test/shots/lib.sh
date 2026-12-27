@@ -51,6 +51,29 @@ renders_now() {
   echo "$n"
 }
 
+# run_renders FILE MB FIRST [MEMINFO]: each line of FILE run by bash in the background, as many at
+# once as `renders_now` lets for renders holding MB each, and waits for them all. A line that fails
+# is no error here. Only its own renders are counted and waited for: the shell has other children
+# (`hold_base`'s holder lives as long as the shell), and waiting for those would never end.
+run_renders() {
+  local file=$1 mb=$2 first=$3 meminfo=${4:-/proc/meminfo} line pid
+  local -a mine=() running
+  while IFS= read -r line; do
+    while :; do
+      running=()
+      for pid in $(jobs -rp); do
+        [[ " ${mine[*]} " == *" $pid "* ]] && running+=("$pid")
+      done
+      ((${#running[@]} >= $(renders_now "$mb" "$first" "${#running[@]}" "$meminfo"))) || break
+      wait -n "${running[@]}" || true
+    done
+    # shellcheck disable=SC2016 # $1 is the line, expanded by the inner bash.
+    bash -c 'eval "$1"' _ "$line" </dev/null &
+    mine+=("$!")
+  done <"$file"
+  ((${#mine[@]} == 0)) || wait "${mine[@]}" 2>/dev/null || true
+}
+
 # scenario_surfaces SCENARIOS: the shell's surfaces, one per line.
 scenario_surfaces() {
   awk '$1 !~ /^#/ && NF >= 4 { print $2 }' "$1" | sort -u

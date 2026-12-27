@@ -497,6 +497,30 @@ renders_now_are_those_running_and_as_many_more_as_the_free_memory_holds() {
   expect "none running, room for none" "$(renders_now 8000 6 0 "$T/meminfo")" 1
 }
 
+# renders_held DIR N JOBS: runs JOBS stub renders, at most N at once, in a shell holding a base, as
+# `shots` does, and prints the most that ran at once; a hang ends in `timeout`'s failure.
+renders_held() {
+  local dir=$1 n=$2 count=$3 i
+  mkdir -p "$T/run"
+  for ((i = 0; i < count; i++)); do
+    echo "touch '$T/run/$i'; ls '$T/run' | wc -l >>'$T/peaks'; sleep 0.4; rm '$T/run/$i'"
+  done >"$T/jobs"
+  printf 'MemTotal: 64000000 kB\nMemAvailable: 64000000 kB\n' >"$T/meminfo"
+  : >"$T/peaks"
+  # shellcheck disable=SC2016 # Expanded by the inner bash.
+  timeout 30 bash -c 'source "$1"; hold_base "$2"; run_renders "$3" 1 "$4" "$5"; release_base' _ \
+    "$REPO/test/shots/lib.sh" "$dir" "$T/jobs" "$n" "$T/meminfo"
+  sort -n "$T/peaks" | tail -1
+}
+
+renders_in_a_shell_holding_its_base_end_and_keep_to_their_number() {
+  local dir=$CACHE/0123456789abcdef0123456789abcdef01234567
+  base "${dir##*/}" '2 hours'
+
+  expect "one at a time" "$(renders_held "$dir" 1 3)" 1
+  expect "four at a time" "$(renders_held "$dir" 4 6)" 4
+}
+
 a_shot_is_of_the_pages_its_name_starts_with() {
   of_pages specimen-components-buttons-dark-1x.png type components || { echo "components"; return 1; }
   of_pages qml-specimen-shell-only-lock-light-2x.png qml || { echo "qml"; return 1; }
@@ -537,7 +561,8 @@ for t in a_shell_modules_file_renders_its_surface_alone the_frame_renders_every_
   scratch_older_than_a_day_goes_and_newer_stays the_shared_cargo_target_goes_once_unwritten_for_a_day \
   compiled_qml_older_than_an_hour_goes_and_newer_stays \
   renders_beside_are_as_many_as_the_free_memory_holds \
-  renders_now_are_those_running_and_as_many_more_as_the_free_memory_holds a_shot_is_of_the_pages_its_name_starts_with \
+  renders_now_are_those_running_and_as_many_more_as_the_free_memory_holds \
+  renders_in_a_shell_holding_its_base_end_and_keep_to_their_number a_shot_is_of_the_pages_its_name_starts_with \
   a_bases_cargo_target_stays_with_its_trees_and_goes_with_them; do
   test_case "${t//_/ }" "$t"
 done

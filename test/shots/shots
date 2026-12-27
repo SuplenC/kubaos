@@ -217,7 +217,7 @@ shell_side() {
 
 run_jobs() {
   [[ -s $work/jobs ]] || return 0
-  local first line running
+  local first
   first=$(renders_beside "$render_mb")
   [[ -z $jobs ]] || ((first <= jobs)) || first=$jobs
   echo "shots: $(wc -l <"$work/jobs") renders, up to $first at once" >&2
@@ -228,14 +228,7 @@ run_jobs() {
     cache TMPDIR
   # A render that fails says so and leaves no file; the pairs show what is missing. The free
   # memory is read again before each render starts, as other runs take and give it back.
-  while IFS= read -r line; do
-    while running=$(jobs -rp | wc -l) && ((running >= $(renders_now "$render_mb" "$first" "$running"))); do
-      wait -n || true
-    done
-    # shellcheck disable=SC2016 # $1 is the job line, expanded by the inner bash.
-    bash -c 'eval "$1"' _ "$line" </dev/null &
-  done <"$work/jobs"
-  wait || true
+  run_renders "$work/jobs" "$render_mb" "$first"
 }
 
 # iced_tour WHAT TREE DIR CMD...: runs CMD in TREE (it writes its PNGs to $raw), then copies them
