@@ -1,0 +1,21 @@
+// Lets an admin at the machine suspend past other apps' sleep blocks without
+// a password, which is what closing the lid does: the session's lid handling
+// (`kubaos-idle lid closed` from Hyprland's lid bind, and the lid holder,
+// `kubaos-idle lid hold`, a systemd user unit) suspends with
+// `systemctl suspend --check-inhibitors=no`, as logind's own lid handling
+// does (`LidSwitchIgnoreInhibited=yes`). With no rule, logind asks for an
+// admin's password behind a closed lid, and a laptop in a bag stays awake
+// while an app holds a sleep block. A process of the user manager counts as
+// the user's local, active session: polkit falls back to the user's display
+// session (sd_uid_get_display) for a process outside any session. Delay
+// inhibitors still run, so the lock screen still comes up first.
+// Installed as /etc/polkit-1/rules.d/50-kubaos-lid.rules by
+// system/20-base.sh.
+// https://www.freedesktop.org/software/polkit/docs/latest/polkit.8.html
+polkit.addRule(function (action, subject) {
+  if (action.id == "org.freedesktop.login1.suspend-ignore-inhibit" &&
+      subject.local && subject.active &&
+      (subject.isInGroup("sudo") || subject.isInGroup("admin"))) {
+    return polkit.Result.YES;
+  }
+});

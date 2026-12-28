@@ -979,6 +979,18 @@ install_arp_per_interface() {
   fi
 }
 
+# install_lid_rule: logind's lid policy (system/files/logind.conf.d/lid.conf)
+# and the polkit rule that lets the session's lid handling suspend past other
+# apps' sleep blocks without a password
+# (system/files/polkit/50-kubaos-lid.rules). polkit rereads its rules on its
+# own; logind reads the drop-in at the next boot, since restarting it would end
+# the session. 20-base.sh runs it, and a migration on machines installed
+# before the rule.
+install_lid_rule() {
+  install_root_file "$FILES_DIR/logind.conf.d/lid.conf" /etc/systemd/logind.conf.d/lid.conf 0644
+  install_root_file "$FILES_DIR/polkit/50-kubaos-lid.rules" /etc/polkit-1/rules.d/50-kubaos-lid.rules 0644
+}
+
 # install_connectivity_check: NetworkManager's internet check
 # (system/files/NetworkManager/conf.d/50-kubaos-connectivity.conf), which moves
 # traffic off a link that is up with no internet behind it. A running

@@ -146,8 +146,8 @@ else
 fi
 
 # --------------------------------------------------------------------------
-step "Lid + power key policy: logind drop-in (suspend on battery only)"
-install_root_file "$FILES_DIR/logind.conf.d/lid.conf" /etc/systemd/logind.conf.d/lid.conf 0644
+step "Lid + power key policy: logind drop-in (suspend on battery only), polkit rule (past sleep blocks)"
+install_lid_rule
 info "takes effect after the next reboot (restarting logind would end your session)"
 
 # --------------------------------------------------------------------------

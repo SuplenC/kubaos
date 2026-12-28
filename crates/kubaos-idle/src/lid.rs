@@ -16,6 +16,11 @@
 //! closed. A closed lid whose action turns from nothing to something (the dock pulled, the Keep
 //! awake ended) locks at once, as closing it there would have.
 //!
+//! The lid's suspend ignores other apps' sleep blocks, as logind's lid handling does
+//! (`LidSwitchIgnoreInhibited=yes`): a laptop closed on battery sleeps, whatever an app holds.
+//! Only Keep awake with the lid closed keeps it awake. A suspend that fails anyway is said once a
+//! closing, in a toast, and retried at every recheck.
+//!
 //! ```text
 //! Lid closed docked ─▶ nothing ─dock pulled─▶ lock ─▶ suspend, if set, once closed HOLDOFF
 //! Lid held, lid closed ─▶ nothing ─Keep awake ends─▶ the same
@@ -86,6 +91,9 @@ pub struct Recheck {
     /// The lid's action at the last tick it was closed; none at the first, whose closing the lid
     /// bind has already acted on.
     last: Option<LidAction>,
+    /// Whether a failed suspend has been said this closing. The lid bind says its own, so a lid
+    /// first seen closed set to suspend counts as said.
+    told: bool,
 }
 
 impl Recheck {
@@ -95,12 +103,14 @@ impl Recheck {
     /// unlocked.
     pub fn tick(&mut self, now: Duration, closed: bool, action: LidAction) -> Step {
         if !closed {
-            self.since = None;
-            self.last = None;
+            *self = Self::default();
             return Step::Wait;
         }
         let since = *self.since.get_or_insert(now);
         let was = self.last.replace(action);
+        if was.is_none() && action == LidAction::Suspend {
+            self.told = true;
+        }
         if action == LidAction::Suspend && now.saturating_sub(since) >= HOLDOFF {
             self.since = Some(now);
             return Step::Suspend;
@@ -109,6 +119,11 @@ impl Recheck {
             return Step::Lock;
         }
         Step::Wait
+    }
+
+    /// Whether a suspend that just failed should be said: once a closing.
+    pub fn tell(&mut self) -> bool {
+        !std::mem::replace(&mut self.told, true)
     }
 }
 
