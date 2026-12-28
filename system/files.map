@@ -46,7 +46,7 @@ initramfs-tools/scripts/local-bottom/kubaos-snapshot-overlay system/25-boot.sh
 
 keyboard/kubaos-keyboard-write                          install_keyboard_writer
 keyd/kubaos.conf                                        install_mac_accents
-logind.conf.d/lid.conf                                  system/20-base.sh
+logind.conf.d/lid.conf                                  install_lid_rule
 modprobe.d/kubaos-amdgpu.conf                           install_power_helper
 netplan/01-network-manager-all.yaml                     system/20-base.sh
 NetworkManager/conf.d/50-kubaos-connectivity.conf       install_connectivity_check
@@ -63,6 +63,7 @@ polkit/org.kubaos.apps.policy                           install_apps_policy
 polkit/50-kubaos-keyboard.rules                         install_keyboard_writer
 polkit/org.kubaos.keyboard.policy                       install_keyboard_writer
 polkit/50-kubaos-keyd.rules                             install_mac_accents
+polkit/50-kubaos-lid.rules                              install_lid_rule
 polkit/50-kubaos-power.rules                            install_power_helper
 polkit/org.kubaos.power.policy                          install_power_helper
 polkit/50-kubaos-proxy.rules                            install_proxy_helper

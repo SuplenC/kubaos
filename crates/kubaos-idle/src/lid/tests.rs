@@ -304,3 +304,28 @@ fn a_lid_closed_under_a_keep_awake_turned_plain_suspends_after_the_holdoff() {
         recheck.tick(secs(30), true, action(&settings, false, Power::Battery, plain))
     );
 }
+
+#[test]
+fn a_failed_suspend_is_said_once_a_closing_and_retried_at_every_holdoff() {
+    let mut recheck = Recheck::default();
+    let _ = recheck.tick(secs(0), true, LidAction::Nothing);
+    assert_eq!(Step::Suspend, recheck.tick(secs(30), true, LidAction::Suspend));
+    assert!(recheck.tell());
+
+    assert_eq!(Step::Suspend, recheck.tick(secs(60), true, LidAction::Suspend));
+    assert!(!recheck.tell());
+
+    let _ = recheck.tick(secs(65), false, LidAction::Nothing);
+    let _ = recheck.tick(secs(70), true, LidAction::Nothing);
+    assert_eq!(Step::Suspend, recheck.tick(secs(100), true, LidAction::Suspend));
+    assert!(recheck.tell());
+}
+
+#[test]
+fn a_lid_closed_set_to_suspend_leaves_the_first_failure_to_its_bind() {
+    let mut recheck = Recheck::default();
+    let _ = recheck.tick(secs(0), true, LidAction::Suspend);
+
+    assert_eq!(Step::Suspend, recheck.tick(secs(30), true, LidAction::Suspend));
+    assert!(!recheck.tell());
+}

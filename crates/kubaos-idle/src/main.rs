@@ -523,8 +523,16 @@ fn logind_lid() -> Option<LidState> {
     LidState::parse(&String::from_utf8_lossy(&output.stdout))
 }
 
-fn suspend() {
-    let _ = Command::new("systemctl").arg("suspend").stdin(Stdio::null()).status();
+/// Suspends for the closed lid, past other apps' sleep blocks (`crate::lid`). The password logind
+/// asks for that is granted by `system/files/polkit/50-kubaos-lid.rules`; without it, the suspend
+/// fails at once rather than wait for a prompt nobody sees behind the lid.
+fn lid_suspend() -> Result<(), String> {
+    run(Command::new("systemctl").args(["suspend", "--check-inhibitors=no", "--no-ask-password"]))
+}
+
+/// The toast for a closed lid that couldn't suspend.
+fn lid_suspend_failed(err: &str) -> String {
+    format!("The lid is closed, but the laptop couldn't suspend: {err}")
 }
 
 /// Locks this user's graphical session. A transient unit isn't in the session, so the session is
@@ -559,7 +567,7 @@ fn lid_closed() -> Result<(), String> {
         machine::power(Path::new(machine::POWER_SUPPLY)),
         lid_held(),
     ) {
-        LidAction::Suspend => suspend(),
+        LidAction::Suspend => lid_suspend().map_err(|err| lid_suspend_failed(&err))?,
         LidAction::Lock => lock_session()?,
         LidAction::Nothing => {}
     }
@@ -568,7 +576,7 @@ fn lid_closed() -> Result<(), String> {
 
 #[expect(
     clippy::print_stderr,
-    reason = "The holder runs as a user unit: a lock it couldn't take goes to its journal, and it keeps holding."
+    reason = "The holder runs as a user unit: a lock or a suspend it couldn't take goes to its journal, and it keeps holding."
 )]
 fn lid_hold() -> Result<(), String> {
     let awake = Instant::now();
@@ -600,7 +608,14 @@ fn lid_hold() -> Result<(), String> {
             held,
         );
         match recheck.tick(awake.elapsed(), state.closed, action) {
-            lid::Step::Suspend => suspend(),
+            lid::Step::Suspend => {
+                if let Err(err) = lid_suspend() {
+                    eprintln!("kubaos-idle: suspending the closed lid: {err}");
+                    if recheck.tell() {
+                        notify(Toast::Idle, &lid_suspend_failed(&err), true);
+                    }
+                }
+            }
             lid::Step::Lock => {
                 if let Err(err) = lock_session() {
                     eprintln!("kubaos-idle: locking the closed lid: {err}");
