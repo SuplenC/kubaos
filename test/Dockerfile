@@ -57,7 +57,7 @@ COPY system/files/systemd/user/session.slice.d/ /opt/dotfiles/system/files/syste
 COPY system/files/systemd/user/app.slice.d/ /opt/dotfiles/system/files/systemd/user/app.slice.d/
 COPY system/files/systemd/user/kotodamad.service.d/ /opt/dotfiles/system/files/systemd/user/kotodamad.service.d/
 COPY system/files/proxy/ /opt/dotfiles/system/files/proxy/
-COPY system/files/polkit/org.kubaos.proxy.policy system/files/polkit/50-kubaos-proxy.rules /opt/dotfiles/system/files/polkit/
+COPY system/files/polkit/org.kubaos.proxy.policy system/files/polkit/50-kubaos-proxy.rules system/files/polkit/50-kubaos-lid.rules /opt/dotfiles/system/files/polkit/
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     runuser -u kuba -- /opt/dotfiles/system/10-strip.sh \
