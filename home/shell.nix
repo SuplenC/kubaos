@@ -3,6 +3,7 @@
 #
 # programs.zsh writes ~/.zshrc, ~/.zshenv and ~/.zprofile. Order of
 # programs.zsh.initContent (lower runs first):
+#   540   the session variables and PATH entries the login didn't have
 #   550   the init cache (_kubaos_init, below); mise's first hook-env starts
 #   800   oh-my-zsh (plugins: git, no theme), compinit from a cached dump
 #   900   FZF_CTRL_R_COMMAND="" (keeps fzf off Ctrl-R)
@@ -58,6 +59,12 @@ let
       key = builtins.substring 0 16 (builtins.hashString "sha256" command);
     in
     "_kubaos_init ${name}-${key} ${command}";
+
+  addMissingVariables = lib.concatStringsSep "\n" (
+    lib.mapAttrsToList (name: value: "[[ -v ${name} ]] || ${config.lib.shell.export name value}") (
+      lib.filterAttrs (_: value: value != null) config.home.sessionVariables
+    )
+  );
 
   omp = lib.getExe pkgs.oh-my-posh;
   # The suffix names the script's format (each print given the config), so
@@ -151,6 +158,24 @@ in
     };
 
     initContent = lib.mkMerge [
+      # hm-session-vars.sh runs once, at login, and every terminal inherits
+      # the login's environment, so a switch that adds a variable or a PATH
+      # entry (a new Suite) would show only at the next login. Here an
+      # interactive shell adds what it lacks and leaves what is set alone.
+      # Before order 550, which hands PATH to mise.
+      (lib.mkOrder 540 ''
+        () {
+          local -a missing=(${lib.concatMapStringsSep " " (dir: ''"${dir}"'') config.home.sessionPath})
+          missing=(''${missing:|path})
+          (( $#missing )) || return 0
+          # Beside ~/.local/bin, a session PATH entry every login has, so they
+          # stay behind mise's shims and ~/.nix-profile/bin, as in a login.
+          local -i at=''${path[(i)$HOME/.local/bin]}
+          path=($path[1,at-1] $missing $path[at,-1])
+        }
+        ${addMissingVariables}
+      '')
+
       # Forking oh-my-posh, atuin, fzf, mise and zoxide for their init
       # scripts cost 7 ms of each start in the harness. `_kubaos_init NAME
       # CMD...` sources NAME's cached output of CMD, and runs CMD to write it

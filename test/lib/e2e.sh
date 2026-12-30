@@ -2905,7 +2905,7 @@ c_preview() {
 # left in the generation or in mise afterwards. Its mise tool comes from the
 # plugin in test/mise/. Switches run --foreground, as in packages.
 c_suites() {
-  local u="$USER_HOME/.config/kubaos/home" layer="$USER_HOME/.config/kubaos" out gen
+  local u="$USER_HOME/.config/kubaos/home" layer="$USER_HOME/.config/kubaos" out gen stale
   local mine="$USER_HOME/.config/kubaos/editor/nvim/plugins/test-suite.lua"
   local cache="$USER_HOME/.cache/kubaos-test-suite" project="$USER_HOME/Projects/test-suite-demo"
   local frag="$USER_HOME/.config/mise/conf.d/kubaos-test.toml" installs="$USER_HOME/.local/share/mise/installs/kubaos-test-tool"
@@ -2938,6 +2938,17 @@ c_suites() {
   zrun 'print -r -- $PATH' | tr ':' '\n' | grep -qx "$USER_HOME/.local/share/kubaos-test-suite/bin" ||
     { echo "FAIL the Suite's PATH entry is missing"; return 1; }
   echo "ok   its package, environment variable and PATH entry"
+  # A terminal in a session older than the Suite inherits a login environment
+  # without them, and the guard that keeps hm-session-vars.sh from running again.
+  # shellcheck disable=SC2016 # the inner shells expand it
+  stale="$(zrun 'dir=$HOME/.local/share/kubaos-test-suite/bin
+    path=(${path:#$dir})
+    unset KUBAOS_TEST_SUITE_VERSION
+    export EDITOR=mine
+    zsh -i -c "print -r -- STALE \$KUBAOS_TEST_SUITE_VERSION \$EDITOR \${#\${(M)path:#$dir}}"' 2>&1)"
+  grep -qx 'STALE 1 mine 1' <<<"$stale" ||
+    { echo "FAIL a new terminal in an older session lacks the Suite's variable or PATH entry, or lost its own EDITOR"; printf '%s\n' "$stale"; return 1; }
+  echo "ok   a new terminal in a session older than the Suite has both, and keeps the variables it was given"
   grep -qx 'kubaos-test-tool = "1.0"' "$frag" && [[ $(zlogin 'kubaos-test-tool') == 1.0.1 ]] ||
     { echo "FAIL its mise tool: no request 1.0 in $frag, or kubaos-test-tool isn't 1.0.1"; cat "$frag"; return 1; }
   [[ -s $USER_HOME/.config/mise/mise.lock ]] || { echo "FAIL mise lock --global wrote no lockfile"; return 1; }
