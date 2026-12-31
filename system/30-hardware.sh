@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Phase 4 (hardware): TUXEDO apt repo + tuxedo-drivers (no Control Center),
-# Secure Boot MOK for DKMS, power profile check, Thunderbolt/USB4 dock (bolt),
-# fingerprint reader (fprintd + PAM).
+# Secure Boot MOK for DKMS, power profile check, Intel's video driver and
+# thermald on an Intel CPU, Thunderbolt/USB4 dock (bolt), fingerprint reader
+# (fprintd + PAM).
 #
 # First-boot setup (kubaos setup, kubaos-setup) runs parts of this as
 # root through its helper (install/firstboot/setup-helper):
@@ -12,7 +13,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 ENABLE_FPRINT_PAM=1
-ONLY="tuxedo,mok,power,dock,fingerprint"
+ONLY="tuxedo,mok,power,intel,dock,fingerprint"
 MOK_PW_STDIN=0 MOK_PW=""
 
 usage() {
@@ -21,7 +22,7 @@ Usage: $0 [--dry-run] [--no-fprint-pam] [--only LIST] [--mok-password-stdin]
 
   --no-fprint-pam        don't enable fingerprint auth in /etc/pam.d/common-auth
   --only LIST            just these parts, comma separated (default: all):
-                         tuxedo (repo, headers, drivers), mok, power, dock, fingerprint
+                         tuxedo (repo, headers, drivers), mok, power, intel, dock, fingerprint
   --mok-password-stdin   read the one-time MOK password from the first line of
                          stdin instead of letting mokutil ask on the terminal
 $(common_usage)
@@ -175,6 +176,12 @@ fi
 
 step "Power stops: the root helper, its polkit rule, amdgpu's FreeSync video modes"
 install_power_helper
+fi
+
+# --------------------------------------------------------------------------
+if want intel; then
+step "Intel: video decoding and thermald"
+if is_intel; then enable_intel_group; else info "the CPU isn't Intel's: nothing to do"; fi
 fi
 
 # --------------------------------------------------------------------------

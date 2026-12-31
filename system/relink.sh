@@ -2,7 +2,8 @@
 # Points what system/ took from KubaOS's nixpkgs at the release now checked
 # out: the wallpaper sets, the lock screen's PAM modules, the recorder's KMS
 # helper, scx_lavd with its unit, the Apps catalog's root helper and the swap
-# service with its unit (system/lib.sh). kubaos update and kubaos rollback run
+# service with its unit (system/lib.sh). On an Intel CPU it also turns the intel
+# package group on, unless the user chose. kubaos update and kubaos rollback run
 # it after moving the release, before the home-manager switch:
 # dot-theme reads the wallpaper link, and the helper must speak the new gsr's
 # protocol. Each link is a no-op when it already points at the release's build.
@@ -17,7 +18,8 @@ Usage: $0 [--dry-run]
 Relinks the wallpaper sets, pam_fprintd.so, pam_u2f.so (when it is linked),
 the gsr-kms-server helper (when it is installed), scx_lavd with
 kubaos-scx.service, the Apps catalog's root helper and kubaos-swap with
-kubaos-swap.service to $KUBAOS_DIR.
+kubaos-swap.service to $KUBAOS_DIR. On an Intel CPU, turns the intel
+package group on unless you chose.
 $(common_usage)
 EOF
 }
@@ -48,6 +50,7 @@ install_scx
 install_apps_policy
 install_apps_helper
 install_swap
+enable_intel_group
 if [[ -e /usr/local/libexec/dotfiles/gsr-kms-server ]]; then
   rec_args=()
   ((DRY_RUN)) && rec_args+=(--dry-run)

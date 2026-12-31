@@ -31,6 +31,7 @@ What KubaOS ships, draws on or is designed around.
 | Name | What KubaOS uses it for | Creators | Licence | Link |
 |---|---|---|---|---|
 | adw-gtk3 | GTK 3 apps' theme, recoloured from the wallpaper | lassekongo83 | LGPL-2.1-only | [github.com/lassekongo83/adw-gtk3](https://github.com/lassekongo83/adw-gtk3) |
+| AT-SPI | The bus screen readers reach the apps through | Sun Microsystems, IBM, Red Hat and the GNOME accessibility contributors | LGPL-2.1-or-later | [gitlab.gnome.org/GNOME/at-spi2-core](https://gitlab.gnome.org/GNOME/at-spi2-core) |
 | Caelestia | The structure the shell follows: one frame with panels growing out of its edges | caelestia-dots | GPL-3.0 | [github.com/caelestia-dots/shell](https://github.com/caelestia-dots/shell) |
 | foot | The fallback terminal, for when Ghostty can't start | Daniel Eklöf | MIT | [codeberg.org/dnkl/foot](https://codeberg.org/dnkl/foot/) |
 | fuzzel | The fallback launcher | Daniel Eklöf | MIT, Zlib | [codeberg.org/dnkl/fuzzel](https://codeberg.org/dnkl/fuzzel) |
@@ -63,21 +64,30 @@ What KubaOS ships, draws on or is designed around.
 
 | Name | What KubaOS uses it for | Creators | Licence | Link |
 |---|---|---|---|---|
-| Avahi | Finds the screens to mirror to on the network | Lennart Poettering, Trent Lloyd and the Avahi developers | LGPL-2.1-or-later | [avahi.org](https://avahi.org/) |
+| ALSA UCM | How to route the sound of newer laptops and USB interfaces | The ALSA project | BSD-3-Clause | [alsa-project.org](https://www.alsa-project.org/) |
+| Avahi | Finds the printers, TVs and other devices on the network | Lennart Poettering, Trent Lloyd and the Avahi developers | LGPL-2.1-or-later | [avahi.org](https://avahi.org/) |
 | Bitwarden CLI (`bw`) | The vault the secrets and the YubiKey setup read from | Bitwarden | See its repository | [github.com/bitwarden/clients](https://github.com/bitwarden/clients) |
 | BlueZ | Bluetooth, which `kubaos-bluetooth` pairs through | Intel Corporation and others | GPL-2.0-or-later | [bluez.org](https://www.bluez.org/) |
 | brightnessctl | Screen and keyboard brightness | Mykyta Holuakha | MIT | [github.com/Hummer12007/brightnessctl](https://github.com/Hummer12007/brightnessctl) |
+| CUPS | Printing | Michael R Sweet, Apple Inc., Easy Software Products and OpenPrinting | Apache-2.0 with the GPL-2.0/LGPL-2.0 exception | [github.com/OpenPrinting/cups](https://github.com/OpenPrinting/cups) |
+| cups-pk-helper | Lets the Printers window ask for the password through polkit | Vincent Untz, Marek Kasik and Novell, Inc. | GPL-2.0-or-later | [freedesktop.org/wiki/Software/cups-pk-helper](https://www.freedesktop.org/wiki/Software/cups-pk-helper) |
 | ddcutil | External monitors' brightness | Sanford Rockowitz | GPL-2.0-or-later | [ddcutil.com](http://www.ddcutil.com/) |
 | dnsmasq | Gives addresses to the devices on a link the laptop hosts: a hotspot, a shared cable, a mirrored TV | Simon Kelley | GPL-2.0-only OR GPL-3.0-only | [thekelleys.org.uk/dnsmasq](https://www.thekelleys.org.uk/dnsmasq/doc.html) |
 | fprintd | Fingerprint sign-in | Bastien Nocera and Daniel Drake | GPL-2.0-or-later | [fprint.freedesktop.org](https://fprint.freedesktop.org/) |
+| fwupd | Firmware and BIOS updates in `kubaos update` | Richard Hughes and the fwupd contributors | LGPL-2.1-or-later | [fwupd.org](https://fwupd.org/) |
 | GNOME Network Displays | Mirrors the screen to a Chromecast or Miracast screen | Benjamin Berg and contributors | GPL-3.0-or-later | [gitlab.gnome.org/GNOME/gnome-network-displays](https://gitlab.gnome.org/GNOME/gnome-network-displays) |
+| Intel Media Driver | Video decoding on Intel graphics | Intel Corporation | MIT, BSD-3-Clause | [github.com/intel/media-driver](https://github.com/intel/media-driver) |
+| ipp-usb | Prints on a USB printer without a driver | Alexander Pevzner | BSD-2-Clause | [github.com/OpenPrinting/ipp-usb](https://github.com/OpenPrinting/ipp-usb) |
 | KDE Connect | The phone link (`kubaos-phone`) | KDE | GPL-2.0-or-later and others | [invent.kde.org/network/kdeconnect-kde](https://invent.kde.org/network/kdeconnect-kde) |
 | libfido2 (`fido2-tools`) | Sets up the security key's PIN and credentials | Yubico AB | BSD-2-Clause | [github.com/yubico/libfido2](https://github.com/yubico/libfido2) |
 | NetworkManager | Wi-Fi, wired, VPN and the proxy (`kubaos-proxy`) | Red Hat, Inc. and Novell, Inc. | GPL-2.0-or-later | [networkmanager.dev](https://networkmanager.dev) |
 | noise-suppression-for-voice | The microphone's noise suppression (`home/files/noise-suppression.conf`) | werman | GPL-3.0 | [github.com/werman/noise-suppression-for-voice](https://github.com/werman/noise-suppression-for-voice) |
+| nss-mdns | Opens the devices on the network by their `.local` name | Lennart Poettering and the nss-mdns contributors | LGPL-2.1-or-later | [github.com/avahi/nss-mdns](https://github.com/avahi/nss-mdns) |
 | pam-u2f | Signs in and unlocks `sudo` with the security key | Yubico AB | BSD-2-Clause | [developers.yubico.com/pam-u2f](https://developers.yubico.com/pam-u2f/) |
 | PipeWire | Sound and screen sharing | Wim Taymans and the PipeWire Developers | MIT | [pipewire.org](https://pipewire.org/) |
 | power-profiles-daemon | The power modes `kubaos-power` switches | Bastien Nocera, Marco Trevisan and Mario Limonciello | GPL-3.0-or-later | [gitlab.freedesktop.org/upower/power-profiles-daemon](https://gitlab.freedesktop.org/upower/power-profiles-daemon) |
+| system-config-printer | The Printers window | Tim Waugh, Red Hat, Inc. and Novell, Inc. | GPL-2.0-or-later | [github.com/OpenPrinting/system-config-printer](https://github.com/OpenPrinting/system-config-printer) |
+| thermald | Heat control on Intel laptops | Intel Corporation | GPL-2.0-or-later | [github.com/intel/thermal_daemon](https://github.com/intel/thermal_daemon) |
 | UDisks | Mounts removable drives (`kubaos-automount`) | David Zeuthen, Martin Pitt and Tomas Bzatek | LGPL-2.0-or-later, GPL-2.0-or-later | [freedesktop.org/wiki/Software/udisks](https://www.freedesktop.org/wiki/Software/udisks/) |
 | UPower | Battery state for the bar and the power stops | David Zeuthen and Richard Hughes | GPL-2.0-or-later | [upower.freedesktop.org](https://upower.freedesktop.org/) |
 | WirePlumber | PipeWire's session manager, configured in `config/wireplumber/` | Collabora Ltd. | MIT | [pipewire.org](https://pipewire.org) |
@@ -89,6 +99,7 @@ What KubaOS ships, draws on or is designed around.
 |---|---|---|---|---|
 | 7-Zip | Opens and makes archives | Igor Pavlov | LGPL-2.1-or-later | [7-zip.org](https://www.7-zip.org) |
 | Document Scanner (`simple-scan`) | The scanning app of the catalog | Robert Ancell, Canonical Ltd. and the simple-scan authors | GPL-3.0-or-later | [apps.gnome.org/SimpleScan](https://apps.gnome.org/SimpleScan/) |
+| exfatprogs | Formats and repairs exFAT drives | Namjae Jeon, LG Electronics and contributors | GPL-2.0-or-later | [github.com/exfatprogs/exfatprogs](https://github.com/exfatprogs/exfatprogs) |
 | FFmpeg | Video wallpapers' stills and media conversion | Fabrice Bellard and the FFmpeg project | LGPL-2.1-or-later, GPL-2.0-or-later | [ffmpeg.org](https://www.ffmpeg.org/) |
 | ffmpegthumbnailer | Video thumbnails in Files | Dirk Vanden Boer | GPL-2.0-or-later | [github.com/dirkvdb/ffmpegthumbnailer](https://github.com/dirkvdb/ffmpegthumbnailer) |
 | File Roller | Archives from Files | Free Software Foundation, Inc. | GPL-2.0-or-later | [gitlab.gnome.org/GNOME/file-roller](https://gitlab.gnome.org/GNOME/file-roller) |
@@ -97,15 +108,19 @@ What KubaOS ships, draws on or is designed around.
 | GStreamer plugins | Media playback in the GNOME apps and the shell | Contributors to the GStreamer project | LGPL-2.0-or-later | [gstreamer.freedesktop.org](http://gstreamer.freedesktop.org) |
 | GVfs | Network places and trash in Files | Red Hat, Inc., CodeFactory AB and the GVfs contributors | LGPL-2.0-or-later | [download.gnome.org/sources/gvfs](https://download.gnome.org/sources/gvfs) |
 | ImageMagick | Wallpaper thumbnails and blurs, and Kōbō's pictures (`make-assets.sh`) | ImageMagick Studio LLC and John Cristy | Apache-2.0 | [imagemagick.org](http://www.imagemagick.org/) |
+| libmtp | Recognises Android phones on a USB cable | Linus Walleij and contributors | LGPL-2.1-or-later | [libmtp.sourceforge.net](https://libmtp.sourceforge.net/) |
 | Loupe | The image viewer | The Loupe Team | GPL-3.0-or-later | [gitlab.gnome.org/GNOME/loupe](https://gitlab.gnome.org/GNOME/loupe) |
 | Nautilus | Files, with KubaOS's extensions (`home/files/kubaos-nautilus.py`) | Eazel, Inc., Red Hat, Inc. and the Nautilus contributors | GPL-3.0-or-later | [apps.gnome.org/Nautilus](https://apps.gnome.org/Nautilus/) |
 | nautilus-python | Runs KubaOS's Files extensions | Johan Dahlin and Novell, Inc. | GPL-2.0-or-later | [download.gnome.org/sources/nautilus-python](https://download.gnome.org/sources/nautilus-python/) |
+| NTFS-3G | Formats and repairs NTFS drives | Tuxera Inc. and the NTFS-3G development team | GPL-2.0-or-later | [github.com/tuxera/ntfs-3g](https://github.com/tuxera/ntfs-3g) |
 | Papers | The document viewer | Marco Pesenti Gritti, Christian Persch, Carlos Garcia Campos and Red Hat | GPL-2.0-or-later | [gitlab.gnome.org/GNOME/papers](https://gitlab.gnome.org/GNOME/papers) |
 | ripdrag | Drags files out of yazi | Nicola Guerrera | GPL-3.0-only | [github.com/nik012003/ripdrag](https://github.com/nik012003/ripdrag) |
 | sane-airscan | Scans on a network scanner without a driver | Alexander Pevzner, Thierry Huchard and contributors | GPL-2.0-or-later | [github.com/alexpevzner/sane-airscan](https://github.com/alexpevzner/sane-airscan) |
 | Showtime | The video player | Laura Kramolis | GPL-3.0-or-later | [apps.gnome.org/Showtime](https://apps.gnome.org/Showtime) |
 | Sushi | Quick previews in Files | Red Hat, Inc. | GPL-2.0-or-later | [gitlab.gnome.org/GNOME/sushi](https://gitlab.gnome.org/GNOME/sushi) |
 | The Unarchiver (`unar`) | Opens RAR and other archives | MacPaw Inc. | LGPL-2.1-or-later | [github.com/MacPaw/XADMaster](https://github.com/MacPaw/XADMaster) |
+| usbmuxd | Talks to an iPhone or iPad over USB | Hector Martin, Nikias Bassen and contributors | GPL-2.0-only OR GPL-3.0-only | [github.com/libimobiledevice/usbmuxd](https://github.com/libimobiledevice/usbmuxd) |
+| wsdd | Finds the Windows PCs under Network in Files | Steffen Christgau | MIT | [github.com/christgau/wsdd](https://github.com/christgau/wsdd) |
 | yazi | The terminal file manager, launched by `kubaos-files` | sxyazi | MIT | [github.com/sxyazi/yazi](https://github.com/sxyazi/yazi) |
 
 ### Terminal and shell
