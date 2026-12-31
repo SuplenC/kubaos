@@ -87,6 +87,7 @@ What KubaOS ships, draws on or is designed around.
 | Name | What KubaOS uses it for | Creators | Licence | Link |
 |---|---|---|---|---|
 | 7-Zip | Opens and makes archives | Igor Pavlov | LGPL-2.1-or-later | [7-zip.org](https://www.7-zip.org) |
+| Document Scanner (`simple-scan`) | The scanning app of the catalog | Robert Ancell, Canonical Ltd. and the simple-scan authors | GPL-3.0-or-later | [apps.gnome.org/SimpleScan](https://apps.gnome.org/SimpleScan/) |
 | FFmpeg | Video wallpapers' stills and media conversion | Fabrice Bellard and the FFmpeg project | LGPL-2.1-or-later, GPL-2.0-or-later | [ffmpeg.org](https://www.ffmpeg.org/) |
 | ffmpegthumbnailer | Video thumbnails in Files | Dirk Vanden Boer | GPL-2.0-or-later | [github.com/dirkvdb/ffmpegthumbnailer](https://github.com/dirkvdb/ffmpegthumbnailer) |
 | File Roller | Archives from Files | Free Software Foundation, Inc. | GPL-2.0-or-later | [gitlab.gnome.org/GNOME/file-roller](https://gitlab.gnome.org/GNOME/file-roller) |
@@ -100,6 +101,7 @@ What KubaOS ships, draws on or is designed around.
 | nautilus-python | Runs KubaOS's Files extensions | Johan Dahlin and Novell, Inc. | GPL-2.0-or-later | [download.gnome.org/sources/nautilus-python](https://download.gnome.org/sources/nautilus-python/) |
 | Papers | The document viewer | Marco Pesenti Gritti, Christian Persch, Carlos Garcia Campos and Red Hat | GPL-2.0-or-later | [gitlab.gnome.org/GNOME/papers](https://gitlab.gnome.org/GNOME/papers) |
 | ripdrag | Drags files out of yazi | Nicola Guerrera | GPL-3.0-only | [github.com/nik012003/ripdrag](https://github.com/nik012003/ripdrag) |
+| sane-airscan | Scans on a network scanner without a driver | Alexander Pevzner, Thierry Huchard and contributors | GPL-2.0-or-later | [github.com/alexpevzner/sane-airscan](https://github.com/alexpevzner/sane-airscan) |
 | Showtime | The video player | Laura Kramolis | GPL-3.0-or-later | [apps.gnome.org/Showtime](https://apps.gnome.org/Showtime) |
 | Sushi | Quick previews in Files | Red Hat, Inc. | GPL-2.0-or-later | [gitlab.gnome.org/GNOME/sushi](https://gitlab.gnome.org/GNOME/sushi) |
 | The Unarchiver (`unar`) | Opens RAR and other archives | MacPaw Inc. | LGPL-2.1-or-later | [github.com/MacPaw/XADMaster](https://github.com/MacPaw/XADMaster) |

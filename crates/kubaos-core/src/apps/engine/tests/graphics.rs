@@ -16,7 +16,7 @@ use crate::apps::picks::Picks;
 use crate::unfree::Unfree;
 
 /// Every graphics app of this piece; Penpot, with its setups, has tests of its own.
-const APPS: [&str; 9] = [
+const APPS: [&str; 10] = [
     "darktable",
     "excalidraw",
     "figma",
@@ -25,6 +25,7 @@ const APPS: [&str; 9] = [
     "krita",
     "pinta",
     "rawtherapee",
+    "simple-scan",
     "upscayl",
 ];
 
@@ -114,7 +115,7 @@ fn which_graphics_apps_a_machine_can_have_follows_its_architecture() {
     // and the web apps need Chrome, which Google builds for amd64 alone.
     assert_eq!(
         on("arm64", Unfree::Allowed),
-        ["gimp", "inkscape", "krita", "pinta", "rawtherapee"]
+        ["gimp", "inkscape", "krita", "pinta", "rawtherapee", "simple-scan"]
     );
     assert_eq!(on("amd64", Unfree::Refused), APPS, "none of them is unfree");
 }
