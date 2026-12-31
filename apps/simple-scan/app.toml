@@ -1,0 +1,27 @@
+# Document Scanner (simple-scan), GNOME's scanning app, from Ubuntu's archive. sane-airscan is the
+# driver of the scanners that need none of their maker's (AirScan and WSD, most of today's
+# all-in-ones), on the network; libsane1, which simple-scan pulls in, has the older ones. Such a
+# scanner on a USB cable goes through ipp-usb, which the base's `printing` group installs: listed
+# here it would be the app's, and the group would leave it out.
+# https://apps.gnome.org/SimpleScan/
+name = "Document Scanner"
+category = "graphics"
+tags = ["scan", "scanner", "simple scan", "pdf", "sane", "airscan"]
+summary = "Scans paper to PDF or pictures. Finds the scanner by itself, so that is one fight less."
+# Its AppStream metainfo, CC0-1.0 (gitlab.gnome.org/GNOME/simple-scan).
+description = """\
+A really easy way to scan both text and images. You can crop out the bad parts of an image and \
+rotate it if it is the wrong way round. You can print your scans, export them to pdf, or save \
+them in a range of image formats. This app uses the SANE framework to support most existing \
+scanners."""
+description_from = "https://gitlab.gnome.org/GNOME/simple-scan/-/blob/48.1/data/org.gnome.SimpleScan.appdata.xml.in"
+# Colloid's, the system's icon theme (home/curated.nix), so the Command menu shows it before the
+# package is installed.
+icon = "org.gnome.SimpleScan"
+keeps = """\
+Your scans stay where you saved them: install Document Scanner again and carry on."""
+
+[[action]]
+name = "Install Document Scanner"
+kind = "apt"
+packages = ["simple-scan", "sane-airscan"]

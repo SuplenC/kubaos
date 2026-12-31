@@ -472,7 +472,7 @@ fn shipped() -> Catalog {
 }
 
 /// Every app of the shipped catalog, by id, in the catalog's order.
-const SHIPPED: [&str; 164] = [
+const SHIPPED: [&str; 165] = [
     "1password",
     "act",
     "age",
@@ -598,6 +598,7 @@ const SHIPPED: [&str; 164] = [
     "retroarch",
     "shotcut",
     "signal",
+    "simple-scan",
     "skaffold",
     "slack",
     "sops",
