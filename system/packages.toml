@@ -446,9 +446,12 @@ keyring = "/etc/apt/keyrings/tuxedo.gpg"
 summary = "What the system scripts themselves use"
 packages = ["ca-certificates", "curl", "gnupg", "unzip", "file", "git", "openssh-client"]
 
+# NetworkManager runs dnsmasq to give addresses to the devices on a link the
+# laptop hosts: a hotspot, a shared cable, a TV mirrored to over Wi-Fi Direct.
+# dnsmasq-base is the program without the system service.
 [group.network]
-summary = "NetworkManager and Wi-Fi"
-packages = ["network-manager", "wpasupplicant", "iw"]
+summary = "NetworkManager, Wi-Fi and connection sharing"
+packages = ["network-manager", "wpasupplicant", "iw", "dnsmasq-base"]
 
 # NetworkManager's OpenVPN plugin runs an OpenVPN VPN (it pulls in openvpn),
 # wg reads a WireGuard VPN's last handshake, nft holds the kill switch,
