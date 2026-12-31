@@ -4,8 +4,9 @@
 # then runs itself as root through pkexec, whose polkit action lets a GUI through by passing root
 # DISPLAY and XAUTHORITY alone, so it draws on the X server XWayland gives the session; Ubuntu
 # builds it without its xhost grant. Of the file system tools it suggests, the steps take those
-# of the disks people carry around: FAT (dosfstools, and mtools for its labels), exFAT and NTFS,
-# beside ext4's and btrfs's, which every machine has. GParted greys out what a missing one (XFS,
+# of the disks people carry around that the base lacks: FAT's (dosfstools, and mtools for its
+# labels). ext4's, btrfs's, exFAT's and NTFS's come with every machine, and a package listed here
+# would be the app's, which the base then leaves out. GParted greys out what a missing one (XFS,
 # UDF, ...) can't do and names its package.
 # https://gparted.org/
 name = "GParted"
@@ -27,4 +28,4 @@ icon = "gparted"
 [[action]]
 name = "Install GParted"
 kind = "apt"
-packages = ["gparted", "dosfstools", "mtools", "exfatprogs", "ntfs-3g"]
+packages = ["gparted", "dosfstools", "mtools"]

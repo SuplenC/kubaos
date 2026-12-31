@@ -551,6 +551,25 @@ install_keyboard_writer() {
   install_root_file "$FILES_DIR/polkit/50-kubaos-keyboard.rules" /etc/polkit-1/rules.d/50-kubaos-keyboard.rules 0644
 }
 
+# is_intel: the CPU is Intel's.
+is_intel() { grep -q '^vendor_id[[:space:]]*: GenuineIntel$' "${CPUINFO:-/proc/cpuinfo}"; }
+
+# enable_intel_group: turn on and install the manifest's intel group where the
+# CPU is Intel's, unless the user already turned it on or off. 30-hardware.sh
+# runs it, and relink.sh, so a machine installed from the ISO, which never runs
+# 30-hardware.sh, gets it with its first update. A failed install is a warning:
+# the choice is recorded, so the next update installs what is missing.
+enable_intel_group() {
+  if in_container || ! is_amd64 || ! is_intel || [[ -n "$(group_choice intel)" ]]; then
+    return 0
+  fi
+  choice_set intel on
+  # shellcheck disable=SC2016 # The child expands its own arguments.
+  if ! bash -euo pipefail -c 'source "$1/lib.sh"; DRY_RUN=$2; group_install intel' _ "$SYSTEM_DIR" "$DRY_RUN"; then
+    warn "the intel group's packages didn't install; the next kubaos update installs them"
+  fi
+}
+
 # install_power_helper [--actions]: what the power stops (crates/kubaos-power)
 # need as root. The helper that writes their knobs in /sys, the polkit action
 # pkexec runs it under and the rule that lets an admin at the machine through

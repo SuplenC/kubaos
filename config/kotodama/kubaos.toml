@@ -21,7 +21,8 @@ terminal = ["ghostty", "-e"]
 # Hidden themselves. The KubaOS Extension's "Files" and "Yazi" stand in for
 # Nautilus's entry and kubaos-files, yazi's (home/files.nix); display-im7.q16
 # is ImageMagick's viewer, there for the right-click image actions; GNOME
-# Network Displays is "Mirror screen to a TV".
+# Network Displays is "Mirror screen to a TV", and system-config-printer is
+# "Printers".
 hidden = [
   "qt5ct",
   "qt6ct",
@@ -31,6 +32,7 @@ hidden = [
   "org.gnome.Nautilus",
   "display-im7.q16",
   "org.gnome.NetworkDisplays",
+  "system-config-printer",
 ]
 # Display names by desktop id, for entries with clumsy names.
 names = { nvim = "Neovim" }
@@ -974,6 +976,16 @@ keywords = ["cast", "screen mirroring", "screencast", "chromecast", "miracast", 
 run = ["gnome-network-displays"]
 shown_when = { state = "packages.cast", is = true }
 
+# Printing (the `printing` package group, system/packages.toml).
+
+[extensions.kubaos.actions.printers]
+title = "Printers"
+subtitle = "Add a printer, and see what is waiting to print"
+icon = "printer"
+keywords = ["print", "cups", "add printer", "print queue", "airprint", "ipp", "system-config-printer"]
+run = ["system-config-printer"]
+shown_when = { state = "packages.printing", is = true }
+
 [extensions.kubaos.actions.color-picker]
 title = "Color picker"
 subtitle = "Pick a color off the screen; copied"
@@ -1448,7 +1460,7 @@ shown_when = { state = "packages.tuxedo", is = true }
 
 [extensions.kubaos.actions.packages-cast-on]
 title = "Install screen mirroring"
-subtitle = "GNOME Network Displays and Avahi, to cast the screen to a TV"
+subtitle = "GNOME Network Displays, to cast the screen to a TV"
 icon = "list-add"
 keywords = ["cast", "chromecast", "miracast", "screen mirroring", "tv", "enable"]
 run = ["kubaos", "packages", "enable", "cast"]
@@ -1457,13 +1469,51 @@ shown_when = { state = "packages.cast", is = false }
 
 [extensions.kubaos.actions.packages-cast-off]
 title = "Remove screen mirroring"
-subtitle = "GNOME Network Displays and Avahi go, and no update brings them back"
+subtitle = "GNOME Network Displays goes, and no update brings them back"
 icon = "list-remove"
 keywords = ["cast", "chromecast", "miracast", "disable"]
 run = ["kubaos", "packages", "disable", "cast"]
 terminal = true
 confirm = true
 shown_when = { state = "packages.cast", is = true }
+
+[extensions.kubaos.actions.packages-printing-on]
+title = "Install printing"
+subtitle = "CUPS, USB printers and the Printers window"
+icon = "list-add"
+keywords = ["cups", "printer", "print", "airprint", "enable"]
+run = ["kubaos", "packages", "enable", "printing"]
+terminal = true
+shown_when = { state = "packages.printing", is = false }
+
+[extensions.kubaos.actions.packages-printing-off]
+title = "Remove printing"
+subtitle = "CUPS and the Printers window go, and no update brings them back"
+icon = "list-remove"
+keywords = ["cups", "airprint", "disable"]
+run = ["kubaos", "packages", "disable", "printing"]
+terminal = true
+confirm = true
+shown_when = { state = "packages.printing", is = true }
+
+[extensions.kubaos.actions.packages-intel-on]
+title = "Install Intel's video driver and thermald"
+subtitle = "Video decoding on Intel graphics, and heat control on Intel CPUs"
+icon = "list-add"
+keywords = ["intel", "vaapi", "video decoding", "thermald", "enable"]
+run = ["kubaos", "packages", "enable", "intel"]
+terminal = true
+shown_when = { state = "packages.intel", is = false }
+
+[extensions.kubaos.actions.packages-intel-off]
+title = "Remove Intel's video driver and thermald"
+subtitle = "intel-media-va-driver and thermald go, and no update brings them back"
+icon = "list-remove"
+keywords = ["vaapi", "gpu", "disable"]
+run = ["kubaos", "packages", "disable", "intel"]
+terminal = true
+confirm = true
+shown_when = { state = "packages.intel", is = true }
 
 # The clock popup (crates/kubaos-clock, config/quickshell/modules/clock/).
 # Date queries such as `days until christmas` get an answer in the top row

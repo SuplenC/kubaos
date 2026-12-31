@@ -204,7 +204,7 @@ and Docker come after the scripts, from the Apps catalog (section 11).
 | `system/10-strip.sh` | purge snapd, cloud-init, multipath, lxd-installer, ModemManager; Pro adverts off; unattended-upgrades and apt-daily masked | no |
 | `system/20-base.sh` | base packages, NetworkManager, PipeWire, lid policy, snapper, grub-btrfs | recommended |
 | `system/25-boot.sh` | boot splash (Plymouth, the passphrase prompt), GRUB theme, "KubaOS Shinjuku" entries, hidden menu | no (next boot shows it) |
-| `system/30-hardware.sh` | TUXEDO repo + `tuxedo-drivers`, MOK, power profiles, dock, fingerprint | **yes** |
+| `system/30-hardware.sh` | TUXEDO repo + `tuxedo-drivers`, MOK, power profiles, Intel's video driver and thermald on an Intel CPU, dock, fingerprint | **yes** |
 | `system/50-hyprland.sh` | Hyprland stack (held), tty1 autologin, lock-screen PAM, keyd for the Mac-style accents | no (wait for 60) |
 | `system/60-nix.sh` | Nix, flakes, home-manager switch, Nix GPU setup, zsh login shell | **yes** |
 | `system/65-recorder.sh` | gpu-screen-recorder's KMS helper: root-owned copy with `cap_sys_admin`, runnable only by you, linked into `/run/wrappers/bin` | no |

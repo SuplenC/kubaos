@@ -286,6 +286,71 @@ fn the_bridge_migration_keeps_what_the_install_left_out_and_installs_the_rest() 
     assert!(m.record().has("git") && m.record().has("hyprland"));
 }
 
+/// Runs `enable_intel_group` on a machine whose `/proc/cpuinfo` names `vendor`, with the fake
+/// programs on `PATH`, and returns what apt was asked to do.
+fn enable_intel_group(m: &Machine, vendor: &str) -> String {
+    let bin = m.path("bin");
+    fs::create_dir_all(&bin).unwrap();
+    for (name, body) in FAKE_PROGRAMS {
+        sandbox::program(&bin.join(name), &format!("#!/usr/bin/env bash\n{body}\n"));
+    }
+    fs::write(m.path("cpuinfo"), format!("processor\t: 0\nvendor_id\t: {vendor}\n")).unwrap();
+    fs::write(m.path("log"), "").unwrap();
+    let system = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../system");
+
+    let out = m
+        .sandbox
+        .command("bash")
+        .args([
+            "-c",
+            "source \"$SYSTEM/lib.sh\"; in_container() { false; }; enable_intel_group",
+        ])
+        .env("PATH", format!("{}:{}", bin.display(), m.sandbox.bin().display()))
+        .env("SYSTEM", &system)
+        .env("FAKE", m.dir.path())
+        .env("CPUINFO", m.path("cpuinfo"))
+        .env("APT_CHOICES", m.path("apt-groups"))
+        .env("APT_RECORD", m.path("apt-installed"))
+        .output()
+        .unwrap();
+
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    m.read("log")
+}
+
+#[test]
+fn an_intel_cpu_turns_the_intel_group_on_once() {
+    let m = Machine::new(&[]);
+
+    let first = enable_intel_group(&m, "GenuineIntel");
+    let again = enable_intel_group(&m, "GenuineIntel");
+
+    assert_eq!(
+        first,
+        "apt-get install -y --no-install-recommends intel-media-va-driver thermald\n"
+    );
+    assert_eq!(Choices::parse(&m.read("apt-groups")).get("intel"), Some(Switch::On));
+    assert!(m.record().has("thermald"));
+    assert_eq!(again, "", "a choice is there, so nothing is done again");
+}
+
+#[test]
+fn another_cpu_or_a_group_turned_off_leaves_the_intel_group_alone() {
+    let m = Machine::new(&[]);
+
+    let amd = enable_intel_group(&m, "AuthenticAMD");
+
+    assert_eq!(amd, "");
+    assert!(!m.path("apt-groups").exists());
+
+    fs::write(m.path("apt-groups"), "intel=off\n").unwrap();
+
+    let off = enable_intel_group(&m, "GenuineIntel");
+
+    assert_eq!(off, "");
+    assert_eq!(m.read("apt-groups"), "intel=off\n");
+}
+
 #[test]
 fn a_dry_run_records_nothing() {
     let m = Machine::new(&[]);

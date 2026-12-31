@@ -448,10 +448,12 @@ packages = ["ca-certificates", "curl", "gnupg", "unzip", "file", "git", "openssh
 
 # NetworkManager runs dnsmasq to give addresses to the devices on a link the
 # laptop hosts: a hotspot, a shared cable, a TV mirrored to over Wi-Fi Direct.
-# dnsmasq-base is the program without the system service.
+# dnsmasq-base is the program without the system service. avahi-daemon finds
+# the devices on the network that announce themselves (printers, TVs, a NAS),
+# and libnss-mdns opens them by their .local name in every program.
 [group.network]
-summary = "NetworkManager, Wi-Fi and connection sharing"
-packages = ["network-manager", "wpasupplicant", "iw", "dnsmasq-base"]
+summary = "NetworkManager, Wi-Fi, connection sharing and .local names"
+packages = ["network-manager", "wpasupplicant", "iw", "dnsmasq-base", "avahi-daemon", "libnss-mdns"]
 
 # NetworkManager's OpenVPN plugin runs an OpenVPN VPN (it pulls in openvpn),
 # wg reads a WireGuard VPN's last handshake, nft holds the kill switch,
@@ -461,33 +463,37 @@ packages = ["network-manager", "wpasupplicant", "iw", "dnsmasq-base"]
 summary = "The Proxy's OpenVPN plugin, VPN status, kill switch and certificate check"
 packages = ["network-manager-openvpn", "wireguard-tools", "nftables", "openssl"]
 
+# alsa-ucm-conf says how to route the sound of the cards PipeWire can't work
+# out alone: the speakers and mics of many newer laptops, some USB interfaces.
 [group.audio]
 summary = "PipeWire and Bluetooth"
 packages = [
   "pipewire", "pipewire-pulse", "pipewire-alsa", "pipewire-audio", "wireplumber",
-  "libspa-0.2-bluetooth", "bluez", "rtkit",
+  "alsa-ucm-conf", "libspa-0.2-bluetooth", "bluez", "rtkit",
 ]
 
 # zenity is how apps ask a question when they can't draw a window of their
 # own: Chrome's profile-in-use prompt, Steam, Wine, scripts. Without it they
-# exit with only a log line.
+# exit with only a log line. at-spi2-core is the bus screen readers reach the
+# apps through; GTK apps log a warning at every start without it.
 [group.session]
-summary = "Session plumbing: D-Bus, polkit, XWayland, portals, the keyring, app dialogs"
+summary = "Session plumbing: D-Bus, polkit, XWayland, portals, the keyring, app dialogs, accessibility"
 packages = [
   "dbus-user-session", "xdg-user-dirs", "xdg-utils", "polkitd", "pkexec",
   "xwayland", "qt6-wayland", "qtwayland5",
   "xdg-desktop-portal", "xdg-desktop-portal-gtk",
-  "gnome-keyring", "libsecret-1-0", "zenity",
+  "gnome-keyring", "libsecret-1-0", "zenity", "at-spi2-core",
 ]
 
 # mesa-libgallium carries the VA-API drivers in 26.04; the old
-# mesa-va-drivers package no longer exists.
+# mesa-va-drivers package no longer exists. fwupd-signed is the program that
+# installs a BIOS update at boot, signed so Secure Boot runs it.
 [group.graphics]
 summary = "Firmware and Mesa"
 packages = [
   "linux-firmware", "firmware-sof-signed",
   "mesa-vulkan-drivers", "mesa-libgallium", "libgl1-mesa-dri", "libegl-mesa0", "vainfo", "mesa-utils",
-  "fwupd",
+  "fwupd", "fwupd-signed",
 ]
 
 [group.microcode]
@@ -530,7 +536,11 @@ packages = ["btrfs-progs", "snapper", "inotify-tools"]
 # libde265 decodes the HEVC inside an iPhone's HEIC. papers and
 # gnome-font-viewer bring the PDF and font thumbnailers with the viewers. File
 # Roller does the extracting, with 7zip and unar for 7z and RAR, since unrar
-# is non-free. python3-nautilus runs the right-click extensions.
+# is non-free. python3-nautilus runs the right-click extensions. exfatprogs and
+# ntfs-3g format and repair the drives shared with Windows and cameras, which
+# the kernel only reads and writes. libmtp-runtime recognises the Android
+# phones gvfs doesn't know by their id, usbmuxd talks to an iPhone or iPad over
+# USB, and wsdd, which gvfs runs, finds the Windows PCs under Network.
 [group.files]
 summary = "The file manager, its thumbnailers and viewers"
 packages = [
@@ -538,6 +548,7 @@ packages = [
   "glycin-thumbnailers", "libheif-plugin-libde265", "ffmpegthumbnailer",
   "papers", "gnome-font-viewer", "file-roller", "7zip", "unar", "python3-nautilus",
   "loupe", "showtime",
+  "exfatprogs", "ntfs-3g", "libmtp-runtime", "usbmuxd", "wsdd",
 ]
 
 # The codecs Showtime, Sushi and the thumbnailers play with, all through
@@ -562,9 +573,21 @@ packages = [
 # hands it a PipeWire stream that only gstreamer1.0-pipewire reads.
 # https://gitlab.gnome.org/GNOME/gnome-network-displays
 [group.cast]
-summary = "Screen mirroring to TVs: GNOME Network Displays and Avahi"
+summary = "Screen mirroring to TVs: GNOME Network Displays"
 optional = "on"
-packages = ["gnome-network-displays", "avahi-daemon", "gstreamer1.0-pipewire"]
+packages = ["gnome-network-displays", "gstreamer1.0-pipewire"]
+
+# Printing. CUPS finds the printers on the network that need no driver (AirPrint,
+# IPP Everywhere) through the network
+# group's avahi-daemon, and lists them in every app's print dialog without
+# adding them. ipp-usb does the same for one on a USB cable. The window of
+# system-config-printer adds an older printer and shows the queues;
+# cups-pk-helper lets it ask for the password through polkit. cups-browsed is
+# left out: it adds every printer nearby for good, and CUPS doesn't need it.
+[group.printing]
+summary = "Printing: CUPS, USB printers and the Printers window"
+optional = "on"
+packages = ["cups", "ipp-usb", "system-config-printer", "cups-pk-helper"]
 
 [group.fonts]
 summary = "Noto fonts"
@@ -596,6 +619,17 @@ repo = "tuxedo"
 optional = "off"
 when_on = ["system/30-hardware.sh", "--only", "tuxedo"]
 packages = ["dkms", "mokutil", "tuxedo-drivers", "udev-hid-bpf"]
+
+# system/lib.sh's enable_intel_group turns it on where the CPU is Intel's. The
+# choice is made there because a manifest key of its own would stop the update
+# of every machine whose kubaos doesn't know it yet. intel-media-va-driver
+# decodes video on Intel graphics; thermald keeps an Intel laptop from
+# overheating before its firmware throttles it hard.
+[group.intel]
+summary = "Intel laptops: video decoding on the GPU and thermald, on where the CPU is Intel's"
+arch = "amd64"
+optional = "off"
+packages = ["intel-media-va-driver", "thermald"]
 
 [group.hyprland]
 summary = "Hyprland from ppa:cppiber/hyprland, held (system/50-hyprland.sh)"
