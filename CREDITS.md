@@ -68,6 +68,7 @@ What KubaOS ships, draws on or is designed around.
 | BlueZ | Bluetooth, which `kubaos-bluetooth` pairs through | Intel Corporation and others | GPL-2.0-or-later | [bluez.org](https://www.bluez.org/) |
 | brightnessctl | Screen and keyboard brightness | Mykyta Holuakha | MIT | [github.com/Hummer12007/brightnessctl](https://github.com/Hummer12007/brightnessctl) |
 | ddcutil | External monitors' brightness | Sanford Rockowitz | GPL-2.0-or-later | [ddcutil.com](http://www.ddcutil.com/) |
+| dnsmasq | Gives a TV its address when the screen is mirrored over Wi-Fi Direct | Simon Kelley | GPL-2.0-only OR GPL-3.0-only | [thekelleys.org.uk/dnsmasq](https://www.thekelleys.org.uk/dnsmasq/doc.html) |
 | fprintd | Fingerprint sign-in | Bastien Nocera and Daniel Drake | GPL-2.0-or-later | [fprint.freedesktop.org](https://fprint.freedesktop.org/) |
 | GNOME Network Displays | Mirrors the screen to a Chromecast or Miracast screen | Benjamin Berg and contributors | GPL-3.0-or-later | [gitlab.gnome.org/GNOME/gnome-network-displays](https://gitlab.gnome.org/GNOME/gnome-network-displays) |
 | KDE Connect | The phone link (`kubaos-phone`) | KDE | GPL-2.0-or-later and others | [invent.kde.org/network/kdeconnect-kde](https://invent.kde.org/network/kdeconnect-kde) |

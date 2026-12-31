@@ -556,12 +556,15 @@ packages = [
 # casts over Chromecast and Miracast, both on Wi-Fi Direct and over the
 # network; no open-source sender speaks AirPlay's screen mirroring. It finds
 # the screens through avahi-daemon and captures through the portal, which
-# hands it a PipeWire stream that only gstreamer1.0-pipewire reads.
+# hands it a PipeWire stream that only gstreamer1.0-pipewire reads. On Wi-Fi
+# Direct the laptop can end up hosting the link, and NetworkManager then runs
+# dnsmasq (dnsmasq-base, the program without the system service) to give the TV
+# its address; a TV that gets none hangs up after a few seconds.
 # https://gitlab.gnome.org/GNOME/gnome-network-displays
 [group.cast]
 summary = "Screen mirroring to TVs: GNOME Network Displays and Avahi"
 optional = "on"
-packages = ["gnome-network-displays", "avahi-daemon", "gstreamer1.0-pipewire"]
+packages = ["gnome-network-displays", "avahi-daemon", "gstreamer1.0-pipewire", "dnsmasq-base"]
 
 [group.fonts]
 summary = "Noto fonts"
